@@ -25,11 +25,20 @@ const errors = []
 const report = {}
 
 async function holdForward(page, milliseconds = 1600, inspect = null) {
+  // Hold for game time, not wall time: on a slow runner the World draws a
+  // couple of frames a second, so 1.6 s of wall clock could be well under
+  // half a second of walking and leave the player short of what it tests.
+  const until = await page.evaluate(async (seconds) => {
+    const { state } = await import('/world/engine/state.js')
+    window.__COLLISION_SIM__ = state
+    return state.time + seconds
+  }, milliseconds / 1000)
   await page.keyboard.down('Shift')
   await page.keyboard.down('w')
   try {
-    await page.waitForTimeout(milliseconds)
+    // An inspection waits on what it is looking for while the keys stay down.
     if (inspect) return await inspect()
+    await page.waitForFunction((until) => window.__COLLISION_SIM__.time >= until, until, { timeout: 180_000, polling: 50 })
   } finally {
     await page.keyboard.up('w')
     await page.keyboard.up('Shift')
