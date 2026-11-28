@@ -325,6 +325,7 @@ export default function GameSelector({ isOpen, onClose, onOpenWorld }: GameSelec
         )}
         {viewport ? (
           <div
+            className="game-surface"
             style={{
               display: "flex",
               flexDirection: "column",
@@ -339,6 +340,7 @@ export default function GameSelector({ isOpen, onClose, onOpenWorld }: GameSelec
           </div>
         ) : (
           <div
+            className="game-surface"
             style={{
               position: "relative",
               display: "flex",

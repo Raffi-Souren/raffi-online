@@ -469,6 +469,7 @@ const IPodGame = forwardRef<IPodGameHandle, IPodGameProps>(function IPodGame({ g
   return (
     <div
       ref={hostRef}
+      className="game-surface"
       data-ipod-game={game}
       data-phase={phase}
       role="group"

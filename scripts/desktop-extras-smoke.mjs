@@ -222,9 +222,35 @@ try {
       return { face: Math.round(box.height), bar: Math.round(taskbar.height), top: hit(top), bottom: hit(bottom), middle: hit(box.top + box.height / 2) }
     })
     assert.deepEqual({ top: bar.top, bottom: bar.bottom, middle: bar.middle }, { top: true, bottom: true, middle: true }, "Start's touch area does not fill the bar: " + JSON.stringify(bar))
-    report.phone = { sizes, tabs, bar }
     await page.screenshot({ path: `${out}/phone-notes.png` })
+    // Tapping a game on a phone is a press, never a text selection: buttons
+    // and the game screen take no selection (and, on iOS, no copy callout),
+    // and a quick second tap on a button is a press, not a zoom.
+    await page.goto(`${base}/?app=games`, { waitUntil: "domcontentloaded" })
+    await page.getByRole("button", { name: "Play Snake", exact: true }).click()
+    await page.locator(".game-surface canvas").first().waitFor({ timeout: 60_000 })
+    const selection = await page.evaluate(() => {
+      const label = (el) => (el.getAttribute("aria-label") || el.textContent || "").trim().slice(0, 24)
+      const surface = document.querySelector(".game-surface")
+      const words = [...surface.querySelectorAll("*")].filter((el) =>
+        !el.matches("input, textarea, select") && [...el.childNodes].some((node) => node.nodeType === 3 && node.textContent.trim()))
+      const buttons = [...document.querySelectorAll("button")].filter((button) => button.getBoundingClientRect().width > 0)
+      return {
+        words: words.length,
+        selectableWords: words.filter((el) => getComputedStyle(el).userSelect !== "none").map(label),
+        buttons: buttons.length,
+        selectableButtons: buttons.filter((button) => getComputedStyle(button).userSelect !== "none").map(label),
+        zoomableButtons: buttons.filter((button) => getComputedStyle(button).touchAction === "auto").map(label),
+      }
+    })
+    assert.ok(selection.words > 0 && selection.buttons > 0, "no game screen to check: " + JSON.stringify(selection))
+    assert.deepEqual(selection.selectableWords, [], "text a press can select on the game screen")
+    assert.deepEqual(selection.selectableButtons, [], "buttons whose label a press can select")
+    assert.deepEqual(selection.zoomableButtons, [], "buttons a quick second tap zooms")
+    report.phone = { sizes, tabs, bar, selection }
+    await page.screenshot({ path: `${out}/phone-snake.png` })
     check("marked controls are at least 44px on a phone, and taskbar buttons take taps across the bar")
+    check("on a phone, game buttons and the game screen never start a text selection")
     await context.close()
   }
 

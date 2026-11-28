@@ -49,7 +49,7 @@ export default function RetroEmulator({ core, onClose }: RetroEmulatorProps) {
   }
 
   return (
-    <div style={{ width: "100%", background: "#111827", borderRadius: 8, overflow: "hidden", color: "white" }}>
+    <div className="game-surface" style={{ width: "100%", background: "#111827", borderRadius: 8, overflow: "hidden", color: "white" }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, padding: 16, borderBottom: "1px solid #374151" }}>
         <h3 style={{ fontSize: 18, fontWeight: 600 }}>Retro Emulator · {core.toUpperCase()}</h3>
         <button onClick={onClose} aria-label="Close emulator" className="hover:bg-gray-700 focus-visible:outline" style={{ display: "grid", placeItems: "center", minWidth: 44, minHeight: 44, borderRadius: 6 }}>
