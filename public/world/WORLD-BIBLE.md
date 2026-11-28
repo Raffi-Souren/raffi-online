@@ -622,3 +622,14 @@ street, and each stop leads straight on to the next (north street, west
 street, south street), one left turn each. CRATE DIG's parking-lot record (and
 the story pickup on the same spot) sits on the pavement beside the building it
 used to be inside.
+
+**Walking, running and fights.** On foot the idle, walk, run and sprint clips
+play together on one shared phase that turns with ground speed, so a planted
+foot keeps pace with the ground at any speed, and each clip cross-fades into
+the next between their authored speeds (1.85, 3.8 and 5.7 m/s): a steady walk
+is all walk, a steady run all sprint, and only a change of pace blends. A
+street jab plants the feet for its wind-up and strike and squares up to the
+nearest person in front. A punched pedestrian flinches for a beat, turns and
+speeds up; pedestrians accelerate and face the way they go. In the park
+sports, footwork uses the same blend forwards, walks backwards when backing
+off, and shuffles when stepping sideways.

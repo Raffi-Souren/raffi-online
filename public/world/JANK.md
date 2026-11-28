@@ -307,3 +307,16 @@ screen, for how long, overlapping what, and how much of the screen it covers.
 | CRATE DIG | The parking-lot record sat 1.3 m inside a building: drawn inside the wall, out of reach from a car, and only just in reach on foot (2.0 m against a 2.2 m pickup). | broken | Yes — moved 5 m onto the pavement outside, with the story pickup that shares the spot; every other mission point is within reach of open ground |
 | Minimap route | Routes started at the junction nearest the player, which could be behind them or across a building (from the plaza it drew a line through the tower). | broken | Yes — it joins the nearest street the player can reach, and runs on along their street to the junction ahead |
 | Pursuit off the street | A pursuit car in a plaza headed for the nearest junction, through a building. | jank | Yes — it drives out to the street it can reach first |
+
+## Phase 10 — walking, running and street fights (November 28)
+
+Evidence (session, not committed): an in-browser probe on the old and new
+code (walk, run, stop; a jab thrown at a run; a jab on a pedestrian, sampled
+every frame), plus the boxing and character browser smokes.
+
+| Area | Issue | Severity | Fixed |
+|---|---|---|---|
+| Gait | The character hard-switched between idle, walk, run and sprint at fixed speeds, with clip speed clamped to 0.7–1.4×, so the feet slid when starting, stopping and at a brisk walk. | jank | Yes — the gait clips play together on one phase that turns with ground speed, so the feet keep pace at any speed, and they cross-fade between their authored speeds |
+| Street jab | A jab thrown on the move kept full speed: the character glided 2.4 m at 6 m/s in the jab pose. | broken | Yes — a jab plants the feet (0.6 m, then the run picks back up) and squares up to the person in front |
+| Punched pedestrians | A punched pedestrian bolted at full run speed in the first frame, straight away from you while still facing you. | jank | Yes — a beat of flinch, then they turn and speed up; pedestrians accelerate and face the way they go |
+| Boxing footwork | Every direction of footwork played the forward walk at no less than 0.6× speed, so circling and backing off moonwalked. | jank | Yes — forward steps use the gait blend, backing off walks backwards, and side-steps lighten into a shuffle (soccer and tennis share it) |
