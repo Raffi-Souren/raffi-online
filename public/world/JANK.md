@@ -280,3 +280,30 @@ simulated minutes of traffic on the old and new cores, three seeds.
 | Subway railings | A car at speed can drive through a subway entrance's railings. | jank | No — railings are not solid to cars |
 | Camera | An awning or lamp post can fill the chase camera after a crash into a shopfront. | charm | No — only colliders pull the boom in |
 | Pursuit formations | At Heat 4 the box-in ring can put two targets on one narrow street; the third car holds behind them. | charm | Partly — it holds instead of grinding; a real formation would spread the targets |
+
+## Phase 9 — phone driving, messaging and the first mission (November 28)
+
+Evidence (session, not committed): a mission bot that plays like a person,
+with real keys on desktop and real touch (CDP) on a phone-sized viewport,
+in the sandboxed headless browser. It walks to the DEAL CLOCK marker, takes
+the briefing, gets in the loaner and drives the stops with the pursuit
+driver's brain, while a tracker samples every frame for what text is on
+screen, for how long, overlapping what, and how much of the screen it covers.
+
+| Area | Issue | Severity | Fixed |
+|---|---|---|---|
+| Briefings | A mission briefing could queue behind tips and calls and surface about 12 s late, in the middle of the drive, before the mission had started. | broken | Yes — a line the player must read goes straight to the front; the passing lines it replaces are dropped |
+| Passing lines | Every tip, call, stop line and bark used the full dialogue box, typed slowly, and queued without limit (getting in a car stacked three). | jank | Yes — passing lines are subtitles that leave in 2–5 s; the box is kept for lines that wait for NEXT; chatter plays only into silence; ride tips play once a session; at most three wait |
+| Mission results | The mission-passed and mission-failed calls waited for NEXT; one landing mid-drive froze the player's car in the street while traffic and pursuit kept moving. | broken | Yes — while driving they are calls to drive through, and the next step is already on the HUD; on foot they still wait to be read |
+| Being caught | One catch put up four messages: a box that waited for NEXT (so control did not come back on its own, as designed) and two that said TRY AGAIN, though an active mission carries on. | jank | Yes — the line is a caption read during the hold and fade; the repeated toast is gone |
+| Speaker labels | Compliance barks were labelled RAFFI WORLD, as if the game itself were talking. | jank | Yes — labelled COMPLIANCE |
+| Toasts | A toast held back behind a passing line fired seconds later, out of context; repeats stacked. | jank | Yes — toasts step aside only for a line to read; held ones older than 6 s are dropped; a repeat extends the one showing |
+| Exit prompt | "EXIT" stayed on screen for the whole drive. | jank | Yes — it goes once the car is under way (above 3 m/s) and comes back below 1 m/s, so it does not flicker at walking pace |
+| Phone stick | Steering hard with the thumb sagging slightly down braked the car; the stick cancelled a held GAS. | broken | Yes — the stick is a pedal only when pushed mostly up or down; a held GAS or BRAKE owns the pedals |
+| Phone steering | Touch steering stacked the stick's dead zone, its response curve and a second dead zone in the car code, so the first quarter of thumb travel did nothing: small corrections vanished and the car wandered. | broken | Yes — one dead zone (the stick's own 10%); a light thumb steers a little, more as it pushes |
+| Phone taps | On an iPhone a held press or a double tap on a button, the stick or the HUD could select its text and open the copy / look-up callout. | jank | Yes — nothing on the game page can be selected or long-pressed into a callout; text fields still type (same rule across the site's games) |
+| Phone subtitles | Passing lines sat at the bottom, under the thumbs, and the box's Continue button named a keyboard key (E). | jank | Yes — on a phone they sit just under the map, clear of the objective, the buttons and the thumbs; no key hint on a touch screen |
+| DEAL CLOCK | The first mission's loaner faced away from the stop the GPS chose (the nearest, behind the tower); the bot ran out of time without reaching a stop, with 11 impacts. | broken | Yes — the stops are an ordered lap of the block, and the loaner points straight down open ground at the first one |
+| CRATE DIG | The parking-lot record sat 1.3 m inside a building: drawn inside the wall, out of reach from a car, and only just in reach on foot (2.0 m against a 2.2 m pickup). | broken | Yes — moved 5 m onto the pavement outside, with the story pickup that shares the spot; every other mission point is within reach of open ground |
+| Minimap route | Routes started at the junction nearest the player, which could be behind them or across a building (from the plaza it drew a line through the tower). | broken | Yes — it joins the nearest street the player can reach, and runs on along their street to the junction ahead |
+| Pursuit off the street | A pursuit car in a plaza headed for the nearest junction, through a building. | jank | Yes — it drives out to the street it can reach first |

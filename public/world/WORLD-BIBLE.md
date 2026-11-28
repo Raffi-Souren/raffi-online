@@ -571,3 +571,54 @@ yielding), `pursuit-drive.test.mjs` (four multi-block routes over 92% on the
 street, coming about, backing out) and `street-furniture.test.mjs` (no light
 in a roadway). Ten simulated minutes on three seeds: cars moving 97–98% of
 the time (was 51–87%), longest wait 7–9 s (was 154–544 s).
+
+## November 28 phone, messaging and mission flow
+
+A mission bot played DEAL CLOCK end to end like a person (real keys on
+desktop, real touch on a phone) and tracked every message on screen. The
+briefing could surface late in the middle of the drive, every passing line
+took the full dialogue box, a thumb steering hard braked the car, and the
+first mission sent the player behind a tower from a car parked facing the
+other way. This pass cleans up that flow.
+
+**Two weights of message.** A line the player must read (a briefing, or a
+result on foot) is the full text box, waits for NEXT and goes to the front of
+the line. Everything else (a tip, a call, a stop, a bark) is a subtitle:
+the speaker inline, a line or two, gone in 2–5 s depending on its length,
+typed fast. Pursuit barks play only into silence, ride tips play once a
+session, and no more than three passing lines ever wait (the oldest drop).
+A line to read takes over from a passing line at once, and any follow-up the
+passing line carried still runs. A mission result (passed or failed) that
+lands while driving is a call to drive through, because a box that waits for
+NEXT would stop the car dead in the street; on foot it waits to be read.
+Either way the HUD already shows the next step. Being caught is a caption
+read during the hold and fade, and control comes back on its own. Compliance
+barks are labelled COMPLIANCE. Toasts step aside only for a line to read, and one held longer
+than 6 s is dropped rather than shown out of context; a repeat extends the one
+showing. The EXIT prompt goes once the car is under way (above 3 m/s) and comes back
+below 1 m/s. On a phone, subtitles sit just
+under the map, clear of the objective, the buttons and the thumbs, and the
+box names no keyboard key.
+
+**Phone driving.** The stick steers; it is also the pedals only when pushed
+mostly up or down (vertical at least 0.6 of horizontal, and past 0.12), so a
+thumb steering hard with a slight sag never brakes. A held GAS or BRAKE owns
+the pedals, and the stick only steers while one is held. Steering has one dead
+zone, the stick's own 10% (a second one in the car code used to swallow the
+first quarter of thumb travel), so a light thumb steers a little. Nothing on
+the game page can be selected or long-pressed into iOS's copy / look-up
+callout, so a held press or a double tap is always a press; text fields still
+type.
+
+**Routes.** The minimap routes from the nearest stretch of street the player
+can reach in a straight line (not the nearest junction, which can be behind
+them or across a building), along the network, and off at the street nearest
+the goal. A goal close by, or along the player's street, is a straight line.
+Pursuit cars use the same rule to get out of a plaza.
+
+**DEAL CLOCK.** The four stops are an ordered lap of the Vantage block:
+the loaner points east across open plaza at the first stop on the east
+street, and each stop leads straight on to the next (north street, west
+street, south street), one left turn each. CRATE DIG's parking-lot record (and
+the story pickup on the same spot) sits on the pavement beside the building it
+used to be inside.
