@@ -132,3 +132,24 @@ test('a diagonal thumb at the rim is full gas and full lock; a small nudge steer
   assert.equal(input.throttle, 0, 'a level nudge must not press the gas')
   pointer(elements.zone, 'pointerup', 1)
 })
+
+test('a thumb steering hard never brakes by sagging, and a held GAS owns the pedals', () => {
+  // Far right with a slight downward sag: that is steering, not braking.
+  pointer(elements.zone, 'pointerdown', 1, 60, 80)
+  pointer(elements.zone, 'pointermove', 1, 60 + 52, 80 + 52 * 0.3)
+  updateInput('vehicle')
+  assert.ok(input.drive.x > 0.9, String(input.drive.x))
+  assert.equal(input.brake, 0, 'a sagging steering thumb braked the car')
+  // Holding GAS, even a stick pushed well down only steers.
+  pointer(elements.action, 'pointerdown', 2)
+  pointer(elements.zone, 'pointermove', 1, 60 + 40, 80 + 40)
+  updateInput('vehicle')
+  assert.equal(input.throttle, 1)
+  assert.equal(input.brake, 0, 'the stick cancelled a held GAS')
+  pointer(elements.action, 'pointerup', 2)
+  // On its own, a stick pulled mostly down still brakes and reverses.
+  pointer(elements.zone, 'pointermove', 1, 60 + 10, 80 + 50)
+  updateInput('vehicle')
+  assert.ok(input.brake > 0.5, String(input.brake))
+  pointer(elements.zone, 'pointerup', 1)
+})

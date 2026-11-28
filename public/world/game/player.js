@@ -459,8 +459,9 @@ function updateDriving(dt, input, world, beatPhase = 0) {
   // direction while W/S stayed gas and brake, so the same key steered
   // opposite ways as the car came about.) In this engine a rising yaw turns
   // the nose left, hence the sign.
-  let steer = clamp(-(input.drive?.x ?? input.move.x), -1, 1)
-  if (Math.abs(steer) < 0.08) steer = 0
+  // No dead zone here: keys are 0 or full, and the touch stick has its own
+  // (a second one swallowed the first quarter of thumb travel on a phone).
+  const steer = clamp(-(input.drive?.x ?? input.move.x), -1, 1)
 
   // During a kickflip, keep rolling forward — no brake cut mid-air.
   // Boards and scooters push off with any stick direction, the way you kick a

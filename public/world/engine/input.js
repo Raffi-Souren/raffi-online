@@ -319,6 +319,8 @@ export function updateInput(mode, vehicleKind = null) {
   if (keyHeld('down')) my -= 1
   let dx = mx
   let dy = my
+  let stickPedal = 0
+  let stickSteer = 0
 
   if (stick.id !== null) {
     mx += stick.x
@@ -331,7 +333,9 @@ export function updateInput(mode, vehicleKind = null) {
     const reach = Math.hypot(sx, sy)
     const major = Math.max(Math.abs(sx), Math.abs(sy))
     if (major > 1e-6) { sx *= reach / major; sy *= reach / major }
-    dx += Math.sign(sx) * Math.abs(sx) ** 1.35
+    stickSteer = Math.sign(sx) * Math.abs(sx) ** 1.35
+    stickPedal = sy
+    dx += stickSteer
     dy += sy
   }
 
@@ -352,7 +356,12 @@ export function updateInput(mode, vehicleKind = null) {
     // Skateboard: secondary is kickflip (edge in main), not continuous brake.
     // Stick/S still brakes so you can stop without tricking.
     const brakeBtn = vehicleKind === 'skateboard' ? 0 : (input.held.has('second') ? 1 : 0)
-    const pedal = input.drive.y
+    // On a phone the stick steers. Held GAS or BRAKE owns the pedals, and on
+    // its own the stick is a pedal only when it points mostly up or down, so
+    // a thumb steering hard never brakes the car by sagging an inch.
+    const keyPedal = dy - stickPedal
+    const stickIsPedal = !gasBtn && !brakeBtn && Math.abs(stickPedal) >= Math.max(0.12, Math.abs(stickSteer) * 0.6)
+    const pedal = Math.max(-1, Math.min(1, keyPedal + (stickIsPedal ? stickPedal : 0)))
     let throttle = Math.max(gasBtn, pedal > 0.12 ? pedal : 0)
     let brake = Math.max(brakeBtn, pedal < -0.12 ? -pedal : 0)
     // Panic mash: brake/reverse wins over gas so walls are escapable.

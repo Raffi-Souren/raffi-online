@@ -166,6 +166,20 @@ test('every camera view steers a car the same way relative to its body, at any h
   }
 })
 
+test('a light thumb on the stick steers a car a little, and more as it pushes further', (t) => {
+  const yawAfter = (x) => {
+    const { scene, world } = setup(t)
+    const car = spawnVehicle(scene, materials, atlas, 'compact', 0, 0, 0, 'thumb-' + x)
+    enterVehicle(car)
+    for (let i = 0; i < 90; i++) updatePlayer(dt, input(0, 0, { throttle: 1, drive: { x, y: 1 } }), world, 0)
+    return car.yaw
+  }
+  // Right turns lower the yaw in this engine.
+  const light = yawAfter(0.05), firm = yawAfter(0.3)
+  assert.ok(light < -0.002, 'a light right thumb did not steer at all: ' + light)
+  assert.ok(firm < light * 2, `steering did not grow with the thumb (${light.toFixed(3)} then ${firm.toFixed(3)})`)
+})
+
 test('a sideways push alone steers a car but does not drive it; boards still kick off', (t) => {
   const { scene, world } = setup(t)
   setCameraMode('classic')
