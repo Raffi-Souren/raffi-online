@@ -7,7 +7,7 @@
  */
 
 import * as THREE from 'three'
-import { state, data, bus, clamp } from '../engine/state.js'
+import { state, data, bus } from '../engine/state.js'
 import { setCompliance, toast } from './hud.js'
 import { queueDialogue } from './dialogue.js'
 import { player } from './player.js'
@@ -15,6 +15,8 @@ import { makePed, animatePed } from '../gen/peds.js'
 import { makeVehicle, animateVehicle } from '../gen/vehicles.js'
 import { nearestRoad } from '../gen/roads.js'
 import { resolveCircle, clampToBounds } from '../engine/physics.js'
+import { actorCollisionBodies } from '../engine/actor-collisions.js'
+import { createPursuitNav, pursuitSpawn, stepPursuitCar } from './pursuit-drive.js'
 import {
   compilePursuitRoster,
   complianceTuning,
@@ -44,9 +46,11 @@ let phaseT = 0
 let currentTier = 0
 let catchLineIndex = 0
 let barkT = 0
+let nav = null
 
 export function initPursuit(options) {
   deps = options
+  nav = createPursuitNav(options.graph, data.traffic)
   tuning = complianceTuning(data.npcs)
   contact = createContactTracker()
   decayState = { noContactSeconds: 0, decaySeconds: 0 }
@@ -169,7 +173,12 @@ function syncRosterToTier(tier) {
     const angle = angles[index] ?? (index * 1.7)
     const dist = span.min + (span.max - span.min) * (0.35 + (index % 3) * 0.2)
     const raw = spawnPointOnRing(state.player.x, state.player.z, angle, dist)
-    const placed = placeSpawnAwayFromPlayer(raw.x, raw.z, raw.yaw, span.min * 0.85)
+    let placed = placeSpawnAwayFromPlayer(raw.x, raw.z, raw.yaw, span.min * 0.85)
+    // Cars start on a lane, facing along the shortest route to the player, not on a junction pole.
+    if (slot.kind === 'vehicle') {
+      const lane = pursuitSpawn(nav, placed.x, placed.z, state.player.x, state.player.z)
+      if (lane && Math.hypot(lane.x - state.player.x, lane.z - state.player.z) > span.min * 0.7) placed = lane
+    }
     actor.active = true
     actor.slot = slot
     actor.x = placed.x
@@ -177,6 +186,8 @@ function syncRosterToTier(tier) {
     actor.y = slot.kind === 'drone' ? (slot.hoverY || 5.5) : 0
     actor.yaw = placed.yaw
     actor.speed = 0
+    // A fresh driver: no route, no momentum, wheels straight.
+    Object.assign(actor, { lateral: 0, angularVel: 0, wheel: 0, slip: 0, drive: null })
     actor.mesh.visible = true
     syncActorMesh(actor)
     active.push(actor)
@@ -237,6 +248,23 @@ function placeSpawnAwayFromPlayer(x, z, yaw, minPlayerDist) {
   }
   const bounded = clampToBounds(x, z, data.world.bounds, 8)
   return { x: bounded.x, z: bounded.z, yaw }
+}
+
+/**
+ * The nearest point on a street to (x, z), kept a car's half-width inside the
+ * kerb: approach points beside or around the player can fall on a pavement
+ * or inside a building, and a pursuit car sent there drives into it.
+ */
+function onStreet(x, z) {
+  const { segment } = nearestRoad(deps.graph, x, z)
+  if (!segment) return { x, z }
+  const inside = Math.max(0, segment.halfWidth - 1.3)
+  if (segment.horizontal) {
+    const cx = Math.max(Math.min(segment.ax, segment.bx), Math.min(x, Math.max(segment.ax, segment.bx)))
+    return { x: cx, z: segment.az + Math.max(-inside, Math.min(inside, z - segment.az)) }
+  }
+  const cz = Math.max(Math.min(segment.az, segment.bz), Math.min(z, Math.max(segment.az, segment.bz)))
+  return { x: segment.ax + Math.max(-inside, Math.min(inside, x - segment.ax)), z: cz }
 }
 
 function syncActorMesh(actor) {
@@ -396,28 +424,22 @@ function stepActor(actor, px, pz, dt) {
     targetZ = pz + Math.cos(ang) * hold
   }
 
-  const tdx = targetX - actor.x
-  const tdz = targetZ - actor.z
-  const td = Math.hypot(tdx, tdz) || 0.001
-  const wantYaw = Math.atan2(tdx, tdz)
-  let dyaw = wantYaw - actor.yaw
-  while (dyaw > Math.PI) dyaw -= Math.PI * 2
-  while (dyaw < -Math.PI) dyaw += Math.PI * 2
-  actor.yaw += clamp(dyaw, -2.2 * dt, 2.2 * dt)
-
-  const speed = slot.speed * (0.55 + 0.45 * Math.max(0, 1 - Math.abs(dyaw)))
-  actor.speed = speed
-  actor.x += Math.sin(actor.yaw) * speed * dt
-  actor.z += Math.cos(actor.yaw) * speed * dt
-  if (deps.collision) {
-    const res = resolveCircle(deps.collision, actor.x, actor.z, 1.6, 2)
-    actor.x = res.x
-    actor.z = res.z
+  if (slot.behaviour === 'pull-alongside' || slot.behaviour === 'box-in' || slot.behaviour === 'block-intersections') {
+    const street = onStreet(targetX, targetZ)
+    targetX = street.x
+    targetZ = street.z
   }
+  // Drive there on the streets with real car physics: routes, corners,
+  // three-point turns, and solid contact with walls, cars and people. The old
+  // beeline cut through blocks and was only pushed back out of walls.
+  const handling = data.vehicles.archetypes[slot.vehicle || 'compliance-sedan']?.handling || data.vehicles.archetypes['compliance-sedan'].handling
+  const bodies = actorCollisionBodies(deps.scene.children, actor.x, actor.z, actor.mesh, 14, 0)
+  const ctl = stepPursuitCar(actor, { x: targetX, z: targetZ, speed: Math.abs(state.player.speed || 0) }, nav, handling, slot.speed || 18, dt, deps.collision, bodies)
   const bounded = clampToBounds(actor.x, actor.z, data.world.bounds, 6)
   actor.x = bounded.x
   actor.z = bounded.z
-  animateVehicle(actor.mesh, dt, actor.speed, dyaw, false)
+  actor.mesh.userData.speed = Math.max(0, actor.speed)
+  animateVehicle(actor.mesh, dt, actor.speed, actor.wheel || 0, ctl.brake > 0.05)
   syncActorMesh(actor)
 }
 
@@ -559,4 +581,18 @@ export function debugPullPursuersToPlayer() {
     if (actor.kind === 'drone') actor.y = actor.slot?.hoverY || 5.5
     syncActorMesh(actor)
   }
+}
+
+/** Smokes and audits: each active pursuit car's pose and what its driver is doing. */
+export function pursuitDriveSnapshot() {
+  return active.filter((actor) => actor.active && actor.kind === 'vehicle').map((actor) => ({
+    x: actor.x, z: actor.z, yaw: actor.yaw, speed: actor.speed,
+    behaviour: actor.slot?.behaviour || null,
+    routePoints: actor.drive?.route?.length || 0,
+    target: actor.drive?.lastTarget || null,
+    direct: Boolean(actor.drive?.direct),
+    reversing: (actor.drive?.reverse || 0) > 0,
+    blocker: actor.drive?.blocker || null,
+    contact: actor.stuckFrames || 0,
+  }))
 }
