@@ -101,7 +101,9 @@ continuous drivable surfaces, ramps, barriers and camera clearance.
 ## 4. Camera law
 
 Perspective chase is the default. Preserve C/V/CAM cycling, Q/X orbit, Classic
-ISO and Bird's Eye options. Foot movement is camera-relative; the collision-aware
+ISO and Bird's Eye options. In every view a ride steers relative to itself (D
+turns the nose right; backing up, it swings the tail right), never toward a
+screen direction. Foot movement is camera-relative; the collision-aware
 boom, drag look and frame-rate-independent damping keep the actor readable. Driving
 uses damped chase, mild speed distance/FOV and look into turns. No automatic hood
 switch. Space/E interactions and mobile controls preserve their established meanings.
@@ -505,3 +507,67 @@ slow frames and restores it. `quality-core.test.mjs` pins GPU recognition,
 start plans, learned ceilings, the resolution-before-tier order, probes
 that get undone, cooldowns, 120 Hz displays, and that a single hitch does
 not count.
+
+## November 28 driving pass (steering, traffic, pursuit)
+
+A walkthrough on main found the same key steering a car opposite ways
+depending on which way it faced, cars that turned like cursors, traffic that
+spent most of its time waiting, pursuit cars that never moved, and street
+lights standing in junctions. This pass fixes the driving.
+
+**Controls.** Every view steers a ride relative to the ride: W gas, S brake
+then reverse, A/D steer, D turns the nose right and, backing up, swings the
+tail right. Classic, Street 3D and Bird's Eye used to aim at a screen
+direction while W/S stayed gas and brake. Street 3D drifts back behind the
+car a moment after the last manual look. Driving reads keys and stick
+square, so W+D is full gas and full lock; a small thumb nudge steers gently.
+Boards and scooters still push off with any stick direction.
+
+**Handling.** Cars follow a kinematic bicycle model: they turn by their front
+wheels (so a parked car cannot rotate, and the tightest turn is about 4.6 m)
+and lateral grip caps cornering at about 1.2 g for a sedan and 1.6 g for the
+sports cars, beyond which the car pushes wide and the tyres squeal. Each
+archetype has a wheelbase (0.6 of its length; a bus turns like a bus).
+Steering eases to lock in about 0.2 s and recentres faster. The handbrake
+scrubs speed and lets the tail come round. Reverse is a gentle gear capped at
+15–27 km/h. Boards keep their nimble turn-rate model. The chase camera trails
+a touch through turns.
+
+**Traffic.** Junctions grant movements, not whole intersections: movements
+whose paths never come within two half-cars of each other go together, so
+opposite straights share a green and a queue platoons through behind its
+leader; a left turn yields to oncoming straights, and a car that has waited a
+whole cycle goes first. A car enters only when its exit holds it and every car
+granted the same exit ahead of it. Cars follow the Intelligent Driver Model
+(cruise, follow, stop smoothly at lines and for obstacles), slow into turns,
+each at its own pace, and scan ahead along their own path, through the curve
+of a turn. Routing never enters a road that can only end in a cul-de-sac. A
+car stuck behind a stopped one passes it in the other lane when that lane is
+clear well past the pass, and oncoming cars wait at the edge of a pass under
+way, so two never meet head-on. A rammed car slides with the impulse, then
+rejoins its lane or, if knocked too far, stays put as a parked car. Every car
+on the street, pursuit units included, is an obstacle. Brake lights show
+whenever a car slows.
+
+**Pursuit.** Pursuit cars (17, 20 and 23 m/s at Heat 3, 4 and 5) drive the
+streets on the player's car physics: A* over the lane network on traffic's
+lane curves, starting from the street they are on, braking for each bend by
+its curvature, three-point turns, backing out when pinned, overtaking inside
+the kerbs, and holding their spot on arrival. Approach points beside or
+around the player are snapped onto the street. Only close in with a clear,
+car-wide line do they leave the lanes. Spawns sit on a lane facing the
+shortest route to the player.
+
+**Street lights.** Lights were spaced to each street segment's end, which put
+the post in the crossing road at junctions (47 in the city). They now stand
+on the corner pavement.
+
+Evidence: `movement-controls.test.mjs` (every view and heading steers the
+same way, no pivot, grip-limited cornering, reverse, handbrake, steering
+rack), `mobile-input.test.mjs` (square driving axes), `traffic-core.test.mjs`
+(ten minutes with no overlap, no stranded car and no wait over 30 s; passing
+a parked car; passing against oncoming traffic both ways; shunts; a left turn
+yielding), `pursuit-drive.test.mjs` (four multi-block routes over 92% on the
+street, coming about, backing out) and `street-furniture.test.mjs` (no light
+in a roadway). Ten simulated minutes on three seeds: cars moving 97–98% of
+the time (was 51–87%), longest wait 7–9 s (was 154–544 s).
