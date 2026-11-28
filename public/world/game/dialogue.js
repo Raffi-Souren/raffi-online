@@ -1,9 +1,16 @@
 /**
  * RAFFI WORLD — captioned conversations and calls.
  *
- * Dialogue stays in dialogue.json. This module only owns presentation: a
- * compact RPG text box, speaker colour, typewriter timing, queueing, and the
- * two-press "finish text / advance" rhythm used by handheld RPGs.
+ * Dialogue stays in dialogue.json. This module only owns presentation:
+ * speaker colour, typewriter timing, queueing, and the two-press "finish text
+ * / advance" rhythm used by handheld RPGs.
+ *
+ * Two weights. A line the player must read (a briefing, or a mission result
+ * on foot) is the full text box and waits for NEXT; it goes to the front of
+ * the line, so it never surfaces late in the middle of a drive. Everything
+ * else passes through as a subtitle: the speaker inline, a line or two, gone
+ * in a few seconds. Chatter (pursuit barks) only plays into silence, tips play
+ * once a session, and no more than a few passing lines ever wait.
  */
 
 import { bus, data } from '../engine/state.js'
@@ -13,6 +20,10 @@ let queue = []
 let current = null
 let visibleCharacters = 0
 let holdTimer = 0
+/** Lines (or groups) queued with `once`, so a tip is never repeated in a session. */
+const shownOnce = new Set()
+/** Passing lines that may wait behind the one showing. */
+const MAX_WAITING = 3
 
 export function initDialogue(elements) {
   els = elements
@@ -28,21 +39,55 @@ export function initDialogue(elements) {
   bus.on('subtitle', (text) => queueDialogue([{ text }], { duration: 3.4 }))
 }
 
+/**
+ * Queues lines (ids from dialogue.json or inline {text}). Options: blocking,
+ * duration, onComplete, substitutions; `once` (true or a key) plays the lines
+ * only the first time in a session; `ambient` drops them unless nothing else
+ * is showing or waiting.
+ */
 export function queueDialogue(lineIds, options = {}) {
   const items = Array.isArray(lineIds) ? lineIds : [lineIds]
+  if (options.once) {
+    const key = options.once === true ? items.map((item) => typeof item === 'string' ? item : item?.text).join('|') : String(options.once)
+    if (shownOnce.has(key)) return
+    shownOnce.add(key)
+  }
+  if (options.ambient && (current || queue.length)) return
   const resolved = items
     .map((item) => resolveLine(item, options))
     .filter((item) => item?.text)
-
-  for (let i = 0; i < resolved.length; i++) {
-    queue.push({
-      ...resolved[i],
-      blocking: options.blocking ?? resolved[i].blocking ?? false,
-      duration: options.duration ?? resolved[i].duration ?? null,
-      onComplete: i === resolved.length - 1 ? options.onComplete || null : null,
-    })
+  const lines = resolved.map((line, i) => ({
+    ...line,
+    blocking: options.blocking ?? line.blocking ?? false,
+    duration: options.duration ?? line.duration ?? null,
+    onComplete: i === resolved.length - 1 ? options.onComplete || null : null,
+  }))
+  if (!lines.length) {
+    options.onComplete?.()
+    return
+  }
+  const followUps = []
+  if (lines.some((line) => line.blocking)) {
+    // A line to read goes first. Passing lines, on screen or waiting, give
+    // way; any follow-up one carries runs once the line to read is up.
+    for (const item of [current, ...queue]) {
+      if (item && !item.blocking && item.onComplete) followUps.push(item.onComplete)
+    }
+    queue = queue.filter((item) => item.blocking)
+    if (current && !current.blocking) current = null
+    queue.push(...lines)
+  } else {
+    queue.push(...lines)
+    // Never a backlog of stale passing lines: keep the newest few.
+    let passing = queue.filter((item) => !item.blocking && !item.onComplete).length
+    while (passing > MAX_WAITING) {
+      const index = queue.findIndex((item) => !item.blocking && !item.onComplete)
+      queue.splice(index, 1)
+      passing--
+    }
   }
   if (!current) showNext()
+  for (const followUp of followUps) followUp()
 }
 
 function resolveLine(item, options) {
@@ -78,10 +123,14 @@ function showNext() {
   }
 
   visibleCharacters = 0
-  holdTimer = current.duration || Math.max(3.2, Math.min(7.5, 1.8 + current.text.length / 18))
+  // Passing lines hold for a reading pace and go; lines to read wait for NEXT.
+  holdTimer = current.duration || (current.blocking
+    ? Math.max(3.2, Math.min(7.5, 1.8 + current.text.length / 18))
+    : Math.max(2.2, Math.min(5.2, 1.2 + current.text.length / 24)))
   els.root?.classList.add('show')
-  bus.emit('dialogue-state', true)
+  bus.emit('dialogue-state', true, !!current.blocking)
   els.root?.classList.toggle('call', current.delivery === 'call')
+  els.root?.classList.toggle('caption', !current.blocking)
   els.root?.style.setProperty('--speaker-accent', current.accent)
   if (els.kicker) els.kicker.textContent = current.delivery === 'call' ? 'INCOMING CALL' : 'DIALOGUE'
   if (els.speaker) els.speaker.textContent = current.label
@@ -93,7 +142,8 @@ function showNext() {
 export function updateDialogue(dt) {
   if (!current) return
   if (visibleCharacters < current.text.length) {
-    visibleCharacters = Math.min(current.text.length, visibleCharacters + dt * 44)
+    // The box types like a handheld RPG; a subtitle is all but instant.
+    visibleCharacters = Math.min(current.text.length, visibleCharacters + dt * (current.blocking ? 44 : 140))
     if (els.text) els.text.textContent = current.text.slice(0, Math.floor(visibleCharacters))
     if (visibleCharacters >= current.text.length) els.next?.classList.add('ready')
     return
@@ -126,9 +176,9 @@ function finishCurrent() {
 }
 
 function hideBox() {
-  els.root?.classList.remove('show', 'call')
+  els.root?.classList.remove('show', 'call', 'caption')
   if (els.text) els.text.textContent = ''
-  bus.emit('dialogue-state', false)
+  bus.emit('dialogue-state', false, false)
 }
 
 export function isDialogueBlocking() {

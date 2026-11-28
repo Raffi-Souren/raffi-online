@@ -11,6 +11,7 @@
 import { stepVehicle } from '../engine/physics.js'
 import { cameraBoomFraction } from '../engine/camera-obstruction.js'
 import { trafficNetwork, trafficPath } from './traffic-core.js'
+import { openGround, waysOn } from './route.js'
 
 const clamp = (n, a, b) => Math.max(a, Math.min(b, n))
 const wrap = (angle) => Math.atan2(Math.sin(angle), Math.cos(angle))
@@ -75,14 +76,16 @@ function alongStreet(a, b, p, margin = 6) {
  * target on its own street, are dropped, so it never doubles back to a node
  * just to come straight past again.
  */
-function routeLine(nav, car, route, target) {
+function routeLine(nav, car, route, target, via = null) {
   route = route.slice()
   while (route.length >= 2 && alongStreet(route.at(-2), route.at(-1), target)) route.pop()
   while (route.length >= 2 && alongStreet(route[0], route[1], car)) route.shift()
-  // Car and target on the same street: just drive along it.
-  const street = streetOf(nav, car)
+  // Car (or the street it is heading out to) and target on the same street:
+  // just drive along it.
+  const street = via?.street || streetOf(nav, car)
   if (street && street === streetOf(nav, target)) route = []
   const line = [{ x: car.x, z: car.z }]
+  if (via) line.push({ x: via.x, z: via.z })
   if (nav.lanes && route.length >= 2) {
     for (let i = 0; i + 1 < route.length; i++) {
       const path = trafficPath(nav.network, route[i].id, route[i + 1].id, route[i + 2]?.id || null, nav.lanes)
@@ -111,7 +114,7 @@ function nearestNode(nav, x, z) {
  * node in a straight line can be on a side street, which sent the car off its
  * road and across a block.)
  */
-function startNode(nav, car, goal) {
+function startNode(nav, car, goal, world = null) {
   let best = null, bestD = Infinity
   for (const edge of nav.network.edges.values()) {
     const vx = edge.bx - edge.ax, vz = edge.bz - edge.az, length = vx * vx + vz * vz
@@ -119,19 +122,48 @@ function startNode(nav, car, goal) {
     const d = Math.hypot(edge.ax + vx * t - car.x, edge.az + vz * t - car.z)
     if (d < bestD) { bestD = d; best = edge }
   }
-  if (!best || bestD > best.halfWidth + 8) return nearestNode(nav, car.x, car.z)
+  if (!best) return { node: nearestNode(nav, car.x, car.z), via: null }
+  if (bestD > best.halfWidth + 8) return offStreetStart(nav, car, goal, world)
   const fx = Math.sin(car.yaw), fz = Math.cos(car.yaw)
   let choice = null, cost = Infinity
   for (const id of [best.a, best.b]) {
     const node = nav.network.nodes.get(id)
     const behind = (node.x - car.x) * fx + (node.z - car.z) * fz < 0
-    const route = pursuitRoute(nav, node, goal)
-    if (!route.length) continue
-    let trip = Math.hypot(node.x - car.x, node.z - car.z) + (behind ? 30 : 0)
-    for (let i = 1; i < route.length; i++) trip += Math.hypot(route[i].x - route[i - 1].x, route[i].z - route[i - 1].z)
-    if (trip < cost) { cost = trip; choice = node }
+    const trip = routeLength(pursuitRoute(nav, node, goal))
+    if (trip === Infinity) continue
+    const total = Math.hypot(node.x - car.x, node.z - car.z) + (behind ? 30 : 0) + trip
+    if (total < cost) { cost = total; choice = node }
   }
-  return choice || nearestNode(nav, car.x, car.z)
+  return { node: choice || nearestNode(nav, car.x, car.z), via: null }
+}
+
+/** Length of a node route; Infinity when there is none. */
+function routeLength(route) {
+  if (!route.length) return Infinity
+  let total = 0
+  for (let i = 1; i < route.length; i++) total += Math.hypot(route[i].x - route[i - 1].x, route[i].z - route[i - 1].z)
+  return total
+}
+
+/**
+ * Off the streets (a plaza, a car park): out to the nearest street it can
+ * reach in a straight line, joining it in the lane for whichever way along
+ * it makes the cheaper trip. (The nearest junction can be through a building.)
+ */
+function offStreetStart(nav, car, goal, world) {
+  const way = waysOn([...nav.network.edges.values()], car, (a, b) => openGround(world, a, b))[0]
+  if (!way) return { node: nearestNode(nav, car.x, car.z), via: null }
+  let choice = null, cost = Infinity
+  for (const id of [way.s.a, way.s.b]) {
+    const node = nav.network.nodes.get(id)
+    const total = Math.hypot(node.x - way.x, node.z - way.z) + routeLength(pursuitRoute(nav, node, goal))
+    if (total < cost) { cost = total; choice = node }
+  }
+  if (!choice) return { node: nearestNode(nav, car.x, car.z), via: null }
+  // Keep right, facing the way it will drive.
+  const dx = choice.x - way.x, dz = choice.z - way.z, length = Math.hypot(dx, dz) || 1
+  const lane = Math.min(1.8, way.s.halfWidth - 1.25)
+  return { node: choice, via: { x: way.x - (dz / length) * lane, z: way.z + (dx / length) * lane, street: way.s } }
 }
 
 /** Shortest street route between two nodes (A*), as node positions. */
@@ -264,8 +296,8 @@ export function stepPursuitCar(car, target, nav, handling, cruise, dt, world, bo
   if (!direct && nav.nodes.length) {
     const goal = nearestNode(nav, target.x, target.z)
     if (driver.replan <= 0 || goal !== driver.targetNode || !driver.route.length) {
-      const route = pursuitRoute(nav, startNode(nav, car, goal), goal)
-      driver.route = routeLine(nav, car, route, target)
+      const start = startNode(nav, car, goal, world)
+      driver.route = routeLine(nav, car, pursuitRoute(nav, start.node, goal), target, start.via)
       driver.targetNode = goal
       driver.replan = 1.2
     }

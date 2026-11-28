@@ -62,7 +62,8 @@ test('DEAL CLOCK uses the authored lobby radius boundary', () => {
 
 test('DEAL CLOCK counts each lobby only once', () => {
   const run = activeRun()
-  const actor = { mode: 'vehicle', x: -100, z: -250 }
+  const first = run.route.points[0]
+  const actor = { mode: 'vehicle', x: first.x, z: first.z }
   assert.equal(stepMissionRun(run, actor, 1).filter((event) => event.type === 'point').length, 1)
   assert.equal(stepMissionRun(run, actor, 1).filter((event) => event.type === 'point').length, 0)
   assert.deepEqual(run.completedPointIndexes, [0])
@@ -99,10 +100,26 @@ test('DEAL CLOCK times out at its authored limit and remains retryable', () => {
 })
 
 test('unordered routes choose the nearest incomplete stop', () => {
-  const run = activeRun()
-  assert.equal(nextMissionPoint(run, { x: -80, z: -250 }).index, 0)
+  // DEAL CLOCK's stops with the order taken off.
+  const unordered = structuredClone(dealClock)
+  const stops = unordered.objectives.find((objective) => objective.kind === 'goto-vehicle')
+  delete stops.ordered
+  const run = activateMissionRun(createMissionRun(unordered))
+  const west = stops.points.findIndex((point) => point.x === -100 && point.z === -250)
+  assert.equal(nextMissionPoint(run, { x: -80, z: -250 }).index, west)
   stepMissionRun(run, { mode: 'vehicle', x: -100, z: -250 }, 1)
-  assert.notEqual(nextMissionPoint(run, { x: -80, z: -250 }).index, 0)
+  assert.notEqual(nextMissionPoint(run, { x: -80, z: -250 }).index, west)
+})
+
+test('DEAL CLOCK runs its stops in order, a lap of the block from where the loaner points', () => {
+  const run = activeRun()
+  const [first, second] = run.route.points
+  // Driving past a later stop first does not count it.
+  stepMissionRun(run, { mode: 'vehicle', x: second.x, z: second.z }, 1)
+  assert.deepEqual(run.completedPointIndexes, [])
+  assert.equal(nextMissionPoint(run, { x: second.x, z: second.z }).index, 0)
+  stepMissionRun(run, { mode: 'vehicle', x: first.x, z: first.z }, 1)
+  assert.equal(nextMissionPoint(run, { x: first.x, z: first.z }).index, 1)
 })
 
 test('mission clock formatting is stable at minute boundaries', () => {

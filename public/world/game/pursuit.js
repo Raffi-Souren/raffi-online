@@ -348,7 +348,8 @@ export function updatePursuit(dt) {
   barkT -= dt
   if (barkT <= 0 && active[0]?.slot?.lines?.length) {
     const lines = active[0].slot.lines
-    queueDialogue(lines[Math.floor(Math.random() * lines.length)], { duration: 2.4 })
+    // Chatter: only into silence, never queued behind a call or a mission line.
+    queueDialogue(lines[Math.floor(Math.random() * lines.length)], { duration: 2.4, ambient: true })
     barkT = 8 + Math.random() * 6
   }
 
@@ -457,8 +458,9 @@ function beginCatch() {
   const lines = tuning.catchLines
   const line = lines[catchLineIndex % lines.length]
   catchLineIndex += 1
-  queueDialogue(line, { blocking: true, duration: 2.8 })
-  toast('CAUGHT · TRY AGAIN', 3.2)
+  // A caption read during the hold and fade, which already say CAUGHT; control
+  // comes back on its own, so nothing waits for NEXT and no toast repeats it.
+  queueDialogue(line, { duration: 2.8 })
   bus.emit('pursuit', { type: 'caught', tier: currentTier })
 }
 

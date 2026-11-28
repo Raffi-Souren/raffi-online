@@ -420,6 +420,15 @@ function updateObjectiveLine() {
   setObjective(formatObjective(run, data.missions.templates))
 }
 
+/**
+ * A result that lands mid-drive is a call to drive through: a box that waits
+ * for NEXT would stop the car dead in the street. On foot it waits to be read.
+ * Either way the HUD already shows the next step.
+ */
+function resultMustBeRead() {
+  return state.mode !== 'vehicle'
+}
+
 function failMission(line) {
   const mission = run?.mission
   if (!mission) return
@@ -428,7 +437,7 @@ function failMission(line) {
   setWaypoint(mission.marker, mission.name)
   setObjective('TRY AGAIN · ' + mission.name)
   offered = mission
-  queueDialogue(line || mission.objectives.find((item) => item.failLine)?.failLine, { blocking: true })
+  queueDialogue(line || mission.objectives.find((item) => item.failLine)?.failLine, { blocking: resultMustBeRead() })
 }
 
 function completeMission() {
@@ -442,11 +451,11 @@ function completeMission() {
   setMarker(null)
   setWaypoint(null)
   setObjective(mission.name + ' COMPLETE')
-  const unlockedNames = (mission.reward?.unlocks || []).join(' + ')
+  const unlockedNames = (mission.reward?.unlocks || []).map((id) => data.missions.missions.find((item) => item.id === id)?.name || id).join(' + ')
   if (unlockedNames) bus.emit('toast', unlockedNames + ' UNLOCKED')
   if (endCard) showEndCard()
   queueDialogue(mission.reward?.line, {
-    blocking: true,
+    blocking: resultMustBeRead(),
     onComplete: () => {
       offered = nextSupportedMission()
       if (offered) focusFirstMission()
