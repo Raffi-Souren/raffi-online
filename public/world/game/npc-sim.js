@@ -331,11 +331,18 @@ export function updateNpcSim(dt, ctx = {}) {
     }
     // Locomotion
     const oldX = a.x, oldZ = a.z
-    const speed = simTime<a.recoverUntil ? 0 : a.verb === 'flee'
+    // Jabbed: flinch on the spot for a beat before running off.
+    const flinching = streetReaction && state.time - streetReaction.start < 0.35
+    const wanted = simTime<a.recoverUntil || flinching ? 0 : a.verb === 'flee'
       ? (a.arch.speed?.run || 3.2)
       : a.verb === 'walk' || a.verb === 'enter' || a.verb === 'buy'
         ? (a.activity?.walkSpeed || a.arch.speed?.walk || 1.4)
         : 0
+    // People speed up and slow down (about 6 and 9 m/s²) rather than
+    // jumping straight to a run: a startled sprint no longer pops on.
+    a.moveSpeed ??= wanted
+    a.moveSpeed += Math.max(-9 * dt, Math.min(6 * dt, wanted - a.moveSpeed))
+    const speed = a.moveSpeed
 
     if (speed > 0.05) {
       while(a.detour?.points.length && Math.hypot(a.detour.points[0].x-a.x,a.detour.points[0].z-a.z)<.25)a.detour.points.shift()
@@ -345,8 +352,12 @@ export function updateNpcSim(dt, ctx = {}) {
       const dist = Math.hypot(dx, dz)
       if (dist > (a.detour?.points.length ? .18 : .4)) {
         const wantedYaw = Math.atan2(dx, dz)
-        a.yaw += Math.atan2(Math.sin(wantedYaw - a.yaw), Math.cos(wantedYaw - a.yaw)) * Math.min(1, dt * 9)
-        const step = Math.min(speed * dt, dist)
+        const off = Math.atan2(Math.sin(wantedYaw - a.yaw), Math.cos(wantedYaw - a.yaw))
+        a.yaw += off * Math.min(1, dt * 9)
+        // Turn first, then go: nobody runs backwards or sideways away from a
+        // threat, so ground speed waits on facing the way out.
+        const facing = Math.max(0, Math.min(1, (Math.cos(off) + 0.2) / 1.2))
+        const step = Math.min(speed * facing * dt, dist)
         let nx = a.x + dx / dist * step
         let nz = a.z + dz / dist * step
         const res = resolveCircle(collisionRef, nx, nz, NPC_RADIUS, 3)

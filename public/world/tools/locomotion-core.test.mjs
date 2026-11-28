@@ -3,6 +3,7 @@ import fs from 'node:fs'
 import test from 'node:test'
 import {
   bufferPress, consumeBuffered, createActionBuffer, createLocomotion, movementTuning, stepLocomotion, strideTimeScale, withinCoyote,
+  HUMAN_GAIT, gaitPhaseRate, gaitWeights,
 } from '../game/locomotion-core.js'
 
 const tuning = movementTuning(JSON.parse(fs.readFileSync(new URL('../data/movement.json', import.meta.url), 'utf8')))
@@ -117,4 +118,39 @@ test('coyote time allows a hop 90 ms after leaving a lip but not 120 ms', () => 
   assert.equal(withinCoyote(5, 5.09, tuning.coyoteMs), true)
   assert.equal(withinCoyote(5, 5.12, tuning.coyoteMs), false)
   assert.equal(withinCoyote(-Infinity, 5, tuning.coyoteMs), false)
+})
+
+test('the gait blend never pops: weights sum to 1 and change smoothly with speed', () => {
+  let previous = gaitWeights(0)
+  for (let speed = 0.02; speed <= 7.5; speed += 0.02) {
+    const weights = gaitWeights(speed)
+    const total = Object.values(weights).reduce((sum, value) => sum + value, 0)
+    assert.ok(Math.abs(total - 1) < 1e-9, `weights sum to ${total} at ${speed.toFixed(2)} m/s`)
+    for (const name of Object.keys(weights)) {
+      // A 2 cm/s change of speed (one frame of hard acceleration) moves no clip more than a few percent.
+      assert.ok(Math.abs(weights[name] - previous[name]) < 0.06, `${name} jumps at ${speed.toFixed(2)} m/s`)
+    }
+    previous = weights
+  }
+})
+
+test('a steady walk is all walk and a steady run is all sprint; only changes of pace blend', () => {
+  assert.equal(gaitWeights(0).idle, 1)
+  assert.equal(gaitWeights(tuning.walkSpeed).walk, 1)
+  assert.equal(gaitWeights(tuning.runSpeed).sprint, 1)
+  const between = gaitWeights((tuning.walkSpeed + tuning.runSpeed) / 2)
+  assert.ok(between.walk + between.run + between.sprint > 0.99 && between.idle === 0)
+})
+
+test('the shared phase turns with ground speed, so planted feet keep pace with the ground', () => {
+  const durations = { walk: 1.1, run: 0.72, sprint: 0.64 }
+  for (const speed of [0.5, 1.85, 2.8, 3.4, 4.2, 5.2, 6]) {
+    const weights = gaitWeights(speed)
+    const rate = gaitPhaseRate(speed, weights, HUMAN_GAIT, durations)
+    let distance = 0, total = 0
+    for (const clip of HUMAN_GAIT) { distance += (weights[clip.name] || 0) * clip.speed * durations[clip.name]; total += weights[clip.name] || 0 }
+    // One cycle covers the blended stride: rate × stride = ground speed.
+    assert.ok(Math.abs(rate * distance / (total || 1) - speed) < 1e-9, `feet slide at ${speed} m/s`)
+  }
+  assert.equal(gaitPhaseRate(0, gaitWeights(0), HUMAN_GAIT, durations), 0)
 })

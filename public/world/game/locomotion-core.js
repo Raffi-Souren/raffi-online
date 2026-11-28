@@ -137,6 +137,69 @@ export function strideTimeScale(speed, clipStrideSpeed) {
   return clamp(speed / clipStrideSpeed, 0.7, 1.4)
 }
 
+/**
+ * The clips a person moves with on foot: the ground speed each was authored
+ * at, and the band of speeds over which it plays at full weight. Between
+ * bands the neighbours cross-fade, so speeding up or slowing down blends from
+ * one gait to the next instead of popping from clip to clip.
+ */
+export const HUMAN_GAIT = [
+  { name: 'walk', speed: 1.85, from: 0.9, to: 2.9 },
+  { name: 'run', speed: 3.8, from: 3.8, to: 4.6 },
+  { name: 'sprint', speed: 5.7, from: 5.7, to: Infinity },
+]
+/** Below this ground speed a person stands. */
+export const GAIT_START = 0.15
+
+const smooth = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t) }
+
+/** Weights for idle and each gait clip at a ground speed; they sum to 1. */
+export function gaitWeights(speed, gait = HUMAN_GAIT) {
+  const weights = { idle: 0 }
+  for (const clip of gait) weights[clip.name] = 0
+  const s = Math.max(0, speed || 0)
+  if (!gait.length || s <= GAIT_START) { weights.idle = 1; return weights }
+  if (s < gait[0].from) {
+    const t = smooth((s - GAIT_START) / (gait[0].from - GAIT_START))
+    weights.idle = 1 - t
+    weights[gait[0].name] = t
+    return weights
+  }
+  for (let i = 0; i < gait.length; i++) {
+    const clip = gait[i], next = gait[i + 1]
+    if (!next || s <= clip.to) { weights[clip.name] = 1; return weights }
+    if (s < next.from) {
+      const t = smooth((s - clip.to) / (next.from - clip.to))
+      weights[clip.name] = 1 - t
+      weights[next.name] = t
+      return weights
+    }
+  }
+  return weights
+}
+
+/**
+ * How fast (cycles per second) a gait blend's shared phase turns so each foot
+ * stays planted on the ground: ground speed over the blended distance one
+ * cycle of the clips covers. `durations` are clip lengths in seconds.
+ */
+export function gaitPhaseRate(speed, weights, gait, durations) {
+  let distance = 0, total = 0
+  for (const clip of gait) {
+    const weight = weights[clip.name] || 0
+    if (!weight || !(durations[clip.name] > 0)) continue
+    distance += weight * clip.speed * durations[clip.name]
+    total += weight
+  }
+  if (!total) {
+    const first = gait.find((clip) => durations[clip.name] > 0)
+    if (!first) return 0
+    distance = first.speed * durations[first.name]
+    total = 1
+  }
+  return Math.max(0, speed || 0) / (distance / total)
+}
+
 /** A press made slightly before it becomes legal still counts (input buffer). */
 export function createActionBuffer(windowMs = DEFAULT_MOVEMENT.inputBufferMs) {
   return { pressedAt: -Infinity, window: windowMs / 1000 }

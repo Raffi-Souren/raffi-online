@@ -180,6 +180,30 @@ test('a light thumb on the stick steers a car a little, and more as it pushes fu
   assert.ok(firm < light * 2, `steering did not grow with the thumb (${light.toFixed(3)} then ${firm.toFixed(3)})`)
 })
 
+test('a jab plants the feet and squares up: no gliding on at a run in the jab pose', (t) => {
+  const { world } = setup(t)
+  const time = state.time
+  t.after(() => { state.time = time; state.player.rootedUntil = -Infinity; state.player.faceYaw = null })
+  state.time = 10
+  const run = input(0, 1, { run: true })
+  for (let i = 0; i < 60; i++) updatePlayer(dt, run, world, 0)
+  const running = state.player.speed
+  assert.ok(running > 4, 'never got up to a run: ' + running)
+  // The jab (game/street-combat.js) roots the player and names who to face: off to the right.
+  state.player.rootedUntil = state.time + 0.42
+  state.player.faceYaw = state.player.yaw - Math.PI / 2
+  const start = { x: state.player.x, z: state.player.z }
+  for (let i = 0; i < 25; i++) { state.time += dt; updatePlayer(dt, run, world, 0) }
+  const glide = Math.hypot(state.player.x - start.x, state.player.z - start.z)
+  assert.ok(state.player.speed < 1.2, 'still running through the jab: ' + state.player.speed.toFixed(2))
+  assert.ok(glide < running * 0.42 * 0.5, `glided ${glide.toFixed(2)} m through the jab`)
+  const off = Math.atan2(Math.sin(state.player.faceYaw - state.player.yaw), Math.cos(state.player.faceYaw - state.player.yaw))
+  assert.ok(Math.abs(off) < 0.1, 'did not square up to the target: ' + off.toFixed(2))
+  // Once the jab is out, the run picks up again.
+  for (let i = 0; i < 60; i++) { state.time += dt; updatePlayer(dt, run, world, 0) }
+  assert.ok(state.player.speed > 4)
+})
+
 test('a sideways push alone steers a car but does not drive it; boards still kick off', (t) => {
   const { scene, world } = setup(t)
   setCameraMode('classic')

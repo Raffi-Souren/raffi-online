@@ -348,14 +348,23 @@ function updateWalking(dt, input, world, beatPhase) {
   loco.vz = p.vz
   loco.yaw = p.yaw
   player.stagger = Math.max(0, player.stagger - dt)
+  // Throwing a jab plants the feet (game/street-combat.js): the stick only
+  // shuffles, there is no sprint, and the body squares up to the target.
+  const rooted = (p.rootedUntil ?? -Infinity) > state.time
+  const yawBefore = loco.yaw
   stepLocomotion(loco, {
     x: mag > 0.001 ? wantX / mag : 0,
     z: mag > 0.001 ? wantZ / mag : 0,
     magnitude: mag,
     // Out of breath (game/life.js): no sprint until stamina is back.
-    run: !!input.run && !p.sprintLocked,
-    scale: (player.stagger > 0 ? 0.5 : 1) * (player.wallContact ? tuning.wallBrush : 1),
+    run: !!input.run && !p.sprintLocked && !rooted,
+    scale: (player.stagger > 0 ? 0.5 : 1) * (player.wallContact ? tuning.wallBrush : 1) * (rooted ? 0.12 : 1),
   }, dt, tuning)
+  if (rooted && Number.isFinite(p.faceYaw)) {
+    // The target, not the stick, sets the facing while the jab is out.
+    loco.yaw = yawBefore + Math.atan2(Math.sin(p.faceYaw - yawBefore), Math.cos(p.faceYaw - yawBefore)) * (1 - Math.exp(-22 * dt))
+    loco.yawRate = 0
+  }
   p.vx = loco.vx
   p.vz = loco.vz
 
