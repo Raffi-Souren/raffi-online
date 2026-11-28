@@ -329,7 +329,9 @@ try {
   assert.equal(snap.completedKinds.includes('evade'), false)
 
   await page.evaluate(() => window.RAFFI_WORLD.setComplianceTier(0))
-  await page.waitForTimeout(280)
+  // Completion lands on a simulation step and the end card on the frame after
+  // it; on a slow runner a frame alone can take longer than a fixed wait.
+  await page.waitForFunction(() => window.RAFFI_WORLD.missionSnapshot().completed.includes('blackout') && document.getElementById('end-card')?.classList.contains('show'), null, { timeout: 15_000 }).catch(() => {})
   snap = await page.evaluate(() => window.RAFFI_WORLD.missionSnapshot())
   assert.ok(snap.completed.includes('blackout'), 'blackout: ' + JSON.stringify(snap))
   assert.equal(
