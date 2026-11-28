@@ -244,16 +244,18 @@ export function updateCamera(dt, focus, velocity, aspect, collisionWorld = null)
   const ax = clamp(velocity.x * laScale, -c.lookAheadMax, c.lookAheadMax)
   const az = clamp(velocity.z * laScale, -c.lookAheadMax, c.lookAheadMax)
 
-  // Chase: stay behind the actor, snappy enough that W always matches "forward
-  // on screen". Free: leave yaw to Q/X orbit only.
+  // Chase: stay behind the actor. Free: Q/X orbit on foot; while driving it
+  // drifts back behind the car once you stop looking around.
   if (mode.id === 'chase' && cam.orbitHold === 0) {
     if (mounted) {
-      // Driving: snap hard behind the vehicle so W always reads as "forward".
+      // Driving: trail the car a touch through turns, so a corner reads as the
+      // car turning rather than the whole street spinning. Steering belongs to
+      // the car, so a lagging lens never changes what a key does.
       const behind = (state.player.yaw || 0) + Math.PI
       let dy = behind - cam.desiredYaw
       while (dy > Math.PI) dy -= Math.PI * 2
       while (dy < -Math.PI) dy += Math.PI * 2
-      cam.desiredYaw += dy * (1 - Math.exp(-8 * dt))
+      cam.desiredYaw += dy * (1 - Math.exp(-4.5 * dt))
       cam.desiredPitch = 0.38
     } else {
       // On foot: only glide behind the walker when they are (near) stopped.
@@ -274,6 +276,16 @@ export function updateCamera(dt, focus, velocity, aspect, collisionWorld = null)
     // Keep free cam from going flat on the road when riding.
     const minP = 0.06
     cam.desiredPitch = clamp(cam.desiredPitch, minP, 1.15)
+    // Driving: a few seconds after the last manual look, settle back behind
+    // the car the way open-world cameras recentre, so the street ahead is on
+    // screen and left on the stick is left on screen.
+    if (mounted && cam.orbitHold === 0 && (state.player.speed || 0) > 2) {
+      const behind = (state.player.yaw || 0) + Math.PI
+      let dy = behind - cam.desiredYaw
+      while (dy > Math.PI) dy -= Math.PI * 2
+      while (dy < -Math.PI) dy += Math.PI * 2
+      cam.desiredYaw += dy * (1 - Math.exp(-2.2 * dt))
+    }
   } else if (mode.id === 'birds') {
     cam.desiredPitch = (c.birdsPitchDeg || 72) * DEG
   } else if (!persp) {
@@ -416,14 +428,15 @@ function updatePerspRig(dt, sx, sy, focus, collisionWorld) {
 }
 
 /**
- * Movement axes for WASD / stick.
+ * Movement axes for WASD / stick on foot.
  *
- * CHASE 3D while driving — body-relative:
- *   W = drive forward, A/D = steer relative to the vehicle.
- *
- * Walking in every view, plus FREE / CLASSIC / BIRDS driving — camera axes:
+ * Walking in every view — camera axes:
  *   W = into the frame, D = toward the right edge of the screen.
  *   Uses the camera's world +X / -Z so signs stay stable in every yaw.
+ *
+ * Driving does not aim with these: every ride steers relative to its own body
+ * in every view (W gas, S brake/reverse, A/D steer; see updateDriving). CHASE
+ * 3D still answers body-relative axes while mounted for callers that ask.
  */
 export function movementBasis() {
   const mode = getCameraMode()

@@ -269,6 +269,7 @@ export function exitVehicle(collisionWorld = null) {
   v.speed = 0
   v.lateral = 0
   v.angularVel = 0
+  v.wheel = 0
   v.stuckFrames = 0
   player.vehicle = null
   player.skatePose = null
@@ -448,70 +449,24 @@ function updateDriving(dt, input, world, beatPhase = 0) {
     if(ride.done)finishGrind()
     return
   }
-  const basis = movementBasis()
   const inputMag = Math.hypot(input.move.x, input.move.y)
   const microRide = v.kind === 'skateboard' || v.kind === 'scooter'
 
-  // Steering is screen-relative in classic/free/birds: the pressed direction
-  // is where the ride goes on screen — cars included, so Right never reads as
-  // "left" when the nose points at the viewer. Chase 3D stays body-relative
-  // (camera sits behind you, so nose-relative already matches the screen).
-  const chaseCam = getCameraMode().id === 'chase'
-  let steer = 0
-  /** cos(nose vs stick) — 1 aligned, 0 perpendicular, -1 opposite. */
-  let aimAlignment = 1
-  // While braking to a stop (Down held, still rolling forward), aim only the
-  // lateral axis — otherwise "brake" would read as "U-turn to face the viewer"
-  // and the ride would swerve mid-stop.
-  const brakingForward = input.brake > 0.05 && v.speed > 0.15
-  const aimX = input.move.x
-  const aimY = brakingForward ? 0 : input.move.y
-  const aimMag = Math.hypot(aimX, aimY)
-  if (!chaseCam && aimMag > 0.12) {
-    const wantX = basis.rx * aimX + basis.fx * aimY
-    const wantZ = basis.rz * aimX + basis.fz * aimY
-    const desiredYaw = Math.atan2(wantX, wantZ)
-    const reversing = v.speed < -0.15
-    // Aim the direction of travel: the nose, or the tail while backing up —
-    // so the ride always moves toward the pressed screen direction.
-    const travelYaw = reversing ? v.yaw + Math.PI : v.yaw
-    let diff = desiredYaw - travelYaw
-    while (diff > Math.PI) diff -= Math.PI * 2
-    while (diff < -Math.PI) diff += Math.PI * 2
-    aimAlignment = Math.cos(diff)
-    // Stable U-turn: near 180° the shortest-arc sign is arbitrary — commit to
-    // the direction we were already turning instead of flip-flopping.
-    if (Math.abs(diff) > 2.75 && player.steerBias !== 0) {
-      diff = Math.abs(diff) * player.steerBias
-    }
-    steer = clamp(diff * 1.4, -1, 1)
-    // stepVehicle flips steer while reversing (reverseSign); cancel that so
-    // the screen-relative aim stays authoritative.
-    if (reversing) steer = -steer
-  } else {
-    // Chase cam (behind the car): match the screen like walking does. The rig
-    // sits behind the nose, so a raw +move.x (D) actually swings the nose to
-    // screen-LEFT — verified by projecting the nose through the chase camera.
-    // Negate so D steers screen-right and A steers screen-left, same as on foot.
-    steer = clamp(-input.move.x, -1, 1)
-  }
+  // Steering belongs to the ride in every view, as in a real car: D turns the
+  // nose to the driver's right whichever way the car faces on screen, and
+  // backing up with D swings the tail to the right. No camera changes what a
+  // key means. (Classic, Street 3D and Bird's Eye used to aim at a screen
+  // direction while W/S stayed gas and brake, so the same key steered
+  // opposite ways as the car came about.) In this engine a rising yaw turns
+  // the nose left, hence the sign.
+  let steer = clamp(-(input.drive?.x ?? input.move.x), -1, 1)
   if (Math.abs(steer) < 0.08) steer = 0
-  if (Math.abs(steer) > 0.1) player.steerBias = Math.sign(steer)
-  else if (inputMag < 0.12) player.steerBias = 0
 
   // During a kickflip, keep rolling forward — no brake cut mid-air.
-  // Aim-based auto-throttle scales with how aligned the ride already is with
-  // the pressed direction: turn first, then accelerate. It fixes two things a
-  // car needs in screen-relative view: pressing a pure sideways direction now
-  // drives (used to give zero throttle), and a diagonal no longer bogs the car
-  // down — the raw move vector normalizes, so W+D alone was only ~70% gas.
-  // Enabled for the board/scooter and for cars while NOT braking; chase cam and
-  // the explicit GAS/W throttle are untouched.
+  // Boards and scooters push off with any stick direction, the way you kick a
+  // board along while carving; cars need the gas.
   const tricking = !!player.trick
-  const aimEligible = (microRide || (!chaseCam && aimMag > 0.12)) && input.brake < 0.05
-  const aimThrottle = aimEligible && inputMag > 0.15
-    ? inputMag * Math.max(0, aimAlignment)
-    : 0
+  const aimThrottle = microRide && input.brake < 0.05 && inputMag > 0.15 ? inputMag : 0
   const ctl = {
     throttle: tricking
       ? Math.max(input.throttle, 0.55)
@@ -571,7 +526,8 @@ function updateDriving(dt, input, world, beatPhase = 0) {
   // Kickflip: rotate around the board's forward axis (local Z after yaw).
   v.mesh.rotation.z = flip
   if (!player.trick) {
-    animateVehicle(v.mesh, dt, v.speed, steer, ctl.brake > 0.05)
+    // The wheels on screen follow the steering rack, not the raw key.
+    animateVehicle(v.mesh, dt, v.speed, Number.isFinite(v.wheel) ? v.wheel : steer, ctl.brake > 0.05)
     v.mesh.rotation.z = 0
   }
 

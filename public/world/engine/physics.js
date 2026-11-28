@@ -355,11 +355,34 @@ export function clampToBounds(x, z, bounds, margin = 4) {
 
 // ------------------------------------------------------------- vehicle ---
 
+/** Boards and scooters keep the nimble turn-rate model; everything else steers like a car. */
+const isMicroRide = (v) => v.kind === 'skateboard' || v.kind === 'scooter'
+
+/**
+ * How hard a car can turn right now, from its wheels and its grip, in rad/s
+ * (positive turns the nose left). A kinematic bicycle: the car follows its
+ * front wheels, so it cannot rotate standing still and backing up swings the
+ * tail the way the wheels point. Lock eases off with speed, and lateral grip
+ * caps cornering at about 1.2 g for a sedan and 1.6 g for the sports cars,
+ * beyond which the car pushes wide instead of turning tighter. A pulled
+ * handbrake lets the tail come round past that limit.
+ */
+export function carYawTarget(h, speed, wheel, handbrake = false) {
+  const speedAbs = Math.abs(speed)
+  const lock = (h.maxSteer ?? 0.55) / (1 + speedAbs / (h.steerFadeSpeed ?? 18))
+  const kinematic = speed * Math.tan(wheel * lock) / (h.wheelbase ?? 2.7)
+  const grip = (h.lateralGrip ?? h.grip * 1.3) * (handbrake ? 1.6 : 1)
+  const limit = grip / Math.max(speedAbs, 0.5)
+  const wanted = handbrake && speedAbs > 4 ? kinematic * 1.5 : kinematic
+  return { yaw: clamp(wanted, -limit, limit), push: Math.max(0, Math.abs(wanted) - limit) / Math.max(limit, 1e-6) }
+}
+
 /**
  * Arcade car step. Grip-based, drift on handbrake, soft speed cap, no damage
- * model beyond cosmetic. Deliberately simple: this is a satire city, not a sim.
+ * model beyond cosmetic. Grounded enough to read as a car, simple enough for
+ * a satire city.
  *
- * @param v   vehicle state {x,z,yaw,speed,lateral,angularVel}
+ * @param v   vehicle state {x,z,yaw,speed,lateral,angularVel,wheel}
  * @param h   handling block from vehicles.json
  * @param ctl {throttle, brake, steer, handbrake} each -1..1 / 0..1
  */
@@ -368,14 +391,20 @@ export function stepVehicle(v, h, ctl, dt, world, bodies = []) {
   const brake = clamp(ctl.brake, 0, 1)
   const steer = clamp(ctl.steer, -1, 1)
   const handbrake = ctl.handbrake ? 1 : 0
+  const car = !isMicroRide(v)
 
   // Longitudinal: S brakes then reverses with real bite (no long dead zone).
+  // Reverse gear pulls gently in a car and runs out of pull near its top
+  // reverse speed instead of overshooting it; a board kicks off either way.
   let accel = throttle * h.accel
   if (brake > 0) {
     if (v.speed > 0.12) accel -= brake * h.brake
+    else if (car) accel -= brake * Math.min(h.accel * (h.reversePower ?? 0.95), h.reverseAccel ?? 4.5) * Math.sqrt(clamp(1 + v.speed / Math.max(h.reverse, 0.5), 0, 1))
     else accel -= brake * h.accel * (h.reversePower ?? 0.95)
   }
   if (throttle > 0.01 && v.speed < -0.12) accel = throttle * h.brake * 0.85
+  // A pulled handbrake locks the rear wheels, so it scrubs speed as well as grip.
+  if (car && handbrake && Math.abs(v.speed) > 0.5) accel -= Math.sign(v.speed) * (h.handbrakeDecel ?? 5)
   accel -= v.speed * h.drag * 0.12
   v.speed += accel * dt
 
@@ -390,25 +419,39 @@ export function stepVehicle(v, h, ctl, dt, world, bodies = []) {
     else v.speed -= Math.sign(v.speed) * fric
   }
 
-  // Steer at crawl — min authority so A/D works when almost stopped.
-  const speedFrac = Math.min(1, Math.abs(v.speed) / top)
-  const authority = 1 - h.steerFalloff * speedFrac
-  // Steer DIRECTION used to hard-flip at v.speed < -0.15, which snapped the
-  // car's rotation the opposite way the instant it crossed into reverse — the
-  // "weird" feeling when turning the car around. Blend the sign smoothly across
-  // the zero-speed band instead, with a small forward-signed floor so you can
-  // still pivot away from a dead stop (never a reverse-signed floor, which is
-  // exactly the snap we're removing).
-  const dir = clamp(v.speed / 0.5, -1, 1)
-  const dirSign = Math.abs(dir) < 0.15 ? 0.15 : dir
-  const steerSpeed = h.steerSpeed || 3.2
-  const minAuthority = h.minSteerAuthority ?? 0.55
-  const speedFactor = Math.abs(steer) > 0.05
-    ? Math.max(minAuthority, Math.min(1, Math.abs(v.speed) / steerSpeed))
-    : Math.min(1, Math.abs(v.speed) / steerSpeed)
-  const targetAngular = steer * h.steerRate * authority * speedFactor * dirSign
-  const yawLerp = Math.abs(v.speed) < 6 ? 14 : 9
-  v.angularVel += (targetAngular - v.angularVel) * Math.min(1, dt * yawLerp)
+  let push = 0
+  if (car) {
+    // The steering wheel takes a moment to reach lock and returns to centre
+    // faster than it goes out, so a tap is a nudge and a hold is a turn.
+    const wheel = Number.isFinite(v.wheel) ? v.wheel : 0
+    const outward = Math.abs(steer) > Math.abs(wheel) && steer * wheel >= 0
+    const rate = outward ? (h.steerIn ?? 5) : (h.steerOut ?? 8)
+    v.wheel = wheel + clamp(steer - wheel, -rate * dt, rate * dt)
+    const target = carYawTarget(h, v.speed, v.wheel, !!handbrake)
+    push = target.push
+    v.angularVel += (target.yaw - v.angularVel) * Math.min(1, dt * (h.yawResponse ?? 10))
+    // Rolling to a stop ends the turn with it: no car rotates faster than its
+    // wheels allow at the speed it is doing, so leftover spin cannot pivot it.
+    const kinematicMax = Math.abs(v.speed) * Math.tan(h.maxSteer ?? 0.55) / (h.wheelbase ?? 2.7) * (handbrake ? 1.5 : 1) + 0.01
+    v.angularVel = clamp(v.angularVel, -kinematicMax, kinematicMax)
+  } else {
+    // Boards: a turn-rate model that can pivot from a standstill, as a rider
+    // can, with authority falling off toward top speed.
+    const speedFrac = Math.min(1, Math.abs(v.speed) / top)
+    const authority = 1 - h.steerFalloff * speedFrac
+    // Blend the steering sign across the zero-speed band rather than flipping
+    // it, with a small forward-signed floor for the standing pivot.
+    const dir = clamp(v.speed / 0.5, -1, 1)
+    const dirSign = Math.abs(dir) < 0.15 ? 0.15 : dir
+    const steerSpeed = h.steerSpeed || 3.2
+    const minAuthority = h.minSteerAuthority ?? 0.55
+    const speedFactor = Math.abs(steer) > 0.05
+      ? Math.max(minAuthority, Math.min(1, Math.abs(v.speed) / steerSpeed))
+      : Math.min(1, Math.abs(v.speed) / steerSpeed)
+    const targetAngular = steer * h.steerRate * authority * speedFactor * dirSign
+    const yawLerp = Math.abs(v.speed) < 6 ? 14 : 9
+    v.angularVel += (targetAngular - v.angularVel) * Math.min(1, dt * yawLerp)
+  }
   v.yaw += v.angularVel * dt
 
   const grip = handbrake ? h.handbrakeGrip : h.grip
@@ -419,7 +462,8 @@ export function stepVehicle(v, h, ctl, dt, world, bodies = []) {
   const latGain = v.speed < 0 ? 0.4 : 1
   v.lateral += -v.angularVel * v.speed * dt * latGain
   v.lateral -= v.lateral * Math.min(1, grip * dt)
-  v.slip = Math.min(1, Math.abs(v.lateral) / 6)
+  // Sliding sideways or pushing wide past the grip limit both scrub the tyres.
+  v.slip = Math.min(1, Math.max(Math.abs(v.lateral) / 6, push * 0.5))
 
   const fx = Math.sin(v.yaw)
   const fz = Math.cos(v.yaw)
