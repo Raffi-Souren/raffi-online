@@ -848,6 +848,191 @@
         "z": 26,
         "yaw": 0
       }
+    },
+    {
+      "id": "barber",
+      "name": "FRESH LINE BARBERS",
+      "doorRadius": 4.5,
+      "parent": "heights",
+      "grade": "dusk",
+      "fog": false,
+      "bounds": {
+        "minX": -6,
+        "maxX": 6,
+        "minZ": -6,
+        "maxZ": 6
+      },
+      "exit": {
+        "x": -330,
+        "z": -129.6,
+        "district": "heights"
+      },
+      "spawn": {
+        "x": 0,
+        "z": 4.4,
+        "yaw": 3.1416
+      },
+      "spots": [
+        {
+          "kind": "barber",
+          "x": -2.7,
+          "z": 0,
+          "radius": 1.7,
+          "label": "CUT",
+          "prompt": "SIT DOWN · DRE’S CHAIR"
+        }
+      ]
+    },
+    {
+      "id": "thrift",
+      "name": "ATLANTIC AVE THRIFT",
+      "doorRadius": 4.5,
+      "parent": "downtown",
+      "grade": "dusk",
+      "fog": false,
+      "bounds": {
+        "minX": -9,
+        "maxX": 9,
+        "minZ": -7,
+        "maxZ": 7
+      },
+      "exit": {
+        "x": -180,
+        "z": -128.1,
+        "district": "downtown"
+      },
+      "spawn": {
+        "x": 0,
+        "z": 5.4,
+        "yaw": 3.1416
+      },
+      "spots": [
+        {
+          "kind": "thrift",
+          "x": -2,
+          "z": 0.5,
+          "radius": 2.4,
+          "label": "BROWSE",
+          "prompt": "BROWSE · THE RACKS"
+        },
+        {
+          "kind": "consignment",
+          "x": 3.5,
+          "z": -2.3,
+          "radius": 1.9,
+          "label": "BROWSE",
+          "prompt": "BROWSE · CONSIGNMENT"
+        },
+        {
+          "kind": "mirror",
+          "x": -7.9,
+          "z": -1,
+          "radius": 1.6,
+          "label": "MIRROR",
+          "prompt": "MIRROR · CHANGE YOUR FIT"
+        }
+      ]
+    },
+    {
+      "id": "antique-barn",
+      "name": "HUDSON ANTIQUE BARN",
+      "parent": "heights",
+      "grade": "haze",
+      "fog": false,
+      "train": true,
+      "bounds": {
+        "minX": -16,
+        "maxX": 16,
+        "minZ": -12,
+        "maxZ": 12
+      },
+      "exit": {
+        "x": 160,
+        "z": -127.6,
+        "district": "downtown"
+      },
+      "spawn": {
+        "x": 0,
+        "z": 9.4,
+        "yaw": 3.1416
+      },
+      "spots": []
+    },
+    {
+      "id": "venue",
+      "name": "CASA ESTRELLA",
+      "doorRadius": 4.5,
+      "parent": "strip",
+      "grade": "night",
+      "fog": false,
+      "bounds": {
+        "minX": -8,
+        "maxX": 8,
+        "minZ": -6,
+        "maxZ": 6
+      },
+      "booth": {
+        "x": 0,
+        "z": -3.6
+      },
+      "exit": {
+        "x": -20,
+        "z": 27.6,
+        "district": "strip"
+      },
+      "spawn": {
+        "x": 0,
+        "z": 4.4,
+        "yaw": 3.1416
+      },
+      "spots": []
+    }
+  ],
+  "$storefrontComment": "Street-facing shopfronts: a facade with a lit sign set back behind the pavement. `interior` doors open that room (its `exit` is the doorstep); `action` runs something else (the train). `ry` turns the face; 0 faces south (+Z).",
+  "storefronts": [
+    {
+      "id": "barber",
+      "interior": "barber",
+      "x": -330,
+      "z": -131.4,
+      "ry": 0,
+      "style": "barber",
+      "title": "FRESH LINE",
+      "sub": "BARBERS · WALK-INS WELCOME",
+      "map": "BARBER"
+    },
+    {
+      "id": "thrift",
+      "interior": "thrift",
+      "x": -180,
+      "z": -129.9,
+      "ry": 0,
+      "style": "thrift",
+      "title": "ATLANTIC AVE THRIFT",
+      "sub": "VINTAGE · RECORDS · CONSIGNMENT",
+      "map": "THRIFT"
+    },
+    {
+      "id": "atlantic-terminal",
+      "action": "train",
+      "x": 160,
+      "z": -129.4,
+      "ry": 0,
+      "style": "station",
+      "title": "ATLANTIC TERMINAL",
+      "sub": "HUDSON LINE · TRAINS UPSTATE",
+      "map": "TRAIN"
+    },
+    {
+      "id": "venue",
+      "interior": "venue",
+      "x": -20,
+      "z": 29.4,
+      "ry": 3.1416,
+      "style": "venue",
+      "title": "CASA ESTRELLA",
+      "sub": "PATIO · TACOS · DJS FRIDAYS",
+      "map": "CASA ESTRELLA"
     }
   ],
   "$roadComment": "Arterials are a sparse grid; roads.js builds the node/edge graph from `xs` \u00d7 `zs`, drops any node in `suppressNodes` or inside a landmark keepout, then adds `extraEdges`. Sidewalks, curbs, lane paint and crosswalks are all generated from this.",

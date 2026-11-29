@@ -72,6 +72,8 @@ import { initWorldMap, showWorldMap, hideWorldMap, isWorldMapOpen } from '../gam
 import { initCheats, showCheats, hideCheats, cheatsOpen } from '../game/cheats.js'
 import { initPhone, showPhone, hidePhone, isPhoneOpen, setPhoneUnread } from '../game/phone.js'
 import { initLabFronts, labFrontContext, labFrontsSnapshot } from '../game/lab-fronts.js'
+import { initStorefronts, updateStorefronts, storefrontContext, storefrontsSnapshot } from '../game/storefronts.js'
+import { initShops, shopContext, openShop, hideShop, isShopOpen, updateShops, shopsSnapshot } from '../game/shops.js'
 import { initLife, updateLife, coffeeContext, buyCoffee, lifeSnapshot, notePhoto, pay } from '../game/life.js'
 import { initGigs, updateGigs, gigContext, startGig, dropGig, gigSnapshot } from '../game/gigs.js'
 import { initPhoto, showPhoto, hidePhoto, isPhotoOpen, photoCamera, snapPhoto, photoSnapshot } from '../game/photo.js'
@@ -424,6 +426,7 @@ function setPaused(paused) {
   if (!state.paused) hidePhone()
   if (!state.paused) hidePhoto()
   if (!state.paused) hideSaveMenu()
+  if (!state.paused) hideShop()
   if (state.paused) {
     player.blockedTime = 0
     const sound = els.pause?.querySelector('[data-pause="sound"]')
@@ -575,6 +578,21 @@ function tuneStation(index) {
   state.radio.on = true
   setRadio(station)
   if (station.grade && !state.grade.forced) requestGrade(station.grade)
+}
+
+/** A shop's panel (shops.js) over a paused game. */
+function openShopPanel(kind) {
+  hideWorldMap()
+  hidePhone()
+  setPaused(true)
+  els.pause?.classList.add('hidden')
+  openShop(kind)
+}
+
+/** The train upstate and back: placeholder until the ride lands. */
+async function rideTrain(direction) {
+  if (direction === 'up') enterInterior('antique-barn')
+  else exitInterior()
 }
 
 function openCheatMenu(code = null) {
@@ -815,6 +833,8 @@ async function boot() {
   initTapes(gfx.scene)
   initStreetStories({ scene: gfx.scene, materials, atlas, collision, graph: world.graph })
   initLabFronts({ scene: world.cityRoot, collision })
+  initStorefronts({ scene: world.cityRoot, collision })
+  initShops({ close: () => setPaused(false) })
   initLife({ collision, textArrived: setPhoneUnread })
   initGigs({ scene: gfx.scene, deliverRide: (archetype) => deliverVehicle(archetype, 'gig:' + archetype).error || null })
   initPhoto({
@@ -959,6 +979,9 @@ async function boot() {
     world,
     exteriorRoot: gfx.scene,
     playerRoot: player.group,
+    // The HUD names the room you walked into, and the district again on the way out.
+    onEnter: (room) => bus.emit('district', { id: 'interior:' + room.spec.id, name: room.spec.name }),
+    onExit: () => { const d = districtAt(state.player.x, state.player.z); if (d) { state.district = d.id; bus.emit('district', d) } },
   })
   initMissions({
     scene: gfx.scene,
@@ -1053,7 +1076,7 @@ async function boot() {
     /** The route the minimap is drawing to the current waypoint. */
     route: currentRoute,
     tapes: tapesSnapshot,
-    streetStories: streetStoriesSnapshot, wardrobe: wardrobeSnapshot, street: streetSnapshot,
+    streetStories: streetStoriesSnapshot, wardrobe: wardrobeSnapshot, street: streetSnapshot, storefronts: storefrontsSnapshot, shops: shopsSnapshot,
     labFronts: labFrontsSnapshot,
     life: lifeSnapshot,
     gig: gigSnapshot,
@@ -1241,7 +1264,7 @@ function loop(now) {
 
     // Context priority: dialogue → mission/transit → nearby ride. Touch GAS
     // is a distinct input from keyboard E, so it can never eject the rider.
-    const ctx = contextAction(world.vehicles, [recordShopQuest(), storyContext(), sportsContext(), printStudioContext(), missionContext(), transitAction(), interiorDoorContext(), labFrontContext(), gigContext(), coffeeContext(), streetStoryContext()])
+    const ctx = contextAction(world.vehicles, [recordShopQuest(), storyContext(), sportsContext(), printStudioContext(), missionContext(), transitAction(), interiorDoorContext(), labFrontContext(), storefrontContext(), shopContext(), gigContext(), coffeeContext(), streetStoryContext()])
     const controls = player.vehicle?.controls
     const dialogueBlocking = isDialogueBlocking()
     const missionAction = missionActionLabel()
@@ -1319,6 +1342,9 @@ function loop(now) {
         else if (ctx.kind === 'gig') { const problem = startGig(ctx.target); if (problem) toast(problem, 3) }
         else if (ctx.kind === 'coffee') buyCoffee()
         else if (ctx.kind === 'street-story') talkToStreetStory(ctx.target)
+        else if (ctx.kind === 'shop') openShopPanel(ctx.target)
+        else if (ctx.kind === 'train') void rideTrain('up')
+        else if (ctx.kind === 'train-back') void rideTrain('home')
       }
     }
 
@@ -1377,8 +1403,8 @@ function loop(now) {
         state.player.speed = 0
       }
 
-      // District entry.
-      const d = districtAt(state.player.x, state.player.z)
+      // District entry (inside a room the position is the room's own, not the city's).
+      const d = state.interior ? null : districtAt(state.player.x, state.player.z)
       if (d && d.id !== state.district) {
         state.district = d.id
         bus.emit('district', d)
@@ -1437,6 +1463,8 @@ function loop(now) {
   }
   setAudioActive(hostActive && !document.hidden && (!state.paused || state.storyPlayingMusic || state.sportsPlayingSound))
   updateAudio({ dialogue: els.subtitle?.classList.contains('show'), vehicle: player.vehicle })
+  updateStorefronts(dt)
+  updateShops()
   updateHud(dt)
   updateHudContext()
   if (!state.paused) updateDialogue(dt)

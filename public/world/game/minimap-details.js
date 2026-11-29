@@ -21,6 +21,11 @@ export function mapPlaces(world) {
   for (const activity of world?.activityPlaces || []) {
     if (activity.at) places.push({ ...activity.at, kind: activity.kind, label: activity.name })
   }
+  // Shopfronts: the barber, the thrift, the venue, and the train upstate.
+  const shopKinds = { barber: "barber", thrift: "thrift", station: "train", venue: "venue" }
+  for (const front of world?.storefronts || []) {
+    places.push({ x: front.x, z: front.z, kind: shopKinds[front.style] || "shop", label: front.map || front.title })
+  }
   return places.filter((place) => Number.isFinite(place.x) && Number.isFinite(place.z))
 }
 
@@ -78,7 +83,7 @@ export function drawMapDetails(ctx, places, view) {
   for (const place of visible) {
     const x = cx + place.mx,
       y = cy + place.my
-    const color = place.kind === "transit" ? "#a2d6de" : place.kind === "paint" ? "#b9d5ac" : "#d7c8ad"
+    const color = place.kind === "transit" || place.kind === "train" ? "#a2d6de" : place.kind === "paint" ? "#b9d5ac" : place.kind === "venue" ? "#f2a65a" : "#d7c8ad"
     ctx.fillStyle = "#15232e"
     ctx.strokeStyle = color
     ctx.lineWidth = 1.5
@@ -123,7 +128,8 @@ export function drawMapDetails(ctx, places, view) {
       ctx.textAlign = "center"
       ctx.textBaseline = "middle"
       ctx.fillStyle = color
-      ctx.fillText(place.kind === "transit" ? "M" : place.kind === "garage" ? "G" : "↓", x, y + 1)
+      const glyphs = { transit: "M", garage: "G", train: "T", barber: "✂", thrift: "$", venue: "♪" }
+      ctx.fillText(glyphs[place.kind] || "↓", x, y + 1)
     }
     ctx.stroke()
   }

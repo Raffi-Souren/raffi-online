@@ -193,7 +193,12 @@ function updateStreet(dt) {
     if (street.timer <= 0.4) els.street.classList.add('fading')
     if (street.timer <= 0) els.street.hidden = true
   }
-  if (state.frame % 10 !== 0 || state.interior) return
+  if (state.interior) {
+    // Indoors the street readout goes, and comes back for whatever street is outside.
+    if (street.shown) { street.shown = null; street.timer = 0; els.street.hidden = true }
+    return
+  }
+  if (state.frame % 10 !== 0) return
   const here = streetAt(roadGraph, state.player.x, state.player.z)
   if (!here || here === street.shown) { street.candidate = null; return }
   // Corners flicker between two streets: the new one has to hold for a moment.
