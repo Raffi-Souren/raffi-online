@@ -42,6 +42,7 @@ export function shopContext() {
   if (!room?.spots?.length || state.mode !== 'foot') return null
   let best = null, bestDistance = Infinity
   for (const spot of room.spots) {
+    if (!PANELS[spot.kind]) continue
     const distance = Math.hypot(spot.x - state.player.x, spot.z - state.player.z)
     if (distance <= spot.radius && distance < bestDistance) { best = spot; bestDistance = distance }
   }

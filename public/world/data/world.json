@@ -956,7 +956,54 @@
         "z": 9.4,
         "yaw": 3.1416
       },
-      "spots": []
+      "spots": [
+        {
+          "kind": "dig",
+          "id": "crate-west-north",
+          "x": -14.2,
+          "z": -8.5,
+          "radius": 1.9,
+          "label": "DIG",
+          "prompt": "DIG · RECORD CRATE"
+        },
+        {
+          "kind": "dig",
+          "id": "crate-west-south",
+          "x": -14.2,
+          "z": 6.2,
+          "radius": 1.9,
+          "label": "DIG",
+          "prompt": "DIG · RECORD CRATE"
+        },
+        {
+          "kind": "dig",
+          "id": "crate-east-north",
+          "x": 14.2,
+          "z": -8.5,
+          "radius": 1.9,
+          "label": "DIG",
+          "prompt": "DIG · RECORD CRATE"
+        },
+        {
+          "kind": "dig",
+          "id": "crate-east-south",
+          "x": 14.2,
+          "z": 6.2,
+          "radius": 1.9,
+          "label": "DIG",
+          "prompt": "DIG · RECORD CRATE"
+        },
+        {
+          "kind": "dig",
+          "id": "rail",
+          "x": 8.6,
+          "z": -10.2,
+          "radius": 1.9,
+          "label": "DIG",
+          "prompt": "DIG · THE CLOTHES RAIL",
+        "prefer": "piece"
+        }
+      ]
     },
     {
       "id": "venue",

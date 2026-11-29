@@ -74,6 +74,7 @@ import { initPhone, showPhone, hidePhone, isPhoneOpen, setPhoneUnread } from '..
 import { initLabFronts, labFrontContext, labFrontsSnapshot } from '../game/lab-fronts.js'
 import { initStorefronts, updateStorefronts, storefrontContext, storefrontsSnapshot } from '../game/storefronts.js'
 import { initShops, shopContext, openShop, hideShop, isShopOpen, updateShops, shopsSnapshot } from '../game/shops.js'
+import { initUpstate, rideTrain, digContext, dig, upstateSnapshot } from '../game/upstate.js'
 import { initLife, updateLife, coffeeContext, buyCoffee, lifeSnapshot, notePhoto, pay } from '../game/life.js'
 import { initGigs, updateGigs, gigContext, startGig, dropGig, gigSnapshot } from '../game/gigs.js'
 import { initPhoto, showPhoto, hidePhoto, isPhotoOpen, photoCamera, snapPhoto, photoSnapshot } from '../game/photo.js'
@@ -589,12 +590,6 @@ function openShopPanel(kind) {
   openShop(kind)
 }
 
-/** The train upstate and back: placeholder until the ride lands. */
-async function rideTrain(direction) {
-  if (direction === 'up') enterInterior('antique-barn')
-  else exitInterior()
-}
-
 function openCheatMenu(code = null) {
   hideSaveMenu()
   if (world.crateQuestActive) return
@@ -835,6 +830,7 @@ async function boot() {
   initLabFronts({ scene: world.cityRoot, collision })
   initStorefronts({ scene: world.cityRoot, collision })
   initShops({ close: () => setPaused(false) })
+  initUpstate()
   initLife({ collision, textArrived: setPhoneUnread })
   initGigs({ scene: gfx.scene, deliverRide: (archetype) => deliverVehicle(archetype, 'gig:' + archetype).error || null })
   initPhoto({
@@ -1076,7 +1072,7 @@ async function boot() {
     /** The route the minimap is drawing to the current waypoint. */
     route: currentRoute,
     tapes: tapesSnapshot,
-    streetStories: streetStoriesSnapshot, wardrobe: wardrobeSnapshot, street: streetSnapshot, storefronts: storefrontsSnapshot, shops: shopsSnapshot,
+    streetStories: streetStoriesSnapshot, wardrobe: wardrobeSnapshot, street: streetSnapshot, storefronts: storefrontsSnapshot, shops: shopsSnapshot, upstate: upstateSnapshot,
     labFronts: labFrontsSnapshot,
     life: lifeSnapshot,
     gig: gigSnapshot,
@@ -1264,7 +1260,7 @@ function loop(now) {
 
     // Context priority: dialogue → mission/transit → nearby ride. Touch GAS
     // is a distinct input from keyboard E, so it can never eject the rider.
-    const ctx = contextAction(world.vehicles, [recordShopQuest(), storyContext(), sportsContext(), printStudioContext(), missionContext(), transitAction(), interiorDoorContext(), labFrontContext(), storefrontContext(), shopContext(), gigContext(), coffeeContext(), streetStoryContext()])
+    const ctx = contextAction(world.vehicles, [recordShopQuest(), storyContext(), sportsContext(), printStudioContext(), missionContext(), transitAction(), interiorDoorContext(), labFrontContext(), storefrontContext(), shopContext(), digContext(), gigContext(), coffeeContext(), streetStoryContext()])
     const controls = player.vehicle?.controls
     const dialogueBlocking = isDialogueBlocking()
     const missionAction = missionActionLabel()
@@ -1345,6 +1341,8 @@ function loop(now) {
         else if (ctx.kind === 'shop') openShopPanel(ctx.target)
         else if (ctx.kind === 'train') void rideTrain('up')
         else if (ctx.kind === 'train-back') void rideTrain('home')
+        else if (ctx.kind === 'dig') dig(ctx.target)
+        else if (ctx.kind === 'dug') toast('Picked clean. Try another crate.', 2)
       }
     }
 

@@ -291,9 +291,30 @@ function buildAntique(spec, atlas, materials, props, lighting) {
   for (let i = 0; i < 26; i++) {
     const x = b.minX + 3 + rng.next() * (b.maxX - b.minX - 6), z = b.minZ + 3 + rng.next() * (b.maxZ - b.minZ - 10)
     if (Math.abs(x) < 3.5) continue // keep the centre aisle clear
+    if ((spec.spots || []).some((spot) => Math.hypot(spot.x - x, spot.z - z) < 3)) continue // and the crates
     const w = 0.8 + rng.next() * 1.6, h = 0.5 + rng.next() * 1.6, d = 0.6 + rng.next() * 1.2
     set.opaque.box({ x, y: h / 2, z, w, h, d, color: wood[i % wood.length], rect: white })
     colliders.push({ type: 'box', x, z, hx: w / 2, hz: d / 2, tag: 'antique' })
+  }
+  // The crates you dig through, and the clothes rail at the back.
+  const sleeves = ['#b23a2e', '#e2c35a', '#2e5e8c', '#efe6d2', '#1f1f22', '#3d6b45', '#d06f3a', '#7a4f8f']
+  for (const spot of spec.spots || []) {
+    if (spot.kind !== 'dig') continue
+    if (spot.id === 'rail') {
+      set.opaque.box({ x: spot.x, y: 1.5, z: spot.z - 0.9, w: 2.6, h: 0.04, d: 0.04, color: '#8a8d90', rect: white })
+      for (const ex of [-1.3, 1.3]) set.opaque.box({ x: spot.x + ex, y: 0.75, z: spot.z - 0.9, w: 0.05, h: 1.5, d: 0.05, color: '#8a8d90', rect: white })
+      for (let i = 0; i < 10; i++) set.opaque.box({ x: spot.x - 1.15 + i * 0.25, y: 1.05, z: spot.z - 0.9, w: 0.06, h: 0.85, d: 0.5, color: ['#3b2619', '#24304a', '#6b4a2f', '#5a3b24', '#2d2d31'][i % 5], rect: white })
+      colliders.push({ type: 'box', x: spot.x, z: spot.z - 0.9, hx: 1.35, hz: 0.3, tag: 'rail' })
+      continue
+    }
+    const out = Math.sign(spot.x) // crates sit against the side walls
+    const cx = spot.x + out * 0.9
+    set.opaque.box({ x: cx, y: 0.45, z: spot.z, w: 0.9, h: 0.9, d: 1.6, color: '#9a7448', rect: white })
+    for (let k = 0; k < 3; k++) {
+      set.opaque.box({ x: cx, y: 1.0, z: spot.z - 0.5 + k * 0.5, w: 0.62, h: 0.34, d: 0.42, color: '#b58b56', rect: white })
+      for (let r = 0; r < 5; r++) set.opaque.box({ x: cx - 0.2 + r * 0.1, y: 1.22, z: spot.z - 0.5 + k * 0.5, w: 0.02, h: 0.32, d: 0.33, color: sleeves[(k * 5 + r + Math.round(spot.z)) % sleeves.length], rect: white })
+    }
+    colliders.push({ type: 'box', x: cx, z: spot.z, hx: 0.45, hz: 0.8, tag: 'crate' })
   }
   // Old enamel signs on the walls.
   for (const [x, color] of [[-12, '#b23a2e'], [-6, '#2e5e8c'], [6, '#d9a441'], [12, '#3d6b45']]) set.emissive.box({ x, y: 4.6, z: b.maxZ - 0.45, w: 2.2, h: 1, d: 0.04, color, rect: white, emissive: true, faces: ['north'] })
