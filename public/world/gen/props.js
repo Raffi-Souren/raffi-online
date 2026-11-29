@@ -219,7 +219,14 @@ export function placeStreetFurniture(set, atlas, propsData, district, graph, cfg
         if (rng.chance(0.55)) {
           // Lamp head points at the road.
           const ry = seg.horizontal ? (side < 0 ? 0 : Math.PI) : side < 0 ? Math.PI / 2 : -Math.PI / 2
-          const c = emitProp(set, atlas, propsData, lightName, px, 0, pz, ry, rng)
+          // At a segment's end, "beside this street" is the middle of the
+          // crossing road: walk the post back along its street onto the corner
+          // pavement, so no light stands in a junction for cars to hit.
+          let lx = px, lz = pz
+          const inward = t < 0.5 ? 1 : -1
+          const ux = (seg.bx - seg.ax) / seg.length, uz = (seg.bz - seg.az) / seg.length
+          for (let back = 0; back < 16 && isOnRoad(graph, lx, lz, 0.6); back++) { lx += ux * inward; lz += uz * inward }
+          const c = emitProp(set, atlas, propsData, lightName, lx, 0, lz, ry, rng)
           if (c) colliders.push(c)
         }
 

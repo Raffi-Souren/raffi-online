@@ -27,6 +27,20 @@ html, body {
   -webkit-tap-highlight-color: transparent;
   touch-action: none;
   overscroll-behavior: none;
+  /* A game, not a page: on a phone a tap or a held press on a button, the
+     stick or the HUD never selects text or opens the copy / look-up
+     callout. Text fields opt back in below. */
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* Typing (a cheat code, a name) still works: iOS will not focus a field that
+   inherits no-select. */
+input, textarea, [contenteditable="true"] {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
 }
 
 #stage { position: fixed; inset: 0; }
@@ -1033,3 +1047,54 @@ body:has(#crib-garage:not([hidden]):not(.hidden)) #side-activities {
 #photo-note:empty { display: none; }
 body.photo-mode #hud, body.photo-mode #side-activities { visibility: hidden; }
 @media (prefers-reduced-motion: reduce) { #photo-frame.flash { animation: none; } }
+
+/* ------------------------------------------------------ passing subtitles ---
+   A line that is only passing through (a tip, a call, a stop, a bark) is a
+   subtitle, not a dialogue box: the speaker inline, a line or two, nothing
+   between the player and the street. Lines that wait for NEXT keep the box. */
+#subtitle.caption {
+  width: auto;
+  max-width: min(620px, calc(100vw - 660px));
+  min-height: 0;
+  bottom: calc(24px + var(--safe-b));
+  padding: 7px 14px 8px 12px;
+  color: #f4f0e4;
+  background: rgba(8, 12, 20, 0.74);
+  border: 0;
+  border-left: 3px solid var(--speaker-accent, var(--cyan));
+  border-radius: 3px;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+  pointer-events: none;
+}
+#subtitle.caption.call { background: rgba(14, 20, 34, 0.82); }
+#subtitle.caption #subtitle-kicker { display: none; }
+#subtitle.caption #subtitle-speaker { display: inline; margin: 0 8px 0 0; font-size: 11px; }
+#subtitle.caption.call #subtitle-speaker::before { content: 'CALL · '; opacity: 0.7; }
+#subtitle.caption #subtitle-text { display: inline; font-size: 14px; font-weight: 600; line-height: 1.4; }
+/* A narrower desktop window: above the interaction prompt and the view tools. */
+@media (max-width: 1100px) and (min-width: 701px) {
+  #subtitle.caption { max-width: calc(100vw - 48px); bottom: calc(134px + var(--safe-b)); }
+}
+@media (max-width: 700px) {
+  /* On a phone the map sits top left (72px down, 132px tall), the right
+     column holds Heat and the menu buttons, and thumbs own the bottom, so
+     passing lines sit just under the map: clear of all three, above the car. */
+  #subtitle.caption {
+    top: calc(214px + var(--safe-t));
+    bottom: auto;
+    left: calc(14px + var(--safe-l));
+    max-width: calc(100vw - 28px - var(--safe-l) - var(--safe-r));
+    padding: 6px 10px 7px;
+    transform: translate(0, -6px);
+  }
+  #subtitle.caption.show { transform: translate(0, 0); }
+  #subtitle.caption #subtitle-speaker { display: block; margin: 0 0 2px; font-size: 10px; }
+  #subtitle.caption #subtitle-text { display: block; font-size: 12px; }
+}
+/* On a touch screen there is no E key to name on the box's Continue button. */
+#hud:has(#touch:not(.hidden)) #subtitle-next kbd { display: none; }
+/* A short landscape phone: between the two thumb clusters, as the box was. */
+@media (max-height: 540px) and (min-width: 601px) {
+  #hud:has(#touch:not(.hidden)) #subtitle.caption { top: auto; left: 50%; bottom: calc(16px + var(--safe-b)); max-width: min(420px, calc(100vw - 420px)); transform: translate(-50%, 0); }
+}

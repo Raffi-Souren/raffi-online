@@ -58,6 +58,14 @@
     "transit": {
       "label": "BROOKLYN EXPRESS",
       "accent": "#FFE347"
+    },
+    "clerk": {
+      "label": "BEA",
+      "accent": "#FF9F43"
+    },
+    "compliance": {
+      "label": "COMPLIANCE",
+      "accent": "#8FA8FF"
     }
   },
   "lines": {
@@ -267,62 +275,77 @@
     },
     "pursuer-t1-a": {
       "voice": "pursuer",
+      "speaker": "compliance",
       "text": "Hey! Slow down."
     },
     "pursuer-t1-b": {
       "voice": "pursuer",
+      "speaker": "compliance",
       "text": "Hold up a second."
     },
     "pursuer-t1-c": {
       "voice": "pursuer",
+      "speaker": "compliance",
       "text": "We need to talk."
     },
     "pursuer-t2-a": {
       "voice": "pursuer",
+      "speaker": "compliance",
       "text": "Pull over when it’s safe."
     },
     "pursuer-t2-b": {
       "voice": "pursuer",
+      "speaker": "compliance",
       "text": "I can still see you."
     },
     "pursuer-t2-c": {
       "voice": "pursuer",
+      "speaker": "compliance",
       "text": "Keep the sidewalk clear."
     },
     "pursuer-t3-a": {
       "voice": "pursuer",
+      "speaker": "compliance",
       "text": "Take it easy around that corner."
     },
     "pursuer-t3-b": {
       "voice": "pursuer",
+      "speaker": "compliance",
       "text": "Pull over."
     },
     "pursuer-t3-c": {
       "voice": "pursuer",
+      "speaker": "compliance",
       "text": "This doesn’t need to get worse."
     },
     "pursuer-t4-a": {
       "voice": "pursuer",
+      "speaker": "compliance",
       "text": "Road’s busy ahead."
     },
     "pursuer-t4-b": {
       "voice": "pursuer",
+      "speaker": "compliance",
       "text": "Stay where I can see you."
     },
     "pursuer-t4-c": {
       "voice": "pursuer",
+      "speaker": "compliance",
       "text": "Watch those people."
     },
     "pursuer-t5-a": {
       "voice": "pursuer",
+      "speaker": "compliance",
       "text": "You’re running out of road."
     },
     "pursuer-t5-b": {
       "voice": "pursuer",
+      "speaker": "compliance",
       "text": "Stop the car."
     },
     "pursuer-t5-c": {
       "voice": "pursuer",
+      "speaker": "compliance",
       "text": "Keep your hands where I can see them."
     },
     "caught-1": {
@@ -367,14 +390,17 @@
     },
     "m-crate-dig-start": {
       "voice": "clerk",
+      "speaker": "clerk",
       "text": "Six records walked out of here. Find them and I'll unlock the good stations."
     },
     "m-crate-dig-pick": {
       "voice": "clerk",
+      "speaker": "clerk",
       "text": "That's one."
     },
     "m-crate-dig-win": {
       "voice": "clerk",
+      "speaker": "clerk",
       "text": "All six. You’ve got a good ear. Try these stations on the way home."
     },
     "m-set-time-start": {

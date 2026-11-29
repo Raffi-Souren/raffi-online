@@ -1157,6 +1157,7 @@
     },
     "skip-level": {
       "tier": 3,
+      "speed": 17,
       "label": "On your tail",
       "kind": "vehicle",
       "vehicle": "compliance-sedan",
@@ -1171,6 +1172,7 @@
     },
     "steering-committee": {
       "tier": 4,
+      "speed": 20,
       "label": "Closing in",
       "kind": "vehicle",
       "vehicle": "compliance-sedan",
@@ -1185,6 +1187,7 @@
     },
     "legal-review": {
       "tier": 5,
+      "speed": 23,
       "label": "Citywide search",
       "kind": "mixed",
       "vehicle": "compliance-sedan",

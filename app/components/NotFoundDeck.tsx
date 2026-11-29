@@ -45,6 +45,7 @@ export default function NotFoundDeck() {
 
   return (
     <main
+      className="game-surface"
       style={{
         minHeight: "100dvh", display: "grid", placeItems: "center", padding: "24px 12px calc(24px + env(safe-area-inset-bottom, 0px))",
         fontFamily: TAHOMA, backgroundColor: "#245DDA", backgroundImage: "url(/windows-bg.jpg)", backgroundSize: "cover", backgroundPosition: "center",

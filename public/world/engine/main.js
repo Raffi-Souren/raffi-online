@@ -34,7 +34,7 @@ import {
   tryKickflip, isBoardTrickActive,
 } from '../game/player.js'
 import {
-  initHud, updateHud, setCompliance, setRadio, setWaypoint, getWaypoint,
+  initHud, updateHud, setCompliance, setRadio, setWaypoint, getWaypoint, currentRoute,
   setInteractionPrompt, toast,
 } from '../game/hud.js'
 import {
@@ -146,6 +146,9 @@ const world = {
   transitBusy: false,
   managerBriefed: false,
   crateQuestActive: false,
+  /** When the player last got into a ride, and whether it is under way (the exit prompt hides). */
+  mountedAt: null,
+  cruising: false,
 }
 
 function recordShopQuest() {
@@ -739,13 +742,14 @@ function onRideMounted(vehicle) {
     if (storySnapshot().branch) focusStory()
     else focusFirstMission()
   }
-  const lines = []
-  if (vehicle.mountLine) lines.push(vehicle.mountLine)
+  // A ride's tip plays the first time you take that kind of ride, not every
+  // time you get in.
+  if (vehicle.mountLine) queueDialogue(vehicle.mountLine, { duration: 3.5, once: 'mount:' + (vehicle.kind || 'car') })
   if (!world.managerBriefed && !state.mission.active && !storySnapshot().branch && !mapPinned) {
     world.managerBriefed = true
-    lines.push('onboard-manager-call')
+    queueDialogue('onboard-manager-call', { duration: 4.5 })
   }
-  if (lines.length) queueDialogue(lines, { duration: 3.5 })
+  world.mountedAt = state.time
 }
 
 function startMissionPresentation(mission) {
@@ -858,7 +862,7 @@ async function boot() {
     minimapDistance: els.minimapDistance, minimapLabel: els.minimapLabel,
     radio: els.radio, radioId: els.radioId, radioName: els.radioName, radioBpm: els.radioBpm,
     toast: els.toast, subtitle: els.subtitle,
-  }, world.graph)
+  }, world.graph, collision)
   initDialogue({
     root: els.subtitle,
     kicker: els.subtitleKicker,
@@ -966,6 +970,8 @@ async function boot() {
     setFeelIntensity,
     /** The live static collision world, for smokes that place test fixtures. */
     collision: () => world.collision,
+    /** The route the minimap is drawing to the current waypoint. */
+    route: currentRoute,
     tapes: tapesSnapshot,
     labFronts: labFrontsSnapshot,
     life: lifeSnapshot,
@@ -1169,9 +1175,15 @@ function loop(now) {
     els.handbrake?.classList.toggle('hidden',state.mode !== 'vehicle' || player.vehicle?.riderVisible || dialogueBlocking)
     els.touchRoot?.classList.toggle('mounted', state.mode === 'vehicle')
     els.touchRoot?.classList.toggle('dialogue', dialogueBlocking)
-    // Touch has a dedicated EXIT button while mounted. Desktop needs the
-    // keyboard affordance kept on screen so entering a ride is never a trap.
-    setInteractionPrompt(dialogueBlocking || world.transitBusy || (device.touch && state.mode === 'vehicle') ? null : movementPrompt(ctx))
+    // Touch has a dedicated EXIT button while mounted. On a keyboard the exit
+    // key shows when you get in and whenever you stop, so a ride is never a
+    // trap, but it does not ride along on screen for the whole drive. It goes
+    // above 3 m/s and comes back below 1 m/s, so it does not flicker while you
+    // edge about at walking pace.
+    const rideSpeed = Math.abs(player.vehicle?.speed || 0)
+    if (state.mode !== 'vehicle' || rideSpeed < 1) world.cruising = false
+    else if (rideSpeed > 3 && state.time - (world.mountedAt ?? -Infinity) > 3) world.cruising = true
+    setInteractionPrompt(dialogueBlocking || world.transitBusy || (device.touch && state.mode === 'vehicle') || world.cruising ? null : movementPrompt(ctx))
     els.action?.classList.toggle('hint', !dialogueBlocking && state.mode !== 'vehicle' && ctx.kind !== 'none')
 
     const keyboardAction = consume('action')

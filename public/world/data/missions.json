@@ -30,13 +30,14 @@
         { "kind": "timer", "seconds": 165, "failLine": "m-deal-clock-fail" },
         {
           "kind": "goto-vehicle",
+          "ordered": true,
           "repeat": 4,
           "radius": 7,
           "onEach": { "line": "m-deal-clock-stop", "complianceDelta": 1 },
           "points": [
-            { "x": -100, "z": -250 },
             { "x": 220, "z": -300 },
             { "x": 60, "z": -380 },
+            { "x": -100, "z": -250 },
             { "x": -40, "z": -120 }
           ]
         }
@@ -60,7 +61,7 @@
           "tag": "record",
           "onEach": { "line": "m-crate-dig-pick" },
           "points": [
-            { "x": 205, "z": 235, "hint": "parking lot, on a roof rack" },
+            { "x": 210, "z": 235, "hint": "parking lot, on a roof rack" },
             { "x": -430, "z": -205, "hint": "The Heights, apartment stoop" },
             { "x": 585, "z": 70, "hint": "The Yards, top of a container stack" },
             { "x": -415, "z": 122, "hint": "The Bowl, base of the ramp spiral" },

@@ -87,11 +87,13 @@ export default function DiggingInTheCrates({ isOpen, onClose, onWorldCheat }: Di
   if (phase !== "reward") {
     return (
       <WindowShell title={PHASE_TITLES[phase]} onClose={handleClose} appearance="crate" maxWidth={phase === "level" ? "900px" : "28rem"} fill={phase === "level" && wideShort} fullBleed={phase === "level"} compact={phase === "level"} closeOnEscape={phase !== "level"}>
-        {phase === "level" ? (
-          <CrateRunGame key={run} onCleared={handleCleared} onSkip={() => handleCleared(0)} />
-        ) : (
-          <CrateDig key={run} records={recordsFound} onPull={handlePull} />
-        )}
+        <div className="game-surface" style={{ display: "contents" }}>
+          {phase === "level" ? (
+            <CrateRunGame key={run} onCleared={handleCleared} onSkip={() => handleCleared(0)} />
+          ) : (
+            <CrateDig key={run} records={recordsFound} onPull={handlePull} />
+          )}
+        </div>
       </WindowShell>
     )
   }

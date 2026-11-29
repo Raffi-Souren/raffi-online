@@ -251,3 +251,72 @@ and Medium, and `/tmp/raffi-world-graphics/report.json`.
 | Night | Ambient as bright as twilight; lamps and neon had nothing to stand out from. | charm | Partly — darker ambient; lamps that light the pavement under neon poles need light sources placed in the city data |
 | Wet streets | Wet ground reflects the environment, not the actual neon above it. | charm | Deferred — needs screen-space reflections, and their budget |
 | Temporal AA | No TAA, so fine detail can shimmer in motion on Balanced. | charm | Deferred — needs motion vectors through the merged city geometry |
+
+## Phase 8 — driving, traffic and pursuit (November 28)
+
+Evidence (session, not committed): a scripted walkthrough in the sandboxed
+headless browser on main and on this branch: a steering matrix (four views
+× four headings × forward/reverse × A/D), a free drive with frames, a 60 s
+traffic soak, a ram, and a Heat 4 pursuit, each measured; plus ten
+simulated minutes of traffic on the old and new cores, three seeds.
+
+| Area | Issue | Severity | Fixed |
+|---|---|---|---|
+| Steering | In Classic, Street 3D and Bird's Eye, A/D aimed at a screen direction while W/S stayed gas and brake, so the same key turned a car opposite ways as it came about (16 of 16 view/direction groups inconsistent across headings outside Chase). | broken | Yes — every view steers relative to the car; Street 3D recentres behind it while driving |
+| Handling | Cars cornered at 2–3 g (about 10 g at 160 km/h), turned on a 1.3 m radius at walking pace and could rotate standing still. | broken | Yes — kinematic bicycle with a grip limit (about 1.2–1.6 g), 4.6 m minimum radius, no pivot |
+| Steering input | Full lock in one frame; W+D read as 71% gas and 71% lock. | jank | Yes — a steering rack that eases to lock and recentres faster; driving reads the keys and stick square |
+| Reverse | Backed up at up to 54 km/h with nearly full forward acceleration. | jank | Yes — gentle reverse gear, 15–27 km/h by car |
+| Handbrake | Changed grip only; the car did not slow. | jank | Yes — scrubs speed and lets the tail come round |
+| Chase camera | Bolted to the nose, so every turn spun the whole street. | jank | Yes — trails a touch through turns |
+| Traffic flow | One car per junction at a time: cars spent 52% of the time waiting at junctions and 31% queued; one waited 51 s. | broken | Yes — movement grants: non-crossing movements go together, platoons follow, lefts yield |
+| Traffic stops | Speed snapped to zero; cars braked late and hard (47–100 hard stops per ten minutes). | jank | Yes — car-following model with comfortable braking (about 2) |
+| Traffic look-ahead | Checked straight off the nose, missing what lies round the curve of a turn. | jank | Yes — scans along its own path |
+| Dead ends | Routing could send a car up a road with no way out, where it parked or waited for minutes. | broken | Yes — routes never enter a cul-de-sac |
+| Blocked lanes | A parked or abandoned car in a lane held the queue behind it forever. | broken | Yes — cars pass it in the other lane; oncoming traffic waits at the edge of the pass |
+| Rams | Traffic cars were immovable: hitting one did nothing to it. | jank | Yes — shunted, then rejoin their lane or are left parked |
+| Traffic vs pursuit | Traffic did not see pursuit cars and drove through them. | broken | Yes — every car on the street is an obstacle |
+| Pursuit | Pursuit cars had speed 0 in the data and never moved; the code would have driven them straight at the player through blocks. | broken | Yes — they drive the streets on real car physics: 100% on the street, no wall contact, no car overlap at Heat 4 |
+| Street lights | 47 street lights stood in roadways at junctions (lights were spaced to each segment's end, which is the crossing road). | broken | Yes — moved onto the corner pavement; a test fails on main |
+| Subway railings | A car at speed can drive through a subway entrance's railings. | jank | No — railings are not solid to cars |
+| Camera | An awning or lamp post can fill the chase camera after a crash into a shopfront. | charm | No — only colliders pull the boom in |
+| Pursuit formations | At Heat 4 the box-in ring can put two targets on one narrow street; the third car holds behind them. | charm | Partly — it holds instead of grinding; a real formation would spread the targets |
+
+## Phase 9 — phone driving, messaging and the first mission (November 28)
+
+Evidence (session, not committed): a mission bot that plays like a person,
+with real keys on desktop and real touch (CDP) on a phone-sized viewport,
+in the sandboxed headless browser. It walks to the DEAL CLOCK marker, takes
+the briefing, gets in the loaner and drives the stops with the pursuit
+driver's brain, while a tracker samples every frame for what text is on
+screen, for how long, overlapping what, and how much of the screen it covers.
+
+| Area | Issue | Severity | Fixed |
+|---|---|---|---|
+| Briefings | A mission briefing could queue behind tips and calls and surface about 12 s late, in the middle of the drive, before the mission had started. | broken | Yes — a line the player must read goes straight to the front; the passing lines it replaces are dropped |
+| Passing lines | Every tip, call, stop line and bark used the full dialogue box, typed slowly, and queued without limit (getting in a car stacked three). | jank | Yes — passing lines are subtitles that leave in 2–5 s; the box is kept for lines that wait for NEXT; chatter plays only into silence; ride tips play once a session; at most three wait |
+| Mission results | The mission-passed and mission-failed calls waited for NEXT; one landing mid-drive froze the player's car in the street while traffic and pursuit kept moving. | broken | Yes — while driving they are calls to drive through, and the next step is already on the HUD; on foot they still wait to be read |
+| Being caught | One catch put up four messages: a box that waited for NEXT (so control did not come back on its own, as designed) and two that said TRY AGAIN, though an active mission carries on. | jank | Yes — the line is a caption read during the hold and fade; the repeated toast is gone |
+| Speaker labels | Compliance barks were labelled RAFFI WORLD, as if the game itself were talking. | jank | Yes — labelled COMPLIANCE |
+| Toasts | A toast held back behind a passing line fired seconds later, out of context; repeats stacked. | jank | Yes — toasts step aside only for a line to read; held ones older than 6 s are dropped; a repeat extends the one showing |
+| Exit prompt | "EXIT" stayed on screen for the whole drive. | jank | Yes — it goes once the car is under way (above 3 m/s) and comes back below 1 m/s, so it does not flicker at walking pace |
+| Phone stick | Steering hard with the thumb sagging slightly down braked the car; the stick cancelled a held GAS. | broken | Yes — the stick is a pedal only when pushed mostly up or down; a held GAS or BRAKE owns the pedals |
+| Phone steering | Touch steering stacked the stick's dead zone, its response curve and a second dead zone in the car code, so the first quarter of thumb travel did nothing: small corrections vanished and the car wandered. | broken | Yes — one dead zone (the stick's own 10%); a light thumb steers a little, more as it pushes |
+| Phone taps | On an iPhone a held press or a double tap on a button, the stick or the HUD could select its text and open the copy / look-up callout. | jank | Yes — nothing on the game page can be selected or long-pressed into a callout; text fields still type (same rule across the site's games) |
+| Phone subtitles | Passing lines sat at the bottom, under the thumbs, and the box's Continue button named a keyboard key (E). | jank | Yes — on a phone they sit just under the map, clear of the objective, the buttons and the thumbs; no key hint on a touch screen |
+| DEAL CLOCK | The first mission's loaner faced away from the stop the GPS chose (the nearest, behind the tower); the bot ran out of time without reaching a stop, with 11 impacts. | broken | Yes — the stops are an ordered lap of the block, and the loaner points straight down open ground at the first one |
+| CRATE DIG | The parking-lot record sat 1.3 m inside a building: drawn inside the wall, out of reach from a car, and only just in reach on foot (2.0 m against a 2.2 m pickup). | broken | Yes — moved 5 m onto the pavement outside, with the story pickup that shares the spot; every other mission point is within reach of open ground |
+| Minimap route | Routes started at the junction nearest the player, which could be behind them or across a building (from the plaza it drew a line through the tower). | broken | Yes — it joins the nearest street the player can reach, and runs on along their street to the junction ahead |
+| Pursuit off the street | A pursuit car in a plaza headed for the nearest junction, through a building. | jank | Yes — it drives out to the street it can reach first |
+
+## Phase 10 — walking, running and street fights (November 28)
+
+Evidence (session, not committed): an in-browser probe on the old and new
+code (walk, run, stop; a jab thrown at a run; a jab on a pedestrian, sampled
+every frame), plus the boxing and character browser smokes.
+
+| Area | Issue | Severity | Fixed |
+|---|---|---|---|
+| Gait | The character hard-switched between idle, walk, run and sprint at fixed speeds, with clip speed clamped to 0.7–1.4×, so the feet slid when starting, stopping and at a brisk walk. | jank | Yes — the gait clips play together on one phase that turns with ground speed, so the feet keep pace at any speed, and they cross-fade between their authored speeds |
+| Street jab | A jab thrown on the move kept full speed: the character glided 2.4 m at 6 m/s in the jab pose. | broken | Yes — a jab plants the feet (0.6 m, then the run picks back up) and squares up to the person in front |
+| Punched pedestrians | A punched pedestrian bolted at full run speed in the first frame, straight away from you while still facing you. | jank | Yes — a beat of flinch, then they turn and speed up; pedestrians accelerate and face the way they go |
+| Boxing footwork | Every direction of footwork played the forward walk at no less than 0.6× speed, so circling and backing off moonwalked. | jank | Yes — forward steps use the gait blend, backing off walks backwards, and side-steps lighten into a shuffle (soccer and tennis share it) |

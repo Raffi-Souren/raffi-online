@@ -20,6 +20,12 @@ export const input = {
   move: { x: 0, y: 0 },
   /** Magnitude 0..1 of the stick, before axis clamping. */
   moveAmount: 0,
+  /**
+   * The same axes read square for driving: x is steering and y is gas (+) or
+   * brake (-), each reaching full travel on a diagonal, so W+D is full gas and
+   * full lock at once. `move` stays round for walking.
+   */
+  drive: { x: 0, y: 0 },
   run: false,
   handbrake: false,
   throttle: 0,
@@ -247,6 +253,8 @@ export function resetInput() {
   input.move.x = 0
   input.move.y = 0
   input.moveAmount = 0
+  input.drive.x = 0
+  input.drive.y = 0
   input.throttle = 0
   input.brake = 0
   input.run = false
@@ -309,10 +317,26 @@ export function updateInput(mode, vehicleKind = null) {
   if (keyHeld('right')) mx += 1
   if (keyHeld('up')) my += 1
   if (keyHeld('down')) my -= 1
+  let dx = mx
+  let dy = my
+  let stickPedal = 0
+  let stickSteer = 0
 
   if (stick.id !== null) {
     mx += stick.x
     my += -stick.y
+    // Driving maps the round stick onto a square, so the rim of a diagonal is
+    // full gas and full lock, and eases steering near the centre so a resting
+    // thumb holds a straight line.
+    let sx = stick.x
+    let sy = -stick.y
+    const reach = Math.hypot(sx, sy)
+    const major = Math.max(Math.abs(sx), Math.abs(sy))
+    if (major > 1e-6) { sx *= reach / major; sy *= reach / major }
+    stickSteer = Math.sign(sx) * Math.abs(sx) ** 1.35
+    stickPedal = sy
+    dx += stickSteer
+    dy += sy
   }
 
   const len = Math.hypot(mx, my)
@@ -320,6 +344,8 @@ export function updateInput(mode, vehicleKind = null) {
   input.move.x = mx
   input.move.y = my
   input.moveAmount = Math.min(len, 1)
+  input.drive.x = Math.max(-1, Math.min(1, dx))
+  input.drive.y = Math.max(-1, Math.min(1, dy))
 
   input.run = keyHeld('run') || (mode !== 'vehicle' && forwardRun && keyHeld('up')) || (mode !== 'vehicle' && input.held.has('second'))
   // Space = handbrake. CAM is reserved for camera-mode cycling, not drift.
@@ -330,8 +356,14 @@ export function updateInput(mode, vehicleKind = null) {
     // Skateboard: secondary is kickflip (edge in main), not continuous brake.
     // Stick/S still brakes so you can stop without tricking.
     const brakeBtn = vehicleKind === 'skateboard' ? 0 : (input.held.has('second') ? 1 : 0)
-    let throttle = Math.max(gasBtn, my > 0.12 ? my : 0)
-    let brake = Math.max(brakeBtn, my < -0.12 ? -my : 0)
+    // On a phone the stick steers. Held GAS or BRAKE owns the pedals, and on
+    // its own the stick is a pedal only when it points mostly up or down, so
+    // a thumb steering hard never brakes the car by sagging an inch.
+    const keyPedal = dy - stickPedal
+    const stickIsPedal = !gasBtn && !brakeBtn && Math.abs(stickPedal) >= Math.max(0.12, Math.abs(stickSteer) * 0.6)
+    const pedal = Math.max(-1, Math.min(1, keyPedal + (stickIsPedal ? stickPedal : 0)))
+    let throttle = Math.max(gasBtn, pedal > 0.12 ? pedal : 0)
+    let brake = Math.max(brakeBtn, pedal < -0.12 ? -pedal : 0)
     // Panic mash: brake/reverse wins over gas so walls are escapable.
     if (brake > 0.05 && throttle > 0.05) throttle = 0
     input.throttle = throttle

@@ -104,3 +104,52 @@ test('paused touch controls cannot queue movement or acceleration for resume', (
   assert.equal(input.moveAmount, 0)
   assert.equal(input.throttle, 0)
 })
+
+test('driving reads the keys square: W+D is full gas and full lock while walking stays round', () => {
+  keyboard('keydown', 'KeyW')
+  keyboard('keydown', 'KeyD')
+  updateInput('vehicle')
+  assert.equal(input.throttle, 1)
+  assert.equal(input.drive.x, 1)
+  assert.ok(Math.abs(input.move.x - Math.SQRT1_2) < 1e-9, 'walking lost its round diagonal')
+  keyboard('keyup', 'KeyW')
+  keyboard('keyup', 'KeyD')
+  updateInput('vehicle')
+  assert.equal(input.drive.x, 0)
+  assert.equal(input.throttle, 0)
+})
+
+test('a diagonal thumb at the rim is full gas and full lock; a small nudge steers gently', () => {
+  const rim = 52 * Math.SQRT1_2
+  pointer(elements.zone, 'pointerdown', 1, 60, 80)
+  pointer(elements.zone, 'pointermove', 1, 60 + rim, 80 - rim)
+  updateInput('vehicle')
+  assert.ok(input.drive.x > 0.97, String(input.drive.x))
+  assert.ok(input.throttle > 0.97, String(input.throttle))
+  pointer(elements.zone, 'pointermove', 1, 60 + 52 * 0.3, 80)
+  updateInput('vehicle')
+  assert.ok(input.drive.x > 0 && input.drive.x < input.move.x, `${input.drive.x} vs ${input.move.x}`)
+  assert.equal(input.throttle, 0, 'a level nudge must not press the gas')
+  pointer(elements.zone, 'pointerup', 1)
+})
+
+test('a thumb steering hard never brakes by sagging, and a held GAS owns the pedals', () => {
+  // Far right with a slight downward sag: that is steering, not braking.
+  pointer(elements.zone, 'pointerdown', 1, 60, 80)
+  pointer(elements.zone, 'pointermove', 1, 60 + 52, 80 + 52 * 0.3)
+  updateInput('vehicle')
+  assert.ok(input.drive.x > 0.9, String(input.drive.x))
+  assert.equal(input.brake, 0, 'a sagging steering thumb braked the car')
+  // Holding GAS, even a stick pushed well down only steers.
+  pointer(elements.action, 'pointerdown', 2)
+  pointer(elements.zone, 'pointermove', 1, 60 + 40, 80 + 40)
+  updateInput('vehicle')
+  assert.equal(input.throttle, 1)
+  assert.equal(input.brake, 0, 'the stick cancelled a held GAS')
+  pointer(elements.action, 'pointerup', 2)
+  // On its own, a stick pulled mostly down still brakes and reverses.
+  pointer(elements.zone, 'pointermove', 1, 60 + 10, 80 + 50)
+  updateInput('vehicle')
+  assert.ok(input.brake > 0.5, String(input.brake))
+  pointer(elements.zone, 'pointerup', 1)
+})

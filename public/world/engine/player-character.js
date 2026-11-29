@@ -3,7 +3,7 @@ import * as THREE from 'three'
 import { clone } from '../vendor/utils/SkeletonUtils.js'
 import { createBoardPose } from './humanoid-pose.js'
 import { loadPopulationTemplate } from './population.js'
-import { strideTimeScale } from '../game/locomotion-core.js'
+import { HUMAN_GAIT, gaitPhaseRate, gaitWeights } from '../game/locomotion-core.js'
 
 const ONE_SHOTS = new Set(['interact', 'enter', 'exit', 'jab'])
 
@@ -61,6 +61,8 @@ export async function createPlayerCharacter(player, { tier = 'medium', surfaceRo
   visual.position.copy(player.group.position)
   visual.quaternion.copy(player.group.quaternion)
   let current = null, previousMode = 'foot', transition = null, interactionTime = 0
+  // On foot the gait clips play together on one shared phase (see updateGait).
+  let gaitPhase = 0, gaitIn = 0, gaitRig = null
   let previousYaw = player.group.rotation.y
   const target = new THREE.Vector3()
   const rotation = new THREE.Quaternion()
@@ -103,6 +105,17 @@ export async function createPlayerCharacter(player, { tier = 'medium', surfaceRo
   function select(name, duration = 0.18) {
     if (current === name) return actions.get(name)
     const next = actions.get(name) || actions.get('idle')
+    if (current === 'gait') {
+      // Leaving the on-foot blend: every gait clip fades under the new one.
+      for (const clipName of gaitNames()) {
+        const action = actions.get(clipName)
+        if (action !== next) action.fadeOut(duration)
+      }
+      next.reset().setEffectiveTimeScale(1).setEffectiveWeight(1).fadeIn(duration).play()
+      current = name
+      stats.animation = name
+      return next
+    }
     const old = actions.get(current)
     const gait = new Set(['walk', 'run', 'sprint'])
     const phase = old && gait.has(current) && gait.has(name) ? old.time / old.getClip().duration : null
@@ -115,6 +128,51 @@ export async function createPlayerCharacter(player, { tier = 'medium', surfaceRo
   }
   select('idle', 0)
   mixer.update(0)
+
+  function gaitClips() { return HUMAN_GAIT.filter((clip) => actions.has(clip.name)) }
+  function gaitNames() { return ['idle', ...gaitClips().map((clip) => clip.name)] }
+
+  /**
+   * Walking, running and sprinting as one blend: every gait clip plays on a
+   * shared phase that turns with ground speed, so the feet keep pace with the
+   * ground at any speed and a change of pace cross-fades between clips
+   * instead of popping. A clip that was playing (a jab, stepping out of a
+   * car) fades out under the blend as it fades in.
+   */
+  function updateGait(speed, dt) {
+    const gait = gaitClips(), names = gaitNames()
+    if (current !== 'gait') {
+      const old = actions.get(current)
+      const carried = names.includes(current)
+      if (old && gait.some((clip) => clip.name === current)) gaitPhase = (old.time / old.getClip().duration) % 1
+      if (old && !carried) old.fadeOut(0.16)
+      for (const name of names) {
+        const action = actions.get(name)
+        if (name !== current) action.reset()
+        action.play()
+      }
+      gaitIn = carried ? 1 : 0
+      current = 'gait'
+      gaitRig = actions
+    } else if (gaitRig !== actions) {
+      // A quality swap rebuilt the rig; start its gait clips on the same phase.
+      for (const name of names) actions.get(name).reset().play()
+      gaitRig = actions
+    }
+    gaitIn = Math.min(1, gaitIn + dt / 0.16)
+    const weights = gaitWeights(speed, gait)
+    const durations = Object.fromEntries(gait.map((clip) => [clip.name, actions.get(clip.name).getClip().duration]))
+    gaitPhase = (gaitPhase + gaitPhaseRate(speed, weights, gait, durations) * dt) % 1
+    let top = 'idle'
+    for (const name of names) {
+      const action = actions.get(name)
+      action.setEffectiveWeight((weights[name] || 0) * gaitIn)
+      if (name === 'idle') action.setEffectiveTimeScale(1)
+      else { action.setEffectiveTimeScale(0); action.time = gaitPhase * durations[name] }
+      if ((weights[name] || 0) > (weights[top] || 0)) top = name
+    }
+    stats.animation = top
+  }
 
   return {
     model: visual,
@@ -196,11 +254,9 @@ export async function createPlayerCharacter(player, { tier = 'medium', surfaceRo
       visual.visible = true
       interactionTime = Math.max(0, interactionTime - dt)
       if (!transition && interactionTime === 0) {
-        const speed = Math.abs(p.speed || 0)
-        const name = car ? 'drive' : vehicle ? 'idle' : speed < 0.18 ? 'idle' : speed > 5.4 ? 'sprint' : speed > 3.1 ? 'run' : 'walk'
-        const action = select(name)
-        const authoredSpeed = name === 'sprint' ? 5.7 : name === 'run' ? 3.8 : name === 'walk' ? 1.85 : 1
-        if (['walk', 'run', 'sprint'].includes(name)) action.setEffectiveTimeScale(strideTimeScale(speed, authoredSpeed))
+        if (car) select('drive')
+        else if (vehicle) select('idle')
+        else updateGait(Math.abs(p.speed || 0), dt)
       }
       mixer.update(dt)
       if (skating) boardPose.update(player.skatePose || {}, Math.abs(p.speed || 0), state.time || 0)

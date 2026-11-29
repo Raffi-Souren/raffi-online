@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import test from 'node:test'
-import { trafficNetwork, trafficPath, trafficPose, createTrafficFleet, stepTraffic, claimTrafficCar, trafficSummary } from '../game/traffic-core.js'
+import { trafficNetwork, trafficPath, trafficPose, createTrafficFleet, stepTraffic, claimTrafficCar, shoveTrafficCar, trafficSignal, trafficBodiesOverlap, trafficSummary } from '../game/traffic-core.js'
 globalThis.location = { search: '' }; globalThis.matchMedia = () => ({ matches: false }); globalThis.window = { devicePixelRatio: 1 }; globalThis.screen = { width: 1280, height: 720 }
 const { buildRoadGraph, isOnRoad } = await import('../gen/roads.js')
 const read = (id) => JSON.parse(fs.readFileSync(new URL(`../data/${id}.json`, import.meta.url), 'utf8'))
@@ -54,29 +54,160 @@ test('solid street fixtures block vehicle travel without moving through them', (
 
 test('claiming a traffic ride relinquishes AI permanently and releases its intersection', () => {
   const fleet = createTrafficFleet(graph, cfg, 'claim', 1), car = fleet.cars[0]
-  fleet.reservations.set(car.path.to, car.id)
+  fleet.reservations.set(car.id, car.path.to)
   assert.equal(claimTrafficCar(fleet, car.id), true); assert.equal(claimTrafficCar(fleet, car.id), false)
   const position = { x: car.x, z: car.z }
   for (let i = 0; i < 100; i++) stepTraffic(fleet, cfg, 0.05)
   assert.equal(car.x, position.x); assert.equal(car.z, position.z); assert.equal(fleet.reservations.size, 0); assert.equal(trafficSummary(fleet).claimed, 1)
 })
 
-test('ten minutes of traffic traverse intersections without vehicle overlap, stale reservations or global gridlock', () => {
+test('ten minutes of traffic traverse intersections without vehicle overlap, stale grants or global gridlock', () => {
   const fleet = createTrafficFleet(graph, cfg, 'long-run')
-  let movingSamples = 0
+  let movingSamples = 0, longestWait = 0
   for (let i = 0; i < 12000; i++) {
     stepTraffic(fleet, cfg, 0.05)
     if (i % 20 !== 0) continue
     const live = fleet.cars.filter((c) => c.active)
     if (live.some((c) => c.speed > 0.5)) movingSamples++
+    for (const car of live) longestWait = Math.max(longestWait, car.waiting)
     for (const car of live) { assert.ok(Number.isFinite(car.x + car.z + car.yaw)); assert.ok(car.progress >= 0 && car.progress <= car.path.length + 0.001) }
     for (let a = 0; a < live.length; a++) for (let b = a + 1; b < live.length; b++) assert.equal(overlap(live[a], live[b]), false, `overlap t${fleet.time.toFixed(2)}: ${JSON.stringify([live[a], live[b]])}`)
-    for (const [node, owner] of fleet.reservations) assert.ok(live.some((c) => c.id === owner && c.path.to === node))
+    // A grant always belongs to a live car still approaching that junction.
+    for (const [owner, node] of fleet.reservations) assert.ok(live.some((c) => c.id === owner && c.path.to === node))
   }
   const summary = trafficSummary(fleet)
   assert.ok(summary.junctions > 160, JSON.stringify(summary))
   assert.ok(summary.active >= 8, JSON.stringify(summary))
   assert.ok(movingSamples > 570, String(movingSamples))
+  // Routing never strands a car, and no light, queue or junction holds one for long.
+  assert.equal(summary.active, cfg.count.desktop, JSON.stringify(summary))
+  assert.ok(longestWait < 30, `a car waited ${longestWait.toFixed(0)} s`)
+})
+
+/** A one- or two-car fleet whose first car starts near the start of a long straight. */
+function longStraight(seed, count = 1, config = cfg) {
+  for (let i = 0; i < 60; i++) {
+    const fleet = createTrafficFleet(graph, config, `${seed}-${i}`, count), car = fleet.cars[0]
+    if (!car || car.path.entry < 64) continue
+    Object.assign(car, { progress: 4 }, trafficPose(car.path, 4))
+    return fleet
+  }
+  throw new Error('no long straight for ' + seed)
+}
+
+test('a car stuck behind a parked car goes round it in the other lane, then returns to its own', () => {
+  const fleet = longStraight('pass'), car = fleet.cars[0]
+  const at = trafficPose(car.path, car.progress + 11)
+  const parked = { id: 'parked', x: at.x, z: at.z, yaw: at.yaw, width: 1.9, length: 4.6, speed: 0 }
+  let passedAt = null, widest = 0
+  for (let i = 0; i < 800 && passedAt === null; i++) {
+    stepTraffic(fleet, cfg, 0.05, [parked])
+    assert.equal(trafficBodiesOverlap(car, parked, -0.02), false, `touched the parked car at ${fleet.time.toFixed(2)}`)
+    widest = Math.max(widest, car.offset)
+    const along = (car.x - parked.x) * Math.sin(parked.yaw) + (car.z - parked.z) * Math.cos(parked.yaw)
+    if (along > car.length / 2 + parked.length / 2 + 1) passedAt = fleet.time
+  }
+  assert.ok(passedAt !== null && passedAt < 30, 'never got round the parked car')
+  assert.ok(widest > 2.5, `stayed in its lane (offset ${widest.toFixed(2)})`)
+  for (let i = 0; i < 200 && (car.pass || car.offset); i++) stepTraffic(fleet, cfg, 0.05, [parked])
+  assert.equal(car.offset, 0); assert.equal(car.pass, null)
+})
+
+test('a pass waits for oncoming traffic, and oncoming traffic waits at the edge of a pass under way', () => {
+  // 'waits': the oncoming car is close, so the stuck car lets it by first.
+  // 'yields': the oncoming car is held far off until the pass begins, then must wait at the edge of the passing stretch.
+  for (const [mode, startAhead] of [['waits', 30], ['yields', 70]]) {
+    let fleet, a, b
+    for (let i = 0; i < 60 && !b; i++) {
+      // Any two-way street, not the scripted opening car on its cul-de-sac.
+      fleet = longStraight(`oncoming-${mode}-${i}`, 2, { ...cfg, opening: null }); a = fleet.cars[0]
+      const node = fleet.network.nodes.get(a.path.from)
+      const onward = node.edges.map((edge) => edge.a === a.path.from ? edge.b : edge.a).find((id) => id !== a.path.to && fleet.network.nodes.get(id).edges.length > 1)
+      const back = onward && trafficPath(fleet.network, a.path.to, a.path.from, onward, cfg)
+      if (!back) continue
+      const target = trafficPose(a.path, a.progress + startAhead)
+      let bestAt = 0, best = Infinity
+      for (let s = 0; s <= back.entry; s += 0.5) { const p = trafficPose(back, s), d = Math.hypot(p.x - target.x, p.z - target.z); if (d < best) { best = d; bestAt = s } }
+      if (best > 4) continue
+      b = fleet.cars[1]
+      Object.assign(b, { path: back, progress: bestAt, speed: mode === 'waits' ? 7 : 0, arrival: null, waiting: 0, reason: null, pass: null, offset: 0 }, trafficPose(back, bestAt))
+    }
+    assert.ok(b, 'no two-way street found')
+    fleet.reservations.clear()
+    const at = trafficPose(a.path, a.progress + 11)
+    const parked = { id: 'parked', x: at.x, z: at.z, yaw: at.yaw, width: 1.9, length: 4.6, speed: 0 }
+    const ahead = trafficPose(b.path, b.progress + b.length / 2 + 1.5)
+    const hold = { id: 'hold', x: ahead.x, z: ahead.z, radius: 0.45, type: 'pedestrian' }
+    const startB = { x: b.x, z: b.z }
+    let passed = false, bMoved = false, passStart = null, bAheadAtStart = null, yielded = false
+    for (let i = 0; i < 1600 && !(passed && bMoved); i++) {
+      stepTraffic(fleet, cfg, 0.05, mode === 'yields' && !a.pass && passStart === null ? [parked, hold] : [parked])
+      if (a.pass && passStart === null) {
+        passStart = fleet.time
+        const lane = trafficPose(a.path, a.progress)
+        bAheadAtStart = (b.x - a.x) * Math.sin(lane.yaw) + (b.z - a.z) * Math.cos(lane.yaw) > 0
+      }
+      yielded ||= b.reason === 'yield'
+      assert.equal(overlap(a, b), false, `head-on at ${fleet.time.toFixed(2)} (${mode})`)
+      assert.equal(trafficBodiesOverlap(a, parked, -0.02), false)
+      assert.equal(trafficBodiesOverlap(b, parked, -0.02), false)
+      const along = (a.x - parked.x) * Math.sin(parked.yaw) + (a.z - parked.z) * Math.cos(parked.yaw)
+      passed ||= along > a.length / 2 + parked.length / 2 + 1
+      bMoved ||= Math.hypot(b.x - startB.x, b.z - startB.z) > startAhead + 10
+    }
+    assert.ok(passed, `the stuck car never got by (${mode})`)
+    assert.ok(bMoved, `the oncoming car never got by (${mode})`)
+    if (mode === 'waits') assert.equal(bAheadAtStart, false, 'pulled out into an oncoming car')
+    else assert.ok(yielded, 'the oncoming car drove into a pass under way')
+  }
+})
+
+test('a shunted car slides to a stop, then rejoins its lane, or stays parked if knocked too far', () => {
+  const fleet = longStraight('shove'), car = fleet.cars[0]
+  for (let i = 0; i < 40; i++) stepTraffic(fleet, cfg, 0.05)
+  const right = { x: -Math.cos(car.yaw), z: Math.sin(car.yaw) }
+  assert.equal(shoveTrafficCar(fleet, car.id, right.x * 3, right.z * 3, 0.3, 'rammer'), true)
+  for (let i = 0; i < 40; i++) stepTraffic(fleet, cfg, 0.05)
+  assert.equal(car.active, true); assert.equal(car.shove, null)
+  assert.ok(car.offset < -0.2, `should ease back from where it stopped (offset ${car.offset})`)
+  for (let i = 0; i < 240; i++) stepTraffic(fleet, cfg, 0.05)
+  assert.ok(Math.abs(car.offset) < 0.05 && Math.abs(car.yawOffset) < 0.01, 'never settled back into its lane')
+  const hardFleet = longStraight('shove-hard'), hard = hardFleet.cars[0]
+  shoveTrafficCar(hardFleet, hard.id, 9 * Math.cos(hard.yaw), -9 * Math.sin(hard.yaw), 2, 'rammer')
+  for (let i = 0; i < 80; i++) stepTraffic(hardFleet, cfg, 0.05)
+  assert.equal(hard.active, false); assert.equal(hard.abandoned, true)
+})
+
+test('a left turn waits for oncoming straight traffic at a shared green', () => {
+  const network = trafficNetwork(graph)
+  let scene = null
+  for (const [id, node] of network.nodes) {
+    if (scene || node.edges.length < 3) continue
+    const ends = node.edges.map((edge) => edge.a === id ? edge.b : edge.a)
+    for (const a of ends) for (const c of ends) for (const p of ends) {
+      if (scene || a === c || p === a || p === c) continue
+      const straight = trafficPath(network, a, id, c, cfg), left = trafficPath(network, c, id, p, cfg)
+      if (straight?.turn === 'straight' && left?.turn === 'left' && straight.entry > 30 && left.entry > 30) scene = { node: id, straight, left }
+    }
+  }
+  assert.ok(scene, 'no four-way junction found')
+  const fleet = createTrafficFleet(graph, cfg, 'yield-left', 2)
+  const [straight, left] = fleet.cars
+  for (const [car, path] of [[straight, scene.straight], [left, scene.left]]) Object.assign(car, { path, progress: path.entry - 12, speed: 5, arrival: null, waiting: 0, reason: null, pass: null, offset: 0 }, trafficPose(path, path.entry - 12))
+  fleet.reservations.clear()
+  const axis = scene.straight.edge.horizontal ? 'horizontal' : 'vertical'
+  // Start at the top of a green both directions share.
+  while (trafficSignal(fleet, scene.node, cfg) === axis) fleet.time += 0.25
+  while (trafficSignal(fleet, scene.node, cfg) !== axis) fleet.time += 0.25
+  let straightThrough = null, leftIn = null
+  for (let i = 0; i < 1200 && leftIn === null; i++) {
+    stepTraffic(fleet, cfg, 0.05)
+    if (straightThrough === null && straight.path !== scene.straight) straightThrough = fleet.time
+    if (left.path === scene.left && left.progress > scene.left.entry + 1) leftIn ??= fleet.time
+    assert.equal(overlap(straight, left), false)
+  }
+  assert.ok(straightThrough !== null && leftIn !== null, JSON.stringify({ straightThrough, leftIn }))
+  assert.ok(leftIn > straightThrough, `the left turn cut across oncoming traffic (${leftIn} vs ${straightThrough})`)
 })
 
 test('shared routes include the largest configured truck and all dimension jitter', async () => {

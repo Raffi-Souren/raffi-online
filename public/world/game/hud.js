@@ -8,6 +8,7 @@
 
 import { state, bus, data, device, clockText } from '../engine/state.js'
 import { mapPlaces, drawMapDetails } from './minimap-details.js'
+import { planRoute, openGround } from './route.js'
 
 let els = {}
 let toastTimer = 0
@@ -16,30 +17,36 @@ let dialogueOpen = false
 const pendingToasts = []
 let lastDistrict = null
 let roadGraph = null
+let routeWorld = null
 let mapContext = null
 let waypoint = null
 let routePoints = []
 let routeOrigin = { x: Infinity, z: Infinity }
 let places = []
 
-export function initHud(elements, graph = null) {
+export function initHud(elements, graph = null, collision = null) {
   els = elements
   roadGraph = graph
+  routeWorld = collision
   places = mapPlaces(data.world)
   mapContext = els.minimapCanvas?.getContext('2d') || null
   buildPips()
   els.root?.classList.remove('hidden')
   bus.on('district', (d) => showDistrict(d))
   bus.on('toast', (msg) => toast(msg))
-  bus.on('dialogue-state', (open) => {
-    dialogueOpen = !!open
+  // Toasts step aside only for a line the player must read; a passing
+  // subtitle sits at the bottom and does not collide with them.
+  bus.on('dialogue-state', (open, blocking) => {
+    dialogueOpen = !!open && !!blocking
     if (dialogueOpen && toastTimer > 0 && els.toast?.textContent) {
-      pendingToasts.unshift({ msg: els.toast.textContent, seconds: toastTimer })
+      pendingToasts.unshift({ msg: els.toast.textContent, seconds: toastTimer, at: state.time })
       toastTimer = 0
       els.toast.classList.remove('show')
     } else if (!dialogueOpen && pendingToasts.length) {
-      const next = pendingToasts.shift()
-      showToast(next.msg, next.seconds)
+      // Old news is dropped rather than shown long after the moment it was about.
+      let next = pendingToasts.shift()
+      while (next && state.time - next.at > 6) next = pendingToasts.shift()
+      if (next) showToast(next.msg, next.seconds)
     }
   })
 
@@ -84,8 +91,12 @@ function districtAccent(id) {
 
 export function toast(msg, seconds = 2.6) {
   if (!els.toast) return
+  // The same news again just stays up a little longer.
+  if (toastTimer > 0 && els.toast.textContent === msg) { toastTimer = Math.max(toastTimer, seconds); return }
   if (dialogueOpen) {
-    pendingToasts.push({ msg, seconds })
+    if (pendingToasts.some((item) => item.msg === msg)) return
+    pendingToasts.push({ msg, seconds, at: state.time })
+    while (pendingToasts.length > 2) pendingToasts.shift()
     return
   }
   showToast(msg, seconds)
@@ -347,69 +358,14 @@ function rebuildRoute(px, pz) {
     routePoints = []
     return
   }
-
-  if (!roadGraph?.nodes?.size || Math.hypot(waypoint.x - px, waypoint.z - pz) < 45) {
-    routePoints = [{ x: px, z: pz }, { x: waypoint.x, z: waypoint.z }]
-    return
-  }
-
-  const start = nearestNode(px, pz)
-  const goal = nearestNode(waypoint.x, waypoint.z)
-  if (!start || !goal) {
-    routePoints = [{ x: px, z: pz }, { x: waypoint.x, z: waypoint.z }]
-    return
-  }
-
-  const distances = new Map([[start.id, 0]])
-  const previous = new Map()
-  const open = new Set(roadGraph.nodes.keys())
-
-  while (open.size) {
-    let currentId = null
-    let currentDistance = Infinity
-    for (const id of open) {
-      const d = distances.get(id) ?? Infinity
-      if (d < currentDistance) { currentDistance = d; currentId = id }
-    }
-    if (currentId === null || currentId === goal.id) break
-    open.delete(currentId)
-    const node = roadGraph.nodes.get(currentId)
-    for (const edge of node.edges) {
-      const nextId = edge.a === currentId ? edge.b : edge.a
-      if (!open.has(nextId)) continue
-      const candidate = currentDistance + edge.length
-      if (candidate < (distances.get(nextId) ?? Infinity)) {
-        distances.set(nextId, candidate)
-        previous.set(nextId, currentId)
-      }
-    }
-  }
-
-  if (start.id !== goal.id && !previous.has(goal.id)) {
-    routePoints = [{ x: px, z: pz }, { x: waypoint.x, z: waypoint.z }]
-    return
-  }
-
-  const ids = [goal.id]
-  while (ids[0] !== start.id) ids.unshift(previous.get(ids[0]))
-  routePoints = [
-    { x: px, z: pz },
-    ...ids.map((id) => {
-      const node = roadGraph.nodes.get(id)
-      return { x: node.x, z: node.z }
-    }),
-    { x: waypoint.x, z: waypoint.z },
-  ]
+  routePoints = planRoute(roadGraph, { x: px, z: pz }, waypoint, {
+    clear: (a, b) => openGround(routeWorld, a, b),
+  })
 }
 
-function nearestNode(x, z) {
-  let best = null
-  let bestDistance = Infinity
-  for (const node of roadGraph.nodes.values()) {
-    const d = (node.x - x) ** 2 + (node.z - z) ** 2
-    if (d < bestDistance) { bestDistance = d; best = node }
-  }
-  return best
+/** The route the minimap is drawing, from the player to the waypoint. */
+export function currentRoute() {
+  return routePoints.map((point) => ({ x: point.x, z: point.z }))
 }
 
 function drawRoute(ctx, cx, cy, scale, px, pz) {

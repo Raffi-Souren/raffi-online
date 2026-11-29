@@ -142,30 +142,149 @@ test('remounting after exiting a moving turn stays parked with neutral controls'
   }
 })
 
-test('side-only camera-relative input accelerates an aligned car', (t) => {
+test('every camera view steers a car the same way relative to its body, at any heading', (t) => {
+  // The reported bug: in Classic, Street 3D and Bird's Eye the same key
+  // steered opposite ways depending on which way the car faced on screen.
+  const wrapped = (angle) => Math.atan2(Math.sin(angle), Math.cos(angle))
+  for (const mode of ['chase', 'classic', 'free', 'birds']) {
+    for (const heading of [0, Math.PI / 2, Math.PI, Math.PI * 1.5]) {
+      for (const backing of [false, true]) {
+        const { scene, world } = setup(t)
+        setCameraMode(mode)
+        const vehicle = spawnVehicle(scene, materials, atlas, 'grand-tourer', 0, 0, heading, `steer-${mode}-${heading}`)
+        enterVehicle(vehicle)
+        vehicle.speed = backing ? -3 : 6
+        for (let i = 0; i < 20; i++) frame(world, input(1, backing ? -1 : 1, backing ? { brake: 1 } : { throttle: 1 }))
+        const turned = wrapped(vehicle.yaw - heading)
+        const where = `${mode} heading ${Math.round(heading * 180 / Math.PI)}° ${backing ? 'reverse' : 'forward'}`
+        // D turns the nose right going forward (yaw falls) and swings the tail
+        // right backing up (yaw rises), exactly as the wheels point.
+        if (backing) assert.ok(turned > 0.02, `${where}: D did not swing the tail right (${turned})`)
+        else assert.ok(turned < -0.02, `${where}: D did not turn the nose right (${turned})`)
+      }
+    }
+  }
+})
+
+test('a light thumb on the stick steers a car a little, and more as it pushes further', (t) => {
+  const yawAfter = (x) => {
+    const { scene, world } = setup(t)
+    const car = spawnVehicle(scene, materials, atlas, 'compact', 0, 0, 0, 'thumb-' + x)
+    enterVehicle(car)
+    for (let i = 0; i < 90; i++) updatePlayer(dt, input(0, 0, { throttle: 1, drive: { x, y: 1 } }), world, 0)
+    return car.yaw
+  }
+  // Right turns lower the yaw in this engine.
+  const light = yawAfter(0.05), firm = yawAfter(0.3)
+  assert.ok(light < -0.002, 'a light right thumb did not steer at all: ' + light)
+  assert.ok(firm < light * 2, `steering did not grow with the thumb (${light.toFixed(3)} then ${firm.toFixed(3)})`)
+})
+
+test('a jab plants the feet and squares up: no gliding on at a run in the jab pose', (t) => {
+  const { world } = setup(t)
+  const time = state.time
+  t.after(() => { state.time = time; state.player.rootedUntil = -Infinity; state.player.faceYaw = null })
+  state.time = 10
+  const run = input(0, 1, { run: true })
+  for (let i = 0; i < 60; i++) updatePlayer(dt, run, world, 0)
+  const running = state.player.speed
+  assert.ok(running > 4, 'never got up to a run: ' + running)
+  // The jab (game/street-combat.js) roots the player and names who to face: off to the right.
+  state.player.rootedUntil = state.time + 0.42
+  state.player.faceYaw = state.player.yaw - Math.PI / 2
+  const start = { x: state.player.x, z: state.player.z }
+  for (let i = 0; i < 25; i++) { state.time += dt; updatePlayer(dt, run, world, 0) }
+  const glide = Math.hypot(state.player.x - start.x, state.player.z - start.z)
+  assert.ok(state.player.speed < 1.2, 'still running through the jab: ' + state.player.speed.toFixed(2))
+  assert.ok(glide < running * 0.42 * 0.5, `glided ${glide.toFixed(2)} m through the jab`)
+  const off = Math.atan2(Math.sin(state.player.faceYaw - state.player.yaw), Math.cos(state.player.faceYaw - state.player.yaw))
+  assert.ok(Math.abs(off) < 0.1, 'did not square up to the target: ' + off.toFixed(2))
+  // Once the jab is out, the run picks up again.
+  for (let i = 0; i < 60; i++) { state.time += dt; updatePlayer(dt, run, world, 0) }
+  assert.ok(state.player.speed > 4)
+})
+
+test('a sideways push alone steers a car but does not drive it; boards still kick off', (t) => {
   const { scene, world } = setup(t)
   setCameraMode('classic')
-  updateCamera(0, state.player, { x: 0, z: 0 }, 16 / 9)
-  const basis = movementBasis()
-  const vehicle = spawnVehicle(
-    scene,
-    materials,
-    atlas,
-    'grand-tourer',
-    0,
-    0,
-    Math.atan2(basis.rx, basis.rz),
-    'side-test',
-  )
-  enterVehicle(vehicle)
+  const car = spawnVehicle(scene, materials, atlas, 'grand-tourer', 0, 0, 0, 'side-car')
+  enterVehicle(car)
   for (let i = 0; i < 60; i++) frame(world, input(1, 0))
-  assert.ok(vehicle.speed > 4, 'side-only input did not provide throttle')
-  assert.ok(Math.hypot(vehicle.x, vehicle.z) > 2)
+  assert.equal(car.speed, 0, 'D alone drove the car')
+  assert.equal(car.yaw, 0, 'a standing car rotated in place')
+  exitVehicle(world)
+  const board = spawnVehicle(scene, materials, atlas, 'skateboard', 20, 0, 0, 'side-board')
+  enterVehicle(board)
+  for (let i = 0; i < 60; i++) frame(world, input(1, 0))
+  assert.ok(board.speed > 1, 'a board no longer kicks off on a sideways push')
 })
 
 function vehicleState(speed) {
   return { x: 0, z: 0, yaw: 0, speed, lateral: 0, angularVel: 0, slip: 0 }
 }
+
+test('a parked car cannot spin on the spot, and turns no tighter than its wheels allow', () => {
+  const handling = data.vehicles.archetypes.sedan.handling
+  const parked = vehicleState(0)
+  for (let i = 0; i < 120; i++) stepVehicle(parked, handling, { throttle: 0, brake: 0, steer: 1, handbrake: false }, dt, new CollisionWorld())
+  assert.ok(Math.abs(parked.yaw) < 1e-9, 'a standing car rotated')
+  const crawl = vehicleState(2)
+  const steady = { ...handling, coastFriction: 0, drag: 0 }
+  for (let i = 0; i < 120; i++) stepVehicle(crawl, steady, { throttle: 0, brake: 0, steer: 1, handbrake: false }, dt, new CollisionWorld())
+  const radius = Math.abs(crawl.speed / crawl.angularVel)
+  assert.ok(radius > 4 && radius < 7, `full lock at a crawl turns on a ${radius.toFixed(2)} m radius`)
+})
+
+test('cornering is grip-limited, so heavier vehicles turn wider than sports cars', () => {
+  const lateral = {}
+  for (const id of ['coupe-sport', 'sedan', 'van', 'bus']) {
+    const handling = { ...data.vehicles.archetypes[id].handling, drag: 0, coastFriction: 0 }
+    const car = vehicleState(18)
+    for (let i = 0; i < 90; i++) stepVehicle(car, handling, { throttle: 0, brake: 0, steer: 1, handbrake: false }, dt, new CollisionWorld())
+    lateral[id] = Math.abs(car.speed * car.angularVel)
+    assert.ok(lateral[id] <= (handling.lateralGrip ?? handling.grip * 1.3) + 0.05, `${id} cornered past its grip`)
+    assert.ok(lateral[id] > 5 && lateral[id] < 16.5, `${id} lateral acceleration ${lateral[id].toFixed(1)} m/s²`)
+  }
+  assert.ok(lateral['coupe-sport'] > lateral.sedan && lateral.sedan > lateral.van && lateral.van > lateral.bus, JSON.stringify(lateral))
+})
+
+test('reverse is a gentle gear with a realistic top speed in every car', () => {
+  for (const [id, archetype] of Object.entries(data.vehicles.archetypes)) {
+    if ((archetype.kind || 'car') !== 'car') continue
+    const handling = archetype.handling
+    const car = vehicleState(0)
+    stepVehicle(car, handling, { throttle: 0, brake: 1, steer: 0, handbrake: false }, 1, new CollisionWorld())
+    assert.ok(car.speed > -4.6, `${id} reverses at ${-car.speed} m/s² from a standstill`)
+    for (let i = 0; i < 600; i++) stepVehicle(car, handling, { throttle: 0, brake: 1, steer: 0, handbrake: false }, dt, new CollisionWorld())
+    assert.ok(handling.reverse <= 8, `${id} reverse top speed ${handling.reverse} m/s`)
+    assert.ok(car.speed >= -handling.reverse - 0.1, `${id} backed up at ${-car.speed} m/s`)
+  }
+})
+
+test('the handbrake scrubs speed and lets the tail come round', () => {
+  const handling = data.vehicles.archetypes.sedan.handling
+  const rolling = vehicleState(15)
+  const pulled = vehicleState(15)
+  for (let i = 0; i < 60; i++) {
+    stepVehicle(rolling, handling, { throttle: 0, brake: 0, steer: 0.6, handbrake: false }, dt, new CollisionWorld())
+    stepVehicle(pulled, handling, { throttle: 0, brake: 0, steer: 0.6, handbrake: true }, dt, new CollisionWorld())
+  }
+  assert.ok(pulled.speed < rolling.speed - 3, `handbrake left ${pulled.speed.toFixed(1)} vs ${rolling.speed.toFixed(1)} m/s`)
+  assert.ok(Math.abs(pulled.yaw) > Math.abs(rolling.yaw), 'the tail did not come round')
+  assert.ok(Math.abs(pulled.lateral) > Math.abs(rolling.lateral))
+})
+
+test('the steering rack eases to lock and returns to centre faster than it goes out', () => {
+  const handling = data.vehicles.archetypes.sedan.handling
+  const car = { ...vehicleState(10), wheel: 0 }
+  stepVehicle(car, handling, { throttle: 0, brake: 0, steer: 1, handbrake: false }, dt, new CollisionWorld())
+  assert.ok(car.wheel > 0 && car.wheel < 0.2, 'a single frame snapped the wheels to lock')
+  for (let i = 0; i < 30; i++) stepVehicle(car, handling, { throttle: 0, brake: 0, steer: 1, handbrake: false }, dt, new CollisionWorld())
+  assert.equal(car.wheel, 1)
+  let frames = 0
+  while (car.wheel > 0 && frames < 60) { stepVehicle(car, handling, { throttle: 0, brake: 0, steer: 0, handbrake: false }, dt, new CollisionWorld()); frames++ }
+  assert.ok(frames < 12, `the wheel took ${frames} frames to recentre`)
+})
 
 test('reverse steering stays continuous across the old sign-flip threshold', () => {
   const handling = { ...data.vehicles.archetypes['grand-tourer'].handling, coastFriction: 0, drag: 0 }
