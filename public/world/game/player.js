@@ -17,6 +17,7 @@ import { makeVehicle, animateVehicle } from '../gen/vehicles.js'
 import { createLocomotion, movementTuning, stepLocomotion, withinCoyote } from './locomotion-core.js'
 import { canBump, planBump } from './bump-core.js'
 import { bumpReaction, startScrap, temperament } from './scrap-core.js'
+import { KNOCKDOWN, shouldKnockDown, startKnockdown, knockdownEnds } from './knockdown-core.js'
 import { feelBump, feelCarImpact, feelProp } from './feel.js'
 
 const WALK_SPEED = 2.8
@@ -412,7 +413,8 @@ function updateWalking(dt, input, world, beatPhase) {
 
 /**
  * Walking into someone: they turn, step aside or stumble by how fast you were
- * going, and push back a little. Never Heat, never a knockdown (bump-core).
+ * going, and push back a little. A run, more often a sprint, can put them on
+ * the ground for a beat (knockdown-core); that costs a little Heat.
  */
 function bumpPedestrian(mesh, contact, closing) {
   if (!mesh?.userData) return
@@ -436,6 +438,11 @@ function bumpPedestrian(mesh, contact, closing) {
     mesh.userData.scrap = startScrap(now, 'bump')
     mesh.userData.streetReaction = { start: now, until: now, x: plan.fromX, z: plan.fromZ, strength: plan.tier }
     bus.emit('scrap', { event: 'start', id: who, by: 'bump' })
+  } else if (!mesh.userData.knockdown && shouldKnockDown({ by: 'bump', tier: plan.tier, temper, id: who, salt: Math.floor(now * 10), story: !!mesh.userData.storyCharacter || !!mesh.userData.scrap })) {
+    // Shoved off their feet: down, a beat on the pavement, up, and wary after.
+    mesh.userData.knockdown = startKnockdown(now, mesh.position.x, mesh.position.z, plan.fromX, plan.fromZ)
+    mesh.userData.streetReaction = { start: now, until: knockdownEnds(mesh.userData.knockdown) + 2.5, x: plan.fromX, z: plan.fromZ, strength: 3 }
+    bus.emit('knockdown', { id: who, by: 'bump', heat: KNOCKDOWN.heat.shove })
   } else {
     if (plan.tier >= 2) mesh.userData.streetReaction = { start: now, until: plan.startleUntil, x: plan.fromX, z: plan.fromZ, strength: plan.tier }
     if (reaction === 'shout' && (plan.tier >= 2 || temper === 'tough')) bus.emit('scrap', { event: 'shout', id: who })

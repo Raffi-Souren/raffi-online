@@ -230,6 +230,7 @@
     "squeal": { "type": "noise", "decay": 0.5, "bpf": 1800, "q": 7.5, "gain": 0.3 },
     "bump-brush": { "type": "noise", "decay": 0.12, "lpf": 900, "gain": 0.2 },
     "bump-thud": { "type": "sine", "hz": 92, "decay": 0.16, "pitchEnv": 1.7, "gain": 0.34 },
+    "body-fall": { "layers": [{ "type": "sine", "hz": 62, "pitchEnv": 1.9, "decay": 0.22, "gain": 0.55 }, { "type": "noise", "bpf": 420, "q": 0.8, "decay": 0.18, "gain": 0.32, "delay": 0.004 }, { "type": "noise", "bpf": 1800, "q": 1.2, "decay": 0.09, "gain": 0.12, "delay": 0.11 }] },
     "pole-tonk": { "type": "triangle", "hz": 520, "decay": 0.38, "pitchEnv": 1.25, "gain": 0.22 },
     "car-hit": { "layers": [
       { "type": "sine", "hz": 58, "pitchEnv": 2, "decay": 0.2, "gain": 0.7 },

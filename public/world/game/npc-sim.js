@@ -8,6 +8,7 @@ import { state, data, makeRng, bus } from '../engine/state.js'
 import { resolveCircle, moveCircle, clampToBounds } from '../engine/physics.js'
 import { shoveFraction } from './bump-core.js'
 import { SCRAP, stepScrap } from './scrap-core.js'
+import { knockdownEnds, startKnockdown } from './knockdown-core.js'
 import { makePed, animatePed } from '../gen/peds.js'
 import { decidePolicy, verbDuration, reconsiderIn } from './npc-policy-core.js'
 import { pedestrianDetour } from './npc-navigation.js'
@@ -235,7 +236,13 @@ export function updateNpcSim(dt, ctx = {}) {
     }
     // Squaring up to the player (scrap-core): nothing else on their mind.
     const scrap = a.mesh.userData.scrap
-    if (scrap && !scrap.ended) {
+    // On the ground (knockdown-core): nowhere to be until they are back up.
+    const knockdown = a.mesh.userData.knockdown
+    const floored = knockdown && state.time < knockdownEnds(knockdown)
+    if (knockdown && !floored) delete a.mesh.userData.knockdown
+    if (floored) {
+      a.verb = 'down'
+    } else if (scrap && !scrap.ended) {
       a.verb = 'scrap'
     } else if (startled) {
       a.verb='flee';const dx=a.x-streetReaction.x,dz=a.z-streetReaction.z,d=Math.hypot(dx,dz)||1;a.goalX=a.x+dx/d*5;a.goalZ=a.z+dz/d*5
@@ -338,7 +345,7 @@ export function updateNpcSim(dt, ctx = {}) {
     const oldX = a.x, oldZ = a.z
     // Jabbed: flinch on the spot for a beat before running off.
     const flinching = streetReaction && state.time - streetReaction.start < 0.35
-    const wanted = simTime<a.recoverUntil || flinching ? 0 : a.verb === 'flee'
+    const wanted = simTime<a.recoverUntil || flinching || floored ? 0 : a.verb === 'flee'
       ? (a.arch.speed?.run || 3.2)
       : a.verb === 'walk' || a.verb === 'enter' || a.verb === 'buy'
         ? (a.activity?.walkSpeed || a.arch.speed?.walk || 1.4)
@@ -347,6 +354,7 @@ export function updateNpcSim(dt, ctx = {}) {
     // jumping straight to a run: a startled sprint no longer pops on.
     a.moveSpeed ??= wanted
     a.moveSpeed += Math.max(-9 * dt, Math.min(6 * dt, wanted - a.moveSpeed))
+    if (floored) a.moveSpeed = 0
     const speed = a.moveSpeed
 
     if (speed > 0.05) {
@@ -414,6 +422,8 @@ export function updateNpcSim(dt, ctx = {}) {
         delete a.mesh.userData.scrap
         a.verb = 'idle'; a.nextReconsiderAt = simTime; a.verbEndsAt = simTime
         if (scrap.ended === 'beaten') a.mesh.userData.streetReaction = { start: state.time - 1, until: state.time + 2.5, x: px, z: pz, strength: 1 }
+        // The jab that won it put them down; they get up and back off.
+        if (scrap.ended === 'beaten' && scrap.floored) a.mesh.userData.streetReaction.until = knockdownEnds(a.mesh.userData.knockdown || { start: state.time }) + 2
       }
     }
 
