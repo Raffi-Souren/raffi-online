@@ -36,30 +36,10 @@ const clock = (seconds: number) =>
     .toString()
     .padStart(2, "0")}`
 
-function drawDockyard(
-  ctx: CanvasRenderingContext2D,
-  state: DockyardState,
-  selected: number[],
-  placement: "workshop" | "sentry" | null,
-  pointer: DockyardPoint | null,
-) {
-  const water = ctx.createLinearGradient(0, 0, 840, 500)
-  water.addColorStop(0, "#316873")
-  water.addColorStop(0.5, "#204850")
-  water.addColorStop(1, "#071f35")
-  ctx.fillStyle = water
-  ctx.fillRect(0, 0, DOCKYARD_WIDTH, DOCKYARD_HEIGHT)
-  ctx.lineWidth = 1
-  ctx.strokeStyle = "#a3c7be30"
-  for (let y = 12; y < 500; y += 12) {
-    ctx.beginPath()
-    for (let x = 0; x <= 840; x += 10) {
-      const wave = Math.sin(x / 46 + y + state.time * 0.65) * 2.5
-      if (x === 0) ctx.moveTo(x, y + wave)
-      else ctx.lineTo(x, y + wave)
-    }
-    ctx.stroke()
-  }
+// The pier, its granite, cranes and labels never change, but painting them is
+// about 2,200 rectangles and 150 strokes. Paint them once per resolution and
+// copy the layer each frame; only the water, boats and crews are redrawn.
+function drawPier(ctx: CanvasRenderingContext2D) {
   ctx.fillStyle = "#092a3590"
   ctx.fillRect(46, 64, 760, 391)
   ctx.fillStyle = "#656e60"
@@ -158,7 +138,71 @@ function drawDockyard(
   ctx.font = "bold 13px 'Trebuchet MS', sans-serif"
   ctx.fillStyle = "#f3ecd9aa"
   ctx.fillText("NORTH PIER", 48, 30)
-  ctx.fillText("EAST RIVER", 666, 481)
+  // In the open water between the second and third moored boats, below the pilings.
+  ctx.fillText("EAST RIVER", 560, 496)
+}
+
+let pierLayer: { canvas: HTMLCanvasElement; pixels: number } | null = null
+const WAVE_FULL = [[0, 840]] as const
+const WAVE_ENDS = [
+  [0, 40],
+  [790, 840],
+] as const
+
+function drawPierLayer(ctx: CanvasRenderingContext2D) {
+  const transform = ctx.getTransform()
+  const pixels = Math.round(Math.hypot(transform.a, transform.b) * 1000) / 1000
+  if (!pierLayer || pierLayer.pixels !== pixels) {
+    const canvas = document.createElement("canvas")
+    canvas.width = Math.ceil(DOCKYARD_WIDTH * pixels)
+    canvas.height = Math.ceil(DOCKYARD_HEIGHT * pixels)
+    const layer = canvas.getContext("2d")
+    if (!layer || !(pixels > 0)) {
+      drawPier(ctx)
+      return
+    }
+    layer.scale(pixels, pixels)
+    drawPier(layer)
+    pierLayer = { canvas, pixels }
+  }
+  ctx.drawImage(pierLayer.canvas, 0, 0, pierLayer.canvas.width / pixels, pierLayer.canvas.height / pixels)
+  // Leave the pen as painting the pier did, for the strokes drawn after it.
+  ctx.lineWidth = 2
+  ctx.strokeStyle = "#b58c37"
+  ctx.fillStyle = "#f3ecd9aa"
+  ctx.font = "bold 13px 'Trebuchet MS', sans-serif"
+}
+
+function drawDockyard(
+  ctx: CanvasRenderingContext2D,
+  state: DockyardState,
+  selected: number[],
+  placement: "workshop" | "sentry" | null,
+  pointer: DockyardPoint | null,
+) {
+  const water = ctx.createLinearGradient(0, 0, 840, 500)
+  water.addColorStop(0, "#316873")
+  water.addColorStop(0.5, "#204850")
+  water.addColorStop(1, "#071f35")
+  ctx.fillStyle = water
+  ctx.fillRect(0, 0, DOCKYARD_WIDTH, DOCKYARD_HEIGHT)
+  ctx.lineWidth = 1
+  ctx.strokeStyle = "#a3c7be30"
+  for (let y = 12; y < 500; y += 12) {
+    // The solid pier covers x 38–798, y 48–451: a row wholly behind it shows
+    // only at the two ends.
+    const spans = y - 3 > 48 && y + 3 < 451 ? WAVE_ENDS : WAVE_FULL
+    ctx.beginPath()
+    for (const [from, to] of spans) {
+      for (let x = from; x <= to; x += 10) {
+        const wave = Math.sin(x / 46 + y + state.time * 0.65) * 2.5
+        if (x === from) ctx.moveTo(x, y + wave)
+        else ctx.lineTo(x, y + wave)
+      }
+    }
+    ctx.stroke()
+  }
+  drawPierLayer(ctx)
 
   for (const [x, y, color] of [
     [185, 482, "#b15840"],
@@ -571,8 +615,9 @@ export default function DockyardGame() {
       canvas.width = width * dpr
       canvas.height = height * dpr
       scale = Math.min(width / DOCKYARD_WIDTH, height / DOCKYARD_HEIGHT)
-      offsetX = (width - DOCKYARD_WIDTH * scale) / 2
-      offsetY = (height - DOCKYARD_HEIGHT * scale) / 2
+      // Whole device pixels, so the cached pier layer lands pixel for pixel.
+      offsetX = Math.round(((width - DOCKYARD_WIDTH * scale) / 2) * dpr) / dpr
+      offsetY = Math.round(((height - DOCKYARD_HEIGHT * scale) / 2) * dpr) / dpr
     }
     const observer = new ResizeObserver(resize)
     observer.observe(viewport)
