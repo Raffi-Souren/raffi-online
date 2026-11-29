@@ -46,12 +46,30 @@ test("Snake level obstacles preserve food and stop when safe cells are exhausted
   const snake = [{ x: 0, y: 0 }]
   const food = { x: 60, y: 60 }
   const obstacles = placeSnakeObstacles(100, snake, food, 80, 20, () => 0)
-  assert.equal(obstacles.length, 6)
+  // Seven cells are clear of the snake; the food takes one and (60, 0) is under the score line.
+  assert.equal(obstacles.length, 5)
+  assert.ok(obstacles.every((point) => point.y >= 20))
   assert.equal(new Set(obstacles.map((point) => `${point.x},${point.y}`)).size, obstacles.length)
   assert.ok(obstacles.every((point) => point.x >= 60 || point.y >= 60))
   assert.ok(obstacles.every((point) => point.x !== food.x || point.y !== food.y))
   assert.deepEqual(placeSnakeObstacles(100, [{ x: 20, y: 20 }], null, 60), [])
   assert.deepEqual(placeSnakeObstacles(100, availableSnakeCells([], [])), [])
+})
+
+test("Snake food, bonuses and walls stay out from under the score line", () => {
+  const snake = [{ x: 200, y: 200 }]
+  for (let i = 0; i < 400; i++) {
+    const roll = i / 400
+    const food = chooseSnakeFood(snake, [], 400, 20, () => roll)
+    assert.ok(food && food.y >= 20, `food at ${JSON.stringify(food)} hides under the HUD`)
+  }
+  const walls = placeSnakeObstacles(60, snake, null, 400, 20, Math.random)
+  assert.equal(walls.length, 60)
+  assert.ok(walls.every((point) => point.y >= 20))
+  // When only the top row is left, food still goes there rather than ending the run.
+  const board = availableSnakeCells([], [], 400, 20)
+  const body = board.filter((point) => point.y >= 20 || point.x > 0)
+  assert.deepEqual(chooseSnakeFood(body, [], 400, 20), { x: 0, y: 0 })
 })
 
 test("rapid Snake turns are consumed on separate ticks without reversing into the neck", () => {
