@@ -4,7 +4,9 @@ import { clone } from '../vendor/utils/SkeletonUtils.js'
 import { createBoardPose } from './humanoid-pose.js'
 import { loadPopulationTemplate } from './population.js'
 import { HUMAN_GAIT, gaitPhaseRate, gaitWeights } from '../game/locomotion-core.js'
-import { bus } from './state.js'
+import { bus, data } from './state.js'
+import { applyPlayerLook } from './player-look.js'
+import { lookKey, normalizeLook } from './player-look-core.js'
 
 const ONE_SHOTS = new Set(['interact', 'enter', 'exit', 'jab'])
 
@@ -12,7 +14,7 @@ export function loadCharacterTemplate(detail) {
   return loadPopulationTemplate('player', detail ? 'far' : 'near')
 }
 
-function createRig(template, low) {
+function createRig(template, low, look) {
   const model = clone(template.scene)
   model.name = 'Raffi · natural NYC streetwear'
   const ownedMaterials = new Set(), ownedSkeletons = new Set()
@@ -33,6 +35,8 @@ function createRig(template, low) {
     if (low) { object.material.normalMap = null; object.material.metalnessMap = null }
     ownedMaterials.add(object.material)
   })
+  // Raf's look: the baked outfit repainted and a cap fitted, before anything animates.
+  const dressed = applyPlayerLook(model, look, data.looks)
   const mixer = new THREE.AnimationMixer(model)
   const actions = new Map(template.animations.map(clip => [clip.name, mixer.clipAction(clip)]))
   for (const required of ['idle', 'walk', 'run', 'drive', 'enter', 'exit']) {
@@ -42,15 +46,16 @@ function createRig(template, low) {
     const action = actions.get(name)
     if (action) { action.setLoop(THREE.LoopOnce, 1); action.clampWhenFinished = true }
   }
-  return { model, boardPose: createBoardPose(model), ownedMaterials, ownedSkeletons, meshCount, triangleCount, mixer, actions, spine: model.getObjectByName('spine_03') || model.getObjectByName('spine_02') }
+  return { model, dressed, boardPose: createBoardPose(model), ownedMaterials, ownedSkeletons, meshCount, triangleCount, mixer, actions, spine: model.getObjectByName('spine_03') || model.getObjectByName('spine_02') }
 }
 
 /** Await during the real loading screen; a failed asset load remains observable. */
-export async function createPlayerCharacter(player, { tier = 'medium', surfaceRoot = null } = {}) {
+export async function createPlayerCharacter(player, { tier = 'medium', surfaceRoot = null, look = null } = {}) {
   if (!player.group?.parent || !player.ped) throw new Error('Player simulation must be initialized before loading its character')
   let low = tier === 'low' || tier === 'performance'
   const template = await loadCharacterTemplate(low)
-  let { model, boardPose, ownedMaterials, ownedSkeletons, meshCount, triangleCount, mixer, actions, spine } = createRig(template, low)
+  let currentLook = look
+  let { model, dressed, boardPose, ownedMaterials, ownedSkeletons, meshCount, triangleCount, mixer, actions, spine } = createRig(template, low, currentLook)
   const visual = new THREE.Group()
   visual.name = 'player-character'
   visual.userData.authoredCharacter = true
@@ -88,7 +93,7 @@ export async function createPlayerCharacter(player, { tier = 'medium', surfaceRo
   }
   refreshGroundSurfaces()
   let groundOffset = 0
-  const stats = { ready: true, lod: low ? 'low' : 'standard', meshes: meshCount, triangles: triangleCount, animation: 'idle', clips: [...actions.keys()], groundQueries: 0, groundCandidates: 0, groundOffset: 0 }
+  const stats = { look: lookKey(normalizeLook(currentLook, data.looks)), ready: true, lod: low ? 'low' : 'standard', meshes: meshCount, triangles: triangleCount, animation: 'idle', clips: [...actions.keys()], groundQueries: 0, groundCandidates: 0, groundOffset: 0 }
 
   function surfaceOffset(p, interior) {
     if (interior) { groundCache.interior = interior; groundCache.offset = 0; return 0 }
@@ -217,7 +222,7 @@ export async function createPlayerCharacter(player, { tier = 'medium', surfaceRo
       if (disposed || nextLow === low) return stats
       const template = await loadCharacterTemplate(nextLow)
       if (disposed || version !== qualityVersion) return stats
-      const next = createRig(template, nextLow)
+      const next = createRig(template, nextLow, currentLook)
       const previousAction = actions.get(current), action = next.actions.get(current) || next.actions.get('idle')
       const phase = previousAction ? previousAction.time / Math.max(.001, previousAction.getClip().duration) : 0
       action.reset().play(); action.time = phase * action.getClip().duration
@@ -226,13 +231,22 @@ export async function createPlayerCharacter(player, { tier = 'medium', surfaceRo
       next.model.scale.copy(model.scale)
       visual.add(next.model); visual.remove(model)
       mixer.stopAllAction(); mixer.uncacheRoot(model)
+      dressed.dispose()
       for (const material of ownedMaterials) material.dispose()
       for (const skeleton of ownedSkeletons) skeleton.dispose()
-      ;({ model, boardPose, ownedMaterials, ownedSkeletons, meshCount, triangleCount, mixer, actions, spine } = next)
+      ;({ model, dressed, boardPose, ownedMaterials, ownedSkeletons, meshCount, triangleCount, mixer, actions, spine } = next)
       spineRest = null
       low = nextLow
       Object.assign(stats, { lod: low ? 'low' : 'standard', meshes: meshCount, triangles: triangleCount })
       return stats
+    },
+    /** Changes what Raf is wearing (a look from data/looks.json); returns the pieces worn. */
+    setLook(next) {
+      currentLook = next
+      dressed.dispose()
+      dressed = applyPlayerLook(model, currentLook, data.looks)
+      stats.look = lookKey(normalizeLook(currentLook, data.looks))
+      return dressed.pieces
     },
     playPunch() { interactionTime = .58; select('jab', .07)?.setEffectiveTimeScale(1.2) },
     playInteraction() {
@@ -319,6 +333,7 @@ export async function createPlayerCharacter(player, { tier = 'medium', surfaceRo
       mixer.stopAllAction()
       mixer.uncacheRoot(model)
       visual.removeFromParent()
+      dressed.dispose()
       for (const material of ownedMaterials) material.dispose()
       for (const skeleton of ownedSkeletons) skeleton.dispose()
       player.ped.visible = true

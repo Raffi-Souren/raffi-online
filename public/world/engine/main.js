@@ -75,6 +75,7 @@ import { initLife, updateLife, coffeeContext, buyCoffee, lifeSnapshot, notePhoto
 import { initGigs, updateGigs, gigContext, startGig, dropGig, gigSnapshot } from '../game/gigs.js'
 import { initPhoto, showPhoto, hidePhoto, isPhotoOpen, photoCamera, snapPhoto, photoSnapshot } from '../game/photo.js'
 import { createPlayerCharacter } from './player-character.js'
+import { initWardrobe, dressCharacter, wardrobeSnapshot } from '../game/wardrobe.js'
 import { createNearCharacters } from './near-characters.js'
 import { prepareHeroVehicle } from './hero-vehicle.js'
 import { prepareUrbanSurfaces, addUrbanProps } from './urban-assets.js'
@@ -823,7 +824,8 @@ async function boot() {
     render: renderView,
     taken: notePhoto,
   })
-  playerCharacter = await createPlayerCharacter(player, { tier: getQuality().tier, surfaceRoot: world.cityRoot })
+  playerCharacter = await createPlayerCharacter(player, { tier: getQuality().tier, surfaceRoot: world.cityRoot, look: initWardrobe() })
+  dressCharacter(playerCharacter)
   streetCombat = createStreetCombat({scene:gfx.scene,state,collision,moveCircle,character:playerCharacter,onHit:(mesh) => {
     const scrap = mesh?.userData.scrap, who = mesh?.userData.npcId || mesh?.uuid
     // In a scrap they started, a jab is your side of it: no Heat, and no running off.
@@ -1019,7 +1021,7 @@ async function boot() {
     /** The route the minimap is drawing to the current waypoint. */
     route: currentRoute,
     tapes: tapesSnapshot,
-    streetStories: streetStoriesSnapshot,
+    streetStories: streetStoriesSnapshot, wardrobe: wardrobeSnapshot,
     labFronts: labFrontsSnapshot,
     life: lifeSnapshot,
     gig: gigSnapshot,

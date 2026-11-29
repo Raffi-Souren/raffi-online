@@ -1,0 +1,320 @@
+{
+  "$comment": "Raf's wardrobe. `default` is what he walks out in. Pieces with a `price` are sold at a shop (`shop`: thrift, consignment or barber); pieces with `find` turn up digging upstate. Colours and names are original; no brands or logos. Tops: `open` shows the tee down the front, `longSleeves` covers the arms, `kind: tee` is a tee on its own, `keep` leaves the baked garment. `pattern` (rib, paint, stitch, quilt, panel) with an `accent` colour. Glasses: `wire` thickness in metres, `shield` a wraparound visor, `none` bare, `keep` the original acetate pair. Beards: `trim` tidies the neckline.",
+  "default": {
+    "top": "cord-black",
+    "tee": "white",
+    "bottom": "stone",
+    "shoes": "trainers",
+    "cap": "back-black",
+    "glasses": "wire-gold",
+    "hair": "natural",
+    "beard": "trim"
+  },
+  "tops": {
+    "cord-black": {
+      "name": "Black cord overshirt",
+      "color": "#1e1d21",
+      "open": true,
+      "longSleeves": true,
+      "pattern": "rib"
+    },
+    "tee": {
+      "name": "Just the tee",
+      "kind": "tee"
+    },
+    "polo": {
+      "name": "Old green polo",
+      "keep": true
+    },
+    "cord-tan": {
+      "name": "Tan cord overshirt",
+      "color": "#94754f",
+      "open": true,
+      "longSleeves": true,
+      "price": 18,
+      "shop": "thrift",
+      "pattern": "rib"
+    },
+    "chore-navy": {
+      "name": "Navy chore coat",
+      "color": "#28324a",
+      "open": true,
+      "longSleeves": true,
+      "price": 22,
+      "shop": "thrift"
+    },
+    "flannel-red": {
+      "name": "Red flannel",
+      "color": "#7e2c2a",
+      "open": true,
+      "longSleeves": true,
+      "price": 12,
+      "shop": "thrift",
+      "pattern": "rib"
+    },
+    "leather": {
+      "name": "Railroad leather jacket",
+      "color": "#3b2619",
+      "open": true,
+      "longSleeves": true,
+      "find": true
+    },
+    "painted-white": {
+      "name": "Hand-painted work jacket",
+      "color": "#e7e3d8",
+      "open": true,
+      "longSleeves": true,
+      "pattern": "paint",
+      "accent": "#b9b3a5",
+      "price": 85,
+      "shop": "consignment"
+    },
+    "raw-grey": {
+      "name": "Raw-edge grey blazer",
+      "color": "#6c6c70",
+      "open": true,
+      "longSleeves": true,
+      "pattern": "stitch",
+      "accent": "#efece4",
+      "price": 95,
+      "shop": "consignment"
+    },
+    "quilted-olive": {
+      "name": "Quilted liner jacket",
+      "color": "#4a4f33",
+      "open": true,
+      "longSleeves": true,
+      "pattern": "quilt",
+      "price": 70,
+      "shop": "consignment"
+    },
+    "shell-black": {
+      "name": "Oversized shell, reflective band",
+      "color": "#111215",
+      "open": true,
+      "longSleeves": true,
+      "pattern": "panel",
+      "accent": "#c9ced3",
+      "price": 120,
+      "shop": "consignment"
+    }
+  },
+  "tees": {
+    "white": {
+      "name": "White tee",
+      "color": "#ebe8df"
+    },
+    "cream": {
+      "name": "Cream tee",
+      "color": "#e2d4b4",
+      "price": 6,
+      "shop": "thrift"
+    },
+    "black": {
+      "name": "Black tee",
+      "color": "#262529",
+      "price": 6,
+      "shop": "thrift"
+    },
+    "grey": {
+      "name": "Heather grey tee",
+      "color": "#9c9b98",
+      "price": 5,
+      "shop": "thrift"
+    },
+    "painted": {
+      "name": "Paint-washed tee",
+      "color": "#e6e1d4",
+      "pattern": "paint",
+      "accent": "#a9a294",
+      "price": 40,
+      "shop": "consignment"
+    }
+  },
+  "bottoms": {
+    "stone": {
+      "name": "Stone chinos",
+      "color": "#b5a88d"
+    },
+    "denim": {
+      "name": "Dark denim",
+      "keep": true
+    },
+    "black": {
+      "name": "Black work pants",
+      "color": "#232327",
+      "price": 14,
+      "shop": "thrift"
+    },
+    "olive": {
+      "name": "Olive fatigues",
+      "color": "#5b5f42",
+      "price": 15,
+      "shop": "thrift"
+    },
+    "cord-brown": {
+      "name": "Brown cords",
+      "color": "#6b4a2f",
+      "find": true
+    },
+    "cargo-black": {
+      "name": "Wide black cargos",
+      "color": "#1c1d20",
+      "price": 60,
+      "shop": "consignment"
+    },
+    "painted-white": {
+      "name": "Painted white trousers",
+      "color": "#e3ded2",
+      "pattern": "paint",
+      "accent": "#b3ad9f",
+      "price": 75,
+      "shop": "consignment"
+    }
+  },
+  "shoes": {
+    "trainers": {
+      "name": "Blue trainers",
+      "keep": true
+    },
+    "white-low": {
+      "name": "White low-tops",
+      "color": "#ebe8e1",
+      "price": 16,
+      "shop": "thrift"
+    },
+    "split-toe": {
+      "name": "Black split-toe boots",
+      "color": "#151517",
+      "price": 110,
+      "shop": "consignment"
+    },
+    "chunky-grey": {
+      "name": "Chunky grey runners",
+      "color": "#a3a3a6",
+      "price": 90,
+      "shop": "consignment"
+    },
+    "work-brown": {
+      "name": "Brown work boots",
+      "color": "#5a3b24",
+      "find": true
+    }
+  },
+  "caps": {
+    "back-black": {
+      "name": "Black cap, backwards",
+      "color": "#19191b",
+      "strap": "#8b5a35",
+      "backwards": true
+    },
+    "none": {
+      "name": "No hat"
+    },
+    "front-black": {
+      "name": "Black cap, forwards",
+      "color": "#19191b",
+      "strap": "#8b5a35"
+    },
+    "back-cream": {
+      "name": "Cream cap, backwards",
+      "color": "#e3dbc7",
+      "strap": "#6e4a2e",
+      "backwards": true,
+      "price": 9,
+      "shop": "thrift"
+    },
+    "beanie": {
+      "name": "Charcoal beanie",
+      "color": "#2d2d31",
+      "beanie": true,
+      "price": 8,
+      "shop": "thrift"
+    },
+    "conductor": {
+      "name": "Old conductor's cap",
+      "color": "#24304a",
+      "strap": "#c9a45a",
+      "find": true
+    }
+  },
+  "glasses": {
+    "wire-gold": {
+      "name": "Thin gold wire frames",
+      "color": "#b79a63",
+      "wire": 0.0012
+    },
+    "wire-silver": {
+      "name": "Thin silver wire frames",
+      "color": "#cfd3d8",
+      "wire": 0.0012,
+      "price": 12,
+      "shop": "thrift"
+    },
+    "acetate": {
+      "name": "Old dark acetate pair",
+      "keep": true
+    },
+    "none": {
+      "name": "No glasses",
+      "none": true
+    },
+    "shield": {
+      "name": "Wraparound shield shades",
+      "color": "#101216",
+      "shield": true,
+      "price": 65,
+      "shop": "consignment"
+    }
+  },
+  "hair": {
+    "natural": {
+      "name": "Natural waves"
+    },
+    "lineup": {
+      "name": "Line-up and taper",
+      "color": "#1a120e",
+      "price": 15,
+      "shop": "barber"
+    },
+    "jet": {
+      "name": "Jet black",
+      "color": "#0d0b0c",
+      "price": 20,
+      "shop": "barber"
+    },
+    "frost": {
+      "name": "Frosted tips",
+      "color": "#2a1d16",
+      "tips": "#d9c49a",
+      "price": 25,
+      "shop": "barber"
+    },
+    "buzz": {
+      "name": "Buzz cut",
+      "buzz": true,
+      "price": 12,
+      "shop": "barber"
+    }
+  },
+  "beards": {
+    "trim": {
+      "name": "Trimmed, clean neckline",
+      "trim": true
+    },
+    "full": {
+      "name": "Grown out"
+    }
+  },
+  "fresh": {
+    "$comment": "A cut at the barber leaves you fresh for a while: gig crowds tip more and people notice.",
+    "seconds": 600,
+    "gigBonus": 0.25,
+    "compliments": [
+      "Fresh cut!",
+      "Lookin’ sharp, Raf.",
+      "Who’s your barber?",
+      "Okay, I see you."
+    ]
+  }
+}
