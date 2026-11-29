@@ -27,9 +27,17 @@ export function chooseSnakeFood(
   cell = 20,
   random: () => number = Math.random,
 ): GridPoint | null {
-  const available = availableSnakeCells(snake, obstacles, size, cell)
+  const available = clearOfSnakeHud(availableSnakeCells(snake, obstacles, size, cell), cell)
   if (available.length === 0) return null
   return available[Math.min(available.length - 1, Math.max(0, Math.floor(random() * available.length)))]
+}
+
+// The score, level and bonus countdown are written across the top row, so food,
+// a bonus or a wall placed there hides under the text. Use it only when the rest
+// of the board is full.
+function clearOfSnakeHud(cells: GridPoint[], cell: number): GridPoint[] {
+  const clear = cells.filter((point) => point.y >= cell)
+  return clear.length > 0 ? clear : cells
 }
 
 export function placeSnakeObstacles(
@@ -42,6 +50,7 @@ export function placeSnakeObstacles(
 ): GridPoint[] {
   const candidates = availableSnakeCells(snake, food ? [food] : [], size, cell).filter(
     (point) =>
+      point.y >= cell &&
       !snake.some((segment) => Math.abs(segment.x - point.x) < cell * 3 && Math.abs(segment.y - point.y) < cell * 3),
   )
   const obstacles: GridPoint[] = []

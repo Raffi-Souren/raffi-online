@@ -317,10 +317,12 @@ function sampleAt(samples, t) {
   const a = samples[lo]
   const b = samples[hi]
   const u = (t - a.t) / Math.max(1e-6, b.t - a.t)
+  // Turn the short way: a heading that crosses ±π must not spin the ghost round.
+  const turn = Math.atan2(Math.sin(b.yaw - a.yaw), Math.cos(b.yaw - a.yaw))
   return {
     x: a.x + (b.x - a.x) * u,
     z: a.z + (b.z - a.z) * u,
-    yaw: a.yaw + (b.yaw - a.yaw) * u,
+    yaw: a.yaw + turn * u,
   }
 }
 

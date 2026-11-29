@@ -110,6 +110,40 @@ export default function MinesweeperGame() {
   const suppressClick = useRef(false)
   const { best, isNew, submit, clearNew } = usePersonalBest(`minesweeper-${difficulty}`, "low")
   const ended = status === "lost" || status === "won"
+  const rootRef = useRef<HTMLDivElement>(null)
+  // In a wide window too short for the controls stacked above the board (a phone held
+  // sideways, a laptop), the board ran off the bottom. There the controls go beside a
+  // board sized to the height it really has.
+  const [sideFit, setSideFit] = useState<number | null>(null)
+
+  useEffect(() => {
+    const root = rootRef.current
+    if (!root) return
+    let frame = 0
+    const measure = () => {
+      let scroller = root.parentElement
+      while (scroller && !/(auto|scroll)/.test(getComputedStyle(scroller).overflowY)) scroller = scroller.parentElement
+      const bottom = Math.min(window.innerHeight, scroller ? scroller.getBoundingClientRect().bottom : window.innerHeight)
+      const top = root.getBoundingClientRect().top + (scroller?.scrollTop ?? 0)
+      const width = scroller ? scroller.clientWidth : window.innerWidth
+      const room = bottom - top - 12 - 1 // the side layout's 6px padding and a pixel of slack
+      // Stacked, the board (as wide as the window allows, at most 460px) sits under
+      // about 170px of padding and controls.
+      const stacked = Math.min(460, width - 24) + 170
+      const fits = width >= 560 && room < stacked && room >= 200
+      setSideFit(fits ? Math.floor(Math.min(460, room)) : null)
+    }
+    const schedule = () => {
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(measure)
+    }
+    measure()
+    window.addEventListener("resize", schedule)
+    return () => {
+      cancelAnimationFrame(frame)
+      window.removeEventListener("resize", schedule)
+    }
+  }, [])
 
   const clearHold = useCallback(() => {
     if (holdTimer.current !== null) clearTimeout(holdTimer.current)
@@ -309,8 +343,8 @@ export default function MinesweeperGame() {
   const statusText =
     status === "lost" ? "Boom. Tap New game to try again." : status === "won" ? `Cleared in ${seconds(elapsedMs)}s` : status === "ready" ? "Tap any cell to start. The first tap is always safe." : "Tap a number with all its flags placed to clear around it."
 
-  return (
-    <div className="max-w-full" style={{ padding: 12, maxHeight: "100%", overflow: "auto", color: "#1e293b", background: "#e5e7eb" }}>
+  const controls = (
+    <>
       <div role="group" aria-label="Difficulty" style={{ display: "flex", gap: 6, marginBottom: 10 }}>
         {(Object.keys(DIFFICULTIES) as Difficulty[]).map((key) => (
           <button
@@ -388,98 +422,106 @@ export default function MinesweeperGame() {
           {largeCells ? "Fit" : "Zoom"}
         </button>
       </div>
+    </>
+  )
 
-      <div style={{ width: "100%", overflowX: "auto", overscrollBehaviorX: "contain" }}>
-        <div
-          style={{
-            display: "grid",
-            gridTemplateColumns: `repeat(${config.cols}, 1fr)`,
-            width: largeCells ? config.cols * 44 : "100%",
-            maxWidth: largeCells ? undefined : 460,
-            margin: "0 auto",
-            minWidth: 260,
-            border: "3px solid #475569",
-            background: "#94a3b8",
-            gap: 1,
-          }}
-        >
-          {grid.map((row, r) =>
-            row.map((cell, c) => (
-              <button
-                key={`${runId}-${r}-${c}`}
-                type="button"
-                aria-label={`Row ${r + 1}, column ${c + 1}: ${describe(cell)}`}
-                style={{
-                  width: "100%",
-                  aspectRatio: "1",
-                  minWidth: 0,
-                  padding: 0,
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  border: "none",
-                  boxShadow: cell.state === "revealed" ? "none" : "inset 2px 2px 0 #eef2f7, inset -2px -2px 0 #8b95a3",
-                  background: cellBackground(cell),
-                  color: NUMBER_COLORS[cell.neighborMines],
-                  fontWeight: 800,
-                  fontSize: largeCells ? 18 : config.cols > 10 ? 14 : 16,
-                  cursor: ended ? "default" : "pointer",
-                  touchAction: "manipulation",
-                  WebkitTouchCallout: "none",
-                  userSelect: "none",
-                }}
-                onClick={(event) => {
-                  if (event.detail > 0 && suppressClick.current) {
-                    suppressClick.current = false
-                    return
-                  }
-                  if (tapMode === "flag") toggleFlag(r, c)
-                  else reveal(r, c)
-                }}
-                onContextMenu={(event) => {
-                  event.preventDefault()
-                  if (!touchStart.current && !suppressClick.current) toggleFlag(r, c)
-                }}
-                onKeyDown={(event) => {
-                  if (event.key.toLowerCase() === "f") {
-                    event.preventDefault()
-                    toggleFlag(r, c)
-                  }
-                }}
-                onPointerDown={(event) => {
-                  clearHold()
+  const board = (
+    <div style={{ width: "100%", overflowX: "auto", overscrollBehaviorX: "contain" }}>
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns: `repeat(${config.cols}, 1fr)`,
+          // Zoom gives each cell a full 44px touch target: the 1px gaps and the 3px
+          // border come on top of the cells, not out of them.
+          width: largeCells ? config.cols * 44 + (config.cols - 1) + 6 : "100%",
+          maxWidth: largeCells ? undefined : 460,
+          margin: "0 auto",
+          minWidth: sideFit ? 0 : 260,
+          border: "3px solid #475569",
+          background: "#94a3b8",
+          gap: 1,
+        }}
+      >
+        {grid.map((row, r) =>
+          row.map((cell, c) => (
+            <button
+              key={`${runId}-${r}-${c}`}
+              type="button"
+              aria-label={`Row ${r + 1}, column ${c + 1}: ${describe(cell)}`}
+              style={{
+                width: "100%",
+                aspectRatio: "1",
+                minWidth: 0,
+                padding: 0,
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                border: "none",
+                boxShadow: cell.state === "revealed" ? "none" : "inset 2px 2px 0 #eef2f7, inset -2px -2px 0 #8b95a3",
+                background: cellBackground(cell),
+                color: NUMBER_COLORS[cell.neighborMines],
+                fontWeight: 800,
+                fontSize: largeCells ? 18 : config.cols > 10 ? 14 : 16,
+                cursor: ended ? "default" : "pointer",
+                touchAction: "manipulation",
+                WebkitTouchCallout: "none",
+                userSelect: "none",
+              }}
+              onClick={(event) => {
+                if (event.detail > 0 && suppressClick.current) {
                   suppressClick.current = false
-                  if (event.pointerType === "mouse" || cell.state === "revealed") return
-                  touchStart.current = { id: event.pointerId, x: event.clientX, y: event.clientY }
-                  holdTimer.current = setTimeout(() => {
-                    suppressClick.current = true
-                    holdTimer.current = null
-                    if (tapMode === "flag") reveal(r, c)
-                    else toggleFlag(r, c)
-                    navigator.vibrate?.(15)
-                  }, 400)
-                }}
-                onPointerMove={(event) => {
-                  const touch = touchStart.current
-                  if (touch?.id === event.pointerId && Math.hypot(event.clientX - touch.x, event.clientY - touch.y) > 10) {
-                    suppressClick.current = true
-                    clearHold()
-                  }
-                }}
-                onPointerUp={clearHold}
-                onPointerCancel={() => {
+                  return
+                }
+                if (tapMode === "flag") toggleFlag(r, c)
+                else reveal(r, c)
+              }}
+              onContextMenu={(event) => {
+                event.preventDefault()
+                if (!touchStart.current && !suppressClick.current) toggleFlag(r, c)
+              }}
+              onKeyDown={(event) => {
+                if (event.key.toLowerCase() === "f") {
+                  event.preventDefault()
+                  toggleFlag(r, c)
+                }
+              }}
+              onPointerDown={(event) => {
+                clearHold()
+                suppressClick.current = false
+                if (event.pointerType === "mouse" || cell.state === "revealed") return
+                touchStart.current = { id: event.pointerId, x: event.clientX, y: event.clientY }
+                holdTimer.current = setTimeout(() => {
+                  suppressClick.current = true
+                  holdTimer.current = null
+                  if (tapMode === "flag") reveal(r, c)
+                  else toggleFlag(r, c)
+                  navigator.vibrate?.(15)
+                }, 400)
+              }}
+              onPointerMove={(event) => {
+                const touch = touchStart.current
+                if (touch?.id === event.pointerId && Math.hypot(event.clientX - touch.x, event.clientY - touch.y) > 10) {
                   suppressClick.current = true
                   clearHold()
-                }}
-                disabled={!gameActive || ended}
-              >
-                {cellContent(cell)}
-              </button>
-            )),
-          )}
-        </div>
+                }
+              }}
+              onPointerUp={clearHold}
+              onPointerCancel={() => {
+                suppressClick.current = true
+                clearHold()
+              }}
+              disabled={!gameActive || ended}
+            >
+              {cellContent(cell)}
+            </button>
+          )),
+        )}
       </div>
+    </div>
+  )
 
+  const footer = (
+    <>
       <p role="status" style={{ margin: "10px 0 0", textAlign: "center", fontSize: 14, lineHeight: 1.5, fontWeight: ended ? 700 : 400, color: status === "lost" ? "#b91c1c" : status === "won" ? "#15803d" : "#475569" }}>
         {statusText}
         {status === "won" && isNew && ` New ${config.label} best!`}
@@ -493,6 +535,26 @@ export default function MinesweeperGame() {
         Hold a cell to {tapMode === "flag" ? "dig" : "flag"}. Right click or F also flags.
         {difficulty !== "normal" && " Leaderboard times come from Normal."}
       </p>
+    </>
+  )
+
+  return (
+    <div ref={rootRef} className="max-w-full" style={{ padding: sideFit ? "6px 12px" : 12, maxHeight: "100%", overflow: "auto", color: "#1e293b", background: "#e5e7eb" }}>
+      {sideFit ? (
+        <div style={{ display: "flex", gap: 14, alignItems: "flex-start" }}>
+          <div style={{ flex: "0 1 260px", minWidth: 200 }}>
+            {controls}
+            {footer}
+          </div>
+          <div style={{ width: sideFit, flexShrink: 0 }}>{board}</div>
+        </div>
+      ) : (
+        <>
+          {controls}
+          {board}
+          {footer}
+        </>
+      )}
     </div>
   )
 }

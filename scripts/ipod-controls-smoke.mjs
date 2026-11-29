@@ -34,8 +34,16 @@ try {
     const box = await screen.boundingBox()
     const start = { x: box.x + box.width / 2, y: box.y + box.height / 2, id: 1 }
     const end = { x: start.x + (id === "snake" ? 0 : box.width * 0.3), y: start.y + (id === "snake" ? 40 : 0), id: 1 }
+    // Drag at finger speed and settle before lifting. A jump across the screen in no
+    // time reads to Chromium as a fling, and it swallows the next tap (the pause
+    // press below) to stop that fling.
     await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [start] })
-    await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [end] })
+    for (let step = 1; step <= 10; step++) {
+      const point = { x: start.x + ((end.x - start.x) * step) / 10, y: start.y + ((end.y - start.y) * step) / 10, id: 1 }
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [point] })
+      await page.waitForTimeout(30)
+    }
+    await page.waitForTimeout(120)
     await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
     await page.waitForFunction(({ id, observed, initial }) => Number(document.querySelector(`[data-ipod-game="${id}"] canvas`)?.dataset[observed]) > initial + 4, { id, observed, initial }, { timeout: 3000 })
     await page.getByRole("button", { name: "Pause or resume game", exact: true }).tap()

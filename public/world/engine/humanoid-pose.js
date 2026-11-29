@@ -22,7 +22,20 @@ export function createBoardPose(model){
     aim(leg.hip,leg.knee,knee);aim(leg.knee,leg.ankle,point)
     model.getWorldQuaternion(world);world.multiply(leg.footRest);leg.ankle.parent.getWorldQuaternion(parent);leg.ankle.quaternion.copy(parent.invert().multiply(world));leg.ankle.updateWorldMatrix(false,true)
   }
-  return {update(pose={},speed=0,time=0){
+  // Every bone the pose touches, so the clip's own values can be put back
+  // before the next animation step. three.js only rewrites a bone when its
+  // animated value changes, so on a clip that holds still a pose layered on
+  // top would otherwise build on itself frame after frame (the pelvis sank
+  // 10 cm a frame and the legs folded with it).
+  const touched=[...limbs.flatMap(leg=>[leg.hip,leg.knee,leg.ankle]),...['l','r'].flatMap(side=>[model.getObjectByName('upperarm_'+side),model.getObjectByName('lowerarm_'+side)])].filter(Boolean)
+  let saved=null
+  return {restore(){
+    if(!saved)return
+    if(pelvis)pelvis.position.copy(saved.pelvis)
+    touched.forEach((bone,i)=>bone.quaternion.copy(saved.bones[i]))
+    saved=null
+  },update(pose={},speed=0,time=0){
+    saved={pelvis:pelvis?pelvis.position.clone():null,bones:touched.map(bone=>bone.quaternion.clone())}
     model.updateMatrixWorld(true)
     if(pelvis){const p=pelvis.getWorldPosition(v());p.y-=.10+(pose.crouch||0);pelvis.position.copy(pelvis.parent.worldToLocal(p));pelvis.updateWorldMatrix(false,true)}
     for(const leg of limbs){

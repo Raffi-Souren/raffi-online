@@ -36,30 +36,10 @@ const clock = (seconds: number) =>
     .toString()
     .padStart(2, "0")}`
 
-function drawDockyard(
-  ctx: CanvasRenderingContext2D,
-  state: DockyardState,
-  selected: number[],
-  placement: "workshop" | "sentry" | null,
-  pointer: DockyardPoint | null,
-) {
-  const water = ctx.createLinearGradient(0, 0, 840, 500)
-  water.addColorStop(0, "#316873")
-  water.addColorStop(0.5, "#204850")
-  water.addColorStop(1, "#071f35")
-  ctx.fillStyle = water
-  ctx.fillRect(0, 0, DOCKYARD_WIDTH, DOCKYARD_HEIGHT)
-  ctx.lineWidth = 1
-  ctx.strokeStyle = "#a3c7be30"
-  for (let y = 12; y < 500; y += 12) {
-    ctx.beginPath()
-    for (let x = 0; x <= 840; x += 10) {
-      const wave = Math.sin(x / 46 + y + state.time * 0.65) * 2.5
-      if (x === 0) ctx.moveTo(x, y + wave)
-      else ctx.lineTo(x, y + wave)
-    }
-    ctx.stroke()
-  }
+// The pier, its granite, cranes and labels never change, but painting them is
+// about 2,200 rectangles and 150 strokes. Paint them once per resolution and
+// copy the layer each frame; only the water, boats and crews are redrawn.
+function drawPier(ctx: CanvasRenderingContext2D) {
   ctx.fillStyle = "#092a3590"
   ctx.fillRect(46, 64, 760, 391)
   ctx.fillStyle = "#656e60"
@@ -158,7 +138,71 @@ function drawDockyard(
   ctx.font = "bold 13px 'Trebuchet MS', sans-serif"
   ctx.fillStyle = "#f3ecd9aa"
   ctx.fillText("NORTH PIER", 48, 30)
-  ctx.fillText("EAST RIVER", 666, 481)
+  // In the open water between the second and third moored boats, below the pilings.
+  ctx.fillText("EAST RIVER", 560, 496)
+}
+
+let pierLayer: { canvas: HTMLCanvasElement; pixels: number } | null = null
+const WAVE_FULL = [[0, 840]] as const
+const WAVE_ENDS = [
+  [0, 40],
+  [790, 840],
+] as const
+
+function drawPierLayer(ctx: CanvasRenderingContext2D) {
+  const transform = ctx.getTransform()
+  const pixels = Math.round(Math.hypot(transform.a, transform.b) * 1000) / 1000
+  if (!pierLayer || pierLayer.pixels !== pixels) {
+    const canvas = document.createElement("canvas")
+    canvas.width = Math.ceil(DOCKYARD_WIDTH * pixels)
+    canvas.height = Math.ceil(DOCKYARD_HEIGHT * pixels)
+    const layer = canvas.getContext("2d")
+    if (!layer || !(pixels > 0)) {
+      drawPier(ctx)
+      return
+    }
+    layer.scale(pixels, pixels)
+    drawPier(layer)
+    pierLayer = { canvas, pixels }
+  }
+  ctx.drawImage(pierLayer.canvas, 0, 0, pierLayer.canvas.width / pixels, pierLayer.canvas.height / pixels)
+  // Leave the pen as painting the pier did, for the strokes drawn after it.
+  ctx.lineWidth = 2
+  ctx.strokeStyle = "#b58c37"
+  ctx.fillStyle = "#f3ecd9aa"
+  ctx.font = "bold 13px 'Trebuchet MS', sans-serif"
+}
+
+function drawDockyard(
+  ctx: CanvasRenderingContext2D,
+  state: DockyardState,
+  selected: number[],
+  placement: "workshop" | "sentry" | null,
+  pointer: DockyardPoint | null,
+) {
+  const water = ctx.createLinearGradient(0, 0, 840, 500)
+  water.addColorStop(0, "#316873")
+  water.addColorStop(0.5, "#204850")
+  water.addColorStop(1, "#071f35")
+  ctx.fillStyle = water
+  ctx.fillRect(0, 0, DOCKYARD_WIDTH, DOCKYARD_HEIGHT)
+  ctx.lineWidth = 1
+  ctx.strokeStyle = "#a3c7be30"
+  for (let y = 12; y < 500; y += 12) {
+    // The solid pier covers x 38–798, y 48–451: a row wholly behind it shows
+    // only at the two ends.
+    const spans = y - 3 > 48 && y + 3 < 451 ? WAVE_ENDS : WAVE_FULL
+    ctx.beginPath()
+    for (const [from, to] of spans) {
+      for (let x = from; x <= to; x += 10) {
+        const wave = Math.sin(x / 46 + y + state.time * 0.65) * 2.5
+        if (x === from) ctx.moveTo(x, y + wave)
+        else ctx.lineTo(x, y + wave)
+      }
+    }
+    ctx.stroke()
+  }
+  drawPierLayer(ctx)
 
   for (const [x, y, color] of [
     [185, 482, "#b15840"],
@@ -489,10 +533,16 @@ export default function DockyardGame() {
   const touch = useTouchControls()
   // Phones held sideways leave little height, so the briefing switches to three narrow columns.
   const [shortIntro, setShortIntro] = useState(false)
+  // In play, the crew orders sat below the map, off the bottom of a phone held sideways.
+  // A short, wide window puts them in a column beside the map instead.
+  const [sideOrders, setSideOrders] = useState(false)
   useEffect(() => {
     const root = rootRef.current
     if (!root) return
-    const observer = new ResizeObserver(() => setShortIntro(root.clientHeight < 420))
+    const observer = new ResizeObserver(() => {
+      setShortIntro(root.clientHeight < 420)
+      setSideOrders(root.clientHeight < 460 && root.clientWidth >= 640)
+    })
     observer.observe(root)
     return () => observer.disconnect()
   }, [])
@@ -571,8 +621,9 @@ export default function DockyardGame() {
       canvas.width = width * dpr
       canvas.height = height * dpr
       scale = Math.min(width / DOCKYARD_WIDTH, height / DOCKYARD_HEIGHT)
-      offsetX = (width - DOCKYARD_WIDTH * scale) / 2
-      offsetY = (height - DOCKYARD_HEIGHT * scale) / 2
+      // Whole device pixels, so the cached pier layer lands pixel for pixel.
+      offsetX = Math.round(((width - DOCKYARD_WIDTH * scale) / 2) * dpr) / dpr
+      offsetY = Math.round(((height - DOCKYARD_HEIGHT * scale) / 2) * dpr) / dpr
     }
     const observer = new ResizeObserver(resize)
     observer.observe(viewport)
@@ -917,173 +968,185 @@ export default function DockyardGame() {
           ))}
         </div>
       </div>
-      <div ref={viewportRef} style={{ position: "relative", flex: "1 0 250px", minHeight: 250, overflow: "hidden" }}>
-        <canvas
-          ref={canvasRef}
-          aria-label="Waterfront map. Select crew, then click salvage to gather or ground to move. Use crew command buttons on touch screens."
-          onPointerDown={(event) => {
-            if (stateRef.current.phase !== "playing" || gestureRef.current || event.button !== 0) return
-            gestureRef.current = { id: event.pointerId, x: event.clientX, y: event.clientY }
-            pointerRef.current = mapPoint(event)
-            event.currentTarget.setPointerCapture(event.pointerId)
-          }}
-          onPointerUp={(event) => {
-            const gesture = gestureRef.current
-            if (!gesture || gesture.id !== event.pointerId) return
-            gestureRef.current = null
-            if (placementRef.current || Math.hypot(event.clientX - gesture.x, event.clientY - gesture.y) < 12) handleMap(event)
-          }}
-          onPointerCancel={(event) => {
-            if (gestureRef.current?.id === event.pointerId) gestureRef.current = null
-            pointerRef.current = null
-          }}
-          onLostPointerCapture={(event) => {
-            if (gestureRef.current?.id === event.pointerId) gestureRef.current = null
-          }}
-          onPointerMove={(event) => {
-            if (!gestureRef.current || gestureRef.current.id === event.pointerId) pointerRef.current = mapPoint(event)
-          }}
-          onPointerLeave={() => {
-            pointerRef.current = null
-          }}
-          onContextMenu={(event) => event.preventDefault()}
-          style={{
-            display: "block",
-            width: "100%",
-            height: "100%",
-            position: "absolute",
-            inset: 0,
-            cursor: placement ? "crosshair" : "default",
-            touchAction: "none",
-          }}
-        />
-      </div>
-      <div
-        style={{
-          padding: "8px 10px",
-          background: "#e1dac1",
-          color: palette.ink,
-          borderTop: "2px solid #a99558",
-          flexShrink: 0,
-        }}
-      >
+      <div style={sideOrders ? { display: "flex", flex: "1 1 0", minHeight: 0 } : { display: "contents" }}>
+        <div
+          ref={viewportRef}
+          style={
+            sideOrders
+              ? // The map is as wide as its height allows; the orders take the rest.
+                { position: "relative", height: "100%", aspectRatio: "840 / 500", flex: "0 1 auto", minWidth: 0, maxWidth: "62%", overflow: "hidden" }
+              : { position: "relative", flex: "1 0 250px", minHeight: 250, overflow: "hidden" }
+          }
+        >
+          <canvas
+            ref={canvasRef}
+            aria-label="Waterfront map. Select crew, then click salvage to gather or ground to move. Use crew command buttons on touch screens."
+            onPointerDown={(event) => {
+              if (stateRef.current.phase !== "playing" || gestureRef.current || event.button !== 0) return
+              gestureRef.current = { id: event.pointerId, x: event.clientX, y: event.clientY }
+              pointerRef.current = mapPoint(event)
+              event.currentTarget.setPointerCapture(event.pointerId)
+            }}
+            onPointerUp={(event) => {
+              const gesture = gestureRef.current
+              if (!gesture || gesture.id !== event.pointerId) return
+              gestureRef.current = null
+              if (placementRef.current || Math.hypot(event.clientX - gesture.x, event.clientY - gesture.y) < 12) handleMap(event)
+            }}
+            onPointerCancel={(event) => {
+              if (gestureRef.current?.id === event.pointerId) gestureRef.current = null
+              pointerRef.current = null
+            }}
+            onLostPointerCapture={(event) => {
+              if (gestureRef.current?.id === event.pointerId) gestureRef.current = null
+            }}
+            onPointerMove={(event) => {
+              if (!gestureRef.current || gestureRef.current.id === event.pointerId) pointerRef.current = mapPoint(event)
+            }}
+            onPointerLeave={() => {
+              pointerRef.current = null
+            }}
+            onContextMenu={(event) => event.preventDefault()}
+            style={{
+              display: "block",
+              width: "100%",
+              height: "100%",
+              position: "absolute",
+              inset: 0,
+              cursor: placement ? "crosshair" : "default",
+              touchAction: "none",
+            }}
+          />
+        </div>
         <div
           style={{
-            display: "flex",
-            justifyContent: "space-between",
-            flexWrap: "wrap",
-            gap: 5,
-            fontSize: 11,
-            marginBottom: 7,
+            padding: "8px 10px",
+            background: "#e1dac1",
+            color: palette.ink,
+            flexShrink: 0,
+            ...(sideOrders
+              ? { flex: "1 1 300px", minWidth: 280, overflowY: "auto", borderLeft: "2px solid #a99558" }
+              : { borderTop: "2px solid #a99558" }),
           }}
         >
-          <div style={{ lineHeight: 1.5 }}>
-            <strong>
-              {placement
-                ? `PLACE ${placement.toUpperCase()}`
-                : hud.selected
-                  ? `${hud.selectedWorkers ? `${hud.selectedWorkers} ${hud.selectedWorkers === 1 ? "worker" : "workers"}` : ""}${hud.selectedWorkers && hud.selectedGuards ? " + " : ""}${hud.selectedGuards ? `${hud.selectedGuards} ${hud.selectedGuards === 1 ? "guard" : "guards"}` : ""} selected`
-                  : "CREW ORDERS"}
-            </strong>
-            <div style={{ color: "#516051" }}>
-              {placement ? "Green = clear site · Red = blocked · Tap the build button again to cancel" : hud.orders}
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              flexWrap: "wrap",
+              gap: 5,
+              fontSize: 11,
+              marginBottom: 7,
+            }}
+          >
+            <div style={{ lineHeight: 1.5 }}>
+              <strong>
+                {placement
+                  ? `PLACE ${placement.toUpperCase()}`
+                  : hud.selected
+                    ? `${hud.selectedWorkers ? `${hud.selectedWorkers} ${hud.selectedWorkers === 1 ? "worker" : "workers"}` : ""}${hud.selectedWorkers && hud.selectedGuards ? " + " : ""}${hud.selectedGuards ? `${hud.selectedGuards} ${hud.selectedGuards === 1 ? "guard" : "guards"}` : ""} selected`
+                    : "CREW ORDERS"}
+              </strong>
+              <div style={{ color: "#516051" }}>
+                {placement ? "Green = clear site · Red = blocked · Tap the build button again to cancel" : hud.orders}
+              </div>
             </div>
+            <span style={{ color: hud.nextWave <= 10 ? "#933c2c" : "#526153", fontWeight: 700 }}>
+              {hud.level}/3 · {DOCKYARD_MISSIONS[hud.level - 1].name} · Wave {hud.wave + 1} · {hud.nextWave}s
+            </span>
           </div>
-          <span style={{ color: hud.nextWave <= 10 ? "#933c2c" : "#526153", fontWeight: 700 }}>
-            {hud.level}/3 · {DOCKYARD_MISSIONS[hud.level - 1].name} · Wave {hud.wave + 1} · {hud.nextWave}s
-          </span>
+          <div style={{ display: "grid", gridTemplateColumns: `repeat(auto-fit, minmax(${sideOrders ? 100 : 140}px, 1fr))`, gap: 5 }}>
+            <button
+              disabled={!playing}
+              className={`${focusClass} disabled:opacity-60`}
+              onClick={() => selectCrew("worker")}
+              aria-pressed={!placement && hud.selectedWorkers > 0 && hud.selectedGuards === 0}
+              style={{
+                ...actionStyle,
+                background: !placement && hud.selectedWorkers > 0 && hud.selectedGuards === 0 ? "#c1d2bd" : palette.paper,
+              }}
+            >
+              <HardHat size={14} />
+              Workers ({hud.workers})
+            </button>
+            <button
+              disabled={!playing || hud.workers === 0}
+              className={`${focusClass} disabled:opacity-60`}
+              onClick={gather}
+              style={actionStyle}
+            >
+              <Hammer size={14} />
+              Gather salvage
+            </button>
+            <button
+              disabled={!playing}
+              className={`${focusClass} disabled:opacity-60`}
+              onClick={() => selectCrew("guard")}
+              aria-pressed={!placement && hud.selectedGuards > 0 && hud.selectedWorkers === 0}
+              style={{
+                ...actionStyle,
+                background: !placement && hud.selectedGuards > 0 && hud.selectedWorkers === 0 ? "#c1d2bd" : palette.paper,
+              }}
+            >
+              <Shield size={14} />
+              Guards ({hud.guards})
+            </button>
+            <button
+              disabled={!playing || hud.guards === 0}
+              className={`${focusClass} disabled:opacity-60`}
+              onClick={assault}
+              style={actionStyle}
+            >
+              <Flag size={14} />
+              Attack rival HQ
+            </button>
+          </div>
+          <div
+            style={{ display: "grid", gridTemplateColumns: `repeat(auto-fit, minmax(${sideOrders ? 100 : 140}px, 1fr))`, gap: 5, marginTop: 5 }}
+          >
+            <button
+              disabled={!playing || crewFull || hud.scrap < DOCKYARD_COSTS.worker}
+              className={`${focusClass} disabled:opacity-60`}
+              onClick={() => train("worker")}
+              style={actionStyle}
+            >
+              <HardHat size={15} />
+              {purchaseLabel("worker", "Train worker")}
+            </button>
+            <button
+              disabled={!playing || hud.scrap < DOCKYARD_COSTS.workshop}
+              className={`${focusClass} disabled:opacity-60`}
+              onClick={() => setBuildMode("workshop")}
+              aria-pressed={placement === "workshop"}
+              style={{ ...actionStyle, background: placement === "workshop" ? "#c7d3ba" : palette.paper }}
+            >
+              <Warehouse size={14} />
+              {purchaseLabel("workshop", "Workshop")}
+            </button>
+            <button
+              disabled={!playing || hud.scrap < DOCKYARD_COSTS.sentry}
+              className={`${focusClass} disabled:opacity-60`}
+              onClick={() => setBuildMode("sentry")}
+              aria-pressed={placement === "sentry"}
+              style={{ ...actionStyle, background: placement === "sentry" ? "#c7d3ba" : palette.paper }}
+            >
+              <Shield size={15} />
+              {purchaseLabel("sentry", "Sentry")}
+            </button>
+            <button
+              disabled={!playing || crewFull || !hud.workshop || hud.scrap < DOCKYARD_COSTS.guard}
+              className={`${focusClass} disabled:opacity-60`}
+              onClick={() => train("guard")}
+              style={actionStyle}
+            >
+              <Shield size={15} />
+              {purchaseLabel("guard", "Train guard")}
+            </button>
+          </div>
+          <p role="status" style={{ marginTop: 7, fontSize: 11, lineHeight: 1.35, minHeight: 15 }}>
+            {hud.message}
+          </p>
         </div>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 5 }}>
-          <button
-            disabled={!playing}
-            className={`${focusClass} disabled:opacity-60`}
-            onClick={() => selectCrew("worker")}
-            aria-pressed={!placement && hud.selectedWorkers > 0 && hud.selectedGuards === 0}
-            style={{
-              ...actionStyle,
-              background: !placement && hud.selectedWorkers > 0 && hud.selectedGuards === 0 ? "#c1d2bd" : palette.paper,
-            }}
-          >
-            <HardHat size={14} />
-            Workers ({hud.workers})
-          </button>
-          <button
-            disabled={!playing || hud.workers === 0}
-            className={`${focusClass} disabled:opacity-60`}
-            onClick={gather}
-            style={actionStyle}
-          >
-            <Hammer size={14} />
-            Gather salvage
-          </button>
-          <button
-            disabled={!playing}
-            className={`${focusClass} disabled:opacity-60`}
-            onClick={() => selectCrew("guard")}
-            aria-pressed={!placement && hud.selectedGuards > 0 && hud.selectedWorkers === 0}
-            style={{
-              ...actionStyle,
-              background: !placement && hud.selectedGuards > 0 && hud.selectedWorkers === 0 ? "#c1d2bd" : palette.paper,
-            }}
-          >
-            <Shield size={14} />
-            Guards ({hud.guards})
-          </button>
-          <button
-            disabled={!playing || hud.guards === 0}
-            className={`${focusClass} disabled:opacity-60`}
-            onClick={assault}
-            style={actionStyle}
-          >
-            <Flag size={14} />
-            Attack rival HQ
-          </button>
-        </div>
-        <div
-          style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 5, marginTop: 5 }}
-        >
-          <button
-            disabled={!playing || crewFull || hud.scrap < DOCKYARD_COSTS.worker}
-            className={`${focusClass} disabled:opacity-60`}
-            onClick={() => train("worker")}
-            style={actionStyle}
-          >
-            <HardHat size={15} />
-            {purchaseLabel("worker", "Train worker")}
-          </button>
-          <button
-            disabled={!playing || hud.scrap < DOCKYARD_COSTS.workshop}
-            className={`${focusClass} disabled:opacity-60`}
-            onClick={() => setBuildMode("workshop")}
-            aria-pressed={placement === "workshop"}
-            style={{ ...actionStyle, background: placement === "workshop" ? "#c7d3ba" : palette.paper }}
-          >
-            <Warehouse size={14} />
-            {purchaseLabel("workshop", "Workshop")}
-          </button>
-          <button
-            disabled={!playing || hud.scrap < DOCKYARD_COSTS.sentry}
-            className={`${focusClass} disabled:opacity-60`}
-            onClick={() => setBuildMode("sentry")}
-            aria-pressed={placement === "sentry"}
-            style={{ ...actionStyle, background: placement === "sentry" ? "#c7d3ba" : palette.paper }}
-          >
-            <Shield size={15} />
-            {purchaseLabel("sentry", "Sentry")}
-          </button>
-          <button
-            disabled={!playing || crewFull || !hud.workshop || hud.scrap < DOCKYARD_COSTS.guard}
-            className={`${focusClass} disabled:opacity-60`}
-            onClick={() => train("guard")}
-            style={actionStyle}
-          >
-            <Shield size={15} />
-            {purchaseLabel("guard", "Train guard")}
-          </button>
-        </div>
-        <p role="status" style={{ marginTop: 7, fontSize: 11, lineHeight: 1.35, minHeight: 15 }}>
-          {hud.message}
-        </p>
       </div>
       {hud.phase !== "playing" && (
         <div

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react"
 import dynamic from "next/dynamic"
+import { ArrowLeft } from "lucide-react"
 
 import WindowShell, { useWindowActivity } from "../../components/ui/WindowShell"
 import GameShelfNav from "./GameShelfNav"
@@ -44,10 +45,17 @@ function resolveWorldSrc() {
   return query ? `${WORLD_SRC}?${query}` : WORLD_SRC
 }
 
+// The strip above an immersive World that holds the floating Back and window controls.
+const IMMERSIVE_STRIP = "calc(env(safe-area-inset-top, 0px) + 60px)"
+
 export default function RaffiWorldWindow({ isOpen, onClose, onOpenShelf, cheatRequest, onOpenLab }: RaffiWorldWindowProps) {
   // Resolve once: changing iframe src would restart the game.
   const [src] = useState(resolveWorldSrc)
   const [compact, setCompact] = useState(false)
+  // A phone held sideways: the window's title bar, shelf bar and the taskbar left the
+  // game about 250px of height, and its touch buttons ran into each other. There the
+  // window fills the screen like the shelf games, with its controls floating above.
+  const [immersive, setImmersive] = useState(false)
   const [questOpen, setQuestOpen] = useState(false)
   const iframeRef = useRef<HTMLIFrameElement>(null)
   const openLabRef = useRef(onOpenLab)
@@ -143,10 +151,18 @@ export default function RaffiWorldWindow({ isOpen, onClose, onOpenShelf, cheatRe
 
   useEffect(() => {
     const shortViewport = window.matchMedia("(max-height: 520px)")
-    const sync = () => setCompact(shortViewport.matches)
+    const touch = window.matchMedia("(pointer: coarse)")
+    const sync = () => {
+      setCompact(shortViewport.matches)
+      setImmersive(shortViewport.matches && touch.matches)
+    }
     sync()
     shortViewport.addEventListener("change", sync)
-    return () => shortViewport.removeEventListener("change", sync)
+    touch.addEventListener("change", sync)
+    return () => {
+      shortViewport.removeEventListener("change", sync)
+      touch.removeEventListener("change", sync)
+    }
   }, [])
 
   return (
@@ -157,13 +173,47 @@ export default function RaffiWorldWindow({ isOpen, onClose, onOpenShelf, cheatRe
       fullBleed
       fill
       compact={compact}
+      immersive={immersive}
       maxWidth="min(1400px, 100%)"
       closeOnEscape={false}
     >
-      {onOpenShelf && (
-        <GameShelfNav onBack={onOpenShelf} compact={compact}>
-          <span style={{ fontSize: 11, color: "#5d6f7a", paddingRight: 4 }}>Your session stays open</span>
-        </GameShelfNav>
+      {immersive ? (
+        // The window's own controls float top right; Back floats top left. The strip
+        // keeps both clear of the game's minimap and pause button.
+        <div style={{ position: "relative", height: IMMERSIVE_STRIP, flexShrink: 0, background: "#0b1418" }}>
+          {onOpenShelf && (
+            <button
+              type="button"
+              onClick={onOpenShelf}
+              className="game-touch focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-300"
+              style={{
+                position: "absolute",
+                top: "calc(env(safe-area-inset-top, 0px) + 8px)",
+                left: "calc(env(safe-area-inset-left, 0px) + 8px)",
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 6,
+                minHeight: 44,
+                minWidth: 44,
+                padding: "0 14px",
+                borderRadius: 999,
+                border: "1px solid rgba(244, 236, 216, 0.35)",
+                background: "rgba(16, 24, 32, 0.78)",
+                color: "#f4ecd8",
+                fontSize: 13,
+                fontWeight: 700,
+              }}
+            >
+              <ArrowLeft size={16} /> Game shelf
+            </button>
+          )}
+        </div>
+      ) : (
+        onOpenShelf && (
+          <GameShelfNav onBack={onOpenShelf} compact={compact}>
+            <span style={{ fontSize: 11, color: "#5d6f7a", paddingRight: 4 }}>Your session stays open</span>
+          </GameShelfNav>
+        )
       )}
       <iframe
         ref={iframeRef}
@@ -193,6 +243,8 @@ export default function RaffiWorldWindow({ isOpen, onClose, onOpenShelf, cheatRe
           style={{
             position: "absolute",
             inset: 0,
+            // Below the floating strip, so the window controls never cover the hunt's own.
+            top: immersive ? IMMERSIVE_STRIP : 0,
             background: "#182d31",
             display: "flex",
             flexDirection: "column",
