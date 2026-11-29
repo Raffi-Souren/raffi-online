@@ -18,7 +18,8 @@ export const KNOCKDOWN = {
   // Chances by what happened (deterministic per person and moment).
   chance: { jab: 0.5, jabAgain: 1, run: 0.2, sprint: 0.6, scrapWin: 1 },
   againWithin: 6,  // a second jab within this many seconds always lands them
-  heat: { jab: 0, shove: 3 },
+  // A jab already costs Heat where it lands; an accidental shove never does (WORLD-BIBLE §2).
+  heat: { jab: 0, shove: 0 },
 }
 
 function hash(text) {

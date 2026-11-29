@@ -700,7 +700,8 @@ sprint into someone often puts them on the pavement, a run sometimes, a jab
 about half the time, a second jab always, and the jab that wins a scrap. They
 tip over from the feet away from you, lie a beat, get up and keep away. Tough
 ones square up instead; story characters stay standing; nobody is hurt. A shove
-that floors someone costs a little Heat.
+is still an accident: no Heat, and once up they carry on. A jab costs Heat as
+before and leaves them wary.
 
 **Street names.** The grid is Brooklyn: Hicks, Henry, Clinton, Court, Vantage,
 Smith, Columbia, Van Brunt one way; Montague, Fulton, Atlantic, Bergen, Union,

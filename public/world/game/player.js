@@ -414,7 +414,7 @@ function updateWalking(dt, input, world, beatPhase) {
 /**
  * Walking into someone: they turn, step aside or stumble by how fast you were
  * going, and push back a little. A run, more often a sprint, can put them on
- * the ground for a beat (knockdown-core); that costs a little Heat.
+ * the ground for a beat (knockdown-core); still an accident, so never Heat.
  */
 function bumpPedestrian(mesh, contact, closing) {
   if (!mesh?.userData) return
@@ -441,7 +441,8 @@ function bumpPedestrian(mesh, contact, closing) {
   } else if (!mesh.userData.knockdown && shouldKnockDown({ by: 'bump', tier: plan.tier, temper, id: who, salt: Math.floor(now * 10), story: !!mesh.userData.storyCharacter || !!mesh.userData.scrap })) {
     // Shoved off their feet: down, a beat on the pavement, up, and wary after.
     mesh.userData.knockdown = startKnockdown(now, mesh.position.x, mesh.position.z, plan.fromX, plan.fromZ)
-    mesh.userData.streetReaction = { start: now, until: knockdownEnds(mesh.userData.knockdown) + 2.5, x: plan.fromX, z: plan.fromZ, strength: 3 }
+    // An accident: once they are back up they carry on (a jab leaves them wary instead).
+    mesh.userData.streetReaction = { start: now, until: knockdownEnds(mesh.userData.knockdown), x: plan.fromX, z: plan.fromZ, strength: 3 }
     bus.emit('knockdown', { id: who, by: 'bump', heat: KNOCKDOWN.heat.shove })
   } else {
     if (plan.tier >= 2) mesh.userData.streetReaction = { start: now, until: plan.startleUntil, x: plan.fromX, z: plan.fromZ, strength: plan.tier }
