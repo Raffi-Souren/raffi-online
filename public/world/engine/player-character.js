@@ -63,6 +63,8 @@ export async function createPlayerCharacter(player, { tier = 'medium', surfaceRo
   let current = null, previousMode = 'foot', transition = null, interactionTime = 0
   // On foot the gait clips play together on one shared phase (see updateGait).
   let gaitPhase = 0, gaitIn = 0, gaitRig = null
+  // The spine as the clip left it, before this frame's turn lean (see update).
+  let spineRest = null
   let previousYaw = player.group.rotation.y
   const target = new THREE.Vector3()
   const rotation = new THREE.Quaternion()
@@ -195,6 +197,7 @@ export async function createPlayerCharacter(player, { tier = 'medium', surfaceRo
       for (const material of ownedMaterials) material.dispose()
       for (const skeleton of ownedSkeletons) skeleton.dispose()
       ;({ model, boardPose, ownedMaterials, ownedSkeletons, meshCount, triangleCount, mixer, actions, spine } = next)
+      spineRest = null
       low = nextLow
       Object.assign(stats, { lod: low ? 'low' : 'standard', meshes: meshCount, triangles: triangleCount })
       return stats
@@ -258,12 +261,22 @@ export async function createPlayerCharacter(player, { tier = 'medium', surfaceRo
         else if (vehicle) select('idle')
         else updateGait(Math.abs(p.speed || 0), dt)
       }
+      // Take last frame's layers off before the clip steps: three.js rewrites a
+      // bone only when its animated value changes, and the board idle holds the
+      // spine still, so a lean added every frame used to stack up while
+      // carving until the skater folded over.
+      if (spine && spineRest) spine.quaternion.copy(spineRest)
+      spineRest = null
+      boardPose.restore()
       mixer.update(dt)
       if (skating) boardPose.update(player.skatePose || {}, Math.abs(p.speed || 0), state.time || 0)
       // Small upper-body anticipation makes stationary turns legible while
       // respecting the authored lower-body locomotion and collision heading.
       const yawDelta = Math.atan2(Math.sin(p.yaw - previousYaw), Math.cos(p.yaw - previousYaw))
-      if (spine && !car) spine.rotation.z += Math.max(-0.07, Math.min(0.07, -yawDelta * 0.16))
+      if (spine && !car) {
+        spineRest = spine.quaternion.clone()
+        spine.rotation.z += Math.max(-0.07, Math.min(0.07, -yawDelta * 0.16))
+      }
       previousYaw = p.yaw
     },
     dispose() {
