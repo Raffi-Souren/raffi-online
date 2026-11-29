@@ -1098,3 +1098,18 @@ body.photo-mode #hud, body.photo-mode #side-activities { visibility: hidden; }
 @media (max-height: 540px) and (min-width: 601px) {
   #hud:has(#touch:not(.hidden)) #subtitle.caption { top: auto; left: 50%; bottom: calc(16px + var(--safe-b)); max-width: min(420px, calc(100vw - 420px)); transform: translate(-50%, 0); }
 }
+
+/* Short landscape touch: Pause and the question block sat on top of the Heat
+   panel (its HEAT label showed through Pause); they now sit to its left. A line
+   on screen ran into the zoom buttons left of the action grid (zoom out could
+   not be tapped while it showed); it now centres between the left thumb and
+   the zoom column. 242px = action grid (12 + 178) + gap 8 + zoom 44. */
+@media (max-height: 540px) and (orientation: landscape) {
+  #hud:has(#touch:not(.hidden)) #btn-pause { right: calc(118px + var(--safe-r)); }
+  #hud:has(#touch:not(.hidden)) #game-question { right: calc(194px + var(--safe-r)); }
+  #hud:has(#touch:not(.hidden)) .hud-top-left { max-width: calc(100vw - 118px - 256px - var(--safe-l) - var(--safe-r)); }
+}
+@media (max-height: 540px) and (min-width: 601px) {
+  #hud:has(#touch:not(.hidden)) #subtitle { left: calc(50% - 21px); width: min(420px, calc(100vw - 462px)); }
+  #hud:has(#touch:not(.hidden)) #subtitle.caption { left: calc(50% - 21px); width: auto; max-width: min(420px, calc(100vw - 462px)); }
+}

@@ -45,6 +45,9 @@ function resolveWorldSrc() {
   return query ? `${WORLD_SRC}?${query}` : WORLD_SRC
 }
 
+// The strip above an immersive World that holds the floating Back and window controls.
+const IMMERSIVE_STRIP = "calc(env(safe-area-inset-top, 0px) + 60px)"
+
 export default function RaffiWorldWindow({ isOpen, onClose, onOpenShelf, cheatRequest, onOpenLab }: RaffiWorldWindowProps) {
   // Resolve once: changing iframe src would restart the game.
   const [src] = useState(resolveWorldSrc)
@@ -177,7 +180,7 @@ export default function RaffiWorldWindow({ isOpen, onClose, onOpenShelf, cheatRe
       {immersive ? (
         // The window's own controls float top right; Back floats top left. The strip
         // keeps both clear of the game's minimap and pause button.
-        <div style={{ position: "relative", height: "calc(env(safe-area-inset-top, 0px) + 60px)", flexShrink: 0, background: "#0b1418" }}>
+        <div style={{ position: "relative", height: IMMERSIVE_STRIP, flexShrink: 0, background: "#0b1418" }}>
           {onOpenShelf && (
             <button
               type="button"
@@ -240,6 +243,8 @@ export default function RaffiWorldWindow({ isOpen, onClose, onOpenShelf, cheatRe
           style={{
             position: "absolute",
             inset: 0,
+            // Below the floating strip, so the window controls never cover the hunt's own.
+            top: immersive ? IMMERSIVE_STRIP : 0,
             background: "#182d31",
             display: "flex",
             flexDirection: "column",
