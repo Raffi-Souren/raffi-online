@@ -339,3 +339,24 @@ story probes in the browser.
 | Car hits | One noise burst for any hit. | jank | Yes — layered and scaled with the hit |
 | Pedestrians | Nobody ever pushed back. | gap | Yes — some square up (scrap-core) |
 | Characters | Few people to talk to. | gap | Yes — six street stories across the districts |
+
+
+## Phase 12 — evening pass (November 29)
+
+Evidence (session, not committed): close-up renders of the player from four
+sides at both detail levels, with a body-part debug map; browser walkthroughs
+of every shop, the train and the gig; a jab knockdown probe; two outside AI
+playtests (their "held keys do nothing" was their tap-only automation).
+
+| Area | Issue | Severity | Fixed |
+|---|---|---|---|
+| Player look | A green polo, dark jeans and thick dark frames; nothing like Raf. | gap | Yes — white tee, stone chinos, thin gold wire frames, trimmed beard; a wardrobe to change it |
+| Pedestrians | A shove or a jab never put anyone on the ground. | gap | Yes — knockdowns that get back up |
+| Street names | Streets were named in data but shown nowhere. | gap | Yes — Brooklyn names on the HUD and the map |
+| Economy | Cash had little to buy. | gap | Yes — barber, thrift, consignment, train fares |
+| Radio | Starting a job or getting into a car retuned the station you picked. | jank | Yes — your pick stays |
+| Radio | A job's station could play over the desktop mix. | jank | Yes — the desktop mix pauses first |
+| Driving | No speed readout. | gap | Yes — MPH above the minimap |
+| Radio | Locked stations said only "Locked for now". | jank | Yes — each says how to unlock it |
+| Interiors | One room failing to build stopped the whole city loading. | broken | Yes — that room's door stays shut instead |
+| Interiors | The HUD named the district behind the room, by the room's local position. | jank | Yes — it names the room |

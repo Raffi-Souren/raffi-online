@@ -678,3 +678,52 @@ opens (some play time since the last part, or night: the city clock, the city
 lit for night, or else five minutes of play); otherwise a short line says when
 to come back. The last part may pay a thank-you. Map dots ring when there is
 something new to hear. Progress saves the part reached.
+
+
+## November 29 evening pass (Raf's look, shops, the train, the gig)
+
+**Raf's look** (`engine/player-look.js`, rules in `player-look-core.js`,
+wardrobe in `data/looks.json`). Raf walks out in a plain white tee, stone
+chinos, thin gold wire frames and a trimmed beard with a clean neckline. The
+GLB is never edited: at load every texel of the baked map is given the body
+part its triangle belongs to (refined per texel from the bind pose, so the tee
+strip and the waist have straight edges), then garments are repainted by body
+part with their baked shading kept. The baked acetate frames are found as dark
+connected head geometry and left out of the triangle list; thin rims (or
+shades) ride the head bone, as does any cap, fitted from the hair's extent.
+Pieces are original: no brands or logos. The consignment rack's runway fits
+(painted work jacket, raw-edge blazer, shell with reflective bands, split-toe
+boots, shield shades) are original takes on the look, not copies.
+
+**People go down** (`game/knockdown-core.js`). This amends section 2 again: a
+sprint into someone often puts them on the pavement, a run sometimes, a jab
+about half the time, a second jab always, and the jab that wins a scrap. They
+tip over from the feet away from you, lie a beat, get up and keep away. Tough
+ones square up instead; story characters stay standing; nobody is hurt. A shove
+that floors someone costs a little Heat.
+
+**Street names.** The grid is Brooklyn: Hicks, Henry, Clinton, Court, Vantage,
+Smith, Columbia, Van Brunt one way; Montague, Fulton, Atlantic, Bergen, Union,
+Prospect the other. The HUD names the street you step onto; the map labels all.
+
+**Shops on Atlantic Ave** (`game/storefronts.js`, `game/shops.js`). Fresh Line
+Barbers (Heights) and Atlantic Ave Thrift (Downtown) have shopfronts and rooms.
+Every cut is paid for and leaves you fresh: gig clients tip 25% more for ten
+minutes and passers-by notice. The thrift sells vintage, the consignment corner
+the runway pieces, and the mirror changes you into anything you own.
+
+**The Hudson Line** (`game/upstate.js`, rules in `finds-core.js`, data in
+`data/finds.json`). Atlantic Terminal sells a $6 round trip upstate to the
+Hudson Antique Barn: a few seconds out the train window, then four record
+crates and a clothes rail to dig once a trip each, for an invented record for
+your crate, a one-off piece (found nowhere else), or a few dollars from June.
+
+**The DJ gig** (`game/dj-gig.js`, rules in `dj-gig-core.js`). Marisol books you
+at Casa Estrella on Bergen St. The booth opens the user's real Ghost Deck full
+screen with a set clock and crowd meter over it; the desktop mix and the city's
+radio step aside. The game only knows how long you played: a minute or more
+pays by the minute (capped at six), half again for a full crate, plus fresh-cut
+tips. The crowd is six townspeople on the dance clip.
+
+**Playtest fixes.** A station you pick stays picked through jobs and cars;
+driving shows MPH; locked stations say how to unlock them.
