@@ -1,25 +1,25 @@
 {
   "$comment": "Raf's wardrobe. `default` is what he walks out in. Pieces with a `price` are sold at a shop (`shop`: thrift, consignment or barber); pieces with `find` turn up digging upstate. Colours and names are original; no brands or logos. Tops: `open` shows the tee down the front, `longSleeves` covers the arms, `kind: tee` is a tee on its own, `keep` leaves the baked garment. `pattern` (rib, paint, stitch, quilt, panel) with an `accent` colour. Glasses: `wire` thickness in metres, `shield` a wraparound visor, `none` bare, `keep` the original acetate pair. Beards: `trim` tidies the neckline.",
   "default": {
-    "top": "cord-black",
+    "top": "tee",
     "tee": "white",
     "bottom": "stone",
     "shoes": "trainers",
-    "cap": "back-black",
+    "cap": "none",
     "glasses": "wire-gold",
     "hair": "natural",
     "beard": "trim"
   },
   "tops": {
     "cord-black": {
-      "name": "Black cord overshirt",
+      "name": "Black cord shirt",
       "color": "#1e1d21",
-      "open": true,
+      "open": false,
       "longSleeves": true,
       "pattern": "rib"
     },
     "tee": {
-      "name": "Just the tee",
+      "name": "White tee",
       "kind": "tee"
     },
     "polo": {
@@ -97,6 +97,13 @@
       "accent": "#c9ced3",
       "price": 120,
       "shop": "consignment"
+    },
+    "cord-open": {
+      "name": "Black cord, open over the tee",
+      "color": "#1e1d21",
+      "open": true,
+      "longSleeves": true,
+      "pattern": "rib"
     }
   },
   "tees": {

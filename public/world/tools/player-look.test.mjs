@@ -53,7 +53,7 @@ test('garments change by body part and keep their baked shading; skin, socks and
   ]
   const rgba = new Uint8ClampedArray(rows.flatMap(([, t]) => t))
   const mask = new Uint8Array(rows.map(([region]) => region))
-  const pieces = resolveLook({}, catalog)
+  const pieces = resolveLook({ top: 'cord-open' }, catalog)
   const counts = restylePixels(rgba, mask, rows.length, pieces, { polo, jeans: denim, skin: [190, 140, 110], shoes: [40, 60, 170] })
   const at = (i) => [rgba[i * 4], rgba[i * 4 + 1], rgba[i * 4 + 2]]
   assert.ok(Math.max(...at(0)) < 60, 'shirt goes dark (black cord)')
@@ -65,6 +65,13 @@ test('garments change by body part and keep their baked shading; skin, socks and
   assert.deepEqual(at(7), [40, 60, 170], 'blue trainers kept')
   assert.deepEqual(at(8), [180, 130, 100], 'hands untouched')
   assert.ok(counts.top >= 2 && counts.tee === 1 && counts.bottom === 2 && counts.sleeve === 1)
+})
+
+test('the default top is simply a white tee, one colour all over, short sleeves', () => {
+  const rgba = new Uint8ClampedArray([44, 68, 59, 255, 44, 68, 59, 255, 180, 130, 100, 255])
+  restylePixels(rgba, new Uint8Array([REGION.tee, REGION.torso, REGION.forearm]), 3, resolveLook({}, catalog), { polo: [44, 68, 59], jeans: [45, 59, 76] })
+  assert.ok(Math.min(rgba[0], rgba[1], rgba[2]) > 200 && Math.min(rgba[4], rgba[5], rgba[6]) > 200)
+  assert.deepEqual([rgba[8], rgba[9], rgba[10]], [180, 130, 100], 'bare forearms')
 })
 
 test('a trimmed beard clears stubble below the jaw but keeps the skin', () => {
@@ -92,7 +99,7 @@ test('patterns are stable and stay in range', () => {
 test('the catalog: a default like the photos, every piece named, shops and finds priced sensibly', () => {
   const look = normalizeLook({}, catalog)
   assert.deepEqual(Object.keys(look), LOOK_SLOTS)
-  assert.equal(look.top, 'cord-black'); assert.equal(look.cap, 'back-black'); assert.equal(look.glasses, 'wire-gold'); assert.equal(look.beard, 'trim')
+  assert.equal(look.top, 'tee'); assert.equal(look.tee, 'white'); assert.equal(look.cap, 'none'); assert.equal(look.glasses, 'wire-gold'); assert.equal(look.beard, 'trim')
   const lists = { top: 'tops', tee: 'tees', bottom: 'bottoms', shoes: 'shoes', cap: 'caps', glasses: 'glasses', hair: 'hair', beard: 'beards' }
   for (const [slot, list] of Object.entries(lists)) {
     assert.ok(catalog[list][look[slot]], `default ${slot} exists`)
