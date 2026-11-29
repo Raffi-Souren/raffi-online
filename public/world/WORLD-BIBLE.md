@@ -633,3 +633,48 @@ nearest person in front. A punched pedestrian flinches for a beat, turns and
 speeds up; pedestrians accelerate and face the way they go. In the park
 sports, footwork uses the same blend forwards, walks backwards when backing
 off, and shuffles when stepping sideways.
+
+## November 29 iPhone pass (taxi, tapes, HUD, sound, scraps, street stories)
+
+**Cars stay facing their way.** Render interpolation (`engine/render-poses.js`)
+puts back each object's exact Euler angles after drawing. Restoring the
+quaternion alone made three.js re-derive (π, π − yaw, π) past a 90° heading,
+and the next `rotation.y` write mirrored the object, so cars (and walkers)
+heading that way flipped between two headings every step.
+
+**A tape's mix plays on iPhone.** A World mix that has not started (Safari
+holds a request with no tap behind it) starts on the next tap inside the World,
+and the World says "tap the screen to hear it" if it is still waiting. The
+World's own audio also unlocks on `touchend`/`pointerup`.
+
+**A contextual touch HUD** (`game/hud-context.js`, rules in
+`hud-context-core.js`). When nothing calls for them the secondary pieces fade:
+zoom, radio, camera and the question block show while stopped, after a tap on
+the view, after getting in or out and at the start; Phone also while a text is
+unread; Heat, clock and cash also while there is heat and for a few seconds
+after the cash changes; the objective also for a few seconds after it changes.
+Driving leaves the map, Pause and the driving controls. A keyboard player keeps
+the full readout. Two fingers pinch the camera. On an upright phone zoom sits
+beside Phone, Heat folds to two lines, and toasts sit under the map.
+
+**Footsteps and hits.** A step sounds when an animated foot lands
+(`engine/player-character.js`), with distance stepping as the fallback; it is a
+layered heel and sole, varied every step and heavier at a run
+(`audio-core.js stepVariation`). Car hits layer a thump, the panel and a rattle,
+with scrape, debris and glass on bigger ones, scaled by the hit.
+
+**Some people square up** (`game/scrap-core.js`). This amends section 2's
+polite collisions: each pedestrian has a fixed temper. Most still flinch, some
+have a word, and about one in five squares up to a jog or sprint into them, or
+to a jab: hands up, a line, telegraphed jabs that land only in reach and knock
+you back a step, never down. Three clean hits either way, walking off, or 20 s
+ends it; if they lose they back off. A bump still never adds Heat, and nor does
+a jab in a scrap they started; jab a tough one first and it does.
+
+**Street stories** (`data/street-stories.json`, rules in
+`street-stories-core.js`). Six original characters stand around the five
+districts with a three-part story each. TALK plays the next part when its gate
+opens (some play time since the last part, or night: the city clock, the city
+lit for night, or else five minutes of play); otherwise a short line says when
+to come back. The last part may pay a thank-you. Map dots ring when there is
+something new to hear. Progress saves the part reached.

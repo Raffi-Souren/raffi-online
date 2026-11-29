@@ -320,3 +320,22 @@ every frame), plus the boxing and character browser smokes.
 | Street jab | A jab thrown on the move kept full speed: the character glided 2.4 m at 6 m/s in the jab pose. | broken | Yes — a jab plants the feet (0.6 m, then the run picks back up) and squares up to the person in front |
 | Punched pedestrians | A punched pedestrian bolted at full run speed in the first frame, straight away from you while still facing you. | jank | Yes — a beat of flinch, then they turn and speed up; pedestrians accelerate and face the way they go |
 | Boxing footwork | Every direction of footwork played the forward walk at no less than 0.6× speed, so circling and backing off moonwalked. | jank | Yes — forward steps use the gait blend, backing off walks backwards, and side-steps lighten into a shuffle (soccer and tennis share it) |
+
+## Phase 11 — iPhone pass (November 29)
+
+Evidence (session, not committed): a patrol bot on an iPhone-sized screen
+watching every car each frame; a renderer hook comparing each traffic car's
+drawn heading with its real one; a HUD audit at the World's size inside the
+site's window on an iPhone (374×493) and two other phone sizes; scrap and street
+story probes in the browser.
+
+| Area | Issue | Severity | Fixed |
+|---|---|---|---|
+| Traffic | Cars heading past 90° flipped between their heading and its mirror every step (22% of drawn samples more than 17° off, 445 roughly backwards): the "bouncing taxi". | broken | Yes — render interpolation restores exact Euler angles |
+| Tapes on iPhone | A tape tuned BADCO FM but the mix never started: Safari held it, and a tap in the World never reached the site's player. | broken | Yes — the next tap in the World starts a waiting mix; the World says to tap |
+| World audio on iPhone | The World's own sound unlocked only on a finger's pointerdown, which Safari does not count. | broken | Yes — also unlocks on touchend and pointerup |
+| HUD overlaps (upright phone) | Zoom sat on Phone, Pause covered the cash, toasts covered the map and the question block. | jank | Yes — re-laid out; secondary pieces fade when not needed |
+| Footsteps | Every step the same burst at the same level, spaced by distance, not on the animation. | jank | Yes — steps land with the feet, layered and varied, heavier at a run |
+| Car hits | One noise burst for any hit. | jank | Yes — layered and scaled with the hit |
+| Pedestrians | Nobody ever pushed back. | gap | Yes — some square up (scrap-core) |
+| Characters | Few people to talk to. | gap | Yes — six street stories across the districts |
