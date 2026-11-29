@@ -87,7 +87,12 @@ export async function unlockAudio() {
     hum.start()
     try { muted = localStorage.getItem('raffi-world-muted') === '1' } catch {}
     bus.on('sfx', playSfx)
-    bus.on('footfall', (event) => { lastFootfallAt = state.time; playFootstep(event?.speed, event?.foot) })
+    bus.on('footfall', (event) => {
+      lastFootfallAt = state.time
+      // A landed foot is a step: distance stepping starts counting afresh from here.
+      if (footstepState) footstepState = { ...footstepState, distance: 0 }
+      playFootstep(event?.speed, event?.foot)
+    })
     bus.on('impact', playImpact)
     bus.on('pursuit', (event) => { if (event.type === 'caught') playSfx('ui-deny') })
     bus.on('mission-complete', () => playSfx('compliance-clear'))
@@ -190,11 +195,15 @@ export function setAudioActive(on) {
 
 export function updateAudio({ dialogue = false, vehicle = null } = {}) {
   if (!context) return
-  const footsteps = stepFootsteps(footstepState, state.player, active && !state.paused && !document.hidden && state.mode === 'foot', data.radio.footsteps)
+  // The animated feet own the steps. Each landing resets distance stepping, which then
+  // only speaks after a longer stretch than a stride: it fills a landing the frames
+  // were too sparse to catch, or every step while the character is still loading.
+  const steps = data.radio.footsteps
+  const listening = state.time - lastFootfallAt < 2
+  const cadence = listening ? { ...steps, walkStride: steps.walkStride * 1.35, runStride: steps.runStride * 1.35 } : steps
+  const footsteps = stepFootsteps(footstepState, state.player, active && !state.paused && !document.hidden && state.mode === 'foot', cadence)
   footstepState = footsteps.state
-  // The animated feet own the steps; distance stepping fills in when no foot has landed
-  // lately (the character is still loading, or frames are too sparse to catch a landing).
-  if (state.time - lastFootfallAt > 0.8) for (let i = 0; i < footsteps.count; i++) playFootstep(state.player.speed)
+  for (let i = 0; i < footsteps.count; i++) playFootstep(state.player.speed)
   const now = context.currentTime
   master.gain.setTargetAtTime(muted || !active || (state.paused && !state.storyPlayingMusic && !state.sportsPlayingSound) ? 0 : (data.radio.mix.masterGain || 0.55) * volume, now, 0.045)
   const quiet = state.paused ? 0 : 1
@@ -259,5 +268,5 @@ export function audioSnapshot() {
     analyser.getFloatTimeDomainData(sample)
     rms = Math.sqrt(sample.reduce((sum, value) => sum + value * value, 0) / sample.length)
   }
-  return { supported: !!(window.AudioContext || window.webkitAudioContext), state: context?.state || 'locked', muted, volume: getVolume(), footsteps: footstepState?.total || 0, footstepSurface: lastSurface, hostMusicPlaying, station: stationId, step, voices, rms: clamp(rms, 0, 1), scheduled: timer !== null }
+  return { supported: !!(window.AudioContext || window.webkitAudioContext), state: context?.state || 'locked', muted, volume: getVolume(), footsteps: footstepState?.total || 0, steps: footfalls, footstepSurface: lastSurface, hostMusicPlaying, station: stationId, step, voices, rms: clamp(rms, 0, 1), scheduled: timer !== null }
 }
