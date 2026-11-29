@@ -20,7 +20,8 @@ import {
 import { initInput, updateInput, endInputFrame, input, consume, resetInput, setActionLabel, setSecondLabel, setCamLabel } from './input.js'
 import { CollisionWorld, resolveCircle, moveCircle, clampToBounds, slideStats } from './physics.js'
 import { bufferPress, consumeBuffered, createActionBuffer } from '../game/locomotion-core.js'
-import { feelSnapshot, feelState, setFeelIntensity, updateFeel } from '../game/feel.js'
+import { feelSnapshot, feelState, setFeelIntensity, updateFeel, feelPunch } from '../game/feel.js'
+import { bumpReaction, landJab, scrapLine, startScrap, temperament } from '../game/scrap-core.js'
 import { updatePropWobble } from './prop-wobble.js'
 import { initTapes, tapesSnapshot, updateTapes } from '../game/tapes.js'
 import { buildAtlas } from '../gen/atlas.js'
@@ -821,7 +822,44 @@ async function boot() {
     taken: notePhoto,
   })
   playerCharacter = await createPlayerCharacter(player, { tier: getQuality().tier, surfaceRoot: world.cityRoot })
-  streetCombat = createStreetCombat({scene:gfx.scene,state,collision,moveCircle,character:playerCharacter,onHit:() => { bus.emit('sfx','ui-deny');toast('BACK OFF. · Give them some space.',2);setComplianceTier(Math.max(1,state.compliance.tier),state.compliance.heat+8) }})
+  streetCombat = createStreetCombat({scene:gfx.scene,state,collision,moveCircle,character:playerCharacter,onHit:(mesh) => {
+    const scrap = mesh?.userData.scrap, who = mesh?.userData.npcId || mesh?.uuid
+    // In a scrap they started, a jab is your side of it: no Heat, and no running off.
+    if (scrap && !scrap.ended) {
+      landJab(scrap, state.time)
+      if (mesh.userData.streetReaction) mesh.userData.streetReaction.until = state.time
+      bus.emit('sfx', 'boxing-touch')
+      if (scrap.by === 'jab') setComplianceTier(Math.max(1, state.compliance.tier), state.compliance.heat + 3)
+      return
+    }
+    // A tough one squares up to a jab instead of running; you started it, so it still costs Heat.
+    if (mesh && bumpReaction(temperament(who), { jabbed: true }) === 'square') {
+      mesh.userData.scrap = startScrap(state.time, 'jab')
+      if (mesh.userData.streetReaction) mesh.userData.streetReaction.until = state.time
+      bus.emit('scrap', { event: 'start', id: who, by: 'jab' })
+      bus.emit('sfx', 'boxing-touch')
+      setComplianceTier(Math.max(1, state.compliance.tier), state.compliance.heat + 8)
+      return
+    }
+    bus.emit('sfx','ui-deny');toast('BACK OFF. · Give them some space.',2);setComplianceTier(Math.max(1,state.compliance.tier),state.compliance.heat+8)
+  }})
+  // A scrap's moments (scrap-core): a word to start and finish, and their jab landing on you.
+  let scraps = 0
+  bus.on('scrap', ({ event, id, x, z } = {}) => {
+    const say = (kind) => { const text = scrapLine(kind, id, scraps); if (text) bus.emit('dialogue', { text, speaker: 'PASSER-BY', duration: 2.2 }) }
+    if (event === 'start') { scraps++; say('square') }
+    else if (event === 'shout') say('mouthy')
+    else if (event === 'swing') bus.emit('sfx', 'boxing-guard')
+    else if (event === 'hit' && state.mode === 'foot') {
+      // Knocked back a step, never down.
+      const p = state.player, dx = p.x - x, dz = p.z - z, d = Math.hypot(dx, dz) || 1
+      p.vx = (p.vx || 0) + dx / d * 2.4
+      p.vz = (p.vz || 0) + dz / d * 2.4
+      player.stagger = Math.max(player.stagger, 0.35)
+      feelPunch()
+      bus.emit('sfx', 'boxing-touch')
+    } else if (event?.end) say(event.end === 'beaten' ? 'beaten' : event.end === 'won' ? 'won' : 'walked')
+  })
   spawnParkedCars(gfx.scene, materials, atlas)
   spawnMobilityHub(gfx.scene, materials, atlas)
   initSideActivities(gfx.scene, world.vehicles)

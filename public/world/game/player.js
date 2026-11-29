@@ -16,6 +16,7 @@ import { kickflipPose, catchGrind, stepGrind } from './skate-core.js'
 import { makeVehicle, animateVehicle } from '../gen/vehicles.js'
 import { createLocomotion, movementTuning, stepLocomotion, withinCoyote } from './locomotion-core.js'
 import { canBump, planBump } from './bump-core.js'
+import { bumpReaction, startScrap, temperament } from './scrap-core.js'
 import { feelBump, feelCarImpact, feelProp } from './feel.js'
 
 const WALK_SPEED = 2.8
@@ -425,7 +426,19 @@ function bumpPedestrian(mesh, contact, closing) {
   mesh.userData.bump = plan
   // Bigger bumps reuse the street reaction: a spine flinch, and for a sprint a
   // short wary retreat. Neither touches Heat, unlike a deliberate jab.
-  if (plan.tier >= 2) mesh.userData.streetReaction = { start: now, until: plan.startleUntil, x: plan.fromX, z: plan.fromZ, strength: plan.tier }
+  // Some people won't let it go (scrap-core): a tough one squares up instead
+  // of backing off, a mouthy one has a word.
+  const who = mesh.userData.npcId || mesh.uuid
+  const temper = temperament(who)
+  const reaction = mesh.userData.scrap ? 'flinch' : bumpReaction(temper, { tier: plan.tier })
+  if (reaction === 'square') {
+    mesh.userData.scrap = startScrap(now, 'bump')
+    mesh.userData.streetReaction = { start: now, until: now, x: plan.fromX, z: plan.fromZ, strength: plan.tier }
+    bus.emit('scrap', { event: 'start', id: who, by: 'bump' })
+  } else {
+    if (plan.tier >= 2) mesh.userData.streetReaction = { start: now, until: plan.startleUntil, x: plan.fromX, z: plan.fromZ, strength: plan.tier }
+    if (reaction === 'shout' && (plan.tier >= 2 || temper === 'tough')) bus.emit('scrap', { event: 'shout', id: who })
+  }
   const p = state.player
   const keep = 1 - plan.playerSlow
   p.vx = p.vx * keep + contact.x * plan.playerKick

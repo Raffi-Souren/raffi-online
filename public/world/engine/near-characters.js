@@ -3,6 +3,8 @@ import * as THREE from 'three'
 import { clone } from '../vendor/utils/SkeletonUtils.js'
 import { loadPopulation, loadPopulationTemplate, appearanceForActor } from './population.js'
 import { createCharacterAccessory } from './character-accessories.js'
+import { createFightPose } from './fight-pose.js'
+import { scrapPose } from '../game/scrap-core.js'
 
 const ALLOWED = new Set(['commuter', 'raver', 'tailgater', 'dockworker', 'jogger'])
 const LOW = new Set(['low', 'performance'])
@@ -167,6 +169,7 @@ export async function createNearCharacters(scene, { tier = 'medium', surfaceRoot
         action.setEffectiveTimeScale(['idle', 'talk', 'sit'].includes(animation) ? 1 : Math.max(.5, Math.min(1.6, entry.speed / (['walk', 'purposeful'].includes(animation) ? 1.5 : animation === 'run' ? 3.2 : 5.7))))
         rig.model.position.copy(source.position); rig.model.position.y += floorOffset(entry); rig.model.quaternion.copy(source.quaternion)
         if(rig.flinchBone && rig.flinchRest)rig.flinchBone.quaternion.copy(rig.flinchRest)
+        rig.fightPose?.restore()
         rig.elapsed += dt
         if (rig.lod === 'near' || rig.elapsed >= 1 / 12) { rig.mixer.update(rig.elapsed); rig.elapsed = 0; stats.mixerUpdates++ }
         const reaction=source.userData.streetReaction
@@ -176,6 +179,9 @@ export async function createNearCharacters(scene, { tier = 'medium', surfaceRoot
           rig.flinchBone ||= rig.model.getObjectByName('spine_03')
           if(rig.flinchBone){rig.flinchRest=rig.flinchBone.quaternion.clone();rig.flinchBone.rotation.x-=Math.sin(Math.max(0,state.time-reaction.start)/flinchSpan*Math.PI)*flinchDepth}
         }else rig.flinchRest=null
+        // Squared up to the player: fists up, and the jab when it comes.
+        const scrap=source.userData.scrap
+        if(scrap){rig.fightPose ||= createFightPose(rig.model);rig.fightPose.update(scrapPose(scrap,state.time))}
         if (entry.accessory) {
           rig.model.updateMatrixWorld(true)
           const hand = rig.model.getObjectByName('hand_l')

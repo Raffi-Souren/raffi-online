@@ -4,9 +4,10 @@
  */
 
 import * as THREE from 'three'
-import { state, data, makeRng } from '../engine/state.js'
+import { state, data, makeRng, bus } from '../engine/state.js'
 import { resolveCircle, moveCircle, clampToBounds } from '../engine/physics.js'
 import { shoveFraction } from './bump-core.js'
+import { SCRAP, stepScrap } from './scrap-core.js'
 import { makePed, animatePed } from '../gen/peds.js'
 import { decidePolicy, verbDuration, reconsiderIn } from './npc-policy-core.js'
 import { pedestrianDetour } from './npc-navigation.js'
@@ -232,7 +233,11 @@ export function updateNpcSim(dt, ctx = {}) {
       const dx = a.x - state.player.x, dz = a.z - state.player.z, distance = Math.hypot(dx, dz)
       if (distance < 1.3) activityPlan = { verb: 'walk', target: a.activity.id + ':make-room', x: a.x + (distance > 0.01 ? dx / distance : 1) * 0.9, z: a.z + (distance > 0.01 ? dz / distance : 0) * 0.9 }
     }
-    if (startled) {
+    // Squaring up to the player (scrap-core): nothing else on their mind.
+    const scrap = a.mesh.userData.scrap
+    if (scrap && !scrap.ended) {
+      a.verb = 'scrap'
+    } else if (startled) {
       a.verb='flee';const dx=a.x-streetReaction.x,dz=a.z-streetReaction.z,d=Math.hypot(dx,dz)||1;a.goalX=a.x+dx/d*5;a.goalZ=a.z+dz/d*5
     } else if (activityPlan) {
       if (a.verb !== activityPlan.verb || a.target !== activityPlan.target) {
@@ -385,6 +390,30 @@ export function updateNpcSim(dt, ctx = {}) {
         const separated = resolveCircle(collisionRef, sx, sz, NPC_RADIUS, 4, [...playerBody, ...vehicleBodies])
         a.x = separated.x
         a.z = separated.z
+      }
+    }
+
+    // Squared up: face the player square on and hold about arm's length,
+    // stepping in or back without turning away; the scrap's own clock runs here.
+    if (scrap) {
+      const px = state.player.x, pz = state.player.z, dx = px - a.x, dz = pz - a.z, d = Math.hypot(dx, dz) || 1
+      const here = state.mode === 'foot' && !state.interior
+      if (!scrap.ended) {
+        const toward = Math.atan2(dx, dz)
+        const facing = Math.cos(toward - a.yaw)
+        for (const event of stepScrap(scrap, state.time, { distance: here ? d : Infinity, facing })) bus.emit('scrap', { event, id: a.id, x: a.x, z: a.z })
+        a.yaw += Math.atan2(Math.sin(toward - a.yaw), Math.cos(toward - a.yaw)) * Math.min(1, dt * 10)
+        const gap = d - SCRAP.keep
+        if (here && !scrap.ended && Math.abs(gap) > 0.15 && d < SCRAP.leaveDistance) {
+          const step = Math.max(-1, Math.min(1, gap)) * (gap > 0 ? 1.6 : 1.1) * dt
+          const moved = resolveCircle(collisionRef, a.x + dx / d * step, a.z + dz / d * step, NPC_RADIUS, 3, [{ type: 'circle', x: px, z: pz, r: 0.45 }])
+          a.x = moved.x; a.z = moved.z
+        }
+      } else if (state.time - scrap.since > 0.5) {
+        // Over: back to their day; if they lost, they back off a few steps first.
+        delete a.mesh.userData.scrap
+        a.verb = 'idle'; a.nextReconsiderAt = simTime; a.verbEndsAt = simTime
+        if (scrap.ended === 'beaten') a.mesh.userData.streetReaction = { start: state.time - 1, until: state.time + 2.5, x: px, z: pz, strength: 1 }
       }
     }
 
