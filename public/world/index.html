@@ -96,6 +96,18 @@
     <div class="travel-track"><i></i></div>
   </div>
 
+  <!-- ================= DJ SET (GHOST DECK) ================= -->
+  <div id="dj-set" class="hidden" role="dialog" aria-modal="true" aria-label="Your set at Casa Estrella, on Ghost Deck">
+    <header class="dj-bar">
+      <div class="dj-title"><strong>CASA ESTRELLA</strong><span>YOUR SET</span></div>
+      <div id="dj-clock" aria-label="Set length">0:00</div>
+      <div class="dj-crowd"><span>CROWD</span><i id="dj-meter" role="img" aria-label="Crowd 1 of 5"></i></div>
+      <button id="dj-end" type="button">End set</button>
+    </header>
+    <p id="dj-hint" role="status" aria-live="polite">Opening Ghost Deck…</p>
+    <iframe id="dj-deck" title="Ghost Deck: two-deck DJ app" allow="autoplay" sandbox="allow-scripts allow-same-origin allow-downloads" referrerpolicy="strict-origin-when-cross-origin"></iframe>
+  </div>
+
   <!-- ================= HUDSON LINE ================= -->
   <div id="train-ride" class="hidden" role="status" aria-live="polite">
     <canvas id="train-view" width="640" height="360" aria-hidden="true"></canvas>

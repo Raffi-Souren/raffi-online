@@ -107,6 +107,9 @@
     { "id": "legs-3", "from": "Jules", "when": { "event": "level", "skill": "legs", "level": 3 }, "body": "You’re getting quick. Come run with us at the waterfront some time." },
     { "id": "first-photo", "from": "Lena", "when": { "event": "photo", "count": 1 }, "body": "Saw the photo. You’ve got an eye. Try Disposable flash at night, outside the club." },
     { "id": "first-coffee", "from": "Mae", "when": { "event": "coffee", "count": 1 }, "body": "Cart coffee. Now you live here." },
-    { "id": "flush", "from": "Nico", "when": { "event": "cash", "atLeast": 500 }, "body": "Five hundred in your pocket. Don’t let it change you. The valet will bring your car round for twenty." }
+    { "id": "flush", "from": "Nico", "when": { "event": "cash", "atLeast": 500 }, "body": "Five hundred in your pocket. Don’t let it change you. The valet will bring your car round for twenty." },
+    { "id": "casa-invite", "from": "Marisol", "when": { "event": "casa-invite" }, "body": "Marisol, Casa Estrella. Our DJ cancelled tonight. Come spin on the patio? Bergen St, the place with the string lights. Bring your Ghost Deck." },
+    { "id": "casa-first-set", "from": "Marisol", "when": { "event": "dj-set", "count": 1 }, "body": "The patio was PACKED. Tacos are on us forever. The booth is yours any night." },
+    { "id": "casa-five-sets", "from": "Marisol", "when": { "event": "dj-set", "count": 5 }, "body": "Five sets. People ask for you by name now. Dig more records upstate, they go crazy for the deep cuts." }
   ]
 }

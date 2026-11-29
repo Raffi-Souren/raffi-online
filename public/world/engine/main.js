@@ -75,6 +75,7 @@ import { initLabFronts, labFrontContext, labFrontsSnapshot } from '../game/lab-f
 import { initStorefronts, updateStorefronts, storefrontContext, storefrontsSnapshot } from '../game/storefronts.js'
 import { initShops, shopContext, openShop, hideShop, isShopOpen, updateShops, shopsSnapshot } from '../game/shops.js'
 import { initUpstate, rideTrain, digContext, dig, upstateSnapshot } from '../game/upstate.js'
+import { initDjGig, boothContext, startSet, endSet, isSetOpen, updateDjGig, djSnapshot } from '../game/dj-gig.js'
 import { initLife, updateLife, coffeeContext, buyCoffee, lifeSnapshot, notePhoto, pay } from '../game/life.js'
 import { initGigs, updateGigs, gigContext, startGig, dropGig, gigSnapshot } from '../game/gigs.js'
 import { initPhoto, showPhoto, hidePhoto, isPhotoOpen, photoCamera, snapPhoto, photoSnapshot } from '../game/photo.js'
@@ -428,6 +429,7 @@ function setPaused(paused) {
   if (!state.paused) hidePhoto()
   if (!state.paused) hideSaveMenu()
   if (!state.paused) hideShop()
+  if (!state.paused && isSetOpen()) endSet()
   if (state.paused) {
     player.blockedTime = 0
     const sound = els.pause?.querySelector('[data-pause="sound"]')
@@ -579,6 +581,15 @@ function tuneStation(index) {
   state.radio.on = true
   setRadio(station)
   if (station.grade && !state.grade.forced) requestGrade(station.grade)
+}
+
+/** Your set on Ghost Deck (dj-gig.js), over a paused, quiet city. */
+function openDjSet() {
+  hideWorldMap()
+  hidePhone()
+  setPaused(true)
+  els.pause?.classList.add('hidden')
+  startSet()
 }
 
 /** A shop's panel (shops.js) over a paused game. */
@@ -831,6 +842,7 @@ async function boot() {
   initStorefronts({ scene: world.cityRoot, collision })
   initShops({ close: () => setPaused(false) })
   initUpstate()
+  initDjGig({ close: () => setPaused(false) })
   initLife({ collision, textArrived: setPhoneUnread })
   initGigs({ scene: gfx.scene, deliverRide: (archetype) => deliverVehicle(archetype, 'gig:' + archetype).error || null })
   initPhoto({
@@ -1072,7 +1084,7 @@ async function boot() {
     /** The route the minimap is drawing to the current waypoint. */
     route: currentRoute,
     tapes: tapesSnapshot,
-    streetStories: streetStoriesSnapshot, wardrobe: wardrobeSnapshot, street: streetSnapshot, storefronts: storefrontsSnapshot, shops: shopsSnapshot, upstate: upstateSnapshot,
+    streetStories: streetStoriesSnapshot, wardrobe: wardrobeSnapshot, street: streetSnapshot, storefronts: storefrontsSnapshot, shops: shopsSnapshot, upstate: upstateSnapshot, dj: djSnapshot, endSet,
     labFronts: labFrontsSnapshot,
     life: lifeSnapshot,
     gig: gigSnapshot,
@@ -1260,7 +1272,7 @@ function loop(now) {
 
     // Context priority: dialogue → mission/transit → nearby ride. Touch GAS
     // is a distinct input from keyboard E, so it can never eject the rider.
-    const ctx = contextAction(world.vehicles, [recordShopQuest(), storyContext(), sportsContext(), printStudioContext(), missionContext(), transitAction(), interiorDoorContext(), labFrontContext(), storefrontContext(), shopContext(), digContext(), gigContext(), coffeeContext(), streetStoryContext()])
+    const ctx = contextAction(world.vehicles, [recordShopQuest(), storyContext(), sportsContext(), printStudioContext(), missionContext(), transitAction(), interiorDoorContext(), labFrontContext(), storefrontContext(), shopContext(), digContext(), boothContext(), gigContext(), coffeeContext(), streetStoryContext()])
     const controls = player.vehicle?.controls
     const dialogueBlocking = isDialogueBlocking()
     const missionAction = missionActionLabel()
@@ -1342,6 +1354,8 @@ function loop(now) {
         else if (ctx.kind === 'train') void rideTrain('up')
         else if (ctx.kind === 'train-back') void rideTrain('home')
         else if (ctx.kind === 'dig') dig(ctx.target)
+        else if (ctx.kind === 'dj-set') openDjSet()
+        else if (ctx.kind === 'dj-wait') toast('Marisol: “Next set’s in a bit. Get a taco.”', 2.6)
         else if (ctx.kind === 'dug') toast('Picked clean. Try another crate.', 2)
       }
     }
@@ -1463,6 +1477,7 @@ function loop(now) {
   updateAudio({ dialogue: els.subtitle?.classList.contains('show'), vehicle: player.vehicle })
   updateStorefronts(dt)
   updateShops()
+  updateDjGig(dt)
   updateHud(dt)
   updateHudContext()
   if (!state.paused) updateDialogue(dt)
