@@ -26,7 +26,7 @@ interface HandheldConsoleProps {
 }
 
 type Space = { width: number; height: number; viewport: number }
-type Layout = { kind: "stacked" | "side"; screen: number; stick: number; grille: boolean }
+type Layout = { kind: "stacked" | "side"; screen: number; stick: number; grille: boolean; header: boolean }
 
 const useIsomorphicLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect
 
@@ -82,21 +82,25 @@ function fitConsole(
   const stacked = (size: number, grille: boolean): Layout => {
     const chrome =
       BORDER + 26 + HEADER + BEZEL + (choice ? GAP + BUTTON : 0) + GAP + Math.max(padHeight(size), startHeight) + (grille ? GRILLE : 0)
-    return { kind: "stacked", stick: size, grille, screen: Math.min(stackedWidth, (height - chrome) * aspect, SCREEN_MAX) }
+    return { kind: "stacked", stick: size, grille, header: true, screen: Math.min(stackedWidth, (height - chrome) * aspect, SCREEN_MAX) }
   }
   // Landscape: controls either side of the screen, for short windows.
   const sideStick = 96
   const sideWidth = BORDER + 24 + (stick ? sideStick : PAD) + 2 * SIDE_GAP + BEZEL + START_COLUMN
-  const sideHeight = BORDER + 22 + HEADER
   const columns = Math.max(padHeight(sideStick) + (choice ? 10 + 2 * BUTTON + 3 : 0), BUTTON + 10 + 48 + 10 + 22)
-  const side: Layout = {
+  // A phone held sideways is too short for the label row as well: the compact shape
+  // drops it (the title stays in the console's accessible name) so the controls fit.
+  const sideShape = (header: boolean): Layout => ({
     kind: "side",
     stick: sideStick,
     grille: true,
-    screen: Math.min(space.width - sideWidth, (height - sideHeight - BEZEL) * aspect, SCREEN_MAX),
-  }
+    header,
+    screen: Math.min(space.width - sideWidth, (height - BORDER - 22 - (header ? HEADER : 0) - BEZEL) * aspect, SCREEN_MAX),
+  })
+  const sideFits = height - BORDER - 22 - HEADER >= columns
+  const side = sideFits ? sideShape(true) : sideShape(false)
   const candidates = [stacked(112, true), stacked(96, false)]
-  if (height - sideHeight >= columns) candidates.push(side)
+  if (height - BORDER - 22 - (side.header ? HEADER : 0) >= columns) candidates.push(side)
   // A new shape has to earn its place, so the console does not flip on small resizes.
   const best = candidates.reduce((kept, next) => (next.screen > kept.screen * 1.06 ? next : kept))
   const floor = SCREEN_MIN_HEIGHT * aspect
@@ -167,6 +171,7 @@ export default function HandheldConsole({
         })
       : null
   const side = layout?.kind === "side"
+  const header = !layout || layout.header
 
   const directions = [
     { direction: "UP" as const, icon: ArrowUp, row: 1, column: 2 },
@@ -353,7 +358,7 @@ export default function HandheldConsole({
       style={{
         display: "grid",
         gridTemplateColumns: side ? `${sideLeft}px max-content ${START_COLUMN}px` : "minmax(0, 1fr)",
-        gridTemplateAreas: side ? '"header header header" "left screen right"' : '"header" "screen" "controls"',
+        gridTemplateAreas: side ? (header ? '"header header header" "left screen right"' : '"left screen right"') : '"header" "screen" "controls"',
         columnGap: side ? SIDE_GAP : 0,
         alignItems: "center",
         width: side && layout ? BORDER + 24 + sideLeft + 2 * SIDE_GAP + BEZEL + START_COLUMN + layout.screen : "min(100%, 420px)",
@@ -369,7 +374,7 @@ export default function HandheldConsole({
       <header
         style={{
           gridArea: "header",
-          display: "flex",
+          display: header ? "flex" : "none",
           justifyContent: "space-between",
           alignItems: "center",
           height: 20,
