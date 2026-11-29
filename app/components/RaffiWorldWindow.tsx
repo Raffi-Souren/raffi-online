@@ -62,7 +62,7 @@ export default function RaffiWorldWindow({ isOpen, onClose, onOpenShelf, cheatRe
   openLabRef.current = onOpenLab
   const questRef = useRef<HTMLDivElement>(null)
   const { active } = useWindowActivity()
-  const { isPlaying, pauseTrack, currentTrack, playTrack, setPlaylist, volume, setVolume } = useAudio()
+  const { isPlaying, isLoading, needsTap, pauseTrack, resumeTrack, currentTrack, playTrack, setPlaylist, volume, setVolume } = useAudio()
   // BADCO FM in the World plays real mixes through this shared player. Only a
   // mix the World started is stopped when it tunes away.
   const worldMixRef = useRef<string | null>(null)
@@ -92,6 +92,33 @@ export default function RaffiWorldWindow({ isOpen, onClose, onOpenShelf, cheatRe
     iframeRef.current?.contentWindow?.postMessage({ type: "raffi-world:host-audio", playing: isPlaying }, window.location.origin)
   }, [isPlaying])
   useEffect(syncHostAudio, [syncHostAudio])
+
+  // iPhone holds a mix the World asks for outside a tap (picking up a tape, tuning in
+  // while driving), and a tap inside the World never reaches the site, so the player
+  // waited for a tap that could not come and the station stayed silent. While a World
+  // mix has not started (still loading, or held for a tap), the next tap in the World
+  // starts it, inside that gesture; if it is still waiting, the World says so.
+  const worldMixWaiting =
+    isPlaying && (needsTap || isLoading) && worldMixRef.current !== null && worldMixRef.current === currentTrack?.id
+  useEffect(() => {
+    if (!worldMixWaiting) return
+    const frame = iframeRef.current?.contentWindow
+    if (!frame) return
+    const start = () => {
+      if (worldMixRef.current) resumeTrack()
+    }
+    frame.addEventListener("touchend", start, true)
+    frame.addEventListener("click", start, true)
+    const hint = window.setTimeout(
+      () => frame.postMessage({ type: "raffi-world:radio-now", title: "tap the screen to hear it" }, window.location.origin),
+      needsTap ? 0 : 2500,
+    )
+    return () => {
+      window.clearTimeout(hint)
+      frame.removeEventListener("touchend", start, true)
+      frame.removeEventListener("click", start, true)
+    }
+  }, [worldMixWaiting, needsTap, resumeTrack])
 
   useEffect(() => {
     const receive = (event: MessageEvent) => {

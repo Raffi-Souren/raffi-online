@@ -1384,6 +1384,9 @@ document.addEventListener('visibilitychange', () => {
   syncHostedMix()
 })
 window.addEventListener('pointerdown', () => { if (state.paused) pausedFrameDirty = true; if (state.ready && !state.paused) void unlockAudio() })
+// A finger's pointerdown does not count as a gesture that may start audio; iPhone
+// Safari only lets the audio context resume on the touch's end (touchend / pointerup).
+for (const type of ['touchend', 'pointerup']) window.addEventListener(type, () => { if (state.ready && !state.paused) void unlockAudio() }, { passive: true })
 window.addEventListener('keydown', () => { if (state.ready && !state.paused) void unlockAudio() })
 document.getElementById('graphics-light')?.addEventListener('click', () => {
   const url = new URL(location.href)
