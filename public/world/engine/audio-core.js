@@ -28,6 +28,28 @@ export function stepFootsteps(previous, player, enabled, config) {
 }
 
 /**
+ * No two steps alike: each footfall gets its own loudness, pitch and
+ * brightness, a little to the side of the foot that landed, and running
+ * lands harder and brighter than walking. Deterministic per step index.
+ */
+export function stepVariation(index, { speed = 0, foot = null, runSpeed = 4.2 } = {}) {
+  const hash = (salt) => {
+    let x = Math.imul((index | 0) + 0x9e3779b9, 0x85ebca6b) ^ Math.imul(salt, 0xc2b2ae35)
+    x ^= x >>> 15; x = Math.imul(x, 0x2c1b3c6d); x ^= x >>> 12
+    return ((x >>> 0) % 10007) / 10006
+  }
+  const run = Math.max(0, Math.min(1, ((speed || 0) - 2.6) / Math.max(0.1, runSpeed - 2.6)))
+  const side = foot === 'l' ? -1 : foot === 'r' ? 1 : index % 2 ? 1 : -1
+  return {
+    run,
+    gain: (0.82 + hash(1) * 0.3) * (1 + run * 0.45),
+    rate: 0.94 + hash(2) * 0.12 - run * 0.04,
+    bright: (0.86 + hash(3) * 0.28) * (1 + run * 0.25),
+    pan: side * 0.12,
+  }
+}
+
+/**
  * BADCO FM plays real mixes through the desktop's player. Only a World
  * embedded in the desktop has that player; on its own page, or while a story
  * scene owns the music, the station's synth plays instead.

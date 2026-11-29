@@ -4,6 +4,7 @@ import { clone } from '../vendor/utils/SkeletonUtils.js'
 import { createBoardPose } from './humanoid-pose.js'
 import { loadPopulationTemplate } from './population.js'
 import { HUMAN_GAIT, gaitPhaseRate, gaitWeights } from '../game/locomotion-core.js'
+import { bus } from './state.js'
 
 const ONE_SHOTS = new Set(['interact', 'enter', 'exit', 'jab'])
 
@@ -66,6 +67,9 @@ export async function createPlayerCharacter(player, { tier = 'medium', surfaceRo
   // The spine as the clip left it, before this frame's turn lean (see update).
   let spineRest = null
   let previousYaw = player.group.rotation.y
+  // Footfalls come from the animated feet themselves (see detectFootfalls).
+  let feet = null
+  const footAt = new THREE.Vector3()
   const target = new THREE.Vector3()
   const rotation = new THREE.Quaternion()
   const turn = new THREE.Euler(0, 0, 0, 'YXZ')
@@ -176,6 +180,34 @@ export async function createPlayerCharacter(player, { tier = 'medium', surfaceRo
     stats.animation = top
   }
 
+  /**
+   * A step sounds when a foot lands on screen: each foot bone's height over
+   * the character root bottoms out near its floor. That keeps the sound on the
+   * animation at any pace and through the walk-run blend, whatever the clip.
+   */
+  function detectFootfalls(speed, dt, now) {
+    if (!feet || feet.model !== model) {
+      feet = { model, sides: ['l', 'r'].map((side) => ({ side, bone: model.getObjectByName('foot_' + side), y: null, dy: 0, floor: Infinity, at: -Infinity })) }
+    }
+    visual.updateMatrixWorld(true)
+    for (const foot of feet.sides) {
+      if (!foot.bone) continue
+      foot.bone.getWorldPosition(footAt)
+      const y = footAt.y - visual.position.y
+      // The floor drops at once and creeps back up, so it follows the clip.
+      foot.floor = Math.min(y, foot.floor + dt * 0.05)
+      if (foot.y !== null) {
+        const dy = y - foot.y
+        if (foot.dy < 0 && dy >= 0 && y < foot.floor + 0.05 && speed > 0.3 && now - foot.at > 0.18) {
+          foot.at = now
+          bus.emit('footfall', { foot: foot.side, speed })
+        }
+        foot.dy = dy
+      }
+      foot.y = y
+    }
+  }
+
   return {
     model: visual,
     stats,
@@ -256,6 +288,7 @@ export async function createPlayerCharacter(player, { tier = 'medium', surfaceRo
       visual.quaternion.slerp(rotation, 1 - Math.exp(-18 * dt))
       visual.visible = true
       interactionTime = Math.max(0, interactionTime - dt)
+      const walking = !transition && interactionTime === 0 && !car && !vehicle
       if (!transition && interactionTime === 0) {
         if (car) select('drive')
         else if (vehicle) select('idle')
@@ -269,6 +302,8 @@ export async function createPlayerCharacter(player, { tier = 'medium', surfaceRo
       spineRest = null
       boardPose.restore()
       mixer.update(dt)
+      if (walking) detectFootfalls(Math.abs(p.speed || 0), dt, state.time || 0)
+      else feet = null
       if (skating) boardPose.update(player.skatePose || {}, Math.abs(p.speed || 0), state.time || 0)
       // Small upper-body anticipation makes stationary turns legible while
       // respecting the authored lower-body locomotion and collision heading.

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import test from 'node:test'
-import { normalizeVolume, stepFootsteps } from '../engine/audio-core.js'
+import { normalizeVolume, stepFootsteps, stepVariation } from '../engine/audio-core.js'
 const radio = JSON.parse(fs.readFileSync(new URL('../data/radio.json', import.meta.url), 'utf8'))
 const cfg = radio.footsteps
 
@@ -28,6 +28,31 @@ test('pause, vehicle travel, standing still and teleporting never synthesize wal
 })
 test('every authored footstep surface resolves to an original playable instrument', () => {
   for (const surface of [cfg.defaultSurface, ...Object.values(cfg.surfaces)]) {
-    const sound = radio.sfx['footstep-' + surface]; assert.ok(sound); assert.ok(sound.decay > 0 && sound.decay < 0.2); assert.ok(sound.gain > 0)
+    const sound = radio.sfx['footstep-' + surface]; assert.ok(sound)
+    // A step is short and layered: a heel and its sole, each a brief synthesized hit.
+    for (const part of sound.layers || [sound]) { assert.ok(part.decay > 0 && part.decay < 0.2); assert.ok(part.gain > 0); assert.ok(!(part.delay > 0.08)) }
   }
+})
+test('no two footsteps sound alike, running lands harder, and feet alternate sides', () => {
+  const walk = Array.from({ length: 40 }, (_, i) => stepVariation(i, { speed: 1.8, runSpeed: 4.2 }))
+  const run = Array.from({ length: 40 }, (_, i) => stepVariation(i, { speed: 5.5, runSpeed: 4.2 }))
+  // Bounded: a step varies, it never jumps out of the mix.
+  for (const v of [...walk, ...run]) { assert.ok(v.gain > 0.7 && v.gain < 1.7); assert.ok(v.rate > 0.85 && v.rate < 1.1); assert.ok(v.bright > 0.8 && v.bright < 1.5) }
+  assert.ok(new Set(walk.map((v) => v.gain.toFixed(3))).size > 30, 'the level changes step to step')
+  assert.ok(new Set(walk.map((v) => v.rate.toFixed(3))).size > 30, 'the pitch changes step to step')
+  const mean = (list, key) => list.reduce((sum, v) => sum + v[key], 0) / list.length
+  assert.ok(mean(run, 'gain') > mean(walk, 'gain') * 1.3, 'running is heavier')
+  assert.ok(mean(run, 'bright') > mean(walk, 'bright'), 'running is brighter')
+  assert.equal(walk[0].run, 0); assert.equal(run[0].run, 1)
+  assert.ok(stepVariation(3, { foot: 'l' }).pan < 0 && stepVariation(3, { foot: 'r' }).pan > 0, 'each foot sits to its own side')
+  assert.ok(walk[0].pan * walk[1].pan < 0, 'with no foot named, steps alternate')
+  assert.deepEqual(stepVariation(7, { speed: 2 }), stepVariation(7, { speed: 2 }), 'the same step sounds the same on a replay')
+})
+test('car impacts are layered and the big one is heavier than a knock', () => {
+  const knock = radio.sfx['car-hit'].layers, crash = radio.sfx.crash.layers
+  assert.ok(knock.length >= 2 && crash.length > knock.length)
+  const low = (layers) => Math.min(...layers.filter((l) => l.hz).map((l) => l.hz))
+  assert.ok(low(crash) < low(knock), 'a crash thumps lower')
+  assert.ok(Math.max(...crash.map((l) => l.decay)) > Math.max(...knock.map((l) => l.decay)), 'and rings longer')
+  assert.ok(radio.sfx.glass.layers.every((l) => l.hpf || l.hz > 2000), 'glass is all top end')
 })
