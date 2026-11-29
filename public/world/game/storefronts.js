@@ -5,6 +5,7 @@
  * a storefront with an `action` (the train) offers that instead.
  */
 import * as THREE from 'three'
+import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js'
 import { state, data } from '../engine/state.js'
 
 const STYLES = {
@@ -28,41 +29,61 @@ export function initStorefronts({ scene, collision }) {
     shop.name = 'storefront:' + front.id
     shop.position.set(front.x, 0, front.z)
     shop.rotation.y = front.ry || 0
-    const solid = (color) => new THREE.MeshStandardMaterial({ color, roughness: 0.85 })
-    const lit = (color) => new THREE.MeshBasicMaterial({ color, fog: true })
-    const add = (geometry, material, x, y, z) => { const mesh = new THREE.Mesh(geometry, material); mesh.position.set(x, y, z); mesh.castShadow = mesh.receiveShadow = !material.isMeshBasicMaterial; shop.add(mesh); return mesh }
-    add(new THREE.BoxGeometry(6.4, 4.4, 0.5), solid(style.wall), 0, 2.2, -0.25)
-    add(new THREE.BoxGeometry(6.6, 0.18, 0.62), solid(style.trim), 0, 4.45, -0.2)
-    add(new THREE.BoxGeometry(6.4, 0.3, 0.56), solid(style.trim), 0, 0.15, -0.22)
+    // Parts are gathered by kind and merged: one draw for the build, one for
+    // everything lit, one for the sign (and the barber's pole).
+    const solids = [], lits = []
+    const part = (list, geometry, color, x, y, z) => {
+      const flat = geometry.index ? geometry.toNonIndexed() : geometry
+      if (flat !== geometry) geometry.dispose()
+      flat.translate(x, y, z)
+      const c = new THREE.Color(color), colors = new Float32Array(flat.attributes.position.count * 3)
+      for (let i = 0; i < colors.length; i += 3) { colors[i] = c.r; colors[i + 1] = c.g; colors[i + 2] = c.b }
+      flat.setAttribute('color', new THREE.BufferAttribute(colors, 3))
+      if (!flat.attributes.uv) flat.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(flat.attributes.position.count * 2), 2))
+      list.push(flat)
+    }
+    const solid = (geometry, color, x, y, z) => part(solids, geometry, color, x, y, z)
+    const lit = (geometry, color, x, y, z) => part(lits, geometry, color, x, y, z)
+    solid(new THREE.BoxGeometry(6.4, 4.4, 0.5), style.wall, 0, 2.2, -0.25)
+    solid(new THREE.BoxGeometry(6.6, 0.18, 0.62), style.trim, 0, 4.45, -0.2)
+    solid(new THREE.BoxGeometry(6.4, 0.3, 0.56), style.trim, 0, 0.15, -0.22)
     // Windows either side of the door glow with the room inside.
     for (const x of [-2.15, 2.15]) {
-      add(new THREE.BoxGeometry(1.9, 1.75, 0.06), solid(style.trim), x, 1.55, 0.01)
-      add(new THREE.PlaneGeometry(1.7, 1.55), lit(style.glow), x, 1.55, 0.05)
+      solid(new THREE.BoxGeometry(1.9, 1.75, 0.06), style.trim, x, 1.55, 0.01)
+      lit(new THREE.PlaneGeometry(1.7, 1.55), style.glow, x, 1.55, 0.05)
     }
-    add(new THREE.BoxGeometry(1.4, 2.5, 0.06), solid('#2a2420'), 0, 1.25, 0.01)
-    add(new THREE.PlaneGeometry(1.1, 2.2), lit(style.glow), 0, 1.2, 0.05)
-    const sign = add(new THREE.PlaneGeometry(5.8, 0.95), new THREE.MeshBasicMaterial({ map: signTexture(front, style), fog: true }), 0, 3.35, 0.03)
-    sign.name = 'storefront-sign:' + front.id
+    solid(new THREE.BoxGeometry(1.4, 2.5, 0.06), '#2a2420', 0, 1.25, 0.01)
+    lit(new THREE.PlaneGeometry(1.1, 2.2), style.glow, 0, 1.2, 0.05)
     if (front.style === 'barber') {
       // The pole turns, as they do.
       const texture = poleTexture()
-      add(new THREE.CylinderGeometry(0.13, 0.13, 1.1, 16, 1, true), new THREE.MeshBasicMaterial({ map: texture, fog: true }), 3.35, 2.3, 0.25)
-      add(new THREE.SphereGeometry(0.16, 12, 8), solid('#e7e3d8'), 3.35, 2.92, 0.25)
-      add(new THREE.SphereGeometry(0.16, 12, 8), solid('#e7e3d8'), 3.35, 1.68, 0.25)
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 1.1, 16, 1, true), new THREE.MeshBasicMaterial({ map: texture, fog: true }))
+      pole.position.set(3.35, 2.3, 0.25)
+      shop.add(pole)
+      solid(new THREE.SphereGeometry(0.16, 12, 8), '#e7e3d8', 3.35, 2.92, 0.25)
+      solid(new THREE.SphereGeometry(0.16, 12, 8), '#e7e3d8', 3.35, 1.68, 0.25)
       poles.push(texture)
     } else if (front.style === 'station') {
       // Globe lamps either side of the entrance.
       for (const x of [-3.5, 3.5]) {
-        add(new THREE.CylinderGeometry(0.05, 0.05, 2.6, 6), solid('#1c2a36'), x, 1.3, 0.3)
-        add(new THREE.SphereGeometry(0.22, 12, 8), lit('#7fe0a0'), x, 2.75, 0.3)
+        solid(new THREE.CylinderGeometry(0.05, 0.05, 2.6, 6), '#1c2a36', x, 1.3, 0.3)
+        lit(new THREE.SphereGeometry(0.22, 12, 8), '#7fe0a0', x, 2.75, 0.3)
       }
     } else if (front.style === 'venue') {
       // String lights along the top of the front.
       for (let i = 0; i <= 14; i++) {
         const u = i / 14
-        add(new THREE.SphereGeometry(0.06, 6, 4), lit('#ffe6a8'), -3.1 + u * 6.2, 4.15 - Math.sin(u * Math.PI) * 0.35, 0.3)
+        lit(new THREE.SphereGeometry(0.06, 6, 4), '#ffe6a8', -3.1 + u * 6.2, 4.15 - Math.sin(u * Math.PI) * 0.35, 0.3)
       }
     }
+    const build = new THREE.Mesh(mergeGeometries(solids), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 }))
+    build.castShadow = build.receiveShadow = true
+    const glow = new THREE.Mesh(mergeGeometries(lits), new THREE.MeshBasicMaterial({ vertexColors: true, fog: true }))
+    for (const geometry of [...solids, ...lits]) geometry.dispose()
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(5.8, 0.95), new THREE.MeshBasicMaterial({ map: signTexture(front, style), fog: true }))
+    sign.position.set(0, 3.35, 0.03)
+    sign.name = 'storefront-sign:' + front.id
+    shop.add(build, glow, sign)
     group.add(shop)
     collision?.add({ type: 'box', x: front.x, z: front.z - Math.cos(front.ry || 0) * 0.25, hx: 3.2, hz: 0.3, ry: front.ry || 0, tag: 'storefront' })
   }

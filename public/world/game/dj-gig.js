@@ -1,6 +1,6 @@
 /**
  * RAFFI WORLD — the DJ gig at Casa Estrella (Bergen St), played on Ghost Deck.
- * Marisol texts a booking; the booth in the patio room opens your set: the
+ * Marisol books you at her door; the booth in the patio room opens your set: the
  * real Ghost Deck fills the screen with the set clock and the crowd meter
  * over it, and the desktop mix and the city's radio step aside. End the set
  * and the room goes off, you get paid (more for a deep record crate and a
@@ -133,8 +133,15 @@ export function isSetOpen() {
 
 /** One frame: the invite, and the crowd in the room. */
 export function updateDjGig(dt) {
-  // Marisol books you once you've had a little time on the block.
-  if (!invited && state.time > 45 && !state.mission?.active) { invited = true; lifeEvent({ type: 'casa-invite' }) }
+  // Marisol catches you at her door the first time you pass, and texts the booking.
+  if (!invited && !state.interior && state.mode === 'foot' && state.frame % 15 === 0) {
+    const door = venue()?.exit
+    if (door && Math.hypot(door.x - state.player.x, door.z - state.player.z) < 10) {
+      invited = true
+      bus.emit('dialogue', { text: 'You’re Raf, right? Our DJ cancelled. The booth’s yours tonight. Bring your Ghost Deck.', label: 'MARISOL', accent: '#FFC27A', duration: 4 })
+      lifeEvent({ type: 'casa-invite' })
+    }
+  }
   if (state.interior?.id !== VENUE) return
   if (!crowd && !crowdLoading) void buildCrowd()
   if (!crowd) return

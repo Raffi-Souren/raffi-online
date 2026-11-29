@@ -720,7 +720,7 @@ crates and a clothes rail to dig once a trip each, for an invented record for
 your crate, a one-off piece (found nowhere else), or a few dollars from June.
 
 **The DJ gig** (`game/dj-gig.js`, rules in `dj-gig-core.js`). Marisol books you
-at Casa Estrella on Bergen St. The booth opens the user's real Ghost Deck full
+the first time you pass Casa Estrella on Bergen St (♪ on the map). The booth opens the user's real Ghost Deck full
 screen with a set clock and crowd meter over it; the desktop mix and the city's
 radio step aside. The game only knows how long you played: a minute or more
 pays by the minute (capped at six), half again for a full crate, plus fresh-cut
