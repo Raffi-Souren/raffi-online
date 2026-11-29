@@ -164,8 +164,11 @@ export function renderSignal(ctx: CanvasRenderingContext2D, s: SignalState, art:
       ? { x: w / 2 + ((-dx * sin + dy * cos) * projection) / depth, y: horizon + (projection * 1.1) / depth }
       : null
   }
+  // The floor grid is one path and one stroke: stroking each of its ~500 segments on
+  // its own cost a draw call apiece every frame.
   ctx.strokeStyle = "rgba(31,37,37,.35)"
   ctx.lineWidth = 1
+  ctx.beginPath()
   for (let y = 0; y <= 17; y++)
     for (let x = 0; x <= 17; x++) {
       const a = projectGround(x, y)
@@ -176,13 +179,12 @@ export function renderSignal(ctx: CanvasRenderingContext2D, s: SignalState, art:
       ]) {
         const b = projectGround(x + dx, y + dy)
         if (b) {
-          ctx.beginPath()
           ctx.moveTo(a.x, a.y)
           ctx.lineTo(b.x, b.y)
-          ctx.stroke()
         }
       }
     }
+  ctx.stroke()
   const step = 2,
     depth = new Float32Array(Math.ceil(w / step))
   for (let x = 0; x < w; x += step) {
