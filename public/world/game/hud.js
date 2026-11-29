@@ -206,6 +206,15 @@ function drawTapeMarkers(ctx, px, pz, cx, cy, scale, reach) {
 
 /** Where open gigs start (gold) and where coffee is (cream), from game/gigs.js and game/life.js. */
 function drawLifeMarkers(ctx, px, pz, cx, cy, scale, reach) {
+  // Street stories: a dot in their colour, ringed when there is something new to hear.
+  for (const person of state.storyMarkers || []) {
+    const dx = person.x - px, dz = person.z - pz
+    if (Math.hypot(dx, dz) > reach) continue
+    const x = cx + dx * scale, y = cy + dz * scale
+    ctx.fillStyle = person.accent || '#f0e2bd'
+    ctx.beginPath(); ctx.arc(x, y, person.ready ? 3.2 : 2.4, 0, Math.PI * 2); ctx.fill()
+    if (person.ready) { ctx.strokeStyle = person.accent || '#f0e2bd'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(x, y, 6, 0, Math.PI * 2); ctx.stroke() }
+  }
   for (const cart of state.coffeeCarts || []) {
     const dx = cart.x - px, dz = cart.z - pz
     if (Math.hypot(dx, dz) > reach) continue

@@ -1,0 +1,94 @@
+{
+  "$comment": "Street stories: people around the city with a short story that moves on each time you stop by. Original characters only; no real people. A part plays when its gate opens: `after` seconds of play since the last part, or `night` (20:00 to 05:00 on the city clock, the city lit for night, or else after five minutes of play, since the city keeps Brooklyn time). The last part may pay a thank-you. Spots are on open pavement near tapes; the runtime nudges each clear of walls.",
+  "talkRadius": 2.6,
+  "waiting": {
+    "after": "Give it a bit. Come back later.",
+    "night": "Catch me after dark."
+  },
+  "characters": [
+    {
+      "id": "del",
+      "name": "DEL",
+      "accent": "#F2BD45",
+      "district": "heights",
+      "archetype": "commuter",
+      "at": { "x": -320, "z": -252 },
+      "done": "Mango says hi. Probably.",
+      "beats": [
+        { "lines": ["You live around here? My cat Mango’s been gone two days.", "Orange, one ear bent. She knows every stoop on this block."] },
+        { "gate": { "after": 120 }, "lines": ["Lady from the laundromat says Mango’s been sleeping on warm car hoods by the subway.", "That’s my girl. Cars, though. Keep an eye out?"] },
+        { "gate": { "night": true }, "lines": ["She walked in at midnight like she pays rent here. Smelled like the fish place.", "Here. For keeping an eye out."], "reward": 15 }
+      ]
+    },
+    {
+      "id": "priya",
+      "name": "PRIYA",
+      "accent": "#FF7AB6",
+      "district": "downtown",
+      "archetype": "delegate",
+      "at": { "x": 154, "z": -366 },
+      "done": "Show’s up all month. Back of your head, wall two.",
+      "beats": [
+        { "lines": ["Golden hour off the glass on Vantage. Ten minutes a day the whole block looks expensive.", "Then it goes back to normal. I like normal better, honestly."] },
+        { "gate": { "night": true }, "lines": ["Night’s better. Everybody stops posing.", "Saw a kid skate the whole plaza in one line tonight. No push. Didn’t even look back."] },
+        { "gate": { "after": 150 }, "lines": ["A gallery on the strip wants my night set. First show.", "You’re in two of them, by the way. Back of your head. You’re welcome."], "reward": 20 }
+      ]
+    },
+    {
+      "id": "okafor",
+      "name": "MR. OKAFOR",
+      "accent": "#7FD1AE",
+      "district": "heights",
+      "archetype": "suit",
+      "at": { "x": -404, "z": -418 },
+      "done": "Same number of cables. Get home safe.",
+      "beats": [
+        { "lines": ["Thirty-one years driving the bus out here. You learn a city by its potholes.", "That one by the bridge? I named her Gloria."] },
+        { "gate": { "after": 120 }, "lines": ["My grandson wants me on all the phone apps.", "I told him I already have the best app. It’s called asking somebody."] },
+        { "gate": { "night": true }, "lines": ["Bridge lights are on. Every night I count the cables. Same number, every time.", "Some things you can trust. Tapes hide where people sit, you know. Benches, steps, stoops."] }
+      ]
+    },
+    {
+      "id": "tasha",
+      "name": "TASHA",
+      "accent": "#9FE3FF",
+      "district": "bowl",
+      "archetype": "raver",
+      "at": { "x": -248, "z": 192 },
+      "done": "Ninety tries. Worth every one.",
+      "beats": [
+        { "lines": ["I’ve been trying the long rail for a week.", "Every time I commit, my back foot chickens out."] },
+        { "gate": { "after": 120 }, "lines": ["Landed it. Once. Nobody saw.", "Does it count if nobody saw?"] },
+        { "gate": { "after": 120 }, "lines": ["Landed it in front of everybody. Took ninety tries.", "Your turn. Grab a board at the crib and quit stalling."], "reward": 10 }
+      ]
+    },
+    {
+      "id": "luis",
+      "name": "LUIS",
+      "accent": "#FF9F43",
+      "district": "strip",
+      "archetype": "tailgater",
+      "at": { "x": 46, "z": 262 },
+      "done": "Almost. Still the best review I ever got.",
+      "beats": [
+        { "lines": ["My abuela’s empanada recipe is on a napkin, in her handwriting.", "Half of it just says “enough”. Enough of what, Abuela?"] },
+        { "gate": { "night": true }, "lines": ["Tried it tonight with more cumin. The line went down the block.", "The napkin was right. Enough is a real measurement."] },
+        { "gate": { "after": 150 }, "lines": ["She came by the truck. Ate one. Said “almost”.", "Best review I ever got. This one’s on me."], "reward": 8 }
+      ]
+    },
+    {
+      "id": "maya",
+      "name": "MAYA",
+      "accent": "#C9A7FF",
+      "district": "yards",
+      "archetype": "dockworker",
+      "at": { "x": 541, "z": 121 },
+      "done": "Listen for it late night on BADCO FM.",
+      "beats": [
+        { "lines": ["The cranes hum in B-flat when the wind’s right.", "I’m writing something in that key. Don’t tell the cranes."] },
+        { "gate": { "night": true }, "lines": ["Wind came in off the water tonight and the whole yard sang.", "I got eight bars down before it stopped."] },
+        { "gate": { "after": 150 }, "lines": ["Finished it. Called it “Gantry”.", "BADCO FM says they’ll spin it late night. Listen for it."], "reward": 12 }
+      ]
+    }
+  ]
+}

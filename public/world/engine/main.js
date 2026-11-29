@@ -24,6 +24,7 @@ import { feelSnapshot, feelState, setFeelIntensity, updateFeel, feelPunch } from
 import { bumpReaction, landJab, scrapLine, startScrap, temperament } from '../game/scrap-core.js'
 import { updatePropWobble } from './prop-wobble.js'
 import { initTapes, tapesSnapshot, updateTapes } from '../game/tapes.js'
+import { initStreetStories, streetStoriesSnapshot, streetStoryContext, talkToStreetStory, updateStreetStories } from '../game/street-stories.js'
 import { buildAtlas } from '../gen/atlas.js'
 import { buildWorld } from '../gen/world.js'
 import { findOpenSpots } from '../gen/blocks.js'
@@ -809,6 +810,7 @@ async function boot() {
   setCameraMode('chase')
   initPlayer(gfx.scene, materials, atlas)
   initTapes(gfx.scene)
+  initStreetStories({ scene: gfx.scene, materials, atlas, collision, graph: world.graph })
   initLabFronts({ scene: world.cityRoot, collision })
   initLife({ collision, textArrived: setPhoneUnread })
   initGigs({ scene: gfx.scene, deliverRide: (archetype) => deliverVehicle(archetype, 'gig:' + archetype).error || null })
@@ -833,7 +835,7 @@ async function boot() {
       return
     }
     // A tough one squares up to a jab instead of running; you started it, so it still costs Heat.
-    if (mesh && bumpReaction(temperament(who), { jabbed: true }) === 'square') {
+    if (mesh && !mesh.userData.storyCharacter && bumpReaction(temperament(who), { jabbed: true }) === 'square') {
       mesh.userData.scrap = startScrap(state.time, 'jab')
       if (mesh.userData.streetReaction) mesh.userData.streetReaction.until = state.time
       bus.emit('scrap', { event: 'start', id: who, by: 'jab' })
@@ -846,7 +848,7 @@ async function boot() {
   // A scrap's moments (scrap-core): a word to start and finish, and their jab landing on you.
   let scraps = 0
   bus.on('scrap', ({ event, id, x, z } = {}) => {
-    const say = (kind) => { const text = scrapLine(kind, id, scraps); if (text) bus.emit('dialogue', { text, speaker: 'PASSER-BY', duration: 2.2 }) }
+    const say = (kind) => { const text = scrapLine(kind, id, scraps); if (text) bus.emit('dialogue', { text, label: 'PASSER-BY', accent: '#E8B07A', duration: 2.2 }) }
     if (event === 'start') { scraps++; say('square') }
     else if (event === 'shout') say('mouthy')
     else if (event === 'swing') bus.emit('sfx', 'boxing-guard')
@@ -1017,6 +1019,7 @@ async function boot() {
     /** The route the minimap is drawing to the current waypoint. */
     route: currentRoute,
     tapes: tapesSnapshot,
+    streetStories: streetStoriesSnapshot,
     labFronts: labFrontsSnapshot,
     life: lifeSnapshot,
     gig: gigSnapshot,
@@ -1204,7 +1207,7 @@ function loop(now) {
 
     // Context priority: dialogue → mission/transit → nearby ride. Touch GAS
     // is a distinct input from keyboard E, so it can never eject the rider.
-    const ctx = contextAction(world.vehicles, [recordShopQuest(), storyContext(), sportsContext(), printStudioContext(), missionContext(), transitAction(), interiorDoorContext(), labFrontContext(), gigContext(), coffeeContext()])
+    const ctx = contextAction(world.vehicles, [recordShopQuest(), storyContext(), sportsContext(), printStudioContext(), missionContext(), transitAction(), interiorDoorContext(), labFrontContext(), gigContext(), coffeeContext(), streetStoryContext()])
     const controls = player.vehicle?.controls
     const dialogueBlocking = isDialogueBlocking()
     const missionAction = missionActionLabel()
@@ -1281,6 +1284,7 @@ function loop(now) {
         else if (ctx.kind === 'lab-door') openLabRoom(ctx.target)
         else if (ctx.kind === 'gig') { const problem = startGig(ctx.target); if (problem) toast(problem, 3) }
         else if (ctx.kind === 'coffee') buyCoffee()
+        else if (ctx.kind === 'street-story') talkToStreetStory(ctx.target)
       }
     }
 
@@ -1303,6 +1307,7 @@ function loop(now) {
         streetCombat?.update(dt)
         updatePlayer(dt, input, world.collision, state.radio.beatPhase)
         updateTapes()
+        updateStreetStories(dt)
         updateLife(dt, state.mode === 'vehicle' ? player.vehicle?.kind || 'car' : null)
         updateGigs(dt)
       }

@@ -430,7 +430,8 @@ function bumpPedestrian(mesh, contact, closing) {
   // of backing off, a mouthy one has a word.
   const who = mesh.userData.npcId || mesh.uuid
   const temper = temperament(who)
-  const reaction = mesh.userData.scrap ? 'flinch' : bumpReaction(temper, { tier: plan.tier })
+  // Story characters keep their spot; a scrap needs the pedestrian sim behind it.
+  const reaction = mesh.userData.scrap || mesh.userData.storyCharacter ? 'flinch' : bumpReaction(temper, { tier: plan.tier })
   if (reaction === 'square') {
     mesh.userData.scrap = startScrap(now, 'bump')
     mesh.userData.streetReaction = { start: now, until: now, x: plan.fromX, z: plan.fromZ, strength: plan.tier }
