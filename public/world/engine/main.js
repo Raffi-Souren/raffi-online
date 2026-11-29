@@ -37,6 +37,7 @@ import {
   initHud, updateHud, setCompliance, setRadio, setWaypoint, getWaypoint, currentRoute,
   setInteractionPrompt, toast,
 } from '../game/hud.js'
+import { initHudContext, updateHudContext } from '../game/hud-context.js'
 import {
   initDialogue, queueDialogue, updateDialogue, advanceDialogue,
   isDialogueBlocking, dismissDialogue,
@@ -863,6 +864,11 @@ async function boot() {
     radio: els.radio, radioId: els.radioId, radioName: els.radioName, radioBpm: els.radioBpm,
     toast: els.toast, subtitle: els.subtitle,
   }, world.graph, collision)
+  initHudContext({
+    hud: els.hud, view: els.canvas, touch: els.touchRoot,
+    compliance: els.compliance, wallet: document.getElementById('wallet'),
+    objective: els.objective, phone: els.phoneButton,
+  })
   initDialogue({
     root: els.subtitle,
     kicker: els.subtitleKicker,
@@ -1067,7 +1073,7 @@ function startGame() {
   beginRecordingRun()
   const d = districtAt(state.player.x, state.player.z)
   if (d) bus.emit('district', d)
-  if (!query.auto) toast(device.touch ? 'Left thumb: move · Drag the view: look around' : 'WASD move · Drag to look · E interact', 4.5)
+  if (!query.auto) toast(device.touch ? 'Left thumb: move · Drag the view: look · Pinch: zoom' : 'WASD move · Drag to look · E interact', 4.5)
   if (query.to) {
     queueDialogue(['greeter-hello', 'greeter-brief', 'greeter-quest'], {
       substitutions: { name: query.to },
@@ -1355,6 +1361,7 @@ function loop(now) {
   setAudioActive(hostActive && !document.hidden && (!state.paused || state.storyPlayingMusic || state.sportsPlayingSound))
   updateAudio({ dialogue: els.subtitle?.classList.contains('show'), vehicle: player.vehicle })
   updateHud(dt)
+  updateHudContext()
   if (!state.paused) updateDialogue(dt)
   updateDebugReadout(dt)
   endInputFrame()

@@ -177,6 +177,30 @@ function bindLook(canvas) {
     input.pinch = Math.max(0.75, Math.min(1.6, input.pinch + event.deltaY * 0.001))
     bus.emit('pinch', input.pinch)
   }, { passive: false })
+  // Two fingers on the view pinch the camera in and out, as on any phone map;
+  // the + / − buttons fade away with the rest of the quiet HUD.
+  const fingers = new Map()
+  let pinchFrom = null
+  const spread = () => { const [a, b] = [...fingers.values()]; return Math.hypot(a.x - b.x, a.y - b.y) || 1 }
+  canvas.addEventListener('pointerdown', (event) => {
+    if (event.pointerType !== 'touch' || state.paused) return
+    fingers.set(event.pointerId, { x: event.clientX, y: event.clientY })
+    if (fingers.size !== 2) return
+    pinchFrom = { spread: spread(), pinch: input.pinch }
+    // The second finger turns a look into a pinch.
+    lookPointer = null
+    canvas.classList.remove('looking')
+  })
+  canvas.addEventListener('pointermove', (event) => {
+    if (!fingers.has(event.pointerId)) return
+    fingers.set(event.pointerId, { x: event.clientX, y: event.clientY })
+    if (!pinchFrom || fingers.size !== 2 || state.paused) return
+    input.pinch = Math.max(0.75, Math.min(1.6, pinchFrom.pinch * pinchFrom.spread / spread()))
+    bus.emit('pinch', input.pinch)
+  })
+  const lift = (event) => { fingers.delete(event.pointerId); if (fingers.size < 2) pinchFrom = null }
+  canvas.addEventListener('pointerup', lift)
+  canvas.addEventListener('pointercancel', lift)
 }
 
 function setStickVisual(on, ox, oy, kx, ky) {

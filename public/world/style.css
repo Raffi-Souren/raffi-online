@@ -1113,3 +1113,52 @@ body.photo-mode #hud, body.photo-mode #side-activities { visibility: hidden; }
   #hud:has(#touch:not(.hidden)) #subtitle { left: calc(50% - 21px); width: min(420px, calc(100vw - 462px)); }
   #hud:has(#touch:not(.hidden)) #subtitle.caption { left: calc(50% - 21px); width: auto; max-width: min(420px, calc(100vw - 462px)); }
 }
+
+/* ---------------------------------------------- contextual touch HUD --- */
+/* game/hud-context.js marks what the moment does not need on #hud; it fades
+   away and comes back when you stop, tap the view, get in or out of a ride,
+   or when what it shows changes (the GTA way). Only a touch HUD goes quiet. */
+#hud :is(#btn-zoom-in, #btn-zoom-out, #btn-radio, #btn-cam, #game-question, #btn-phone, .hud-top-right, .hud-top-left) {
+  transition: opacity 0.3s ease, visibility 0s linear 0s;
+}
+#hud[data-quiet~="secondary"] :is(#btn-zoom-in, #btn-zoom-out, #btn-radio, #btn-cam, #game-question),
+#hud[data-quiet~="phone"] #btn-phone,
+#hud[data-quiet~="heat"] .hud-top-right,
+#hud[data-quiet~="objective"] .hud-top-left:has(#district-name[hidden]) {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.45s ease, visibility 0s linear 0.45s;
+}
+
+/* Upright phone. Zoom sat above the action cluster, which in a short window
+   (the World in a window, Safari's bars showing) put it on top of Phone; it
+   now sits beside Phone. Heat folds to two lines so Pause and the question
+   block sit clear under it (Pause covered the cash). */
+@media (max-width: 600px) and (orientation: portrait) {
+  #hud:has(#touch:not(.hidden)) #buttons .zoom { position: fixed; top: calc(128px + var(--safe-t)); bottom: auto; right: calc(90px + var(--safe-r)); }
+  #hud:has(#touch:not(.hidden)) #buttons #btn-zoom-in { right: calc(142px + var(--safe-r)); }
+  #hud:has(#touch:not(.hidden)) .hud-top-right { padding: 5px 8px; }
+  #hud:has(#touch:not(.hidden)) .cl-label { display: inline; margin-right: 6px; }
+  #hud:has(#touch:not(.hidden)) .cl-pips { margin-top: 0; vertical-align: -1px; }
+  #hud:has(#touch:not(.hidden)) #clock,
+  #hud:has(#touch:not(.hidden)) #wallet { display: inline-block; margin-top: 3px; }
+  #hud:has(#touch:not(.hidden)) #wallet { margin-left: 8px; }
+  /* The objective wraps short of Heat rather than running under it, small
+     enough that an arriving district name still ends above the map (72px). */
+  #hud:has(#touch:not(.hidden)) .hud-top-left { max-width: calc(100vw - 172px - var(--safe-l) - var(--safe-r)); padding: 6px 8px; }
+  #hud:has(#touch:not(.hidden)) #district-name { font-size: 13px; }
+  #hud:has(#touch:not(.hidden)) #objective { font-size: 10px; line-height: 1.35; margin-top: 2px; }
+}
+
+/* Toasts (a station tuning in, a tape found) sat across the map on a phone;
+   they now sit under it, a row below the captions. */
+@media (max-width: 700px) and (orientation: portrait) {
+  #toast { top: calc(282px + var(--safe-t)); left: calc(14px + var(--safe-l)); transform: none; text-align: left; max-width: calc(100vw - 28px - var(--safe-l) - var(--safe-r)); }
+}
+/* A short upright window: the action cluster starts beside the map, so lines
+   and toasts keep to its left (136px cluster + its 12px margin + gaps). */
+@media (max-width: 700px) and (orientation: portrait) and (max-height: 640px) {
+  #hud:has(#touch:not(.hidden)) #subtitle.caption,
+  #hud:has(#touch:not(.hidden)) #toast { max-width: calc(100vw - 176px - var(--safe-l) - var(--safe-r)); }
+}
