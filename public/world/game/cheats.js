@@ -55,7 +55,7 @@ function syncStations() {
   for (const button of root.querySelectorAll('[data-station]')) {
     const station = data.radio.stations.find((item) => item.id === button.dataset.station)
     button.setAttribute('aria-pressed', String(state.radio.on && station === data.radio.stations[state.radio.stationIndex]))
-    button.title = station.unlocked ? 'Listen to ' + station.name : 'Unlock with MIXTAPE'
+    button.title = station.unlocked ? 'Listen to ' + station.name : (station.unlockHint ? station.unlockHint + ', or use MIXTAPE' : 'Unlock with MIXTAPE')
   }
 }
 

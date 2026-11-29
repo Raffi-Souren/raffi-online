@@ -1206,3 +1206,7 @@ body.photo-mode #hud, body.photo-mode #side-activities { visibility: hidden; }
 #dj-hint { flex: 0 0 auto; margin: 0; padding: 6px 14px; font-size: 12px; color: #d8cbb4; background: #120f0c; }
 #dj-deck { flex: 1 1 auto; width: 100%; min-height: 0; border: 0; background: #080a10; }
 @media (max-width: 520px) { .dj-title span, .dj-crowd span { display: none; } #dj-meter { width: 72px; } .dj-bar { gap: 10px; } }
+
+/* Speed while driving, just above the minimap. */
+#speedo { position: absolute; left: 50%; top: -30px; transform: translateX(-50%); padding: 3px 10px; border-radius: 6px; background: #0b1218cc; color: #ffd27a; font: 700 15px/1.2 ui-monospace, Menlo, monospace; letter-spacing: 0.04em; white-space: nowrap; pointer-events: none; }
+#speedo small { font-size: 10px; color: #d8cbb4; letter-spacing: 0.12em; }

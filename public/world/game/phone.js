@@ -127,7 +127,7 @@ function radio() {
   data.radio.stations.forEach((station, index) => {
     const tuned = state.radio.on && state.radio.stationIndex === index
     if (!station.unlocked) {
-      row(`${station.id} · ${station.name}`, station.hostMixes ? 'Find a tape out on the street to tune in' : 'Locked for now', () => {}, { disabled: true })
+      row(`${station.id} · ${station.name}`, station.hostMixes ? 'Find a tape out on the street to tune in' : station.unlockHint || 'Locked for now', () => {}, { disabled: true })
       return
     }
     row(`${station.id} · ${station.name}`, tuned ? 'On air' : station.tagline, () => { deps.tune(index); show('radio') }, { pressed: tuned })

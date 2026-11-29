@@ -47,6 +47,7 @@
     },
     {
       "id": "KFLP",
+      "unlockHint": "Finish the Crate Dig job, or add a print at Mae’s table, to tune in",
       "name": "FLIP SIDE",
       "tagline": "We only play the edit",
       "bpm": 124,
@@ -69,6 +70,7 @@
     },
     {
       "id": "HABI",
+      "unlockHint": "Finish the Crate Dig job to tune in",
       "name": "HABIBI WAVE",
       "tagline": "Everything is a reissue and that is fine",
       "bpm": 104,
@@ -91,6 +93,7 @@
     },
     {
       "id": "MNFR",
+      "unlockHint": "Finish the Set Time job to tune in",
       "name": "MAINFRAME FM",
       "tagline": "Broadcasting from a basement with excellent cooling",
       "bpm": 132,

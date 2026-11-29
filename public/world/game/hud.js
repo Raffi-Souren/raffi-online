@@ -217,8 +217,19 @@ export function streetSnapshot() {
   return { shown: street.shown, visible: !!els.street && !els.street.hidden, text: els.street?.textContent || '' }
 }
 
+/** Miles an hour from metres a second. */
+export const mph = (metresPerSecond) => Math.round(Math.abs(metresPerSecond || 0) * 2.23694)
+
+function updateSpeedo() {
+  if (!els.speedo || state.frame % 6 !== 0) return
+  const driving = state.mode === 'vehicle' && !state.interior
+  if (els.speedo.hidden === driving) els.speedo.hidden = !driving
+  if (driving) els.speedo.firstChild.nodeValue = mph(state.player.speed) + ' '
+}
+
 export function updateHud(dt) {
   updateStreet(dt)
+  updateSpeedo()
   if (arrivalTimer > 0) {
     arrivalTimer -= dt
     if (arrivalTimer <= 0 && els.district) els.district.hidden = true

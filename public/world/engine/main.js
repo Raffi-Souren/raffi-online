@@ -197,6 +197,7 @@ function grab() {
     hud: $('hud'),
     district: $('district-name'),
     street: $('street-name'),
+    speedo: $('speedo'),
     objective: $('objective'),
     compliance: $('compliance'),
     pips: document.querySelector('.cl-pips'),
@@ -338,6 +339,7 @@ function updateTransport(dt) {
 function cycleStation(dir = 1) {
   const stations = data.radio.stations.filter((s) => s.unlocked)
   if (!stations.length) return
+  state.radio.picked = true
   const current = data.radio.stations[state.radio.stationIndex]
   let i = stations.indexOf(current)
   i = (i + dir + stations.length) % stations.length
@@ -576,6 +578,7 @@ function openLabRoom(slug) {
 function tuneStation(index) {
   const station = data.radio.stations[index]
   if (!station?.unlocked) return
+  state.radio.picked = true
   if (!station.hostMixes) requestMusicFocus()
   state.radio.stationIndex = index
   state.radio.on = true
@@ -758,7 +761,8 @@ let lastCar = null
 function onRideMounted(vehicle) {
   if (vehicle.kind === 'car') lastCar = vehicle.archetypeId
   const remembered = data.radio.stations[vehicle.radioStation]
-  if (remembered?.unlocked && (!state.radio.on || remembered !== data.radio.stations[state.radio.stationIndex])) {
+  // A car only turns its own station on when you haven't chosen one yourself.
+  if (remembered?.unlocked && (!state.radio.on || (!state.radio.picked && remembered !== data.radio.stations[state.radio.stationIndex]))) {
     state.radio.stationIndex = vehicle.radioStation
     state.radio.on = true
     if (!remembered.hostMixes) requestMusicFocus()
@@ -786,9 +790,12 @@ function startMissionPresentation(mission) {
   world.managerBriefed = true
   if (mission.grade) requestGrade(mission.grade)
   const stationIndex = data.radio.stations.findIndex((station) => station.id === mission.station)
-  if (stationIndex >= 0) {
+  // A job's station is a suggestion: it never talks over one you picked.
+  if (stationIndex >= 0 && !(state.radio.picked && state.radio.on)) {
     state.radio.stationIndex = stationIndex
     state.radio.on = true
+    // The city's radio and the desktop's mix never play over each other.
+    if (!data.radio.stations[stationIndex].hostMixes) requestMusicFocus()
     setRadio(data.radio.stations[stationIndex])
   }
 }
@@ -956,7 +963,7 @@ async function boot() {
     valet: callValet,
   })
   initHud({
-    root: els.hud, district: els.district, street: els.street, objective: els.objective,
+    root: els.hud, district: els.district, street: els.street, speedo: els.speedo, objective: els.objective,
     compliance: els.compliance, pips: els.pips, clock: els.clock,
     interactionPrompt: els.interactionPrompt,
     interactionKey: els.interactionKey,
@@ -1179,7 +1186,7 @@ function startGame() {
   beginRecordingRun()
   const d = districtAt(state.player.x, state.player.z)
   if (d) bus.emit('district', d)
-  if (!query.auto) toast(device.touch ? 'Left thumb: move · Drag the view: look · Pinch: zoom' : 'WASD move · Drag to look · E interact', 4.5)
+  if (!query.auto) toast(device.touch ? 'Left thumb: move · Drag the view: look · Pinch: zoom' : 'WASD move · Drag to look · E interact · R radio · P phone', 4.5)
   if (query.to) {
     queueDialogue(['greeter-hello', 'greeter-brief', 'greeter-quest'], {
       substitutions: { name: query.to },
