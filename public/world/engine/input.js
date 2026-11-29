@@ -7,13 +7,14 @@
  * and brake and the stick becomes steering only.
  *
  * Desktop: WASD move, Space handbrake / micro-ride exit, E context, R radio, P phone, Tab pause,
- * Q / X rotate the view 90°.
+ * Q / X rotate the view 90°. A standard gamepad works too (gamepad-core.js).
  *
  * There is no gyroscope binding. The camera is fixed, so gyro has nothing to
  * control.
  */
 
 import { device, bus, state } from './state.js'
+import { readPad, firstPad } from './gamepad-core.js'
 
 export const input = {
   /** Screen-relative movement, -1..1 each axis. y+ is "away from viewer". */
@@ -35,6 +36,8 @@ export const input = {
   held: new Set(),
   pinch: 1,
   anyInputYet: false,
+  /** A gamepad has been used this session. */
+  padActive: false,
   look: { x: 0, y: 0 },
 }
 
@@ -68,6 +71,28 @@ function keyHeld(name) {
 }
 let lastForwardTap = -Infinity
 let forwardRun = false
+
+// ------------------------------------------------------------- gamepad ---
+
+let padHeld = new Set()
+
+/** Reads the first standard gamepad and turns its buttons into presses and releases. */
+function pollPad() {
+  let pads = null
+  try { pads = typeof navigator !== 'undefined' && navigator.getGamepads ? navigator.getGamepads() : null } catch { pads = null }
+  const pad = readPad(firstPad(pads))
+  for (const name of pad.held) {
+    if (padHeld.has(name)) continue
+    // The D-pad's zoom steps the camera out, and wraps back in.
+    if (name === 'zoom-out') { if (!state.paused) { input.pinch = input.pinch >= 1.55 ? 0.75 : Math.min(1.6, input.pinch + 0.2); bus.emit('pinch', input.pinch) } continue }
+    press(name, 'pad')
+  }
+  for (const name of padHeld) if (!pad.held.has(name) && name !== 'zoom-out') release(name, 'pad')
+  padHeld = pad.held
+  if (pad.active) input.anyInputYet = true
+  input.padActive = pad.active || input.padActive
+  return pad
+}
 
 /** True once and then cleared — use for menu presses, not held movement. */
 export function consume(name) {
@@ -334,6 +359,7 @@ export function initInput(elements) {
  * @param vehicleKind  optional archetype kind (e.g. 'skateboard') when mounted
  */
 export function updateInput(mode, vehicleKind = null) {
+  const pad = pollPad()
   let mx = 0
   let my = 0
 
@@ -363,6 +389,22 @@ export function updateInput(mode, vehicleKind = null) {
     dy += sy
   }
 
+  if (pad.move.x || pad.move.y) {
+    // A gamepad stick is read like the touch stick: round for walking, square for driving.
+    mx += pad.move.x
+    my += pad.move.y
+    let sx = pad.move.x, sy = pad.move.y
+    const reach = Math.hypot(sx, sy), major = Math.max(Math.abs(sx), Math.abs(sy))
+    if (major > 1e-6) { sx *= reach / major; sy *= reach / major }
+    const steer = Math.sign(sx) * Math.abs(sx) ** 1.35
+    stickSteer += steer
+    stickPedal += sy
+    dx += steer
+    dy += sy
+  }
+  // The right stick looks around, like dragging the view.
+  if (pad.look.x || pad.look.y) { input.look.x += pad.look.x * 16; input.look.y += pad.look.y * 10 }
+
   const len = Math.hypot(mx, my)
   if (len > 1) { mx /= len; my /= len }
   input.move.x = mx
@@ -384,10 +426,11 @@ export function updateInput(mode, vehicleKind = null) {
     // its own the stick is a pedal only when it points mostly up or down, so
     // a thumb steering hard never brakes the car by sagging an inch.
     const keyPedal = dy - stickPedal
-    const stickIsPedal = !gasBtn && !brakeBtn && Math.abs(stickPedal) >= Math.max(0.12, Math.abs(stickSteer) * 0.6)
+    const stickIsPedal = !gasBtn && !brakeBtn && !pad.gas && !pad.brake && Math.abs(stickPedal) >= Math.max(0.12, Math.abs(stickSteer) * 0.6)
     const pedal = Math.max(-1, Math.min(1, keyPedal + (stickIsPedal ? stickPedal : 0)))
-    let throttle = Math.max(gasBtn, pedal > 0.12 ? pedal : 0)
-    let brake = Math.max(brakeBtn, pedal < -0.12 ? -pedal : 0)
+    // Triggers are the pedals on a gamepad.
+    let throttle = Math.max(gasBtn, pad.gas, pedal > 0.12 ? pedal : 0)
+    let brake = Math.max(brakeBtn, pad.brake, pedal < -0.12 ? -pedal : 0)
     // Panic mash: brake/reverse wins over gas so walls are escapable.
     if (brake > 0.05 && throttle > 0.05) throttle = 0
     input.throttle = throttle

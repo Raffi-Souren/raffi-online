@@ -727,4 +727,7 @@ pays by the minute (capped at six), half again for a full crate, plus fresh-cut
 tips. The crowd is six townspeople on the dance clip.
 
 **Playtest fixes.** A station you pick stays picked through jobs and cars;
-driving shows MPH; locked stations say how to unlock them.
+driving shows MPH; locked stations say how to unlock them. A standard gamepad
+plays it (`engine/gamepad-core.js`): left stick moves or steers, right stick
+looks, triggers are the pedals, A interacts, B runs or brakes, X punches, Y is
+the radio, RB drifts, LB changes the view, Start pauses, Select is the phone.

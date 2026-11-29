@@ -360,3 +360,4 @@ playtests (their "held keys do nothing" was their tap-only automation).
 | Radio | Locked stations said only "Locked for now". | jank | Yes — each says how to unlock it |
 | Interiors | One room failing to build stopped the whole city loading. | broken | Yes — that room's door stays shut instead |
 | Interiors | The HUD named the district behind the room, by the room's local position. | jank | Yes — it names the room |
+| Input | No gamepad support. | gap | Yes — a standard pad plays it, sticks, triggers and buttons |
