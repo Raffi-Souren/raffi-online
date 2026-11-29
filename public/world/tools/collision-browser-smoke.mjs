@@ -255,7 +255,7 @@ try {
       // No street door: the train from the station goes there, and back.
       const station = world.storefronts.find((front) => front.action === 'train')
       await page.evaluate(async () => (await import('/world/game/life.js')).earn(20, { quiet: true }))
-      await positionPlayer(page, { x: station.x + Math.sin(station.ry || 0) * 1.6, z: station.z + Math.cos(station.ry || 0) * 1.6, yaw: 0 })
+      await positionPlayer(page, { x: station.x + Math.sin(station.ry || 0) * 1.6, z: station.z + Math.cos(station.ry || 0) * 1.6, yaw: (station.ry || 0) + Math.PI })
       await page.waitForFunction(() => document.querySelector('#interaction-prompt')?.textContent.includes('TRAIN UPSTATE'))
       await page.keyboard.press('e')
       await page.waitForFunction((id) => window.RAFFI_WORLD.interiorSnapshot().active === id && !window.RAFFI_WORLD.upstate().riding, spec.id, { timeout: 60000 })
@@ -267,7 +267,8 @@ try {
       report.interiors.push(spec.id)
       continue
     }
-    await positionPlayer(page, { ...spec.exit, yaw: 0 })
+    // Walk up facing the door (shopfronts set back from the street face the street).
+    await positionPlayer(page, { ...spec.exit, yaw: spec.exit.yaw ?? 0 })
     await page.waitForFunction(() => {
       const prompt = document.querySelector('#interaction-prompt')
       return prompt?.classList.contains('show') && prompt.textContent.includes('ENTER')

@@ -226,8 +226,8 @@ function buildThrift(spec, atlas, materials, props, lighting) {
     },
   })
   const muted = ['#3c4a5c', '#7a3b32', '#c9b48e', '#2f3a2d', '#5d4a6b', '#b7a07a', '#1f2124', '#8f8a7e', '#a85b3c', '#e4dccb', '#4f6b73']
-  // Four clothing racks down the middle: a chrome bar with garments hanging off it.
-  for (const [rx, rz] of [[-4.5, -1.5], [-4.5, 2.5], [0.5, -1.5], [0.5, 2.5]]) {
+  // Four clothing racks either side of a clear centre aisle: a chrome bar with garments hanging off it.
+  for (const [rx, rz] of [[-4.6, -1.5], [-4.6, 2.5], [3.8, -1.5], [3.8, 2.5]]) {
     set.opaque.box({ x: rx, y: 1.45, z: rz, w: 3.2, h: 0.04, d: 0.04, color: '#c4c7ca', rect: white })
     for (const ex of [-1.6, 1.6]) set.opaque.box({ x: rx + ex, y: 0.73, z: rz, w: 0.05, h: 1.46, d: 0.05, color: '#c4c7ca', rect: white })
     for (let i = 0; i < 14; i++) {

@@ -865,7 +865,8 @@
       "exit": {
         "x": -330,
         "z": -129.6,
-        "district": "heights"
+        "district": "heights",
+        "yaw": 3.1416
       },
       "spawn": {
         "x": 0,
@@ -899,7 +900,8 @@
       "exit": {
         "x": -180,
         "z": -128.1,
-        "district": "downtown"
+        "district": "downtown",
+        "yaw": 3.1416
       },
       "spawn": {
         "x": 0,
@@ -909,7 +911,7 @@
       "spots": [
         {
           "kind": "thrift",
-          "x": -2,
+          "x": -4.6,
           "z": 0.5,
           "radius": 2.4,
           "label": "BROWSE",
