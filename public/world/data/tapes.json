@@ -6,7 +6,7 @@
       "id": "bc-bowery-land-2024",
       "title": "Bowery Land 7-20-2024",
       "district": "downtown",
-      "street": "2nd Ave",
+      "street": "Smith St",
       "at": {
         "x": 227.2,
         "z": -240
@@ -16,7 +16,7 @@
       "id": "bc-1",
       "title": "BadCompany Radio",
       "district": "heights",
-      "street": "Bluff St",
+      "street": "Fulton St",
       "at": {
         "x": -326,
         "z": -257
@@ -26,7 +26,7 @@
       "id": "bc-2",
       "title": "Writing On The Wall Set 8.13.22",
       "district": "heights",
-      "street": "9th Ave",
+      "street": "Hicks St",
       "at": {
         "x": -566,
         "z": -92
@@ -36,7 +36,7 @@
       "id": "bc-3",
       "title": "Andromeda by sweeterman",
       "district": "heights",
-      "street": "Promenade St",
+      "street": "Montague St",
       "at": {
         "x": -566,
         "z": -383
@@ -46,7 +46,7 @@
       "id": "bc-4",
       "title": "Feed The Streets vol. I",
       "district": "downtown",
-      "street": "Promenade St",
+      "street": "Montague St",
       "at": {
         "x": 160,
         "z": -371
@@ -56,7 +56,7 @@
       "id": "bc-5",
       "title": "ISLA BÉRT [DRIP OR DROWN V4 SET]",
       "district": "downtown",
-      "street": "Harbor St",
+      "street": "Atlantic Ave",
       "at": {
         "x": -158,
         "z": -113
@@ -66,7 +66,7 @@
       "id": "bc-6",
       "title": "🖤🖤🖤TRISTAN THOMPSON 🖤🖤🖤BY BRiE",
       "district": "downtown",
-      "street": "2nd Ave",
+      "street": "Smith St",
       "at": {
         "x": 226,
         "z": -92
@@ -86,7 +86,7 @@
       "id": "bc-8",
       "title": "VDAY💔",
       "district": "strip",
-      "street": "Centre St",
+      "street": "Bergen St",
       "at": {
         "x": 307,
         "z": 12
@@ -96,7 +96,7 @@
       "id": "bc-9",
       "title": "\"SKYFALL\" - NYE 2020 Set",
       "district": "strip",
-      "street": "3rd Ave",
+      "street": "Court St",
       "at": {
         "x": -107,
         "z": -48
@@ -106,7 +106,7 @@
       "id": "bc-10",
       "title": "🕵️🕵️🕵️WHATS THE MOVE ??? 🕵️🕵️🕵️ with BRiE",
       "district": "yards",
-      "street": "Pier Ave",
+      "street": "Van Brunt St",
       "at": {
         "x": 547,
         "z": 127
@@ -116,7 +116,7 @@
       "id": "bc-11",
       "title": "BAKED GOOD Set @ HAUNTED HOTEL (10.26.18)",
       "district": "yards",
-      "street": "Stadium St",
+      "street": "Prospect Ave",
       "at": {
         "x": 352,
         "z": 307
@@ -126,7 +126,7 @@
       "id": "bc-12",
       "title": "ESCONDIDO X BADCO with sweeterman",
       "district": "bowl",
-      "street": "5th Ave",
+      "street": "Clinton St",
       "at": {
         "x": -254,
         "z": 198
@@ -136,7 +136,7 @@
       "id": "bc-13",
       "title": "BAD BUSINESS (BAKED GOOD Set 07.28.18)",
       "district": "bowl",
-      "street": "9th Ave",
+      "street": "Hicks St",
       "at": {
         "x": -566,
         "z": -48
@@ -146,7 +146,7 @@
       "id": "bc-14",
       "title": "Palm Trees in NYC (BSAP x sweeterman)",
       "district": "bowl",
-      "street": "9th Ave",
+      "street": "Hicks St",
       "at": {
         "x": -566,
         "z": 303
@@ -156,7 +156,7 @@
       "id": "bc-habibi-funk-plus",
       "title": "حبيبي فانك بلس",
       "district": "downtown",
-      "street": "3rd Ave",
+      "street": "Court St",
       "at": {
         "x": -106,
         "z": -315
@@ -166,7 +166,7 @@
       "id": "bc-analog-digital-ep02",
       "title": "[ANALOG & DIGITAL] EP.02 Mario Balotelli Edition",
       "district": "bowl",
-      "street": "Centre St",
+      "street": "Bergen St",
       "at": {
         "x": -330,
         "z": 14
@@ -176,7 +176,7 @@
       "id": "bc-29th-bday",
       "title": "vinyl+digital=29th bday mix",
       "district": "yards",
-      "street": "Pier Ave",
+      "street": "Van Brunt St",
       "at": {
         "x": 534,
         "z": -50
@@ -206,7 +206,7 @@
       "id": "bc-kim-k",
       "title": "kim k by sweeterman💔",
       "district": "strip",
-      "street": "2nd Ave",
+      "street": "Smith St",
       "at": {
         "x": 214,
         "z": 230
@@ -216,7 +216,7 @@
       "id": "bc-iloveraffi",
       "title": "iLoveRaffi",
       "district": "heights",
-      "street": "Bluff St",
+      "street": "Fulton St",
       "at": {
         "x": -480,
         "z": -256
@@ -226,7 +226,7 @@
       "id": "bc-stuff",
       "title": "stuff",
       "district": "strip",
-      "street": "3rd Ave",
+      "street": "Court St",
       "at": {
         "x": -106,
         "z": 230
@@ -236,7 +236,7 @@
       "id": "bc-mondays",
       "title": "Mondays",
       "district": "strip",
-      "street": "3rd Ave",
+      "street": "Court St",
       "at": {
         "x": -106,
         "z": 90

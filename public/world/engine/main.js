@@ -37,7 +37,7 @@ import {
   tryKickflip, isBoardTrickActive,
 } from '../game/player.js'
 import {
-  initHud, updateHud, setCompliance, setRadio, setWaypoint, getWaypoint, currentRoute,
+  initHud, updateHud, streetSnapshot, setCompliance, setRadio, setWaypoint, getWaypoint, currentRoute,
   setInteractionPrompt, toast,
 } from '../game/hud.js'
 import { initHudContext, updateHudContext } from '../game/hud-context.js'
@@ -192,6 +192,7 @@ function grab() {
     bootStart: $('boot-start'),
     hud: $('hud'),
     district: $('district-name'),
+    street: $('street-name'),
     objective: $('objective'),
     compliance: $('compliance'),
     pips: document.querySelector('.cl-pips'),
@@ -927,7 +928,7 @@ async function boot() {
     valet: callValet,
   })
   initHud({
-    root: els.hud, district: els.district, objective: els.objective,
+    root: els.hud, district: els.district, street: els.street, objective: els.objective,
     compliance: els.compliance, pips: els.pips, clock: els.clock,
     interactionPrompt: els.interactionPrompt,
     interactionKey: els.interactionKey,
@@ -1052,7 +1053,7 @@ async function boot() {
     /** The route the minimap is drawing to the current waypoint. */
     route: currentRoute,
     tapes: tapesSnapshot,
-    streetStories: streetStoriesSnapshot, wardrobe: wardrobeSnapshot,
+    streetStories: streetStoriesSnapshot, wardrobe: wardrobeSnapshot, street: streetSnapshot,
     labFronts: labFrontsSnapshot,
     life: lifeSnapshot,
     gig: gigSnapshot,

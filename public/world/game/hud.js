@@ -9,6 +9,7 @@
 import { state, bus, data, device, clockText } from '../engine/state.js'
 import { mapPlaces, drawMapDetails } from './minimap-details.js'
 import { planRoute, openGround } from './route.js'
+import { nearestRoad } from '../gen/roads.js'
 
 let els = {}
 let toastTimer = 0
@@ -16,6 +17,8 @@ let arrivalTimer = 0
 let dialogueOpen = false
 const pendingToasts = []
 let lastDistrict = null
+// The street readout: which street you are on, settled for a moment before it changes.
+const street = { shown: null, candidate: null, since: 0, timer: 0 }
 let roadGraph = null
 let routeWorld = null
 let mapContext = null
@@ -175,7 +178,42 @@ export function setRadio(station) {
   els.radioBpm.textContent = String(station.bpm)
 }
 
+/** The named street at (x, z) if you are on it or its pavement, else null. */
+export function streetAt(graph, x, z) {
+  if (!graph) return null
+  const { segment, distance } = nearestRoad(graph, x, z)
+  if (!segment?.name) return null
+  return distance <= segment.halfWidth + (graph.sidewalkWidth || 3) + 2.5 ? segment.name : null
+}
+
+function updateStreet(dt) {
+  if (!els.street) return
+  if (street.timer > 0) {
+    street.timer -= dt
+    if (street.timer <= 0.4) els.street.classList.add('fading')
+    if (street.timer <= 0) els.street.hidden = true
+  }
+  if (state.frame % 10 !== 0 || state.interior) return
+  const here = streetAt(roadGraph, state.player.x, state.player.z)
+  if (!here || here === street.shown) { street.candidate = null; return }
+  // Corners flicker between two streets: the new one has to hold for a moment.
+  if (here !== street.candidate) { street.candidate = here; street.since = state.time; return }
+  if (state.time - street.since < 0.5) return
+  street.shown = here
+  street.candidate = null
+  street.timer = 3.2
+  els.street.textContent = here
+  els.street.classList.remove('fading')
+  els.street.hidden = false
+}
+
+/** Read-only, for smokes. */
+export function streetSnapshot() {
+  return { shown: street.shown, visible: !!els.street && !els.street.hidden, text: els.street?.textContent || '' }
+}
+
 export function updateHud(dt) {
+  updateStreet(dt)
   if (arrivalTimer > 0) {
     arrivalTimer -= dt
     if (arrivalTimer <= 0 && els.district) els.district.hidden = true

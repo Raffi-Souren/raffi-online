@@ -99,6 +99,19 @@ button:focus-visible { outline: 3px solid var(--paper); outline-offset: 4px; }
 
 #district-name[hidden] + #objective { margin-top: 0; }
 
+/* The street you are on, shown for a moment when it changes (GTA-style). */
+#street-name {
+  margin-top: 2px;
+  font-family: Tahoma, Verdana, sans-serif;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #f2e7c9;
+  opacity: 0.92;
+  transition: opacity 0.4s ease;
+}
+#street-name.fading { opacity: 0; }
+
 .hud-top-right {
   position: absolute;
   top: calc(10px + var(--safe-t));
