@@ -65,7 +65,23 @@ const snapshot = (page) => page.evaluate(() => {
 async function picture(page, name) {
   await page.evaluate(() => window.postMessage({ type: 'raffi-world:activity', active: false }, location.origin))
   try {
-    await page.screenshot({ path: `${out}/${name}.png`, timeout: 120_000 })
+    // On the CPU renderer one High or Ultra frame can take tens of seconds.
+    // Wait until the World has really stopped drawing (its frame count holds
+    // still) and the compositor has caught up, so the screenshot isn't queued
+    // behind frames still in flight; then allow one more try if it times out.
+    await page.waitForFunction(async () => {
+      const before = window.__GFX__.state.frame
+      await new Promise((resolve) => setTimeout(resolve, 400))
+      return window.__GFX__.state.frame === before
+    }, null, { timeout: 120_000, polling: 100 })
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+    try {
+      await page.screenshot({ path: `${out}/${name}.png`, timeout: 120_000 })
+    } catch (error) {
+      if (error?.name !== 'TimeoutError') throw error
+      await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+      await page.screenshot({ path: `${out}/${name}.png`, timeout: 120_000 })
+    }
   } finally {
     await page.evaluate(() => window.postMessage({ type: 'raffi-world:activity', active: true }, location.origin))
   }

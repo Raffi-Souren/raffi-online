@@ -1,0 +1,29 @@
+{
+  "$comment": "Upstate digging. The Hudson Line from Atlantic Terminal costs `fare` (the ride home is included). Each crate in the Hudson Antique Barn can be dug once per trip; a dig turns up a record for your crate (kept, and they make your DJ sets hit harder), one of the wardrobe pieces marked `find` in looks.json, or something the owner buys off you. Records are invented; no real releases.",
+  "fare": 6,
+  "rideSeconds": 5,
+  "owner": "JUNE",
+  "ownerLines": {
+    "arrive": ["Mind the beams. Crates are along the walls, clothes in the back.", "Back again? I put new boxes out.", "Records on the left, the good stuff is always at the bottom."],
+    "record": ["Oh, that one’s been in there since the eighties.", "Good ear. I’d have kept that.", "That pressing’s rare. Don’t tell anybody where you got it."],
+    "piece": ["That came out of a rail yard estate sale. Suits you.", "Somebody’s grandpa wore that every day. Wear it well."],
+    "cash": ["I’ll give you a few bucks for that. Fair?", "Huh. I’ll buy that off you for the counter."],
+    "empty": ["That crate’s picked clean. Try another.", "Nothing left in that one."]
+  },
+  "odds": { "piece": 0.25, "record": 0.55 },
+  "cash": [4, 15],
+  "records": [
+    { "id": "atlantic-disco-edit", "title": "Atlantic Ave Disco Edit", "artist": "The Terminal Five", "year": 1978 },
+    { "id": "hudson-valley-soul", "title": "Hudson Valley Soul (45)", "artist": "Ida Mae & the Locks", "year": 1969 },
+    { "id": "gowanus-breaks", "title": "Gowanus Breaks Vol. 2", "artist": "DJ Low Tide", "year": 1984 },
+    { "id": "night-ferry", "title": "Night Ferry", "artist": "Harbor Lights Orchestra", "year": 1975 },
+    { "id": "fulton-street-boogie", "title": "Fulton Street Boogie", "artist": "Cleo Banks", "year": 1981 },
+    { "id": "catskill-cosmic", "title": "Catskill Cosmic", "artist": "Mountain Static", "year": 1979 },
+    { "id": "red-hook-dub", "title": "Red Hook Dub Plate", "artist": "Pier Ave Sound", "year": 1986 },
+    { "id": "brownstone-bossa", "title": "Brownstone Bossa", "artist": "Lúcia Ferraz", "year": 1972 },
+    { "id": "rail-yard-funk", "title": "Rail Yard Funk", "artist": "The Signalmen", "year": 1974 },
+    { "id": "kingston-loft", "title": "Kingston Loft Tapes", "artist": "Various", "year": 1983 },
+    { "id": "prospect-heat", "title": "Prospect Heat", "artist": "Nia & The Dusk", "year": 1977 },
+    { "id": "last-train-up", "title": "Last Train Up", "artist": "Hudson Line Collective", "year": 1988 }
+  ]
+}

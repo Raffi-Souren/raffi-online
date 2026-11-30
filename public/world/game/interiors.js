@@ -104,13 +104,15 @@ export function interiorDoorContext() {
   if (activeId) {
     const room = rooms.get(activeId)
     const spawn = room?.spec.spawn || { x: 0, z: 0 }
+    // Somewhere the train brought you: the way out is the train home.
+    const train = !!room?.spec.train
     return {
       x: spawn.x,
       z: (room?.spec.bounds.maxZ || 30) - 4,
-      radius: 6,
-      label: 'EXIT',
-      prompt: 'EXIT ' + (room?.spec.name || 'INTERIOR'),
-      kind: 'interior-exit',
+      radius: room?.spec.doorRadius ? Math.min(6, room.spec.doorRadius + 1) : 6,
+      label: train ? 'TRAIN' : 'EXIT',
+      prompt: train ? 'TRAIN BACK TO BROOKLYN' : 'EXIT ' + (room?.spec.name || 'INTERIOR'),
+      kind: train ? 'train-back' : 'interior-exit',
       target: activeId,
     }
   }
@@ -120,14 +122,16 @@ export function interiorDoorContext() {
   let bestD = Infinity
   for (const spec of data.world.interiors || []) {
     const door = spec.exit
-    if (!door) continue
+    // Rooms the train goes to have no door on the street.
+    if (!door || spec.train) continue
+    const reach = spec.doorRadius || 8
     const dist = Math.hypot(door.x - px, door.z - pz)
-    if (dist < 8 && dist < bestD) {
+    if (dist < reach && dist < bestD) {
       bestD = dist
       best = {
         x: door.x,
         z: door.z,
-        radius: 8,
+        radius: reach,
         label: 'ENTER',
         prompt: 'ENTER ' + spec.name,
         kind: 'interior-enter',

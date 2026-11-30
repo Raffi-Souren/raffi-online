@@ -99,6 +99,19 @@ button:focus-visible { outline: 3px solid var(--paper); outline-offset: 4px; }
 
 #district-name[hidden] + #objective { margin-top: 0; }
 
+/* The street you are on, shown for a moment when it changes (GTA-style). */
+#street-name {
+  margin-top: 2px;
+  font-family: Tahoma, Verdana, sans-serif;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #f2e7c9;
+  opacity: 0.92;
+  transition: opacity 0.4s ease;
+}
+#street-name.fading { opacity: 0; }
+
 .hud-top-right {
   position: absolute;
   top: calc(10px + var(--safe-t));
@@ -860,7 +873,7 @@ button:focus-visible { outline: 3px solid var(--paper); outline-offset: 4px; }
 @media (max-width: 700px) { .map-heading h2 { font-size: 23px; } #world-map-places { max-height: 160px; } #world-map { padding: 14px; } }
 
 /* A pocket cheat sheet and browser-local saves share the same quiet overlay. */
-#cheat-menu, #save-menu { position: absolute; inset: 0; z-index: 54; display: grid; place-items: center; padding: max(16px, env(safe-area-inset-top)) 16px; background: #071019c9; }
+#cheat-menu, #save-menu, #shop-menu { position: absolute; inset: 0; z-index: 54; display: grid; place-items: center; padding: max(16px, env(safe-area-inset-top)) 16px; background: #071019c9; }
 .cheat-panel { width: min(680px, 100%); max-height: calc(100dvh - 40px); overflow: auto; padding: 24px; border: 1px solid #4b5e69; border-radius: 14px; background: #111d28; color: #e6e8df; box-shadow: 0 20px 70px #0008; }
 .cheat-panel h2 { font-size: 24px; margin: 0 0 8px; }
 .cheat-panel h3 { font-size: 15px; margin: 18px 0 8px; }
@@ -868,7 +881,13 @@ button:focus-visible { outline: 3px solid var(--paper); outline-offset: 4px; }
 .cheat-panel button { min-height: 44px; padding: 10px 14px; color: #f3e7c2; background: #233341; border: 1px solid #53636c; border-radius: 7px; font: inherit; font-size: 13px; cursor: pointer; }
 .cheat-panel button:hover, .cheat-panel button:focus-visible { background: #334956; border-color: #eacb83; }
 .cheat-panel button:disabled { opacity: .4; cursor: default; }
-#cheat-result { min-height: 24px; color: #f0ce85; }
+#cheat-result, #shop-result { min-height: 24px; color: #f0ce85; }
+.shop-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.shop-grid button { display: grid; gap: 4px; text-align: left; padding: 12px 14px; }
+.shop-grid strong { font-size: 14px; color: #f2eee4; }
+.shop-grid span { font-size: 12px; color: #c6d2d6; }
+.shop-grid [aria-pressed="true"] { border-color: #eacb83; background: #2c3f33; }
+@media (max-width: 520px) { .shop-grid { grid-template-columns: 1fr; } }
 #cheat-actions { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
 #cheat-actions button { display: grid; grid-template-columns: 1fr auto; gap: 8px; text-align: left; padding: 16px; }
 #cheat-actions strong { font-size: 15px; color: #f2eee4; }
@@ -1113,3 +1132,81 @@ body.photo-mode #hud, body.photo-mode #side-activities { visibility: hidden; }
   #hud:has(#touch:not(.hidden)) #subtitle { left: calc(50% - 21px); width: min(420px, calc(100vw - 462px)); }
   #hud:has(#touch:not(.hidden)) #subtitle.caption { left: calc(50% - 21px); width: auto; max-width: min(420px, calc(100vw - 462px)); }
 }
+
+/* ---------------------------------------------- contextual touch HUD --- */
+/* game/hud-context.js marks what the moment does not need on #hud; it fades
+   away and comes back when you stop, tap the view, get in or out of a ride,
+   or when what it shows changes (the GTA way). Only a touch HUD goes quiet. */
+#hud :is(#btn-zoom-in, #btn-zoom-out, #btn-radio, #btn-cam, #game-question, #btn-phone, .hud-top-right, .hud-top-left) {
+  transition: opacity 0.3s ease, visibility 0s linear 0s;
+}
+#hud[data-quiet~="secondary"] :is(#btn-zoom-in, #btn-zoom-out, #btn-radio, #btn-cam, #game-question),
+#hud[data-quiet~="phone"] #btn-phone,
+#hud[data-quiet~="heat"] .hud-top-right,
+#hud[data-quiet~="objective"] .hud-top-left:has(#district-name[hidden]) {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.45s ease, visibility 0s linear 0.45s;
+}
+
+/* Upright phone. Zoom sat above the action cluster, which in a short window
+   (the World in a window, Safari's bars showing) put it on top of Phone; it
+   now sits beside Phone. Heat folds to two lines so Pause and the question
+   block sit clear under it (Pause covered the cash). */
+@media (max-width: 600px) and (orientation: portrait) {
+  #hud:has(#touch:not(.hidden)) #buttons .zoom { position: fixed; top: calc(128px + var(--safe-t)); bottom: auto; right: calc(90px + var(--safe-r)); }
+  #hud:has(#touch:not(.hidden)) #buttons #btn-zoom-in { right: calc(142px + var(--safe-r)); }
+  #hud:has(#touch:not(.hidden)) .hud-top-right { padding: 5px 8px; }
+  #hud:has(#touch:not(.hidden)) .cl-label { display: inline; margin-right: 6px; }
+  #hud:has(#touch:not(.hidden)) .cl-pips { margin-top: 0; vertical-align: -1px; }
+  #hud:has(#touch:not(.hidden)) #clock,
+  #hud:has(#touch:not(.hidden)) #wallet { display: inline-block; margin-top: 3px; }
+  #hud:has(#touch:not(.hidden)) #wallet { margin-left: 8px; }
+  /* The objective wraps short of Heat rather than running under it, small
+     enough that an arriving district name still ends above the map (72px). */
+  #hud:has(#touch:not(.hidden)) .hud-top-left { max-width: calc(100vw - 172px - var(--safe-l) - var(--safe-r)); padding: 6px 8px; }
+  #hud:has(#touch:not(.hidden)) #district-name { font-size: 13px; }
+  #hud:has(#touch:not(.hidden)) #objective { font-size: 10px; line-height: 1.35; margin-top: 2px; }
+}
+
+/* Toasts (a station tuning in, a tape found) sat across the map on a phone;
+   they now sit under it, a row below the captions. */
+@media (max-width: 700px) and (orientation: portrait) {
+  #toast { top: calc(282px + var(--safe-t)); left: calc(14px + var(--safe-l)); transform: none; text-align: left; max-width: calc(100vw - 28px - var(--safe-l) - var(--safe-r)); }
+}
+/* A short upright window: the action cluster starts beside the map, so lines
+   and toasts keep to its left (136px cluster + its 12px margin + gaps). */
+@media (max-width: 700px) and (orientation: portrait) and (max-height: 640px) {
+  #hud:has(#touch:not(.hidden)) #subtitle.caption,
+  #hud:has(#touch:not(.hidden)) #toast { max-width: calc(100vw - 176px - var(--safe-l) - var(--safe-r)); }
+}
+
+/* The Hudson Line: the view out the window between Brooklyn and the barn. */
+#train-ride { position: absolute; inset: 0; z-index: 56; display: grid; place-items: center; background: #0b1218; opacity: 0; transition: opacity 0.35s ease; pointer-events: auto; }
+#train-ride.show { opacity: 1; }
+#train-ride.hidden { display: none; }
+#train-view { width: min(100vw, calc(100dvh * 16 / 9)); height: auto; max-height: 100dvh; image-rendering: auto; }
+.train-caption { position: absolute; left: 50%; bottom: max(26px, env(safe-area-inset-bottom)); transform: translateX(-50%); padding: 10px 18px; border-radius: 8px; background: #0b1218d9; color: #f2e7c9; text-align: center; font-family: Tahoma, Verdana, sans-serif; }
+.train-line { font-weight: 700; letter-spacing: 0.2em; font-size: 12px; color: #9fd7b0; }
+#train-next { margin-top: 4px; font-size: 13px; letter-spacing: 0.08em; }
+.train-skip { margin-top: 4px; font-size: 10px; color: #aeb8bc; }
+
+/* The DJ set: Ghost Deck full screen, the set clock and the crowd over it. */
+#dj-set { position: absolute; inset: 0; z-index: 57; display: flex; flex-direction: column; background: #080a10; color: #f2e7c9; }
+#dj-set.hidden { display: none; }
+.dj-bar { flex: 0 0 auto; display: flex; align-items: center; gap: 14px; padding: max(8px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 8px max(12px, env(safe-area-inset-left)); background: linear-gradient(90deg, #3a1a0c, #5a3018); border-bottom: 1px solid #c96a2c; font-family: Tahoma, Verdana, sans-serif; }
+.dj-title { display: grid; line-height: 1.15; }
+.dj-title strong { font-size: 13px; letter-spacing: 0.12em; color: #ffd27a; }
+.dj-title span { font-size: 10px; letter-spacing: 0.16em; color: #e9c9a4; }
+#dj-clock { font: 700 20px/1 ui-monospace, Menlo, monospace; color: #fff3dd; min-width: 64px; }
+.dj-crowd { display: flex; align-items: center; gap: 8px; font-size: 10px; letter-spacing: 0.14em; color: #e9c9a4; }
+#dj-meter { --bars: 1; width: 92px; height: 12px; border-radius: 3px; background: repeating-linear-gradient(90deg, #ffc27a 0 16px, transparent 16px 19px) 0 0 / calc(var(--bars) * 19px) 100% no-repeat, repeating-linear-gradient(90deg, #ffffff22 0 16px, transparent 16px 19px); transition: background-size 0.3s ease; }
+#dj-end { margin-left: auto; min-height: 44px; padding: 8px 18px; border: 1px solid #ffd27a; border-radius: 7px; background: #ffd27a; color: #3a1a0c; font: 700 14px Tahoma, Verdana, sans-serif; cursor: pointer; }
+#dj-hint { flex: 0 0 auto; margin: 0; padding: 6px 14px; font-size: 12px; color: #d8cbb4; background: #120f0c; }
+#dj-deck { flex: 1 1 auto; width: 100%; min-height: 0; border: 0; background: #080a10; }
+@media (max-width: 520px) { .dj-title span, .dj-crowd span { display: none; } #dj-meter { width: 72px; } .dj-bar { gap: 10px; } }
+
+/* Speed while driving, just above the minimap. */
+#speedo { position: absolute; left: 50%; top: -30px; transform: translateX(-50%); padding: 3px 10px; border-radius: 6px; background: #0b1218cc; color: #ffd27a; font: 700 15px/1.2 ui-monospace, Menlo, monospace; letter-spacing: 0.04em; white-space: nowrap; pointer-events: none; }
+#speedo small { font-size: 10px; color: #d8cbb4; letter-spacing: 0.12em; }

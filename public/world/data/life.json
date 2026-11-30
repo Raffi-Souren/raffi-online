@@ -31,7 +31,7 @@
       "start": { "x": -60, "z": 152.8 }, "seconds": 170, "radius": 9,
       "stops": [
         { "x": 112, "z": 152.8, "label": "THE CLUB" },
-        { "x": 372.8, "z": 90, "label": "DOCK AVE" },
+        { "x": 372.8, "z": 90, "label": "COLUMBIA ST" },
         { "x": 52.8, "z": -200, "label": "MAINFRAME LOBBY" }
       ],
       "pay": { "base": 45, "perSecond": 0.6, "timeCap": 40 }
@@ -41,11 +41,11 @@
       "pitch": "Fresh off the screen. Five stoops in the Heights before the ink is dry. On foot or on a board.",
       "start": { "x": -322, "z": -395 }, "seconds": 180, "radius": 6,
       "stops": [
-        { "x": -392.8, "z": -330, "label": "7TH AVE STOOP" },
-        { "x": -470, "z": -257.2, "label": "BLUFF ST STOOP" },
-        { "x": -552.8, "z": -190, "label": "9TH AVE STOOP" },
-        { "x": -480, "z": -127.2, "label": "HARBOR ST STOOP" },
-        { "x": -407.2, "z": -180, "label": "7TH AVE CORNER" }
+        { "x": -392.8, "z": -330, "label": "HENRY ST STOOP" },
+        { "x": -470, "z": -257.2, "label": "FULTON ST STOOP" },
+        { "x": -552.8, "z": -190, "label": "HICKS ST STOOP" },
+        { "x": -480, "z": -127.2, "label": "ATLANTIC AVE STOOP" },
+        { "x": -407.2, "z": -180, "label": "HENRY ST CORNER" }
       ],
       "pay": { "base": 30, "perSecond": 0.5, "timeCap": 35 }
     },
@@ -54,10 +54,10 @@
       "pitch": "One loop of the Heights on a board. Stay on it. Kickflips between gates pay extra.",
       "start": { "x": -331, "z": -404 }, "seconds": 120, "radius": 7,
       "stops": [
-        { "x": -260, "z": -380, "label": "5TH AVE" },
-        { "x": -260, "z": -250, "label": "BLUFF ST" },
-        { "x": -400, "z": -250, "label": "7TH AVE" },
-        { "x": -400, "z": -380, "label": "PROMENADE ST" },
+        { "x": -260, "z": -380, "label": "CLINTON ST" },
+        { "x": -260, "z": -250, "label": "FULTON ST" },
+        { "x": -400, "z": -250, "label": "HENRY ST" },
+        { "x": -400, "z": -380, "label": "MONTAGUE ST" },
         { "x": -340, "z": -380, "label": "THE PLAZA" }
       ],
       "pay": { "base": 35, "perSecond": 0.5, "timeCap": 30, "perFlip": 4, "flipCap": 40 }
@@ -67,10 +67,10 @@
       "pitch": "Pop-up set tonight. No address. Your phone picks up the signal: more bars, closer.",
       "start": { "x": 178, "z": 152.8 }, "seconds": 130, "radius": 8, "reach": 300,
       "spots": [
-        { "x": -92.8, "z": 240, "label": "3RD AVE" },
-        { "x": 227.2, "z": 230, "label": "2ND AVE" },
+        { "x": -92.8, "z": 240, "label": "COURT ST" },
+        { "x": 227.2, "z": 230, "label": "SMITH ST" },
         { "x": 52.8, "z": 60, "label": "VANTAGE AVE" },
-        { "x": 300, "z": 307.2, "label": "STADIUM ST" }
+        { "x": 300, "z": 307.2, "label": "PROSPECT AVE" }
       ],
       "pay": { "base": 60, "perSecond": 0.5, "timeCap": 40 }
     },
@@ -81,8 +81,8 @@
       "stops": [
         { "x": -407.2, "z": 100, "label": "THE BOWL" },
         { "x": -60, "z": 152.8, "label": "B-SIDE RECORDS" },
-        { "x": 532.8, "z": 40, "label": "PIER AVE" },
-        { "x": 212.8, "z": -240, "label": "2ND AVE DESK" }
+        { "x": 532.8, "z": 40, "label": "VAN BRUNT ST" },
+        { "x": 212.8, "z": -240, "label": "SMITH ST DESK" }
       ],
       "pay": { "base": 110, "perSecond": 0.8, "timeCap": 70 }
     }
@@ -107,6 +107,9 @@
     { "id": "legs-3", "from": "Jules", "when": { "event": "level", "skill": "legs", "level": 3 }, "body": "You’re getting quick. Come run with us at the waterfront some time." },
     { "id": "first-photo", "from": "Lena", "when": { "event": "photo", "count": 1 }, "body": "Saw the photo. You’ve got an eye. Try Disposable flash at night, outside the club." },
     { "id": "first-coffee", "from": "Mae", "when": { "event": "coffee", "count": 1 }, "body": "Cart coffee. Now you live here." },
-    { "id": "flush", "from": "Nico", "when": { "event": "cash", "atLeast": 500 }, "body": "Five hundred in your pocket. Don’t let it change you. The valet will bring your car round for twenty." }
+    { "id": "flush", "from": "Nico", "when": { "event": "cash", "atLeast": 500 }, "body": "Five hundred in your pocket. Don’t let it change you. The valet will bring your car round for twenty." },
+    { "id": "casa-invite", "from": "Marisol", "when": { "event": "casa-invite" }, "body": "Marisol, Casa Estrella. Our DJ cancelled tonight. Come spin on the patio? Bergen St, the place with the string lights. Bring your Ghost Deck." },
+    { "id": "casa-first-set", "from": "Marisol", "when": { "event": "dj-set", "count": 1 }, "body": "The patio was PACKED. Tacos are on us forever. The booth is yours any night." },
+    { "id": "casa-five-sets", "from": "Marisol", "when": { "event": "dj-set", "count": 5 }, "body": "Five sets. People ask for you by name now. Dig more records upstate, they go crazy for the deep cuts." }
   ]
 }

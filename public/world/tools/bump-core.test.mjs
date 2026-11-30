@@ -18,7 +18,7 @@ test('one person reacts at most once per cooldown', () => {
   assert.equal(canBump(3, 3 + BUMP_COOLDOWN), true)
 })
 
-test('a bump never carries Heat, injury or a knockdown', () => {
+test('a bump plan carries no Heat, injury or knockdown of its own (knockdown-core decides falls)', () => {
   for (const impact of [0.8, 3, 6, 20]) {
     const plan = planBump(impact, { x: 1, z: 0 }, 10)
     for (const key of Object.keys(plan)) assert.doesNotMatch(key, /heat|damage|hurt|knock|health/i)

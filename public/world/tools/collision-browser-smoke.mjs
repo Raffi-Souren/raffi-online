@@ -251,7 +251,24 @@ try {
 
   report.interiors = []
   for (const spec of world.interiors) {
-    await positionPlayer(page, { ...spec.exit, yaw: 0 })
+    if (spec.train) {
+      // No street door: the train from the station goes there, and back.
+      const station = world.storefronts.find((front) => front.action === 'train')
+      await page.evaluate(async () => (await import('/world/game/life.js')).earn(20, { quiet: true }))
+      await positionPlayer(page, { x: station.x + Math.sin(station.ry || 0) * 1.6, z: station.z + Math.cos(station.ry || 0) * 1.6, yaw: (station.ry || 0) + Math.PI })
+      await page.waitForFunction(() => document.querySelector('#interaction-prompt')?.textContent.includes('TRAIN UPSTATE'))
+      await page.keyboard.press('e')
+      await page.waitForFunction((id) => window.RAFFI_WORLD.interiorSnapshot().active === id && !window.RAFFI_WORLD.upstate().riding, spec.id, { timeout: 60000 })
+      const back = await page.evaluate(async () => (await import('/world/game/interiors.js')).interiorDoorContext())
+      await positionPlayer(page, { x: back.x, z: back.z, yaw: 0 })
+      await page.waitForFunction(() => document.querySelector('#interaction-prompt')?.textContent.includes('TRAIN BACK'))
+      await page.keyboard.press('e')
+      await page.waitForFunction(() => window.RAFFI_WORLD.interiorSnapshot().active === null && !window.RAFFI_WORLD.upstate().riding, null, { timeout: 60000 })
+      report.interiors.push(spec.id)
+      continue
+    }
+    // Walk up facing the door (shopfronts set back from the street face the street).
+    await positionPlayer(page, { ...spec.exit, yaw: spec.exit.yaw ?? 0 })
     await page.waitForFunction(() => {
       const prompt = document.querySelector('#interaction-prompt')
       return prompt?.classList.contains('show') && prompt.textContent.includes('ENTER')

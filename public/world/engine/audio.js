@@ -2,7 +2,7 @@
  * The audio clock schedules ahead of rendering. No downloaded recordings.
  */
 import { data, state, bus, clamp } from './state.js'
-import { hostPlaysStation, normalizeVolume, stepFootsteps, vehicleMotorSignature } from './audio-core.js'
+import { hostPlaysStation, normalizeVolume, stepFootsteps, stepVariation, vehicleMotorSignature } from './audio-core.js'
 
 let context, master, music, engine, ambience, filter, analyser, noise
 let motor, motorGain, motorFilter, windGain, hum, humGain
@@ -10,6 +10,8 @@ let stationId = null, step = 0, nextStep = 0, beatOrigin = 0
 let active = true, muted = false, timer = null, hostMusicPlaying = false
 let voices = 0
 let volume = 1, settingsLoaded = false, footstepState = null, lastSurface = null
+// Steps come from the animated feet ('footfall'); distance stepping covers the gaps.
+let footfalls = 0, lastFootfallAt = -Infinity
 const NOTES = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }
 const SCALES = { minor: [0, 2, 3, 5, 7, 8, 10], major: [0, 2, 4, 5, 7, 9, 11], minorPentatonic: [0, 3, 5, 7, 10], hijaz: [0, 1, 4, 5, 7, 8, 10] }
 
@@ -85,6 +87,13 @@ export async function unlockAudio() {
     hum.start()
     try { muted = localStorage.getItem('raffi-world-muted') === '1' } catch {}
     bus.on('sfx', playSfx)
+    bus.on('footfall', (event) => {
+      lastFootfallAt = state.time
+      // A landed foot is a step: distance stepping starts counting afresh from here.
+      if (footstepState) footstepState = { ...footstepState, distance: 0 }
+      playFootstep(event?.speed, event?.foot)
+    })
+    bus.on('impact', playImpact)
     bus.on('pursuit', (event) => { if (event.type === 'caught') playSfx('ui-deny') })
     bus.on('mission-complete', () => playSfx('compliance-clear'))
     timer = setInterval(schedule, Math.max(20, (data.radio.clock.lookaheadMs || 120) / 4))
@@ -93,17 +102,22 @@ export async function unlockAudio() {
   return context.state === 'running'
 }
 
-function voice(config, hz, when, output, scale = 1) {
+function voice(config, hz, when, output, scale = 1, { rate = 1, bright = 1, pan = 0 } = {}) {
   if (!context || voices >= 80) return
   const duration = Math.max(0.02, Math.min(3, config.decay || 0.15))
   const source = config.type === 'noise' ? context.createBufferSource() : context.createOscillator()
-  if (config.type === 'noise') source.buffer = noise
-  else {
+  if (config.type === 'noise') {
+    source.buffer = noise
+    source.playbackRate.value = rate
+  } else {
     source.type = ['sine', 'square', 'sawtooth', 'triangle'].includes(config.type) ? config.type : 'sine'
+    hz *= rate
     source.frequency.setValueAtTime(hz * (config.pitchEnv || 1), when)
     if (config.pitchEnv) source.frequency.exponentialRampToValueAtTime(Math.max(20, hz), when + Math.min(0.1, duration))
-    if (config.slideTo) source.frequency.exponentialRampToValueAtTime(config.slideTo, when + duration * 0.8)
+    if (config.slideTo) source.frequency.exponentialRampToValueAtTime(config.slideTo * rate, when + duration * 0.8)
   }
+  // A noise burst starts at a random point in the buffer, so no two hits share a grain.
+  const offset = config.type === 'noise' ? Math.random() * 1.5 : 0
   const envelope = context.createGain()
   const level = Math.min(0.22, (config.gain || 0.15) * 0.12 * scale)
   envelope.gain.setValueAtTime(0.0001, when)
@@ -113,14 +127,16 @@ function voice(config, hz, when, output, scale = 1) {
   if (config.lpf || config.hpf || config.bpf) {
     tone = context.createBiquadFilter()
     tone.type = config.hpf ? 'highpass' : config.bpf ? 'bandpass' : 'lowpass'
-    tone.frequency.value = config.hpf || config.bpf || config.lpf
+    tone.frequency.value = Math.min(16000, (config.hpf || config.bpf || config.lpf) * bright)
     tone.Q.value = config.q || 0.7
     source.connect(tone).connect(envelope)
   } else source.connect(envelope)
-  envelope.connect(output)
+  let panner = null
+  if (pan && context.createStereoPanner) { panner = context.createStereoPanner(); panner.pan.value = clamp(pan, -1, 1); envelope.connect(panner).connect(output) }
+  else envelope.connect(output)
   voices++
-  source.onended = () => { voices--; source.disconnect(); envelope.disconnect(); tone?.disconnect() }
-  source.start(when)
+  source.onended = () => { voices--; source.disconnect(); envelope.disconnect(); tone?.disconnect(); panner?.disconnect() }
+  source.start(when, offset)
   source.stop(when + duration + 0.02)
 }
 
@@ -179,10 +195,15 @@ export function setAudioActive(on) {
 
 export function updateAudio({ dialogue = false, vehicle = null } = {}) {
   if (!context) return
-  const footsteps = stepFootsteps(footstepState, state.player, active && !state.paused && !document.hidden && state.mode === 'foot', data.radio.footsteps)
+  // The animated feet own the steps. Each landing resets distance stepping, which then
+  // only speaks after a longer stretch than a stride: it fills a landing the frames
+  // were too sparse to catch, or every step while the character is still loading.
+  const steps = data.radio.footsteps
+  const listening = state.time - lastFootfallAt < 2
+  const cadence = listening ? { ...steps, walkStride: steps.walkStride * 1.35, runStride: steps.runStride * 1.35 } : steps
+  const footsteps = stepFootsteps(footstepState, state.player, active && !state.paused && !document.hidden && state.mode === 'foot', cadence)
   footstepState = footsteps.state
-  const surface = data.radio.footsteps.surfaces[state.interior?.id] || data.radio.footsteps.defaultSurface
-  for (let i = 0; i < footsteps.count; i++) { playSfx('footstep-' + surface); lastSurface = surface }
+  for (let i = 0; i < footsteps.count; i++) playFootstep(state.player.speed)
   const now = context.currentTime
   master.gain.setTargetAtTime(muted || !active || (state.paused && !state.storyPlayingMusic && !state.sportsPlayingSound) ? 0 : (data.radio.mix.masterGain || 0.55) * volume, now, 0.045)
   const quiet = state.paused ? 0 : 1
@@ -200,11 +221,37 @@ export function updateAudio({ dialogue = false, vehicle = null } = {}) {
   music.gain.setTargetAtTime((state.storyPlayingMusic || (!state.paused && state.radio.on)) && !hostMusicPlaying ? (dialogue ? data.radio.mix.duckUnderDialogue : 1) : 0, now, dialogue ? 0.08 : 0.3)
 }
 
-export function playSfx(id) {
+export function playSfx(id, { gain = 1, rate = 1, bright = 1, pan = 0 } = {}) {
   const config = data.radio?.sfx?.[id]
   if (!context || context.state !== 'running' || !active || muted || !config) return
   const now = context.currentTime + 0.005
-  for (const [i, note] of (config.arp || [0]).entries()) voice(config, (config.hz || 220) * 2 ** (note / 12), now + i * 0.08, master, 1.3)
+  const shape = { rate, bright, pan }
+  // A layered sound (a heel and its scuff, a crunch over a thump) plays each part at its offset.
+  if (config.layers) {
+    for (const layer of config.layers) voice(layer, layer.hz || 220, now + (layer.delay || 0), master, 1.3 * gain * (layer.level ?? 1), shape)
+    return
+  }
+  for (const [i, note] of (config.arp || [0]).entries()) voice(config, (config.hz || 220) * 2 ** (note / 12), now + i * 0.08, master, 1.3 * gain, shape)
+}
+
+/** One step: the surface underfoot, walking or running, never twice the same. */
+function playFootstep(speed, foot) {
+  const steps = data.radio.footsteps
+  const surface = steps.surfaces[state.interior?.id] || steps.defaultSurface
+  const variation = stepVariation(footfalls++, { speed: speed ?? state.player.speed, foot, runSpeed: steps.runSpeed })
+  const id = variation.run > 0.5 && data.radio.sfx['footstep-' + surface + '-run'] ? 'footstep-' + surface + '-run' : 'footstep-' + surface
+  playSfx(id, variation)
+  lastSurface = surface
+}
+
+/** A car into something: a thump, then the panel, then glass on a big one, louder the harder. */
+function playImpact(event) {
+  const speed = Number(event?.speed) || 0
+  if (!(speed > 2)) return
+  const gain = clamp(0.55 + speed / 14, 0.55, 1.6)
+  const variation = { gain, rate: 0.92 + Math.random() * 0.16, bright: 0.9 + Math.random() * 0.25, pan: (Math.random() - 0.5) * 0.3 }
+  playSfx(speed > 9 ? 'crash' : 'car-hit', variation)
+  if (speed > 13) playSfx('glass', { gain: clamp(speed / 18, 0.6, 1.2), rate: 0.9 + Math.random() * 0.2 })
 }
 
 export function toggleMute() {
@@ -221,5 +268,5 @@ export function audioSnapshot() {
     analyser.getFloatTimeDomainData(sample)
     rms = Math.sqrt(sample.reduce((sum, value) => sum + value * value, 0) / sample.length)
   }
-  return { supported: !!(window.AudioContext || window.webkitAudioContext), state: context?.state || 'locked', muted, volume: getVolume(), footsteps: footstepState?.total || 0, footstepSurface: lastSurface, hostMusicPlaying, station: stationId, step, voices, rms: clamp(rms, 0, 1), scheduled: timer !== null }
+  return { supported: !!(window.AudioContext || window.webkitAudioContext), state: context?.state || 'locked', muted, volume: getVolume(), footsteps: footstepState?.total || 0, steps: footfalls, footstepSurface: lastSurface, hostMusicPlaying, station: stationId, step, voices, rms: clamp(rms, 0, 1), scheduled: timer !== null }
 }

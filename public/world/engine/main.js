@@ -20,9 +20,12 @@ import {
 import { initInput, updateInput, endInputFrame, input, consume, resetInput, setActionLabel, setSecondLabel, setCamLabel } from './input.js'
 import { CollisionWorld, resolveCircle, moveCircle, clampToBounds, slideStats } from './physics.js'
 import { bufferPress, consumeBuffered, createActionBuffer } from '../game/locomotion-core.js'
-import { feelSnapshot, feelState, setFeelIntensity, updateFeel } from '../game/feel.js'
+import { feelSnapshot, feelState, setFeelIntensity, updateFeel, feelPunch } from '../game/feel.js'
+import { bumpReaction, landJab, scrapLine, startScrap, temperament } from '../game/scrap-core.js'
+import { KNOCKDOWN, knockdownLine, shouldKnockDown, startKnockdown, knockdownEnds } from '../game/knockdown-core.js'
 import { updatePropWobble } from './prop-wobble.js'
 import { initTapes, tapesSnapshot, updateTapes } from '../game/tapes.js'
+import { initStreetStories, streetStoriesSnapshot, streetStoryContext, talkToStreetStory, updateStreetStories } from '../game/street-stories.js'
 import { buildAtlas } from '../gen/atlas.js'
 import { buildWorld } from '../gen/world.js'
 import { findOpenSpots } from '../gen/blocks.js'
@@ -34,9 +37,10 @@ import {
   tryKickflip, isBoardTrickActive,
 } from '../game/player.js'
 import {
-  initHud, updateHud, setCompliance, setRadio, setWaypoint, getWaypoint, currentRoute,
+  initHud, updateHud, streetSnapshot, setCompliance, setRadio, setWaypoint, getWaypoint, currentRoute,
   setInteractionPrompt, toast,
 } from '../game/hud.js'
+import { initHudContext, updateHudContext } from '../game/hud-context.js'
 import {
   initDialogue, queueDialogue, updateDialogue, advanceDialogue,
   isDialogueBlocking, dismissDialogue,
@@ -68,10 +72,15 @@ import { initWorldMap, showWorldMap, hideWorldMap, isWorldMapOpen } from '../gam
 import { initCheats, showCheats, hideCheats, cheatsOpen } from '../game/cheats.js'
 import { initPhone, showPhone, hidePhone, isPhoneOpen, setPhoneUnread } from '../game/phone.js'
 import { initLabFronts, labFrontContext, labFrontsSnapshot } from '../game/lab-fronts.js'
+import { initStorefronts, updateStorefronts, storefrontContext, storefrontsSnapshot } from '../game/storefronts.js'
+import { initShops, shopContext, openShop, hideShop, isShopOpen, updateShops, shopsSnapshot } from '../game/shops.js'
+import { initUpstate, rideTrain, digContext, dig, upstateSnapshot } from '../game/upstate.js'
+import { initDjGig, boothContext, startSet, endSet, isSetOpen, updateDjGig, djSnapshot } from '../game/dj-gig.js'
 import { initLife, updateLife, coffeeContext, buyCoffee, lifeSnapshot, notePhoto, pay } from '../game/life.js'
 import { initGigs, updateGigs, gigContext, startGig, dropGig, gigSnapshot } from '../game/gigs.js'
 import { initPhoto, showPhoto, hidePhoto, isPhotoOpen, photoCamera, snapPhoto, photoSnapshot } from '../game/photo.js'
 import { createPlayerCharacter } from './player-character.js'
+import { initWardrobe, dressCharacter, wardrobeSnapshot } from '../game/wardrobe.js'
 import { createNearCharacters } from './near-characters.js'
 import { prepareHeroVehicle } from './hero-vehicle.js'
 import { prepareUrbanSurfaces, addUrbanProps } from './urban-assets.js'
@@ -187,6 +196,8 @@ function grab() {
     bootStart: $('boot-start'),
     hud: $('hud'),
     district: $('district-name'),
+    street: $('street-name'),
+    speedo: $('speedo'),
     objective: $('objective'),
     compliance: $('compliance'),
     pips: document.querySelector('.cl-pips'),
@@ -328,6 +339,7 @@ function updateTransport(dt) {
 function cycleStation(dir = 1) {
   const stations = data.radio.stations.filter((s) => s.unlocked)
   if (!stations.length) return
+  state.radio.picked = true
   const current = data.radio.stations[state.radio.stationIndex]
   let i = stations.indexOf(current)
   i = (i + dir + stations.length) % stations.length
@@ -418,6 +430,8 @@ function setPaused(paused) {
   if (!state.paused) hidePhone()
   if (!state.paused) hidePhoto()
   if (!state.paused) hideSaveMenu()
+  if (!state.paused) hideShop()
+  if (!state.paused && isSetOpen()) endSet()
   if (state.paused) {
     player.blockedTime = 0
     const sound = els.pause?.querySelector('[data-pause="sound"]')
@@ -564,11 +578,30 @@ function openLabRoom(slug) {
 function tuneStation(index) {
   const station = data.radio.stations[index]
   if (!station?.unlocked) return
+  state.radio.picked = true
   if (!station.hostMixes) requestMusicFocus()
   state.radio.stationIndex = index
   state.radio.on = true
   setRadio(station)
   if (station.grade && !state.grade.forced) requestGrade(station.grade)
+}
+
+/** Your set on Ghost Deck (dj-gig.js), over a paused, quiet city. */
+function openDjSet() {
+  hideWorldMap()
+  hidePhone()
+  setPaused(true)
+  els.pause?.classList.add('hidden')
+  startSet()
+}
+
+/** A shop's panel (shops.js) over a paused game. */
+function openShopPanel(kind) {
+  hideWorldMap()
+  hidePhone()
+  setPaused(true)
+  els.pause?.classList.add('hidden')
+  openShop(kind)
 }
 
 function openCheatMenu(code = null) {
@@ -728,7 +761,8 @@ let lastCar = null
 function onRideMounted(vehicle) {
   if (vehicle.kind === 'car') lastCar = vehicle.archetypeId
   const remembered = data.radio.stations[vehicle.radioStation]
-  if (remembered?.unlocked && (!state.radio.on || remembered !== data.radio.stations[state.radio.stationIndex])) {
+  // A car only turns its own station on when you haven't chosen one yourself.
+  if (remembered?.unlocked && (!state.radio.on || (!state.radio.picked && remembered !== data.radio.stations[state.radio.stationIndex]))) {
     state.radio.stationIndex = vehicle.radioStation
     state.radio.on = true
     if (!remembered.hostMixes) requestMusicFocus()
@@ -756,9 +790,12 @@ function startMissionPresentation(mission) {
   world.managerBriefed = true
   if (mission.grade) requestGrade(mission.grade)
   const stationIndex = data.radio.stations.findIndex((station) => station.id === mission.station)
-  if (stationIndex >= 0) {
+  // A job's station is a suggestion: it never talks over one you picked.
+  if (stationIndex >= 0 && !(state.radio.picked && state.radio.on)) {
     state.radio.stationIndex = stationIndex
     state.radio.on = true
+    // The city's radio and the desktop's mix never play over each other.
+    if (!data.radio.stations[stationIndex].hostMixes) requestMusicFocus()
     setRadio(data.radio.stations[stationIndex])
   }
 }
@@ -807,7 +844,12 @@ async function boot() {
   setCameraMode('chase')
   initPlayer(gfx.scene, materials, atlas)
   initTapes(gfx.scene)
+  initStreetStories({ scene: gfx.scene, materials, atlas, collision, graph: world.graph })
   initLabFronts({ scene: world.cityRoot, collision })
+  initStorefronts({ scene: world.cityRoot, collision })
+  initShops({ close: () => setPaused(false) })
+  initUpstate()
+  initDjGig({ close: () => setPaused(false) })
   initLife({ collision, textArrived: setPhoneUnread })
   initGigs({ scene: gfx.scene, deliverRide: (archetype) => deliverVehicle(archetype, 'gig:' + archetype).error || null })
   initPhoto({
@@ -819,8 +861,76 @@ async function boot() {
     render: renderView,
     taken: notePhoto,
   })
-  playerCharacter = await createPlayerCharacter(player, { tier: getQuality().tier, surfaceRoot: world.cityRoot })
-  streetCombat = createStreetCombat({scene:gfx.scene,state,collision,moveCircle,character:playerCharacter,onHit:() => { bus.emit('sfx','ui-deny');toast('BACK OFF. · Give them some space.',2);setComplianceTier(Math.max(1,state.compliance.tier),state.compliance.heat+8) }})
+  playerCharacter = await createPlayerCharacter(player, { tier: getQuality().tier, surfaceRoot: world.cityRoot, look: initWardrobe() })
+  dressCharacter(playerCharacter)
+  streetCombat = createStreetCombat({scene:gfx.scene,state,collision,moveCircle,character:playerCharacter,onHit:(mesh) => {
+    const scrap = mesh?.userData.scrap, who = mesh?.userData.npcId || mesh?.uuid
+    // In a scrap they started, a jab is your side of it: no Heat, and no running off.
+    const p = state.player
+    if (scrap && !scrap.ended) {
+      landJab(scrap, state.time)
+      if (mesh.userData.streetReaction) mesh.userData.streetReaction.until = state.time
+      bus.emit('sfx', 'boxing-touch')
+      if (scrap.by === 'jab') setComplianceTier(Math.max(1, state.compliance.tier), state.compliance.heat + 3)
+      // The jab that wins it puts them on the pavement for a beat.
+      if (scrap.ended === 'beaten') {
+        mesh.userData.knockdown = startKnockdown(state.time, mesh.position.x, mesh.position.z, p.x, p.z)
+        scrap.floored = true
+        bus.emit('knockdown', { id: who, by: 'scrap', heat: 0 })
+      }
+      return
+    }
+    // A tough one squares up to a jab instead of running; you started it, so it still costs Heat.
+    if (mesh && !mesh.userData.storyCharacter && bumpReaction(temperament(who), { jabbed: true }) === 'square') {
+      mesh.userData.scrap = startScrap(state.time, 'jab')
+      if (mesh.userData.streetReaction) mesh.userData.streetReaction.until = state.time
+      bus.emit('scrap', { event: 'start', id: who, by: 'jab' })
+      bus.emit('sfx', 'boxing-touch')
+      setComplianceTier(Math.max(1, state.compliance.tier), state.compliance.heat + 8)
+      return
+    }
+    // Caught clean, some people go down (always on a second jab); they get up and keep away.
+    const lastJabAt = mesh?.userData.lastJabAt ?? -Infinity
+    if (mesh) mesh.userData.lastJabAt = state.time
+    if (mesh && !mesh.userData.knockdown && shouldKnockDown({ by: 'jab', temper: temperament(who), lastJabAt, now: state.time, id: who, salt: Math.floor(state.time * 10), story: !!mesh.userData.storyCharacter })) {
+      mesh.userData.knockdown = startKnockdown(state.time, mesh.position.x, mesh.position.z, p.x, p.z)
+      mesh.userData.streetReaction = { start: state.time, until: knockdownEnds(mesh.userData.knockdown) + 2.5, x: p.x, z: p.z, strength: 3 }
+      bus.emit('knockdown', { id: who, by: 'jab', heat: KNOCKDOWN.heat.jab })
+    }
+    bus.emit('sfx','ui-deny');toast('BACK OFF. · Give them some space.',2);setComplianceTier(Math.max(1,state.compliance.tier),state.compliance.heat+8)
+  }})
+  // Someone hit the pavement (knockdown-core): the thud as they land, then a word from the ground.
+  let knockdowns = 0
+  bus.on('knockdown', ({ id, heat = 0 } = {}) => {
+    knockdowns++
+    feelPunch()
+    bus.emit('sfx', 'bump-thud')
+    const landed = state.time + KNOCKDOWN.fall, salt = knockdowns
+    const later = () => {
+      if (state.time < landed) return void requestAnimationFrame(later)
+      bus.emit('sfx', 'body-fall')
+      bus.emit('dialogue', { text: knockdownLine(id, salt), label: 'PASSER-BY', accent: '#E8B07A', duration: 2.2 })
+    }
+    requestAnimationFrame(later)
+    if (heat) setComplianceTier(Math.max(1, state.compliance.tier), state.compliance.heat + heat)
+  })
+  // A scrap's moments (scrap-core): a word to start and finish, and their jab landing on you.
+  let scraps = 0
+  bus.on('scrap', ({ event, id, x, z } = {}) => {
+    const say = (kind) => { const text = scrapLine(kind, id, scraps); if (text) bus.emit('dialogue', { text, label: 'PASSER-BY', accent: '#E8B07A', duration: 2.2 }) }
+    if (event === 'start') { scraps++; say('square') }
+    else if (event === 'shout') say('mouthy')
+    else if (event === 'swing') bus.emit('sfx', 'boxing-guard')
+    else if (event === 'hit' && state.mode === 'foot') {
+      // Knocked back a step, never down.
+      const p = state.player, dx = p.x - x, dz = p.z - z, d = Math.hypot(dx, dz) || 1
+      p.vx = (p.vx || 0) + dx / d * 2.4
+      p.vz = (p.vz || 0) + dz / d * 2.4
+      player.stagger = Math.max(player.stagger, 0.35)
+      feelPunch()
+      bus.emit('sfx', 'boxing-touch')
+    } else if (event?.end) say(event.end === 'beaten' ? 'beaten' : event.end === 'won' ? 'won' : 'walked')
+  })
   spawnParkedCars(gfx.scene, materials, atlas)
   spawnMobilityHub(gfx.scene, materials, atlas)
   initSideActivities(gfx.scene, world.vehicles)
@@ -853,7 +963,7 @@ async function boot() {
     valet: callValet,
   })
   initHud({
-    root: els.hud, district: els.district, objective: els.objective,
+    root: els.hud, district: els.district, street: els.street, speedo: els.speedo, objective: els.objective,
     compliance: els.compliance, pips: els.pips, clock: els.clock,
     interactionPrompt: els.interactionPrompt,
     interactionKey: els.interactionKey,
@@ -863,6 +973,11 @@ async function boot() {
     radio: els.radio, radioId: els.radioId, radioName: els.radioName, radioBpm: els.radioBpm,
     toast: els.toast, subtitle: els.subtitle,
   }, world.graph, collision)
+  initHudContext({
+    hud: els.hud, view: els.canvas, touch: els.touchRoot,
+    compliance: els.compliance, wallet: document.getElementById('wallet'),
+    objective: els.objective, phone: els.phoneButton,
+  })
   initDialogue({
     root: els.subtitle,
     kicker: els.subtitleKicker,
@@ -879,6 +994,9 @@ async function boot() {
     world,
     exteriorRoot: gfx.scene,
     playerRoot: player.group,
+    // The HUD names the room you walked into, and the district again on the way out.
+    onEnter: (room) => bus.emit('district', { id: 'interior:' + room.spec.id, name: room.spec.name }),
+    onExit: () => { const d = districtAt(state.player.x, state.player.z); if (d) { state.district = d.id; bus.emit('district', d) } },
   })
   initMissions({
     scene: gfx.scene,
@@ -973,6 +1091,7 @@ async function boot() {
     /** The route the minimap is drawing to the current waypoint. */
     route: currentRoute,
     tapes: tapesSnapshot,
+    streetStories: streetStoriesSnapshot, wardrobe: wardrobeSnapshot, street: streetSnapshot, storefronts: storefrontsSnapshot, shops: shopsSnapshot, upstate: upstateSnapshot, dj: djSnapshot, endSet,
     labFronts: labFrontsSnapshot,
     life: lifeSnapshot,
     gig: gigSnapshot,
@@ -1067,7 +1186,7 @@ function startGame() {
   beginRecordingRun()
   const d = districtAt(state.player.x, state.player.z)
   if (d) bus.emit('district', d)
-  if (!query.auto) toast(device.touch ? 'Left thumb: move · Drag the view: look around' : 'WASD move · Drag to look · E interact', 4.5)
+  if (!query.auto) toast(device.touch ? 'Left thumb: move · Drag the view: look · Pinch: zoom' : 'WASD move · Drag to look · E interact · R radio · P phone', 4.5)
   if (query.to) {
     queueDialogue(['greeter-hello', 'greeter-brief', 'greeter-quest'], {
       substitutions: { name: query.to },
@@ -1160,7 +1279,7 @@ function loop(now) {
 
     // Context priority: dialogue → mission/transit → nearby ride. Touch GAS
     // is a distinct input from keyboard E, so it can never eject the rider.
-    const ctx = contextAction(world.vehicles, [recordShopQuest(), storyContext(), sportsContext(), printStudioContext(), missionContext(), transitAction(), interiorDoorContext(), labFrontContext(), gigContext(), coffeeContext()])
+    const ctx = contextAction(world.vehicles, [recordShopQuest(), storyContext(), sportsContext(), printStudioContext(), missionContext(), transitAction(), interiorDoorContext(), labFrontContext(), storefrontContext(), shopContext(), digContext(), boothContext(), gigContext(), coffeeContext(), streetStoryContext()])
     const controls = player.vehicle?.controls
     const dialogueBlocking = isDialogueBlocking()
     const missionAction = missionActionLabel()
@@ -1237,6 +1356,14 @@ function loop(now) {
         else if (ctx.kind === 'lab-door') openLabRoom(ctx.target)
         else if (ctx.kind === 'gig') { const problem = startGig(ctx.target); if (problem) toast(problem, 3) }
         else if (ctx.kind === 'coffee') buyCoffee()
+        else if (ctx.kind === 'street-story') talkToStreetStory(ctx.target)
+        else if (ctx.kind === 'shop') openShopPanel(ctx.target)
+        else if (ctx.kind === 'train') void rideTrain('up')
+        else if (ctx.kind === 'train-back') void rideTrain('home')
+        else if (ctx.kind === 'dig') dig(ctx.target)
+        else if (ctx.kind === 'dj-set') openDjSet()
+        else if (ctx.kind === 'dj-wait') toast('Marisol: “Next set’s in a bit. Get a taco.”', 2.6)
+        else if (ctx.kind === 'dug') toast('Picked clean. Try another crate.', 2)
       }
     }
 
@@ -1259,6 +1386,7 @@ function loop(now) {
         streetCombat?.update(dt)
         updatePlayer(dt, input, world.collision, state.radio.beatPhase)
         updateTapes()
+        updateStreetStories(dt)
         updateLife(dt, state.mode === 'vehicle' ? player.vehicle?.kind || 'car' : null)
         updateGigs(dt)
       }
@@ -1294,8 +1422,8 @@ function loop(now) {
         state.player.speed = 0
       }
 
-      // District entry.
-      const d = districtAt(state.player.x, state.player.z)
+      // District entry (inside a room the position is the room's own, not the city's).
+      const d = state.interior ? null : districtAt(state.player.x, state.player.z)
       if (d && d.id !== state.district) {
         state.district = d.id
         bus.emit('district', d)
@@ -1354,7 +1482,11 @@ function loop(now) {
   }
   setAudioActive(hostActive && !document.hidden && (!state.paused || state.storyPlayingMusic || state.sportsPlayingSound))
   updateAudio({ dialogue: els.subtitle?.classList.contains('show'), vehicle: player.vehicle })
+  updateStorefronts(dt)
+  updateShops()
+  updateDjGig(dt)
   updateHud(dt)
+  updateHudContext()
   if (!state.paused) updateDialogue(dt)
   updateDebugReadout(dt)
   endInputFrame()
@@ -1384,6 +1516,9 @@ document.addEventListener('visibilitychange', () => {
   syncHostedMix()
 })
 window.addEventListener('pointerdown', () => { if (state.paused) pausedFrameDirty = true; if (state.ready && !state.paused) void unlockAudio() })
+// A finger's pointerdown does not count as a gesture that may start audio; iPhone
+// Safari only lets the audio context resume on the touch's end (touchend / pointerup).
+for (const type of ['touchend', 'pointerup']) window.addEventListener(type, () => { if (state.ready && !state.paused) void unlockAudio() }, { passive: true })
 window.addEventListener('keydown', () => { if (state.ready && !state.paused) void unlockAudio() })
 document.getElementById('graphics-light')?.addEventListener('click', () => {
   const url = new URL(location.href)

@@ -15,6 +15,11 @@ import { openMissions } from './missions.js'
 import { tapesSnapshot } from './tapes.js'
 import { dropGig, gigBoard, startGig } from './gigs.js'
 import { lifeSnapshot, markTextsRead, noteTapeTip, pay, textThread } from './life.js'
+import { wardrobeSnapshot } from './wardrobe.js'
+import { resolveLook } from '../engine/player-look-core.js'
+import { upstateSnapshot } from './upstate.js'
+import { djSnapshot } from './dj-gig.js'
+import { clock as setLength } from './dj-gig-core.js'
 
 const APPS = [
   { id: 'radio', label: 'Radio' },
@@ -127,7 +132,7 @@ function radio() {
   data.radio.stations.forEach((station, index) => {
     const tuned = state.radio.on && state.radio.stationIndex === index
     if (!station.unlocked) {
-      row(`${station.id} · ${station.name}`, station.hostMixes ? 'Find a tape out on the street to tune in' : 'Locked for now', () => {}, { disabled: true })
+      row(`${station.id} · ${station.name}`, station.hostMixes ? 'Find a tape out on the street to tune in' : station.unlockHint || 'Locked for now', () => {}, { disabled: true })
       return
     }
     row(`${station.id} · ${station.name}`, tuned ? 'On air' : station.tagline, () => { deps.tune(index); show('radio') }, { pressed: tuned })
@@ -248,6 +253,21 @@ function me() {
     meter.append(label, detail, bar)
     panel.append(meter)
   }
+  // What you're wearing, what you've dug, and the decks.
+  const look = resolveLook(wardrobeSnapshot().look, data.looks)
+  const fit = [look.top, look.bottom, look.shoes, look.glasses].map((piece) => piece.name).join(' · ')
+  row('Wearing', `${fit} · change at the thrift’s mirror`, () => {}, { disabled: true })
+  if ((state.freshUntil || 0) > state.time) row('Fresh cut', `${Math.ceil((state.freshUntil - state.time) / 60)} min left · gig clients tip ${Math.round((data.looks?.fresh?.gigBonus || 0.25) * 100)}% more`, () => {}, { disabled: true })
+  const crate = upstateSnapshot().records.length, records = data.finds?.records?.length || 0
+  row('Record crate', crate ? `${crate}/${records} dug upstate · each one makes your sets hit harder` : 'Empty · trains to the Hudson Antique Barn leave Atlantic Terminal', () => {}, { disabled: true })
+  const dj = djSnapshot()
+  const venue = (data.world.interiors || []).find((room) => room.id === 'venue')
+  row('DJ sets · Casa Estrella', dj.sets ? `${dj.sets} played · best ${setLength(dj.best)} · route there` : 'Marisol on Bergen St wants you on the decks · route there', () => {
+    if (!venue?.exit) return
+    setWaypoint(venue.exit, 'CASA ESTRELLA', 'map')
+    setObjective('DJ GIG · CASA ESTRELLA · BERGEN ST')
+    deps.close()
+  })
   const prices = data.life.prices
   row(`Bring my ride · ${money(prices.valet)}`, 'The valet drops your last car on the nearest street', () => {
     const problem = deps.valet()

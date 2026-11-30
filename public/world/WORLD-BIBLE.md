@@ -633,3 +633,101 @@ nearest person in front. A punched pedestrian flinches for a beat, turns and
 speeds up; pedestrians accelerate and face the way they go. In the park
 sports, footwork uses the same blend forwards, walks backwards when backing
 off, and shuffles when stepping sideways.
+
+## November 29 iPhone pass (taxi, tapes, HUD, sound, scraps, street stories)
+
+**Cars stay facing their way.** Render interpolation (`engine/render-poses.js`)
+puts back each object's exact Euler angles after drawing. Restoring the
+quaternion alone made three.js re-derive (π, π − yaw, π) past a 90° heading,
+and the next `rotation.y` write mirrored the object, so cars (and walkers)
+heading that way flipped between two headings every step.
+
+**A tape's mix plays on iPhone.** A World mix that has not started (Safari
+holds a request with no tap behind it) starts on the next tap inside the World,
+and the World says "tap the screen to hear it" if it is still waiting. The
+World's own audio also unlocks on `touchend`/`pointerup`.
+
+**A contextual touch HUD** (`game/hud-context.js`, rules in
+`hud-context-core.js`). When nothing calls for them the secondary pieces fade:
+zoom, radio, camera and the question block show while stopped, after a tap on
+the view, after getting in or out and at the start; Phone also while a text is
+unread; Heat, clock and cash also while there is heat and for a few seconds
+after the cash changes; the objective also for a few seconds after it changes.
+Driving leaves the map, Pause and the driving controls. A keyboard player keeps
+the full readout. Two fingers pinch the camera. On an upright phone zoom sits
+beside Phone, Heat folds to two lines, and toasts sit under the map.
+
+**Footsteps and hits.** A step sounds when an animated foot lands
+(`engine/player-character.js`), with distance stepping as the fallback; it is a
+layered heel and sole, varied every step and heavier at a run
+(`audio-core.js stepVariation`). Car hits layer a thump, the panel and a rattle,
+with scrape, debris and glass on bigger ones, scaled by the hit.
+
+**Some people square up** (`game/scrap-core.js`). This amends section 2's
+polite collisions: each pedestrian has a fixed temper. Most still flinch, some
+have a word, and about one in five squares up to a jog or sprint into them, or
+to a jab: hands up, a line, telegraphed jabs that land only in reach and knock
+you back a step, never down. Three clean hits either way, walking off, or 20 s
+ends it; if they lose they back off. A bump still never adds Heat, and nor does
+a jab in a scrap they started; jab a tough one first and it does.
+
+**Street stories** (`data/street-stories.json`, rules in
+`street-stories-core.js`). Six original characters stand around the five
+districts with a three-part story each. TALK plays the next part when its gate
+opens (some play time since the last part, or night: the city clock, the city
+lit for night, or else five minutes of play); otherwise a short line says when
+to come back. The last part may pay a thank-you. Map dots ring when there is
+something new to hear. Progress saves the part reached.
+
+
+## November 29 evening pass (Raf's look, shops, the train, the gig)
+
+**Raf's look** (`engine/player-look.js`, rules in `player-look-core.js`,
+wardrobe in `data/looks.json`). Raf walks out in a plain white tee, stone
+chinos, thin gold wire frames and a trimmed beard with a clean neckline. The
+GLB is never edited: at load every texel of the baked map is given the body
+part its triangle belongs to (refined per texel from the bind pose, so the tee
+strip and the waist have straight edges), then garments are repainted by body
+part with their baked shading kept. The baked acetate frames are found as dark
+connected head geometry and left out of the triangle list; thin rims (or
+shades) ride the head bone, as does any cap, fitted from the hair's extent.
+Pieces are original: no brands or logos. The consignment rack's runway fits
+(painted work jacket, raw-edge blazer, shell with reflective bands, split-toe
+boots, shield shades) are original takes on the look, not copies.
+
+**People go down** (`game/knockdown-core.js`). This amends section 2 again: a
+sprint into someone often puts them on the pavement, a run sometimes, a jab
+about half the time, a second jab always, and the jab that wins a scrap. They
+tip over from the feet away from you, lie a beat, get up and keep away. Tough
+ones square up instead; story characters stay standing; nobody is hurt. A shove
+is still an accident: no Heat, and once up they carry on. A jab costs Heat as
+before and leaves them wary.
+
+**Street names.** The grid is Brooklyn: Hicks, Henry, Clinton, Court, Vantage,
+Smith, Columbia, Van Brunt one way; Montague, Fulton, Atlantic, Bergen, Union,
+Prospect the other. The HUD names the street you step onto; the map labels all.
+
+**Shops on Atlantic Ave** (`game/storefronts.js`, `game/shops.js`). Fresh Line
+Barbers (Heights) and Atlantic Ave Thrift (Downtown) have shopfronts and rooms.
+Every cut is paid for and leaves you fresh: gig clients tip 25% more for ten
+minutes and passers-by notice. The thrift sells vintage, the consignment corner
+the runway pieces, and the mirror changes you into anything you own.
+
+**The Hudson Line** (`game/upstate.js`, rules in `finds-core.js`, data in
+`data/finds.json`). Atlantic Terminal sells a $6 round trip upstate to the
+Hudson Antique Barn: a few seconds out the train window, then four record
+crates and a clothes rail to dig once a trip each, for an invented record for
+your crate, a one-off piece (found nowhere else), or a few dollars from June.
+
+**The DJ gig** (`game/dj-gig.js`, rules in `dj-gig-core.js`). Marisol books you
+the first time you pass Casa Estrella on Bergen St (♪ on the map). The booth opens the user's real Ghost Deck full
+screen with a set clock and crowd meter over it; the desktop mix and the city's
+radio step aside. The game only knows how long you played: a minute or more
+pays by the minute (capped at six), half again for a full crate, plus fresh-cut
+tips. The crowd is six townspeople on the dance clip.
+
+**Playtest fixes.** A station you pick stays picked through jobs and cars;
+driving shows MPH; locked stations say how to unlock them. A standard gamepad
+plays it (`engine/gamepad-core.js`): left stick moves or steers, right stick
+looks, triggers are the pedals, A interacts, B runs or brakes, X punches, Y is
+the radio, RB drifts, LB changes the view, Start pauses, Select is the phone.

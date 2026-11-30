@@ -2,8 +2,9 @@
  * RAFFI WORLD — polite physics for walking into people. Pure rules, no DOM.
  *
  * A bump is a player-to-pedestrian contact closing faster than 0.6 m/s. It
- * shoves and startles; it never hurts, knocks anyone to the ground, or adds
- * Heat (WORLD-BIBLE §2). Only deliberate actions raise Heat.
+ * shoves and startles and never hurts. The plan here carries no Heat and no
+ * knockdown: whether a run or sprint shove puts someone on the ground for a
+ * beat (and the little Heat that costs) is knockdown-core's call.
  */
 
 export const BUMP_MIN_SPEED = 0.6

@@ -9,6 +9,7 @@
 import { state, bus, data, device, clockText } from '../engine/state.js'
 import { mapPlaces, drawMapDetails } from './minimap-details.js'
 import { planRoute, openGround } from './route.js'
+import { nearestRoad } from '../gen/roads.js'
 
 let els = {}
 let toastTimer = 0
@@ -16,6 +17,8 @@ let arrivalTimer = 0
 let dialogueOpen = false
 const pendingToasts = []
 let lastDistrict = null
+// The street readout: which street you are on, settled for a moment before it changes.
+const street = { shown: null, candidate: null, since: 0, timer: 0 }
 let roadGraph = null
 let routeWorld = null
 let mapContext = null
@@ -175,7 +178,58 @@ export function setRadio(station) {
   els.radioBpm.textContent = String(station.bpm)
 }
 
+/** The named street at (x, z) if you are on it or its pavement, else null. */
+export function streetAt(graph, x, z) {
+  if (!graph) return null
+  const { segment, distance } = nearestRoad(graph, x, z)
+  if (!segment?.name) return null
+  return distance <= segment.halfWidth + (graph.sidewalkWidth || 3) + 2.5 ? segment.name : null
+}
+
+function updateStreet(dt) {
+  if (!els.street) return
+  if (street.timer > 0) {
+    street.timer -= dt
+    if (street.timer <= 0.4) els.street.classList.add('fading')
+    if (street.timer <= 0) els.street.hidden = true
+  }
+  if (state.interior) {
+    // Indoors the street readout goes, and comes back for whatever street is outside.
+    if (street.shown) { street.shown = null; street.timer = 0; els.street.hidden = true }
+    return
+  }
+  if (state.frame % 10 !== 0) return
+  const here = streetAt(roadGraph, state.player.x, state.player.z)
+  if (!here || here === street.shown) { street.candidate = null; return }
+  // Corners flicker between two streets: the new one has to hold for a moment.
+  if (here !== street.candidate) { street.candidate = here; street.since = state.time; return }
+  if (state.time - street.since < 0.5) return
+  street.shown = here
+  street.candidate = null
+  street.timer = 3.2
+  els.street.textContent = here
+  els.street.classList.remove('fading')
+  els.street.hidden = false
+}
+
+/** Read-only, for smokes. */
+export function streetSnapshot() {
+  return { shown: street.shown, visible: !!els.street && !els.street.hidden, text: els.street?.textContent || '' }
+}
+
+/** Miles an hour from metres a second. */
+export const mph = (metresPerSecond) => Math.round(Math.abs(metresPerSecond || 0) * 2.23694)
+
+function updateSpeedo() {
+  if (!els.speedo || state.frame % 6 !== 0) return
+  const driving = state.mode === 'vehicle' && !state.interior
+  if (els.speedo.hidden === driving) els.speedo.hidden = !driving
+  if (driving) els.speedo.firstChild.nodeValue = mph(state.player.speed) + ' '
+}
+
 export function updateHud(dt) {
+  updateStreet(dt)
+  updateSpeedo()
   if (arrivalTimer > 0) {
     arrivalTimer -= dt
     if (arrivalTimer <= 0 && els.district) els.district.hidden = true
@@ -206,6 +260,15 @@ function drawTapeMarkers(ctx, px, pz, cx, cy, scale, reach) {
 
 /** Where open gigs start (gold) and where coffee is (cream), from game/gigs.js and game/life.js. */
 function drawLifeMarkers(ctx, px, pz, cx, cy, scale, reach) {
+  // Street stories: a dot in their colour, ringed when there is something new to hear.
+  for (const person of state.storyMarkers || []) {
+    const dx = person.x - px, dz = person.z - pz
+    if (Math.hypot(dx, dz) > reach) continue
+    const x = cx + dx * scale, y = cy + dz * scale
+    ctx.fillStyle = person.accent || '#f0e2bd'
+    ctx.beginPath(); ctx.arc(x, y, person.ready ? 3.2 : 2.4, 0, Math.PI * 2); ctx.fill()
+    if (person.ready) { ctx.strokeStyle = person.accent || '#f0e2bd'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(x, y, 6, 0, Math.PI * 2); ctx.stroke() }
+  }
   for (const cart of state.coffeeCarts || []) {
     const dx = cart.x - px, dz = cart.z - pz
     if (Math.hypot(dx, dz) > reach) continue

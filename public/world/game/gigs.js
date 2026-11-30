@@ -139,8 +139,11 @@ function finish() {
   const time = clockText(run.elapsed)
   if (status === 'done') {
     const hustle = data.life.skills.hustle
-    end(`${name} DONE · +$${result.pay} · ${time}${result.best ? ' · new best' : ''}`)
-    earn(0, { quiet: true })
+    // Fresh from the barber: the client tips on top.
+    const fresh = data.looks?.fresh
+    const tip = fresh && (state.freshUntil || 0) > state.time ? Math.max(1, Math.round(result.pay * fresh.gigBonus)) : 0
+    end(`${name} DONE · +$${result.pay}${tip ? ` · +$${tip} fresh-cut tip` : ''} · ${time}${result.best ? ' · new best' : ''}`)
+    earn(tip, { quiet: true })
     bus.emit('sfx', 'pickup')
     gainSkill('hustle', hustle.xpPerGig + (result.best ? hustle.xpPerBest : 0))
   } else if (status === 'off-ride') {

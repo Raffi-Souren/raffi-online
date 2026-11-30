@@ -94,6 +94,28 @@ function draw() {
     ctx.lineWidth = Math.max(2, edge.halfWidth * scale * 1.1)
     ctx.beginPath(); ctx.moveTo(x(edge.ax), y(edge.az)); ctx.lineTo(x(edge.bx), y(edge.bz)); ctx.stroke()
   }
+  // Street names along each street, on one stretch of its run.
+  const runs = new Map()
+  for (const edge of graph.segments) if (edge.name) (runs.get(edge.name) || runs.set(edge.name, []).get(edge.name)).push(edge)
+  const longest = new Map()
+  for (const [name, edges] of runs) {
+    const along = (e) => (e.horizontal ? (e.ax + e.bx) / 2 : (e.az + e.bz) / 2)
+    // Avenues label toward their south end, clear of the cross streets' names in the middle.
+    const values = edges.map(along), lo = Math.min(...values), hi = Math.max(...values)
+    const middle = edges[0].horizontal ? (lo + hi) / 2 : lo + (hi - lo) * 0.8
+    longest.set(name, edges.reduce((best, e) => (Math.abs(along(e) - middle) < Math.abs(along(best) - middle) ? e : best)))
+  }
+  ctx.font = `700 ${Math.max(8, canvas.width / 120)}px sans-serif`
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round'
+  for (const [name, edge] of longest) {
+    ctx.save()
+    ctx.translate(x((edge.ax + edge.bx) / 2), y((edge.az + edge.bz) / 2))
+    if (!edge.horizontal) ctx.rotate(-Math.PI / 2)
+    ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(16, 41, 57, 0.85)'; ctx.strokeText(name, 0, 0)
+    ctx.fillStyle = '#f2e7c9'; ctx.fillText(name, 0, 0)
+    ctx.restore()
+  }
+  ctx.textBaseline = 'alphabetic'
   ctx.font = `600 ${Math.max(11, canvas.width / 65)}px sans-serif`
   ctx.textAlign = 'center'
   for (const d of data.world.districts) {

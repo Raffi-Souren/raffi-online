@@ -3,9 +3,13 @@ import * as THREE from 'three'
 import { clone } from '../vendor/utils/SkeletonUtils.js'
 import { loadPopulation, loadPopulationTemplate, appearanceForActor } from './population.js'
 import { createCharacterAccessory } from './character-accessories.js'
+import { createFightPose } from './fight-pose.js'
+import { scrapPose } from '../game/scrap-core.js'
+import { knockdownPose } from '../game/knockdown-core.js'
 
 const ALLOWED = new Set(['commuter', 'raver', 'tailgater', 'dockworker', 'jogger'])
 const LOW = new Set(['low', 'performance'])
+const fallAxis = new THREE.Vector3(), fallTurn = new THREE.Quaternion()
 function visible(object) { for (let parent = object; parent; parent = parent.parent) if (!parent.visible) return false; return true }
 
 /** A one-metre handoff bias prevents churn without reserving slots for distant peers. */
@@ -166,7 +170,19 @@ export async function createNearCharacters(scene, { tier = 'medium', surfaceRoot
         const action = selectAction(rig, animation, rig.current === null ? (source.userData.phase || 0) / (Math.PI * 2) % 1 : null)
         action.setEffectiveTimeScale(['idle', 'talk', 'sit'].includes(animation) ? 1 : Math.max(.5, Math.min(1.6, entry.speed / (['walk', 'purposeful'].includes(animation) ? 1.5 : animation === 'run' ? 3.2 : 5.7))))
         rig.model.position.copy(source.position); rig.model.position.y += floorOffset(entry); rig.model.quaternion.copy(source.quaternion)
+        // Knocked down: tip over from the feet away from the shove, skid a little, lie, get up.
+        const knockdown=source.userData.knockdown
+        if(knockdown){
+          const pose=knockdownPose(knockdown,state.time)
+          if(pose.tilt>0){
+            fallAxis.set(knockdown.dirZ,0,-knockdown.dirX)
+            fallTurn.setFromAxisAngle(fallAxis,pose.tilt)
+            rig.model.quaternion.premultiply(fallTurn)
+            rig.model.position.x+=knockdown.dirX*pose.slide*.5; rig.model.position.z+=knockdown.dirZ*pose.slide*.5; rig.model.position.y+=pose.lift
+          }
+        }
         if(rig.flinchBone && rig.flinchRest)rig.flinchBone.quaternion.copy(rig.flinchRest)
+        rig.fightPose?.restore()
         rig.elapsed += dt
         if (rig.lod === 'near' || rig.elapsed >= 1 / 12) { rig.mixer.update(rig.elapsed); rig.elapsed = 0; stats.mixerUpdates++ }
         const reaction=source.userData.streetReaction
@@ -176,6 +192,9 @@ export async function createNearCharacters(scene, { tier = 'medium', surfaceRoot
           rig.flinchBone ||= rig.model.getObjectByName('spine_03')
           if(rig.flinchBone){rig.flinchRest=rig.flinchBone.quaternion.clone();rig.flinchBone.rotation.x-=Math.sin(Math.max(0,state.time-reaction.start)/flinchSpan*Math.PI)*flinchDepth}
         }else rig.flinchRest=null
+        // Squared up to the player: fists up, and the jab when it comes.
+        const scrap=source.userData.scrap
+        if(scrap){rig.fightPose ||= createFightPose(rig.model);rig.fightPose.update(scrapPose(scrap,state.time))}
         if (entry.accessory) {
           rig.model.updateMatrixWorld(true)
           const hand = rig.model.getObjectByName('hand_l')

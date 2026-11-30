@@ -25,6 +25,7 @@
   <div id="hud" class="hidden" aria-hidden="true">
     <div class="hud-top-left">
       <div id="district-name">THE HEIGHTS</div>
+      <div id="street-name" hidden></div>
       <div id="objective"></div>
     </div>
 
@@ -42,6 +43,7 @@
       <span id="minimap-north" aria-hidden="true">N</span>
       <span id="minimap-distance" aria-hidden="true">-- M</span>
       <span id="minimap-label" aria-hidden="true">WAYPOINT</span>
+      <span id="speedo" hidden>0 <small>MPH</small></span>
     </div>
 
     <div class="hud-bottom-left">
@@ -95,6 +97,24 @@
     <div class="travel-track"><i></i></div>
   </div>
 
+  <!-- ================= DJ SET (GHOST DECK) ================= -->
+  <div id="dj-set" class="hidden" role="dialog" aria-modal="true" aria-label="Your set at Casa Estrella, on Ghost Deck">
+    <header class="dj-bar">
+      <div class="dj-title"><strong>CASA ESTRELLA</strong><span>YOUR SET</span></div>
+      <div id="dj-clock" aria-label="Set length">0:00</div>
+      <div class="dj-crowd"><span>CROWD</span><i id="dj-meter" role="img" aria-label="Crowd 1 of 5"></i></div>
+      <button id="dj-end" type="button">End set</button>
+    </header>
+    <p id="dj-hint" role="status" aria-live="polite">Opening Ghost Deck…</p>
+    <iframe id="dj-deck" title="Ghost Deck: two-deck DJ app" allow="autoplay" sandbox="allow-scripts allow-same-origin allow-downloads" referrerpolicy="strict-origin-when-cross-origin"></iframe>
+  </div>
+
+  <!-- ================= HUDSON LINE ================= -->
+  <div id="train-ride" class="hidden" role="status" aria-live="polite">
+    <canvas id="train-view" width="640" height="360" aria-hidden="true"></canvas>
+    <div class="train-caption"><div class="train-line">HUDSON LINE</div><div id="train-next">NEXT STOP</div><div class="train-skip">Tap to skip</div></div>
+  </div>
+
   <!-- ================= COMPLIANCE CATCH ================= -->
   <div id="catch-fade" class="hidden" role="status" aria-live="polite">
     <div class="catch-line">CAUGHT</div>
@@ -144,6 +164,8 @@
           <span class="pc-key">DRAG / Q / X</span><span class="pc-what">look around</span>
           <span class="pc-key">SCROLL</span><span class="pc-what">camera distance</span>
           <span class="pc-key">TAB / ESC</span><span class="pc-what">pause</span>
+          <span class="pc-key">P · M</span><span class="pc-what">phone · map</span>
+          <span class="pc-key">GAMEPAD</span><span class="pc-what">left stick move · right stick look · RT/LT gas/brake · A talk/enter · B run · X punch · Y radio · RB drift · LB camera · Start pause · Select phone</span>
         </div>
         <div class="pc-touch">TOUCH — left thumb: stick to move / steer · right: GAS, BRAKE, RADIO, CAM</div>
       </div>
@@ -155,6 +177,13 @@
     <section class="cheat-panel">
       <div class="map-heading"><div><h2 id="save-title">Your place in the city</h2><p id="save-notice" role="status"></p></div><button id="save-close" type="button">Back</button></div>
       <div id="save-slots"></div>
+    </section>
+  </div>
+  <div id="shop-menu" class="hidden" role="dialog" aria-modal="true" aria-labelledby="shop-title">
+    <section class="cheat-panel shop-panel">
+      <div class="map-heading"><div><h2 id="shop-title">Shop</h2><p id="shop-note"></p></div><button id="shop-close" type="button">Back</button></div>
+      <p id="shop-result" role="status" aria-live="polite"></p>
+      <div id="shop-items"></div>
     </section>
   </div>
   <div id="cheat-menu" class="hidden" role="dialog" aria-modal="true" aria-labelledby="cheat-title">
@@ -236,8 +265,8 @@
       <div id="boot-status" role="status" aria-live="polite">Opening the city…</div>
       <button id="boot-continue" class="hidden" type="button">Continue saved game</button>
       <button id="boot-start" class="hidden">Step outside</button>
-      <div class="boot-controls"><span><kbd>WASD</kbd> Move</span><span><kbd>E</kbd> Interact</span><span><kbd>Drag</kbd> Look</span></div>
-      <p class="boot-touch-controls">Left thumb to move. Drag the view to look around. Tap a ride to get going.</p>
+      <div class="boot-controls"><span><kbd>WASD</kbd> Move</span><span><kbd>Shift</kbd> Run</span><span><kbd>E</kbd> Talk · drive · shop</span><span><kbd>Drag</kbd> Look</span><span><kbd>C</kbd> Camera</span><span><kbd>R</kbd> Radio</span><span><kbd>P</kbd> Phone</span><span><kbd>M</kbd> Map</span><span><kbd>J</kbd> Punch</span><span><kbd>🎮</kbd> Gamepad works too</span></div>
+      <p class="boot-touch-controls">Left thumb to move. Drag the view to look around, pinch to zoom. Tap a ride to get going.</p>
     </div>
   </div>
 </div>

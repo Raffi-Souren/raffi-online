@@ -75,6 +75,12 @@ function shake(amount) {
   if (amount > 0 && feelState.intensity > 0) addShake(amount * feelState.intensity)
 }
 
+/** Caught by someone's jab in a scrap (scrap-core): a short, sharp shake. */
+export function feelPunch() {
+  feelState.events++
+  shake(0.16)
+}
+
 /** A walked-into pedestrian: the plan comes from bump-core. */
 export function feelBump(plan, impact) {
   feelState.lastBump = { tier: plan.tier, name: plan.name, impact, time: state.time }
@@ -116,7 +122,7 @@ export function feelCarImpact(impact) {
   feelState.lastImpactEvent = { impact, time: now }
   feelState.events++
   shake(Math.max(0.05, Math.min(0.6, impact * 0.05)))
-  bus.emit('sfx', impact > 9 ? 'crash' : 'car-hit')
+  bus.emit('impact', { kind: 'car', speed: impact })
 }
 
 /** Advances pole sways (a damped spring per pole); call once per frame. */
