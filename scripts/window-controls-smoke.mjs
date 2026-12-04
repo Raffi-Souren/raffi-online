@@ -406,6 +406,9 @@ try {
       assert.deepEqual(await position(), before, "World restore changed player position")
       await dialog.getByRole("button", { name: "Maximize window", exact: true }).click()
       await bounds(page, dialog, "World maximized")
+      // Maximizing resizes the World's WebGL canvas, and a headless compositor
+      // can stall on that: make sure frames flow before asking for a screenshot.
+      await requireLiveFrames(page, `${name}-world-maximized`)
       await page.screenshot({ path: `${out}/${name}-world-restored.png` })
       await dialog.getByRole("button", { name: "Close window", exact: true }).click()
       await task(page, "world").waitFor({ state: "detached" })
