@@ -185,7 +185,7 @@ try {
         return arc.call(this, x, y, radius, ...rest)
       }
     })
-    for (const app of ["notes", "blogroll", "about", "projects", "ipod", "crates", "games", "startup", "counter"]) {
+    for (const app of ["notes", "blogroll", "about", "projects", "ipod", "crates", "games", "startup", "counter", "changelog"]) {
       await check(`${name}-${app}-controls`, page, async () => {
         const dialog = await open(page, app)
         const original = await bounds(page, dialog, app)

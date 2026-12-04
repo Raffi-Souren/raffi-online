@@ -47,6 +47,8 @@
     "lib/radio-clock.ts",
     "lib/visitors.ts",
     "lib/radio-presence.test.ts",
+    "lib/changelog.test.ts",
+    "data/changelog.ts",
     "data/on-air.ts",
     "data/radio-lengths.ts",
     "data/audio-library.ts",

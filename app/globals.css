@@ -1153,6 +1153,73 @@ html {
   .radio-key { transition: none; }
 }
 
+/* -------------------------------------------------------------- changelog --
+   CHANGELOG.txt: a text file, newest day first. A mark column (+ ♪ ~ ✓ –)
+   keeps the lines lined up like a hand-kept log. */
+.changelog { color: #1f2630; font-size: 13px; line-height: 1.5; }
+.changelog-intro { margin: 0 0 10px; color: #4b5563; font-size: 12.5px; }
+.changelog-filters { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+.changelog-filters button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 36px;
+  padding: 0 11px;
+  border: 1px solid #b9c1ca;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #374151;
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+}
+.changelog-filters button[aria-pressed="true"] { border-color: #1f4fb8; background: #e8f0ff; color: #163d91; }
+.changelog-filters button:focus-visible,
+.changelog-open:focus-visible { outline: 2px solid #245edb; outline-offset: 2px; }
+.changelog-day { padding-top: 12px; }
+.changelog-day h3 {
+  margin: 0 0 4px;
+  padding-bottom: 4px;
+  border-bottom: 1px dashed #c9cfd6;
+  color: #4b5563;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.changelog-day ul { margin: 0; padding: 0; list-style: none; }
+.changelog-day li { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 4px; padding: 5px 0; }
+.changelog-mark {
+  color: #6b7280;
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+  text-align: center;
+}
+.changelog-day li[data-kind="new"] .changelog-mark { color: #15803d; }
+.changelog-day li[data-kind="mix"] .changelog-mark { color: #c2410c; }
+.changelog-day li[data-kind="fix"] .changelog-mark { color: #1d4ed8; }
+.changelog-day li[data-kind="retired"] .changelog-text { color: #6b7280; }
+.changelog-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 28px;
+  margin-left: 6px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: #1f4fb8;
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  vertical-align: baseline;
+}
+.changelog-open:hover { background: #e8f0ff; text-decoration: underline; }
+.changelog-foot { margin: 14px 0 2px; color: #9aa3ad; font-size: 11px; letter-spacing: 0.06em; text-align: center; text-transform: uppercase; }
+
 /* ---------------------------------------------------------- code history --
    The Architecture Studio's second wing: five eras on a timeline, a machine
    that comes apart, and each era's screen in its own look. Screen colors come

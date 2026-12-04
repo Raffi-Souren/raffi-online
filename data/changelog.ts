@@ -1,0 +1,91 @@
+/**
+ * CHANGELOG.txt on the desktop: what's new on the site, newest day first.
+ * Add a line whenever something ships — a mix, an experiment, a tweak or a
+ * fix — so the site reads as somewhere someone still works on.
+ */
+
+export type ChangeKind = "new" | "mix" | "tweak" | "fix" | "retired"
+
+/** Somewhere on the desktop a line can open. */
+export type ChangeLink = "radio" | "news" | "studio" | "world" | "games" | "blogroll" | "system"
+
+export interface Change {
+  kind: ChangeKind
+  text: string
+  open?: ChangeLink
+}
+
+export interface ChangeDay {
+  /** New York date, YYYY-MM-DD. */
+  date: string
+  changes: Change[]
+}
+
+export const CHANGE_KINDS: Record<ChangeKind, { mark: string; label: string }> = {
+  new: { mark: "+", label: "New" },
+  mix: { mark: "♪", label: "Mixes" },
+  tweak: { mark: "~", label: "Tweaks" },
+  fix: { mark: "✓", label: "Fixes" },
+  retired: { mark: "–", label: "Retired" },
+}
+
+export const CHANGELOG: readonly ChangeDay[] = [
+  {
+    date: "2026-12-04",
+    changes: [
+      { kind: "new", open: "radio", text: "RAF RADIO is on the air: one station on New York time, so everyone tuned in hears the same second. Five shows a day, from Morning Crate at 6 AM to After Hours till sign-off." },
+      { kind: "tweak", text: "The tapes, the iPod, the ? block and the World play your pick. Back to live returns you to the broadcast." },
+      { kind: "new", text: "CHANGELOG.txt, this file." },
+      { kind: "new", open: "studio", text: "The Architecture Studio’s second wing, The art of code: five eras of coding as machines that come apart." },
+      { kind: "new", open: "news", text: "A daily news wire on the desktop, three editions a day, now with World and Finance lanes." },
+      { kind: "mix", open: "radio", text: "The radio deck takes three tapes: BADCO, CRATE, and CLICKWHEEL, the DJ sets off Raf’s iPod." },
+      { kind: "tweak", text: "Each Architecture Studio room has a scene of its own." },
+      { kind: "tweak", text: "One typeface across the site." },
+      { kind: "fix", text: "Short links that work: /lab, /world, /raf-os and /news." },
+      { kind: "retired", text: "At the controls moved to the Lab’s archive. Its link still works." },
+    ],
+  },
+  {
+    date: "2026-11-29",
+    changes: [
+      { kind: "new", open: "world", text: "Raffi World: Brooklyn street names on the HUD and the map, a barber and a thrift on Atlantic Ave, and the Hudson Line upstate to an antique barn with crates to dig." },
+      { kind: "new", open: "world", text: "A DJ gig at Casa Estrella, played on Ghost Deck." },
+      { kind: "new", text: "Six people around the city, each with a story." },
+      { kind: "new", text: "Play Raffi World with a gamepad." },
+      { kind: "tweak", text: "A touch HUD that gets out of the way while you move." },
+      { kind: "fix", text: "On iPhone, a tape’s mix plays, and the World fills a sideways phone." },
+    ],
+  },
+  {
+    date: "2026-11-28",
+    changes: [
+      { kind: "tweak", text: "Driving in Raffi World: steering that follows the car, junctions that flow, and police on the streets." },
+      { kind: "tweak", text: "Walking, running and street fights feel natural." },
+    ],
+  },
+  {
+    date: "2026-11-17",
+    changes: [
+      { kind: "new", text: "A 404 page that plays a mix, System Properties, and a Konami code." },
+      { kind: "new", open: "world", text: "Raffi World gets street life, and graphics tuned to what each device can hold." },
+    ],
+  },
+  {
+    date: "2026-11-07",
+    changes: [
+      { kind: "mix", text: "Every raf and BadCompany mix on SoundCloud, Bowery Land first." },
+      { kind: "tweak", open: "games", text: "Parachute: landing-pad bullseyes, streaks and wind. Personal bests across the games." },
+      { kind: "fix", open: "games", text: "Minesweeper fixed, and Snake upgraded." },
+    ],
+  },
+  {
+    date: "2026-11-02",
+    changes: [{ kind: "new", open: "blogroll", text: "The blogroll adds Ported2Browser." }],
+  },
+]
+
+/** "Friday, December 4, 2026": the date as people say it. */
+export function changeDayLabel(date: string) {
+  const [year, month, day] = date.split("-").map(Number)
+  return new Intl.DateTimeFormat("en-US", { timeZone: "UTC", weekday: "long", month: "long", day: "numeric", year: "numeric" }).format(Date.UTC(year, month - 1, day, 12))
+}

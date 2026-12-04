@@ -27,6 +27,7 @@ const RafOsTerminal = dynamic(() => import("./components/RafOsTerminal"))
 const LabWindow = dynamic(() => import("./components/LabWindow"))
 const SystemPropertiesWindow = dynamic(() => import("./components/SystemPropertiesWindow"))
 const NewsWindow = dynamic(() => import("./components/NewsWindow"))
+const ChangelogWindow = dynamic(() => import("./components/ChangelogWindow"))
 
 // Column by column on a wide screen: the everyday apps first, then the work.
 const DESKTOP_SHORTCUTS = [
@@ -39,6 +40,7 @@ const DESKTOP_SHORTCUTS = [
   { action: "projects", icon: "🛠️", label: "PROJECTS", description: "Things being made" },
   { action: "notes", icon: "📝", label: "NOTES", description: "Writing, research & talks" },
   { action: "startup", icon: "💡", label: "RAF OS", description: "AI pitch review" },
+  { action: "changelog", icon: "🗒️", label: "CHANGELOG.txt", description: "What’s new on the site" },
 ] as const
 
 // Keep every window in a stable DOM slot. Visual ordering is supplied through
@@ -58,6 +60,7 @@ const WINDOW_SLOTS = [
   "counter",
   "lab",
   "system",
+  "changelog",
 ] as const
 
 const WELCOME_COLLAPSED_KEY = "raffi:welcome-collapsed"
@@ -88,6 +91,7 @@ export default function Home() {
     world: false,
     lab: false,
     system: false,
+    changelog: false,
   })
   const [labSlug, setLabSlug] = useState<LabSlug>(DEFAULT_LAB_SLUG)
   const [notesTab, setNotesTab] = useState<"articles" | "research" | undefined>(undefined)
@@ -369,6 +373,18 @@ export default function Home() {
             isOpen={openWindows.counter}
             onClose={() => closeWindow("counter")}
             title="By the Numbers"
+          />
+        )
+      case "changelog":
+        return (
+          <ChangelogWindow
+            isOpen={openWindows.changelog}
+            onClose={() => closeWindow("changelog")}
+            onOpen={(link) => {
+              if (link === "radio") return setRadioOpen(true)
+              if (link === "studio") return openWindow("lab", "architecture-studio")
+              openWindow(link)
+            }}
           />
         )
       case "lab":

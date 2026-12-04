@@ -107,7 +107,8 @@ export default function DesktopIcon({ icon, label, description, onClick }: Deskt
           textShadow: '1px 1px 2px rgba(0,0,0,0.9), -1px -1px 2px rgba(0,0,0,0.9), 1px -1px 2px rgba(0,0,0,0.9), -1px 1px 2px rgba(0,0,0,0.9)'
         }}
       >
-        {label}
+        {/* A long file name wraps before its extension, as on a real desktop. */}
+        {label.replace(/(\.[a-z0-9]+)$/i, "\u200B$1")}
       </span>
       {description && (
         <span

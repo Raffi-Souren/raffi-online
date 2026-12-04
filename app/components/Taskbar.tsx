@@ -34,6 +34,7 @@ const WINDOW_TITLES: Record<string, string> = {
   counter: "BY THE NUMBERS",
   lab: "LAB",
   system: "SYSTEM PROPERTIES",
+  changelog: "CHANGELOG.txt",
 }
 
 export default function Taskbar({
