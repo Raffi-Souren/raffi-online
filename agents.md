@@ -91,7 +91,7 @@ lib/
 | Component | File | Notes |
 |---|---|---|
 | WindowShell | `components/ui/WindowShell.tsx` | **Canonical** window wrapper. Blue title bar, ESC-to-close, focus trap, scroll lock. All windows use this. |
-| Taskbar | `app/components/Taskbar.tsx` | Fixed bottom bar. Start button, quick launch, window list, clock. |
+| Taskbar | `app/components/Taskbar.tsx` | Fixed bottom bar. Start button, quick launch (Show desktop first: it minimizes what's open, and a second tap brings those windows back), window list, clock. |
 | DesktopIcon | `components/ui/DesktopIcon.tsx` | Desktop shortcut buttons. Pure inline styles. |
 | StartMenu | `components/ui/StartMenu.tsx` | Start menu overlay. Pure inline styles. |
 | DiggingInTheCrates | `app/components/DiggingInTheCrates.tsx` | SoundCloud player. Track data lives in `data/crates-tracks.ts`. |
@@ -165,6 +165,7 @@ One station, on the air on the New York clock. The broadcast day runs 6 AM to 6 
 2. Add to `openWindows` state in `app/page.tsx`
 3. Add `<DesktopIcon>` in the desktop grid
 4. Add the window render block in `app/page.tsx`
+5. Check it on a phone. Under 768px the same icons form the handheld home screen (`.desktop-shortcuts` in `app/globals.css`): four to a row at the bottom, on a blue deck that runs into the taskbar; six on a phone held sideways, three under 340px. The grid's `::before` (the wallpaper between today's card and the apps) and `::after` (the deck) are layout, not decoration: keep both when restyling it
 
 ## PR and Commit Guidelines
 

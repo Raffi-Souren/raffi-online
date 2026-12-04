@@ -220,6 +220,22 @@ export default function Home() {
     setShowStartMenu(false)
   }
 
+  // Show desktop: the windows it hid, so a second press brings them back.
+  const [hiddenByShowDesktop, setHiddenByShowDesktop] = useState<string[]>([])
+  const visibleWindows = WINDOW_SLOTS.filter((name) => openWindows[name] && !minimizedWindows[name])
+  const showDesktopBack = hiddenByShowDesktop.filter((name) => openWindows[name] && minimizedWindows[name])
+  const showDesktop = () => {
+    setShowStartMenu(false)
+    if (visibleWindows.length) {
+      setHiddenByShowDesktop(visibleWindows)
+      setMinimizedWindows((previous) => ({ ...previous, ...Object.fromEntries(visibleWindows.map((name) => [name, true])) }))
+      return
+    }
+    setHiddenByShowDesktop([])
+    // Back in the order they were stacked, so the one on top before is on top again.
+    for (const name of [...showDesktopBack].sort((a, b) => windowOrder.indexOf(a) - windowOrder.indexOf(b))) openWindow(name)
+  }
+
   let activeWindow: string | null = null
   for (let index = windowOrder.length - 1; index >= 0; index--) {
     const name = windowOrder[index]
@@ -501,6 +517,8 @@ export default function Home() {
         activeWindow={activeWindow}
         radioOpen={radioOpen}
         onRadioClick={() => setRadioOpen((open) => !open)}
+        onShowDesktop={showDesktop}
+        showDesktopReady={visibleWindows.length > 0 || showDesktopBack.length > 0}
       />
 
       {showStartMenu && (

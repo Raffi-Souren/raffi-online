@@ -33,6 +33,7 @@ export const CHANGELOG: readonly ChangeDay[] = [
   {
     date: "2026-12-04",
     changes: [
+      { kind: "new", text: "On a phone, the desktop is a home screen now: the apps sit low, four to a row, where your thumb is. The house in the taskbar clears the screen, and brings your windows back." },
       { kind: "new", open: "startup", text: "RAF OS opens on a menu now, like an old IBM terminal: Command ===>, F-keys and a status line. Ask it about Raf's work; every answer runs five times and shows how many runs agreed." },
       { kind: "new", open: "radio", text: "RAF RADIO is on the air: one station on New York time, so everyone tuned in hears the same second. Five shows a day, from Morning Crate at 6 AM to After Hours till sign-off." },
       { kind: "tweak", text: "The tapes, the iPod, the ? block and the World play your pick. Back to live returns you to the broadcast." },

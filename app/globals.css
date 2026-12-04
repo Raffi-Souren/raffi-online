@@ -130,6 +130,88 @@
 
 }
 
+/* Handheld mode. A phone held upright gets a home screen for thumbs rather
+   than a shrunken desktop: four columns of apps sit low, within reach of a
+   thumb, on a Luna-blue deck that runs into the taskbar. Today's card stays
+   on top, and the wallpaper shows between. The empty row between them takes
+   the spare height (`1fr`), so on a short screen it shrinks to nothing and
+   the page scrolls as before. */
+@media (max-width: 767px) {
+  .desktop-shortcuts {
+    grid-template-columns: repeat(4, minmax(0, 7.5rem));
+    /* The card, the wallpaper, then rows for the apps: the rows they don't use take no height. */
+    grid-template-rows: auto 1fr repeat(8, auto);
+    justify-content: center;
+    gap: 0;
+    padding: calc(0.75rem + env(safe-area-inset-top, 0px)) calc(0.5rem + env(safe-area-inset-right, 0px)) 0.75rem
+      calc(0.5rem + env(safe-area-inset-left, 0px));
+  }
+  /* The wallpaper between the card and the apps. It spans the card's row
+     too, so the apps start below it whether or not the card is open. */
+  .desktop-shortcuts::before {
+    content: "";
+    grid-row: 1 / 3;
+    grid-column: 1 / -1;
+  }
+  .desktop-welcome {
+    grid-row: 1;
+    margin-bottom: 0.75rem;
+  }
+  /* The deck. Positioned in the apps' rows, so it takes no cell; across, it
+     runs to the screen's edges, and down past the padding to the taskbar. */
+  .desktop-shortcuts::after {
+    content: "";
+    position: absolute;
+    grid-row: 3 / -1;
+    top: -0.75rem;
+    right: 0;
+    bottom: -0.75rem;
+    left: 0;
+    z-index: -1;
+    border-top: 2px solid #3e80f1;
+    border-radius: 18px 18px 0 0;
+    background: linear-gradient(to bottom, rgba(36, 93, 218, 0.62), rgba(24, 70, 186, 0.86));
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 -4px 14px rgba(0, 0, 0, 0.2);
+  }
+  .desktop-shortcut {
+    padding: 2px 0;
+  }
+  /* The whole column is the target, and a name like CHANGELOG keeps its line. */
+  .desktop-shortcut > button {
+    padding-inline: 2px !important;
+    max-width: none !important;
+  }
+  /* A tooltip opens above its app: below the bottom row there's only the taskbar. */
+  .desktop-shortcut [role="tooltip"] {
+    top: auto !important;
+    bottom: calc(100% - 6px);
+  }
+}
+
+/* The narrowest phones keep three to a row, so every name still fits. */
+@media (max-width: 339px) {
+  .desktop-shortcuts {
+    grid-template-columns: repeat(3, minmax(0, 7.5rem));
+  }
+}
+
+/* A phone on its side has the width for six to a row, and not the height for more rows. */
+@media (max-width: 767px) and (orientation: landscape) and (max-height: 500px) {
+  .desktop-shortcuts {
+    grid-template-columns: repeat(6, minmax(0, 6.5rem));
+  }
+}
+
+/* A tap presses the app in, like a button on a handheld. */
+@media (pointer: coarse) and (prefers-reduced-motion: no-preference) {
+  .desktop-shortcut > button {
+    transition: transform 0.12s ease, background-color 0.2s !important;
+  }
+  .desktop-shortcut > button:active {
+    transform: scale(0.92);
+  }
+}
+
 /* Held game controls (steer, gas, d-pad), and whole game screens. React's
    inline `userSelect` only emits the unprefixed property, and iOS Safari
    still needs the -webkit- prefixed selection and callout rules, so a long

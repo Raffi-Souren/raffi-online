@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, useEffect } from "react"
-import { ArrowUpRight, CassetteTape, Disc, Gamepad2, Minus, User } from "lucide-react"
+import { ArrowUpRight, CassetteTape, Disc, Gamepad2, House, Minus, User } from "lucide-react"
 
 interface TaskbarProps {
   onStartClick: () => void
@@ -18,6 +18,10 @@ interface TaskbarProps {
   /** The radio tuner, opened from the tray. */
   radioOpen?: boolean
   onRadioClick?: () => void
+  /** Show desktop, as on XP's Quick Launch: hides every window, and a second press brings them back. */
+  onShowDesktop?: () => void
+  /** False when there is nothing to hide or bring back. */
+  showDesktopReady?: boolean
 }
 
 const WINDOW_TITLES: Record<string, string> = {
@@ -49,6 +53,8 @@ export default function Taskbar({
   activeWindow = null,
   radioOpen = false,
   onRadioClick,
+  onShowDesktop,
+  showDesktopReady = false,
 }: TaskbarProps) {
   const [currentTime, setCurrentTime] = useState("12:00 AM")
 
@@ -225,6 +231,31 @@ export default function Taskbar({
             flexShrink: 0,
           }}
         >
+          {onShowDesktop && (
+            <button
+              type="button"
+              onClick={onShowDesktop}
+              className="tap-bar hover:bg-[#3E80F1] rounded transition-colors"
+              data-show-desktop
+              aria-disabled={showDesktopReady ? undefined : true}
+              style={{
+                backgroundColor: "transparent",
+                border: "none",
+                cursor: showDesktopReady ? "pointer" : "default",
+                width: "32px",
+                height: "32px",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                padding: "4px",
+                opacity: showDesktopReady ? 1 : 0.55,
+              }}
+              title="Show desktop"
+              aria-label="Show desktop"
+            >
+              <House size={19} className="text-white drop-shadow-md" />
+            </button>
+          )}
           <button
             type="button"
             onClick={() => onWindowClick("crates")}
