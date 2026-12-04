@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState, type CSSProperties } from "react"
 import { ArrowLeft, ArrowRight, Building2, ExternalLink, Minus, Plus, RotateCcw, RotateCw } from "lucide-react"
 import { getResearchArchitecture, RESEARCH_ARCHITECTURES, type ResearchArchitecture, type ResearchArchitectureId } from "@/data/research-architectures"
 import type { ArchitectureSceneController, ArchitectureSceneState, RoomLabelPoint } from "./architecture-scene"
+import CodeHistory from "./CodeHistory"
 
 const focus = "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#225fa5]"
 const button: CSSProperties = { display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 6, minHeight: 36, border: "1px solid #afbecb", background: "#fff", color: "#2b4860", borderRadius: 3, padding: "7px 10px", fontSize: 12, cursor: "pointer" }
@@ -13,8 +14,8 @@ function WorkflowDiagram({ architecture, selectedIndex, onEnter }: { architectur
   return (
     <svg data-testid="architecture-diagram" role="img" aria-label={`${architecture.label} workflow, six connected stations. Use the room directory to enter a station.`} viewBox="0 0 900 420" style={{ display: "block", width: "100%", height: "100%", background: "#edf2f6" }}>
       <defs><marker id={markerId} markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8" fill="#5b85ad" /></marker></defs>
-      <text x="40" y="27" fill="#657e94" fontSize="14" fontFamily="Tahoma, sans-serif">{architecture.levels[0]}</text>
-      <text x="40" y="252" fill="#657e94" fontSize="14" fontFamily="Tahoma, sans-serif">{architecture.levels[1]}</text>
+      <text x="40" y="27" fill="#657e94" fontSize="14">{architecture.levels[0]}</text>
+      <text x="40" y="252" fill="#657e94" fontSize="14">{architecture.levels[1]}</text>
       {[0, 1, 3, 4].map((index) => {
         const x = 280 + index % 3 * 290
         const y = index < 3 ? 102 : 327
@@ -29,8 +30,8 @@ function WorkflowDiagram({ architecture, selectedIndex, onEnter }: { architectur
           <g key={station.id} onClick={() => onEnter(index)} style={{ cursor: "pointer" }}>
             <rect x={x} y={y} width="240" height="100" rx="3" fill={selected ? "#225fa5" : "#ffffff"} stroke={selected ? "#225fa5" : "#acbdcb"} strokeWidth={selected ? 3 : 1} />
             <text x={x + 14} y={y + 25} fill={selected ? "#cfdef0" : "#658098"} fontSize="13" fontFamily="monospace">{String(index + 1).padStart(2, "0")}</text>
-            <text x={x + 14} y={y + 52} fill={selected ? "#ffffff" : "#253e54"} fontSize="18" fontWeight="bold" fontFamily="Tahoma, sans-serif">{station.title}</text>
-            <text x={x + 14} y={y + 78} fill={selected ? "#dce8f4" : "#657b8e"} fontSize="12" fontFamily="Tahoma, sans-serif">{station.subtitle}</text>
+            <text x={x + 14} y={y + 52} fill={selected ? "#ffffff" : "#253e54"} fontSize="18" fontWeight="bold">{station.title}</text>
+            <text x={x + 14} y={y + 78} fill={selected ? "#dce8f4" : "#657b8e"} fontSize="12">{station.subtitle}</text>
           </g>
         )
       })}
@@ -40,6 +41,8 @@ function WorkflowDiagram({ architecture, selectedIndex, onEnter }: { architectur
 
 export default function ResearchArchitecture({ active = true, motionPaused = false, initialProject = "dfah", onOpenResearch }: { active?: boolean; motionPaused?: boolean; initialProject?: ResearchArchitectureId; onOpenResearch?: () => void }) {
   const [projectId, setProjectId] = useState<ResearchArchitectureId>(initialProject)
+  // Two wings: the research rooms, and the history of the craft itself.
+  const [wing, setWing] = useState<"research" | "code">("research")
   const [selectedIndex, setSelectedIndex] = useState(0)
   const [entered, setEntered] = useState(false)
   const [view, setView] = useState<"3d" | "2d">("3d")
@@ -104,7 +107,7 @@ export default function ResearchArchitecture({ active = true, motionPaused = fal
   }, [])
 
   useEffect(() => {
-    if (view !== "3d") return
+    if (view !== "3d" || wing !== "research") return
     let cancelled = false
     setReady(false)
     setUnavailable(false)
@@ -125,7 +128,7 @@ export default function ResearchArchitecture({ active = true, motionPaused = fal
       controllerRef.current?.dispose()
       controllerRef.current = null
     }
-  }, [view, attempt])
+  }, [view, attempt, wing])
 
   useEffect(() => {
     controllerRef.current?.update({ architecture, selectedIndex, entered, active, motionPaused: motionPaused || reducedMotion })
@@ -136,17 +139,26 @@ export default function ResearchArchitecture({ active = true, motionPaused = fal
   const changeProject = (id: ResearchArchitectureId) => { setProjectId(id); setSelectedIndex(0); setEntered(false) }
 
   return (
-    <section data-lab-experiment="architecture-studio" data-architecture-project={projectId} data-architecture-mode={entered ? "room" : "mall"} style={{ background: "#f6f8f9", color: "#263f53", border: "1px solid #b7c5cf", fontFamily: "Tahoma, Verdana, sans-serif" }}>
+    <section data-lab-experiment="architecture-studio" data-architecture-wing={wing} data-architecture-project={projectId} data-architecture-mode={entered ? "room" : "mall"} style={{ background: "#f6f8f9", color: "#263f53", border: "1px solid #b7c5cf" }}>
       <header style={{ padding: "16px 18px", borderBottom: "1px solid #c4d0d9" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 9 }}>
           <Building2 size={22} color="#225fa5" strokeWidth={1.7} aria-hidden="true" />
           <h3 style={{ margin: 0, fontSize: 21, letterSpacing: -0.6, fontWeight: 700 }}>Raffi’s Architecture Studio</h3>
         </div>
-        <p style={{ margin: "6px 0 13px", fontSize: 12, lineHeight: 1.6, color: "#5b7285" }}>Enter a room. Follow the connections. See how the research works.</p>
-        <div role="group" aria-label="Research projects" style={{ display: "flex", flexWrap: "wrap", gap: 5 }}>
-          {RESEARCH_ARCHITECTURES.map((project) => <button type="button" key={project.id} aria-pressed={projectId === project.id} onClick={() => changeProject(project.id)} className={focus} style={{ ...button, background: projectId === project.id ? "#225fa5" : "#ffffff", color: projectId === project.id ? "#ffffff" : "#385770", borderColor: projectId === project.id ? "#225fa5" : "#b4c3cf", fontWeight: projectId === project.id ? 700 : 400 }}>{project.label}</button>)}
+        <div role="group" aria-label="Studio wings" style={{ display: "inline-flex", margin: "11px 0 0", border: "1px solid #9fb2c2", borderRadius: 4, overflow: "hidden" }}>
+          {([{ id: "research", label: "Research rooms" }, { id: "code", label: "The art of code" }] as const).map((entry) => (
+            <button key={entry.id} type="button" aria-pressed={wing === entry.id} onClick={() => setWing(entry.id)} className={focus} style={{ ...button, border: 0, borderRadius: 0, minHeight: 38, padding: "8px 13px", background: wing === entry.id ? "#dbe7f1" : "#ffffff", color: wing === entry.id ? "#173f6d" : "#385770", fontWeight: wing === entry.id ? 700 : 400 }}>{entry.label}</button>
+          ))}
         </div>
+        {wing === "research" && <>
+          <p style={{ margin: "10px 0 13px", fontSize: 12, lineHeight: 1.6, color: "#5b7285" }}>Enter a room. Follow the connections. See how the research works.</p>
+          <div role="group" aria-label="Research projects" style={{ display: "flex", flexWrap: "wrap", gap: 5 }}>
+            {RESEARCH_ARCHITECTURES.map((project) => <button type="button" key={project.id} aria-pressed={projectId === project.id} onClick={() => changeProject(project.id)} className={focus} style={{ ...button, background: projectId === project.id ? "#225fa5" : "#ffffff", color: projectId === project.id ? "#ffffff" : "#385770", borderColor: projectId === project.id ? "#225fa5" : "#b4c3cf", fontWeight: projectId === project.id ? 700 : 400 }}>{project.label}</button>)}
+          </div>
+        </>}
       </header>
+
+      {wing === "code" ? <CodeHistory active={active} motionPaused={motionPaused} /> : <>
 
       <div style={{ padding: "12px 16px", borderBottom: "1px solid #c4d0d9", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10, background: "#eef3f6" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", fontSize: 12 }}>
@@ -184,7 +196,7 @@ export default function ResearchArchitecture({ active = true, motionPaused = fal
                         className="hover:brightness-110"
                         style={{ position: "absolute", left: 0, top: 0, visibility: "hidden", pointerEvents: "auto", display: "flex", flexDirection: "column", alignItems: "center", padding: 0, border: 0, background: "none", cursor: "pointer", opacity: entered && !selected ? 0.5 : 1, transition: "opacity 160ms ease-out" }}
                       >
-                        <span style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 2, whiteSpace: "nowrap", padding: inside ? "8px 12px 9px" : "5px 9px", background: selected ? "#1f5b9e" : "#ffffff", color: selected ? "#ffffff" : "#1b3044", border: `1px solid ${selected ? "#17497f" : "#90a7ba"}`, borderRadius: 3, boxShadow: "0 1px 0 rgba(27, 48, 68, 0.2), 0 6px 14px rgba(27, 48, 68, 0.16)", fontFamily: "Tahoma, Verdana, sans-serif", fontSize: inside ? 15 : 12.5, fontWeight: 700, lineHeight: 1.2, textAlign: "left" }}>
+                        <span style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 2, whiteSpace: "nowrap", padding: inside ? "8px 12px 9px" : "5px 9px", background: selected ? "#1f5b9e" : "#ffffff", color: selected ? "#ffffff" : "#1b3044", border: `1px solid ${selected ? "#17497f" : "#90a7ba"}`, borderRadius: 3, boxShadow: "0 1px 0 rgba(27, 48, 68, 0.2), 0 6px 14px rgba(27, 48, 68, 0.16)", fontSize: inside ? 15 : 12.5, fontWeight: 700, lineHeight: 1.2, textAlign: "left" }}>
                           <span style={{ display: "flex", alignItems: "baseline", gap: 7 }}>
                             <span style={{ fontFamily: "'IBM Plex Mono', ui-monospace, monospace", fontSize: inside ? 12 : 11, color: selected ? "#cde0f6" : "#225fa5" }}>{String(index + 1).padStart(2, "0")}</span>
                             {titled && <span>{entry.title}</span>}
@@ -246,6 +258,7 @@ export default function ResearchArchitecture({ active = true, motionPaused = fal
           {onOpenResearch && <button type="button" onClick={onOpenResearch} className={`${focus} hover:underline`} style={{ color: "#225fa5", fontSize: 11, padding: "5px 0" }}>More research</button>}
         </div>
       </div>
+      </>}
       <style jsx>{`
         @media (min-width: 900px) {
           .research-architecture-body { grid-template-columns: minmax(0, 1fr) 270px !important; }

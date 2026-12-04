@@ -31,7 +31,7 @@ export default function NotFoundDeck() {
   const playing = mixSelected && isPlaying
   const loading = mixSelected && isLoading && !needsTap
   const deck = mixSelected && error ? "error" : loading ? "loading" : playing && !needsTap ? "playing" : "idle"
-  const label = mixSelected && error ? "Try again" : mixSelected && needsTap ? "Tap to play" : loading ? "Tuning in…" : playing ? "Pause the mix" : mixSelected ? "Resume the mix" : "Play the mix"
+  const label = mixSelected && error ? "Try again" : mixSelected && needsTap ? "Tap to play" : loading ? "Cueing…" : playing ? "Pause the mix" : mixSelected ? "Resume the mix" : "Play the mix"
 
   const play = () => {
     if (mixSelected) {

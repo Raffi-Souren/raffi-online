@@ -1,6 +1,7 @@
 import * as THREE from "three"
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js"
 import type { ResearchArchitecture } from "@/data/research-architectures"
+import { furnishRoom, type Animator, type MaterialOptions, type RoomParts } from "./architecture-rooms"
 
 export interface ArchitectureSceneState {
   architecture: ResearchArchitecture
@@ -33,6 +34,8 @@ interface Room {
   floor: THREE.Mesh<THREE.BoxGeometry, THREE.MeshStandardMaterial>
   outline: THREE.LineSegments<THREE.EdgesGeometry, THREE.LineBasicMaterial>
   hit: THREE.Mesh<THREE.BoxGeometry, THREE.MeshBasicMaterial>
+  /** The ring under the room's resident, shown while the room is selected. */
+  marker: THREE.Object3D
 }
 
 // The overview keeps the original three-quarter view; rooms are seen more
@@ -42,6 +45,8 @@ const TOP_DIRECTION = new THREE.Vector3(0, 1, 0.09).normalize()
 const ROOM_DIRECTION = new THREE.Vector3(2.6, 3.3, 7.4).normalize()
 const CAMERA_DISTANCE = 30
 const ROOM_SIZE = new THREE.Vector3(3.87, 2.02, 2.65)
+// The residents move at about 30 frames a second; the camera tween runs at full rate.
+const AMBIENT_FRAME_MS = 33
 
 /**
  * Cutaway rooms, route picking and an orbit camera; no account data or assets.
@@ -89,6 +94,13 @@ export function createArchitectureScene(
   const materials = new Set<THREE.Material>()
   let rooms: Room[] = []
   let routeMaterials: THREE.MeshBasicMaterial[] = []
+  let animators: Animator[] = []
+  let parts: RoomParts | null = null
+  const materialCache = new Map<string, THREE.Material>()
+  // Set when something changed and the next frame must draw; ambient frames only move residents.
+  let dirty = true
+  let lastDrawn = 0
+  let onStage = true
   let stairBounds = new THREE.Box3()
   let state = initial
   let frame = 0
@@ -102,7 +114,6 @@ export function createArchitectureScene(
   const geo = <T extends THREE.BufferGeometry>(value: T) => { geometries.add(value); return value }
   const mat = <T extends THREE.Material>(value: T) => { materials.add(value); return value }
   const finish = (color: number, opacity = 1) => mat(new THREE.MeshStandardMaterial({ color, roughness: 0.82, metalness: 0.06, transparent: opacity < 1, opacity, depthWrite: opacity === 1 }))
-  const flat = (color: number) => mat(new THREE.MeshBasicMaterial({ color }))
   const box = (size: [number, number, number], position: [number, number, number], surface: THREE.Material) => {
     const mesh = new THREE.Mesh(geo(new THREE.BoxGeometry(...size)), surface)
     mesh.position.set(...position)
@@ -116,8 +127,36 @@ export function createArchitectureScene(
     materials.forEach((value) => value.dispose())
     geometries.clear()
     materials.clear()
+    materialCache.clear()
     rooms = []
     routeMaterials = []
+    animators = []
+    parts = null
+  }
+
+  /** Shared unit shapes and colours for the furnishing; disposed with the model. */
+  function roomParts(): RoomParts {
+    if (parts) return parts
+    const material = (color: number, options: MaterialOptions = {}) => {
+      const opacity = options.opacity ?? 1
+      const key = `${color}:${options.glow ? 1 : 0}:${opacity}:${options.rough ?? ""}`
+      const cached = options.unique ? undefined : materialCache.get(key)
+      if (cached) return cached
+      const made = mat(options.glow
+        ? new THREE.MeshBasicMaterial({ color, transparent: opacity < 1, opacity, depthWrite: opacity === 1 })
+        : new THREE.MeshStandardMaterial({ color, roughness: options.rough ?? 0.78, metalness: 0.04, transparent: opacity < 1, opacity, depthWrite: opacity === 1 }))
+      if (!options.unique) materialCache.set(key, made)
+      return made
+    }
+    parts = {
+      box: geo(new THREE.BoxGeometry(1, 1, 1)),
+      cylinder: geo(new THREE.CylinderGeometry(0.5, 0.5, 1, 18)),
+      sphere: geo(new THREE.SphereGeometry(0.5, 18, 12)),
+      cone: geo(new THREE.ConeGeometry(0.5, 1, 14)),
+      torus: geo(new THREE.TorusGeometry(0.5, 0.06, 8, 28)),
+      material,
+    }
+    return parts
   }
 
   function makeRoom(index: number) {
@@ -134,14 +173,12 @@ export function createArchitectureScene(
     box([0.1, 0.75, 2.6], [x + 1.86, y + 0.47, z], plaster)
     box([3.75, 0.16, 0.18], [x, y + 1.97, z + 1.2], edge)
     box([0.12, 1.9, 0.12], [x + 1.84, y + 1.02, z + 1.2], edge)
-    // A workbench and terminal turn each stage into a small room, not a card.
-    const bench = finish(0xa9bccb)
-    box([1.65, 0.1, 0.72], [x, y + 0.72, z - 0.1], bench)
-    for (const dx of [-0.7, 0.7]) box([0.08, 0.62, 0.5], [x + dx, y + 0.38, z - 0.1], edge)
-    box([0.76, 0.49, 0.08], [x, y + 1.04, z - 0.2], finish(0x2c4359))
-    box([0.66, 0.37, 0.01], [x, y + 1.05, z - 0.151], flat(0x74a8c8))
-    box([0.5, 0.025, 0.18], [x, y + 0.79, z + 0.12], finish(0xe9edf1))
-    box([0.42, 0.6, 0.46], [x + 1.2, y + 0.4, z - 0.77], finish(0x6f8d8a))
+    // Each step is its own furnished room, with a resident at work in it.
+    const dressed = new THREE.Group()
+    dressed.position.set(x, y + 0.115, z)
+    model.add(dressed)
+    const furnished = furnishRoom(state.architecture.stations[index]?.id ?? "", dressed, roomParts())
+    animators.push(...furnished.animators)
     const center = new THREE.Vector3(x, y + 1.02, z)
     const outline = new THREE.LineSegments(
       geo(new THREE.EdgesGeometry(new THREE.BoxGeometry(ROOM_SIZE.x, ROOM_SIZE.y, ROOM_SIZE.z))),
@@ -160,6 +197,7 @@ export function createArchitectureScene(
       floor,
       outline,
       hit,
+      marker: furnished.marker,
     })
   }
 
@@ -203,6 +241,7 @@ export function createArchitectureScene(
       room.floor.material.color.setHex(selected ? 0x9cc1e4 : 0xd3dde6)
       room.outline.material.color.setHex(selected ? 0x225fa5 : 0x8299ad)
       room.outline.material.opacity = selected ? 1 : 0.6
+      room.marker.visible = selected
     })
     routeMaterials.forEach((surface, index) => surface.color.setHex(index === state.selectedIndex - 1 || index === state.selectedIndex ? 0x225fa5 : 0x7f9fbd))
   }
@@ -243,10 +282,17 @@ export function createArchitectureScene(
     return room.bounds.clone().expandByPoint(corner.copy(room.label).setY(room.label.y + 0.6)).expandByScalar(0.2)
   }
 
-  function request() {
+  function schedule() {
     if (frame || disposed || lost || !state.active || document.hidden) return
     frame = requestAnimationFrame(draw)
   }
+
+  function request() {
+    dirty = true
+    schedule()
+  }
+
+  const ambient = () => animators.length > 0 && !state.motionPaused && onStage
 
   function setCamera(position: THREE.Vector3, target: THREE.Vector3, zoom: number, animate = true) {
     if (!animate || state.motionPaused) {
@@ -294,6 +340,12 @@ export function createArchitectureScene(
   function draw(now: number) {
     frame = 0
     if (disposed || lost || !state.active || document.hidden) return
+    if (!dirty && !tween && now - lastDrawn < AMBIENT_FRAME_MS) {
+      if (ambient()) schedule()
+      return
+    }
+    dirty = false
+    lastDrawn = now
     if (tween) {
       const t = state.motionPaused ? 1 : Math.min(1, (now - tween.started) / 430)
       const smooth = t * t * (3 - 2 * t)
@@ -304,6 +356,9 @@ export function createArchitectureScene(
       controls.update()
       if (t === 1) tween = null
     }
+    // Paused motion holds every resident in their rest pose.
+    const time = state.motionPaused ? 0 : now / 1000
+    for (const animate of animators) animate(time)
     try {
       renderer.render(scene, camera)
       placeLabels()
@@ -315,7 +370,7 @@ export function createArchitectureScene(
       lost = true
       onUnavailable()
     }
-    if (tween) request()
+    if (tween || ambient()) schedule()
   }
 
   function resize() {
@@ -366,6 +421,14 @@ export function createArchitectureScene(
   document.addEventListener("visibilitychange", visibility)
   const observer = new ResizeObserver(resize)
   observer.observe(host)
+  // Off screen, the residents stop; the stage still draws when asked to.
+  const stageWatch = typeof IntersectionObserver === "undefined"
+    ? null
+    : new IntersectionObserver((entries) => {
+      onStage = entries.some((entry) => entry.isIntersecting)
+      if (onStage) request()
+    })
+  stageWatch?.observe(host)
   build()
   resize()
   controls.enabled = state.active
@@ -404,6 +467,7 @@ export function createArchitectureScene(
       disposed = true
       cancelAnimationFrame(frame)
       observer.disconnect()
+      stageWatch?.disconnect()
       document.removeEventListener("visibilitychange", visibility)
       controls.removeEventListener("change", request)
       controls.removeEventListener("start", takeCamera)

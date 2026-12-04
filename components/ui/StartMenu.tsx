@@ -34,16 +34,17 @@ export default function StartMenu({ isOpen, onClose, onOpenWindow, onShowWelcome
   if (!isOpen) return null
 
   const menuItems = [
-    { icon: "👤", label: "About", description: "A little about me", action: () => onOpenWindow("about") },
-    { icon: "🌐", label: "Blogroll", description: "Sites and people I follow", action: () => onOpenWindow("blogroll") },
-    { icon: "🎮", label: "Games", description: "Pick up and play", action: () => onOpenWindow("games") },
+    { icon: "👤", label: "About", description: "Who’s behind this desktop", action: () => onOpenWindow("about") },
+    { icon: "📰", label: "News", description: "Today’s edition", action: () => onOpenWindow("news") },
     { icon: "🎧", label: "iPod", description: "Mixes & music", action: () => onOpenWindow("ipod") },
-    { icon: "🛠️", label: "Projects", description: "Things I’m making", action: () => onOpenWindow("projects") },
-    { icon: "🧪", label: "Lab", description: "Music, hardware & research experiments", action: () => onOpenWindow("lab") },
+    { icon: "🎮", label: "Games", description: "Pick up and play", action: () => onOpenWindow("games") },
+    { icon: "🌐", label: "Blogroll", description: "Sites and people worth a visit", action: () => onOpenWindow("blogroll") },
+    { icon: "🧪", label: "Lab", description: "Experiments, papers & architecture", action: () => onOpenWindow("lab") },
+    { icon: "🛠️", label: "Projects", description: "Things being made", action: () => onOpenWindow("projects") },
     { icon: "📝", label: "Notes", description: "Writing, research & talks", action: () => onOpenWindow("notes") },
     { icon: "💡", label: "RAF OS", description: "AI pitch review", action: () => onOpenWindow("startup") },
     { icon: "🖥️", label: "My Computer", description: "System properties & high scores", action: () => onOpenWindow("system") },
-    ...(onShowWelcome ? [{ icon: "📄", label: "welcome.txt", description: "Reopen the welcome cassette", action: onShowWelcome }] : []),
+    ...(onShowWelcome ? [{ icon: "📄", label: "welcome.txt", description: "Today’s card: the mix and the headlines", action: onShowWelcome }] : []),
   ]
 
   return (

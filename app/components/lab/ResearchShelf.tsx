@@ -53,7 +53,7 @@ export default function ResearchShelf({ onOpenNotes, onOpenArchitecture }: Resea
   }
 
   return (
-    <section aria-label="Research library" data-research-library="true" style={{ padding: "12px clamp(10px, 2vw, 16px) 16px", color: "#1d2c43", fontFamily: "Tahoma, Verdana, sans-serif" }}>
+    <section aria-label="Research library" data-research-library="true" style={{ padding: "12px clamp(10px, 2vw, 16px) 16px", color: "#1d2c43" }}>
       <div style={{ background: "#ece9d8", border: "1px solid #7f9db9", borderRadius: 2, padding: "0 clamp(10px, 2vw, 16px) 14px", boxShadow: "inset 0 1px 0 #fff" }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap", padding: "9px 0", borderBottom: "1px solid #b9c7d9" }}>
           <p style={{ display: "flex", alignItems: "center", gap: 7, margin: 0, color: "#0a246a", fontSize: 13, fontWeight: 700 }}><BookOpen size={18} color="#245edb" aria-hidden="true" />Research library</p>

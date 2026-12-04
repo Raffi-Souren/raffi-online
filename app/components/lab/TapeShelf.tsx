@@ -191,7 +191,7 @@ const controlStyle: CSSProperties = {
   padding: "10px 14px",
   border: "1px solid #383a35",
   borderRadius: 3,
-  fontFamily: "Tahoma, Verdana, sans-serif",
+  fontFamily: "inherit",
   fontSize: 12,
   fontWeight: 700,
   cursor: "pointer",
@@ -315,7 +315,7 @@ export default function TapeShelf({ active = true, motionPaused = false }: TapeS
       data-selected-tape={selectedTrack.id}
       data-motion-paused={pausedMotion || !active ? "true" : "false"}
       aria-label="Tape Shelf"
-      style={{ background: PAPER, color: INK, fontFamily: "Tahoma, Verdana, sans-serif", overflow: "hidden", border: "1px solid #c4beac", borderRadius: 4 }}
+      style={{ background: PAPER, color: INK, overflow: "hidden", border: "1px solid #c4beac", borderRadius: 4 }}
     >
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, padding: "12px 16px", borderBottom: "1px solid #c4beac", flexWrap: "wrap" }}>
         <div style={{ display: "flex", alignItems: "baseline", gap: 9 }}>
@@ -430,7 +430,7 @@ export default function TapeShelf({ active = true, motionPaused = false }: TapeS
               style={{ ...controlStyle, background: INK, color: "#fff7e7", minWidth: 104 }}
             >
               {playingSelection ? <Pause size={15} aria-hidden="true" /> : <Play size={15} aria-hidden="true" />}
-              {tapToPlay ? "Tap to play" : playingSelection ? "Pause" : selectedIsCurrent && isLoading && isPlaying ? "Tuning in…" : selectedIsCurrent && !error ? "Resume" : "Play mix"}
+              {tapToPlay ? "Tap to play" : playingSelection ? "Pause" : selectedIsCurrent && isLoading && isPlaying ? "Cueing…" : selectedIsCurrent && !error ? "Resume" : "Play mix"}
             </button>
             <button type="button" aria-label="Pick a mix for me" className="tape-shelf-control" onClick={pickForMe} style={{ ...controlStyle, background: "#ece4d1", color: INK }}><Shuffle size={15} aria-hidden="true" />Pick for me</button>
           </div>
