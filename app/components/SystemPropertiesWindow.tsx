@@ -177,12 +177,12 @@ export default function SystemPropertiesWindow({ isOpen, onClose, onOpenWindow, 
         {tab === "scores" && (
           <div id="system-panel-scores" role="tabpanel" aria-labelledby="system-tab-scores" style={panel}>
             <h2 style={groupTitle}>Global top 10</h2>
-            <label style={{ ...line, display: "flex", gap: 8, alignItems: "center", marginBottom: 8 }}>
-              Game
-              <select value={game} onChange={(event) => setGame(event.target.value as ScoreboardId)} style={{ minHeight: 44, padding: "0 6px" }}>
+            <div style={{ ...line, display: "flex", gap: 8, alignItems: "center", marginBottom: 8 }}>
+              <label htmlFor="scoreboard-game">Game</label>
+              <select id="scoreboard-game" value={game} onChange={(event) => setGame(event.target.value as ScoreboardId)} style={{ minHeight: 44, padding: "0 6px" }}>
                 {SCOREBOARD_IDS.map(id => <option key={id} value={id}>{SCOREBOARDS[id].name}</option>)}
               </select>
-            </label>
+            </div>
             <div style={{ marginBottom: 16 }}><Leaderboard key={game} gameName={game} /></div>
             <h2 style={groupTitle}>Personal bests on this device:</h2>
             {bests.length ? (
