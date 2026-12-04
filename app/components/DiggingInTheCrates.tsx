@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react"
 import { Shuffle, CheckCircle, Pause, Play, RotateCcw, Trophy } from "lucide-react"
 import { useAudio } from "../context/AudioContext"
-import { GRAIL_MIX, SOUNDCLOUD_TRACKS, getRandomTrackIndex, type Track } from "@/data/audio-library"
+import { GRAIL_MIX, GRAIL_STORY, SOUNDCLOUD_TRACKS, getRandomTrackIndex, type Track } from "@/data/audio-library"
 import { SKIPPED_REPORT, type DigReport } from "@/lib/crate-run-engine"
 import { unlockGrail } from "@/lib/grail"
 import worldCheats from "../../public/world/data/cheats.json"
@@ -115,7 +115,7 @@ export default function DiggingInTheCrates({ isOpen, onClose, onWorldCheat }: Di
             <Trophy size={24} aria-hidden="true" style={{ flexShrink: 0, marginTop: 2 }} />
             <div>
               <p style={{ margin: 0, fontWeight: 800, fontSize: "1rem" }}>You found the holy grail</p>
-              <p style={{ margin: "0.25rem 0 0", fontSize: "0.875rem", lineHeight: 1.45 }}>This mix isn’t on the radio, a tape, the iPod or in the World. It’s yours now: look for the gold tape on the radio deck.</p>
+              <p style={{ margin: "0.25rem 0 0", fontSize: "0.875rem", lineHeight: 1.45 }}>{GRAIL_STORY.liner} It isn’t on the radio, a tape, the iPod or in the World. It’s yours now: look for the gold tape on the radio deck.</p>
             </div>
           </div>
         )}

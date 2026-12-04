@@ -1,4 +1,4 @@
-import { BADCOMPANY_MIXES, CURATED_MIXES, FEATURED_RAFS_CRATE, GRAIL_MIX, type Track } from "./audio-library"
+import { BADCOMPANY_MIXES, CURATED_MIXES, FEATURED_RAFS_CRATE, GRAIL_MIX, GRAIL_STORY, type Track } from "./audio-library"
 
 /**
  * The desktop radio is a tape deck with three tapes. A station's name and
@@ -42,7 +42,7 @@ export const RADIO_STATIONS: readonly RadioStation[] = [
 export const GRAIL_STATION: RadioStation = {
   id: "grail",
   name: "GRAIL",
-  tagline: "Found behind the start of Downtown Dig. Not on any other tape.",
+  tagline: GRAIL_STORY.tape,
   look: { shell: "#b8862b", edge: "#6e4f12", label: "#fff3cf", stripe: "#ffe08a", hub: "#fff3cf" },
   tracks: [GRAIL_MIX],
 }

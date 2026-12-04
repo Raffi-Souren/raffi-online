@@ -281,7 +281,7 @@ export const BADCOMPANY_MIXES: Track[] = [
  * The holy grail: the one mix that isn't on the radio, a tape, the iPod or in
  * the World. It hides behind the start of Downtown Dig (the ? block's level);
  * pull it from the crate and it stays on the radio deck as a gold tape.
- * Swap the mix here: nothing else names it.
+ * Swap the mix here, with its story below: nothing else names it.
  */
 export const GRAIL_MIX: Track = {
   id: "bc-iloveraffi",
@@ -289,6 +289,18 @@ export const GRAIL_MIX: Track = {
   artist: "raf",
   url: "https://api.soundcloud.com/tracks/321436500",
 }
+
+/** Where the grail comes from, as the sleeve, the shop, the reward card and the gold tape tell it. */
+export const GRAIL_STORY = {
+  /** Under the title, on the grail's sleeve in the crate. */
+  caption: "Raf’s opening set for Jidenna and iLoveMakonnen, Colgate Spring Party Weekend",
+  /** On the receipt, from behind the counter. */
+  shopTalk: "Where did you find that? That’s the Colgate set. Never made it onto a tape.",
+  /** On the card after the pull. */
+  liner: "iLoveRaffi is Raf’s opening set from Colgate’s Spring Party Weekend, back in college: the night he opened for Jidenna and iLoveMakonnen.",
+  /** The gold tape's line on the radio deck. */
+  tape: "Raf opening for Jidenna and iLoveMakonnen at Colgate’s Spring Party Weekend. Only on this tape.",
+} as const
 
 export const CURATED_MIXES: Track[] = [
   {

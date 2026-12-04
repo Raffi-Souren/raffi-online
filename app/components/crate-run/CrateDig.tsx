@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from "react"
 import { useAudio } from "../../context/AudioContext"
 import { ChevronLeft, ChevronRight, Trophy } from "lucide-react"
-import { GRAIL_MIX, SOUNDCLOUD_TRACKS, type Track } from "@/data/audio-library"
+import { GRAIL_MIX, GRAIL_STORY, SOUNDCLOUD_TRACKS, type Track } from "@/data/audio-library"
 import { crateSizeFor, digRank, type DigReport } from "@/lib/crate-run-engine"
 import { PALETTE } from "./draw"
 
@@ -103,7 +103,7 @@ function Receipt({ report }: { report: DigReport }) {
       {report.grail ? (
         <p style={{ margin: "8px 0 0", color: GOLD, fontWeight: 800 }}>
           <Trophy size={13} aria-hidden="true" style={{ display: "inline", verticalAlign: -2, marginRight: 5 }} />
-          GRAIL HUNTER: &ldquo;Where did you find that? That one never made it onto a tape.&rdquo;
+          GRAIL HUNTER: &ldquo;{GRAIL_STORY.shopTalk}&rdquo;
         </p>
       ) : !report.skipped && (
         <p style={{ margin: "8px 0 0", opacity: 0.7 }}>Shop talk: the best record on the block is behind you.</p>
@@ -303,7 +303,7 @@ export default function CrateDig({ report, onPull }: CrateDigProps) {
         <p className="text-balance" style={{ margin: 0, fontSize: 17, lineHeight: 1.3, fontWeight: 700, color: isGrail ? GOLD : undefined }}>
           {track.title}
         </p>
-        <p style={{ margin: "2px 0 0", fontSize: 14, opacity: 0.75 }}>{isGrail ? "The mix that isn’t on any tape" : track.artist}</p>
+        <p className="text-balance" data-grail-caption={isGrail || undefined} style={{ margin: "2px 0 0", fontSize: 14, opacity: 0.75 }}>{isGrail ? GRAIL_STORY.caption : track.artist}</p>
       </div>
 
       <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
