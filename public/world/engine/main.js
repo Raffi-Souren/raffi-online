@@ -79,6 +79,7 @@ import { initDjGig, boothContext, startSet, endSet, isSetOpen, updateDjGig, djSn
 import { initLife, updateLife, coffeeContext, buyCoffee, lifeSnapshot, notePhoto, pay } from '../game/life.js'
 import { initGigs, updateGigs, gigContext, startGig, dropGig, gigSnapshot } from '../game/gigs.js'
 import { initPhoto, showPhoto, hidePhoto, isPhotoOpen, photoCamera, snapPhoto, photoSnapshot } from '../game/photo.js'
+import { initRideCue, updateRideCue } from '../game/ride-cue.js'
 import { createPlayerCharacter } from './player-character.js'
 import { initWardrobe, dressCharacter, wardrobeSnapshot } from '../game/wardrobe.js'
 import { createNearCharacters } from './near-characters.js'
@@ -973,6 +974,7 @@ async function boot() {
     radio: els.radio, radioId: els.radioId, radioName: els.radioName, radioBpm: els.radioBpm,
     toast: els.toast, subtitle: els.subtitle,
   }, world.graph, collision)
+  initRideCue(els.hud)
   initHudContext({
     hud: els.hud, view: els.canvas, touch: els.touchRoot,
     compliance: els.compliance, wallet: document.getElementById('wallet'),
@@ -1486,6 +1488,7 @@ function loop(now) {
   updateShops()
   updateDjGig(dt)
   updateHud(dt)
+  updateRideCue(view, world.vehicles, Boolean(photoCamera()) || isDialogueBlocking() || world.transitBusy || sideActivityOpen())
   updateHudContext()
   if (!state.paused) updateDialogue(dt)
   updateDebugReadout(dt)

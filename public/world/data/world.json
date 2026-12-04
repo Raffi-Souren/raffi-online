@@ -536,10 +536,10 @@
           "id": "crib-car",
           "archetype": "grand-tourer",
           "at": {
-            "x": -475,
-            "z": -146.5
+            "x": -455,
+            "z": -146.4
           },
-          "yaw": 0
+          "yaw": 1.5708
         },
         {
           "id": "crib-scooter",
