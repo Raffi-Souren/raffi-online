@@ -9,6 +9,23 @@ import { PDFDocument } from "pdf-lib"
 
 const require = createRequire(import.meta.url)
 const { sampleRunBefore, sampleRunEvidence, sampleRunWording, sampleSubmissionBefore, sampleSubmissionEvidence, sampleSubmissionWording } = require("../.test-build/lib/raf-os-fixtures.js")
+const { ASK_POLICY, askFact, replayCheck } = require("../.test-build/lib/raf-os-ask.js")
+// A fictional ask reply built with the real replay check: five runs that all rested on the same paper.
+const askRuns = Array.from({ length: 5 }, (_, index) => ({ answerable: true, facts: ["paper-dfah-bench"], answer: `Fixture answer ${index + 1}: DFAH-Bench checks whether agents that agree on a decision also agree on the work.` }))
+const askReplay = replayCheck(askRuns)
+const askReply = (question) => ({
+  question,
+  answer: askRuns[askReplay.pick].answer,
+  answerable: true,
+  facts: askRuns[askReplay.pick].facts.map((id) => askFact(id)),
+  replay: askReplay,
+  cited: { "paper-dfah-bench": askFact("paper-dfah-bench").label },
+  model: "fixture-model",
+  routing: { provider: "openai", reason: "Intercepted browser test; no provider request.", policy: "fictional-browser-fixture" },
+  policy: ASK_POLICY,
+  createdAt: new Date(0).toISOString(),
+  elapsedMs: 1200,
+})
 const base = process.env.RAFFI_APP_URL || "http://127.0.0.1:3100"
 const out = process.env.RAFFI_QA_OUTPUT_DIR || "/tmp/raffi-raf-os-flow"
 await fs.mkdir(out, { recursive: true })
@@ -33,6 +50,8 @@ try {
     const downloads = []
     const posts = []
     const apiRequests = []
+    const askPosts = []
+    let askMode = "normal"
     let responseMode = "normal"
     let heldRoute = null
     page.on("pageerror", (error) => errors.push(error.message))
@@ -48,7 +67,68 @@ try {
       const sources = body.action === "compare" ? fixture.sources : body.current.text.split(/\n\s*\n/).filter(Boolean).map((text, i) => ({ id: `v2:p${i + 1}`, label: `V2 · paragraph ${i + 1}`, text: text.trim() }))
       return route.fulfill({ json: { ...fixture, sources, routing: { provider: body.provider === "gemini" ? "gemini" : "openai", policy: "fictional-browser-fixture", reason: "Intercepted browser test; no provider request." } } })
     })
+    await page.route("**/api/raf-os/ask", async (route) => {
+      const body = route.request().postDataJSON()
+      askPosts.push(body)
+      if (askMode === "limit") return route.fulfill({ status: 429, headers: { "Retry-After": "3600" }, json: { error: "You've reached this hour's limit for questions. Please try again in an hour." } })
+      return route.fulfill({ json: askReply(body.question) })
+    })
     const terminal = page.locator(".raf-terminal")
+    const shell = terminal.locator("[data-shell]")
+    const shellInput = terminal.locator("#raf-shell-input")
+    const enter = async (text) => {
+      await shellInput.fill(text)
+      await shellInput.press("Enter")
+    }
+    // The shell is where RAF OS opens; it answers from the page, and asks only after consent.
+    const shellChecks = async () => {
+      const before = posts.length
+      await enter("help")
+      await shell.locator("[data-shell-help]").waitFor()
+      await enter("3")
+      await shell.locator("[data-shell-work]").waitFor()
+      assert.equal(await shell.locator("[data-shell-work] li").count(), 6, "work lists every project")
+      await enter("papers")
+      await shell.locator("[data-shell-papers]").waitFor()
+      await enter("xyzzy")
+      await shell.getByText("RAF404E").waitFor()
+      await enter("history")
+      assert.match(await shell.locator("[data-shell-history]").innerText(), /help[\s\S]*3[\s\S]*papers[\s\S]*xyzzy[\s\S]*history/)
+      await shellInput.press("ArrowUp")
+      assert.equal(await shellInput.inputValue(), "history", "Up retrieves the last command")
+      await shellInput.press("Escape")
+      assert.equal(await shellInput.inputValue(), "", "Esc clears the line")
+      assert.equal(await terminal.isVisible(), true, "Esc on a typed line closed RAF OS")
+      await screenshot("shell-lists")
+      // A question waits for consent: no sends nothing, yes sends it once.
+      await enter("What is DFAH-Bench?")
+      await shell.locator("[data-shell-consent]").waitFor()
+      await enter("n")
+      await shell.getByText("Not sent.", { exact: true }).last().waitFor()
+      assert.equal(askPosts.length, 0, "a declined question was sent")
+      await enter("what is DFAH-Bench?")
+      await shell.getByRole("button", { name: "Send it (y)" }).click()
+      await shell.locator("[data-shell-answer]").waitFor()
+      assert.deepEqual(askPosts, [{ question: "what is DFAH-Bench?", consent: true }])
+      assert.equal(await shell.locator("[data-shell-replay]").getAttribute("data-shell-replay"), "5/5")
+      assert.match(await shell.locator("[data-shell-answer]").innerText(), /5 of 5 runs agreed/)
+      assert.match(await shell.locator("[data-shell-answer]").innerText(), /Notes · DFAH-Bench/)
+      await screenshot("shell-answer")
+      // Consent lasts the session; a limit reads as a warning, not a crash.
+      askMode = "limit"
+      await enter("ask who is Raf?")
+      await shell.getByText("RAF429W").waitFor()
+      assert.equal(askPosts.length, 2, "a second question asked for consent again")
+      askMode = "normal"
+      assert.equal(posts.length, before, "the shell sent a review request")
+      const overflow = await shell.locator(".raf-shell-screen").evaluate((element) => element.scrollWidth - element.clientWidth)
+      assert.ok(overflow <= 1, `${name}: the shell overflows horizontally`)
+    }
+    // Launching the review from the menu, as a visitor would.
+    const openReview = async () => {
+      await shell.locator('[data-shell-option="review"]').click()
+      await terminal.getByLabel("Your pitch", { exact: true }).waitFor()
+    }
     const command = async (text) => {
       if (!(await terminal.getByLabel("Terminal command").isVisible())) await terminal.getByRole("button", { name: "Commands", exact: true }).click()
       await terminal.getByLabel("Terminal command").fill(text)
@@ -112,10 +192,28 @@ try {
     }
     try {
       await page.goto(`${base}/?app=startup`, { waitUntil: "domcontentloaded" })
-      await terminal.getByLabel("Your pitch", { exact: true }).waitFor()
+      await shell.waitFor()
       await page.waitForFunction(() => document.querySelector('[role="dialog"][aria-label="RAF OS TERMINAL"]')?.contains(document.activeElement))
-      if (mobile) assert.notEqual(await page.evaluate(() => document.activeElement?.id), "raf-pitch", "opening a phone should not force its keyboard")
+      if (mobile) assert.notEqual(await page.evaluate(() => document.activeElement?.id), "raf-shell-input", "opening on a phone should not force its keyboard")
+      else await page.waitForFunction(() => document.activeElement?.id === "raf-shell-input")
+      await screenshot("shell")
+      await shellChecks()
+      // Menu to review and back keeps the shell's screen; F3 and /menu both return.
+      await openReview()
+      if (mobile) assert.notEqual(await page.evaluate(() => document.activeElement?.id), "raf-pitch", "opening the review on a phone should not force its keyboard")
       else await page.waitForFunction(() => document.activeElement?.id === "raf-pitch")
+      await command("/menu")
+      await shell.waitFor()
+      assert.equal(await shell.locator("[data-shell-answer]").count(), 1, "going back to the menu lost the shell's screen")
+      if (!mobile) await page.waitForFunction(() => document.activeElement?.id === "raf-shell-input")
+      await openReview()
+      if (!mobile) {
+        await page.waitForFunction(() => document.activeElement?.id === "raf-pitch")
+        await page.keyboard.press("F3")
+        await shell.waitFor()
+        await openReview()
+        await page.waitForFunction(() => document.activeElement?.id === "raf-pitch")
+      }
       assert.equal(await terminal.getByRole("button", { name: "Analyze pitch", exact: true }).isDisabled(), true)
       const initial = await checkBounds()
       if (!mobile) { assert.ok(initial.width <= 860); assert.ok(initial.height < 650, `initial terminal is not compact: ${initial.height}`) }
@@ -419,7 +517,9 @@ try {
       assert.equal(await page.evaluate((sampleText) => [localStorage, sessionStorage].some((storage) => Object.values(storage).some((value) => value.includes(sampleText))), sampleSubmissionEvidence.text), false, "pitch was written to browser storage")
       const beforeReload = posts.length
       await page.reload({ waitUntil: "domcontentloaded" })
-      await terminal.getByLabel("Your pitch", { exact: true }).waitFor()
+      await shell.waitFor()
+      assert.equal(await shell.locator("[data-shell-answer], [data-shell-echo]").count(), 0, "the shell's screen survived a reload")
+      await openReview()
       await assertEmptySession()
       assert.equal(posts.length, beforeReload, "reload resubmitted a pitch")
       if (!mobile) {
@@ -439,7 +539,7 @@ try {
         assert.deepEqual(posts.at(-1).previous, sampleSubmissionBefore)
       }
       assert.deepEqual(errors, [], `${name} runtime errors`)
-      console.info(`RAF OS ${name}: consent, Privacy, PDF, review, evidence, zero-request details, challenge, revision, comparison, exports, routing, cancellation, recovery, Clear/late-response/upload races and reload passed`)
+      console.info(`RAF OS ${name}: shell commands, history, ask consent and replay check, menu round trips, consent, Privacy, PDF, review, evidence, zero-request details, challenge, revision, comparison, exports, routing, cancellation, recovery, Clear/late-response/upload races and reload passed`)
     } catch (error) {
       await screenshot("failure").catch(() => {})
       throw error

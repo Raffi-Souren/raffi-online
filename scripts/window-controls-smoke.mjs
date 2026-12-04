@@ -185,7 +185,7 @@ try {
         return arc.call(this, x, y, radius, ...rest)
       }
     })
-    for (const app of ["notes", "blogroll", "about", "projects", "ipod", "crates", "games", "startup", "counter"]) {
+    for (const app of ["notes", "blogroll", "about", "projects", "ipod", "crates", "games", "startup", "counter", "replay", "changelog"]) {
       await check(`${name}-${app}-controls`, page, async () => {
         const dialog = await open(page, app)
         const original = await bounds(page, dialog, app)
@@ -211,6 +211,62 @@ try {
         }, app)
       })
     }
+    await check(`${name}-show-desktop`, page, async () => {
+      const about = await open(page, "about")
+      await page.getByRole("button", { name: "Digging in the Crates", exact: true }).click()
+      const crates = shell(page, "crates")
+      await crates.waitFor({ state: "visible" })
+      // Quick Launch and the tray must leave the window buttons room to be
+      // tapped: swipe each one into view, and its middle is the button.
+      const room = await page.evaluate(() => {
+        const group = document.querySelector('[aria-label="Open windows"]')
+        return Array.from(group.querySelectorAll("[data-window-task]"), (button) => {
+          button.scrollIntoView({ block: "nearest", inline: "nearest" })
+          const b = button.getBoundingClientRect()
+          const hit = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)
+          return { task: button.dataset.windowTask, group: Math.round(group.getBoundingClientRect().width), button: Math.round(b.width), hit: button.contains(hit) }
+        })
+      })
+      for (const entry of room) assert.ok(entry.group >= entry.button && entry.hit, `the taskbar has no room for a window button: ${JSON.stringify(entry)}`)
+      const showDesktop = page.getByRole("button", { name: "Show desktop", exact: true })
+      await showDesktop.click()
+      await about.waitFor({ state: "hidden" })
+      await crates.waitFor({ state: "hidden" })
+      for (const app of ["about", "crates"]) assert.equal(await task(page, app).getAttribute("data-window-state"), "minimized")
+      assert.equal(await showDesktop.getAttribute("aria-disabled"), null, "nothing to bring back")
+      await showDesktop.click()
+      await about.waitFor({ state: "visible" })
+      await crates.waitFor({ state: "visible" })
+      assert.equal(await task(page, "crates").getAttribute("data-window-state"), "active", "the window on top came back on top")
+      assert.equal(await task(page, "about").getAttribute("data-window-state"), "background")
+      for (const app of ["crates", "about"]) {
+        await shell(page, app).getByRole("button", { name: "Close window", exact: true }).click()
+        await task(page, app).waitFor({ state: "detached" })
+      }
+      assert.equal(await showDesktop.getAttribute("aria-disabled"), "true", "an empty desktop has nothing to show")
+    })
+    // On a phone the icons are a home screen: four to a row (three on the
+    // narrowest), low on the screen, on a deck that runs into the taskbar.
+    if (name === "phone" || name === "small-phone") await check(`${name}-handheld-home`, page, async () => {
+      await page.goto(`${base}/`, { waitUntil: "domcontentloaded" })
+      await page.locator('[data-desktop-app="changelog"] button').waitFor()
+      const layout = await page.evaluate(() => {
+        const grid = document.querySelector("[data-desktop-icons]")
+        const apps = Array.from(document.querySelectorAll("[data-desktop-app] button"), (button) => button.getBoundingClientRect())
+        return {
+          columns: new Set(apps.map((box) => Math.round(box.left))).size,
+          top: Math.min(...apps.map((box) => box.top)),
+          deck: getComputedStyle(grid, "::after").position,
+          barTop: document.querySelector('[aria-label="Desktop taskbar"]').getBoundingClientRect().top,
+          sideways: document.documentElement.scrollWidth - innerWidth,
+        }
+      })
+      assert.equal(layout.columns, name === "phone" ? 4 : 3, JSON.stringify(layout))
+      assert.equal(layout.deck, "absolute", "the deck behind the apps is missing")
+      assert.ok(layout.sideways <= 1, "the home screen scrolls sideways")
+      if (name === "phone") assert.ok(layout.top > layout.barTop / 2, `the apps should sit low, within a thumb's reach: ${JSON.stringify(layout)}`)
+      await page.screenshot({ path: `${out}/${name}-handheld-home.png` })
+    })
     await check(`${name}-blogroll-filter-and-notes-tab`, page, async () => {
       const blog = await open(page, "blogroll")
       await blog.getByRole("textbox", { name: "Search sites", exact: true }).fill("music")
@@ -350,6 +406,9 @@ try {
       assert.deepEqual(await position(), before, "World restore changed player position")
       await dialog.getByRole("button", { name: "Maximize window", exact: true }).click()
       await bounds(page, dialog, "World maximized")
+      // Maximizing resizes the World's WebGL canvas, and a headless compositor
+      // can stall on that: make sure frames flow before asking for a screenshot.
+      await requireLiveFrames(page, `${name}-world-maximized`)
       await page.screenshot({ path: `${out}/${name}-world-restored.png` })
       await dialog.getByRole("button", { name: "Close window", exact: true }).click()
       await task(page, "world").waitFor({ state: "detached" })

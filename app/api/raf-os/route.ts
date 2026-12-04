@@ -19,36 +19,11 @@ import {
 
 import { buildGeminiRequest, checkGeminiModel, requestGemini } from "@/lib/raf-os-gemini"
 import { configuredProviders, routingPlan, runRoutedReview } from "@/lib/raf-os-routing"
+import { attachSession, RAF_HEADERS as headers, rafAvailable as availability, rafSessionSecret as sessionSecret } from "@/lib/raf-os-route"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
 export const maxDuration = 60
-
-const headers = { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" }
-
-function availability() {
-  return process.env.RAF_OS_ENABLED !== "false" && Boolean(process.env.DATABASE_URL?.trim()) && Boolean(sessionSecret())
-}
-
-function sessionSecret() {
-  return (
-    process.env.RAF_OS_SESSION_SECRET?.trim() ||
-    process.env.OPENAI_API_KEY?.trim() ||
-    process.env.GEMINI_API_KEY?.trim() ||
-    ""
-  )
-}
-
-function attachSession(response: NextResponse, session: ReturnType<typeof readSession>) {
-  response.cookies.set(session.name, session.value, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "strict",
-    path: "/",
-    maxAge: 30 * 24 * 60 * 60,
-  })
-  return response
-}
 
 export async function GET(request: Request) {
   let available = availability()

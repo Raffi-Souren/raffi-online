@@ -24,7 +24,7 @@ const PHASE_TITLES: Record<CratePhase, string> = {
 }
 
 export default function DiggingInTheCrates({ isOpen, onClose, onWorldCheat }: DiggingInTheCratesProps) {
-  const { currentTrack, isPlaying, isLoading, needsTap, error, playTrack, setPlaylist, togglePlay } = useAudio()
+  const { currentTrack, isPlaying, isLoading, needsTap, error, playTrack, retryTrack, setPlaylist, togglePlay } = useAudio()
   // Playing means sound is coming out; a press while it loads or waits for a tap starts it.
   const audible = isPlaying && !isLoading && !needsTap
   // Minimize keeps this session mounted, so restoring resumes the same phase.
@@ -57,7 +57,7 @@ export default function DiggingInTheCrates({ isOpen, onClose, onWorldCheat }: Di
   const handlePull = useCallback(
     (track: Track) => {
       setPlaylist(SOUNDCLOUD_TRACKS)
-      playTrack(track)
+      playTrack(track, "crate")
       setPhase("reward")
     },
     [playTrack, setPlaylist],
@@ -74,7 +74,7 @@ export default function DiggingInTheCrates({ isOpen, onClose, onWorldCheat }: Di
     // Re-assert the crate as the active playlist — another surface (the iPod)
     // may have swapped it out while this window was open.
     setPlaylist(SOUNDCLOUD_TRACKS)
-    playTrack(SOUNDCLOUD_TRACKS[randomIndex])
+    playTrack(SOUNDCLOUD_TRACKS[randomIndex], "crate")
   }, [currentTrack, playTrack, setPlaylist])
 
   // Closing the crate keeps the music playing via the global radio bar.
@@ -151,7 +151,7 @@ export default function DiggingInTheCrates({ isOpen, onClose, onWorldCheat }: Di
               </p>
 
               <button
-                onClick={() => (error && currentTrack ? playTrack(currentTrack) : togglePlay())}
+                onClick={() => (error && currentTrack ? retryTrack() : togglePlay())}
                 aria-label={audible ? "Pause" : "Play"}
                 style={{
                   display: "flex",

@@ -199,7 +199,7 @@ const controlStyle: CSSProperties = {
 }
 
 export default function TapeShelf({ active = true, motionPaused = false }: TapeShelfProps) {
-  const { currentTrack, isPlaying, isLoading, needsTap, error, currentTime, duration, playTrack, togglePlay, setPlaylist } = useAudio()
+  const { currentTrack, isPlaying, isLoading, needsTap, error, currentTime, duration, playTrack, retryTrack, togglePlay, setPlaylist } = useAudio()
   const [selectedIndex, setSelectedIndex] = useState(() => Math.max(0, BADCOMPANY_MIXES.findIndex((track) => matchesTrack(currentTrack, track))))
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null)
   const [reducedMotion, setReducedMotion] = useState(true)
@@ -266,12 +266,12 @@ export default function TapeShelf({ active = true, motionPaused = false }: TapeS
   const play = (index: number) => {
     setSelectedIndex(index)
     setPlaylist(BADCOMPANY_MIXES)
-    playTrack(BADCOMPANY_MIXES[index])
+    playTrack(BADCOMPANY_MIXES[index], "lab")
   }
 
   const toggleSelected = () => {
     if (selectedIsCurrent) {
-      if (error) playTrack(selectedTrack)
+      if (error) retryTrack()
       else togglePlay()
     } else play(selectedIndex)
   }

@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, useEffect } from "react"
-import { ArrowUpRight, CassetteTape, Disc, Gamepad2, Minus, User } from "lucide-react"
+import { ArrowUpRight, CassetteTape, Disc, Gamepad2, House, Minus, User } from "lucide-react"
 
 interface TaskbarProps {
   onStartClick: () => void
@@ -18,6 +18,10 @@ interface TaskbarProps {
   /** The radio tuner, opened from the tray. */
   radioOpen?: boolean
   onRadioClick?: () => void
+  /** Show desktop, as on XP's Quick Launch: hides every window, and a second press brings them back. */
+  onShowDesktop?: () => void
+  /** False when there is nothing to hide or bring back. */
+  showDesktopReady?: boolean
 }
 
 const WINDOW_TITLES: Record<string, string> = {
@@ -34,6 +38,8 @@ const WINDOW_TITLES: Record<string, string> = {
   counter: "BY THE NUMBERS",
   lab: "LAB",
   system: "SYSTEM PROPERTIES",
+  replay: "REPLAY.EXE",
+  changelog: "CHANGELOG.txt",
 }
 
 export default function Taskbar({
@@ -47,6 +53,8 @@ export default function Taskbar({
   activeWindow = null,
   radioOpen = false,
   onRadioClick,
+  onShowDesktop,
+  showDesktopReady = false,
 }: TaskbarProps) {
   const [currentTime, setCurrentTime] = useState("12:00 AM")
 
@@ -212,17 +220,41 @@ export default function Taskbar({
 
         {/* Quick Launch section with pinned apps (Crates, Games, About) */}
         <div
-          className="shadow-[1px_0px_0px_rgba(255,255,255,0.2)]"
+          className="gap-2 min-[520px]:gap-4 shadow-[1px_0px_0px_rgba(255,255,255,0.2)]"
           style={{
             display: "flex",
             alignItems: "center",
-            gap: "16px",
             marginRight: "4px",
             paddingRight: "4px",
             borderRight: "1px solid #1846A0",
             flexShrink: 0,
           }}
         >
+          {onShowDesktop && (
+            <button
+              type="button"
+              onClick={onShowDesktop}
+              className="tap-bar hover:bg-[#3E80F1] rounded transition-colors"
+              data-show-desktop
+              aria-disabled={showDesktopReady ? undefined : true}
+              style={{
+                backgroundColor: "transparent",
+                border: "none",
+                cursor: showDesktopReady ? "pointer" : "default",
+                width: "32px",
+                height: "32px",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                padding: "4px",
+                opacity: showDesktopReady ? 1 : 0.55,
+              }}
+              title="Show desktop"
+              aria-label="Show desktop"
+            >
+              <House size={19} className="text-white drop-shadow-md" />
+            </button>
+          )}
           <button
             type="button"
             onClick={() => onWindowClick("crates")}
@@ -374,11 +406,10 @@ export default function Taskbar({
         </button>
       )}
 
-      {/* Time display */}
+      {/* Time display. Under 400px a phone's own status bar shows the time, so the taskbar keeps its room for windows. */}
       <div
-        className="shadow-[inset_2px_2px_4px_rgba(0,0,0,0.2)] font-sans"
+        className="hidden min-[400px]:flex shadow-[inset_2px_2px_4px_rgba(0,0,0,0.2)] font-sans"
         style={{
-          display: "flex",
           alignItems: "center",
           backgroundColor: "#0F9DDE",
           padding: "4px 6px",

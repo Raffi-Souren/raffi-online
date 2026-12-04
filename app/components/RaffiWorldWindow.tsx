@@ -134,7 +134,7 @@ export default function RaffiWorldWindow({ isOpen, onClose, onOpenShelf, cheatRe
         worldMixRef.current = mix.id
         if (worldBaseVolumeRef.current === null) worldBaseVolumeRef.current = volumeRef.current
         setPlaylist(BADCOMPANY_MIXES)
-        playTrack(mix)
+        playTrack(mix, "world")
         iframeRef.current?.contentWindow?.postMessage({ type: "raffi-world:radio-now", title: mix.title.slice(0, 140) }, window.location.origin)
       }
       if (event.data.type === "raffi-world:radio-mix" && event.data.action === "stop") {

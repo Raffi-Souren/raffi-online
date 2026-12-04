@@ -27,6 +27,8 @@ const RafOsTerminal = dynamic(() => import("./components/RafOsTerminal"))
 const LabWindow = dynamic(() => import("./components/LabWindow"))
 const SystemPropertiesWindow = dynamic(() => import("./components/SystemPropertiesWindow"))
 const NewsWindow = dynamic(() => import("./components/NewsWindow"))
+const ChangelogWindow = dynamic(() => import("./components/ChangelogWindow"))
+const ReplayWindow = dynamic(() => import("./components/ReplayWindow"))
 
 // Column by column on a wide screen: the everyday apps first, then the work.
 const DESKTOP_SHORTCUTS = [
@@ -38,7 +40,9 @@ const DESKTOP_SHORTCUTS = [
   { action: "lab", icon: "🧪", label: "LAB", description: "Experiments, papers & architecture" },
   { action: "projects", icon: "🛠️", label: "PROJECTS", description: "Things being made" },
   { action: "notes", icon: "📝", label: "NOTES", description: "Writing, research & talks" },
-  { action: "startup", icon: "💡", label: "RAF OS", description: "AI pitch review" },
+  { action: "startup", icon: "💡", label: "RAF OS", description: "Terminal: ask, pitch review" },
+  { action: "replay", icon: "⏯️", label: "REPLAY.EXE", description: "Same ending, different path" },
+  { action: "changelog", icon: "🗒️", label: "CHANGELOG.txt", description: "What’s new on the site" },
 ] as const
 
 // Keep every window in a stable DOM slot. Visual ordering is supplied through
@@ -58,6 +62,8 @@ const WINDOW_SLOTS = [
   "counter",
   "lab",
   "system",
+  "replay",
+  "changelog",
 ] as const
 
 const WELCOME_COLLAPSED_KEY = "raffi:welcome-collapsed"
@@ -88,6 +94,8 @@ export default function Home() {
     world: false,
     lab: false,
     system: false,
+    replay: false,
+    changelog: false,
   })
   const [labSlug, setLabSlug] = useState<LabSlug>(DEFAULT_LAB_SLUG)
   const [notesTab, setNotesTab] = useState<"articles" | "research" | undefined>(undefined)
@@ -210,6 +218,22 @@ export default function Home() {
     setMinimizedWindows((previous) => ({ ...previous, [windowName]: true }))
     setWindowNotice((previous) => ({ name: windowName, sequence: (previous?.sequence ?? 0) + 1 }))
     setShowStartMenu(false)
+  }
+
+  // Show desktop: the windows it hid, so a second press brings them back.
+  const [hiddenByShowDesktop, setHiddenByShowDesktop] = useState<string[]>([])
+  const visibleWindows = WINDOW_SLOTS.filter((name) => openWindows[name] && !minimizedWindows[name])
+  const showDesktopBack = hiddenByShowDesktop.filter((name) => openWindows[name] && minimizedWindows[name])
+  const showDesktop = () => {
+    setShowStartMenu(false)
+    if (visibleWindows.length) {
+      setHiddenByShowDesktop(visibleWindows)
+      setMinimizedWindows((previous) => ({ ...previous, ...Object.fromEntries(visibleWindows.map((name) => [name, true])) }))
+      return
+    }
+    setHiddenByShowDesktop([])
+    // Back in the order they were stacked, so the one on top before is on top again.
+    for (const name of [...showDesktopBack].sort((a, b) => windowOrder.indexOf(a) - windowOrder.indexOf(b))) openWindow(name)
   }
 
   let activeWindow: string | null = null
@@ -352,6 +376,15 @@ export default function Home() {
             isMinimized={Boolean(minimizedWindows.startup)}
             onClose={() => closeWindow("startup")}
             onMinimize={() => minimizeWindow("startup")}
+            onOpen={(link, fact) => {
+              if (link === "radio") return setRadioOpen(true)
+              if (link === "lab") return openWindow("lab", (fact?.startsWith("lab-") && labSlugFromPath(`/lab/${fact.slice(4)}`)) || undefined)
+              if (link === "notes") {
+                setNotesTab(fact === "writing" ? "articles" : "research")
+                setNotesTabRequest((request) => request + 1)
+              }
+              openWindow(link)
+            }}
           />
         )
       case "system":
@@ -369,6 +402,20 @@ export default function Home() {
             isOpen={openWindows.counter}
             onClose={() => closeWindow("counter")}
             title="By the Numbers"
+          />
+        )
+      case "replay":
+        return <ReplayWindow isOpen={openWindows.replay} onClose={() => closeWindow("replay")} />
+      case "changelog":
+        return (
+          <ChangelogWindow
+            isOpen={openWindows.changelog}
+            onClose={() => closeWindow("changelog")}
+            onOpen={(link) => {
+              if (link === "radio") return setRadioOpen(true)
+              if (link === "studio") return openWindow("lab", "architecture-studio")
+              openWindow(link)
+            }}
           />
         )
       case "lab":
@@ -470,6 +517,8 @@ export default function Home() {
         activeWindow={activeWindow}
         radioOpen={radioOpen}
         onRadioClick={() => setRadioOpen((open) => !open)}
+        onShowDesktop={showDesktop}
+        showDesktopReady={visibleWindows.length > 0 || showDesktopBack.length > 0}
       />
 
       {showStartMenu && (

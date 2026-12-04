@@ -254,7 +254,8 @@ const responseEnvelope = z.object({
   ),
 })
 
-export function parseModelResponse(value: unknown, sources: Source[], comparing: boolean) {
+/** The one JSON text a completed Responses API reply carries, and the model that wrote it. */
+export function responseText(value: unknown): { text: string; model: string } {
   const parsed = responseEnvelope.safeParse(value)
   if (!parsed.success || parsed.data.status !== "completed" || parsed.data.error) {
     throw new RafHttpError("The model did not complete the review. Try a shorter submission.", 502)
@@ -274,8 +275,13 @@ export function parseModelResponse(value: unknown, sources: Source[], comparing:
     }
   }
   if (parts.length !== 1) throw new RafHttpError("The model returned an unreadable review. Please try again.", 502)
+  return { text: parts[0], model: parsed.data.model }
+}
+
+export function parseModelResponse(value: unknown, sources: Source[], comparing: boolean) {
+  const { text, model } = responseText(value)
   try {
-    return { result: validateCritique(JSON.parse(parts[0]), sources, comparing), model: parsed.data.model }
+    return { result: validateCritique(JSON.parse(text), sources, comparing), model }
   } catch (error) {
     throw reviewValidationFailure(error)
   }
@@ -381,13 +387,23 @@ function openAIParameter(value: string | null | undefined) {
   ) ? value : "unknown"
 }
 
-export async function requestModel(
+export function requestModel(
   body: ReturnType<typeof buildModelRequest>,
   apiKey: string,
   sources: Source[],
   comparing: boolean,
   signal: AbortSignal,
 ) {
+  return requestResponses(body, apiKey, signal, (value) => parseModelResponse(value, sources, comparing))
+}
+
+/** POSTs one Responses API request and hands the completed reply to `read`. */
+export async function requestResponses<T>(
+  body: { model: string },
+  apiKey: string,
+  signal: AbortSignal,
+  read: (value: unknown) => T,
+): Promise<T> {
   const response = await fetch("https://api.openai.com/v1/responses", {
     method: "POST",
     headers: { Authorization: "Bearer " + apiKey, "Content-Type": "application/json" },
@@ -439,7 +455,7 @@ export async function requestModel(
   } catch {
     throw new RafHttpError("The model response could not be read. Please try again.", 502)
   }
-  return parseModelResponse(value, sources, comparing)
+  return read(value)
 }
 
 export function isSameOrigin(request: Request, production = process.env.NODE_ENV === "production") {

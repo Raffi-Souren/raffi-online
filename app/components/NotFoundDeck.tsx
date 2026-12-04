@@ -23,7 +23,7 @@ function mixFor(path: string) {
 /** The 404 page: an XP error box with a tape deck in it. Sound waits for a press. */
 export default function NotFoundDeck() {
   const [path, setPath] = useState("")
-  const { currentTrack, isPlaying, isLoading, needsTap, error, setPlaylist, playTrack, togglePlay } = useAudio()
+  const { currentTrack, isPlaying, isLoading, needsTap, error, setPlaylist, playTrack, retryTrack, togglePlay } = useAudio()
   useEffect(() => setPath(window.location.pathname), [])
 
   const mix = mixFor(path)
@@ -35,12 +35,12 @@ export default function NotFoundDeck() {
 
   const play = () => {
     if (mixSelected) {
-      if (error && currentTrack) playTrack(currentTrack)
+      if (error && currentTrack) retryTrack()
       else togglePlay()
       return
     }
     setPlaylist(BADCOMPANY_MIXES)
-    playTrack(mix)
+    playTrack(mix, "lost")
   }
 
   return (
