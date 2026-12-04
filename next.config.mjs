@@ -15,6 +15,29 @@ const nextConfig = {
         destination: '/lab/architecture-studio',
         permanent: true,
       },
+      // /lab and /world have no page of their own. Without these, /lab was a 404
+      // and /world served the game's HTML at the wrong base, so it lost its styles.
+      {
+        source: '/lab',
+        destination: '/lab/tape-shelf',
+        permanent: false,
+      },
+      {
+        source: '/world',
+        destination: '/?app=world',
+        permanent: false,
+      },
+      // Short links for the apps people share.
+      {
+        source: '/raf-os',
+        destination: '/?app=startup',
+        permanent: false,
+      },
+      {
+        source: '/news',
+        destination: '/?app=news',
+        permanent: false,
+      },
     ]
   },
   async headers() {
