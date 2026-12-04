@@ -53,6 +53,9 @@ export const DIG_COLORS = {
   uiNavy: "#1d2b4a",
   uiBrick: "#a8452f",
   uiBrickDark: "#7d3122",
+  // The holy grail: gold, brighter than any record, so finding it reads at once.
+  grail: "#ffe08a",
+  grailDeep: "#b8862b",
 } as const
 
 export type DigColor = keyof typeof DIG_COLORS

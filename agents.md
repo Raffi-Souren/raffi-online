@@ -32,6 +32,7 @@ npm run lint         # lint only
 - No `console.log` in production code
 - No `"latest"` in package.json — always pin dependencies with `^x.y.z`
 - Use `lucide-react` for icons (already installed)
+- The site's own icon (a record on the desktop, RAF on the gold label, tonearm down) is `public/icon.svg`. After editing it, run `node scripts/build-icons.mjs` to redraw `favicon.ico` and `apple-icon.png`
 - Prefer editing existing files over creating new ones
 - Do not create documentation files unless explicitly asked
 
@@ -65,18 +66,19 @@ components/
   ui/                     — Shared UI primitives (WindowShell, DesktopIcon, StartMenu, Button, etc.)
   easter/                 — QuestionBlock easter egg
 data/
-  research-papers.ts       — Shared authored papers and collected reading
+  research-papers.ts       — Shared authored papers, collected reading, and the post-quantum shelf (`PQC_READING`). Other authors' work never goes in `RESEARCH_PAPERS`
   projects.ts             — What Raf has built: the Projects window and RAF OS's `work` and `ask` read it
   crates-tracks.ts        — 233 SoundCloud tracks for DiggingInTheCrates
-  radio-stations.ts       — The three tapes on the radio deck: BADCO (mixes), CRATE (singles), CLICKWHEEL (the iPod DJ sets)
+  radio-stations.ts       — The three tapes on the radio deck: BADCO (mixes), CRATE (singles), CLICKWHEEL (the iPod DJ sets); a fourth, gold GRAIL tape once the grail is pulled
   on-air.ts               — RAF RADIO's programme: which tape each show plays (crate shows: singles under 15 minutes)
   radio-lengths.ts        — Generated: every sound's length in seconds, measured by `pnpm radio:lengths`
-  changelog.ts            — CHANGELOG.txt on the desktop: what's new, newest day first
+  changelog.ts            — CHANGELOG.txt (Start menu): what's new, newest day first
   replay.ts               — REPLAY.EXE's two replays: two takes of a Ghost Deck blend, five runs of one DFAH-style agent case (illustrative)
   lab/index.ts            — Lab posts on the shelf, plus ARCHIVED_LAB_POSTS (still reachable by link, off the shelf)
 lib/
   news.ts                 — News feeds, lanes (Music, World, Finance, Style, Tech, NYC) and beats, feed parsing, editions (10AM / 3PM / 8PM New York time)
   code-history.ts         — The Architecture Studio's "art of code" eras, their screens, and the layer-tag layout
+  crypto-history.ts       — The Studio's "Breaking codes" stops, the quantum scorecard, and the math behind each toy (tested)
   on-air.ts               — RAF RADIO's schedule: shows on the New York clock, a seeded running order per day, what's on at any moment
   radio-clock.ts          — The radio's shared clock: the device's time, corrected by the server's
   visitors.ts             — Anonymous visitor keys (HMAC of the address) and heartbeat parsing
@@ -94,7 +96,7 @@ lib/
 | Taskbar | `app/components/Taskbar.tsx` | Fixed bottom bar. Start button, quick launch (Show desktop first: it minimizes what's open, and a second tap brings those windows back), window list, clock. |
 | DesktopIcon | `components/ui/DesktopIcon.tsx` | Desktop shortcut buttons. Pure inline styles. |
 | StartMenu | `components/ui/StartMenu.tsx` | Start menu overlay. Pure inline styles. |
-| DiggingInTheCrates | `app/components/DiggingInTheCrates.tsx` | SoundCloud player. Track data lives in `data/crates-tracks.ts`. |
+| DiggingInTheCrates | `app/components/DiggingInTheCrates.tsx` | The ? block's flow: Downtown Dig (`lib/crate-run-engine.ts`, drawn by `app/components/crate-run/draw.ts`), the shop's receipt and rank (`digRank`), then the crate (`CrateDig`). Track data lives in `data/crates-tracks.ts`. The holy grail: a hidden block behind the start (`GRAIL_BLOCK`) puts `GRAIL_MIX` (`data/audio-library.ts`) on top of the crate; pulling it calls `unlockGrail()` (`lib/grail.ts`) and the radio deck gains the gold tape. Keep `GRAIL_MIX` off every other list (mixes, crate, World tapes): the unit tests check. Its story (Raf's opening set for Jidenna and iLoveMakonnen at Colgate's Spring Party Weekend) is `GRAIL_STORY`, next to it: swap both together. |
 | GameSelector | `app/components/GameSelector.tsx` | Game launcher hub. |
 | AboutWindow | `app/components/AboutWindow.tsx` | Bio + Vimeo keynote embeds. |
 | BlogrollWindow | `app/components/BlogrollWindow.tsx` | Curated links with search/filter. |
@@ -112,6 +114,7 @@ lib/
 | RafOsTerminal | `app/components/RafOsTerminal.tsx` | RAF OS. Opens on the shell (`app/components/raf-os/RafOsShell.tsx`); the venture review is program 1, with `◂ Menu`, F3 or `/menu` back. The shell stays mounted while the review runs, so its screen survives the round trip. |
 | RafOsShell | `app/components/raf-os/RafOsShell.tsx` | An ISPF-style option menu in 3270 colours (styles: `.raf-shell` in `globals.css`): `Command ===>`, history, Tab completion, F1/F3, a status line. `ask` answers from the fact sheet and prints its replay check. |
 | CodeHistory | `app/components/lab/CodeHistory.tsx` | The Architecture Studio's second wing: five eras of coding as 3D machines that come apart (`code-history-scene.ts`). |
+| CryptoHistory | `app/components/lab/CryptoHistory.tsx` | The Studio's third wing: nine stops from Caesar to the 2035 deadline, each with a toy to break (Caesar count, Enigma crib, DES key space, factoring, Shor's period, a lattice, a hybrid lock, qubit counts, Mosca's sum). Papers link to `PQC_READING`. |
 
 ## Security Considerations
 
@@ -165,7 +168,7 @@ One station, on the air on the New York clock. The broadcast day runs 6 AM to 6 
 2. Add to `openWindows` state in `app/page.tsx`
 3. Add `<DesktopIcon>` in the desktop grid
 4. Add the window render block in `app/page.tsx`
-5. Check it on a phone. Under 768px the same icons form the handheld home screen (`.desktop-shortcuts` in `app/globals.css`): four to a row at the bottom, on a blue deck that runs into the taskbar; six on a phone held sideways, three under 340px. The grid's `::before` (the wallpaper between today's card and the apps) and `::after` (the deck) are layout, not decoration: keep both when restyling it
+5. Check it on a phone. Under 768px the same icons form the handheld home screen (`.desktop-shortcuts` in `app/globals.css`): four to a row at the bottom, straight on a clean CSS sky (the cropped wallpaper photo is hidden on an upright phone), each art in the same rounded tile (`.desktop-icon-art`); six on a phone held sideways, three under 340px. The grid's `::before` (the wallpaper between today's card and the apps) is layout, not decoration: keep it when restyling. Keep the desktop to its eight apps: anything else goes in the Start menu (`components/ui/StartMenu.tsx`)
 
 ## PR and Commit Guidelines
 

@@ -246,26 +246,40 @@ try {
       assert.equal(await showDesktop.getAttribute("aria-disabled"), "true", "an empty desktop has nothing to show")
     })
     // On a phone the icons are a home screen: four to a row (three on the
-    // narrowest), low on the screen, on a deck that runs into the taskbar.
+    // narrowest), low on the screen, straight on the sky, each the same tile.
     if (name === "phone" || name === "small-phone") await check(`${name}-handheld-home`, page, async () => {
       await page.goto(`${base}/`, { waitUntil: "domcontentloaded" })
-      await page.locator('[data-desktop-app="changelog"] button').waitFor()
+      await page.locator('[data-desktop-app="about"] button').waitFor()
       const layout = await page.evaluate(() => {
         const grid = document.querySelector("[data-desktop-icons]")
         const apps = Array.from(document.querySelectorAll("[data-desktop-app] button"), (button) => button.getBoundingClientRect())
+        const tiles = Array.from(document.querySelectorAll("[data-desktop-app] .desktop-icon-art"), (art) => {
+          const box = art.getBoundingClientRect()
+          return `${Math.round(box.width)}x${Math.round(box.height)} r${getComputedStyle(art).borderTopLeftRadius}`
+        })
         return {
+          apps: Array.from(document.querySelectorAll("[data-desktop-app]"), (app) => app.dataset.desktopApp),
           columns: new Set(apps.map((box) => Math.round(box.left))).size,
           top: Math.min(...apps.map((box) => box.top)),
-          deck: getComputedStyle(grid, "::after").position,
+          deck: getComputedStyle(grid, "::after").content,
+          tiles: Array.from(new Set(tiles)),
+          wallpaper: getComputedStyle(document.querySelector("[data-desktop-bg] img")).display,
           barTop: document.querySelector('[aria-label="Desktop taskbar"]').getBoundingClientRect().top,
           sideways: document.documentElement.scrollWidth - innerWidth,
         }
       })
       assert.equal(layout.columns, name === "phone" ? 4 : 3, JSON.stringify(layout))
-      assert.equal(layout.deck, "absolute", "the deck behind the apps is missing")
+      // The extras live in the Start menu, not on the home screen.
+      assert.deepEqual(layout.apps, ["about", "news", "ipod", "games", "lab", "projects", "notes", "startup"])
+      assert.equal(layout.deck, "none", "nothing should cover the sky behind the apps")
+      assert.equal(layout.tiles.length, 1, `every app should be the same rounded tile: ${layout.tiles}`)
+      assert.equal(layout.wallpaper, "none", "an upright phone gets the clean sky, not the cropped wallpaper")
       assert.ok(layout.sideways <= 1, "the home screen scrolls sideways")
       if (name === "phone") assert.ok(layout.top > layout.barTop / 2, `the apps should sit low, within a thumb's reach: ${JSON.stringify(layout)}`)
       await page.screenshot({ path: `${out}/${name}-handheld-home.png` })
+      await page.getByRole("button", { name: "Start menu", exact: true }).click()
+      for (const item of ["Blogroll", "REPLAY.EXE", "CHANGELOG.txt"]) await page.getByRole("menuitem", { name: item, exact: true }).waitFor()
+      await page.getByRole("button", { name: "Close Start menu", exact: true }).click()
     })
     await check(`${name}-blogroll-filter-and-notes-tab`, page, async () => {
       const blog = await open(page, "blogroll")

@@ -5,7 +5,8 @@ import { ChevronDown, ChevronUp, Pause, Play, Radio, Repeat, Repeat1, Shuffle, S
 import { useAudio, type TrackSource } from "../context/AudioContext"
 import { useMotionPreference } from "../context/MotionContext"
 import { PROGRAMME } from "@/data/on-air"
-import { RADIO_STATIONS, stationFor, type RadioStation } from "@/data/radio-stations"
+import { GRAIL_STATION, RADIO_STATIONS, stationFor, type RadioStation } from "@/data/radio-stations"
+import { useGrail } from "./radio/useGrail"
 import { newYorkClock, showHour, upNext, type OnAirMoment } from "@/lib/on-air"
 import { clockNow } from "@/lib/radio-clock"
 import Cassette from "./radio/Cassette"
@@ -77,6 +78,9 @@ export default function RadioTuner({ open, onOpenChange }: RadioTunerProps) {
   const panelRef = useRef<HTMLDivElement>(null)
   const [idleStation, setIdleStation] = useState<RadioStation>(RADIO_STATIONS[0])
   const moment = useOnAirNow(open || onAir)
+  // Pull the grail from Downtown Dig's crate and a gold tape joins the deck.
+  const grail = useGrail()
+  const tapes = grail ? [...RADIO_STATIONS, GRAIL_STATION] : RADIO_STATIONS
   const live = Boolean(currentTrack && isPlaying && !isLoading && !needsTap && !error)
   const tunedIn = onAir && Boolean(currentTrack) && isPlaying && !needsTap && !error
   // The deck shows the loaded tape; with nothing loaded, the tape that's on the air.
@@ -250,14 +254,15 @@ export default function RadioTuner({ open, onOpenChange }: RadioTunerProps) {
           {onAir && currentTrack && <p className="radio-live-note">Live radio doesn’t skip. Pick a tape to choose your own.</p>}
 
           <p className="radio-section-label">Pick your own</p>
-          <div className="radio-tapes" role="group" aria-label="Stations">
-            {RADIO_STATIONS.map((entry) => (
+          <div className="radio-tapes" role="group" aria-label="Stations" data-tapes={tapes.length}>
+            {tapes.map((entry) => (
               <button
                 key={entry.id}
                 type="button"
                 aria-pressed={Boolean(currentTrack) && !onAir && station.id === entry.id}
                 title={entry.tagline}
                 className="radio-tape"
+                data-tape={entry.id}
                 onClick={() => tune(entry)}
               >
                 <Cassette station={entry} width={52} />

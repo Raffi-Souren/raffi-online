@@ -3,14 +3,19 @@ import assert from "node:assert/strict"
 import {
   CHECKPOINT_COLUMNS,
   GOAL_COLUMN,
+  GRAIL_BLOCK,
   PLAYER_H,
+  SKIPPED_REPORT,
   TILE,
   crateSizeFor,
   createCrateRun,
+  digRank,
+  digReport,
   startCrateRun,
   stepCrateRun,
   tileAt,
   type CrateRunInput,
+  type DigReport,
 } from "./crate-run-engine"
 
 const DT = 1 / 60
@@ -74,4 +79,52 @@ test("crate depth rewards digging on the way", () => {
   assert.equal(crateSizeFor(0), 5)
   assert.equal(crateSizeFor(7), 8)
   assert.equal(crateSizeFor(40), 12)
+})
+
+test("the grail hides behind the start, and only a jump from below finds it", () => {
+  const state = createCrateRun()
+  assert.ok(GRAIL_BLOCK.col < CHECKPOINT_COLUMNS[0], "the dig starts by going back")
+  assert.equal(tileAt(state, GRAIL_BLOCK.col, GRAIL_BLOCK.row), "H")
+  const blocks = state.grid.flat().filter((tile) => tile === "?").length
+  assert.equal(state.totalRecords, state.pickups.length + blocks, "the grail isn't one of the records")
+  startCrateRun(state)
+  // Walking under it, nothing: it isn't there yet.
+  for (let frame = 0; frame < 60; frame++) stepCrateRun(state, { ...idle, left: true }, DT)
+  assert.equal(state.player.x, 0)
+  assert.equal(state.grail, false)
+  for (let frame = 0; frame < 40; frame++) stepCrateRun(state, { ...idle, jump: frame < 20 }, DT)
+  assert.equal(state.grail, true)
+  assert.equal(tileAt(state, GRAIL_BLOCK.col, GRAIL_BLOCK.row), "G")
+  assert.equal(state.records, 0)
+  assert.ok(state.pickups.some((pickup) => pickup.gold), "a gold record pops out")
+  // The gold block is solid now: you can stand on it.
+  const again = state.grail
+  for (let frame = 0; frame < 40; frame++) stepCrateRun(state, { ...idle, jump: frame < 20 }, DT)
+  assert.equal(again, state.grail)
+})
+
+test("a run that goes back first carries the grail to the shop", () => {
+  const state = createCrateRun()
+  startCrateRun(state)
+  for (let frame = 0; frame < 50; frame++) stepCrateRun(state, { ...idle, left: true }, DT)
+  for (let frame = 0; frame < 40; frame++) stepCrateRun(state, { ...idle, jump: frame < 20 }, DT)
+  for (let frame = 0; frame < 60 * 90 && state.phase === "playing"; frame++) {
+    stepCrateRun(state, { left: false, right: true, jump: frame % 34 < 16 }, DT)
+  }
+  assert.equal(state.phase, "cleared")
+  const report = digReport(state)
+  assert.equal(report.grail, true)
+  assert.equal(report.skipped, false)
+  assert.equal(report.total, state.totalRecords)
+})
+
+test("the receipt ranks the dig, and the skip is a window shopper", () => {
+  const dig = (records: number, knocks = 0): DigReport => ({ records, total: 20, stomps: 0, knocks, seconds: 60, grail: false, skipped: false })
+  assert.equal(digRank(SKIPPED_REPORT).id, "window-shopper")
+  assert.equal(digRank(dig(2)).id, "weekend-digger")
+  assert.equal(digRank(dig(8)).id, "crate-rat")
+  assert.equal(digRank(dig(15)).id, "selector")
+  assert.equal(digRank(dig(20, 1)).id, "selector", "a knock costs the top rank")
+  assert.equal(digRank(dig(20)).id, "head-digger")
+  for (const report of [SKIPPED_REPORT, dig(0), dig(20)]) assert.ok(digRank(report).line.length <= 90)
 })

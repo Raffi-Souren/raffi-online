@@ -132,10 +132,9 @@
 
 /* Handheld mode. A phone held upright gets a home screen for thumbs rather
    than a shrunken desktop: four columns of apps sit low, within reach of a
-   thumb, on a Luna-blue deck that runs into the taskbar. Today's card stays
-   on top, and the wallpaper shows between. The empty row between them takes
-   the spare height (`1fr`), so on a short screen it shrinks to nothing and
-   the page scrolls as before. */
+   thumb, straight on the wallpaper. Today's card stays on top, and the sky
+   shows between. The empty row between them takes the spare height (`1fr`),
+   so on a short screen it shrinks to nothing and the page scrolls as before. */
 @media (max-width: 767px) {
   .desktop-shortcuts {
     grid-template-columns: repeat(4, minmax(0, 7.5rem));
@@ -157,21 +156,36 @@
     grid-row: 1;
     margin-bottom: 0.75rem;
   }
-  /* The deck. Positioned in the apps' rows, so it takes no cell; across, it
-     runs to the screen's edges, and down past the padding to the taskbar. */
-  .desktop-shortcuts::after {
-    content: "";
-    position: absolute;
-    grid-row: 3 / -1;
-    top: -0.75rem;
-    right: 0;
-    bottom: -0.75rem;
-    left: 0;
-    z-index: -1;
-    border-top: 2px solid #3e80f1;
-    border-radius: 18px 18px 0 0;
-    background: linear-gradient(to bottom, rgba(36, 93, 218, 0.62), rgba(24, 70, 186, 0.86));
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 -4px 14px rgba(0, 0, 0, 0.2);
+  /* An upright phone crops the wide wallpaper to its blurred middle, coloured
+     panels and all, so it gets a clean sky of its own instead. */
+  [data-desktop-bg] {
+    background:
+      radial-gradient(ellipse 70% 22% at 78% 16%, rgba(255, 255, 255, 0.42), transparent 70%),
+      radial-gradient(ellipse 80% 18% at 18% 44%, rgba(255, 255, 255, 0.26), transparent 70%),
+      radial-gradient(ellipse 60% 14% at 70% 66%, rgba(255, 255, 255, 0.18), transparent 70%),
+      linear-gradient(to bottom, #6a9fe0, #3f76c6 55%, #2e5fb3);
+  }
+  [data-desktop-bg] img {
+    display: none;
+  }
+  /* Every app is the same rounded tile, whether its art is a picture or an emoji. */
+  .desktop-icon-art {
+    width: 54px !important;
+    height: 54px !important;
+    border-radius: 14px;
+    overflow: hidden;
+    background: #fdfdfb !important;
+    box-shadow: 0 4px 10px rgba(8, 24, 64, 0.35), inset 0 0 0 1px rgba(255, 255, 255, 0.35);
+  }
+  .desktop-icon-art img {
+    width: 100% !important;
+    height: 100% !important;
+    object-fit: cover !important;
+    filter: none !important;
+  }
+  .desktop-icon-art > span {
+    font-size: 2rem !important;
+    filter: none !important;
   }
   .desktop-shortcut {
     padding: 2px 0;
@@ -1048,6 +1062,7 @@ html {
 .radio-progress span { display: block; height: 100%; background: #24301c; }
 .radio-controls { display: grid; grid-template-columns: 1fr 1fr 1.5fr 1fr 1fr; gap: 6px; margin-top: 11px; }
 .radio-tapes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 12px; }
+.radio-tapes[data-tapes="4"] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .radio-tape {
   display: grid;
   justify-items: center;

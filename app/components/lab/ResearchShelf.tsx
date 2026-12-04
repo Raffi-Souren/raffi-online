@@ -2,7 +2,7 @@
 
 import { useState, type CSSProperties } from "react"
 import { ArrowLeft, ArrowRight, BookOpen, ExternalLink, Network, Stamp } from "lucide-react"
-import { LAB_RESEARCH_PAPERS, RESEARCH_PAPERS, RESEARCH_READING } from "@/data/research-papers"
+import { LAB_RESEARCH_PAPERS, PQC_READING, RESEARCH_PAPERS, RESEARCH_READING } from "@/data/research-papers"
 import type { ResearchArchitectureId } from "@/data/research-architectures"
 
 interface ResearchShelfProps {
@@ -29,7 +29,7 @@ const linkStyle: CSSProperties = {
 }
 
 const focusClass = "hover:brightness-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#245dda]"
-type ResearchCollection = "all" | "own" | "reading"
+type ResearchCollection = "all" | "own" | "reading" | "pqc"
 
 export default function ResearchShelf({ onOpenNotes, onOpenArchitecture }: ResearchShelfProps) {
   const [collection, setCollection] = useState<ResearchCollection>("all")
@@ -39,7 +39,7 @@ export default function ResearchShelf({ onOpenNotes, onOpenArchitecture }: Resea
   const selectedIndex = Math.max(0, visiblePapers.findIndex((paper) => paper.id === selectedId))
   const paper = visiblePapers[selectedIndex]
   const isArxiv = paper.url.startsWith("https://arxiv.org/")
-  const source = isArxiv ? "arXiv" : paper.url.includes("academia.edu") ? "Academia.edu" : paper.url.includes("drive.google.com") ? "Google Drive" : new URL(paper.url).hostname
+  const source = isArxiv ? "arXiv" : paper.url.includes("academia.edu") ? "Academia.edu" : paper.url.includes("drive.google.com") ? "Google Drive" : paper.url.includes("eprint.iacr.org") ? "IACR ePrint" : paper.url.startsWith("https://github.com/") ? "GitHub" : new URL(paper.url).hostname
 
   const chooseCollection = (nextCollection: ResearchCollection) => {
     const nextPapers = LAB_RESEARCH_PAPERS.filter((entry) => nextCollection === "all" || entry.collection === nextCollection)
@@ -67,6 +67,7 @@ export default function ResearchShelf({ onOpenNotes, onOpenArchitecture }: Resea
           <option value="all">All papers · {LAB_RESEARCH_PAPERS.length}</option>
           <option value="own">Own research · {RESEARCH_PAPERS.length}</option>
           <option value="reading">Reading list · {RESEARCH_READING.length}</option>
+          <option value="pqc">Post-quantum cryptography · {PQC_READING.length}</option>
         </select>
         </div>
         <div style={{ minWidth: 0 }}>
@@ -82,7 +83,7 @@ export default function ResearchShelf({ onOpenNotes, onOpenArchitecture }: Resea
             <span>File {String(selectedIndex + 1).padStart(2, "0")} of {String(visiblePapers.length).padStart(2, "0")}</span>
             <span>{paper.date}</span>
           </div>
-          <p style={{ margin: "0 0 9px", color: "#315a91", fontSize: 11, fontWeight: 700 }}>{paper.collection === "own" ? "Own research" : "Reading list · other authors"}</p>
+          <p style={{ margin: "0 0 9px", color: "#315a91", fontSize: 11, fontWeight: 700 }}>{paper.collection === "own" ? "Own research" : paper.collection === "pqc" ? "Post-quantum cryptography · other authors" : "Reading list · other authors"}</p>
           <h3 id="selected-paper-title" aria-live="polite" aria-atomic="true" style={{ margin: "0 0 14px", maxWidth: 720, color: "#0a246a", fontFamily: "inherit", fontSize: "clamp(18px, 2.5vw, 23px)", fontWeight: 700, lineHeight: 1.35 }}>{paper.title}</h3>
           {paper.venue && <p style={{ margin: "0 0 12px", color: "#4b6484", fontSize: 11, lineHeight: 1.7 }}>{paper.venue}</p>}
           {paper.summary && <p style={{ margin: "0 0 16px", maxWidth: 700, fontSize: 13, lineHeight: 1.75, color: "#344b67" }}>{paper.summary}</p>}

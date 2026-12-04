@@ -273,6 +273,28 @@ function drawTile(ctx: CanvasRenderingContext2D, state: CrateRunState, col: numb
       ctx.globalAlpha = 1
       return
     }
+    case "H": {
+      // Hidden, but it glints every few seconds for anyone who looks back.
+      const glint = (state.time + 0.6) % 3.2
+      if (glint < 0.36) {
+        ctx.globalAlpha = 1 - Math.abs(glint - 0.18) / 0.18
+        rect(ctx, x + 7, y + 4, 1, 7, C.grail)
+        rect(ctx, x + 4, y + 7, 7, 1, C.grail)
+        ctx.globalAlpha = 1
+      }
+      return
+    }
+    case "G": {
+      rect(ctx, x, y, TILE, TILE, C.outline)
+      rect(ctx, x + 1, y + 1, TILE - 2, TILE - 2, C.grailDeep)
+      rect(ctx, x + 2, y + 2, TILE - 4, TILE - 4, C.grail)
+      rect(ctx, x + 2, y + 2, TILE - 4, 1, C.stoopTread)
+      // A small cup.
+      rect(ctx, x + 5, y + 5, 6, 3, C.grailDeep)
+      rect(ctx, x + 7, y + 8, 2, 2, C.grailDeep)
+      rect(ctx, x + 5, y + 10, 6, 1, C.grailDeep)
+      return
+    }
     case "U": {
       rect(ctx, x, y, TILE, TILE, C.outline)
       rect(ctx, x + 1, y + 1, TILE - 2, TILE - 2, C.usedBlock)
@@ -349,7 +371,7 @@ function drawCrate(ctx: CanvasRenderingContext2D, camera: number, time: number) 
 }
 
 /** Records are the brightest, warmest objects, and never thinner than a readable sliver. */
-function drawRecord(ctx: CanvasRenderingContext2D, x: number, y: number, spin: number, time: number) {
+function drawRecord(ctx: CanvasRenderingContext2D, x: number, y: number, spin: number, time: number, gold = false) {
   const squeeze = Math.max(0.45, Math.abs(Math.cos(spin)))
   const cx = Math.round(x + 5)
   const cy = Math.round(y + 5)
@@ -357,9 +379,9 @@ function drawRecord(ctx: CanvasRenderingContext2D, x: number, y: number, spin: n
   ctx.translate(cx, cy)
   ctx.scale(squeeze, 1)
   disc(ctx, 0, 0, 6, C.outline)
-  disc(ctx, 0, 0, 5, C.recordRim)
-  disc(ctx, 0, 0, 4, C.recordDisc)
-  disc(ctx, 0, 0, 2.2, C.recordLabel)
+  disc(ctx, 0, 0, 5, gold ? C.grail : C.recordRim)
+  disc(ctx, 0, 0, 4, gold ? C.grailDeep : C.recordDisc)
+  disc(ctx, 0, 0, 2.2, gold ? C.stoopTread : C.recordLabel)
   ctx.restore()
   rect(ctx, cx, cy, 1, 1, C.recordDisc)
   if (time % 1 < 0.14) {
@@ -472,9 +494,11 @@ export function drawCrateRun(ctx: CanvasRenderingContext2D, state: CrateRunState
     const x = pickup.x - camera
     if (x < -12 || x > viewW + 12) continue
     if (pickup.popped !== undefined) {
-      if (pickup.popped > 0.5) continue
-      ctx.globalAlpha = 1 - pickup.popped / 0.5
-      drawRecord(ctx, x, pickup.y - pickup.popped * 40, time * 14, time)
+      // The grail lingers, rising slowly, so you see what you found.
+      const life = pickup.gold ? 1.6 : 0.5
+      if (pickup.popped > life) continue
+      ctx.globalAlpha = 1 - pickup.popped / life
+      drawRecord(ctx, x, pickup.y - pickup.popped * (pickup.gold ? 22 : 40), time * (pickup.gold ? 6 : 14), pickup.gold ? time * 4 : time, pickup.gold)
       ctx.globalAlpha = 1
     } else if (!pickup.taken) {
       drawRecord(ctx, x, pickup.y + Math.sin(time * 3 + pickup.x) * 1.5, time * 3 + pickup.x, time + pickup.x * 0.37)

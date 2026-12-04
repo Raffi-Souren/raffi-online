@@ -35,8 +35,12 @@ export const metadata: Metadata = {
   metadataBase: new URL("https://raffi.computer"),
   title: SITE_TITLE,
   description: SITE_DESCRIPTION,
+  // The site's own mark: a record on the desktop, RAF on the label (replaces the v0 starter icon).
   icons: {
-    icon: "/icon.svg",
+    icon: [
+      { url: "/favicon.ico", sizes: "16x16 32x32 48x48" },
+      { url: "/icon.svg", type: "image/svg+xml" },
+    ],
     apple: "/apple-icon.png",
   },
   openGraph: {

@@ -31,18 +31,17 @@ const ChangelogWindow = dynamic(() => import("./components/ChangelogWindow"))
 const ReplayWindow = dynamic(() => import("./components/ReplayWindow"))
 
 // Column by column on a wide screen: the everyday apps first, then the work.
+// The desktop keeps to these eight. Blogroll, REPLAY.EXE, CHANGELOG.txt, My
+// Computer and welcome.txt open from the Start menu.
 const DESKTOP_SHORTCUTS = [
   { action: "about", icon: "👤", label: "ABOUT", description: "Who’s behind this desktop" },
   { action: "news", icon: "📰", label: "NEWS", description: "Today’s edition" },
   { action: "ipod", icon: "🎧", label: "iPod", description: "Mixes & music" },
   { action: "games", icon: "🎮", label: "GAMES", description: "Pick up and play" },
-  { action: "blogroll", icon: "🌐", label: "BLOGROLL", description: "Sites and people worth a visit" },
   { action: "lab", icon: "🧪", label: "LAB", description: "Experiments, papers & architecture" },
   { action: "projects", icon: "🛠️", label: "PROJECTS", description: "Things being made" },
   { action: "notes", icon: "📝", label: "NOTES", description: "Writing, research & talks" },
   { action: "startup", icon: "💡", label: "RAF OS", description: "Terminal: ask, pitch review" },
-  { action: "replay", icon: "⏯️", label: "REPLAY.EXE", description: "Same ending, different path" },
-  { action: "changelog", icon: "🗒️", label: "CHANGELOG.txt", description: "What’s new on the site" },
 ] as const
 
 // Keep every window in a stable DOM slot. Visual ordering is supplied through

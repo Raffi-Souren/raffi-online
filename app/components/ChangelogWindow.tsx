@@ -30,7 +30,7 @@ const OPEN_LABEL: Record<ChangeLink, string> = {
 }
 
 /**
- * CHANGELOG.txt: a plain text file on the desktop, newest day first. Each
+ * CHANGELOG.txt: a plain text file in the Start menu, newest day first. Each
  * line is marked by kind (+ new, ♪ mix, ~ tweak, ✓ fix, – retired), and lines
  * about a place on the desktop open it.
  */
