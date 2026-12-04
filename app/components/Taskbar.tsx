@@ -220,11 +220,10 @@ export default function Taskbar({
 
         {/* Quick Launch section with pinned apps (Crates, Games, About) */}
         <div
-          className="shadow-[1px_0px_0px_rgba(255,255,255,0.2)]"
+          className="gap-2 min-[520px]:gap-4 shadow-[1px_0px_0px_rgba(255,255,255,0.2)]"
           style={{
             display: "flex",
             alignItems: "center",
-            gap: "16px",
             marginRight: "4px",
             paddingRight: "4px",
             borderRight: "1px solid #1846A0",
@@ -407,11 +406,10 @@ export default function Taskbar({
         </button>
       )}
 
-      {/* Time display */}
+      {/* Time display. Under 400px a phone's own status bar shows the time, so the taskbar keeps its room for windows. */}
       <div
-        className="shadow-[inset_2px_2px_4px_rgba(0,0,0,0.2)] font-sans"
+        className="hidden min-[400px]:flex shadow-[inset_2px_2px_4px_rgba(0,0,0,0.2)] font-sans"
         style={{
-          display: "flex",
           alignItems: "center",
           backgroundColor: "#0F9DDE",
           padding: "4px 6px",

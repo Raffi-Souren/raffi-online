@@ -216,6 +216,18 @@ try {
       await page.getByRole("button", { name: "Digging in the Crates", exact: true }).click()
       const crates = shell(page, "crates")
       await crates.waitFor({ state: "visible" })
+      // Quick Launch and the tray must leave the window buttons room to be
+      // tapped: swipe each one into view, and its middle is the button.
+      const room = await page.evaluate(() => {
+        const group = document.querySelector('[aria-label="Open windows"]')
+        return Array.from(group.querySelectorAll("[data-window-task]"), (button) => {
+          button.scrollIntoView({ block: "nearest", inline: "nearest" })
+          const b = button.getBoundingClientRect()
+          const hit = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)
+          return { task: button.dataset.windowTask, group: Math.round(group.getBoundingClientRect().width), button: Math.round(b.width), hit: button.contains(hit) }
+        })
+      })
+      for (const entry of room) assert.ok(entry.group >= entry.button && entry.hit, `the taskbar has no room for a window button: ${JSON.stringify(entry)}`)
       const showDesktop = page.getByRole("button", { name: "Show desktop", exact: true })
       await showDesktop.click()
       await about.waitFor({ state: "hidden" })
