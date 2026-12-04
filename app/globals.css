@@ -1048,6 +1048,7 @@ html {
 .radio-progress span { display: block; height: 100%; background: #24301c; }
 .radio-controls { display: grid; grid-template-columns: 1fr 1fr 1.5fr 1fr 1fr; gap: 6px; margin-top: 11px; }
 .radio-tapes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 12px; }
+.radio-tapes[data-tapes="4"] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .radio-tape {
   display: grid;
   justify-items: center;

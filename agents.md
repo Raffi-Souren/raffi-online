@@ -68,7 +68,7 @@ data/
   research-papers.ts       — Shared authored papers, collected reading, and the post-quantum shelf (`PQC_READING`). Other authors' work never goes in `RESEARCH_PAPERS`
   projects.ts             — What Raf has built: the Projects window and RAF OS's `work` and `ask` read it
   crates-tracks.ts        — 233 SoundCloud tracks for DiggingInTheCrates
-  radio-stations.ts       — The three tapes on the radio deck: BADCO (mixes), CRATE (singles), CLICKWHEEL (the iPod DJ sets)
+  radio-stations.ts       — The three tapes on the radio deck: BADCO (mixes), CRATE (singles), CLICKWHEEL (the iPod DJ sets); a fourth, gold GRAIL tape once the grail is pulled
   on-air.ts               — RAF RADIO's programme: which tape each show plays (crate shows: singles under 15 minutes)
   radio-lengths.ts        — Generated: every sound's length in seconds, measured by `pnpm radio:lengths`
   changelog.ts            — CHANGELOG.txt on the desktop: what's new, newest day first
@@ -95,7 +95,7 @@ lib/
 | Taskbar | `app/components/Taskbar.tsx` | Fixed bottom bar. Start button, quick launch (Show desktop first: it minimizes what's open, and a second tap brings those windows back), window list, clock. |
 | DesktopIcon | `components/ui/DesktopIcon.tsx` | Desktop shortcut buttons. Pure inline styles. |
 | StartMenu | `components/ui/StartMenu.tsx` | Start menu overlay. Pure inline styles. |
-| DiggingInTheCrates | `app/components/DiggingInTheCrates.tsx` | SoundCloud player. Track data lives in `data/crates-tracks.ts`. |
+| DiggingInTheCrates | `app/components/DiggingInTheCrates.tsx` | The ? block's flow: Downtown Dig (`lib/crate-run-engine.ts`, drawn by `app/components/crate-run/draw.ts`), the shop's receipt and rank (`digRank`), then the crate (`CrateDig`). Track data lives in `data/crates-tracks.ts`. The holy grail: a hidden block behind the start (`GRAIL_BLOCK`) puts `GRAIL_MIX` (`data/audio-library.ts`) on top of the crate; pulling it calls `unlockGrail()` (`lib/grail.ts`) and the radio deck gains the gold tape. Keep `GRAIL_MIX` off every other list (mixes, crate, World tapes): the unit tests check. |
 | GameSelector | `app/components/GameSelector.tsx` | Game launcher hub. |
 | AboutWindow | `app/components/AboutWindow.tsx` | Bio + Vimeo keynote embeds. |
 | BlogrollWindow | `app/components/BlogrollWindow.tsx` | Curated links with search/filter. |

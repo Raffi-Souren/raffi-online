@@ -1,4 +1,4 @@
-import { BADCOMPANY_MIXES, CURATED_MIXES, FEATURED_RAFS_CRATE, type Track } from "./audio-library"
+import { BADCOMPANY_MIXES, CURATED_MIXES, FEATURED_RAFS_CRATE, GRAIL_MIX, type Track } from "./audio-library"
 
 /**
  * The desktop radio is a tape deck with three tapes. A station's name and
@@ -6,7 +6,7 @@ import { BADCOMPANY_MIXES, CURATED_MIXES, FEATURED_RAFS_CRATE, type Track } from
  * the same.
  */
 export interface RadioStation {
-  id: "badco" | "crate" | "clickwheel"
+  id: "badco" | "crate" | "clickwheel" | "grail"
   name: string
   tagline: string
   /** The cassette: shell and its edge, paper label, the stripe across it, and the reel hubs. */
@@ -38,11 +38,21 @@ export const RADIO_STATIONS: readonly RadioStation[] = [
   },
 ]
 
+/** A fourth tape, in gold, for whoever pulled the grail from Downtown Dig's crate. */
+export const GRAIL_STATION: RadioStation = {
+  id: "grail",
+  name: "GRAIL",
+  tagline: "Found behind the start of Downtown Dig. Not on any other tape.",
+  look: { shell: "#b8862b", edge: "#6e4f12", label: "#fff3cf", stripe: "#ffe08a", hub: "#fff3cf" },
+  tracks: [GRAIL_MIX],
+}
+
 const MIX_IDS = new Set(BADCOMPANY_MIXES.map((track) => track.id))
 const SET_IDS = new Set(CURATED_MIXES.map((track) => track.id))
 
-/** The tape a track is on: the BADCOMPANY mixes, the iPod's DJ sets, or else the crate. */
+/** The tape a track is on: the BADCOMPANY mixes, the iPod's DJ sets, the grail, or else the crate. */
 export function stationFor(track: Pick<Track, "id"> | null | undefined): RadioStation {
   if (!track || MIX_IDS.has(track.id)) return RADIO_STATIONS[0]
+  if (track.id === GRAIL_MIX.id) return GRAIL_STATION
   return SET_IDS.has(track.id) ? RADIO_STATIONS[2] : RADIO_STATIONS[1]
 }

@@ -32,11 +32,18 @@ const RESPAWN_GRACE = 1.2
 
 /**
  * `#` sidewalk, `B` brick, `?` record block, `U` emptied block, `T` stoop step,
- * `S` speaker stack, `=` fire escape (one-way from below).
+ * `S` speaker stack, `=` fire escape (one-way from below), `H` the hidden grail
+ * block (only there when bumped from below), `G` the gold block it leaves.
  */
-export type TileChar = "." | "#" | "B" | "?" | "U" | "T" | "S" | "="
+export type TileChar = "." | "#" | "B" | "?" | "U" | "T" | "S" | "=" | "H" | "G"
 
-const SOLID = new Set<TileChar>(["#", "B", "?", "U", "T", "S"])
+const SOLID = new Set<TileChar>(["#", "B", "?", "U", "T", "S", "G"])
+
+/**
+ * The holy grail sits in a hidden block behind the start: the dig begins by
+ * going back. It glints now and then, for anyone who looks.
+ */
+export const GRAIL_BLOCK = { col: 0, row: 5 } as const
 
 export interface Pickup {
   x: number
@@ -44,6 +51,8 @@ export interface Pickup {
   taken: boolean
   /** Records popped from a block float up and vanish instead of waiting. */
   popped?: number
+  /** The grail, popped from its hidden block. */
+  gold?: boolean
 }
 
 export interface Enemy {
@@ -89,6 +98,8 @@ export interface CrateRunState {
   bumps: Bump[]
   records: number
   totalRecords: number
+  /** Found the hidden grail block. Not one of the records. */
+  grail: boolean
   stomps: number
   knocks: number
   checkpoint: number
@@ -143,6 +154,7 @@ export function buildCrateRunLevel() {
   grid[5][13] = "?"
   grid[5][14] = "B"
   grid[2][12] = "?"
+  grid[GRAIL_BLOCK.row][GRAIL_BLOCK.col] = "H"
 
   // A brownstone stoop to climb and leap from.
   column(grid, 18, 7, 7, "T")
@@ -232,6 +244,7 @@ export function createCrateRun(): CrateRunState {
     bumps: [],
     records: 0,
     totalRecords,
+    grail: false,
     stomps: 0,
     knocks: 0,
     checkpoint: 0,
@@ -272,8 +285,13 @@ function respawn(state: CrateRunState) {
 
 function bumpBlock(state: CrateRunState, col: number, r: number) {
   const tile = tileAt(state, col, r)
-  if (tile !== "?" && tile !== "B") return
+  if (tile !== "?" && tile !== "B" && tile !== "H") return
   state.bumps.push({ col, row: r, t: 0 })
+  if (tile === "H") {
+    state.grid[r][col] = "G"
+    state.grail = true
+    state.pickups.push({ x: col * TILE + 3, y: (r - 1) * TILE + 3, taken: true, popped: 0, gold: true })
+  }
   if (tile === "?") {
     state.grid[r][col] = "U"
     state.records += 1
@@ -342,7 +360,8 @@ function movePlayer(state: CrateRunState, dt: number) {
     const r = Math.floor(player.y / TILE)
     // Bump the block nearest the player's centre, like the classics.
     const centre = Math.floor((player.x + PLAYER_W / 2) / TILE)
-    const hits = [centre, left, right].filter((col) => isSolid(tileAt(state, col, r)))
+    // The hidden grail block is only there when hit from below.
+    const hits = [centre, left, right].filter((col) => isSolid(tileAt(state, col, r)) || tileAt(state, col, r) === "H")
     if (hits.length) {
       player.y = (r + 1) * TILE
       player.vy = 0
@@ -467,6 +486,36 @@ export function stepCrateRun(state: CrateRunState, input: CrateRunInput, dt: num
     state.phase = "cleared"
     player.vx = 0
   }
+}
+
+/** What the shop's receipt prints when the level is cleared. */
+export interface DigReport {
+  records: number
+  total: number
+  stomps: number
+  knocks: number
+  seconds: number
+  grail: boolean
+  /** Ran straight to the back room. */
+  skipped: boolean
+}
+
+export function digReport(state: CrateRunState): DigReport {
+  return { records: state.records, total: state.totalRecords, stomps: state.stomps, knocks: state.knocks, seconds: Math.floor(state.elapsed), grail: state.grail, skipped: false }
+}
+
+export const SKIPPED_REPORT: DigReport = { records: 0, total: 0, stomps: 0, knocks: 0, seconds: 0, grail: false, skipped: true }
+
+export type DigRankId = "window-shopper" | "weekend-digger" | "crate-rat" | "selector" | "head-digger"
+
+/** The rank on the receipt, and what the shopkeeper says about it. */
+export function digRank(report: DigReport): { id: DigRankId; title: string; line: string } {
+  if (report.skipped) return { id: "window-shopper", title: "Window shopper", line: "Straight to the back room? Bold. Next time, dig on the way." }
+  const share = report.total ? report.records / report.total : 0
+  if (share === 1 && report.knocks === 0) return { id: "head-digger", title: "Head digger", line: "Every record on the block, and not a scratch on you. You could work here." }
+  if (share >= 0.75) return { id: "selector", title: "Selector", line: "You’ve got ears. Most people walk right past half of those." }
+  if (share >= 0.4) return { id: "crate-rat", title: "Crate rat", line: "Dusty fingers. That’s how you know." }
+  return { id: "weekend-digger", title: "Weekend digger", line: "A few good ones. The rest hide in the blocks." }
 }
 
 /** Crate depth grows with what you found on the way: 5 sleeves plus one per 2 records. */

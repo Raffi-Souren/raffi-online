@@ -213,16 +213,6 @@
       }
     },
     {
-      "id": "bc-iloveraffi",
-      "title": "iLoveRaffi",
-      "district": "heights",
-      "street": "Fulton St",
-      "at": {
-        "x": -480,
-        "z": -256
-      }
-    },
-    {
       "id": "bc-stuff",
       "title": "stuff",
       "district": "strip",

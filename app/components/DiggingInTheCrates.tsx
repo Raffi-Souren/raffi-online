@@ -1,9 +1,11 @@
 "use client"
 
 import { useCallback, useEffect, useState } from "react"
-import { Shuffle, CheckCircle, Pause, Play, RotateCcw } from "lucide-react"
+import { Shuffle, CheckCircle, Pause, Play, RotateCcw, Trophy } from "lucide-react"
 import { useAudio } from "../context/AudioContext"
-import { SOUNDCLOUD_TRACKS, getRandomTrackIndex, type Track } from "@/data/audio-library"
+import { GRAIL_MIX, SOUNDCLOUD_TRACKS, getRandomTrackIndex, type Track } from "@/data/audio-library"
+import { SKIPPED_REPORT, type DigReport } from "@/lib/crate-run-engine"
+import { unlockGrail } from "@/lib/grail"
 import worldCheats from "../../public/world/data/cheats.json"
 import WindowShell from "../../components/ui/WindowShell"
 import CrateRunGame from "./crate-run/CrateRunGame"
@@ -29,7 +31,8 @@ export default function DiggingInTheCrates({ isOpen, onClose, onWorldCheat }: Di
   const audible = isPlaying && !isLoading && !needsTap
   // Minimize keeps this session mounted, so restoring resumes the same phase.
   const [phase, setPhase] = useState<CratePhase>("level")
-  const [recordsFound, setRecordsFound] = useState(0)
+  const [report, setReport] = useState<DigReport>(SKIPPED_REPORT)
+  const [pulledGrail, setPulledGrail] = useState(false)
   const [run, setRun] = useState(0)
   const [wideShort, setWideShort] = useState(false)
 
@@ -44,18 +47,23 @@ export default function DiggingInTheCrates({ isOpen, onClose, onWorldCheat }: Di
   useEffect(() => {
     if (!isOpen) {
       setPhase("level")
-      setRecordsFound(0)
+      setReport(SKIPPED_REPORT)
+      setPulledGrail(false)
     }
   }, [isOpen])
 
-  const handleCleared = useCallback((records: number) => {
-    setRecordsFound(records)
+  const handleCleared = useCallback((cleared: DigReport) => {
+    setReport(cleared)
     setPhase("dig")
   }, [])
 
   // The pull is a tap, so the SoundCloud widget is allowed to start audio.
   const handlePull = useCallback(
     (track: Track) => {
+      const grail = track.id === GRAIL_MIX.id
+      // The grail is yours from here: a gold tape on the radio deck.
+      if (grail) unlockGrail()
+      setPulledGrail(grail)
       setPlaylist(SOUNDCLOUD_TRACKS)
       playTrack(track, "crate")
       setPhase("reward")
@@ -65,6 +73,7 @@ export default function DiggingInTheCrates({ isOpen, onClose, onWorldCheat }: Di
 
   const runItBack = () => {
     setRun((value) => value + 1)
+    setPulledGrail(false)
     setPhase("level")
   }
 
@@ -89,9 +98,9 @@ export default function DiggingInTheCrates({ isOpen, onClose, onWorldCheat }: Di
       <WindowShell title={PHASE_TITLES[phase]} onClose={handleClose} appearance="crate" maxWidth={phase === "level" ? "900px" : "28rem"} fill={phase === "level" && wideShort} fullBleed={phase === "level"} compact={phase === "level"} closeOnEscape={phase !== "level"}>
         <div className="game-surface" style={{ display: "contents" }}>
           {phase === "level" ? (
-            <CrateRunGame key={run} onCleared={handleCleared} onSkip={() => handleCleared(0)} />
+            <CrateRunGame key={run} onCleared={handleCleared} onSkip={() => handleCleared(SKIPPED_REPORT)} />
           ) : (
-            <CrateDig key={run} records={recordsFound} onPull={handlePull} />
+            <CrateDig key={run} report={report} onPull={handlePull} />
           )}
         </div>
       </WindowShell>
@@ -101,6 +110,15 @@ export default function DiggingInTheCrates({ isOpen, onClose, onWorldCheat }: Di
   return (
     <WindowShell title={PHASE_TITLES.reward} onClose={handleClose} appearance="crate" maxWidth="28rem">
       <div style={{ padding: "1.25rem", backgroundColor: "white" }}>
+        {pulledGrail && (
+          <div data-grail-unlocked role="status" style={{ marginBottom: "1rem", padding: "0.85rem 1rem", borderRadius: 8, border: "2px solid #121826", background: "linear-gradient(135deg, #fff3cf, #ffe08a 45%, #e3b552)", color: "#121826", display: "flex", gap: "0.75rem", alignItems: "flex-start" }}>
+            <Trophy size={24} aria-hidden="true" style={{ flexShrink: 0, marginTop: 2 }} />
+            <div>
+              <p style={{ margin: 0, fontWeight: 800, fontSize: "1rem" }}>You found the holy grail</p>
+              <p style={{ margin: "0.25rem 0 0", fontSize: "0.875rem", lineHeight: 1.45 }}>This mix isn’t on the radio, a tape, the iPod or in the World. It’s yours now: look for the gold tape on the radio deck.</p>
+            </div>
+          </div>
+        )}
         <div style={{ marginBottom: "1rem", display: "flex", alignItems: "flex-start", gap: "0.75rem" }}>
           <CheckCircle size={22} style={{ color: "#10B981", flexShrink: 0, marginTop: "2px" }} />
           <div>

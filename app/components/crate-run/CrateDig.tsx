@@ -2,15 +2,20 @@
 
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from "react"
 import { useAudio } from "../../context/AudioContext"
-import { ChevronLeft, ChevronRight } from "lucide-react"
-import { SOUNDCLOUD_TRACKS, type Track } from "@/data/audio-library"
-import { crateSizeFor } from "@/lib/crate-run-engine"
+import { ChevronLeft, ChevronRight, Trophy } from "lucide-react"
+import { GRAIL_MIX, SOUNDCLOUD_TRACKS, type Track } from "@/data/audio-library"
+import { crateSizeFor, digRank, type DigReport } from "@/lib/crate-run-engine"
 import { PALETTE } from "./draw"
 
 interface CrateDigProps {
-  records: number
+  report: DigReport
   onPull: (track: Track) => void
 }
+
+const GOLD = "#ffe08a"
+const GOLD_DEEP = "#b8862b"
+const mono = "ui-monospace, Menlo, monospace"
+const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`
 
 const SLEEVE_COLORS = [PALETTE.brick, PALETTE.navy, PALETTE.amber, PALETTE.cream] as const
 
@@ -20,13 +25,91 @@ function hash(value: string) {
   return Math.abs(h)
 }
 
-function pickCrate(size: number) {
+/** Random singles, with the grail on top for whoever carried it out of the level. */
+function pickCrate(size: number, grail: boolean) {
   const pool = [...SOUNDCLOUD_TRACKS]
   for (let i = pool.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1))
     ;[pool[i], pool[j]] = [pool[j], pool[i]]
   }
-  return pool.slice(0, Math.min(size, pool.length))
+  const singles = pool.slice(0, Math.min(size, pool.length))
+  return grail ? [GRAIL_MIX, ...singles] : singles
+}
+
+function GrailSleeve() {
+  return (
+    <div style={{ position: "relative", width: "100%", aspectRatio: "1 / 1" }}>
+      <div
+        aria-hidden="true"
+        style={{
+          position: "absolute",
+          top: "6%",
+          right: "-4%",
+          width: "88%",
+          aspectRatio: "1 / 1",
+          borderRadius: "50%",
+          background: `radial-gradient(circle, ${PALETTE.ink} 0 6%, ${GOLD} 7% 16%, ${GOLD_DEEP} 17% 100%)`,
+          boxShadow: `inset 0 0 0 6px ${GOLD_DEEP}, inset 0 0 0 7px #ffffff55, inset 0 0 0 18px ${GOLD_DEEP}, inset 0 0 0 19px #ffffff44`,
+        }}
+      />
+      <div
+        className="grail-sleeve"
+        style={{
+          position: "relative",
+          width: "88%",
+          height: "100%",
+          borderRadius: 4,
+          border: `2px solid ${PALETTE.ink}`,
+          background: `linear-gradient(135deg, #fff3cf 0%, ${GOLD} 38%, ${GOLD_DEEP} 100%)`,
+          color: PALETTE.ink,
+          overflow: "hidden",
+          display: "flex",
+          flexDirection: "column",
+          justifyContent: "space-between",
+          padding: 12,
+          boxShadow: `6px 6px 0 ${PALETTE.ink}`,
+        }}
+      >
+        <Trophy size={58} strokeWidth={2.4} aria-hidden="true" />
+        <span style={{ fontSize: 26, lineHeight: 1, fontWeight: 900, letterSpacing: "-0.02em" }}>THE GRAIL</span>
+        <span style={{ fontFamily: mono, fontSize: 11, letterSpacing: "0.12em" }}>ONE OF ONE</span>
+      </div>
+    </div>
+  )
+}
+
+/** The shop's receipt: what you dug up on the way, your rank, and a word from behind the counter. */
+function Receipt({ report }: { report: DigReport }) {
+  const rank = digRank(report)
+  const row = (label: string, value: string) => (
+    <div style={{ display: "flex", justifyContent: "space-between", gap: 12 }}>
+      <span>{label}</span>
+      <span style={{ fontVariantNumeric: "tabular-nums" }}>{value}</span>
+    </div>
+  )
+  return (
+    <section aria-label="Your receipt" data-dig-rank={rank.id} data-dig-grail={report.grail} style={{ width: "100%", padding: "10px 12px", border: `1px dashed ${PALETTE.cream}66`, borderRadius: 4, fontFamily: mono, fontSize: 12, lineHeight: 1.6 }}>
+      {!report.skipped && (
+        <>
+          {row("RECORDS", `${report.records}/${report.total}`)}
+          {row("CDS STOMPED", String(report.stomps))}
+          {row("KNOCKS", String(report.knocks))}
+          {row("TIME", clock(report.seconds))}
+          <div aria-hidden="true" style={{ borderTop: `1px dashed ${PALETTE.cream}55`, margin: "6px 0" }} />
+        </>
+      )}
+      <p style={{ margin: 0, color: PALETTE.amber, fontWeight: 800, letterSpacing: "0.1em" }}>{rank.title.toUpperCase()}</p>
+      <p style={{ margin: "2px 0 0", fontFamily: "inherit", opacity: 0.85 }}>&ldquo;{rank.line}&rdquo;</p>
+      {report.grail ? (
+        <p style={{ margin: "8px 0 0", color: GOLD, fontWeight: 800 }}>
+          <Trophy size={13} aria-hidden="true" style={{ display: "inline", verticalAlign: -2, marginRight: 5 }} />
+          GRAIL HUNTER: &ldquo;Where did you find that? That one never made it onto a tape.&rdquo;
+        </p>
+      ) : !report.skipped && (
+        <p style={{ margin: "8px 0 0", opacity: 0.7 }}>Shop talk: the best record on the block is behind you.</p>
+      )}
+    </section>
+  )
 }
 
 function Sleeve({ track }: { track: Track }) {
@@ -79,8 +162,9 @@ function Sleeve({ track }: { track: Track }) {
   )
 }
 
-export default function CrateDig({ records, onPull }: CrateDigProps) {
-  const [crate] = useState(() => pickCrate(crateSizeFor(records)))
+export default function CrateDig({ report, onPull }: CrateDigProps) {
+  const records = report.records
+  const [crate] = useState(() => pickCrate(crateSizeFor(records), report.grail))
   const [index, setIndex] = useState(0)
   const [direction, setDirection] = useState<1 | -1>(1)
   const dragRef = useRef<{ x: number; id: number } | null>(null)
@@ -125,6 +209,7 @@ export default function CrateDig({ records, onPull }: CrateDigProps) {
   }
 
   if (!track) return null
+  const isGrail = track.id === GRAIL_MIX.id
 
   const navButton = (step: 1 | -1) => (
     <button
@@ -159,13 +244,16 @@ export default function CrateDig({ records, onPull }: CrateDigProps) {
         <p style={{ margin: 0, fontFamily: "ui-monospace, Menlo, monospace", fontSize: 11, letterSpacing: "0.2em", color: PALETTE.amber }}>
           RAF&apos;S RECORDS · BACK ROOM
         </p>
-        <h2 className="text-balance" style={{ margin: 0, fontSize: 22, lineHeight: 1.15, fontWeight: 800 }}>
+        <Receipt report={report} />
+        <h2 className="text-balance" style={{ margin: "6px 0 0", fontSize: 22, lineHeight: 1.15, fontWeight: 800 }}>
           Dig the crate
         </h2>
         <p className="text-pretty" style={{ margin: 0, fontSize: 14, lineHeight: 1.5, opacity: 0.8 }}>
-          {records > 0
-            ? `You picked up ${records} record${records === 1 ? "" : "s"} on the way, so this crate runs ${crate.length} deep.`
-            : `Straight to the shop. The crate runs ${crate.length} deep.`}{" "}
+          {report.grail
+            ? `The grail is on top. ${crate.length - 1} more behind it.`
+            : records > 0
+              ? `You picked up ${records} record${records === 1 ? "" : "s"} on the way, so this crate runs ${crate.length} deep.`
+              : `The crate runs ${crate.length} deep.`}{" "}
           Swipe to flip, then pull one.
         </p>
       </div>
@@ -184,7 +272,7 @@ export default function CrateDig({ records, onPull }: CrateDigProps) {
         style={{ width: "min(72vw, 240px)", touchAction: "pan-y", cursor: "grab", outlineColor: PALETTE.amber }}
       >
         <div key={track.id} className={direction > 0 ? "sleeve-next" : "sleeve-prev"}>
-          <Sleeve track={track} />
+          {isGrail ? <GrailSleeve /> : <Sleeve track={track} />}
         </div>
         <div
           aria-hidden="true"
@@ -205,17 +293,17 @@ export default function CrateDig({ records, onPull }: CrateDigProps) {
           {crate.map((item, spine) => (
             <span
               key={item.id}
-              style={{ width: 4, height: spine === index ? 14 : 9, borderRadius: 1, background: spine === index ? PALETTE.amber : PALETTE.cream, opacity: spine === index ? 1 : 0.55 }}
+              style={{ width: 4, height: spine === index ? 14 : 9, borderRadius: 1, background: item.id === GRAIL_MIX.id ? GOLD : spine === index ? PALETTE.amber : PALETTE.cream, opacity: spine === index || item.id === GRAIL_MIX.id ? 1 : 0.55 }}
             />
           ))}
         </div>
       </div>
 
       <div aria-live="polite" style={{ textAlign: "center", minHeight: 48 }}>
-        <p className="text-balance" style={{ margin: 0, fontSize: 17, lineHeight: 1.3, fontWeight: 700 }}>
+        <p className="text-balance" style={{ margin: 0, fontSize: 17, lineHeight: 1.3, fontWeight: 700, color: isGrail ? GOLD : undefined }}>
           {track.title}
         </p>
-        <p style={{ margin: "2px 0 0", fontSize: 14, opacity: 0.75 }}>{track.artist}</p>
+        <p style={{ margin: "2px 0 0", fontSize: 14, opacity: 0.75 }}>{isGrail ? "The mix that isn’t on any tape" : track.artist}</p>
       </div>
 
       <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
@@ -235,16 +323,16 @@ export default function CrateDig({ records, onPull }: CrateDigProps) {
           minHeight: 52,
           border: `2px solid ${PALETTE.ink}`,
           borderRadius: 10,
-          background: PALETTE.amber,
+          background: isGrail ? GOLD : PALETTE.amber,
           color: PALETTE.ink,
           fontWeight: 800,
           fontSize: 16,
           cursor: "pointer",
-          boxShadow: `0 4px 0 ${PALETTE.brickDark}`,
+          boxShadow: `0 4px 0 ${isGrail ? GOLD_DEEP : PALETTE.brickDark}`,
           outlineColor: PALETTE.cream,
         }}
       >
-        Pull this record and play it
+        {isGrail ? "Pull the grail and play it" : "Pull this record and play it"}
       </button>
 
       <style jsx>{`
@@ -266,9 +354,23 @@ export default function CrateDig({ records, onPull }: CrateDigProps) {
         .sleeve-prev {
           animation: sleeve-prev 220ms ease-out;
         }
+        @keyframes grail-shine {
+          0%, 70% { background-position: -160% 0; }
+          100% { background-position: 260% 0; }
+        }
+        :global(.grail-sleeve)::after {
+          content: "";
+          position: absolute;
+          inset: 0;
+          background: linear-gradient(105deg, transparent 40%, #ffffffaa 50%, transparent 60%) no-repeat;
+          background-size: 60% 100%;
+          animation: grail-shine 2.8s ease-in-out infinite;
+          pointer-events: none;
+        }
         @media (prefers-reduced-motion: reduce) {
           .sleeve-next,
-          .sleeve-prev {
+          .sleeve-prev,
+          :global(.grail-sleeve)::after {
             animation: none;
           }
         }

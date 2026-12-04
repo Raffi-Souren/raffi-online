@@ -52,6 +52,8 @@
     "lib/crypto-history.ts",
     "lib/crypto-history.test.ts",
     "lib/research-papers.test.ts",
+    "lib/grail.ts",
+    "lib/grail.test.ts",
     "lib/on-air.ts",
     "lib/on-air.test.ts",
     "lib/radio-clock.ts",

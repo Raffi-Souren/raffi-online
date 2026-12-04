@@ -264,12 +264,6 @@ export const BADCOMPANY_MIXES: Track[] = [
     url: "https://api.soundcloud.com/tracks/759176998",
   },
   {
-    id: "bc-iloveraffi",
-    title: "iLoveRaffi",
-    artist: "raf",
-    url: "https://api.soundcloud.com/tracks/321436500",
-  },
-  {
     id: "bc-stuff",
     title: "stuff",
     artist: "raf",
@@ -282,6 +276,19 @@ export const BADCOMPANY_MIXES: Track[] = [
     url: "https://api.soundcloud.com/tracks/225127110",
   },
 ]
+
+/**
+ * The holy grail: the one mix that isn't on the radio, a tape, the iPod or in
+ * the World. It hides behind the start of Downtown Dig (the ? block's level);
+ * pull it from the crate and it stays on the radio deck as a gold tape.
+ * Swap the mix here: nothing else names it.
+ */
+export const GRAIL_MIX: Track = {
+  id: "bc-iloveraffi",
+  title: "iLoveRaffi",
+  artist: "raf",
+  url: "https://api.soundcloud.com/tracks/321436500",
+}
 
 export const CURATED_MIXES: Track[] = [
   {

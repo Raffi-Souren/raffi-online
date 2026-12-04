@@ -187,6 +187,54 @@ try {
     await context.close()
   }
 
+  // -------------------------------------------- Downtown Dig's grail
+  {
+    const source = await fs.readFile(new URL("../data/audio-library.ts", import.meta.url), "utf8")
+    const grailUrl = source.slice(source.indexOf("export const GRAIL_MIX")).match(/url:\s*"([^"]+)"/)[1]
+    // Reduced motion stills the bobbing ? block, so it can be clicked.
+    const { context, page } = await open({ viewport: { width: 1280, height: 800 }, reducedMotion: "reduce" })
+    await page.goto(`${base}/`, { waitUntil: "domcontentloaded", timeout: 120_000 })
+    // Three tapes on the deck until the grail is pulled.
+    await page.locator("[data-radio-toggle]").click()
+    const tapes = page.getByRole("group", { name: "Stations", exact: true })
+    await tapes.waitFor({ timeout: 30_000 })
+    assert.equal(await tapes.getAttribute("data-tapes"), "3")
+    await page.keyboard.press("Escape")
+    // The dig starts by going back: run to the wall behind the start and jump.
+    await page.getByRole("button", { name: "Question block: unlock a secret level", exact: true }).click()
+    const game = page.locator('[data-game="brooklyn-dig"]')
+    await game.getByRole("button", { name: "Start", exact: true }).click()
+    await page.keyboard.down("ArrowLeft")
+    await page.waitForTimeout(900)
+    await page.keyboard.up("ArrowLeft")
+    await page.keyboard.down("ArrowUp")
+    await page.waitForTimeout(400)
+    await page.keyboard.up("ArrowUp")
+    await game.locator("[data-grail-found]").waitFor({ timeout: 5_000 })
+    // Skipping leaves the grail behind: it has to be carried to the shop.
+    await game.getByRole("button", { name: /^Skip to the crate/ }).click()
+    const receipt = page.getByRole("region", { name: "Your receipt", exact: true })
+    await receipt.waitFor()
+    assert.equal(await receipt.getAttribute("data-dig-rank"), "window-shopper")
+    assert.equal(await receipt.getAttribute("data-dig-grail"), "false")
+    assert.equal(await page.getByRole("button", { name: "Pull the grail and play it", exact: true }).count(), 0)
+    await page.screenshot({ path: `${out}/dig-receipt.png` })
+    await context.close()
+
+    // Once pulled, the grail is a gold tape on the deck, and it plays the grail.
+    const unlocked = await open({ viewport: { width: 1280, height: 800 } }, { storage: { "raffi:grail": "1" } })
+    await unlocked.page.goto(`${base}/`, { waitUntil: "domcontentloaded", timeout: 120_000 })
+    await unlocked.page.locator("[data-radio-toggle]").click()
+    const deck = unlocked.page.getByRole("group", { name: "Stations", exact: true })
+    await deck.waitFor({ timeout: 30_000 })
+    assert.equal(await deck.getAttribute("data-tapes"), "4")
+    await deck.locator('[data-tape="grail"]').click()
+    await unlocked.page.waitForFunction((url) => window.__deckFixture?.lastUrl === url, grailUrl, { timeout: 30_000 })
+    await unlocked.page.screenshot({ path: `${out}/grail-tape.png` })
+    check("Downtown Dig hides a grail behind the start; skipping leaves it; once pulled it's a gold tape that plays the grail")
+    await unlocked.context.close()
+  }
+
   // ------------------------------------------------------ phone targets
   {
     const { context, page } = await open({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 })

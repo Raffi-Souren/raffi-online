@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react"
-import { ArrowUp, ChevronLeft, ChevronRight, Disc3, Pause, Play } from "lucide-react"
+import { ArrowUp, ChevronLeft, ChevronRight, Disc3, Pause, Play, Trophy } from "lucide-react"
 import { useWindowActivity } from "../../../components/ui/WindowShell"
 import GameJoystick from "../../../components/ui/GameJoystick"
 import GameControlChoice, { useGameControlMode } from "../../../components/ui/GameControlChoice"
@@ -9,16 +9,18 @@ import {
   VIEW_H,
   VIEW_W,
   createCrateRun,
+  digReport,
   startCrateRun,
   stepCrateRun,
   type CrateRunInput,
+  type DigReport,
 } from "@/lib/crate-run-engine"
 import { PALETTE, drawCrateRun } from "./draw"
 
 type Control = keyof CrateRunInput
 
 interface CrateRunGameProps {
-  onCleared: (records: number) => void
+  onCleared: (report: DigReport) => void
   onSkip: () => void
 }
 
@@ -59,7 +61,7 @@ export default function CrateRunGame({ onCleared, onSkip }: CrateRunGameProps) {
   const [finePointer, setFinePointer] = useState(false)
   const runningRef = useRef(active && !minimized)
   const clearedRef = useRef(onCleared)
-  const [hud, setHud] = useState({ phase: stateRef.current.phase, records: 0, total: stateRef.current.totalRecords, seconds: 0 })
+  const [hud, setHud] = useState({ phase: stateRef.current.phase, records: 0, total: stateRef.current.totalRecords, seconds: 0, grail: false })
   const [pressed, setPressed] = useState<Record<Control, boolean>>({ left: false, right: false, jump: false })
 
   useEffect(() => {
@@ -177,12 +179,12 @@ export default function CrateRunGame({ onCleared, onSkip }: CrateRunGameProps) {
 
       setHud((current) => {
         const seconds = Math.floor(state.elapsed)
-        if (current.phase === state.phase && current.records === state.records && current.seconds === seconds) return current
-        return { phase: state.phase, records: state.records, total: state.totalRecords, seconds }
+        if (current.phase === state.phase && current.records === state.records && current.seconds === seconds && current.grail === state.grail) return current
+        return { phase: state.phase, records: state.records, total: state.totalRecords, seconds, grail: state.grail }
       })
 
       if (state.phase === "cleared" && !clearTimer) {
-        clearTimer = setTimeout(() => clearedRef.current(state.records), 1100)
+        clearTimer = setTimeout(() => clearedRef.current(digReport(state)), 1100)
       }
       frame = requestAnimationFrame(loop)
     }
@@ -339,7 +341,7 @@ export default function CrateRunGame({ onCleared, onSkip }: CrateRunGameProps) {
       className="hover:underline focus-visible:outline focus-visible:outline-2"
       style={{ minHeight: 44, padding: "0 4px", border: 0, background: "transparent", color: PALETTE.amber, fontSize: 13, cursor: "pointer", outlineColor: PALETTE.amber }}
     >
-      Skip to the crate
+      Skip to the crate{hud.grail ? " (the grail stays behind)" : ""}
     </button>
   )
   const kbd = (label: string) => (
@@ -368,6 +370,12 @@ export default function CrateRunGame({ onCleared, onSkip }: CrateRunGameProps) {
           <Disc3 size={15} aria-hidden="true" style={{ color: PALETTE.amber }} />
           <span className="sr-only">Records found:</span>
           {hud.records}/{hud.total}
+          {hud.grail && (
+            <span data-grail-found title="The holy grail. Carry it to Raf’s Records." style={{ display: "inline-flex", marginLeft: 4, color: "#ffe08a" }}>
+              <Trophy size={15} aria-hidden="true" />
+              <span className="sr-only">You found the holy grail. Carry it to Raf’s Records.</span>
+            </span>
+          )}
         </span>
         <span>
           <span className="sr-only">Time:</span>
@@ -469,6 +477,7 @@ export default function CrateRunGame({ onCleared, onSkip }: CrateRunGameProps) {
             }}
           >
             CRATE FOUND
+            {hud.grail && <span style={{ display: "block", fontSize: 11, textAlign: "center", letterSpacing: "0.12em" }}>+ THE GRAIL</span>}
           </div>
         )}
       </div>
