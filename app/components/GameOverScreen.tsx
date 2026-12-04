@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react"
 import { getPlayerName, setPlayerName } from "@/lib/game-utils"
+import { earnCratePass } from "@/lib/crate-pass"
 
 interface GameOverScreenProps {
   score: number
@@ -33,6 +34,7 @@ export default function GameOverScreen({
   const [playerNameInput, setPlayerNameInput] = useState("")
   const [isSaving, setIsSaving] = useState(false)
   const [saved, setSaved] = useState(false)
+  const [earnedPass, setEarnedPass] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
 
   useEffect(() => {
@@ -61,6 +63,11 @@ export default function GameOverScreen({
         }),
       })
       if (!response.ok) throw new Error("The leaderboard could not save this score. Try again later.")
+      const result = await response.json()
+      if (result.cratePass === true) {
+        earnCratePass()
+        setEarnedPass(true)
+      }
       setSaved(true)
     } catch {
       setSaveError("The leaderboard could not save this score. Try again later; you can keep playing.")
@@ -162,7 +169,7 @@ export default function GameOverScreen({
         </div>
       )}
 
-      {saved && <div className="mb-4 p-2 bg-green-600 rounded text-sm">Score saved to leaderboard!</div>}
+      {saved && <div role="status" className="mb-4 p-2 bg-green-600 rounded text-sm">{earnedPass ? "Global top 10! You earned a Downtown Dig crate pass." : "Score saved to leaderboard!"}</div>}
       {saveError && (
         <p role="alert" className="mb-4 text-sm text-amber-200">
           {saveError}

@@ -2,6 +2,8 @@
 
 import { useEffect, useState, type CSSProperties } from "react"
 import WindowShell from "../../components/ui/WindowShell"
+import Leaderboard from "./Leaderboard"
+import { SCOREBOARD_IDS, SCOREBOARDS, type ScoreboardId } from "@/lib/scoreboards"
 import { BADCOMPANY_MIXES } from "@/data/audio-library"
 import {
   WORLD_LIFE_KEY, WORLD_TAPES_KEY, countTapesFound, readPersonalBests, readWorldProfile,
@@ -27,7 +29,7 @@ const TAHOMA = "Tahoma, Verdana, 'Segoe UI', sans-serif"
 const BUILD = (process.env.NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA || "").slice(0, 7)
 const loadedAt = Date.now()
 
-const panel: CSSProperties = { border: "1px solid #919b9c", borderTop: "none", background: "#fbfaf5", padding: 16, minHeight: 250 }
+const panel: CSSProperties = { border: "1px solid #919b9c", background: "#fbfaf5", padding: 16, minHeight: 250 }
 const groupTitle: CSSProperties = { margin: "0 0 6px", fontSize: 13, fontWeight: 700, color: "#0b2a6f" }
 const line: CSSProperties = { margin: 0, fontSize: 13, lineHeight: 1.6, color: "#1f2937" }
 const xpButton: CSSProperties = { minHeight: 44, padding: "0 16px", fontFamily: TAHOMA, fontSize: 13, color: "#111827", background: "linear-gradient(#ffffff, #ece9d8)", border: "1px solid #003c74", borderRadius: 3, cursor: "pointer" }
@@ -46,6 +48,7 @@ export default function SystemPropertiesWindow({ isOpen, onClose, onOpenWindow, 
   const [profile, setProfile] = useState<WorldProfile | null>(null)
   const [tapes, setTapes] = useState(0)
   const [bests, setBests] = useState<PersonalBest[]>([])
+  const [game, setGame] = useState<ScoreboardId>("snake")
 
   useEffect(() => {
     if (!isOpen) return
@@ -84,7 +87,7 @@ export default function SystemPropertiesWindow({ isOpen, onClose, onOpenWindow, 
   return (
     <WindowShell id="system" title="SYSTEM PROPERTIES" onClose={onClose}>
       <div style={{ fontFamily: TAHOMA, color: "#1f2937", background: "#ece9d8", margin: -4, padding: 10, borderRadius: 4 }} data-system-properties>
-        <div role="tablist" aria-label="System Properties" onKeyDown={onTabKey} style={{ display: "flex", gap: 2, paddingLeft: 4 }}>
+        <div role="tablist" aria-label="System Properties" onKeyDown={onTabKey} style={{ display: "flex", gap: 2 }}>
           {TABS.map((entry) => {
             const selected = entry.id === tab
             return (
@@ -103,7 +106,7 @@ export default function SystemPropertiesWindow({ isOpen, onClose, onOpenWindow, 
                   background: selected ? "#fbfaf5" : "linear-gradient(#ffffff, #ece9d8)",
                   border: "1px solid #919b9c", borderBottom: selected ? "1px solid #fbfaf5" : "1px solid #919b9c",
                   borderTop: selected ? "3px solid #e68b2c" : "1px solid #919b9c", borderRadius: "4px 4px 0 0",
-                  position: "relative", top: 1, fontWeight: selected ? 700 : 400,
+                  position: "relative", top: selected ? 1 : 0, zIndex: selected ? 1 : undefined, fontWeight: selected ? 700 : 400,
                 }}
               >
                 {entry.label}
@@ -140,7 +143,7 @@ export default function SystemPropertiesWindow({ isOpen, onClose, onOpenWindow, 
                 </section>
               </div>
             </div>
-            <p style={{ ...line, marginTop: 14, fontSize: 12, color: "#4b5563" }}>Nothing here leaves this device. Scores and World progress are kept in this browser only.</p>
+            <p style={{ ...line, marginTop: 14, fontSize: 12, color: "#4b5563" }}>World progress and personal bests stay on this device. Scores you submit appear on the shared arcade boards under your nickname.</p>
           </div>
         )}
 
@@ -173,6 +176,14 @@ export default function SystemPropertiesWindow({ isOpen, onClose, onOpenWindow, 
 
         {tab === "scores" && (
           <div id="system-panel-scores" role="tabpanel" aria-labelledby="system-tab-scores" style={panel}>
+            <h2 style={groupTitle}>Global top 10</h2>
+            <label style={{ ...line, display: "flex", gap: 8, alignItems: "center", marginBottom: 8 }}>
+              Game
+              <select value={game} onChange={(event) => setGame(event.target.value as ScoreboardId)} style={{ minHeight: 44, padding: "0 6px" }}>
+                {SCOREBOARD_IDS.map(id => <option key={id} value={id}>{SCOREBOARDS[id].name}</option>)}
+              </select>
+            </label>
+            <div style={{ marginBottom: 16 }}><Leaderboard key={game} gameName={game} /></div>
             <h2 style={groupTitle}>Personal bests on this device:</h2>
             {bests.length ? (
               <table style={{ width: "100%", borderCollapse: "collapse", margin: "4px 0 12px", fontSize: 13 }}>

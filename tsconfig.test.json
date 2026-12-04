@@ -18,6 +18,7 @@
     "lib/*engine.test.ts",
     "lib/crate-run-palette.ts",
     "lib/crate-run-palette.test.ts",
+    "lib/crate-pass.test.ts",
     "lib/kart-race.ts",
     "lib/kart-race.test.ts",
     "lib/brawl-game.ts",

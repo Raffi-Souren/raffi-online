@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 
 import { getPlayerName, setPlayerName } from "@/lib/game-utils"
 import { formatScore, getScoreboard, MAX_PLAYER_NAME, normalizePlayerName } from "@/lib/scoreboards"
 import Leaderboard from "./Leaderboard"
+import { earnCratePass } from "@/lib/crate-pass"
 
 interface ScoreEntryProps {
   gameName: string
@@ -28,6 +29,7 @@ export default function ScoreEntry({ gameName, score, level = 1 }: ScoreEntryPro
   const [name, setName] = useState("")
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
+  const [earnedPass, setEarnedPass] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [showLeaderboard, setShowLeaderboard] = useState(false)
   const request = useRef<AbortController | null>(null)
@@ -37,6 +39,7 @@ export default function ScoreEntry({ gameName, score, level = 1 }: ScoreEntryPro
   }, [])
   useEffect(() => {
     setSaved(false)
+    setEarnedPass(false)
     setSaving(false)
     setError(null)
     return () => {
@@ -63,6 +66,10 @@ export default function ScoreEntry({ gameName, score, level = 1 }: ScoreEntryPro
       const result = await response.json()
       if (!response.ok || !result.success) throw new Error(result.error || "Couldn't save your result. Try again.")
       if (!controller.signal.aborted) {
+        if (result.cratePass === true) {
+          earnCratePass()
+          setEarnedPass(true)
+        }
         setPlayerName(playerName)
         setName(playerName)
         setSaved(true)
@@ -115,7 +122,7 @@ export default function ScoreEntry({ gameName, score, level = 1 }: ScoreEntryPro
       </div>
       {saved ? (
         <p role="status" style={{ margin: "0 0 9px", fontSize: 12 }}>
-          Saved. Your best result appears under {name}.
+          Saved under {name}. {earnedPass && "Global top 10! You earned a Downtown Dig crate pass."}
         </p>
       ) : (
         <form onSubmit={save} style={{ display: "flex", flexWrap: "wrap", gap: 7 }}>

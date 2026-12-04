@@ -273,7 +273,7 @@ try {
       assert.deepEqual(layout.apps, ["about", "news", "ipod", "games", "lab", "projects", "notes", "startup"])
       assert.equal(layout.deck, "none", "nothing should cover the sky behind the apps")
       assert.equal(layout.tiles.length, 1, `every app should be the same rounded tile: ${layout.tiles}`)
-      assert.equal(layout.wallpaper, "none", "an upright phone gets the clean sky, not the cropped wallpaper")
+      assert.notEqual(layout.wallpaper, "none", "the original wallpaper should be visible underneath the phone icons")
       assert.ok(layout.sideways <= 1, "the home screen scrolls sideways")
       if (name === "phone") assert.ok(layout.top > layout.barTop / 2, `the apps should sit low, within a thumb's reach: ${JSON.stringify(layout)}`)
       await page.screenshot({ path: `${out}/${name}-handheld-home.png` })

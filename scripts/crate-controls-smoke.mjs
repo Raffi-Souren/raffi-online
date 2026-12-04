@@ -10,6 +10,7 @@ try {
   for (const [name, width, height] of [["desktop", 1280, 900], ["phone", 390, 844], ["small-phone", 375, 667], ["landscape", 844, 390]]) {
     if (process.env.RAFFI_QA_VIEWPORT && process.env.RAFFI_QA_VIEWPORT !== name) continue
     const context = await browser.newContext({ viewport: { width, height }, isMobile: name !== "desktop", hasTouch: true, reducedMotion: "reduce" })
+    await context.addInitScript(() => localStorage.setItem("raffi:crate-pass", "1"))
     const page = await context.newPage()
     const errors = []
     page.on("pageerror", (error) => errors.push(error.message))
@@ -79,7 +80,7 @@ try {
     assert.ok(field.width >= 220 && field.height >= 130, `${name}: game field is too small`)
     assert.ok(field.y >= 0 && field.y + field.height <= height - 40 && controls.y + controls.height <= height - 40, `${name}: game and jump must be visible together`)
     await page.screenshot({ path: `${out}/${name}-brooklyn-dig.png` })
-    await game.getByRole("button", { name: "Skip to the crate", exact: true }).click()
+    await game.getByRole("button", { name: "Use crate pass", exact: true }).click()
     const crate = page.locator('[aria-roledescription="record crate"]')
     const first = await crate.getAttribute("aria-label")
     await page.getByRole("button", { name: "Next record", exact: true }).click()

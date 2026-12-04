@@ -168,7 +168,7 @@ One station, on the air on the New York clock. The broadcast day runs 6 AM to 6 
 2. Add to `openWindows` state in `app/page.tsx`
 3. Add `<DesktopIcon>` in the desktop grid
 4. Add the window render block in `app/page.tsx`
-5. Check it on a phone. Under 768px the same icons form the handheld home screen (`.desktop-shortcuts` in `app/globals.css`): four to a row at the bottom, straight on a clean CSS sky (the cropped wallpaper photo is hidden on an upright phone), each art in the same rounded tile (`.desktop-icon-art`); six on a phone held sideways, three under 340px. The grid's `::before` (the wallpaper between today's card and the apps) is layout, not decoration: keep it when restyling. Keep the desktop to its eight apps: anything else goes in the Start menu (`components/ui/StartMenu.tsx`)
+5. Check it on a phone. Under 768px the same icons form the handheld home screen (`.desktop-shortcuts` in `app/globals.css`): four to a row at the bottom, on the Windows wallpaper (the portrait crop keeps the bird in view), each art in the same rounded tile (`.desktop-icon-art`); six on a phone held sideways, three under 340px. The grid's `::before` (the wallpaper between today's card and the apps) is layout, not decoration: keep it when restyling. Keep the desktop to its eight apps: anything else goes in the Start menu (`components/ui/StartMenu.tsx`)
 
 ## PR and Commit Guidelines
 

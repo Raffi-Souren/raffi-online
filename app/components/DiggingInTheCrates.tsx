@@ -1,11 +1,12 @@
 "use client"
 
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react"
 import { Shuffle, CheckCircle, Pause, Play, RotateCcw, Trophy } from "lucide-react"
 import { useAudio } from "../context/AudioContext"
 import { GRAIL_MIX, GRAIL_STORY, SOUNDCLOUD_TRACKS, getRandomTrackIndex, type Track } from "@/data/audio-library"
 import { SKIPPED_REPORT, type DigReport } from "@/lib/crate-run-engine"
 import { unlockGrail } from "@/lib/grail"
+import { hasCratePass, subscribeCratePass } from "@/lib/crate-pass"
 import worldCheats from "../../public/world/data/cheats.json"
 import WindowShell from "../../components/ui/WindowShell"
 import CrateRunGame from "./crate-run/CrateRunGame"
@@ -35,6 +36,7 @@ export default function DiggingInTheCrates({ isOpen, onClose, onWorldCheat }: Di
   const [pulledGrail, setPulledGrail] = useState(false)
   const [run, setRun] = useState(0)
   const [wideShort, setWideShort] = useState(false)
+  const pass = useSyncExternalStore(subscribeCratePass, hasCratePass, () => false)
 
   useEffect(() => {
     const query = window.matchMedia("(max-height: 520px) and (min-width: 600px)")
@@ -98,7 +100,7 @@ export default function DiggingInTheCrates({ isOpen, onClose, onWorldCheat }: Di
       <WindowShell title={PHASE_TITLES[phase]} onClose={handleClose} appearance="crate" maxWidth={phase === "level" ? "900px" : "28rem"} fill={phase === "level" && wideShort} fullBleed={phase === "level"} compact={phase === "level"} closeOnEscape={phase !== "level"}>
         <div className="game-surface" style={{ display: "contents" }}>
           {phase === "level" ? (
-            <CrateRunGame key={run} onCleared={handleCleared} onSkip={() => handleCleared(SKIPPED_REPORT)} />
+            <CrateRunGame key={run} onCleared={handleCleared} onRetry={runItBack} onUsePass={pass ? () => handleCleared(SKIPPED_REPORT) : undefined} />
           ) : (
             <CrateDig key={run} report={report} onPull={handlePull} />
           )}
