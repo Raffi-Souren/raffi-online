@@ -15,6 +15,7 @@ export const LEVEL_W = LEVEL_COLUMNS * TILE
 export const PLAYER_W = 10
 export const PLAYER_H = 14
 export const ENEMY_SIZE = 12
+export const STARTING_LIVES = 3
 
 const GRAVITY = 980
 const MAX_FALL = 420
@@ -78,7 +79,7 @@ export interface CrateRunInput {
 }
 
 export interface CrateRunState {
-  phase: "ready" | "playing" | "cleared"
+  phase: "ready" | "playing" | "cleared" | "gameover"
   grid: TileChar[][]
   player: {
     x: number
@@ -102,6 +103,7 @@ export interface CrateRunState {
   grail: boolean
   stomps: number
   knocks: number
+  lives: number
   checkpoint: number
   checkpointsLit: boolean[]
   cameraX: number
@@ -247,6 +249,7 @@ export function createCrateRun(): CrateRunState {
     grail: false,
     stomps: 0,
     knocks: 0,
+    lives: STARTING_LIVES,
     checkpoint: 0,
     checkpointsLit: CHECKPOINT_COLUMNS.map((_, index) => index === 0),
     cameraX: 0,
@@ -272,7 +275,13 @@ function overlaps(ax: number, ay: number, aw: number, ah: number, bx: number, by
   return ax < bx + bw && ax + aw > bx && ay < by + bh && ay + ah > by
 }
 
-function respawn(state: CrateRunState) {
+function loseLife(state: CrateRunState) {
+  state.knocks += 1
+  state.lives -= 1
+  if (state.lives === 0) {
+    state.phase = "gameover"
+    return
+  }
   const player = state.player
   player.x = CHECKPOINT_COLUMNS[state.checkpoint] * TILE
   player.y = 8 * TILE - PLAYER_H
@@ -280,7 +289,6 @@ function respawn(state: CrateRunState) {
   player.vy = 0
   player.onGround = true
   player.grace = RESPAWN_GRACE
-  state.knocks += 1
 }
 
 function bumpBlock(state: CrateRunState, col: number, r: number) {
@@ -443,7 +451,7 @@ export function stepCrateRun(state: CrateRunState, input: CrateRunInput, dt: num
   player.walk = player.onGround && Math.abs(player.vx) > 8 ? player.walk + dt * Math.abs(player.vx) : 0
 
   if (player.y > VIEW_H + 24) {
-    respawn(state)
+    loseLife(state)
     return
   }
 
@@ -467,7 +475,7 @@ export function stepCrateRun(state: CrateRunState, input: CrateRunInput, dt: num
       player.vy = input.jump ? -JUMP_VELOCITY * 0.95 : -STOMP_BOUNCE
       state.stomps += 1
     } else if (player.grace <= 0) {
-      respawn(state)
+      loseLife(state)
       return
     }
   }

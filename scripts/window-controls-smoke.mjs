@@ -273,12 +273,17 @@ try {
       assert.deepEqual(layout.apps, ["about", "news", "ipod", "games", "lab", "projects", "notes", "startup"])
       assert.equal(layout.deck, "none", "nothing should cover the sky behind the apps")
       assert.equal(layout.tiles.length, 1, `every app should be the same rounded tile: ${layout.tiles}`)
-      assert.equal(layout.wallpaper, "none", "an upright phone gets the clean sky, not the cropped wallpaper")
+      assert.notEqual(layout.wallpaper, "none", "the original wallpaper should be visible underneath the phone icons")
       assert.ok(layout.sideways <= 1, "the home screen scrolls sideways")
       if (name === "phone") assert.ok(layout.top > layout.barTop / 2, `the apps should sit low, within a thumb's reach: ${JSON.stringify(layout)}`)
       await page.screenshot({ path: `${out}/${name}-handheld-home.png` })
       await page.getByRole("button", { name: "Start menu", exact: true }).click()
       for (const item of ["Blogroll", "REPLAY.EXE", "CHANGELOG.txt"]) await page.getByRole("menuitem", { name: item, exact: true }).waitFor()
+      const fits = await page.getByRole("menu", { name: "Start menu", exact: true }).evaluate((menu) => {
+        const list = [...menu.querySelectorAll("div")].find((el) => getComputedStyle(el).overflowY === "auto")
+        return { scroll: list.scrollHeight, client: list.clientHeight }
+      })
+      assert.ok(fits.scroll <= fits.client + 1, `the Start menu should fit without scrolling: ${JSON.stringify(fits)}`)
       await page.getByRole("button", { name: "Close Start menu", exact: true }).click()
     })
     await check(`${name}-blogroll-filter-and-notes-tab`, page, async () => {

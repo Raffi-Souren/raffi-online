@@ -78,6 +78,29 @@ async function ensureScoreSchema(sql: ReturnType<typeof getSql>) {
   await schemaReady
 }
 
+function rankedScores(sql: ReturnType<typeof getSql>, gameName: string, level: number | null, limit: number) {
+  const board = getScoreboard(gameName)!
+  // Only this allowlisted constant enters SQL as syntax; all user values remain parameters.
+  const direction = sql.unsafe(board.order === "asc" ? "ASC" : "DESC")
+  return sql`
+    WITH best_runs AS (
+      SELECT player_name, score, level, created_at, id,
+        ROW_NUMBER() OVER (
+          PARTITION BY LOWER(BTRIM(player_name))
+          ORDER BY score ${direction}, created_at ASC, id ASC
+        ) AS player_rank
+      FROM public.game_scores
+      WHERE game_name = ${gameName}
+        AND (${level}::integer IS NULL OR level = ${level})
+    )
+    SELECT player_name, score, level, created_at
+    FROM best_runs
+    WHERE player_rank = 1
+    ORDER BY score ${direction}, created_at ASC, id ASC
+    LIMIT ${limit}
+  `
+}
+
 export async function GET(request: Request) {
   const query = parseScoreQuery(new URL(request.url).searchParams)
   if (!query.ok) return json({ error: query.error }, 400)
@@ -86,25 +109,7 @@ export async function GET(request: Request) {
   try {
     const sql = getSql()
     await ensureScoreSchema(sql)
-    // Only this allowlisted constant enters SQL as syntax; all user values remain parameters.
-    const direction = sql.unsafe(board.order === "asc" ? "ASC" : "DESC")
-    const scores = await sql`
-      WITH best_runs AS (
-        SELECT player_name, score, level, created_at, id,
-          ROW_NUMBER() OVER (
-            PARTITION BY LOWER(BTRIM(player_name))
-            ORDER BY score ${direction}, created_at ASC, id ASC
-          ) AS player_rank
-        FROM public.game_scores
-        WHERE game_name = ${gameName}
-          AND (${level}::integer IS NULL OR level = ${level})
-      )
-      SELECT player_name, score, level, created_at
-      FROM best_runs
-      WHERE player_rank = 1
-      ORDER BY score ${direction}, created_at ASC, id ASC
-      LIMIT ${limit}
-    `
+    const scores = await rankedScores(sql, gameName, level, limit)
     return json({
       scores,
       game: gameName,
@@ -130,12 +135,18 @@ export async function POST(request: Request) {
   try {
     const sql = getSql()
     await ensureScoreSchema(sql)
-    const result = await sql`
-      INSERT INTO public.game_scores (player_name, game_name, score, level)
-      VALUES (${playerName}, ${gameName}, ${score}, ${level})
-      RETURNING id, player_name, score, level, created_at
-    `
-    return json({ success: true, score: result[0] })
+    const [inserted, leaders] = await sql.transaction([
+      sql`
+        INSERT INTO public.game_scores (player_name, game_name, score, level)
+        VALUES (${playerName}, ${gameName}, ${score}, ${level})
+        RETURNING id, player_name, score, level, created_at
+      `,
+      rankedScores(sql, gameName, null, 10),
+    ])
+    const saved = inserted[0]
+    // Reposting an equal personal best still counts if the first response was lost.
+    const cratePass = score > 0 && leaders.some(run => run.score === score && run.player_name.trim().toLowerCase() === playerName.toLowerCase())
+    return json({ success: true, score: saved, cratePass })
   } catch {
     return json({ error: "Couldn't save your result. Try again shortly." }, 503)
   }

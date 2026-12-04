@@ -194,6 +194,8 @@ const RULES: Record<CodeEraId, ReadonlyArray<readonly [RegExp, Tone]>> = {
   agents: [[/^›.*/, "accent"], [/^(plan|edit|run|pr)\b/, "key"], [/^✓ \d+ passed/, "ok"], [/^\+\d+/, "ok"]],
 }
 
+const plainToken = new RegExp("^\\w+|^\\s+|^.", "u")
+
 /** A line split into colored runs for one era's screen. */
 export function tokens(era: CodeEraId, line: string): Token[] {
   const out: Token[] = []
@@ -205,7 +207,7 @@ export function tokens(era: CodeEraId, line: string): Token[] {
   let rest = line
   while (rest) {
     const rule = RULES[era].find(([pattern]) => pattern.test(rest))
-    const text = rule ? rest.match(rule[0])![0] : rest.match(/^\w+|^\s+|^./u)![0]
+    const text = rule ? rest.match(rule[0])![0] : rest.match(plainToken)![0]
     push(text, rule ? rule[1] : "text")
     rest = rest.slice(text.length)
   }

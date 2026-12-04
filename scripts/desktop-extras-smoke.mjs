@@ -55,6 +55,10 @@ async function open(options, { storage = {} } = {}) {
     const url = new URL(route.request().url())
     if (url.hostname === "w.soundcloud.com" && url.pathname === "/player/api.js") return route.fulfill({ contentType: "application/javascript", body: soundCloudFixture })
     if (url.hostname === "w.soundcloud.com") return route.fulfill({ contentType: "text/html", body: "<!doctype html><title>Silent audio fixture</title>" })
+    if (url.origin === origin && url.pathname === "/api/scores") {
+      const game = url.searchParams.get("game")
+      return route.fulfill({ json: { scores: [{ player_name: game === "snake" ? "Snake visitor" : "Arcade visitor", score: 120, level: 1, created_at: "2026-12-04T12:00:00Z" }] } })
+    }
     if (url.origin === origin && url.pathname === "/world/data/life.json") return route.fulfill({ contentType: "application/json", body: JSON.stringify(lifeFixture) })
     if (url.origin !== origin || url.pathname.startsWith("/api/")) return route.abort()
     return route.continue()
@@ -130,6 +134,9 @@ try {
     const scores = await page.locator("#system-panel-scores").innerText()
     assert.match(scores, /Minesweeper Easy\s+41 s/)
     assert.match(scores, /Overtime\s+1,200 pts/)
+    await page.getByText("Snake visitor", { exact: true }).waitFor()
+    await page.getByLabel("Game", { exact: true }).selectOption("overtime")
+    await page.getByText("Arcade visitor", { exact: true }).waitFor()
     await page.screenshot({ path: `${out}/system-scores.png` })
     // The World button opens the World window.
     await page.getByRole("tab", { name: "Raffi World" }).click()
@@ -211,8 +218,14 @@ try {
     await page.waitForTimeout(400)
     await page.keyboard.up("ArrowUp")
     await game.locator("[data-grail-found]").waitFor({ timeout: 5_000 })
-    // Skipping leaves the grail behind: it has to be carried to the shop.
-    await game.getByRole("button", { name: /^Skip to the crate/ }).click()
+    const pass = game.getByRole("button", { name: /^Use crate pass/ })
+    assert.equal(await pass.count(), 0, "finding the grail alone cannot unlock the crate")
+    // The World runs in a same-origin iframe. Completing its finale updates the open Dig.
+    const world = await context.newPage()
+    await world.goto(base)
+    await world.evaluate(() => localStorage.setItem("raffi:crate-pass", "1"))
+    await world.close()
+    await pass.click()
     const receipt = page.getByRole("region", { name: "Your receipt", exact: true })
     await receipt.waitFor()
     assert.equal(await receipt.getAttribute("data-dig-rank"), "window-shopper")

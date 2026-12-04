@@ -470,7 +470,7 @@ export default function Home() {
           priority
           sizes="100vw"
           quality={85}
-          style={{ objectFit: "cover", objectPosition: "center", width: "100%", height: "100%" }}
+          style={{ objectFit: "cover", width: "100%", height: "100%" }}
         />
       </div>
 

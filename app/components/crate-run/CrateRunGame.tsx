@@ -8,6 +8,7 @@ import GameControlChoice, { useGameControlMode } from "../../../components/ui/Ga
 import {
   VIEW_H,
   VIEW_W,
+  STARTING_LIVES,
   createCrateRun,
   digReport,
   startCrateRun,
@@ -21,7 +22,8 @@ type Control = keyof CrateRunInput
 
 interface CrateRunGameProps {
   onCleared: (report: DigReport) => void
-  onSkip: () => void
+  onUsePass?: () => void
+  onRetry: () => void
 }
 
 const STEP = 1 / 60
@@ -42,7 +44,7 @@ const KEY_CONTROLS: Record<string, Control> = {
 
 const formatTime = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`
 
-export default function CrateRunGame({ onCleared, onSkip }: CrateRunGameProps) {
+export default function CrateRunGame({ onCleared, onUsePass, onRetry }: CrateRunGameProps) {
   const { active, minimized } = useWindowActivity()
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const fieldRef = useRef<HTMLDivElement>(null)
@@ -61,7 +63,7 @@ export default function CrateRunGame({ onCleared, onSkip }: CrateRunGameProps) {
   const [finePointer, setFinePointer] = useState(false)
   const runningRef = useRef(active && !minimized)
   const clearedRef = useRef(onCleared)
-  const [hud, setHud] = useState({ phase: stateRef.current.phase, records: 0, total: stateRef.current.totalRecords, seconds: 0, grail: false })
+  const [hud, setHud] = useState({ phase: stateRef.current.phase, records: 0, total: stateRef.current.totalRecords, seconds: 0, grail: false, lives: STARTING_LIVES, respawning: false })
   const [pressed, setPressed] = useState<Record<Control, boolean>>({ left: false, right: false, jump: false })
 
   useEffect(() => {
@@ -179,8 +181,9 @@ export default function CrateRunGame({ onCleared, onSkip }: CrateRunGameProps) {
 
       setHud((current) => {
         const seconds = Math.floor(state.elapsed)
-        if (current.phase === state.phase && current.records === state.records && current.seconds === seconds && current.grail === state.grail) return current
-        return { phase: state.phase, records: state.records, total: state.totalRecords, seconds, grail: state.grail }
+        const respawning = state.phase === "playing" && state.player.grace > 0
+        if (current.phase === state.phase && current.records === state.records && current.seconds === seconds && current.grail === state.grail && current.lives === state.lives && current.respawning === respawning) return current
+        return { phase: state.phase, records: state.records, total: state.totalRecords, seconds, grail: state.grail, lives: state.lives, respawning }
       })
 
       if (state.phase === "cleared" && !clearTimer) {
@@ -201,6 +204,7 @@ export default function CrateRunGame({ onCleared, onSkip }: CrateRunGameProps) {
       // Keys can target window or document, which have no closest().
       const target = event.target instanceof Element ? event.target : null
       if (target?.closest("input, textarea, select, [contenteditable='true']")) return
+      if (stateRef.current.phase === "gameover") return
       if (["KeyP", "Escape"].includes(event.code)) {
         event.preventDefault()
         if (down && !event.repeat) setPaused((value) => !value)
@@ -275,7 +279,7 @@ export default function CrateRunGame({ onCleared, onSkip }: CrateRunGameProps) {
   const controlButton = (control: Control, label: string, icon: ReactNode, width: number, height = 56) => (
     <button
       type="button"
-      disabled={!active || minimized || paused || hud.phase === "cleared"}
+      disabled={controlsDisabled}
       aria-label={label}
       onPointerDown={press(control)}
       onPointerUp={release}
@@ -323,7 +327,8 @@ export default function CrateRunGame({ onCleared, onSkip }: CrateRunGameProps) {
     </button>
   )
 
-  const controlsDisabled = !active || minimized || paused || hud.phase === "cleared"
+  const gameOver = hud.phase === "gameover"
+  const controlsDisabled = !active || minimized || paused || hud.phase === "cleared" || gameOver
   const sideControls = compact && touchUi
   const runControl = controlMode === "stick" ? (
     <GameJoystick label="Downtown Dig run stick" axis="horizontal" size={96} disabled={controlsDisabled} onChange={({ x }) => { stickRef.current = x }} />
@@ -334,14 +339,14 @@ export default function CrateRunGame({ onCleared, onSkip }: CrateRunGameProps) {
     </div>
   )
   const jumpControl = controlButton("jump", "Jump", <ArrowUp size={30} aria-hidden="true" />, 76, 76)
-  const skipButton = (
+  const passButton = onUsePass && (
     <button
       type="button"
-      onClick={onSkip}
+      onClick={onUsePass}
       className="hover:underline focus-visible:outline focus-visible:outline-2"
       style={{ minHeight: 44, padding: "0 4px", border: 0, background: "transparent", color: PALETTE.amber, fontSize: 13, cursor: "pointer", outlineColor: PALETTE.amber }}
     >
-      Skip to the crate{hud.grail ? " (the grail stays behind)" : ""}
+      Use crate pass{hud.grail ? " (the grail stays behind)" : ""}
     </button>
   )
   const kbd = (label: string) => (
@@ -366,6 +371,10 @@ export default function CrateRunGame({ onCleared, onSkip }: CrateRunGameProps) {
         <span>
           WORLD <strong style={{ color: PALETTE.amber }}>1-1</strong>
         </span>
+        <span role="status" style={{ color: "#ffa899", whiteSpace: "nowrap" }}>
+          <span aria-hidden="true">{"♥".repeat(hud.lives)}{"♡".repeat(STARTING_LIVES - hud.lives)}</span>
+          <span className="sr-only">{hud.lives} {hud.lives === 1 ? "life" : "lives"} left</span>
+        </span>
         <span aria-live="polite" style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
           <Disc3 size={15} aria-hidden="true" style={{ color: PALETTE.amber }} />
           <span className="sr-only">Records found:</span>
@@ -381,7 +390,7 @@ export default function CrateRunGame({ onCleared, onSkip }: CrateRunGameProps) {
           <span className="sr-only">Time:</span>
           {formatTime(hud.seconds)}
         </span>
-        <button type="button" aria-label={paused ? "Resume Downtown Dig" : "Pause Downtown Dig"} onClick={() => setPaused(!paused)} style={{ minWidth: 44, minHeight: 44, display: "grid", placeItems: "center", color: PALETTE.cream, background: PALETTE.navy, borderRadius: 6 }}>
+        <button type="button" disabled={gameOver || hud.phase === "cleared"} aria-label={paused ? "Resume Downtown Dig" : "Pause Downtown Dig"} onClick={() => setPaused(!paused)} style={{ minWidth: 44, minHeight: 44, display: "grid", placeItems: "center", color: PALETTE.cream, background: PALETTE.navy, borderRadius: 6 }}>
           {paused ? <Play size={18} /> : <Pause size={18} />}
         </button>
       </div>
@@ -407,7 +416,10 @@ export default function CrateRunGame({ onCleared, onSkip }: CrateRunGameProps) {
           style={{ display: "block", width: "100%", height: "100%", objectFit: "contain", imageRendering: "pixelated", touchAction: "none" }}
         />
 
-        {(hud.phase === "ready" || paused) && (
+        {hud.respawning && !paused && (
+          <span aria-hidden="true" style={{ position: "absolute", top: 8, left: 8, padding: "3px 8px", background: PALETTE.ink, color: PALETTE.cream, borderRadius: 4, fontSize: 13 }}>{hud.lives} {hud.lives === 1 ? "life" : "lives"} left</span>
+        )}
+        {(hud.phase === "ready" || paused || gameOver) && (
           <div
             style={{
               position: "absolute",
@@ -425,18 +437,18 @@ export default function CrateRunGame({ onCleared, onSkip }: CrateRunGameProps) {
             }}
           >
             <p style={{ margin: 0, fontFamily: "ui-monospace, Menlo, monospace", fontSize: 11, letterSpacing: "0.2em", color: PALETTE.amber }}>
-              {paused ? "TAKE A BREATHER" : "SECRET LEVEL UNLOCKED"}
+              {gameOver ? "DOWNTOWN DIG" : paused ? "TAKE A BREATHER" : "SECRET LEVEL UNLOCKED"}
             </p>
             <h2 className="text-balance" style={{ margin: 0, fontSize: 22, lineHeight: 1.1, fontWeight: 800 }}>
-              Downtown Dig
+              {gameOver ? "Game over" : "Downtown Dig"}
             </h2>
             <p className="text-pretty" style={{ margin: 0, maxWidth: 260, fontSize: 13, lineHeight: 1.45 }}>
-              Run to Raf&apos;s Records. Every record you grab makes the crate deeper.
+              {gameOver ? (onUsePass ? "Your crate pass opens the shop. Try again to hunt for the grail." : "Reach the shop on a fresh run, beat Raffi World, or post a global top 10 in the arcade to open the crate.") : "Three lives to reach Raf’s Records. Every record you grab makes the crate deeper."}
             </p>
-            {touchUi && <GameControlChoice value={controlMode} onChange={(mode) => { touchesRef.current.clear(); jumpPendingRef.current = false; stickRef.current = 0; syncPressed(); setControlMode(mode) }} />}
+            {touchUi && !gameOver && <GameControlChoice value={controlMode} onChange={(mode) => { touchesRef.current.clear(); jumpPendingRef.current = false; stickRef.current = 0; syncPressed(); setControlMode(mode) }} />}
             <button
               type="button"
-              onClick={() => { setPaused(false); start() }}
+              onClick={gameOver ? onRetry : () => { setPaused(false); start() }}
               className="hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
               style={{
                 minHeight: 44,
@@ -452,7 +464,7 @@ export default function CrateRunGame({ onCleared, onSkip }: CrateRunGameProps) {
                 outlineColor: PALETTE.cream,
               }}
             >
-              {paused ? "Resume" : "Start"}
+              {gameOver ? "Try again" : paused ? "Resume" : "Start"}
             </button>
           </div>
         )}
@@ -486,7 +498,7 @@ export default function CrateRunGame({ onCleared, onSkip }: CrateRunGameProps) {
       {sideControls ? (
         <div style={{ gridColumn: 3, gridRow: 2, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "flex-end", gap: 6, paddingBottom: 8 }}>
           {jumpControl}
-          {skipButton}
+          {passButton}
         </div>
       ) : (
         <div style={{ gridColumn: "1 / -1", display: "flex", flexDirection: "column", minHeight: 0, gap: 8 }}>
@@ -519,7 +531,7 @@ export default function CrateRunGame({ onCleared, onSkip }: CrateRunGameProps) {
                   {touchUi ? "Hide touch controls" : "Show touch controls"}
                 </button>
               )}
-              {skipButton}
+              {passButton}
             </div>
           </div>
         </div>

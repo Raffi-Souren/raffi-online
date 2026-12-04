@@ -156,17 +156,16 @@
     grid-row: 1;
     margin-bottom: 0.75rem;
   }
-  /* An upright phone crops the wide wallpaper to its blurred middle, coloured
-     panels and all, so it gets a clean sky of its own instead. */
+  /* An upright phone sees a narrow slice of the wide wallpaper. Zoom in on the
+     diver and the clouds, so the colored panels stay off to the left and the
+     logo in the bottom corner drops below the screen. */
   [data-desktop-bg] {
-    background:
-      radial-gradient(ellipse 70% 22% at 78% 16%, rgba(255, 255, 255, 0.42), transparent 70%),
-      radial-gradient(ellipse 80% 18% at 18% 44%, rgba(255, 255, 255, 0.26), transparent 70%),
-      radial-gradient(ellipse 60% 14% at 70% 66%, rgba(255, 255, 255, 0.18), transparent 70%),
-      linear-gradient(to bottom, #6a9fe0, #3f76c6 55%, #2e5fb3);
+    overflow: hidden;
   }
   [data-desktop-bg] img {
-    display: none;
+    object-position: 84% 0;
+    transform: scale(1.25);
+    transform-origin: 84% 0;
   }
   /* Every app is the same rounded tile, whether its art is a picture or an emoji. */
   .desktop-icon-art {

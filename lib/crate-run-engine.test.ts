@@ -66,13 +66,31 @@ test("falling into a pit respawns at the last checkpoint", () => {
 test("a scripted run reaches the crate at Raf's Records", () => {
   const state = createCrateRun()
   startCrateRun(state)
-  // Hold right and hop every so often; grace frames carry it past any CD it misses.
+  // Hold right and take a short running jump every 39 frames.
   for (let frame = 0; frame < 60 * 90 && state.phase === "playing"; frame++) {
-    const hop = frame % 34 < 16
+    const hop = frame % 39 < 14
     stepCrateRun(state, { left: false, right: true, jump: hop }, DT)
   }
   assert.equal(state.phase, "cleared")
   assert.ok(state.player.x + 10 >= GOAL_COLUMN * TILE)
+})
+
+test("a third knock ends the dig and a retry starts with all three lives", () => {
+  const state = createCrateRun()
+  startCrateRun(state)
+  for (const left of [2, 1, 0]) {
+    state.player.y = 300
+    stepCrateRun(state, idle, DT)
+    assert.equal(state.lives, left)
+    assert.equal(state.phase, left ? "playing" : "gameover")
+  }
+  state.player.x = GOAL_COLUMN * TILE
+  startCrateRun(state)
+  stepCrateRun(state, idle, DT)
+  assert.equal(state.phase, "gameover")
+  const retry = createCrateRun()
+  assert.equal(retry.lives, 3)
+  assert.equal(retry.grail, false)
 })
 
 test("crate depth rewards digging on the way", () => {
@@ -109,7 +127,7 @@ test("a run that goes back first carries the grail to the shop", () => {
   for (let frame = 0; frame < 50; frame++) stepCrateRun(state, { ...idle, left: true }, DT)
   for (let frame = 0; frame < 40; frame++) stepCrateRun(state, { ...idle, jump: frame < 20 }, DT)
   for (let frame = 0; frame < 60 * 90 && state.phase === "playing"; frame++) {
-    stepCrateRun(state, { left: false, right: true, jump: frame % 34 < 16 }, DT)
+    stepCrateRun(state, { left: false, right: true, jump: frame % 39 < 14 }, DT)
   }
   assert.equal(state.phase, "cleared")
   const report = digReport(state)
