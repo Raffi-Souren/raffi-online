@@ -1,8 +1,10 @@
 /**
  * The first ride: a small "HOP IN" tag over the crib car while the start
- * objective still says to choose a ride. It goes for good once you take any
- * ride, the subway, a mission or a save (they all move the waypoint on).
- * Inside the enter radius the ordinary interaction prompt takes over.
+ * objective still says to choose a ride. Out of view (a narrow phone screen,
+ * or the camera turned away) it waits at the screen's edge, pointing the way.
+ * It goes for good once you take any ride, the subway, a mission or a save
+ * (they all move the waypoint on). Inside the enter radius the ordinary
+ * interaction prompt takes over.
  */
 
 import * as THREE from 'three'
@@ -10,6 +12,7 @@ import { state, data } from '../engine/state.js'
 
 const RIDE_ID = 'crib-car'
 const FAR = 45
+const EDGE = 12
 const point = new THREE.Vector3()
 let el = null
 let hubName = null
@@ -45,12 +48,28 @@ export function updateRideCue(camera, vehicles, blocked) {
   const distance = Math.hypot(ride.x - state.player.x, ride.z - state.player.z)
   const radius = ride.enterRadius || data.vehicles?.player?.enterRadius || 3
   if (distance <= radius || distance > FAR) return hide()
-  point.set(ride.x, (ride.y || 0) + 2.2, ride.z).project(camera)
-  if (point.z > 1 || Math.abs(point.x) > 0.95 || Math.abs(point.y) > 0.95) return hide()
   const box = el.parentElement?.getBoundingClientRect()
   if (!box?.width) return hide()
-  const x = Math.round(((point.x + 1) / 2) * box.width)
-  const y = Math.round(((1 - point.y) / 2) * box.height)
-  el.style.transform = `translate(${x}px, ${y}px) translate(-50%, -100%)`
+  point.set(ride.x, (ride.y || 0) + 2.2, ride.z).project(camera)
+  // Behind the camera the projection comes out mirrored.
+  const behind = point.z > 1
+  const nx = behind ? -point.x : point.x
+  const ny = behind ? -point.y : point.y
+  const inView = !behind && Math.abs(nx) <= 0.9 && Math.abs(ny) <= 0.9
+  const right = nx >= 0
+  el.classList.toggle('edge', !inView)
+  el.classList.toggle('edge-left', !inView && !right)
+  if (inView) {
+    // Over the car, the arrow's tip on it.
+    place(((nx + 1) / 2) * box.width, ((1 - ny) / 2) * box.height, '-50%, -100%')
+  } else {
+    // At the side the car is on, level with it but clear of the HUD's corners.
+    const y = ((1 - Math.max(-0.45, Math.min(0.45, ny))) / 2) * box.height
+    place(right ? box.width - EDGE : EDGE, y, right ? '-100%, -50%' : '0, -50%')
+  }
   el.classList.add('show')
+}
+
+function place(x, y, anchor) {
+  el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px) translate(${anchor})`
 }

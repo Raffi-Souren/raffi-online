@@ -1247,6 +1247,29 @@ body.photo-mode #hud, body.photo-mode #side-activities { visibility: hidden; }
   0%, 100% { transform: translateY(0); }
   50% { transform: translateY(4px); }
 }
+/* Out of view: at the screen's edge, pointing toward the car. */
+#ride-cue.edge { flex-direction: row; }
+#ride-cue.edge-left { flex-direction: row-reverse; }
+#ride-cue.edge .ride-cue-arrow {
+  border-top: 7px solid transparent;
+  border-bottom: 7px solid transparent;
+  border-right: 0;
+  border-left: 8px solid #fff6d6;
+  animation-name: ride-cue-nudge;
+}
+#ride-cue.edge-left .ride-cue-arrow {
+  border-left: 0;
+  border-right: 8px solid #fff6d6;
+  animation-name: ride-cue-nudge-left;
+}
+@keyframes ride-cue-nudge {
+  0%, 100% { transform: translateX(0); }
+  50% { transform: translateX(4px); }
+}
+@keyframes ride-cue-nudge-left {
+  0%, 100% { transform: translateX(0); }
+  50% { transform: translateX(-4px); }
+}
 @media (prefers-reduced-motion: reduce) {
   .ride-cue-arrow { animation: none; }
   #ride-cue { transition: none; }
