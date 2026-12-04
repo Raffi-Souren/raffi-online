@@ -63,40 +63,52 @@
 }
 
 @media (min-width: 768px) {
+  /* Icons stand in tidy columns down the left, like a desktop someone keeps;
+     today's card sits on the right. */
   .desktop-shortcuts {
     bottom: 0;
-    display: block;
-    padding: 0;
     overflow: hidden;
+    display: grid;
+    grid-auto-flow: column;
+    grid-template-columns: none;
+    grid-template-rows: repeat(5, 6.5rem);
+    grid-auto-columns: 6.75rem;
+    justify-content: start;
+    align-content: start;
+    gap: 0.25rem 0.5rem;
+    padding: 1.25rem 1.5rem;
   }
 
-  .desktop-shortcut { position: absolute; }
-  .desktop-shortcut-about { top: 2rem; left: 2rem; }
-  .desktop-shortcut-blogroll { top: 2rem; left: 50%; transform: translateX(-50%); }
-  .desktop-shortcut-games { top: 2rem; right: 8rem; }
-  .desktop-shortcut-notes { top: 2rem; right: 2rem; }
-  .desktop-shortcut-startup { bottom: 8rem; left: 2rem; }
-  .desktop-shortcut-ipod { top: 8rem; left: 2rem; }
-  .desktop-shortcut-projects { top: 8rem; right: 2rem; }
-  .desktop-shortcut-world { top: 8rem; left: 50%; transform: translateX(-50%); }
-  .desktop-shortcut-lab { top: 14rem; left: 2rem; }
+  .desktop-shortcut { position: static; }
 
   .desktop-welcome {
+    /* Out of the icon grid: with a grid area of its own it would be placed
+       against that area's edges rather than the desktop's. */
+    grid-column: auto;
+    grid-row: auto;
     position: absolute;
-    top: 14rem;
-    right: 2rem;
-    width: 320px;
+    top: 1.5rem;
+    right: 1.75rem;
+    width: 330px;
     margin: 0;
     z-index: 21;
   }
 
 }
 
-/* Wide phones do not have enough vertical room for the absolute desktop
-   placements. Use the same single DOM tree in a compact grid instead. */
+@media (min-width: 768px) and (max-height: 620px) {
+  .desktop-shortcuts { grid-template-rows: repeat(4, 6.25rem); }
+}
+
+/* Wide phones are too short for icon columns with the card beside them.
+   Lay the same DOM out as rows instead, with the card across the top. */
 @media (min-width: 768px) and (max-height: 500px) {
   .desktop-shortcuts {
     display: grid;
+    grid-auto-flow: row;
+    grid-template-rows: none;
+    grid-auto-columns: auto;
+    justify-content: stretch;
     grid-template-columns: repeat(4, minmax(0, 1fr));
     align-content: start;
     gap: 0.5rem;
@@ -110,6 +122,7 @@
   }
 
   .desktop-welcome {
+    grid-column: 1 / -1;
     position: static;
     transform: none;
     margin: 0.5rem 0;
@@ -766,4 +779,255 @@ html {
     position: absolute;
     inset: -4px 0;
   }
+}
+
+/* ------------------------------------------------------------------ radio --
+   One tuner for the whole desktop: a car-stereo faceplate with an amber
+   display. The bar shows while something is on; the panel opens from it. */
+.radio-bar-wrap {
+  position: fixed;
+  right: max(8px, env(safe-area-inset-right, 0px));
+  bottom: calc(48px + env(safe-area-inset-bottom, 0px));
+  z-index: 50;
+  width: min(390px, calc(100vw - 16px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)));
+}
+.radio-bar {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 5px;
+  border-radius: 10px;
+  border: 1px solid #3a4049;
+  background: linear-gradient(180deg, #252a31 0%, #14171c 100%);
+  box-shadow: 0 10px 28px rgba(5, 12, 24, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  color: #f3f4f6;
+  font-family: Tahoma, Verdana, sans-serif;
+}
+.radio-bar-tuner {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 9px 0 8px;
+  border: 1px solid #000;
+  border-radius: 7px;
+  background: linear-gradient(180deg, #0a0c0f, #191d23);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.7), 0 1px 0 rgba(255, 255, 255, 0.06);
+  color: #ffb547;
+  cursor: pointer;
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+}
+.radio-knob {
+  position: relative;
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #9aa3ad, #3b424b 70%);
+  box-shadow: 0 0 0 1px #000, inset 0 -1px 2px rgba(0, 0, 0, 0.6);
+}
+.radio-knob::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 2px;
+  width: 2px;
+  height: 6px;
+  margin-left: -1px;
+  border-radius: 1px;
+  background: #ffb547;
+}
+.radio-bar-freq {
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-shadow: 0 0 6px rgba(255, 181, 71, 0.45);
+}
+.radio-bar-fm { margin-left: -3px; font-size: 9px; color: #c9893a; }
+.radio-bar-meta { display: grid; gap: 3px; min-width: 0; cursor: pointer; }
+.radio-bar-line { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.radio-bar-station { font-size: 10px; font-weight: 700; letter-spacing: 0.12em; color: #ffb547; white-space: nowrap; }
+.radio-bar-status { font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; color: #9aa3ad; white-space: nowrap; }
+.radio-bar-title {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: #ffffff;
+  font-size: 12.5px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.radio-bar-artist {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  color: #aab2bc;
+  font-size: 11.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.radio-bar-artist::before { content: "— "; }
+.radio-bar-play,
+.radio-play {
+  display: grid;
+  place-items: center;
+  border: 1px solid #000;
+  border-radius: 50%;
+  background: linear-gradient(180deg, #ffc56b, #f0962a);
+  color: #1b1206;
+  cursor: pointer;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 2px 6px rgba(0, 0, 0, 0.4);
+}
+.radio-bar-play { width: 44px; height: 44px; }
+.radio-play { width: 54px; height: 54px; }
+.radio-eq { display: inline-flex; align-items: flex-end; gap: 2px; height: 10px; flex-shrink: 0; }
+.radio-eq i {
+  width: 2px;
+  height: 100%;
+  background: #ffb547;
+  transform: scaleY(0.3);
+  transform-origin: bottom;
+}
+.radio-eq[data-live="true"] i { animation: welcome-eq 0.9s ease-in-out infinite; }
+.radio-eq i:nth-child(2) { animation-delay: -0.45s; }
+.radio-eq i:nth-child(3) { animation-delay: -0.2s; }
+.radio-eq i:nth-child(4) { animation-delay: -0.65s; }
+[data-motion-paused="true"] .radio-eq i { animation-play-state: paused; }
+
+.radio-panel {
+  position: fixed;
+  right: max(8px, env(safe-area-inset-right, 0px));
+  z-index: 9500;
+  width: min(390px, calc(100vw - 16px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)));
+  padding: 10px 14px 14px;
+  border: 1px solid #3a4049;
+  border-radius: 12px;
+  background: linear-gradient(180deg, #252a31, #121519);
+  box-shadow: 0 18px 44px rgba(5, 12, 24, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  color: #f3f4f6;
+  font-family: Tahoma, Verdana, sans-serif;
+}
+.radio-panel-head { display: flex; align-items: center; justify-content: space-between; }
+.radio-onair {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: #9aa3ad;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.radio-onair[data-live="true"] { color: #ffe1e1; }
+.radio-onair-dot { width: 8px; height: 8px; border-radius: 50%; background: #4b5058; }
+.radio-onair[data-live="true"] .radio-onair-dot { background: #ff4b4b; box-shadow: 0 0 8px #ff4b4b; }
+.radio-icon-button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #e5e7eb;
+  cursor: pointer;
+}
+.radio-icon-button:hover:not(:disabled) { background: rgba(255, 255, 255, 0.08); }
+.radio-icon-button:disabled { opacity: 0.3 !important; cursor: not-allowed; }
+.radio-stations { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 6px 0 12px; }
+.radio-station {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid #3a4049;
+  border-radius: 8px;
+  background: #1a1e24;
+  color: #d1d5db;
+  cursor: pointer;
+  font-family: inherit;
+}
+.radio-station[aria-pressed="true"] { border-color: #ffb547; background: #251c0f; color: #ffb547; }
+.radio-station-name { font-size: 11px; font-weight: 700; letter-spacing: 0.1em; }
+.radio-station-freq { font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 15px; font-weight: 700; }
+.radio-dial { position: relative; height: 34px; margin: 0 10px 8px; }
+.radio-dial-scale {
+  position: absolute;
+  top: 4px;
+  right: 0;
+  left: 0;
+  height: 11px;
+  border-bottom: 1px solid #6b7280;
+  background: repeating-linear-gradient(90deg, #6b7280 0 1px, transparent 1px 5%);
+}
+.radio-dial-number {
+  position: absolute;
+  top: 19px;
+  transform: translateX(-50%);
+  color: #9aa3ad;
+  font: 9px "IBM Plex Mono", ui-monospace, monospace;
+}
+.radio-needle {
+  position: absolute;
+  top: 0;
+  width: 2px;
+  height: 19px;
+  margin-left: -1px;
+  background: #ff4b4b;
+  box-shadow: 0 0 6px rgba(255, 75, 75, 0.8);
+  transition: left 0.6s cubic-bezier(0.3, 0.7, 0.2, 1);
+}
+[data-motion-paused="true"] .radio-needle { transition: none; }
+.radio-now-title { overflow: hidden; color: #ffffff; font-size: 15px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+.radio-now-artist { margin-top: 2px; overflow: hidden; color: #aab2bc; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.radio-progress { height: 3px; margin-top: 12px; overflow: hidden; border-radius: 2px; background: #343a42; }
+.radio-progress span { display: block; height: 100%; background: #ffb547; }
+.radio-times { display: flex; justify-content: space-between; margin-top: 5px; color: #9aa3ad; font: 10px "IBM Plex Mono", ui-monospace, monospace; }
+.radio-controls { display: flex; align-items: center; justify-content: space-between; margin-top: 8px; }
+.radio-off {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 38px;
+  margin-top: 10px;
+  border: 1px solid #3a4049;
+  border-radius: 8px;
+  background: transparent;
+  color: #9aa3ad;
+  cursor: pointer;
+  font-size: 11px;
+  font-family: inherit;
+}
+.radio-bar-wrap button:focus-visible,
+.radio-bar-meta:focus-visible,
+.radio-panel button:focus-visible {
+  outline: 2px solid #ffb547;
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .radio-eq i { animation: none !important; }
+  .radio-needle { transition: none; }
+}
+
+/* ------------------------------------------------------------------- news -- */
+.news-skeleton span {
+  background: linear-gradient(90deg, #ece7dc 0%, #f7f3eb 50%, #ece7dc 100%);
+  background-size: 200% 100%;
+  animation: news-shimmer 1.4s ease-in-out infinite;
+}
+@keyframes news-shimmer {
+  from { background-position: 100% 0; }
+  to { background-position: -100% 0; }
+}
+.news-story { border-radius: 3px; transition: background-color 1.2s ease; }
+.news-story[data-focused="true"] { background: #fff1c7; }
+.welcome-headline:hover .welcome-headline-title { text-decoration: underline; }
+@media (prefers-reduced-motion: reduce) {
+  .news-skeleton span { animation: none; }
+  .news-story { transition: none; }
 }

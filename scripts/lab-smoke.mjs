@@ -229,9 +229,9 @@ try {
       await page.reload({ waitUntil: "domcontentloaded" })
       await welcome.waitFor({ state: "visible" })
       assert.equal(await welcome.getAttribute("data-collapsed"), "false", "Restored welcome did not survive reload")
-      await welcome.getByRole("button", { name: "Open Lab", exact: true }).click()
+      await welcome.getByRole("button", { name: "Research", exact: true }).click()
       await dialog(page).waitFor({ state: "visible" })
-      assert.equal(new URL(page.url()).pathname, "/lab/tape-shelf", "Welcome did not open the Lab")
+      assert.equal(new URL(page.url()).pathname, "/lab/architecture-studio", "Welcome did not open the research studio")
     })
 
     await check("permalink-window-and-start-bounds", viewport, page, async () => {

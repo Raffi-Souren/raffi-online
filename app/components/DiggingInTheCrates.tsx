@@ -77,7 +77,7 @@ export default function DiggingInTheCrates({ isOpen, onClose, onWorldCheat }: Di
     playTrack(SOUNDCLOUD_TRACKS[randomIndex])
   }, [currentTrack, playTrack, setPlaylist])
 
-  // Closing the crate keeps the music playing via the global NowPlaying bar.
+  // Closing the crate keeps the music playing via the global radio bar.
   const handleClose = () => {
     onClose?.()
   }

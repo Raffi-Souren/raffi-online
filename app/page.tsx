@@ -9,7 +9,7 @@ import StartMenu from "../components/ui/StartMenu"
 import DesktopContextMenu from "../components/ui/DesktopContextMenu"
 import KonamiBalloon from "../components/easter/KonamiBalloon"
 import Taskbar from "./components/Taskbar"
-import NowPlaying from "./components/NowPlaying"
+import RadioTuner from "./components/RadioTuner"
 import DesktopWelcome from "./components/DesktopWelcome"
 import WindowShell, { WindowActivityProvider } from "../components/ui/WindowShell"
 import { DEFAULT_LAB_SLUG, labSlugFromPath, type LabSlug } from "@/data/lab"
@@ -26,16 +26,19 @@ const RaffiWorldWindow = dynamic(() => import("./components/RaffiWorldWindow"))
 const RafOsTerminal = dynamic(() => import("./components/RafOsTerminal"))
 const LabWindow = dynamic(() => import("./components/LabWindow"))
 const SystemPropertiesWindow = dynamic(() => import("./components/SystemPropertiesWindow"))
+const NewsWindow = dynamic(() => import("./components/NewsWindow"))
 
+// Column by column on a wide screen: the everyday apps first, then the work.
 const DESKTOP_SHORTCUTS = [
-  { action: "about", icon: "👤", label: "ABOUT", description: "A little about me" },
-  { action: "blogroll", icon: "🌐", label: "BLOGROLL", description: "Sites and people I follow" },
-  { action: "games", icon: "🎮", label: "GAMES", description: "Pick up and play" },
-  { action: "notes", icon: "📝", label: "NOTES", description: "Writing, research & talks" },
+  { action: "about", icon: "👤", label: "ABOUT", description: "Who’s behind this desktop" },
+  { action: "news", icon: "📰", label: "NEWS", description: "Today’s edition" },
   { action: "ipod", icon: "🎧", label: "iPod", description: "Mixes & music" },
-  { action: "projects", icon: "🛠️", label: "PROJECTS", description: "Things I’m making" },
-  { action: "startup", icon: "💡", label: "RAF OS", description: "AI pitch review" },
+  { action: "games", icon: "🎮", label: "GAMES", description: "Pick up and play" },
+  { action: "blogroll", icon: "🌐", label: "BLOGROLL", description: "Sites and people worth a visit" },
   { action: "lab", icon: "🧪", label: "LAB", description: "Experiments, papers & architecture" },
+  { action: "projects", icon: "🛠️", label: "PROJECTS", description: "Things being made" },
+  { action: "notes", icon: "📝", label: "NOTES", description: "Writing, research & talks" },
+  { action: "startup", icon: "💡", label: "RAF OS", description: "AI pitch review" },
 ] as const
 
 // Keep every window in a stable DOM slot. Visual ordering is supplied through
@@ -43,6 +46,7 @@ const DESKTOP_SHORTCUTS = [
 // reloads its browsing context.
 const WINDOW_SLOTS = [
   "about",
+  "news",
   "games",
   "crates",
   "blogroll",
@@ -61,6 +65,9 @@ const WELCOME_DISMISSED_KEY = "raffi:welcome-dismissed"
 
 export default function Home() {
   const [showStartMenu, setShowStartMenu] = useState(false)
+  const [radioOpen, setRadioOpen] = useState(false)
+  // A headline picked on the welcome card, for the News window to bring into view.
+  const [newsFocus, setNewsFocus] = useState<{ id: string; request: number } | null>(null)
   const [welcomeCollapsed, setWelcomeCollapsed] = useState(false)
   const [welcomeDismissed, setWelcomeDismissed] = useState(false)
   const [welcomeReady, setWelcomeReady] = useState(false)
@@ -69,6 +76,7 @@ export default function Home() {
   const previousActiveWindowRef = useRef<string | null>(null)
   const [openWindows, setOpenWindows] = useState<Record<string, boolean>>({
     about: false,
+    news: false,
     games: false,
     crates: false,
     blogroll: false,
@@ -295,6 +303,8 @@ export default function Home() {
     switch (windowName) {
       case "about":
         return <AboutWindow isOpen={openWindows.about} onClose={() => closeWindow("about")} />
+      case "news":
+        return <NewsWindow isOpen={openWindows.news} onClose={() => closeWindow("news")} focusStory={newsFocus} />
       case "games":
         return (
           <GameSelector
@@ -422,7 +432,19 @@ export default function Home() {
       <DesktopContextMenu onOpenWindow={openWindow} />
 
       <div data-desktop-icons="true" className="desktop-shortcuts">
-        {welcomeReady && !welcomeDismissed && <DesktopWelcome collapsed={welcomeCollapsed} onCollapsedChange={changeWelcomeCollapsed} onDismiss={dismissWelcome} onAbout={() => openWindow("about")} onExplore={() => openWindow("lab")} />}
+        {welcomeReady && !welcomeDismissed && (
+          <DesktopWelcome
+            collapsed={welcomeCollapsed}
+            onCollapsedChange={changeWelcomeCollapsed}
+            onDismiss={dismissWelcome}
+            onAbout={() => openWindow("about")}
+            onResearch={() => openWindow("lab", "architecture-studio")}
+            onNews={(storyId) => {
+              if (storyId) setNewsFocus((previous) => ({ id: storyId, request: (previous?.request ?? 0) + 1 }))
+              openWindow("news")
+            }}
+          />
+        )}
         {DESKTOP_SHORTCUTS.map((shortcut) => (
           <div key={shortcut.action} data-desktop-app={shortcut.action} className={`desktop-shortcut desktop-shortcut-${shortcut.action}`}>
             <DesktopIcon label={shortcut.label} description={shortcut.description} icon={shortcut.icon} onClick={() => handleIconClick(shortcut.action)} />
@@ -432,8 +454,8 @@ export default function Home() {
 
       <QuestionBlock active={(welcomeDismissed || welcomeCollapsed || blockPeek) && activeWindow === null && !showStartMenu} onClick={handleEasterEggClick} />
 
-      {/* Now Playing Component */}
-      <NowPlaying />
+      {/* One radio for every player on the site. */}
+      <RadioTuner open={radioOpen} onOpenChange={setRadioOpen} />
 
       <KonamiBalloon enabled={!showStartMenu && activeWindow !== "games" && activeWindow !== "world" && activeWindow !== "startup"} />
 
@@ -446,6 +468,8 @@ export default function Home() {
         minimizedWindows={minimizedWindows}
         minimizedNotice={windowNotice?.name}
         activeWindow={activeWindow}
+        radioOpen={radioOpen}
+        onRadioClick={() => setRadioOpen((open) => !open)}
       />
 
       {showStartMenu && (

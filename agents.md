@@ -57,12 +57,16 @@ app/
   context/AudioContext.tsx — Global audio state for SoundCloud playback
   components/             — All feature components (windows, taskbar, games, etc.)
   api/scores/             — Game leaderboard API (Neon Postgres)
+  api/news/               — Daily news wire: reads public RSS/Atom feeds, cached per edition
 components/
   ui/                     — Shared UI primitives (WindowShell, DesktopIcon, StartMenu, Button, etc.)
   easter/                 — QuestionBlock easter egg
 data/
   research-papers.ts       — Shared authored papers and collected reading
   crates-tracks.ts        — 233 SoundCloud tracks for DiggingInTheCrates
+  radio-stations.ts       — The two fixed stations (BADCO FM 98.7, CRATE FM 104.3)
+lib/
+  news.ts                 — News feeds, lanes, feed parsing, editions (10AM / 3PM / 8PM New York time)
 ```
 
 ### Key Components
@@ -83,7 +87,8 @@ data/
 | IPodWindow | `app/components/IPodWindow.tsx` | iPod-style music player. |
 | ProjectsWindow | `app/components/ProjectsWindow.tsx` | Portfolio project cards. |
 | QuestionBlock | `components/easter/QuestionBlock.tsx` | Mario easter egg — opens DiggingInTheCrates. |
-| NowPlaying | `app/components/NowPlaying.tsx` | Floating "now playing" widget. |
+| NewsWindow | `app/components/NewsWindow.tsx` | Daily headlines with short summaries by lane (Music, Style, Tech, NYC). Data from `/api/news` via `app/components/news/useNews.ts`. |
+| RadioTuner | `app/components/RadioTuner.tsx` | Station dial shared by the welcome card and taskbar. Stations live in `data/radio-stations.ts`. |
 
 ## Security Considerations
 
@@ -107,6 +112,12 @@ These components look unused at first glance but **are imported by game componen
 
 ### New blogroll entry
 Add to `blogrollItems` array in `app/components/BlogrollWindow.tsx` with the next sequential `id`.
+
+### New news feed
+Add to `NEWS_FEEDS` in `lib/news.ts` with a `lane`. Public RSS or Atom only, no X. The host also has to be reachable from the deployment.
+
+### Short links
+`/lab`, `/world`, `/raf-os` and `/news` are redirects in `next.config.mjs`; any query string is passed through.
 
 ### New article/note
 Add to `ARTICLES` in `app/components/NotesWindow.tsx`. Research belongs in `data/research-papers.ts`, which is shared by Notes and the Lab.

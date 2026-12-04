@@ -20,6 +20,13 @@ interface BlogrollItem {
 
 const blogrollItems: BlogrollItem[] = [
   {
+    id: 12,
+    title: "Silky Road",
+    description: "Sami's world.",
+    url: "https://silkysroad.com/",
+    category: "Inspiration",
+  },
+  {
     id: 1,
     title: "YesGoodMusic",
     description:
@@ -135,7 +142,7 @@ export default function BlogrollWindow({ isOpen, onClose }: BlogrollWindowProps)
             Blogroll
           </h2>
           <p className="text-sm" style={{ color: "#6b7280" }}>
-            Curated links to inspiring websites and resources
+            Sites and people worth a visit.
           </p>
         </div>
 

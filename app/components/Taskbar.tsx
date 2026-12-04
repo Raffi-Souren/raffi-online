@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, useEffect } from "react"
-import { ArrowUpRight, Disc, Gamepad2, Minus, User } from "lucide-react"
+import { ArrowUpRight, Disc, Gamepad2, Minus, Radio, User } from "lucide-react"
 
 interface TaskbarProps {
   onStartClick: () => void
@@ -15,10 +15,14 @@ interface TaskbarProps {
   minimizedNotice?: string
   /** Current top window, used to distinguish active and background task buttons. */
   activeWindow?: string | null
+  /** The radio tuner, opened from the tray. */
+  radioOpen?: boolean
+  onRadioClick?: () => void
 }
 
 const WINDOW_TITLES: Record<string, string> = {
   about: "ABOUT",
+  news: "NEWS",
   games: "GAMES",
   crates: "CRATES",
   blogroll: "BLOGROLL",
@@ -41,6 +45,8 @@ export default function Taskbar({
   minimizedWindows = {},
   minimizedNotice,
   activeWindow = null,
+  radioOpen = false,
+  onRadioClick,
 }: TaskbarProps) {
   const [currentTime, setCurrentTime] = useState("12:00 AM")
 
@@ -338,6 +344,36 @@ export default function Taskbar({
         )}
       </div>
 
+      {/* The tray's radio opens the tuner, playing or not. */}
+      {onRadioClick && (
+        <button
+          type="button"
+          data-radio-toggle="true"
+          onClick={onRadioClick}
+          aria-label="Radio"
+          aria-expanded={radioOpen}
+          title="Radio"
+          className="tap-bar focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            width: 34,
+            height: 32,
+            flexShrink: 0,
+            marginLeft: 4,
+            border: "1px solid #0B76A8",
+            borderRadius: 4,
+            background: radioOpen ? "#0B76A8" : "#0F9DDE",
+            color: "white",
+            cursor: "pointer",
+            boxShadow: "inset 2px 2px 4px rgba(0,0,0,0.2)",
+          }}
+        >
+          <Radio size={16} aria-hidden="true" />
+        </button>
+      )}
+
       {/* Time display */}
       <div
         className="shadow-[inset_2px_2px_4px_rgba(0,0,0,0.2)] font-sans"
@@ -358,9 +394,6 @@ export default function Taskbar({
         }}
         suppressHydrationWarning
       >
-        <span className="mr-1 hidden min-[380px]:inline" aria-hidden="true">
-          🔈
-        </span>
         <span style={{ minWidth: "56px", textAlign: "center" }}>{currentTime}</span>
       </div>
     </div>

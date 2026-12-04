@@ -46,7 +46,7 @@ export default function AboutWindow({ isOpen, onClose }: AboutWindowProps) {
             😎 ABOUT
           </h2>
           <p className="text-gray-700 leading-relaxed">
-            I’m Raffi. I DJ, build things, and like bringing people together. Music runs through most of it,
+            I DJ, build things, and like bringing people together. Music runs through most of it,
             from co-founding indify to throwing events with BADCOMPANY. I also advise startups.
           </p>
           <p style={{ color: "#374151", lineHeight: 1.625, marginTop: 12 }}>

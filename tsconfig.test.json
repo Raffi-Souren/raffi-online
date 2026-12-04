@@ -37,6 +37,8 @@
     "lib/raf-os-server.test.ts",
     "lib/raf-os-gemini.test.ts",
     "lib/raf-os-routing.test.ts",
+    "lib/news.ts",
+    "lib/news.test.ts",
     "data/audio-library.ts",
     "data/crates-tracks.ts"
   ]
