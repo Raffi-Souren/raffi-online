@@ -33,6 +33,8 @@ export const CHANGELOG: readonly ChangeDay[] = [
   {
     date: "2026-12-04",
     changes: [
+      { kind: "new", open: "studio", text: "Breaking codes, a new wing in the Architecture Studio: how secrets were locked and how every lock fell, from Caesar to the post-quantum standards. Each stop has something to break yourself, and a scorecard shows what a quantum computer changes." },
+      { kind: "new", text: "A post-quantum shelf in the Research library: Shor, Kyber, Dilithium, the SIKE break, Gidney's RSA estimate, and Anthropic's 2026 cryptography papers with the reply to them." },
       { kind: "new", text: "On a phone, the desktop is a home screen now: the apps sit low, four to a row, where your thumb is. The house in the taskbar clears the screen, and brings your windows back." },
       { kind: "new", open: "startup", text: "RAF OS opens on a menu now, like an old IBM terminal: Command ===>, F-keys and a status line. Ask it about Raf's work; every answer runs five times and shows how many runs agreed." },
       { kind: "new", open: "radio", text: "RAF RADIO is on the air: one station on New York time, so everyone tuned in hears the same second. Five shows a day, from Morning Crate at 6 AM to After Hours till sign-off." },

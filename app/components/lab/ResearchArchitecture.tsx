@@ -5,6 +5,7 @@ import { ArrowLeft, ArrowRight, Building2, ExternalLink, Minus, Plus, RotateCcw,
 import { getResearchArchitecture, RESEARCH_ARCHITECTURES, type ResearchArchitecture, type ResearchArchitectureId } from "@/data/research-architectures"
 import type { ArchitectureSceneController, ArchitectureSceneState, RoomLabelPoint } from "./architecture-scene"
 import CodeHistory from "./CodeHistory"
+import CryptoHistory from "./CryptoHistory"
 
 const focus = "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#225fa5]"
 const button: CSSProperties = { display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 6, minHeight: 36, border: "1px solid #afbecb", background: "#fff", color: "#2b4860", borderRadius: 3, padding: "7px 10px", fontSize: 12, cursor: "pointer" }
@@ -42,7 +43,7 @@ function WorkflowDiagram({ architecture, selectedIndex, onEnter }: { architectur
 export default function ResearchArchitecture({ active = true, motionPaused = false, initialProject = "dfah", onOpenResearch }: { active?: boolean; motionPaused?: boolean; initialProject?: ResearchArchitectureId; onOpenResearch?: () => void }) {
   const [projectId, setProjectId] = useState<ResearchArchitectureId>(initialProject)
   // Two wings: the research rooms, and the history of the craft itself.
-  const [wing, setWing] = useState<"research" | "code">("research")
+  const [wing, setWing] = useState<"research" | "code" | "crypto">("research")
   const [selectedIndex, setSelectedIndex] = useState(0)
   const [entered, setEntered] = useState(false)
   const [view, setView] = useState<"3d" | "2d">("3d")
@@ -146,7 +147,7 @@ export default function ResearchArchitecture({ active = true, motionPaused = fal
           <h3 style={{ margin: 0, fontSize: 21, letterSpacing: -0.6, fontWeight: 700 }}>Raffi’s Architecture Studio</h3>
         </div>
         <div role="group" aria-label="Studio wings" style={{ display: "inline-flex", margin: "11px 0 0", border: "1px solid #9fb2c2", borderRadius: 4, overflow: "hidden" }}>
-          {([{ id: "research", label: "Research rooms" }, { id: "code", label: "The art of code" }] as const).map((entry) => (
+          {([{ id: "research", label: "Research rooms" }, { id: "code", label: "The art of code" }, { id: "crypto", label: "Breaking codes" }] as const).map((entry) => (
             <button key={entry.id} type="button" aria-pressed={wing === entry.id} onClick={() => setWing(entry.id)} className={focus} style={{ ...button, border: 0, borderRadius: 0, minHeight: 38, padding: "8px 13px", background: wing === entry.id ? "#dbe7f1" : "#ffffff", color: wing === entry.id ? "#173f6d" : "#385770", fontWeight: wing === entry.id ? 700 : 400 }}>{entry.label}</button>
           ))}
         </div>
@@ -158,7 +159,7 @@ export default function ResearchArchitecture({ active = true, motionPaused = fal
         </>}
       </header>
 
-      {wing === "code" ? <CodeHistory active={active} motionPaused={motionPaused} /> : <>
+      {wing === "code" ? <CodeHistory active={active} motionPaused={motionPaused} /> : wing === "crypto" ? <CryptoHistory /> : <>
 
       <div style={{ padding: "12px 16px", borderBottom: "1px solid #c4d0d9", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10, background: "#eef3f6" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", fontSize: 12 }}>

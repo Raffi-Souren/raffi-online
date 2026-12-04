@@ -65,7 +65,7 @@ components/
   ui/                     — Shared UI primitives (WindowShell, DesktopIcon, StartMenu, Button, etc.)
   easter/                 — QuestionBlock easter egg
 data/
-  research-papers.ts       — Shared authored papers and collected reading
+  research-papers.ts       — Shared authored papers, collected reading, and the post-quantum shelf (`PQC_READING`). Other authors' work never goes in `RESEARCH_PAPERS`
   projects.ts             — What Raf has built: the Projects window and RAF OS's `work` and `ask` read it
   crates-tracks.ts        — 233 SoundCloud tracks for DiggingInTheCrates
   radio-stations.ts       — The three tapes on the radio deck: BADCO (mixes), CRATE (singles), CLICKWHEEL (the iPod DJ sets)
@@ -77,6 +77,7 @@ data/
 lib/
   news.ts                 — News feeds, lanes (Music, World, Finance, Style, Tech, NYC) and beats, feed parsing, editions (10AM / 3PM / 8PM New York time)
   code-history.ts         — The Architecture Studio's "art of code" eras, their screens, and the layer-tag layout
+  crypto-history.ts       — The Studio's "Breaking codes" stops, the quantum scorecard, and the math behind each toy (tested)
   on-air.ts               — RAF RADIO's schedule: shows on the New York clock, a seeded running order per day, what's on at any moment
   radio-clock.ts          — The radio's shared clock: the device's time, corrected by the server's
   visitors.ts             — Anonymous visitor keys (HMAC of the address) and heartbeat parsing
@@ -112,6 +113,7 @@ lib/
 | RafOsTerminal | `app/components/RafOsTerminal.tsx` | RAF OS. Opens on the shell (`app/components/raf-os/RafOsShell.tsx`); the venture review is program 1, with `◂ Menu`, F3 or `/menu` back. The shell stays mounted while the review runs, so its screen survives the round trip. |
 | RafOsShell | `app/components/raf-os/RafOsShell.tsx` | An ISPF-style option menu in 3270 colours (styles: `.raf-shell` in `globals.css`): `Command ===>`, history, Tab completion, F1/F3, a status line. `ask` answers from the fact sheet and prints its replay check. |
 | CodeHistory | `app/components/lab/CodeHistory.tsx` | The Architecture Studio's second wing: five eras of coding as 3D machines that come apart (`code-history-scene.ts`). |
+| CryptoHistory | `app/components/lab/CryptoHistory.tsx` | The Studio's third wing: nine stops from Caesar to the 2035 deadline, each with a toy to break (Caesar count, Enigma crib, DES key space, factoring, Shor's period, a lattice, a hybrid lock, qubit counts, Mosca's sum). Papers link to `PQC_READING`. |
 
 ## Security Considerations
 
