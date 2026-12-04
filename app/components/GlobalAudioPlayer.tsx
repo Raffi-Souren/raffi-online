@@ -181,6 +181,15 @@ export default function GlobalAudioPlayer() {
     },
     [applyVolume, stopFade],
   )
+  // Once paused, the player rests at the visitor's volume again; the next start
+  // still begins from silence and eases in.
+  const settle = useCallback(
+    (widget: SoundCloudWidget) => {
+      gainRef.current = 1
+      applyVolume(widget)
+    },
+    [applyVolume],
+  )
   useEffect(() => () => stopFade(false), [stopFade])
 
   // play() outside a tap starts on Chrome, but Safari and iOS hold it. If the stream has
@@ -421,6 +430,7 @@ export default function GlobalAudioPlayer() {
           stopFade()
           widget.pause()
           widget.seekTo(0)
+          settle(widget)
         } catch {
           // The widget went away; the next selection reloads it.
         }
@@ -467,7 +477,7 @@ export default function GlobalAudioPlayer() {
     }
     if (audibleRef.current) fadeTo(0, 220, load)
     else load()
-  }, [currentTrack?.url, widgetReady, setLoading, setCurrentTime, setDuration, playOutsideTap, applyVolume, fadeTo, stopFade])
+  }, [currentTrack?.url, widgetReady, setLoading, setCurrentTime, setDuration, playOutsideTap, applyVolume, fadeTo, stopFade, settle])
 
   // Reflect play/pause toggles onto the widget: a pause eases out, a play eases in.
   useEffect(() => {
@@ -486,6 +496,7 @@ export default function GlobalAudioPlayer() {
           try {
             widget.pause()
             if (!currentUrlRef.current) widget.seekTo(0)
+            settle(widget)
           } catch {
             // Gone already; the next selection reloads it.
           }
@@ -497,7 +508,7 @@ export default function GlobalAudioPlayer() {
     } catch {
       // Widget not ready yet; the READY/load callbacks will sync state.
     }
-  }, [isPlaying, widgetReady, fadeTo, stopFade, silenceForStart])
+  }, [isPlaying, widgetReady, fadeTo, stopFade, silenceForStart, settle])
 
   useEffect(() => {
     if (widgetReady) applyVolume()
