@@ -262,14 +262,14 @@ try {
       assert.deepEqual(evidence.clippedBy, [], "Start button is clipped by an overflow ancestor")
       const navigation = dialog(page).getByRole("navigation", { name: "Lab collection", exact: true })
       assert.deepEqual(await navigation.getByRole("link").evaluateAll((links) => links.map((link) => link.getAttribute("href"))), [
-        "/lab/tape-shelf", "/lab/gear-anatomy", "/lab/research", "/lab/architecture-studio",
-      ], "The four experiment doors must stay available")
+        "/lab/tape-shelf", "/lab/research", "/lab/architecture-studio",
+      ], "The three experiment doors must stay available, with the archived one off the shelf")
       if (viewport !== "desktop") {
         const row = await navigation.locator("a, button").evaluateAll((items) => items.map((item) => {
           const box = item.getBoundingClientRect()
           return { x: box.x, y: box.y, height: box.height }
         }))
-        assert.equal(row.length, 4, "Expected the four experiment links")
+        assert.equal(row.length, 3, "Expected the three experiment links")
         assert.ok(row.every((item) => Math.abs(item.y - row[0].y) <= 1 && item.height >= 44), "Phone Lab navigation wrapped or lost usable tap targets")
         assert.ok(row.every((item, index) => index === 0 || item.x > row[index - 1].x), "Phone Lab navigation must remain a horizontal row")
         assert.equal(await dialog(page).locator(".lab-subtitle").isVisible(), false, "Phone subtitle crowds the compact Lab header")
@@ -383,7 +383,7 @@ try {
         await welcome.waitFor({ state: "visible" })
         await welcome.locator('.welcome-deck[data-deck="playing"]').waitFor()
         assert.equal(await welcome.getAttribute("data-motion-paused"), "true")
-        const welcomeMotion = await welcome.locator(".welcome-reel, .welcome-eq span").evaluateAll((items) => items.map((item) => getComputedStyle(item).animationName))
+        const welcomeMotion = await welcome.locator(".cassette-reel, .welcome-eq span").evaluateAll((items) => items.map((item) => getComputedStyle(item).animationName))
         assert.ok(welcomeMotion.length >= 2 && welcomeMotion.every((name) => name === "none"), "Playing welcome cassette must respect reduced motion")
         await welcome.getByRole("button", { name: "Dismiss welcome", exact: true }).click()
         const mystery = page.locator('[data-mystery-chase="true"]')
@@ -399,7 +399,8 @@ try {
         })
         assert.equal(stationary, true, "Mystery block moved despite the OS reduced-motion preference")
         await restore(page)
-        await dialog(page).getByRole("navigation", { name: "Lab collection", exact: true }).locator('a[href="/lab/gear-anatomy"]').click()
+        // At the controls is archived: off the shelf, still at its link.
+        await openLab(page, "gear-anatomy")
         await gear(page).waitFor()
         assert.equal(await gear(page).getByRole("checkbox", { name: /Auto-rotate/ }).isDisabled(), true)
       } finally {
@@ -450,21 +451,24 @@ try {
 
     await check("history-between-experiments", viewport, page, async () => {
       await openLab(page)
-      await dialog(page).getByRole("navigation", { name: "Lab collection", exact: true }).locator('a[href="/lab/gear-anatomy"]').click()
-      await page.locator('[data-lab-post="gear-anatomy"]').waitFor()
-      assert.equal(new URL(page.url()).pathname, "/lab/gear-anatomy")
+      await dialog(page).getByRole("navigation", { name: "Lab collection", exact: true }).locator('a[href="/lab/research"]').click()
+      await page.locator('[data-lab-post="research"]').waitFor()
+      assert.equal(new URL(page.url()).pathname, "/lab/research")
       await page.goBack()
       await page.locator('[data-lab-post="tape-shelf"]').waitFor()
       assert.equal(new URL(page.url()).pathname, "/lab/tape-shelf")
       await page.goForward()
-      await page.locator('[data-lab-post="gear-anatomy"]').waitFor()
-      assert.equal(new URL(page.url()).pathname, "/lab/gear-anatomy")
+      await page.locator('[data-lab-post="research"]').waitFor()
+      assert.equal(new URL(page.url()).pathname, "/lab/research")
       assert.equal(await task(page).getAttribute("data-window-state"), "active")
     })
 
     await check("gear-setup-layers-and-minimize-state", viewport, page, async () => {
       await openLab(page, "gear-anatomy")
       await gear(page).waitFor()
+      // Archived: its link still opens it and says so, and the shelf no longer lists it.
+      await dialog(page).locator('[data-lab-archived="true"]').waitFor()
+      assert.equal(await dialog(page).getByRole("navigation", { name: "Lab collection", exact: true }).locator('a[href="/lab/gear-anatomy"]').count(), 0)
       const rendered = await gearVariant(page, viewport)
       const stage = page.getByTestId("gear-stage")
       const white = gear(page).getByRole("button", { name: "White XDJ-XZ", exact: true })
@@ -587,6 +591,52 @@ try {
       await assertBounds(page)
       await page.getByTestId("architecture-diagram").scrollIntoViewIfNeeded()
       await screenshot(page, `${viewport}-architecture-diagram`)
+    })
+
+    await check("architecture-code-history-wing", viewport, page, async () => {
+      await openLab(page, "architecture-studio")
+      const studio = page.locator('[data-lab-experiment="architecture-studio"]')
+      await studio.waitFor()
+      const wings = studio.getByRole("group", { name: "Studio wings", exact: true })
+      await wings.getByRole("button", { name: "The art of code", exact: true }).click()
+      assert.equal(await studio.getAttribute("data-architecture-wing"), "code")
+      const history = page.locator("[data-code-history]")
+      await history.waitFor()
+      assert.equal(await history.getAttribute("data-code-history"), "assembler", "The story starts at assembler")
+      await page.waitForFunction(() => document.querySelector('[data-testid="code-history-stage"]')?.dataset.historyRendered === "true"
+        || document.querySelector("[data-code-history]")?.textContent.includes("The 3D view needs WebGL"), null, { timeout: 60_000 })
+      const rendered = await page.getByTestId("code-history-stage").getAttribute("data-history-rendered") === "true"
+      const eras = history.getByRole("group", { name: "Eras", exact: true }).getByRole("button")
+      assert.equal(await eras.count(), 5)
+      await eras.nth(3).click()
+      assert.equal(await history.getAttribute("data-code-history"), "ide")
+      assert.equal(await eras.nth(3).getAttribute("aria-pressed"), "true")
+      await history.locator("figure.era-screen").getByText("sum.ts", { exact: true }).waitFor()
+      await history.getByRole("button", { name: "Break it apart", exact: true }).click()
+      assert.equal(await history.getByRole("button", { name: "Put it back together", exact: true }).getAttribute("aria-pressed"), "true")
+      if (rendered) {
+        await page.getByTestId("code-history-stage").scrollIntoViewIfNeeded()
+        await page.waitForFunction(() => Number(document.querySelector('[data-testid="code-history-stage"]')?.dataset.historySeparation) >= 0.99 && document.querySelector('[data-testid="code-history-stage"]')?.dataset.historyEra === "ide", null, { timeout: 30_000 })
+        // Every pulled-apart layer is tagged, and no tag covers another.
+        const tags = await page.evaluate(() => [...document.querySelectorAll(".era-tag")]
+          .filter((tag) => getComputedStyle(tag).visibility === "visible")
+          .map((tag) => tag.querySelector("span").getBoundingClientRect().toJSON()))
+        assert.ok(tags.length >= 4, `Expected the layer tags on the pulled-apart IDE, saw ${tags.length}`)
+        tags.forEach((a, i) => tags.slice(i + 1).forEach((b) => {
+          assert.ok(a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top, "Two layer tags overlap")
+        }))
+        await screenshot(page, `${viewport}-code-history-apart`)
+      }
+      const layers = history.getByRole("group", { name: "Machine layers", exact: true }).getByRole("button")
+      await layers.nth(2).click()
+      assert.equal(await layers.nth(2).getAttribute("aria-pressed"), "true")
+      await history.getByRole("button", { name: /Next era/ }).click()
+      assert.equal(await history.getAttribute("data-code-history"), "agents")
+      assert.equal(await history.getByRole("button", { name: /Next era/ }).isDisabled(), true, "The story runs past today")
+      await assertBounds(page)
+      await wings.getByRole("button", { name: "Research rooms", exact: true }).click()
+      assert.equal(await studio.getAttribute("data-architecture-wing"), "research")
+      await studio.getByRole("group", { name: "Room directory", exact: true }).waitFor()
     })
 
     await check("os-motion-preference-updates-live", viewport, page, async () => {

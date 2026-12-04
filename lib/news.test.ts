@@ -75,6 +75,8 @@ test("RSS items keep the headline, link, date and a short summary without the bo
   assert.equal(first.lane, "nyc")
   assert.equal(first.source, "Brooklyn Paper")
   assert.match(second.summary, /^The full first paragraph is the better summary/)
+  assert.equal(first.beat, undefined)
+  assert.equal(parseFeed(RSS, { ...wordpress, lane: "world", beat: "caucasus" })[0].beat, "caucasus")
 })
 
 test("Atom entries use the alternate link and the published date", () => {
@@ -140,6 +142,34 @@ test("an edition takes a few stories per lane, mixes sources, and leaves out rep
   assert.deepEqual(roomy, ["P1", "P2", "P3", "RA1", "H1", "V1", "G1"])
 })
 
+test("World covers the big picture, the Middle East and the Caucasus before a second story from any", () => {
+  const edition = currentEdition(Date.parse("2026-12-04T20:30:00Z"))
+  const beat = (name: string, source: string, title: string, hoursBefore: number) => ({ ...story("world", source, title, hoursBefore), beat: name })
+  const pool = [
+    beat("world", "BBC News", "W1", 1), beat("world", "BBC News", "W2", 2), beat("world", "Al Jazeera", "W3", 3), beat("world", "BBC News", "W4", 4),
+    beat("middle-east", "The Guardian", "ME1", 5), beat("middle-east", "BBC News", "ME2", 6),
+    // Quiet for a day: the beat's latest from the past three days stands in.
+    beat("caucasus", "The Armenian Weekly", "AM1", 40), beat("caucasus", "Asbarez", "AM-old", 90),
+    story("music", "Pitchfork", "P1", 1), story("music", "Stereogum", "S1", 2), story("music", "Mixmag", "M1", 3),
+    story("tech", "The Verge", "V1", 1), story("tech", "Ars Technica", "A1", 2), story("nyc", "Gothamist", "G1", 3),
+  ]
+  // No spare room, so World shows only its own five picks.
+  const world = buildEdition(pool, edition, { total: 11 }).filter((entry) => entry.lane === "world").map((entry) => entry.title)
+  // One from each beat first (the newest beat leading), then a second round; BBC can't take every world slot.
+  assert.deepEqual(world.slice().sort(), ["AM1", "ME1", "ME2", "W1", "W3"].sort())
+  assert.equal(world[0], "W1")
+  assert.ok(!world.includes("AM-old"), "a story older than three days stays out")
+})
+
+test("each section takes its own number of stories, and the edition holds them all", () => {
+  const edition = currentEdition(Date.parse("2026-12-04T20:30:00Z"))
+  const pool = NEWS_LANES.flatMap((lane) => Array.from({ length: 8 }, (_, index) => story(lane.id, `${lane.id}-source-${index % 3}`, `${lane.id}-${index}`, index + 1)))
+  const picked = buildEdition(pool, edition)
+  for (const lane of NEWS_LANES) assert.equal(picked.filter((entry) => entry.lane === lane.id).length, lane.picks, lane.id)
+  assert.equal(picked.length, NEWS_LANES.reduce((sum, lane) => sum + lane.picks, 0))
+  assert.deepEqual(Array.from(new Set(picked.map((entry) => entry.lane))), NEWS_LANES.map((lane) => lane.id))
+})
+
 test("the welcome card leads with each lane's top story, newest first", () => {
   const stories = [story("music", "Pitchfork", "M", 3), story("music", "Pitchfork", "M2", 4), story("tech", "The Verge", "T", 1), story("nyc", "Gothamist", "N", 2)]
   assert.deepEqual(headlines(stories).map((entry) => entry.title), ["T", "N", "M"])
@@ -152,7 +182,7 @@ test("time ago reads like a wire", () => {
   assert.equal(timeAgo(now - 5 * 3_600_000, now), "5h ago")
 })
 
-test("every feed is https, has a lane, and no lane relies on a single source", () => {
+test("every feed is https, has a lane, and no lane or beat relies on a single source", () => {
   const lanes = new Set(NEWS_LANES.map((lane) => lane.id))
   for (const feed of NEWS_FEEDS) {
     assert.match(feed.url, /^https:\/\//)
@@ -160,5 +190,9 @@ test("every feed is https, has a lane, and no lane relies on a single source", (
     assert.doesNotMatch(feed.url, /(^|\.)(x|twitter)\.com\//, "no X")
   }
   for (const lane of Array.from(lanes)) assert.ok(NEWS_FEEDS.filter((feed) => feed.lane === lane).length >= 2, lane)
+  // A beat is promised every edition, so it can't hang on one feed either.
+  for (const beat of Array.from(new Set(NEWS_FEEDS.flatMap((feed) => (feed.beat ? [feed.beat] : []))))) {
+    assert.ok(NEWS_FEEDS.filter((feed) => feed.beat === beat).length >= 2, beat)
+  }
   assert.equal(new Set(NEWS_FEEDS.map((feed) => feed.id)).size, NEWS_FEEDS.length)
 })

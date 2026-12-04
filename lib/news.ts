@@ -5,13 +5,15 @@
  * in app/api/news does the fetching.
  */
 
-export type NewsLane = "music" | "style" | "tech" | "nyc"
+export type NewsLane = "music" | "world" | "finance" | "style" | "tech" | "nyc"
 
 export interface NewsFeed {
   id: string
   name: string
   lane: NewsLane
   url: string
+  /** A beat inside the lane that every edition covers, like the Middle East under World. */
+  beat?: string
 }
 
 export interface NewsStory {
@@ -22,6 +24,7 @@ export interface NewsStory {
   url: string
   source: string
   publishedAt: number
+  beat?: string
 }
 
 export interface NewsEdition {
@@ -51,11 +54,14 @@ export interface NewsPayload {
 
 export type EditionSlot = "10AM" | "3PM" | "8PM"
 
-export const NEWS_LANES: ReadonlyArray<{ id: NewsLane; label: string; color: string }> = [
-  { id: "music", label: "Music", color: "#e8692f" },
-  { id: "style", label: "Style", color: "#b0459b" },
-  { id: "tech", label: "Tech", color: "#2f7de1" },
-  { id: "nyc", label: "NYC", color: "#2a9d5b" },
+/** The sections, in reading order. `picks` is how many stories a section takes in each edition. */
+export const NEWS_LANES: ReadonlyArray<{ id: NewsLane; label: string; color: string; picks: number }> = [
+  { id: "music", label: "Music", color: "#e8692f", picks: 3 },
+  { id: "world", label: "World", color: "#5b4bc4", picks: 5 },
+  { id: "finance", label: "Finance", color: "#b8860b", picks: 3 },
+  { id: "style", label: "Style", color: "#b0459b", picks: 3 },
+  { id: "tech", label: "Tech", color: "#2f7de1", picks: 3 },
+  { id: "nyc", label: "NYC", color: "#2a9d5b", picks: 3 },
 ]
 
 /** No X. Public feeds only, a few per lane so one going quiet doesn't empty it. */
@@ -64,6 +70,19 @@ export const NEWS_FEEDS: readonly NewsFeed[] = [
   { id: "pitchfork", name: "Pitchfork", lane: "music", url: "https://pitchfork.com/feed/feed-news/rss" },
   { id: "stereogum", name: "Stereogum", lane: "music", url: "https://www.stereogum.com/feed/" },
   { id: "mixmag", name: "Mixmag", lane: "music", url: "https://mixmag.net/rss-category/music" },
+  // World: the big picture, the Middle East, and Armenia and the Caucasus. Every edition has all three.
+  { id: "bbc-world", name: "BBC News", lane: "world", beat: "world", url: "https://feeds.bbci.co.uk/news/world/rss.xml" },
+  { id: "wsj-world", name: "The Wall Street Journal", lane: "world", beat: "world", url: "https://feeds.content.dowjones.io/public/rss/RSSWorldNews" },
+  { id: "aljazeera", name: "Al Jazeera", lane: "world", beat: "world", url: "https://www.aljazeera.com/xml/rss/all.xml" },
+  { id: "bbc-middle-east", name: "BBC News", lane: "world", beat: "middle-east", url: "https://feeds.bbci.co.uk/news/world/middle_east/rss.xml" },
+  { id: "guardian-middle-east", name: "The Guardian", lane: "world", beat: "middle-east", url: "https://www.theguardian.com/world/middleeast/rss" },
+  { id: "armenian-weekly", name: "The Armenian Weekly", lane: "world", beat: "caucasus", url: "https://armenianweekly.com/feed/" },
+  { id: "asbarez", name: "Asbarez", lane: "world", beat: "caucasus", url: "https://asbarez.com/feed/" },
+  { id: "oc-media", name: "OC Media", lane: "world", beat: "caucasus", url: "https://oc-media.org/feed/" },
+  { id: "wsj-markets", name: "The Wall Street Journal", lane: "finance", url: "https://feeds.content.dowjones.io/public/rss/RSSMarketsMain" },
+  { id: "economist", name: "The Economist", lane: "finance", url: "https://www.economist.com/finance-and-economics/rss.xml" },
+  { id: "ft-markets", name: "Financial Times", lane: "finance", url: "https://www.ft.com/markets?format=rss" },
+  { id: "bloomberg", name: "Bloomberg", lane: "finance", url: "https://feeds.bloomberg.com/markets/news.rss" },
   { id: "hypebeast", name: "Hypebeast", lane: "style", url: "https://hypebeast.com/feed" },
   { id: "highsnobiety", name: "Highsnobiety", lane: "style", url: "https://www.highsnobiety.com/feed/" },
   { id: "verge", name: "The Verge", lane: "tech", url: "https://www.theverge.com/rss/index.xml" },
@@ -222,6 +241,7 @@ export function parseFeed(xml: string, feed: NewsFeed): NewsStory[] {
       url,
       source: feed.name,
       publishedAt,
+      ...(feed.beat ? { beat: feed.beat } : {}),
     })
   }
   return stories
@@ -292,14 +312,37 @@ export function currentEdition(now: number): NewsEdition {
 const normalizedTitle = (title: string) => title.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().slice(0, 70)
 const normalizedUrl = (url: string) => url.replace(/[?#].*$/, "").replace(/\/+$/, "").replace(/^https?:\/\/(www\.)?/i, "").toLowerCase()
 
+/** Groups stories (already newest first) by a key, keeping that order inside each group. */
+function groupBy(stories: readonly NewsStory[], key: (story: NewsStory) => string): Map<string, NewsStory[]> {
+  const groups = new Map<string, NewsStory[]>()
+  for (const story of stories) {
+    const list = groups.get(key(story)) ?? []
+    list.push(story)
+    groups.set(key(story), list)
+  }
+  return groups
+}
+
+/** One from each queue in turn, the queue with the newest story first. */
+function interleave(queues: NewsStory[][]): NewsStory[] {
+  const sorted = queues.filter((queue) => queue.length).sort((a, b) => b[0].publishedAt - a[0].publishedAt)
+  const mixed: NewsStory[] = []
+  for (let round = 0; sorted.some((queue) => queue.length > round); round++) {
+    for (const queue of sorted) if (queue[round]) mixed.push(queue[round])
+  }
+  return mixed
+}
+
 /**
  * Picks an edition's stories: published before the edition went out and within
  * the day before it, no repeats, a few per lane with the sources mixed, lanes
- * in a fixed order. A quiet day widens the window rather than coming up empty.
+ * in a fixed order. A lane with beats takes one story from each beat before a
+ * second from any. A quiet day widens the window rather than coming up empty,
+ * and a beat that was quiet all day still gets its latest from the past three.
  */
 export function buildEdition(all: readonly NewsStory[], edition: NewsEdition, options: { perLane?: number; total?: number } = {}): NewsStory[] {
-  const perLane = options.perLane ?? 3
-  const total = options.total ?? 12
+  const picksFor = (lane: (typeof NEWS_LANES)[number]) => options.perLane ?? lane.picks
+  const total = options.total ?? NEWS_LANES.reduce((sum, lane) => sum + picksFor(lane), 0)
   const seenTitles = new Set<string>()
   const seenUrls = new Set<string>()
   const unique = [...all]
@@ -315,27 +358,21 @@ export function buildEdition(all: readonly NewsStory[], edition: NewsEdition, op
   // A few minutes of grace for feeds whose clocks run fast.
   const cutoff = edition.publishedAt + 5 * 60_000
   const within = (hours: number) => unique.filter((story) => story.publishedAt <= cutoff && story.publishedAt > edition.publishedAt - hours * HOUR)
+  const wide = within(72)
   let pool = within(30)
-  if (pool.length < 8) pool = within(72)
+  if (pool.length < 8) pool = wide
 
   const picks: NewsStory[] = []
   const leftovers: NewsStory[] = []
   for (const lane of NEWS_LANES) {
-    // Newest first, alternating sources so one outlet can't take the whole lane.
-    const bySource = new Map<string, NewsStory[]>()
-    for (const story of pool) {
-      if (story.lane !== lane.id) continue
-      const list = bySource.get(story.source) ?? []
-      list.push(story)
-      bySource.set(story.source, list)
+    const beats = groupBy(pool.filter((story) => story.lane === lane.id), (story) => story.beat ?? "")
+    for (const [beat, stories] of Array.from(groupBy(wide.filter((story) => story.lane === lane.id && story.beat), (story) => story.beat!))) {
+      if (!beats.has(beat)) beats.set(beat, [stories[0]])
     }
-    const queues = Array.from(bySource.values()).sort((a, b) => b[0].publishedAt - a[0].publishedAt)
-    const mixed: NewsStory[] = []
-    for (let round = 0; queues.some((queue) => queue.length > round); round++) {
-      for (const queue of queues) if (queue[round]) mixed.push(queue[round])
-    }
-    picks.push(...mixed.slice(0, perLane))
-    leftovers.push(...mixed.slice(perLane))
+    // Newest first, alternating sources so one outlet can't take a beat or the whole lane.
+    const mixed = interleave(Array.from(beats.values()).map((stories) => interleave(Array.from(groupBy(stories, (story) => story.source).values()))))
+    picks.push(...mixed.slice(0, picksFor(lane)))
+    leftovers.push(...mixed.slice(picksFor(lane)))
   }
   // Lanes that came up short leave room for the busiest ones.
   leftovers.sort((a, b) => b.publishedAt - a.publishedAt)

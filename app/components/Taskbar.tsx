@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, useEffect } from "react"
-import { ArrowUpRight, Disc, Gamepad2, Minus, Radio, User } from "lucide-react"
+import { ArrowUpRight, CassetteTape, Disc, Gamepad2, Minus, User } from "lucide-react"
 
 interface TaskbarProps {
   onStartClick: () => void
@@ -344,7 +344,7 @@ export default function Taskbar({
         )}
       </div>
 
-      {/* The tray's radio opens the tuner, playing or not. */}
+      {/* The tray's radio opens the tape deck, playing or not. */}
       {onRadioClick && (
         <button
           type="button"
@@ -370,7 +370,7 @@ export default function Taskbar({
             boxShadow: "inset 2px 2px 4px rgba(0,0,0,0.2)",
           }}
         >
-          <Radio size={16} aria-hidden="true" />
+          <CassetteTape size={17} aria-hidden="true" />
         </button>
       )}
 

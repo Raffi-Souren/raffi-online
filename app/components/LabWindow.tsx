@@ -2,10 +2,10 @@
 
 import dynamic from "next/dynamic"
 import { useEffect, useRef, useState } from "react"
-import { Link2, FlaskConical, Music2, SlidersHorizontal, FileText, Boxes } from "lucide-react"
+import { Link2, FlaskConical, Music2, FileText, Boxes } from "lucide-react"
 import WindowShell from "@/components/ui/WindowShell"
 import { useMotionPreference } from "@/app/context/MotionContext"
-import { DEFAULT_LAB_SLUG, getLabPost, LAB_POSTS, type LabSlug } from "@/data/lab"
+import { DEFAULT_LAB_SLUG, getLabPost, isArchivedLabPost, LAB_POSTS, type LabSlug } from "@/data/lab"
 import type { ResearchArchitectureId } from "@/data/research-architectures"
 
 const loading = () => <p role="status" style={{ padding: 24, color: "#454c56", fontSize: 13 }}>Opening experiment…</p>
@@ -13,7 +13,7 @@ const TapeShelf = dynamic(() => import("./lab/TapeShelf"), { ssr: false, loading
 const GearAnatomy = dynamic(() => import("./lab/GearAnatomy"), { ssr: false, loading })
 const ResearchShelf = dynamic(() => import("./lab/ResearchShelf"), { ssr: false, loading })
 const ResearchArchitecture = dynamic(() => import("./lab/ResearchArchitecture"), { ssr: false, loading })
-const roomIcons = { "tape-shelf": Music2, "gear-anatomy": SlidersHorizontal, research: FileText, "architecture-studio": Boxes }
+const roomIcons = { "tape-shelf": Music2, research: FileText, "architecture-studio": Boxes }
 
 interface LabWindowProps {
   isOpen: boolean
@@ -101,7 +101,7 @@ export default function LabWindow({ isOpen, active, slug, onSelect, onClose, onO
 
   return (
     <WindowShell title="LAB" onClose={onClose} fullBleed maxWidth="1120px">
-      <div className="lab-window" style={{ display: "flex", flexDirection: "column", height: "min(780px, calc(100dvh - 156px))", minHeight: 120, background: "#ece9d8", color: "#1d2c43", fontFamily: "Tahoma, Verdana, sans-serif" }}>
+      <div className="lab-window" style={{ display: "flex", flexDirection: "column", height: "min(780px, calc(100dvh - 156px))", minHeight: 120, background: "#ece9d8", color: "#1d2c43" }}>
         <header style={{ padding: "var(--lab-header-padding, 10px 14px 8px)", borderBottom: "1px solid #8ba4c4", boxShadow: "inset 0 -1px 0 #fff", flexShrink: 0, minWidth: 0 }}>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
             <div style={{ display: "flex", alignItems: "center", gap: 9 }}>
@@ -127,7 +127,7 @@ export default function LabWindow({ isOpen, active, slug, onSelect, onClose, onO
           <article aria-labelledby="lab-post-title" data-lab-post={post.slug}>
             <div style={{ padding: "var(--lab-post-padding, 12px 16px 14px)", background: "#f4f8fd", borderBottom: "1px solid #c8d6e8" }}>
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 8 }}>
-                <p style={{ margin: "0 0 4px", fontSize: 11, color: "#4b6484" }}>{post.medium} <span aria-hidden="true">/</span> <time dateTime={post.date}>{new Date(`${post.date}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" })}</time></p>
+                <p style={{ margin: "0 0 4px", fontSize: 11, color: "#4b6484" }}>{isArchivedLabPost(post.slug) && <span data-lab-archived="true" style={{ marginRight: 7, padding: "1px 6px", border: "1px solid #b8c9df", borderRadius: 3, background: "#fff", color: "#4b607a", fontWeight: 700, letterSpacing: ".06em", textTransform: "uppercase", fontSize: 10 }}>Archived</span>}{post.medium} <span aria-hidden="true">/</span> <time dateTime={post.date}>{new Date(`${post.date}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" })}</time></p>
                 <button type="button" onClick={copyLink} aria-label="Copy experiment link" className="hover:brightness-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#245dda]" style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 11, color: "#163f77", minHeight: 44, padding: "6px 9px", border: "1px solid #7f9db9", borderRadius: 3, background: "#f5f4ec", boxShadow: "inset 0 1px 0 #fff" }}><Link2 size={13} aria-hidden="true" /><span aria-live="polite">{shareState === "copied" ? "Link copied" : "Copy link"}</span></button>
               </div>
               <h2 id="lab-post-title" style={{ margin: "0 0 5px", color: "#0a246a", fontSize: 22, lineHeight: 1.25, fontWeight: 700 }}>{post.title}</h2>

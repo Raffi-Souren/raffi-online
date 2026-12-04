@@ -14,6 +14,7 @@ interface NewsWindowProps {
 }
 
 const SOURCES = Array.from(new Set(NEWS_FEEDS.map((feed) => feed.name)))
+const SECTIONS = NEWS_LANES.map((lane) => lane.label).join(" · ")
 const laneOf = (id: NewsLane) => NEWS_LANES.find((lane) => lane.id === id)!
 
 function Story({ story, now, focused }: { story: NewsStory; now: number; focused: boolean }) {
@@ -22,21 +23,21 @@ function Story({ story, now, focused }: { story: NewsStory; now: number; focused
       data-news-story={story.id}
       data-focused={focused || undefined}
       className="news-story"
-      style={{ padding: "12px 2px 13px", borderTop: "1px solid #e6e1d6" }}
+      style={{ padding: "11px 2px 12px", borderTop: "1px solid #e6e1d6" }}
     >
       <a
         href={story.url}
         target="_blank"
         rel="noopener noreferrer"
         className="news-headline hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
-        style={{ display: "block", color: "#14181e", fontFamily: "Georgia, 'Times New Roman', serif", fontSize: 17, lineHeight: 1.28, fontWeight: 700, textDecorationThickness: 1 }}
+        style={{ display: "block", color: "#14181e", fontSize: 15, lineHeight: 1.32, fontWeight: 700, letterSpacing: "-.005em", textDecorationThickness: 1 }}
       >
         {story.title}
       </a>
       {story.summary && (
-        <p style={{ margin: "5px 0 0", color: "#3c4450", fontSize: 13.5, lineHeight: 1.5 }}>{story.summary}</p>
+        <p style={{ margin: "4px 0 0", color: "#3c4450", fontSize: 13, lineHeight: 1.5 }}>{story.summary}</p>
       )}
-      <p style={{ margin: "6px 0 0", display: "flex", alignItems: "center", gap: 6, color: "#6b7280", fontSize: 11.5, letterSpacing: ".01em" }}>
+      <p style={{ margin: "5px 0 0", display: "flex", alignItems: "center", gap: 6, color: "#6b7280", fontSize: 11 }}>
         <span aria-hidden="true" style={{ width: 7, height: 7, borderRadius: "50%", background: laneOf(story.lane).color, flexShrink: 0 }} />
         <span style={{ fontWeight: 700, color: "#4b5563" }}>{story.source}</span>
         <span aria-hidden="true">·</span>
@@ -82,10 +83,10 @@ export default function NewsWindow({ isOpen, onClose, focusStory }: NewsWindowPr
 
   return (
     <WindowShell title="NEWS" onClose={onClose} maxWidth="680px">
-      <div data-news-window="true" data-news-status={status} style={{ background: "#fffdf8", color: "#14181e", fontFamily: "Tahoma, Verdana, sans-serif", padding: "4px 6px 10px" }}>
-        <header style={{ textAlign: "center", padding: "6px 0 10px", borderBottom: "3px double #2a2f36" }}>
-          <h2 style={{ margin: 0, fontFamily: "Georgia, 'Times New Roman', serif", fontSize: 30, lineHeight: 1, fontWeight: 900, letterSpacing: ".06em" }}>RAF DAILY</h2>
-          <p style={{ margin: "7px 0 0", display: "flex", justifyContent: "center", flexWrap: "wrap", gap: "2px 10px", color: "#4b5563", fontSize: 11, letterSpacing: ".08em", textTransform: "uppercase" }}>
+      <div data-news-window="true" data-news-status={status} style={{ background: "#fffdf8", color: "#14181e", padding: "4px 6px 10px" }}>
+        <header style={{ textAlign: "center", padding: "6px 0 9px", borderBottom: "3px double #2a2f36" }}>
+          <h2 style={{ margin: 0, fontSize: 20, lineHeight: 1.1, fontWeight: 800, letterSpacing: ".12em" }}>RAF DAILY</h2>
+          <p style={{ margin: "6px 0 0", display: "flex", justifyContent: "center", flexWrap: "wrap", gap: "2px 10px", color: "#4b5563", fontSize: 10.5, letterSpacing: ".08em", textTransform: "uppercase" }}>
             {edition ? (
               <>
                 <span style={{ fontWeight: 700, color: "#14181e" }}>{edition.slot} edition</span>
@@ -93,12 +94,13 @@ export default function NewsWindow({ isOpen, onClose, focusStory }: NewsWindowPr
                 <span>Next at {edition.nextSlot}</span>
               </>
             ) : (
-              <span>Music · Style · Tech · NYC</span>
+              <span>{SECTIONS}</span>
             )}
           </p>
         </header>
 
-        <div role="group" aria-label="Sections" style={{ display: "flex", gap: 6, flexWrap: "wrap", padding: "10px 0 4px" }}>
+        {/* One row of sections; on a phone it scrolls sideways rather than stacking. */}
+        <div role="group" aria-label="Sections" className="news-sections" style={{ display: "flex", gap: 6, overflowX: "auto", padding: "10px 0 4px", scrollbarWidth: "none" }}>
           {[{ id: "all" as const, label: "All", color: "#14181e" }, ...NEWS_LANES].map((entry) => {
             const on = lane === entry.id
             return (
@@ -108,7 +110,7 @@ export default function NewsWindow({ isOpen, onClose, focusStory }: NewsWindowPr
                 aria-pressed={on}
                 onClick={() => setLane(entry.id)}
                 className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
-                style={{ display: "inline-flex", alignItems: "center", gap: 6, minHeight: 36, padding: "0 12px", borderRadius: 18, border: `1px solid ${on ? "#14181e" : "#d6d0c2"}`, background: on ? "#14181e" : "#ffffff", color: on ? "#ffffff" : "#2a2f36", fontSize: 12, fontWeight: 700, cursor: "pointer" }}
+                style={{ display: "inline-flex", alignItems: "center", gap: 6, flexShrink: 0, minHeight: 36, padding: "0 12px", borderRadius: 18, border: `1px solid ${on ? "#14181e" : "#d6d0c2"}`, background: on ? "#14181e" : "#ffffff", color: on ? "#ffffff" : "#2a2f36", fontSize: 12, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" }}
               >
                 {entry.id !== "all" && <span aria-hidden="true" style={{ width: 7, height: 7, borderRadius: "50%", background: entry.color }} />}
                 {entry.label}
@@ -136,7 +138,7 @@ export default function NewsWindow({ isOpen, onClose, focusStory }: NewsWindowPr
               type="button"
               onClick={retry}
               className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
-              style={{ marginTop: 12, display: "inline-flex", alignItems: "center", gap: 6, minHeight: 40, padding: "0 14px", borderRadius: 3, border: "1px solid #7f9db9", background: "#f5f4ec", color: "#163f77", fontSize: 12, cursor: "pointer" }}
+              style={{ marginTop: 12, display: "inline-flex", alignItems: "center", gap: 6, minHeight: 40, padding: "0 14px", borderRadius: 3, border: "1px solid #7f9db9", background: "#f5f4ec", color: "#163f77", fontSize: 12, cursor: "pointer", fontFamily: "inherit" }}
             >
               <RotateCw size={13} aria-hidden="true" />
               Try again
@@ -146,7 +148,7 @@ export default function NewsWindow({ isOpen, onClose, focusStory }: NewsWindowPr
 
         {payload && groups.map((group) => (
           <section key={group.lane.id} aria-labelledby={`news-lane-${group.lane.id}`} style={{ marginTop: 8 }}>
-            <h3 id={`news-lane-${group.lane.id}`} style={{ margin: "6px 0 0", display: "flex", alignItems: "center", gap: 7, fontSize: 11, letterSpacing: ".12em", textTransform: "uppercase", color: "#14181e" }}>
+            <h3 id={`news-lane-${group.lane.id}`} style={{ margin: "6px 0 0", display: "flex", alignItems: "center", gap: 7, fontSize: 10.5, letterSpacing: ".12em", textTransform: "uppercase", color: "#14181e" }}>
               <span aria-hidden="true" style={{ width: 9, height: 9, borderRadius: 2, background: group.lane.color }} />
               {group.lane.label}
             </h3>
@@ -154,7 +156,7 @@ export default function NewsWindow({ isOpen, onClose, focusStory }: NewsWindowPr
           </section>
         ))}
 
-        <footer style={{ marginTop: 14, paddingTop: 10, borderTop: "1px solid #2a2f36", color: "#6b7280", fontSize: 11, lineHeight: 1.55 }}>
+        <footer style={{ marginTop: 14, paddingTop: 10, borderTop: "1px solid #2a2f36", color: "#6b7280", fontSize: 10.5, lineHeight: 1.55 }}>
           Headlines and summaries from {SOURCES.join(", ")}. New editions at 10AM, 3PM and 8PM, New York time.
         </footer>
       </div>

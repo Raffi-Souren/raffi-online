@@ -47,6 +47,7 @@ This project uses **both inline styles and Tailwind CSS**. They serve different 
 - When adding new elements, pick one approach and be consistent
 - If unsure, use inline styles — they're what's been verified working
 - Never remove inline styles in favor of Tailwind without testing
+- **One font:** window content inherits the site font (Inter, set in `app/layout.tsx`). Tahoma is only for the XP chrome: title bars, the taskbar, context menus and XP dialogs. Games may keep their own type.
 
 ## Architecture
 
@@ -64,9 +65,11 @@ components/
 data/
   research-papers.ts       — Shared authored papers and collected reading
   crates-tracks.ts        — 233 SoundCloud tracks for DiggingInTheCrates
-  radio-stations.ts       — The two fixed stations (BADCO FM 98.7, CRATE FM 104.3)
+  radio-stations.ts       — The three tapes on the radio deck: BADCO (mixes), CRATE (singles), CLICKWHEEL (the iPod DJ sets)
+  lab/index.ts            — Lab posts on the shelf, plus ARCHIVED_LAB_POSTS (still reachable by link, off the shelf)
 lib/
-  news.ts                 — News feeds, lanes, feed parsing, editions (10AM / 3PM / 8PM New York time)
+  news.ts                 — News feeds, lanes (Music, World, Finance, Style, Tech, NYC) and beats, feed parsing, editions (10AM / 3PM / 8PM New York time)
+  code-history.ts         — The Architecture Studio's "art of code" eras, their screens, and the layer-tag layout
 ```
 
 ### Key Components
@@ -82,13 +85,14 @@ lib/
 | AboutWindow | `app/components/AboutWindow.tsx` | Bio + Vimeo keynote embeds. |
 | BlogrollWindow | `app/components/BlogrollWindow.tsx` | Curated links with search/filter. |
 | NotesWindow | `app/components/NotesWindow.tsx` | Inline `ARTICLES` and shared `data/research-papers.ts`. |
-| LabWindow | `app/components/LabWindow.tsx` | Four experiments. RAF OS is a separate desktop/Start app at `/?app=startup`. |
+| LabWindow | `app/components/LabWindow.tsx` | Three experiments on the shelf; archived ones (At the controls) open by link with an Archived chip. RAF OS is a separate desktop/Start app at `/?app=startup`. |
 | GlobalAudioPlayer | `app/components/GlobalAudioPlayer.tsx` | Shared SoundCloud widget; no SoundCloud API proxy. |
 | IPodWindow | `app/components/IPodWindow.tsx` | iPod-style music player. |
 | ProjectsWindow | `app/components/ProjectsWindow.tsx` | Portfolio project cards. |
 | QuestionBlock | `components/easter/QuestionBlock.tsx` | Mario easter egg — opens DiggingInTheCrates. |
-| NewsWindow | `app/components/NewsWindow.tsx` | Daily headlines with short summaries by lane (Music, Style, Tech, NYC). Data from `/api/news` via `app/components/news/useNews.ts`. |
-| RadioTuner | `app/components/RadioTuner.tsx` | Station dial shared by the welcome card and taskbar. Stations live in `data/radio-stations.ts`. |
+| NewsWindow | `app/components/NewsWindow.tsx` | Daily headlines with short summaries by lane (Music, World, Finance, Style, Tech, NYC). Uses the site font. Data from `/api/news` via `app/components/news/useNews.ts`. |
+| RadioTuner | `app/components/RadioTuner.tsx` | The tape deck shared by the welcome card and taskbar: three tapes from `data/radio-stations.ts`, drawn by `app/components/radio/Cassette.tsx`. |
+| CodeHistory | `app/components/lab/CodeHistory.tsx` | The Architecture Studio's second wing: five eras of coding as 3D machines that come apart (`code-history-scene.ts`). |
 
 ## Security Considerations
 

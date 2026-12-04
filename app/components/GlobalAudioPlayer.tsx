@@ -193,7 +193,7 @@ export default function GlobalAudioPlayer() {
   useEffect(() => () => stopFade(false), [stopFade])
 
   // play() outside a tap starts on Chrome, but Safari and iOS hold it. If the stream has
-  // not started shortly after, say so, rather than leaving "Tuning in…" up.
+  // not started shortly after, say so, rather than leaving "Cueing…" up.
   const clearNudge = useCallback(() => {
     if (nudgeRef.current !== null) window.clearTimeout(nudgeRef.current)
     nudgeRef.current = null

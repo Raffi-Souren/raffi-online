@@ -1,10 +1,10 @@
 import type { Metadata } from "next"
 import { notFound } from "next/navigation"
 import Home from "@/app/page"
-import { getLabPost, LAB_POSTS } from "@/data/lab"
+import { ALL_LAB_POSTS, getLabPost } from "@/data/lab"
 
 export function generateStaticParams() {
-  return LAB_POSTS.map(({ slug }) => ({ slug }))
+  return ALL_LAB_POSTS.map(({ slug }) => ({ slug }))
 }
 
 export function generateMetadata({ params }: { params: { slug: string } }): Metadata {

@@ -62,7 +62,7 @@ export default function GearAnatomy({ active = true, motionPaused = false }: { a
   const selectedPart = PARTS.find((part) => part.layer === selectedLayer) ?? PARTS[0]
 
   return (
-    <section data-lab-experiment="gear-anatomy" style={{ background: "#112137", color: "#e5ebef", fontFamily: "Tahoma, Verdana, sans-serif", border: "1px solid #334b65" }}>
+    <section data-lab-experiment="gear-anatomy" style={{ background: "#112137", color: "#e5ebef", border: "1px solid #334b65" }}>
       <div style={{ padding: "16px 18px 12px", display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
         <div>
           <h3 style={{ margin: 0, fontSize: 20, fontWeight: 700, letterSpacing: "-0.5px" }}>Two decks. Two setups.</h3>

@@ -51,7 +51,7 @@ const gather = unstable_cache(
     if (!stories.length) throw new Error("no stories")
     return { edition, stories, sources, generatedAt: Date.now() }
   },
-  ["raffi-news-edition-v1"],
+  ["raffi-news-edition-v2"],
   { revalidate: 1800, tags: ["news"] },
 )
 

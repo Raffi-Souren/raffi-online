@@ -1,10 +1,11 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
-import { ChevronDown, ChevronUp, Pause, Play, Power, Repeat, Repeat1, Shuffle, SkipBack, SkipForward } from "lucide-react"
+import { useEffect, useRef, useState, type CSSProperties } from "react"
+import { ChevronDown, ChevronUp, Pause, Play, Repeat, Repeat1, Shuffle, SkipBack, SkipForward } from "lucide-react"
 import { useAudio } from "../context/AudioContext"
 import { useMotionPreference } from "../context/MotionContext"
-import { RADIO_STATIONS, dialPosition, stationFor, type RadioStation } from "@/data/radio-stations"
+import { RADIO_STATIONS, stationFor, type RadioStation } from "@/data/radio-stations"
+import Cassette from "./radio/Cassette"
 
 interface RadioTunerProps {
   open: boolean
@@ -20,12 +21,20 @@ const time = (seconds: number) => {
     : `${minutes}:${String(rest).padStart(2, "0")}`
 }
 
-const TICKS = [88, 92, 96, 100, 104, 108]
+function EjectIcon() {
+  return (
+    <svg width={13} height={13} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <path d="M12 4 21 15H3z" />
+      <rect x={3} y={18} width={18} height={3} rx={1} />
+    </svg>
+  )
+}
 
 /**
- * One radio for the whole desktop: a slim bar while something is on, and a
- * tuner that opens from it (or the taskbar's radio button) with the stations,
- * the dial and the controls. Every player on the site feeds the same one.
+ * One radio for the whole desktop: a tape deck with three tapes. A slim deck
+ * sits at the bottom while something plays, and the full deck opens from it
+ * (or the taskbar's radio button) with the tapes and the transport keys.
+ * Every player on the site feeds the same one.
  */
 export default function RadioTuner({ open, onOpenChange }: RadioTunerProps) {
   const {
@@ -38,7 +47,7 @@ export default function RadioTuner({ open, onOpenChange }: RadioTunerProps) {
   const [idleStation, setIdleStation] = useState<RadioStation>(RADIO_STATIONS[0])
   const station = currentTrack ? stationFor(currentTrack) : idleStation
   const live = Boolean(currentTrack && isPlaying && !isLoading && !needsTap && !error)
-  const status = error ? "Off air" : needsTap ? "Tap play" : currentTrack && isPlaying && isLoading ? "Tuning in…" : live ? "On air" : currentTrack ? "Paused" : "Off"
+  const status = error ? "Jammed" : needsTap ? "Press play" : currentTrack && isPlaying && isLoading ? "Cueing…" : live ? "Playing" : currentTrack ? "Paused" : "Stopped"
   const playLabel = isPlaying && !isLoading ? "Pause" : "Play"
 
   useEffect(() => {
@@ -77,6 +86,8 @@ export default function RadioTuner({ open, onOpenChange }: RadioTunerProps) {
 
   const progress = duration > 0 ? Math.min(1, currentTime / duration) : 0
   const hasPlaylist = playlist.length > 1
+  // The tape's stripe colors the lamp, the meter and the counter's bar.
+  const tint = { "--tape-stripe": station.look.stripe } as CSSProperties
 
   return (
     <>
@@ -86,13 +97,14 @@ export default function RadioTuner({ open, onOpenChange }: RadioTunerProps) {
           role="dialog"
           aria-label="Radio"
           data-radio-panel="true"
+          data-station={station.id}
           data-motion-paused={reducedMotion}
           className="radio-panel"
-          style={{ bottom: currentTrack ? "calc(104px + env(safe-area-inset-bottom, 0px))" : "calc(48px + env(safe-area-inset-bottom, 0px))" }}
+          style={{ ...tint, bottom: currentTrack ? "calc(104px + env(safe-area-inset-bottom, 0px))" : "calc(48px + env(safe-area-inset-bottom, 0px))" }}
         >
           <div className="radio-panel-head">
-            <span className="radio-onair" data-live={live}>
-              <span aria-hidden="true" className="radio-onair-dot" />
+            <span className="radio-status" data-live={live}>
+              <span aria-hidden="true" className="radio-lamp" />
               {status}
             </span>
             <button type="button" className="radio-icon-button" aria-label="Close radio" onClick={() => onOpenChange(false)}>
@@ -100,27 +112,9 @@ export default function RadioTuner({ open, onOpenChange }: RadioTunerProps) {
             </button>
           </div>
 
-          <div className="radio-stations" role="group" aria-label="Stations">
-            {RADIO_STATIONS.map((entry) => (
-              <button
-                key={entry.id}
-                type="button"
-                aria-pressed={station.id === entry.id}
-                className="radio-station"
-                onClick={() => tune(entry)}
-              >
-                <span className="radio-station-name">{entry.name}</span>
-                <span className="radio-station-freq">{entry.frequency}</span>
-              </button>
-            ))}
-          </div>
-
-          <div className="radio-dial" aria-hidden="true">
-            <div className="radio-dial-scale" />
-            {TICKS.map((tick) => (
-              <span key={tick} className="radio-dial-number" style={{ left: `${dialPosition(String(tick)) * 100}%` }}>{tick}</span>
-            ))}
-            <span className="radio-needle" style={{ left: `${dialPosition(station.frequency) * 100}%` }} />
+          {/* The loaded tape, behind the deck's window. */}
+          <div className="radio-window">
+            <Cassette station={station} progress={progress} spinning={live} named />
           </div>
 
           <div className="radio-now">
@@ -128,59 +122,70 @@ export default function RadioTuner({ open, onOpenChange }: RadioTunerProps) {
             <div className="radio-now-artist">{currentTrack ? currentTrack.artist : station.tagline}</div>
           </div>
 
-          <div className="radio-progress" aria-hidden="true">
-            <span style={{ width: `${progress * 100}%` }} />
-          </div>
-          <div className="radio-times" aria-hidden="true">
+          <div className="radio-counter" aria-hidden="true">
             <span>{time(currentTime)}</span>
-            <span>{station.frequency} FM</span>
+            <span className="radio-progress"><span style={{ width: `${progress * 100}%` }} /></span>
             <span>{time(duration)}</span>
           </div>
 
           <div className="radio-controls" role="group" aria-label="Radio controls">
-            <button type="button" className="radio-icon-button" onClick={toggleShuffle} aria-pressed={shuffle} aria-label={shuffle ? "Shuffle on" : "Shuffle off"} style={{ opacity: shuffle ? 1 : 0.5 }}>
-              <Shuffle size={17} aria-hidden="true" />
+            <button type="button" className="radio-key" onClick={toggleShuffle} aria-pressed={shuffle} aria-label={shuffle ? "Shuffle on" : "Shuffle off"}>
+              <Shuffle size={15} aria-hidden="true" />
             </button>
-            <button type="button" className="radio-icon-button" onClick={previousTrack} disabled={!hasPlaylist} aria-label="Previous track">
-              <SkipBack size={18} fill="currentColor" aria-hidden="true" />
+            <button type="button" className="radio-key" onClick={previousTrack} disabled={!hasPlaylist} aria-label="Previous track">
+              <SkipBack size={15} fill="currentColor" aria-hidden="true" />
             </button>
-            <button type="button" className="radio-play" onClick={play} aria-label={currentTrack ? `${playLabel} the radio` : `Play ${station.name}`}>
-              {isPlaying && !isLoading ? <Pause size={20} fill="currentColor" aria-hidden="true" /> : <Play size={20} fill="currentColor" aria-hidden="true" style={{ marginLeft: 2 }} />}
+            <button type="button" className="radio-key radio-play" data-down={live} onClick={play} aria-label={currentTrack ? `${playLabel} the radio` : `Play ${station.name}`}>
+              {isPlaying && !isLoading ? <Pause size={17} fill="currentColor" aria-hidden="true" /> : <Play size={17} fill="currentColor" aria-hidden="true" style={{ marginLeft: 2 }} />}
             </button>
-            <button type="button" className="radio-icon-button" onClick={nextTrack} disabled={!hasPlaylist} aria-label="Next track">
-              <SkipForward size={18} fill="currentColor" aria-hidden="true" />
+            <button type="button" className="radio-key" onClick={nextTrack} disabled={!hasPlaylist} aria-label="Next track">
+              <SkipForward size={15} fill="currentColor" aria-hidden="true" />
             </button>
-            <button type="button" className="radio-icon-button" onClick={cycleRepeatMode} aria-label={`Repeat: ${repeatMode}`} style={{ opacity: repeatMode === "off" ? 0.5 : 1 }}>
-              {repeatMode === "one" ? <Repeat1 size={17} aria-hidden="true" /> : <Repeat size={17} aria-hidden="true" />}
+            <button type="button" className="radio-key" onClick={cycleRepeatMode} aria-pressed={repeatMode !== "off"} aria-label={`Repeat: ${repeatMode}`}>
+              {repeatMode === "one" ? <Repeat1 size={15} aria-hidden="true" /> : <Repeat size={15} aria-hidden="true" />}
             </button>
+          </div>
+
+          <div className="radio-tapes" role="group" aria-label="Stations">
+            {RADIO_STATIONS.map((entry) => (
+              <button
+                key={entry.id}
+                type="button"
+                aria-pressed={station.id === entry.id}
+                title={entry.tagline}
+                className="radio-tape"
+                onClick={() => tune(entry)}
+              >
+                <Cassette station={entry} width={52} />
+                <span className="radio-tape-name">{entry.name}</span>
+              </button>
+            ))}
           </div>
 
           {currentTrack && (
             <button type="button" className="radio-off" onClick={() => { stopTrack(); onOpenChange(false) }}>
-              <Power size={13} aria-hidden="true" />
-              Turn off
+              <EjectIcon />
+              Eject
             </button>
           )}
         </div>
       )}
 
       {currentTrack && (
-        <div data-radio-tuner="true" data-motion-paused={reducedMotion} className="radio-bar-wrap">
+        <div data-radio-tuner="true" data-station={station.id} data-motion-paused={reducedMotion} className="radio-bar-wrap" style={tint}>
           <div className="radio-bar" data-live={live}>
             <button
               type="button"
               data-radio-toggle="true"
-              className="radio-bar-tuner"
+              className="radio-bar-tape"
               aria-expanded={open}
               aria-label={open ? "Close radio" : "Open radio"}
               onClick={() => onOpenChange(!open)}
             >
-              <span className="radio-knob" aria-hidden="true" />
-              <span className="radio-bar-freq">{station.frequency}</span>
-              <span className="radio-bar-fm">FM</span>
+              <Cassette station={station} progress={progress} spinning={live} width={46} />
               {open ? <ChevronDown size={13} aria-hidden="true" /> : <ChevronUp size={13} aria-hidden="true" />}
             </button>
-            {/* The text opens the tuner too; the knob button is the keyboard way in. */}
+            {/* The text opens the deck too; the tape button is the keyboard way in. */}
             <div data-radio-toggle="true" className="radio-bar-meta" onClick={() => onOpenChange(!open)}>
               <span className="radio-bar-line">
                 <span className="radio-bar-station">{station.name}</span>
@@ -193,8 +198,8 @@ export default function RadioTuner({ open, onOpenChange }: RadioTunerProps) {
               </span>
             </div>
             <div role="group" aria-label="Playback controls" className="radio-bar-controls">
-              <button type="button" className="radio-bar-play" onClick={play} aria-label={playLabel}>
-                {isPlaying && !isLoading ? <Pause size={17} fill="currentColor" aria-hidden="true" /> : <Play size={17} fill="currentColor" aria-hidden="true" style={{ marginLeft: 2 }} />}
+              <button type="button" className="radio-key radio-bar-play" data-down={live} onClick={play} aria-label={playLabel}>
+                {isPlaying && !isLoading ? <Pause size={16} fill="currentColor" aria-hidden="true" /> : <Play size={16} fill="currentColor" aria-hidden="true" style={{ marginLeft: 2 }} />}
               </button>
             </div>
           </div>
