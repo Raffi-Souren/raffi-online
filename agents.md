@@ -72,7 +72,7 @@ data/
   radio-stations.ts       — The three tapes on the radio deck: BADCO (mixes), CRATE (singles), CLICKWHEEL (the iPod DJ sets); a fourth, gold GRAIL tape once the grail is pulled
   on-air.ts               — RAF RADIO's programme: which tape each show plays (crate shows: singles under 15 minutes)
   radio-lengths.ts        — Generated: every sound's length in seconds, measured by `pnpm radio:lengths`
-  changelog.ts            — CHANGELOG.txt on the desktop: what's new, newest day first
+  changelog.ts            — CHANGELOG.txt (Start menu): what's new, newest day first
   replay.ts               — REPLAY.EXE's two replays: two takes of a Ghost Deck blend, five runs of one DFAH-style agent case (illustrative)
   lab/index.ts            — Lab posts on the shelf, plus ARCHIVED_LAB_POSTS (still reachable by link, off the shelf)
 lib/
@@ -168,7 +168,7 @@ One station, on the air on the New York clock. The broadcast day runs 6 AM to 6 
 2. Add to `openWindows` state in `app/page.tsx`
 3. Add `<DesktopIcon>` in the desktop grid
 4. Add the window render block in `app/page.tsx`
-5. Check it on a phone. Under 768px the same icons form the handheld home screen (`.desktop-shortcuts` in `app/globals.css`): four to a row at the bottom, on a blue deck that runs into the taskbar; six on a phone held sideways, three under 340px. The grid's `::before` (the wallpaper between today's card and the apps) and `::after` (the deck) are layout, not decoration: keep both when restyling it
+5. Check it on a phone. Under 768px the same icons form the handheld home screen (`.desktop-shortcuts` in `app/globals.css`): four to a row at the bottom, straight on a clean CSS sky (the cropped wallpaper photo is hidden on an upright phone), each art in the same rounded tile (`.desktop-icon-art`); six on a phone held sideways, three under 340px. The grid's `::before` (the wallpaper between today's card and the apps) is layout, not decoration: keep it when restyling. Keep the desktop to its eight apps: anything else goes in the Start menu (`components/ui/StartMenu.tsx`)
 
 ## PR and Commit Guidelines
 

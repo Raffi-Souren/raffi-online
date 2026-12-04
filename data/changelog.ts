@@ -1,5 +1,5 @@
 /**
- * CHANGELOG.txt on the desktop: what's new on the site, newest day first.
+ * CHANGELOG.txt in the Start menu: what's new on the site, newest day first.
  * Add a line whenever something ships — a mix, an experiment, a tweak or a
  * fix — so the site reads as somewhere someone still works on.
  */
@@ -33,6 +33,7 @@ export const CHANGELOG: readonly ChangeDay[] = [
   {
     date: "2026-12-04",
     changes: [
+      { kind: "tweak", text: "A tidier desktop: eight apps on it, and the rest (Blogroll, REPLAY.EXE, CHANGELOG.txt) in the Start menu. On a phone the apps are matching tiles on a clean sky, with nothing behind them." },
       { kind: "tweak", text: "raffi.computer has its own icon: a record on the desktop with RAF on the gold label and the tonearm down. It replaces the starter icon in your tabs and on your home screen." },
       { kind: "new", text: "Downtown Dig hands you a receipt at the shop: your records, your rank and a word from behind the counter. Somewhere on the block there's a grail: the set from the night Raf opened for Jidenna and iLoveMakonnen, and it isn't on any tape." },
       { kind: "new", open: "studio", text: "Breaking codes, a new wing in the Architecture Studio: how secrets were locked and how each lock fell, from Caesar to post-quantum. Every stop has something to break, and a scorecard shows what quantum computers change." },

@@ -52,8 +52,9 @@ export default function DesktopIcon({ icon, label, description, onClick }: Deskt
       aria-label={label}
       aria-describedby={description ? descriptionId : undefined}
     >
-      {/* Icon Container */}
-      <div 
+      {/* Icon Container: on a phone, globals.css makes it a rounded app tile. */}
+      <div
+        className="desktop-icon-art"
         style={{
           width: '48px',
           height: '48px',
