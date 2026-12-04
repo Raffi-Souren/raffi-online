@@ -156,9 +156,16 @@
     grid-row: 1;
     margin-bottom: 0.75rem;
   }
-  /* Keep the bird and clouds in the phone's narrow wallpaper crop. */
+  /* An upright phone sees a narrow slice of the wide wallpaper. Zoom in on the
+     diver and the clouds, so the colored panels stay off to the left and the
+     logo in the bottom corner drops below the screen. */
+  [data-desktop-bg] {
+    overflow: hidden;
+  }
   [data-desktop-bg] img {
-    object-position: 90% center;
+    object-position: 84% 0;
+    transform: scale(1.25);
+    transform-origin: 84% 0;
   }
   /* Every app is the same rounded tile, whether its art is a picture or an emoji. */
   .desktop-icon-art {

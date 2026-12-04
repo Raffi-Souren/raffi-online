@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useRef } from "react"
+import { useEffect, useRef, type CSSProperties, type MouseEvent } from "react"
 import { X } from "lucide-react"
 
 interface StartMenuProps {
@@ -33,21 +33,39 @@ export default function StartMenu({ isOpen, onClose, onOpenWindow, onShowWelcome
 
   if (!isOpen) return null
 
-  const menuItems = [
+  // The eight desktop apps sit in a grid up top; the extras that aren't on the
+  // desktop get a row each below, with a line on what they are.
+  const apps = [
     { icon: "👤", label: "About", description: "Who’s behind this desktop", action: () => onOpenWindow("about") },
     { icon: "📰", label: "News", description: "Today’s edition", action: () => onOpenWindow("news") },
     { icon: "🎧", label: "iPod", description: "Mixes & music", action: () => onOpenWindow("ipod") },
     { icon: "🎮", label: "Games", description: "Pick up and play", action: () => onOpenWindow("games") },
-    { icon: "🌐", label: "Blogroll", description: "Sites and people worth a visit", action: () => onOpenWindow("blogroll") },
     { icon: "🧪", label: "Lab", description: "Experiments, papers & architecture", action: () => onOpenWindow("lab") },
     { icon: "🛠️", label: "Projects", description: "Things being made", action: () => onOpenWindow("projects") },
     { icon: "📝", label: "Notes", description: "Writing, research & talks", action: () => onOpenWindow("notes") },
     { icon: "💡", label: "RAF OS", description: "Terminal: ask, pitch review", action: () => onOpenWindow("startup") },
+  ]
+  const extras = [
     { icon: "🖥️", label: "My Computer", description: "System properties & high scores", action: () => onOpenWindow("system") },
+    { icon: "🌐", label: "Blogroll", description: "Sites and people worth a visit", action: () => onOpenWindow("blogroll") },
     { icon: "⏯️", label: "REPLAY.EXE", description: "Same ending, different path", action: () => onOpenWindow("replay") },
     { icon: "🗒️", label: "CHANGELOG.txt", description: "What’s new on the site", action: () => onOpenWindow("changelog") },
     ...(onShowWelcome ? [{ icon: "📄", label: "welcome.txt", description: "Today’s card: the mix and the headlines", action: onShowWelcome }] : []),
   ]
+  const hover = {
+    onMouseEnter: (e: MouseEvent<HTMLButtonElement>) => (e.currentTarget.style.backgroundColor = "#2563eb"),
+    onMouseLeave: (e: MouseEvent<HTMLButtonElement>) => (e.currentTarget.style.backgroundColor = "transparent"),
+  }
+  const sectionLabel: CSSProperties = { margin: "0.25rem 0.5rem 0.25rem", fontSize: 10, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase", color: "#bfd6ff" }
+  const itemBase: CSSProperties = {
+    color: "white",
+    borderRadius: "0.25rem",
+    transition: "background-color 0.2s",
+    backgroundColor: "transparent",
+    border: "none",
+    cursor: "pointer",
+    WebkitTapHighlightColor: "transparent",
+  }
 
   return (
     <div
@@ -56,7 +74,7 @@ export default function StartMenu({ isOpen, onClose, onOpenWindow, onShowWelcome
         bottom: "calc(44px + env(safe-area-inset-bottom, 0px))",
         left: "max(0.5rem, env(safe-area-inset-left, 0px))",
         width: "calc(100vw - 1rem - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px))",
-        maxWidth: "16rem",
+        maxWidth: "19rem",
         maxHeight: "calc(100dvh - 52px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))",
         zIndex: 9001,
       }}
@@ -139,42 +157,44 @@ export default function StartMenu({ isOpen, onClose, onOpenWindow, onShowWelcome
             flex: "1 1 auto",
           }}
         >
-          {menuItems.map((item, index) => (
+          <p style={sectionLabel} aria-hidden="true">Apps</p>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: 2 }}>
+            {apps.map((item, index) => (
+              <button
+                type="button"
+                key={item.label}
+                ref={index === 0 ? firstItemRef : undefined}
+                role="menuitem"
+                aria-label={item.label}
+                aria-describedby={`start-app-${index}`}
+                title={item.description}
+                onClick={item.action}
+                {...hover}
+                style={{ ...itemBase, display: "grid", justifyItems: "center", alignContent: "center", gap: 3, minHeight: 60, padding: "6px 2px", fontSize: 11, fontWeight: 500 }}
+              >
+                <span style={{ fontSize: "1.375rem", lineHeight: 1 }} aria-hidden="true">{item.icon}</span>
+                <span style={{ maxWidth: "100%", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{item.label}</span>
+                <span id={`start-app-${index}`} className="sr-only">{item.description}</span>
+              </button>
+            ))}
+          </div>
+          <div aria-hidden="true" style={{ height: 1, margin: "0.5rem 0.25rem", background: "rgba(255, 255, 255, 0.25)" }} />
+          <p style={sectionLabel} aria-hidden="true">More</p>
+          {extras.map((item, index) => (
             <button
               type="button"
-              key={index}
-              ref={index === 0 ? firstItemRef : undefined}
+              key={item.label}
               role="menuitem"
               aria-label={item.label}
-              aria-describedby={`start-description-${index}`}
+              aria-describedby={`start-extra-${index}`}
               onClick={item.action}
-              style={{
-                width: "100%",
-                display: "flex",
-                alignItems: "center",
-                gap: "0.75rem",
-                padding: "0.5rem 0.75rem",
-                color: "white",
-                borderRadius: "0.25rem",
-                transition: "background-color 0.2s",
-                textAlign: "left",
-                backgroundColor: "transparent",
-                border: "none",
-                cursor: "pointer",
-                fontSize: "0.875rem",
-                fontWeight: "500",
-                minHeight: "44px",
-                WebkitTapHighlightColor: "transparent",
-              }}
-              onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = "#2563eb")}
-              onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = "transparent")}
+              {...hover}
+              style={{ ...itemBase, width: "100%", display: "flex", alignItems: "center", gap: "0.625rem", padding: "0.25rem 0.5rem", textAlign: "left", fontSize: "0.8125rem", fontWeight: 500, minHeight: 44 }}
             >
-              <span style={{ fontSize: "1.125rem" }} aria-hidden="true">
-                {item.icon}
-              </span>
-              <span style={{ display: "grid", gap: 2 }}>
+              <span style={{ fontSize: "1.125rem", width: 22, textAlign: "center" }} aria-hidden="true">{item.icon}</span>
+              <span style={{ display: "grid", gap: 1, minWidth: 0 }}>
                 <span>{item.label}</span>
-                <span id={`start-description-${index}`} style={{ fontSize: 10, fontWeight: 400, color: "#dce9ff" }}>{item.description}</span>
+                <span id={`start-extra-${index}`} style={{ fontSize: 10, fontWeight: 400, color: "#dce9ff" }}>{item.description}</span>
               </span>
             </button>
           ))}

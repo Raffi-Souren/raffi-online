@@ -279,6 +279,11 @@ try {
       await page.screenshot({ path: `${out}/${name}-handheld-home.png` })
       await page.getByRole("button", { name: "Start menu", exact: true }).click()
       for (const item of ["Blogroll", "REPLAY.EXE", "CHANGELOG.txt"]) await page.getByRole("menuitem", { name: item, exact: true }).waitFor()
+      const fits = await page.getByRole("menu", { name: "Start menu", exact: true }).evaluate((menu) => {
+        const list = [...menu.querySelectorAll("div")].find((el) => getComputedStyle(el).overflowY === "auto")
+        return { scroll: list.scrollHeight, client: list.clientHeight }
+      })
+      assert.ok(fits.scroll <= fits.client + 1, `the Start menu should fit without scrolling: ${JSON.stringify(fits)}`)
       await page.getByRole("button", { name: "Close Start menu", exact: true }).click()
     })
     await check(`${name}-blogroll-filter-and-notes-tab`, page, async () => {
