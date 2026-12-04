@@ -70,6 +70,7 @@ data/
   on-air.ts               — RAF RADIO's programme: which tape each show plays (crate shows: singles under 15 minutes)
   radio-lengths.ts        — Generated: every sound's length in seconds, measured by `pnpm radio:lengths`
   changelog.ts            — CHANGELOG.txt on the desktop: what's new, newest day first
+  replay.ts               — REPLAY.EXE's two replays: two takes of a Ghost Deck blend, five runs of one DFAH-style agent case (illustrative)
   lab/index.ts            — Lab posts on the shelf, plus ARCHIVED_LAB_POSTS (still reachable by link, off the shelf)
 lib/
   news.ts                 — News feeds, lanes (Music, World, Finance, Style, Tech, NYC) and beats, feed parsing, editions (10AM / 3PM / 8PM New York time)
@@ -77,6 +78,7 @@ lib/
   on-air.ts               — RAF RADIO's schedule: shows on the New York clock, a seeded running order per day, what's on at any moment
   radio-clock.ts          — The radio's shared clock: the device's time, corrected by the server's
   visitors.ts             — Anonymous visitor keys (HMAC of the address) and heartbeat parsing
+  replay.ts               — Lines two runs up step by step, finds where they split, counts agreement on the ending and on the path
 ```
 
 ### Key Components
@@ -101,6 +103,7 @@ lib/
 | RadioTuner | `app/components/RadioTuner.tsx` | The tape deck shared by the welcome card and taskbar. RAF RADIO (one live station) sits on top; the three tapes from `data/radio-stations.ts` are picks, drawn by `app/components/radio/Cassette.tsx`. |
 | RadioPresence | `app/components/radio/presence.ts` | Mounted once in the layout. Sends the listener heartbeat while tuned in live, shares the "N listening" count (`useListening`) and what's on (`useOnAirNow`). |
 | ChangelogWindow | `app/components/ChangelogWindow.tsx` | CHANGELOG.txt: lines from `data/changelog.ts`, filterable by kind; a line with `open` opens that part of the desktop. |
+| ReplayWindow | `app/components/ReplayWindow.tsx` | REPLAY.EXE: a mix and an agent run side by side, each pair with the same ending, and where their paths split. One transport (Replay, Step, To the split, All) drives both decks. |
 | CodeHistory | `app/components/lab/CodeHistory.tsx` | The Architecture Studio's second wing: five eras of coding as 3D machines that come apart (`code-history-scene.ts`). |
 
 ## Security Considerations
@@ -140,6 +143,9 @@ Add to `SOUNDCLOUD_TRACKS` array in `data/crates-tracks.ts` with `{ id, title, a
 
 ### CHANGELOG.txt
 When something ships, add a line to the top day in `data/changelog.ts` (or a new day above it): `kind` is new, mix, tweak, fix or retired, one or two plain sentences, and `open` when the line is about a place on the desktop. The unit tests keep the days in order.
+
+### REPLAY.EXE
+A replay is runs of the same thing (`ReplayRun`: ordered steps and an outcome) in `data/replay.ts`. Steps match across runs by `id`, so give the same move or tool call the same id in every run. `alignRuns` lines two runs up (steps both took share a row; different moves at one point sit opposite each other; a skipped or reordered step sits opposite a gap), and the window compares each run against `baseline`. The replays are illustrations and say so; link to the real thing (Ghost Deck, the DFAH-Bench explorer) rather than presenting made-up runs as results.
 
 ### RAF RADIO
 One station, on the air on the New York clock. The broadcast day runs 6 AM to 6 AM: Morning Crate (6 AM), BADCO Matinee (12 PM), Rush Hour (3 PM), Night Shift (7 PM) and After Hours (10 PM till sign-off), set in `SHOWS` in `lib/on-air.ts`. Each day's running order is a seeded shuffle, so every visitor works out the same song and second from the time alone; a show starts when the song before it ends. Anything played from a tape, the iPod, the ? block, the Tape Shelf or the World is a pick: it takes the deck off the air until "Back to live" (`playTrack(track, source)` vs `goLive()` in `AudioContext`). Live radio has no skip or seek. The listener count lives in Neon (`radio_listeners`, created on first use) and is only shown when `DATABASE_URL` is set; listeners are keyed by an HMAC of their address, at most three per address, and drop off 75 seconds after their last heartbeat.

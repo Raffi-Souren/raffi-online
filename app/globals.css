@@ -1220,6 +1220,193 @@ html {
 .changelog-open:hover { background: #e8f0ff; text-decoration: underline; }
 .changelog-foot { margin: 14px 0 2px; color: #9aa3ad; font-size: 11px; letter-spacing: 0.06em; text-align: center; text-transform: uppercase; }
 
+/* ---------------------------------------------------------------- replay --
+   REPLAY.EXE: two dark decks on the white window, one per replay. --deck is
+   the accent for bars and fills; --deck-ink is the same hue light enough to
+   read as text on the deck. Rows fade in as the replay plays. */
+.replay { color: #1f2630; font-size: 13px; line-height: 1.45; }
+.replay-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px 18px;
+  margin-bottom: 12px;
+}
+.replay-intro { flex: 1 1 320px; min-width: 0; }
+.replay-title { margin: 0; color: #111827; font-size: 19px; font-weight: 800; letter-spacing: -0.01em; }
+.replay-note { max-width: 56ch; margin: 3px 0 0; color: #4b5563; font-size: 12.5px; }
+.replay-note a { display: inline-flex; align-items: center; gap: 1px; color: #1f4fb8; font-weight: 700; white-space: nowrap; }
+.replay-transport { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.replay-transport button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid #b9c1ca;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #1f2630;
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+}
+.replay-transport button:hover:not(:disabled) { border-color: #6b7280; }
+.replay-transport button:disabled { cursor: default; opacity: 0.45; }
+.replay-transport button[aria-pressed="true"] { border-color: #1f4fb8; background: #e8f0ff; color: #163d91; }
+.replay-transport .replay-play { min-width: 6.5rem; justify-content: center; border-color: #111827; background: #111827; color: #ffffff; }
+.replay-transport .replay-play:hover { background: #283244; }
+.replay-transport button:focus-visible,
+.replay-note a:focus-visible { outline: 2px solid #245edb; outline-offset: 2px; }
+.replay-counter { min-width: 7.5em; padding-left: 4px; color: #4b5563; font-size: 12px; font-variant-numeric: tabular-nums; }
+
+.replay-decks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }
+.replay-deck {
+  --deck: #e8692f;
+  --deck-ink: #ff9d66;
+  --deck-soft: rgba(232, 105, 47, 0.16);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: 14px 14px 12px;
+  border-radius: 10px;
+  background: linear-gradient(180deg, #171c25 0%, #10141b 100%);
+  color: #e6ebf2;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06), 0 1px 0 rgba(17, 24, 39, 0.08);
+}
+.replay-deck[data-replay="agent"] { --deck: #3d7bd9; --deck-ink: #8ab8ff; --deck-soft: rgba(61, 123, 217, 0.2); }
+.replay-deck-head { border-top: 3px solid var(--deck); margin: -14px -14px 0; padding: 11px 14px 0; border-radius: 10px 10px 0 0; }
+.replay-source { color: var(--deck-ink); font-size: 11px; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; }
+.replay-deck-head h3 { margin: 1px 0 2px; color: #ffffff; font-size: 16px; font-weight: 800; }
+.replay-deck-head p { margin: 0; color: #aeb8c6; font-size: 12.5px; }
+
+.replay-runs { display: flex; flex-wrap: wrap; gap: 6px; }
+.replay-runs button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 11px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+  background: transparent;
+  color: #cfd7e2;
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+}
+.replay-runs button:hover { border-color: rgba(255, 255, 255, 0.34); }
+.replay-runs button[aria-pressed="true"] { border-color: var(--deck); background: var(--deck-soft); color: #ffffff; }
+.replay-run-mark { color: #8794a6; font-weight: 800; }
+.replay-run-mark[data-same="false"] { color: var(--deck-ink); }
+
+.replay-table { width: 100%; border-collapse: separate; border-spacing: 0 4px; table-layout: fixed; margin: -4px 0; }
+.replay-table th {
+  padding: 2px 10px 0;
+  color: #8794a6;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-align: left;
+  text-transform: uppercase;
+}
+.replay-table td {
+  padding: 7px 10px;
+  background: rgba(255, 255, 255, 0.045);
+  vertical-align: top;
+  transition: opacity 0.3s ease, background-color 0.3s ease;
+}
+.replay-table td:first-child { border-left: 3px solid transparent; border-radius: 6px 0 0 6px; }
+.replay-table td:last-child { border-left: 1px solid rgba(255, 255, 255, 0.07); border-radius: 0 6px 6px 0; }
+.replay-table tr[data-kind="changed"] td { background: var(--deck-soft); }
+.replay-table tr[data-kind="only-a"] td:first-child,
+.replay-table tr[data-kind="only-b"] td:last-child { background: var(--deck-soft); }
+.replay-table tr[data-split] td:first-child { border-left-color: var(--deck); }
+.replay-table tr[data-state="ahead"] td { opacity: 0.22; }
+.replay-table tr[data-state="now"] td { background-color: rgba(255, 255, 255, 0.12); }
+.replay-table tr[data-state="now"] td:first-child { border-left-color: #ffffff; }
+.replay-step { display: grid; gap: 1px; min-width: 0; }
+.replay-at { color: #8794a6; font-size: 11px; font-variant-numeric: tabular-nums; }
+.replay-label { color: #f3f6fa; font-weight: 600; overflow-wrap: anywhere; }
+.replay-code { font: 600 12px/1.45 ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; }
+.replay-detail { color: #a3aebd; font-size: 11.5px; }
+.replay-skipped {
+  display: block;
+  padding: 5px 6px;
+  border: 1px dashed rgba(255, 255, 255, 0.24);
+  border-radius: 5px;
+  color: #98a4b4;
+  font-size: 11px;
+  font-style: italic;
+  text-align: center;
+}
+.replay-split-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin: 0 0 4px;
+  padding: 1px 7px 1px 5px;
+  border-radius: 999px;
+  background: var(--deck-ink);
+  color: #10141b;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.replay-deck-foot { display: grid; gap: 8px; padding-top: 10px; border-top: 1px solid rgba(255, 255, 255, 0.08); }
+.replay-split { margin: 0; padding: 9px 11px; border: 1px solid var(--deck); border-radius: 8px; background: var(--deck-soft); }
+.replay-split-none { border-color: rgba(255, 255, 255, 0.16); background: transparent; color: #cfd7e2; }
+.replay-split-head { display: flex; align-items: center; gap: 6px; margin: 0 0 5px; color: var(--deck-ink); font-size: 11.5px; font-weight: 800; letter-spacing: 0.04em; }
+.replay-split dl { display: grid; gap: 3px; margin: 0; }
+.replay-split dl div { display: grid; grid-template-columns: 4.25rem minmax(0, 1fr); gap: 8px; }
+.replay-split dt { color: #8794a6; font-size: 12px; font-weight: 700; }
+.replay-split dd { margin: 0; color: #ffffff; font-weight: 600; overflow-wrap: anywhere; }
+.replay-move-none { color: #c4ccd8; font-style: italic; font-weight: 500; }
+.replay-ending { display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 8px; margin: 0; }
+.replay-ending span { color: #8794a6; font-size: 11px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; }
+.replay-ending strong { color: #ffffff; font-size: 15px; }
+.replay-ending em { color: #98a4b4; font-size: 12px; font-style: normal; }
+.replay-ending em[data-differs] { color: var(--deck-ink); }
+.replay-agreement { margin: 0; color: #aeb8c6; font-size: 12px; font-variant-numeric: tabular-nums; }
+.replay-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  justify-self: start;
+  min-height: 28px;
+  color: var(--deck-ink);
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: none;
+}
+.replay-link:hover { text-decoration: underline; }
+.replay-runs button:focus-visible,
+.replay-link:focus-visible { outline: 2px solid #ffffff; outline-offset: 2px; }
+
+@media (max-width: 767px) {
+  .replay-decks { grid-template-columns: minmax(0, 1fr); }
+  .replay-title { font-size: 17px; }
+  .replay-transport { width: 100%; }
+  .replay-counter { flex: 1 0 100%; padding-left: 2px; }
+}
+/* Narrow phones: All drops to its icon so the transport keeps to one row. */
+@media (max-width: 480px) {
+  .replay-transport { gap: 5px; }
+  .replay-transport button { padding: 0 10px; }
+  .replay-transport .replay-play { min-width: 0; }
+  .replay-transport .replay-all { min-width: 44px; justify-content: center; padding: 0; }
+  .replay-wide-only { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .replay-table td { transition: none; }
+}
+
 /* ---------------------------------------------------------- code history --
    The Architecture Studio's second wing: five eras on a timeline, a machine
    that comes apart, and each era's screen in its own look. Screen colors come

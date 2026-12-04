@@ -28,6 +28,7 @@ const LabWindow = dynamic(() => import("./components/LabWindow"))
 const SystemPropertiesWindow = dynamic(() => import("./components/SystemPropertiesWindow"))
 const NewsWindow = dynamic(() => import("./components/NewsWindow"))
 const ChangelogWindow = dynamic(() => import("./components/ChangelogWindow"))
+const ReplayWindow = dynamic(() => import("./components/ReplayWindow"))
 
 // Column by column on a wide screen: the everyday apps first, then the work.
 const DESKTOP_SHORTCUTS = [
@@ -40,6 +41,7 @@ const DESKTOP_SHORTCUTS = [
   { action: "projects", icon: "🛠️", label: "PROJECTS", description: "Things being made" },
   { action: "notes", icon: "📝", label: "NOTES", description: "Writing, research & talks" },
   { action: "startup", icon: "💡", label: "RAF OS", description: "AI pitch review" },
+  { action: "replay", icon: "⏯️", label: "REPLAY.EXE", description: "Same ending, different path" },
   { action: "changelog", icon: "🗒️", label: "CHANGELOG.txt", description: "What’s new on the site" },
 ] as const
 
@@ -60,6 +62,7 @@ const WINDOW_SLOTS = [
   "counter",
   "lab",
   "system",
+  "replay",
   "changelog",
 ] as const
 
@@ -91,6 +94,7 @@ export default function Home() {
     world: false,
     lab: false,
     system: false,
+    replay: false,
     changelog: false,
   })
   const [labSlug, setLabSlug] = useState<LabSlug>(DEFAULT_LAB_SLUG)
@@ -375,6 +379,8 @@ export default function Home() {
             title="By the Numbers"
           />
         )
+      case "replay":
+        return <ReplayWindow isOpen={openWindows.replay} onClose={() => closeWindow("replay")} />
       case "changelog":
         return (
           <ChangelogWindow

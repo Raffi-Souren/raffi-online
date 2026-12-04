@@ -25,6 +25,7 @@ const OPEN_LABEL: Record<ChangeLink, string> = {
   games: "Open the games",
   blogroll: "Open the blogroll",
   system: "Open System Properties",
+  replay: "Open REPLAY.EXE",
 }
 
 /**

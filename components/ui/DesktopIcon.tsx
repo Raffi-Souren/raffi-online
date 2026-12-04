@@ -101,8 +101,10 @@ export default function DesktopIcon({ icon, label, description, onClick }: Deskt
           fontWeight: 'bold',
           textAlign: 'center',
           lineHeight: '1.2',
-          padding: '0 0.25rem',
-          maxWidth: '80px',
+          // The button's full inner width, so a name like CHANGELOG fits on
+          // its line and only the extension wraps.
+          padding: '0 2px',
+          maxWidth: '84px',
           wordBreak: 'break-word',
           textShadow: '1px 1px 2px rgba(0,0,0,0.9), -1px -1px 2px rgba(0,0,0,0.9), 1px -1px 2px rgba(0,0,0,0.9), -1px 1px 2px rgba(0,0,0,0.9)'
         }}
