@@ -2,7 +2,8 @@ import { z } from "zod/v3"
 import { zodToJsonSchema } from "zod-to-json-schema"
 import { ALL_LAB_POSTS, ARCHIVED_LAB_POSTS } from "../data/lab"
 import { PROJECTS } from "../data/projects"
-import { RESEARCH_PAPERS } from "../data/research-papers"
+import { PQC_READING, RESEARCH_PAPERS } from "../data/research-papers"
+import { BADCOMPANY_MIXES } from "../data/audio-library"
 import { ASK_QUESTION_CHARACTERS, ASK_RUNS } from "./raf-os-shell"
 
 /**
@@ -122,6 +123,55 @@ const SITE_FACTS: AskFact[] = [
   },
 ]
 
+// What Raf plays. The site names sets, crews and tracks, not a genre, so
+// these say who and what, and leave the label to the listener.
+const RAF_SETS = BADCOMPANY_MIXES.filter((mix) => mix.artist === "raf").slice(0, 6).map((mix) => `“${mix.title}”`)
+const MUSIC_FACTS: AskFact[] = [
+  {
+    id: "music-sets",
+    label: "iPod · Raf’s sets",
+    text: `Raf is a DJ, also known as DJ Sweeterman, and mixes vinyl and digital. His own sets on the iPod and RAF RADIO include ${RAF_SETS.join(", ")}, alongside BADCOMPANY crew sets.`,
+    open: "radio",
+  },
+  {
+    id: "music-crate",
+    label: "iPod · Raf’s crate",
+    text: "Raf’s crate on the iPod opens with tracks he picked: Four Tet’s “Insect Near Piha Beach”, Mos Def’s “Auditorium”, Tems’ “Me & U (BLK Remix)”, Sango’s Dipset x Future flip “I Really Mean”, Mac Miller’s “First Day of My Life” and his own Habibi Funk Beirut set.",
+    open: "radio",
+  },
+  {
+    id: "music-colgate",
+    label: "About · Colgate",
+    text: "In college Raf opened for Jidenna and iLoveMakonnen at Colgate’s Spring Party Weekend.",
+    open: "about",
+  },
+]
+
+// Post-quantum cryptography: other researchers' papers Raf shelved, and the
+// Lab wing that tells the story. None of these papers are his.
+const PQC_TITLES = PQC_READING.map((paper) => `“${paper.title}”`)
+const PQC_SHELF = [PQC_TITLES.slice(0, Math.ceil(PQC_TITLES.length / 2)), PQC_TITLES.slice(Math.ceil(PQC_TITLES.length / 2))]
+const PQC_FACTS: AskFact[] = [
+  {
+    id: "pqc-shelf",
+    label: "Lab · Post-quantum shelf",
+    text: `The Lab’s Research library has a post-quantum cryptography shelf of papers by other researchers that Raf reads and recommends (he did not write them). The newest: ${PQC_SHELF[0].join(", ")}.`,
+    open: "lab",
+  },
+  {
+    id: "pqc-shelf-classics",
+    label: "Lab · Post-quantum shelf",
+    text: `The post-quantum shelf in the Research library, by other researchers, also holds ${PQC_SHELF[1].join(", ")}.`,
+    open: "lab",
+  },
+  {
+    id: "pqc-breaking-codes",
+    label: "Lab · Breaking codes",
+    text: "Breaking codes is a wing of the Architecture Studio in the Lab: how secrets were locked and how each lock fell, from Caesar to post-quantum. Every stop has something to break, and a scorecard shows what quantum computers change.",
+    open: "lab",
+  },
+]
+
 const PAPER_FACTS: AskFact[] = RESEARCH_PAPERS.map((paper) => ({
   id: "paper-" + paper.id,
   label: "Notes · " + shortTitle(paper.title),
@@ -155,7 +205,7 @@ const LAB_FACTS: AskFact[] = ALL_LAB_POSTS.map((post) => {
 })
 
 /** Everything `ask` knows. Each answer cites these ids. */
-export const ASK_FACTS: readonly AskFact[] = [...ABOUT_FACTS, ...SITE_FACTS, ...PAPER_FACTS, ...PROJECT_FACTS, ...LAB_FACTS]
+export const ASK_FACTS: readonly AskFact[] = [...ABOUT_FACTS, ...MUSIC_FACTS, ...SITE_FACTS, ...PAPER_FACTS, ...PQC_FACTS, ...PROJECT_FACTS, ...LAB_FACTS]
 const FACT_IDS = new Set(ASK_FACTS.map((fact) => fact.id))
 
 export function askFact(id: string): AskFact | undefined {

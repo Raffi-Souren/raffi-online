@@ -1,7 +1,7 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
 
-import { RESEARCH_PAPERS } from "../data/research-papers"
+import { PQC_READING, RESEARCH_PAPERS } from "../data/research-papers"
 import { PROJECTS } from "../data/projects"
 import {
   ASK_FACTS,
@@ -30,6 +30,13 @@ test("the fact sheet is the site's own content, one id per fact", () => {
     assert.ok(fact.text.length > 20 && fact.text.length < 700, fact.id)
     assert.doesNotMatch(fact.text, /\s{2,}|undefined/, fact.id)
   }
+  // Music and post-quantum questions have facts to stand on; the shelf is others' work.
+  assert.match(askFact("music-sets")!.text, /DJ/)
+  assert.match(askFact("music-colgate")!.text, /Jidenna and iLoveMakonnen/)
+  const shelf = askFact("pqc-shelf")!.text + askFact("pqc-shelf-classics")!.text
+  for (const paper of PQC_READING) assert.ok(shelf.includes(paper.title), paper.title)
+  assert.match(askFact("pqc-shelf")!.text, /did not write them/)
+  assert.ok(!PQC_READING.some((paper) => askFact("paper-" + paper.id)), "the PQC shelf is not Raf's own papers")
   // A whole fact sheet goes out five times a question: keep it small.
   assert.ok(JSON.stringify(ASK_FACTS.map(({ id, text }) => ({ id, text }))).length < 14_000)
 })
