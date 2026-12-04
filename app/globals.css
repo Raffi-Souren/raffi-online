@@ -700,6 +700,11 @@ html {
   background: #e5533d;
   box-shadow: 0 0 5px rgba(229, 83, 61, 0.8), inset 0 -1px 1px rgba(0, 0, 0, 0.25);
 }
+/* On the air, the lamp is the studio's red. */
+.welcome-deck[data-deck="playing"][data-on-air="true"] .welcome-led {
+  background: #e3342b;
+  box-shadow: 0 0 6px rgba(227, 52, 43, 0.85), inset 0 -1px 1px rgba(0, 0, 0, 0.25);
+}
 /* The play key stands proud at rest and sits down while the tape runs. */
 .welcome-key {
   background: linear-gradient(180deg, #ffffff 0%, #dde2e7 100%);
@@ -1001,6 +1006,128 @@ html {
   font-family: inherit;
 }
 .radio-off:hover { background: rgba(255, 255, 255, 0.5); color: #1d242c; }
+
+/* RAF RADIO, the station: one broadcast on the New York clock. Its card is
+   the studio window above the deck, with the sign that lights while you're
+   tuned in. The tapes below are for picking your own. */
+.radio-onair {
+  margin: 2px 0 10px;
+  padding: 9px 10px 10px;
+  border-radius: 8px;
+  background: linear-gradient(180deg, #161b22, #232a33);
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.7), 0 1px 0 rgba(255, 255, 255, 0.8);
+  color: #e9edf2;
+}
+.radio-onair-top { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.radio-onair-sign {
+  flex-shrink: 0;
+  padding: 2px 6px;
+  border: 1px solid #5b2323;
+  border-radius: 3px;
+  background: #3a1414;
+  color: #9a5a55;
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.radio-onair-sign[data-lit="true"] {
+  border-color: #ff7a70;
+  background: #d7261e;
+  color: #ffffff;
+  box-shadow: 0 0 10px rgba(255, 64, 48, 0.65);
+}
+.radio-onair-name { font-size: 11px; font-weight: 800; letter-spacing: 0.16em; white-space: nowrap; }
+.radio-onair-clock { margin-left: auto; color: #b9c9a3; font-size: 10.5px; font-weight: 700; letter-spacing: 0.06em; white-space: nowrap; }
+.radio-onair-show { display: grid; gap: 1px; margin-top: 8px; }
+.radio-onair-show strong { font-size: 13px; }
+.radio-onair-show span { color: #9aa5b1; font-size: 11px; }
+.radio-onair-track { display: flex; gap: 6px; min-width: 0; margin-top: 6px; font-size: 12px; }
+.radio-onair-title { flex: 0 1 auto; min-width: 0; overflow: hidden; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+.radio-onair-artist { flex: 1 1 0; min-width: 0; overflow: hidden; color: #9aa5b1; text-overflow: ellipsis; white-space: nowrap; }
+.radio-onair-artist::before { content: "— "; }
+.radio-onair-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-top: 9px; min-height: 40px; }
+.radio-onair-go {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid #ff7a70;
+  border-radius: 6px;
+  background: linear-gradient(180deg, #e0392f, #b8211a);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 2px 0 #6e1410;
+  color: #ffffff;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.radio-onair-go:active { transform: translateY(2px); box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.35); }
+.radio-onair-here { color: #ff8a80; font-size: 11px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; }
+.radio-onair-count { display: inline-flex; align-items: center; gap: 6px; color: #c7ced6; font-size: 11px; white-space: nowrap; }
+.radio-listening-dot {
+  width: 6px;
+  height: 6px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: #35d06a;
+  box-shadow: 0 0 5px rgba(53, 208, 106, 0.8);
+}
+.radio-onair-next { margin: 8px 0 0; overflow: hidden; color: #9aa5b1; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.radio-status[data-on-air="true"] .radio-lamp { background: #e3342b; box-shadow: 0 0 6px rgba(227, 52, 43, 0.85); }
+.radio-now-pick {
+  display: inline-block;
+  margin-top: 6px;
+  padding: 2px 6px;
+  border-radius: 3px;
+  background: rgba(29, 36, 44, 0.08);
+  color: #374151;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.radio-live-note { margin: 7px 0 0; color: #4b5563; font-size: 11px; text-align: center; }
+.radio-section-label { margin: 13px 0 0; color: #4b5563; font-size: 10px; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; }
+.radio-section-label + .radio-tapes { margin-top: 6px; }
+.radio-schedule { margin-top: 10px; border: 1px solid #9aa3ad; border-radius: 6px; background: rgba(255, 255, 255, 0.4); }
+.radio-schedule summary {
+  display: flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 10px;
+  color: #1d242c;
+  cursor: pointer;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.radio-schedule ol { margin: 0; padding: 0 10px; list-style: none; }
+.radio-schedule li { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 8px; padding: 6px 0; border-top: 1px solid rgba(0, 0, 0, 0.08); }
+.radio-schedule-hour { color: #4b5563; font-size: 11px; font-weight: 700; }
+.radio-schedule-show { display: grid; gap: 1px; font-size: 12px; }
+.radio-schedule-show span { color: #4b5563; font-size: 11px; }
+.radio-schedule li[data-now="true"] strong::after {
+  content: "On now";
+  margin-left: 6px;
+  padding: 1px 4px;
+  border-radius: 2px;
+  background: #d7261e;
+  color: #ffffff;
+  font-size: 9px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  vertical-align: 1px;
+}
+.radio-schedule p { margin: 0; padding: 6px 10px 9px; color: #6b7280; font-size: 10.5px; }
+.radio-bar-wrap[data-on-air="true"] .radio-bar-station::before { border-radius: 50%; background: #e3342b; }
+.radio-bar-status[data-on-air="true"] { color: #c2261e; font-weight: 800; }
+.radio-bar-count { display: inline-flex; flex: 0 1 auto; align-items: center; gap: 4px; min-width: 0; overflow: hidden; color: #4b5563; font-size: 10px; white-space: nowrap; }
+.radio-bar-count .radio-listening-dot { display: none; }
 .radio-bar-wrap button:focus-visible,
 .radio-bar-meta:focus-visible,
 .radio-panel button:focus-visible {

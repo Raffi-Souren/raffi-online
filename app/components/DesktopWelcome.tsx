@@ -3,10 +3,11 @@
 import { useRef } from "react"
 import { FileText, FlaskConical, LoaderCircle, Minus, Newspaper, Pause, Play, UserRound, X } from "lucide-react"
 import { BADCOMPANY_MIXES } from "@/data/audio-library"
-import { RADIO_STATIONS } from "@/data/radio-stations"
+import { RADIO_STATIONS, stationFor } from "@/data/radio-stations"
 import { NEWS_LANES, headlines } from "@/lib/news"
 import { useNews } from "./news/useNews"
 import Cassette from "./radio/Cassette"
+import { useListening, useOnAirNow } from "./radio/presence"
 import { useAudio } from "../context/AudioContext"
 import { useMotionPreference } from "../context/MotionContext"
 
@@ -31,27 +32,50 @@ const FRAME = "linear-gradient(180deg, #2a6ae3 0%, #1d55c6 100%)"
 // A brushed silver faceplate, like a portable deck from the same years as XP.
 const FACEPLATE = "repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.07) 0 1px, transparent 1px 3px), linear-gradient(180deg, #eef1f4 0%, #d3d9df 48%, #b9c1ca 100%)"
 
+/** "12 listening" beside the deck, once the room has been counted. */
+function WelcomeListening() {
+  const listening = useListening()
+  if (!listening) return null
+  return <span data-welcome-listening={listening} style={{ marginLeft: "auto", color: "#4b5563", fontSize: 10.5, fontWeight: 600, whiteSpace: "nowrap" }}>{listening} listening</span>
+}
+
 export default function DesktopWelcome({ collapsed, onCollapsedChange: setCollapsed, onAbout, onResearch, onNews, onDismiss }: DesktopWelcomeProps) {
   const titleRef = useRef<HTMLButtonElement>(null)
-  const { currentTrack, isPlaying, isLoading, needsTap, error, setPlaylist, playTrack, togglePlay } = useAudio()
+  const { currentTrack, isPlaying, isLoading, needsTap, error, setPlaylist, playTrack, togglePlay, onAir, goLive, retryTrack } = useAudio()
   const { reducedMotion } = useMotionPreference()
   const news = useNews(!collapsed)
   const leads = news.payload ? headlines(news.payload.stories, 3) : []
   const edition = news.payload?.edition
-  const mixSelected = Boolean(currentTrack && BADCOMPANY_MIXES.some((mix) => mix.id === currentTrack.id))
-  const playingMix = mixSelected && isPlaying
-  const loading = mixSelected && isLoading && !needsTap
-  const deck = mixSelected && error ? "error" : loading ? "loading" : playingMix && !needsTap ? "playing" : "idle"
-  const label = mixSelected && error ? "Try again" : mixSelected && needsTap ? "Tap to play" : loading ? "Cueing…" : playingMix ? "Pause mix" : mixSelected ? "Resume mix" : "Play a mix"
+  // The deck is the way in to RAF RADIO, and it shows whatever the radio holds.
+  const moment = useOnAirNow(!collapsed && !currentTrack)
+  const loaded = Boolean(currentTrack)
+  const loading = loaded && isLoading && !needsTap
+  const deck = loaded && error ? "error" : loading ? "loading" : loaded && isPlaying && !needsTap ? "playing" : "idle"
+  const label = loaded && error
+    ? "Try again"
+    : loaded && needsTap
+      ? "Tap to play"
+      : loading
+        ? "Cueing…"
+        : deck === "playing"
+          ? "Pause"
+          : loaded
+            ? onAir ? "Back to live" : "Resume"
+            : moment ? "Tune in live" : "Play a mix"
+  const station = currentTrack ? stationFor(currentTrack) : RADIO_STATIONS.find((entry) => entry.id === moment?.show.tape) ?? BADCO
+  const display = currentTrack
+    ? onAir ? `RAF RADIO · Live · ${currentTrack.title}` : `${station.name} · ${currentTrack.title}`
+    : moment ? `On air · ${moment.show.name} · ${moment.track.title}` : `${BADCO.name} · ${BADCOMPANY_MIXES[0].title}`
 
-  const playMix = () => {
-    if (mixSelected) {
-      if (error && currentTrack) playTrack(currentTrack)
+  const press = () => {
+    if (loaded) {
+      if (error) retryTrack()
       else togglePlay()
       return
     }
+    if (goLive()) return
     setPlaylist(BADCOMPANY_MIXES)
-    playTrack(BADCOMPANY_MIXES[0])
+    playTrack(BADCOMPANY_MIXES[0], "welcome")
   }
 
   const linkStyle = {
@@ -168,9 +192,10 @@ export default function DesktopWelcome({ collapsed, onCollapsedChange: setCollap
 
         <button
           type="button"
-          onClick={playMix}
+          onClick={press}
           data-deck={deck}
-          aria-label={mixSelected && error ? "Retry mix" : label}
+          data-on-air={onAir}
+          aria-label={loaded && error ? "Try again" : deck === "playing" && onAir ? "Pause live radio" : label}
           className="welcome-deck focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
           style={{
             position: "relative",
@@ -196,14 +221,12 @@ export default function DesktopWelcome({ collapsed, onCollapsedChange: setCollap
           ))}
           {/* The cassette sits behind a smoked window in the deck. */}
           <span aria-hidden="true" style={{ flexShrink: 0, padding: 3, borderRadius: 5, background: "linear-gradient(180deg, #11161c, #262d35)", boxShadow: "inset 0 2px 4px rgba(0, 0, 0, 0.7), 0 1px 0 rgba(255, 255, 255, 0.7)" }}>
-            <Cassette station={BADCO} spinning={deck === "playing"} width={64} />
+            <Cassette station={station} spinning={deck === "playing"} width={64} />
           </span>
           <span style={{ flex: 1, minWidth: 0, display: "grid", gap: 4 }}>
             {/* A small backlit display, like the counter window on a deck. */}
             <span className="welcome-lcd" style={{ display: "flex", alignItems: "center", gap: 6, minWidth: 0, padding: "2px 5px", borderRadius: 2, background: "linear-gradient(180deg, #b9c9a3, #a7ba8e)", boxShadow: "inset 0 1px 2px rgba(0, 0, 0, 0.35)", color: "#24301c", fontSize: 9.5, fontWeight: 700, letterSpacing: ".05em", textTransform: "uppercase" }}>
-              <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                {`${BADCO.name} · ${(mixSelected && currentTrack ? currentTrack : BADCOMPANY_MIXES[0]).title}`}
-              </span>
+              <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{display}</span>
               {deck === "playing" && (
                 <span className="welcome-eq" aria-hidden="true">
                   <span /><span /><span /><span />
@@ -213,6 +236,7 @@ export default function DesktopWelcome({ collapsed, onCollapsedChange: setCollap
             <span style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, fontWeight: 700 }}>
               <span className="welcome-led" aria-hidden="true" />
               {label}
+              {!collapsed && (!loaded || onAir) && <WelcomeListening />}
             </span>
           </span>
           {/* A raised play key that sits down while the tape runs. */}
@@ -230,7 +254,7 @@ export default function DesktopWelcome({ collapsed, onCollapsedChange: setCollap
             )}
           </span>
         </button>
-        {mixSelected && error && <p role="status" style={{ fontSize: 11, lineHeight: 1.5, color: "#92400e", margin: "8px 0 0" }}>The mix didn’t start. Tap to try again.</p>}
+        {loaded && error && <p role="status" style={{ fontSize: 11, lineHeight: 1.5, color: "#92400e", margin: "8px 0 0" }}>{onAir ? "The radio didn’t come in." : "That didn’t start."} Tap to try again.</p>}
 
         {/* Today's top headlines. Nothing shows if the news is down. */}
         {news.status !== "error" && (

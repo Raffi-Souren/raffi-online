@@ -24,7 +24,8 @@
     "test": "tsc -p tsconfig.test.json && node --test .test-build/lib/*.test.js public/world/tools/*.test.mjs",
     "test:world:budget": "node public/world/tools/camera-budget-smoke.mjs",
     "test:world:replay": "node public/world/tools/replay-browser-smoke.mjs",
-    "verify:raf-os": "tsc -p tsconfig.test.json && node scripts/verify-raf-os-record.mjs"
+    "verify:raf-os": "tsc -p tsconfig.test.json && node scripts/verify-raf-os-record.mjs",
+    "radio:lengths": "node scripts/radio-lengths.mjs"
   },
   "dependencies": {
     "@neondatabase/serverless": "1.0.2",

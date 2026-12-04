@@ -4,6 +4,7 @@ import "./globals.css"
 import { Analytics } from "@vercel/analytics/next"
 import { AudioProvider } from "./context/AudioContext"
 import GlobalAudioPlayer from "./components/GlobalAudioPlayer"
+import { RadioPresence } from "./components/radio/presence"
 import { MotionProvider } from "./context/MotionContext"
 
 // The tab stays low-key. The full name lives in the description and the
@@ -83,6 +84,7 @@ export default function RootLayout({
         <AudioProvider>
           <MotionProvider>
             <GlobalAudioPlayer />
+            <RadioPresence />
             {children}
           </MotionProvider>
         </AudioProvider>

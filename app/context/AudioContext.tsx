@@ -2,10 +2,16 @@
 
 import { createContext, useContext, useState, useCallback, useRef, type ReactNode } from "react"
 import { type Track, getRandomTrackIndex } from "@/data/audio-library"
+import { PROGRAMME } from "@/data/on-air"
 import { resolveTrackEnd, type RepeatMode } from "@/lib/audio-engine"
+import { onAirAt } from "@/lib/on-air"
+import { clockNow } from "@/lib/radio-clock"
 
 export type { Track }
 export type { RepeatMode }
+
+/** Where a pick came from. "radio" is the live broadcast. */
+export type TrackSource = "radio" | "tape" | "ipod" | "crate" | "world" | "lab" | "welcome" | "lost"
 
 /**
  * The hidden player, as seen from a tap. Safari and iOS only let audio start inside the
@@ -22,6 +28,14 @@ export interface AudioEngine {
 }
 
 interface AudioContextType {
+  /** True while the radio is tuned to the live broadcast rather than a pick. */
+  onAir: boolean
+  /** Where the current track came from; "radio" on the air. */
+  source: TrackSource | null
+  /** When the live track started on the air, so the player can join it at the right second. */
+  liveStart: { url: string; startedAt: number } | null
+  /** Tunes in to RAF RADIO at this moment of the broadcast. False when nothing can go on the air. */
+  goLive: () => boolean
   isPlaying: boolean
   currentTrack: Track | null
   playlist: Track[]
@@ -44,7 +58,10 @@ interface AudioContextType {
    */
   replayToken: number
   retryToken: number
-  playTrack: (track: Track) => void
+  /** Plays a pick, which takes the radio off the air until `goLive`. */
+  playTrack: (track: Track, from?: TrackSource) => void
+  /** After a jam: rejoins the broadcast on the air, or starts the pick again from where it came. */
+  retryTrack: () => void
   pauseTrack: () => void
   resumeTrack: () => void
   togglePlay: () => void
@@ -85,6 +102,11 @@ export function AudioProvider({ children }: { children: ReactNode }) {
   const [retryToken, setRetryToken] = useState(0)
   const [volume, updateVolume] = useState(80)
   const [seekRequest, setSeekRequest] = useState<AudioContextType["seekRequest"]>(null)
+  const [onAir, setOnAir] = useState(false)
+  const [source, setSource] = useState<TrackSource | null>(null)
+  const [liveStart, setLiveStart] = useState<AudioContextType["liveStart"]>(null)
+  // When the live track leaves the air, so the next one is always the one after it.
+  const liveEndsRef = useRef(0)
   const engineRef = useRef<AudioEngine | null>(null)
 
   const warmTrack = useCallback((url: string) => engineRef.current?.warm(url), [])
@@ -126,7 +148,7 @@ export function AudioProvider({ children }: { children: ReactNode }) {
     setRepeatMode((prev) => (prev === "off" ? "all" : prev === "all" ? "one" : "off"))
   }, [])
 
-  const playTrack = useCallback(
+  const startTrack = useCallback(
     (track: Track) => {
       recoverFromError()
       setError(null)
@@ -152,12 +174,47 @@ export function AudioProvider({ children }: { children: ReactNode }) {
     [currentTrack, recoverFromError],
   )
 
+  const playTrack = useCallback(
+    (track: Track, from?: TrackSource) => {
+      setOnAir(false)
+      setLiveStart(null)
+      setSource(from ?? null)
+      startTrack(track)
+    },
+    [startTrack],
+  )
+
+  // Joins the broadcast at `at`: the track on the air then, from that second.
+  const tuneIn = useCallback(
+    (at: number) => {
+      const moment = onAirAt(at, PROGRAMME)
+      if (!moment) return false
+      liveEndsRef.current = moment.endsAt
+      setOnAir(true)
+      setSource("radio")
+      setPlaylist([moment.track])
+      setLiveStart({ url: moment.track.url, startedAt: moment.startedAt })
+      startTrack(moment.track)
+      return true
+    },
+    [startTrack],
+  )
+
+  const goLive = useCallback(() => tuneIn(clockNow()), [tuneIn])
+
+  const retryTrack = useCallback(() => {
+    if (onAir && goLive()) return
+    if (currentTrack) startTrack(currentTrack)
+  }, [onAir, goLive, currentTrack, startTrack])
+
   const pauseTrack = useCallback(() => {
     setIsPlaying(false)
     setNeedsTap(false)
   }, [])
 
   const resumeTrack = useCallback(() => {
+    // Live radio doesn't wait for you: coming back means rejoining the broadcast.
+    if (onAir && goLive()) return
     if (currentTrack) {
       recoverFromError()
       setError(null)
@@ -165,7 +222,7 @@ export function AudioProvider({ children }: { children: ReactNode }) {
       setIsPlaying(true)
       engineRef.current?.startInGesture(currentTrack.url)
     }
-  }, [currentTrack, recoverFromError])
+  }, [currentTrack, recoverFromError, onAir, goLive])
 
   const togglePlay = useCallback(() => {
     // A press while the stream is still starting means "start", not "pause": when a browser
@@ -180,6 +237,9 @@ export function AudioProvider({ children }: { children: ReactNode }) {
   }, [isPlaying, isLoading, currentTrack, pauseTrack, resumeTrack])
 
   const stopTrack = useCallback(() => {
+    setOnAir(false)
+    setSource(null)
+    setLiveStart(null)
     setIsPlaying(false)
     setCurrentTrack(null)
     setIsLoading(false)
@@ -196,41 +256,48 @@ export function AudioProvider({ children }: { children: ReactNode }) {
     setReplayToken((token) => token + 1)
   }, [])
 
+  // Stepping through a pick's playlist keeps it a pick from the same place.
   const nextTrack = useCallback(() => {
-    if (!currentTrack || playlist.length === 0) return
+    // Nobody skips on live radio.
+    if (onAir || !currentTrack || playlist.length === 0) return
     if (playlist.length === 1 && playlist[0].id === currentTrack.id) return requestReplay()
 
     const currentIndex = playlist.findIndex((track) => track.id === currentTrack.id)
 
     if (shuffle) {
       const randomIndex = getRandomTrackIndex(playlist.length, currentIndex)
-      playTrack(playlist[randomIndex])
+      startTrack(playlist[randomIndex])
       return
     }
 
     const nextIndex = (currentIndex + 1) % playlist.length
-    playTrack(playlist[nextIndex])
-  }, [currentTrack, playlist, playTrack, shuffle, requestReplay])
+    startTrack(playlist[nextIndex])
+  }, [currentTrack, playlist, startTrack, shuffle, requestReplay, onAir])
 
   const previousTrack = useCallback(() => {
-    if (!currentTrack || playlist.length === 0) return
+    if (onAir || !currentTrack || playlist.length === 0) return
     if (currentTime > 3 || (playlist.length === 1 && playlist[0].id === currentTrack.id)) return requestReplay()
 
     const currentIndex = playlist.findIndex((track) => track.id === currentTrack.id)
 
     if (shuffle) {
       const randomIndex = getRandomTrackIndex(playlist.length, currentIndex)
-      playTrack(playlist[randomIndex])
+      startTrack(playlist[randomIndex])
       return
     }
 
     const prevIndex = currentIndex < 0 ? playlist.length - 1 : (currentIndex - 1 + playlist.length) % playlist.length
-    playTrack(playlist[prevIndex])
-  }, [currentTrack, playlist, playTrack, shuffle, requestReplay, currentTime])
+    startTrack(playlist[prevIndex])
+  }, [currentTrack, playlist, startTrack, shuffle, requestReplay, currentTime, onAir])
 
   // Called by the player engine when a track naturally finishes.
   const handleTrackEnd = useCallback(() => {
     if (!currentTrack) return
+    // On the air, the broadcast goes on to whatever follows this track.
+    if (onAir) {
+      if (!tuneIn(Math.max(clockNow(), liveEndsRef.current + 1))) setIsPlaying(false)
+      return
+    }
 
     const currentIndex = playlist.findIndex((track) => track.id === currentTrack.id)
     const action = resolveTrackEnd({
@@ -252,19 +319,24 @@ export function AudioProvider({ children }: { children: ReactNode }) {
 
     const nextTrackToPlay = playlist[action.index]
 
-    // Landing back on the current track means "start it over" — playTrack would
+    // Landing back on the current track means "start it over" — startTrack would
     // see the same id and no-op, leaving playback dead.
     if (!nextTrackToPlay || nextTrackToPlay.id === currentTrack.id) {
       requestReplay()
       return
     }
 
-    playTrack(nextTrackToPlay)
-  }, [currentTrack, playlist, playTrack, shuffle, repeatMode, requestReplay])
+    startTrack(nextTrackToPlay)
+  }, [currentTrack, playlist, startTrack, shuffle, repeatMode, requestReplay, onAir, tuneIn])
 
   return (
     <AudioContext.Provider
       value={{
+        onAir,
+        source,
+        liveStart,
+        goLive,
+        retryTrack,
         isPlaying,
         currentTrack,
         playlist,

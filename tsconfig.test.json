@@ -42,6 +42,13 @@
     "lib/radio-stations.test.ts",
     "lib/code-history.ts",
     "lib/code-history.test.ts",
+    "lib/on-air.ts",
+    "lib/on-air.test.ts",
+    "lib/radio-clock.ts",
+    "lib/visitors.ts",
+    "lib/radio-presence.test.ts",
+    "data/on-air.ts",
+    "data/radio-lengths.ts",
     "data/audio-library.ts",
     "data/crates-tracks.ts",
     "data/radio-stations.ts"

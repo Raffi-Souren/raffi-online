@@ -295,7 +295,7 @@ export default function IPodPlayer() {
   const playMusic = useCallback(
     (tracks: Track[], index: number) => {
       setPlaylist(tracks)
-      playTrack(tracks[index])
+      playTrack(tracks[index], "ipod")
       navigate("nowPlaying", index)
     },
     [navigate, playTrack, setPlaylist],

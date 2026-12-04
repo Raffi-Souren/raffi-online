@@ -59,6 +59,7 @@ app/
   components/             — All feature components (windows, taskbar, games, etc.)
   api/scores/             — Game leaderboard API (Neon Postgres)
   api/news/               — Daily news wire: reads public RSS/Atom feeds, cached per edition
+  api/radio/              — RAF RADIO: what's on the air (GET) and the listener heartbeat (POST)
 components/
   ui/                     — Shared UI primitives (WindowShell, DesktopIcon, StartMenu, Button, etc.)
   easter/                 — QuestionBlock easter egg
@@ -66,10 +67,15 @@ data/
   research-papers.ts       — Shared authored papers and collected reading
   crates-tracks.ts        — 233 SoundCloud tracks for DiggingInTheCrates
   radio-stations.ts       — The three tapes on the radio deck: BADCO (mixes), CRATE (singles), CLICKWHEEL (the iPod DJ sets)
+  on-air.ts               — RAF RADIO's programme: which tape each show plays (crate shows: singles under 15 minutes)
+  radio-lengths.ts        — Generated: every sound's length in seconds, measured by `pnpm radio:lengths`
   lab/index.ts            — Lab posts on the shelf, plus ARCHIVED_LAB_POSTS (still reachable by link, off the shelf)
 lib/
   news.ts                 — News feeds, lanes (Music, World, Finance, Style, Tech, NYC) and beats, feed parsing, editions (10AM / 3PM / 8PM New York time)
   code-history.ts         — The Architecture Studio's "art of code" eras, their screens, and the layer-tag layout
+  on-air.ts               — RAF RADIO's schedule: shows on the New York clock, a seeded running order per day, what's on at any moment
+  radio-clock.ts          — The radio's shared clock: the device's time, corrected by the server's
+  visitors.ts             — Anonymous visitor keys (HMAC of the address) and heartbeat parsing
 ```
 
 ### Key Components
@@ -91,7 +97,8 @@ lib/
 | ProjectsWindow | `app/components/ProjectsWindow.tsx` | Portfolio project cards. |
 | QuestionBlock | `components/easter/QuestionBlock.tsx` | Mario easter egg — opens DiggingInTheCrates. |
 | NewsWindow | `app/components/NewsWindow.tsx` | Daily headlines with short summaries by lane (Music, World, Finance, Style, Tech, NYC). Uses the site font. Data from `/api/news` via `app/components/news/useNews.ts`. |
-| RadioTuner | `app/components/RadioTuner.tsx` | The tape deck shared by the welcome card and taskbar: three tapes from `data/radio-stations.ts`, drawn by `app/components/radio/Cassette.tsx`. |
+| RadioTuner | `app/components/RadioTuner.tsx` | The tape deck shared by the welcome card and taskbar. RAF RADIO (one live station) sits on top; the three tapes from `data/radio-stations.ts` are picks, drawn by `app/components/radio/Cassette.tsx`. |
+| RadioPresence | `app/components/radio/presence.ts` | Mounted once in the layout. Sends the listener heartbeat while tuned in live, shares the "N listening" count (`useListening`) and what's on (`useOnAirNow`). |
 | CodeHistory | `app/components/lab/CodeHistory.tsx` | The Architecture Studio's second wing: five eras of coding as 3D machines that come apart (`code-history-scene.ts`). |
 
 ## Security Considerations
@@ -127,7 +134,10 @@ Add to `NEWS_FEEDS` in `lib/news.ts` with a `lane`. Public RSS or Atom only, no 
 Add to `ARTICLES` in `app/components/NotesWindow.tsx`. Research belongs in `data/research-papers.ts`, which is shared by Notes and the Lab.
 
 ### New SoundCloud track
-Add to `SOUNDCLOUD_TRACKS` array in `data/crates-tracks.ts` with `{ id, title, artist, url }`.
+Add to `SOUNDCLOUD_TRACKS` array in `data/crates-tracks.ts` with `{ id, title, artist, url }`. Then run `pnpm radio:lengths` (it needs a browser and SoundCloud's widget hosts) so RAF RADIO knows its length; a track without a length is never on the air, but can still be picked.
+
+### RAF RADIO
+One station, on the air on the New York clock. The broadcast day runs 6 AM to 6 AM: Morning Crate (6 AM), BADCO Matinee (12 PM), Rush Hour (3 PM), Night Shift (7 PM) and After Hours (10 PM till sign-off), set in `SHOWS` in `lib/on-air.ts`. Each day's running order is a seeded shuffle, so every visitor works out the same song and second from the time alone; a show starts when the song before it ends. Anything played from a tape, the iPod, the ? block, the Tape Shelf or the World is a pick: it takes the deck off the air until "Back to live" (`playTrack(track, source)` vs `goLive()` in `AudioContext`). Live radio has no skip or seek. The listener count lives in Neon (`radio_listeners`, created on first use) and is only shown when `DATABASE_URL` is set; listeners are keyed by an HMAC of their address, at most three per address, and drop off 75 seconds after their last heartbeat.
 
 ### New desktop icon + window
 1. Create window component in `app/components/`

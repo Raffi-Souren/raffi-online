@@ -2,10 +2,21 @@
 
 import { useCallback, useEffect, useRef, useState } from "react"
 import { BADCOMPANY_MIXES } from "@/data/audio-library"
+import { PROGRAMME } from "@/data/on-air"
+import { onAirAt } from "@/lib/on-air"
+import { clockNow } from "@/lib/radio-clock"
 import { useAudio } from "../context/AudioContext"
 
-// "Play a mix" on the welcome card starts this stream, so it is the one worth warming up.
-const WARM_URL = BADCOMPANY_MIXES[0]?.url
+// "Tune in" starts whatever is on the air, so that is the stream worth warming
+// up; the first mix stands in when nothing can go on the air.
+const FALLBACK_WARM_URL = BADCOMPANY_MIXES[0]?.url
+const warmUrl = () => onAirAt(clockNow(), PROGRAMME)?.track.url ?? FALLBACK_WARM_URL
+
+// Visitors who asked to save data only load audio when they press play.
+const savingData = () => {
+  const connection = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection
+  return Boolean(connection?.saveData || /2g$/.test(connection?.effectiveType ?? ""))
+}
 
 interface SoundCloudProgress {
   currentPosition?: number
@@ -91,6 +102,8 @@ export default function GlobalAudioPlayer() {
     registerEngine,
     needsTap,
     setNeedsTap,
+    liveStart,
+    warmTrack,
   } = useAudio()
 
   const [playerUrl, setPlayerUrl] = useState<string | null>(null)
@@ -118,6 +131,11 @@ export default function GlobalAudioPlayer() {
   const handleTrackEndRef = useRef(handleTrackEnd)
   const volumeRef = useRef(volume)
   const currentUrlRef = useRef(currentTrack?.url)
+  // On the air, where the live track started, and the start this player last joined.
+  const liveStartRef = useRef(liveStart)
+  const joinedRef = useRef<typeof liveStart>(null)
+  // A join the widget dropped gets one more seek; this is the start it was tried for.
+  const rejoinedRef = useRef<typeof liveStart>(null)
   useEffect(() => {
     volumeRef.current = volume
   }, [volume])
@@ -125,11 +143,28 @@ export default function GlobalAudioPlayer() {
     currentUrlRef.current = currentTrack?.url
   }, [currentTrack?.url])
   useEffect(() => {
+    liveStartRef.current = liveStart
+  }, [liveStart])
+  useEffect(() => {
     isPlayingRef.current = isPlaying
   }, [isPlaying])
   useEffect(() => {
     handleTrackEndRef.current = handleTrackEnd
   }, [handleTrackEnd])
+
+  // Live radio joins a track mid-way, at the second everyone else is hearing.
+  // `settled` marks the join done once the track is actually playing.
+  const joinLive = useCallback((widget: SoundCloudWidget, url: string | null | undefined, settled: boolean) => {
+    const live = liveStartRef.current
+    if (!live || !url || live.url !== url || joinedRef.current === live) return
+    const seconds = (clockNow() - live.startedAt) / 1000
+    try {
+      if (seconds > 2) widget.seekTo(seconds * 1000)
+    } catch {
+      // The widget went away; the next load joins again.
+    }
+    if (settled) joinedRef.current = live
+  }, [])
 
   const applyVolume = useCallback((widget: SoundCloudWidget | null = widgetRef.current) => {
     try {
@@ -262,12 +297,9 @@ export default function GlobalAudioPlayer() {
     return () => registerEngine(null)
   }, [registerEngine, clearNudge, playOutsideTap, silenceForStart, applyVolume])
 
-  // Warm the player once the page settles, so the first "Play a mix" starts inside its tap.
-  // Visitors who asked to save data only load it when they press play.
+  // Warm the player once the page settles, so the first "Tune in" starts inside its tap.
   useEffect(() => {
-    if (playerUrl || !WARM_URL) return
-    const connection = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection
-    if (connection?.saveData || /2g$/.test(connection?.effectiveType ?? "")) return
+    if (playerUrl || !FALLBACK_WARM_URL || savingData()) return
     const idleWindow = window as Window & {
       requestIdleCallback?: (callback: () => void, options?: { timeout: number }) => number
       cancelIdleCallback?: (handle: number) => void
@@ -275,8 +307,10 @@ export default function GlobalAudioPlayer() {
     let idle: number | null = null
     const warm = () => {
       if (loadedUrlRef.current) return
-      loadedUrlRef.current = WARM_URL
-      setPlayerUrl(WARM_URL)
+      const url = warmUrl()
+      if (!url) return
+      loadedUrlRef.current = url
+      setPlayerUrl(url)
     }
     const timer = window.setTimeout(() => {
       if (idleWindow.requestIdleCallback) idle = idleWindow.requestIdleCallback(warm, { timeout: 3000 })
@@ -287,6 +321,27 @@ export default function GlobalAudioPlayer() {
       if (idle !== null) idleWindow.cancelIdleCallback?.(idle)
     }
   }, [playerUrl])
+
+  // While nothing is picked, keep whatever is on the air warm as the songs change,
+  // so a tap on "Tune in" still starts inside the tap. Only while the page is in view.
+  useEffect(() => {
+    if (!widgetReady || currentTrack || savingData()) return
+    let timer = 0
+    const rewarm = () => {
+      window.clearTimeout(timer)
+      if (document.hidden) return
+      const moment = onAirAt(clockNow(), PROGRAMME)
+      if (!moment) return
+      warmTrack(moment.track.url)
+      timer = window.setTimeout(rewarm, Math.max(5_000, moment.endsAt - clockNow() + 1_000))
+    }
+    rewarm()
+    document.addEventListener("visibilitychange", rewarm)
+    return () => {
+      window.clearTimeout(timer)
+      document.removeEventListener("visibilitychange", rewarm)
+    }
+  }, [widgetReady, currentTrack, warmTrack])
 
   // Mount the hidden iframe once, using the first track that gets selected.
   useEffect(() => {
@@ -322,6 +377,7 @@ export default function GlobalAudioPlayer() {
           const readyUrl = playerUrl
           readyUrlRef.current = readyUrl
           applyVolume(widget)
+          joinLive(widget, readyUrl, false)
           // Warmed before anyone pressed play: stay quiet until a track is chosen.
           if (currentUrlRef.current !== readyUrl) return
           widget.getDuration((d: number) => {
@@ -341,6 +397,7 @@ export default function GlobalAudioPlayer() {
           audibleRef.current = true
           if (gainRef.current < 1 && !fadeRef.current) fadeTo(1, 700)
           if (!readyUrlRef.current || readyUrlRef.current !== currentUrlRef.current) return
+          joinLive(widget, readyUrlRef.current, true)
           clearNudge()
           setNeedsTap(false)
           setLoading(false)
@@ -354,6 +411,17 @@ export default function GlobalAudioPlayer() {
             data?.currentPosition !== undefined
           ) {
             setCurrentTime(data.currentPosition / 1000)
+            // On the air, a join the widget dropped leaves this far behind the broadcast:
+            // seek once more. Never back: a song that ended a moment early starts the
+            // next one a moment ahead, and that's fine.
+            const live = liveStartRef.current
+            if (live && joinedRef.current === live && rejoinedRef.current !== live && live.url === readyUrlRef.current) {
+              const behind = (clockNow() - live.startedAt) / 1000 - data.currentPosition / 1000
+              if (behind > 8) {
+                rejoinedRef.current = live
+                widget.seekTo(clockNow() - live.startedAt)
+              }
+            }
             if (isPlayingRef.current) {
               setLoading(false)
               // Never left quiet: anything playing without a fade comes back up.
@@ -403,7 +471,7 @@ export default function GlobalAudioPlayer() {
       readyUrlRef.current = null
       setWidgetReady(false)
     }
-  }, [playerUrl, retryToken, setLoading, setDuration, setCurrentTime, setError, pauseTrack, playOutsideTap, clearNudge, setNeedsTap, applyVolume, fadeTo])
+  }, [playerUrl, retryToken, setLoading, setDuration, setCurrentTime, setError, pauseTrack, playOutsideTap, clearNudge, setNeedsTap, applyVolume, fadeTo, joinLive])
 
   useEffect(() => {
     // A stream waiting for a tap is fine as it is; the timeout is for streams that never load.
@@ -467,6 +535,7 @@ export default function GlobalAudioPlayer() {
           if (widgetRef.current !== widget || currentUrlRef.current !== url) return
           readyUrlRef.current = url
           applyVolume(widget)
+          joinLive(widget, url, false)
           widget.getDuration((d: number) => {
             if (currentUrlRef.current === url && d && d > 0) setDuration(d / 1000)
           })
@@ -477,7 +546,7 @@ export default function GlobalAudioPlayer() {
     }
     if (audibleRef.current) fadeTo(0, 220, load)
     else load()
-  }, [currentTrack?.url, widgetReady, setLoading, setCurrentTime, setDuration, playOutsideTap, applyVolume, fadeTo, stopFade, settle])
+  }, [currentTrack?.url, widgetReady, setLoading, setCurrentTime, setDuration, playOutsideTap, applyVolume, fadeTo, stopFade, settle, joinLive])
 
   // Reflect play/pause toggles onto the widget: a pause eases out, a play eases in.
   useEffect(() => {
@@ -513,6 +582,13 @@ export default function GlobalAudioPlayer() {
   useEffect(() => {
     if (widgetReady) applyVolume()
   }, [volume, widgetReady, applyVolume])
+
+  // Rejoining live on the track that's already loaded: no load, no new PLAY, so seek now.
+  useEffect(() => {
+    const widget = widgetRef.current
+    if (!widget || !widgetReady || !liveStart || readyUrlRef.current !== liveStart.url || !audibleRef.current) return
+    joinLive(widget, liveStart.url, true)
+  }, [liveStart, widgetReady, joinLive])
 
   useEffect(() => {
     if (widgetReady && seekRequest?.trackId === currentTrack?.id && seekRequest) {
