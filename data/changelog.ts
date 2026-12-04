@@ -7,7 +7,7 @@
 export type ChangeKind = "new" | "mix" | "tweak" | "fix" | "retired"
 
 /** Somewhere on the desktop a line can open. */
-export type ChangeLink = "radio" | "news" | "studio" | "world" | "games" | "blogroll" | "system" | "replay"
+export type ChangeLink = "radio" | "news" | "studio" | "world" | "games" | "blogroll" | "system" | "replay" | "startup"
 
 export interface Change {
   kind: ChangeKind
@@ -33,6 +33,7 @@ export const CHANGELOG: readonly ChangeDay[] = [
   {
     date: "2026-12-04",
     changes: [
+      { kind: "new", open: "startup", text: "RAF OS opens on a menu now, like an old IBM terminal: Command ===>, F-keys and a status line. Ask it about Raf's work; every answer runs five times and shows how many runs agreed." },
       { kind: "new", open: "radio", text: "RAF RADIO is on the air: one station on New York time, so everyone tuned in hears the same second. Five shows a day, from Morning Crate at 6 AM to After Hours till sign-off." },
       { kind: "tweak", text: "The tapes, the iPod, the ? block and the World play your pick. Back to live returns you to the broadcast." },
       { kind: "new", open: "replay", text: "REPLAY.EXE: a mix and an agent run, replayed side by side. Both runs end the same way; the replay shows where their paths split." },

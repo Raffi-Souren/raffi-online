@@ -27,7 +27,7 @@ export function configuredProviders(env: Environment = process.env): ProviderCon
   return providers
 }
 
-export function routingPlan(request: RunRequest, providers: ProviderConfig[]) {
+export function routingPlan(request: Pick<RunRequest, "provider" | "allowGoogle">, providers: ProviderConfig[]) {
   const chosen = request.provider ?? "auto"
   const permitted = providers.filter((item) => item.provider !== "gemini" || request.allowGoogle === true)
   if (chosen !== "auto") {
@@ -57,9 +57,9 @@ function temporaryProviderFailure(error: unknown) {
 }
 
 /** A whole comparison stays in one request. Never fall back after a refusal or invalid review. */
-export async function runRoutedReview(
+export async function runRoutedReview<T extends object = { result: Critique; model: string; modelRequest: unknown }>(
   plan: ReturnType<typeof routingPlan>,
-  invoke: (config: ProviderConfig) => Promise<{ result: Critique; model: string; modelRequest: unknown }>,
+  invoke: (config: ProviderConfig) => Promise<T>,
   signal: AbortSignal,
   deadline: number,
   now = Date.now,

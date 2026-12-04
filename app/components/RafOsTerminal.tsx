@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react"
 import { ArrowUpRight, Download, FileText, X } from "lucide-react"
 import WindowShell, { useWindowActivity } from "../../components/ui/WindowShell"
+import RafOsShell from "./raf-os/RafOsShell"
+import type { AskOpen } from "../../lib/raf-os-ask"
 import {
   CHANGE_LABELS,
   GPT_BACKUP,
@@ -54,7 +56,16 @@ const statusLabels = {
   reported_evidence: "Reported evidence",
   supplied_document: "Supplied document",
 }
-type Props = { isOpen: boolean; isMinimized: boolean; onClose: () => void; onMinimize: () => void }
+type Props = {
+  isOpen: boolean
+  isMinimized: boolean
+  onClose: () => void
+  onMinimize: () => void
+  /** Open the desktop window a shell answer or command points to. */
+  onOpen: (open: AskOpen, fact?: string) => void
+}
+/** RAF OS opens on the shell's menu; the venture review is a program it launches. */
+type Program = "shell" | "review"
 type View = "draft" | "review" | "changes" | "protocol" | "privacy"
 type FollowUp = {
   kind: "challenge" | "revision"
@@ -109,8 +120,9 @@ function References({ ids, sources }: { ids: string[]; sources: Source[] }) {
   )
 }
 
-export default function RafOsTerminal({ isOpen, isMinimized, onClose, onMinimize }: Props) {
+export default function RafOsTerminal({ isOpen, isMinimized, onClose, onMinimize, onOpen }: Props) {
   const { active: windowActive } = useWindowActivity()
+  const [program, setProgram] = useState<Program>("shell")
   const [draft, setDraft] = useState("")
   const [deck, setDeck] = useState<Submission["deck"]>(null)
   const [previousDraft, setPreviousDraft] = useState("")
@@ -134,7 +146,7 @@ export default function RafOsTerminal({ isOpen, isMinimized, onClose, onMinimize
   const [challengeTarget, setChallengeTarget] = useState<{ run: SessionRun; topic: string; observation: string } | null>(null)
   const [reviewChallenge, setReviewChallenge] = useState("")
   const [showCommands, setShowCommands] = useState(false)
-  const [focusTarget, setFocusTarget] = useState<"pitch" | "challenge" | "result" | null>(null)
+  const [focusTarget, setFocusTarget] = useState<"pitch" | "challenge" | "result" | "program" | "shell" | null>(null)
   const [revealSection, setRevealSection] = useState<"pilot" | "valueprop" | null>(null)
   const [freshFocus, setFreshFocus] = useState<"pilot" | "valueprop" | null>(null)
   const request = useRef<AbortController | null>(null)
@@ -146,6 +158,9 @@ export default function RafOsTerminal({ isOpen, isMinimized, onClose, onMinimize
   const commandField = useRef<HTMLInputElement>(null)
   const challengeField = useRef<HTMLTextAreaElement>(null)
   const resultHeading = useRef<HTMLHeadingElement>(null)
+  const programHeading = useRef<HTMLHeadingElement>(null)
+  const shellInput = useRef<HTMLInputElement>(null)
+  const shellHeading = useRef<HTMLHeadingElement>(null)
   const fullReview = useRef<HTMLDetailsElement>(null)
   const pilotDetails = useRef<HTMLDetailsElement>(null)
   const valuePropDetails = useRef<HTMLDetailsElement>(null)
@@ -157,7 +172,14 @@ export default function RafOsTerminal({ isOpen, isMinimized, onClose, onMinimize
 
   useEffect(() => {
     if (!focusTarget || !isOpen || isMinimized || !windowActive) return
-    const target = focusTarget === "pitch" ? pitchField.current : focusTarget === "challenge" ? challengeField.current : resultHeading.current
+    // On a touch screen, land on a heading rather than open the keyboard.
+    const fine = window.matchMedia("(pointer: fine)").matches
+    const target =
+      focusTarget === "pitch" ? pitchField.current
+      : focusTarget === "challenge" ? challengeField.current
+      : focusTarget === "program" ? programHeading.current
+      : focusTarget === "shell" ? (fine ? shellInput.current : shellHeading.current)
+      : resultHeading.current
     if (target) {
       const frame = requestAnimationFrame(() => {
         target.focus()
@@ -165,7 +187,7 @@ export default function RafOsTerminal({ isOpen, isMinimized, onClose, onMinimize
       })
       return () => cancelAnimationFrame(frame)
     }
-  }, [focusTarget, view, selectedId, challengeTarget, isOpen, isMinimized, windowActive])
+  }, [focusTarget, view, selectedId, challengeTarget, program, isOpen, isMinimized, windowActive])
 
   useEffect(() => {
     if (!revealSection || view !== "review" || !isOpen || isMinimized || !windowActive) return
@@ -248,6 +270,19 @@ export default function RafOsTerminal({ isOpen, isMinimized, onClose, onMinimize
     } finally {
       if (fileEpoch.current === epoch) setFileBusy(false)
     }
+  }
+
+  /** Launch the review from the shell, and run one of its slash commands if one was typed there. */
+  function openReview(slash?: string) {
+    setProgram("review")
+    setFocusTarget(!slash && view === "draft" && window.matchMedia("(pointer: fine)").matches ? "pitch" : "program")
+    if (slash) command(slash)
+  }
+
+  function toMenu() {
+    setClearPending(false)
+    setProgram("shell")
+    setFocusTarget("shell")
   }
 
   const cancel = () => {
@@ -452,10 +487,11 @@ export default function RafOsTerminal({ isOpen, isMinimized, onClose, onMinimize
         if (active) download(reviewMarkdown(active), "raf-os-review.md", "text/markdown")
       },
       "/clear": () => setClearPending(true),
+      "/menu": toMenu,
     }
     const execute = commands[value.trim().toLowerCase()]
     if (execute) execute()
-    else setNotice("Unknown command. Use /help to see the available actions.")
+    else setNotice("Unknown command. Use /help to see the available actions, or /menu to go back to the menu.")
   }
 
   async function exportAudit() {
@@ -644,7 +680,7 @@ export default function RafOsTerminal({ isOpen, isMinimized, onClose, onMinimize
       onMinimize={onMinimize}
       hidden={!isOpen || isMinimized}
       fullBleed
-      initialFocusRef={pitchField}
+      initialFocusRef={program === "shell" ? shellInput : pitchField}
       className="raf-window"
       maxWidth="840px"
       compact
@@ -663,10 +699,44 @@ export default function RafOsTerminal({ isOpen, isMinimized, onClose, onMinimize
           lineHeight: 1.6,
           colorScheme: "dark",
         }}
+        onKeyDown={(event) => {
+          // The review's F-keys, like the shell's: F1 help, F3 back to the menu.
+          if (program !== "review" || event.defaultPrevented) return
+          if (event.key === "F3") {
+            event.preventDefault()
+            toMenu()
+          } else if (event.key === "F1") {
+            event.preventDefault()
+            showHelp()
+          }
+        }}
       >
+        <RafOsShell
+          hidden={program !== "shell"}
+          open={isOpen}
+          shown={isOpen && !isMinimized}
+          available={available}
+          inputRef={shellInput}
+          headingRef={shellHeading}
+          onReview={openReview}
+          onOpen={onOpen}
+          onExit={onClose}
+        />
+        {program === "review" && <>
         <header className="raf-header" style={{ padding: "var(--raf-header-padding, 18px 24px 12px)" }}>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
-            <h1 style={{ color: green, fontSize: 17, fontWeight: 600, margin: 0 }}>VENTURE REVIEW</h1>
+            <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
+              <button
+                className="raf-menu-button"
+                onClick={toMenu}
+                aria-label="Back to the RAF OS menu"
+                title="Back to the menu (F3)"
+                style={{ ...control, border: 0, background: "transparent", color: muted, fontSize: 12, padding: "8px 4px 8px 0" }}
+              >
+                ◂ Menu
+              </button>
+              <h1 ref={programHeading} tabIndex={-1} className="raf-program-heading" style={{ color: green, fontSize: 17, fontWeight: 600, margin: 0 }}>VENTURE REVIEW</h1>
+            </div>
             <button onClick={view === "privacy" ? backFromInfo : showHelp} style={{ ...control, border: 0, background: "transparent", color: muted, fontSize: 12 }}>
               {view === "protocol" || view === "privacy" ? "Back" : "Help"}
             </button>
@@ -1236,7 +1306,7 @@ export default function RafOsTerminal({ isOpen, isMinimized, onClose, onMinimize
               </p>
               <h3 style={{ color: green, fontSize: 16 }}>Commands</h3>
               <p style={{ lineHeight: 2 }}>
-                /analyze · /deck · /compare · /iterate · /pilot · /valueprop · /export · /clear · /help
+                /analyze · /deck · /compare · /iterate · /pilot · /valueprop · /export · /clear · /help · /menu
               </p>
               <p style={{ color: muted, fontSize: 12 }}>
                 Commands select app actions. They never execute a shell. Use the Draft fields for your pitch and
@@ -1357,6 +1427,7 @@ export default function RafOsTerminal({ isOpen, isMinimized, onClose, onMinimize
             </div>
           )}
         </footer>
+        </>}
         <style jsx>{`
           .raf-terminal {
             --raf-bg: #030805;
@@ -1397,7 +1468,8 @@ export default function RafOsTerminal({ isOpen, isMinimized, onClose, onMinimize
             outline: 2px solid #a4ffb9;
             outline-offset: 3px;
           }
-          .raf-terminal .raf-result-heading:focus-visible {
+          .raf-terminal .raf-result-heading:focus-visible,
+          .raf-terminal .raf-program-heading:focus-visible {
             outline: none;
           }
           @media (max-width: 600px) {

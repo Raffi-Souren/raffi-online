@@ -290,6 +290,8 @@ try {
       ])
       const terminal = page.locator('[role="dialog"][data-window-id="startup"]')
       await terminal.waitFor({ state: "visible" })
+      // RAF OS opens on its menu; the review is option 1.
+      await terminal.locator('[data-shell-option="review"]').click()
       await terminal.getByRole("heading", { name: "VENTURE REVIEW", exact: true }).waitFor()
       const pitch = terminal.getByRole("textbox", { name: "Your pitch", exact: true })
       assert.equal(await pitch.inputValue(), "", "Opening RAF OS should not invent or submit a pitch")

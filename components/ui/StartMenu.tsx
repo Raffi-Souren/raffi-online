@@ -42,7 +42,7 @@ export default function StartMenu({ isOpen, onClose, onOpenWindow, onShowWelcome
     { icon: "🧪", label: "Lab", description: "Experiments, papers & architecture", action: () => onOpenWindow("lab") },
     { icon: "🛠️", label: "Projects", description: "Things being made", action: () => onOpenWindow("projects") },
     { icon: "📝", label: "Notes", description: "Writing, research & talks", action: () => onOpenWindow("notes") },
-    { icon: "💡", label: "RAF OS", description: "AI pitch review", action: () => onOpenWindow("startup") },
+    { icon: "💡", label: "RAF OS", description: "Terminal: ask, pitch review", action: () => onOpenWindow("startup") },
     { icon: "🖥️", label: "My Computer", description: "System properties & high scores", action: () => onOpenWindow("system") },
     { icon: "⏯️", label: "REPLAY.EXE", description: "Same ending, different path", action: () => onOpenWindow("replay") },
     { icon: "🗒️", label: "CHANGELOG.txt", description: "What’s new on the site", action: () => onOpenWindow("changelog") },

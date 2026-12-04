@@ -155,7 +155,8 @@ const networkFailure = () =>
     providerParameter: "unknown",
   })
 
-export function parseGeminiResponse(value: unknown, sources: Source[], comparing: boolean) {
+/** The JSON text of a finished, unblocked Gemini reply, and the model that wrote it. */
+export function geminiText(value: unknown): { text: string; model: string } {
   const parsed = envelopeSchema.safeParse(value)
   if (!parsed.success || parsed.data.error) throw unreadable()
   const { promptFeedback, candidates, modelVersion } = parsed.data
@@ -174,11 +175,13 @@ export function parseGeminiResponse(value: unknown, sources: Source[], comparing
   }
   const parts = candidate.content?.parts.filter((part) => !part.thought)
   if (!modelVersion || !parts?.length || parts.some((part) => typeof part.text !== "string")) throw unreadable()
+  return { text: parts.map((part) => part.text).join(""), model: modelVersion }
+}
+
+export function parseGeminiResponse(value: unknown, sources: Source[], comparing: boolean) {
+  const { text, model } = geminiText(value)
   try {
-    return {
-      result: validateCritique(JSON.parse(parts.map((part) => part.text).join("")), sources, comparing),
-      model: modelVersion,
-    }
+    return { result: validateCritique(JSON.parse(text), sources, comparing), model }
   } catch (error) {
     throw reviewValidationFailure(error)
   }
@@ -446,13 +449,23 @@ export async function checkGeminiModel(model: string, apiKey: string, signal: Ab
   }
 }
 
-export async function requestGemini(
+export function requestGemini(
   request: ReturnType<typeof buildGeminiRequest>,
   apiKey: string,
   sources: Source[],
   comparing: boolean,
   signal: AbortSignal,
 ) {
+  return requestGeminiWith(request, apiKey, signal, (value) => parseGeminiResponse(value, sources, comparing))
+}
+
+/** POSTs one generateContent request and hands the reply to `read`. */
+export async function requestGeminiWith<T>(
+  request: ReturnType<typeof buildGeminiRequest>,
+  apiKey: string,
+  signal: AbortSignal,
+  read: (value: unknown) => T,
+): Promise<T> {
   if (!modelName.test(request.model) || !apiKey) throw new RafHttpError("The model configuration is unavailable.", 503)
   const controller = new AbortController()
   const abort = () => controller.abort()
@@ -511,7 +524,7 @@ export async function requestGemini(
       })
     }
     const value = await readProviderJson(response.body, 256_000, controller.signal)
-    return parseGeminiResponse(value, sources, comparing)
+    return read(value)
   } catch (error) {
     if (controller.signal.aborted) throw interrupted()
     if (error instanceof RafHttpError) throw error

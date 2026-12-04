@@ -60,11 +60,13 @@ app/
   api/scores/             — Game leaderboard API (Neon Postgres)
   api/news/               — Daily news wire: reads public RSS/Atom feeds, cached per edition
   api/radio/              — RAF RADIO: what's on the air (GET) and the listener heartbeat (POST)
+  api/raf-os/             — RAF OS venture review (POST), and `ask/` for the shell's questions (POST), both same-origin and rate-limited
 components/
   ui/                     — Shared UI primitives (WindowShell, DesktopIcon, StartMenu, Button, etc.)
   easter/                 — QuestionBlock easter egg
 data/
   research-papers.ts       — Shared authored papers and collected reading
+  projects.ts             — What Raf has built: the Projects window and RAF OS's `work` and `ask` read it
   crates-tracks.ts        — 233 SoundCloud tracks for DiggingInTheCrates
   radio-stations.ts       — The three tapes on the radio deck: BADCO (mixes), CRATE (singles), CLICKWHEEL (the iPod DJ sets)
   on-air.ts               — RAF RADIO's programme: which tape each show plays (crate shows: singles under 15 minutes)
@@ -78,6 +80,9 @@ lib/
   on-air.ts               — RAF RADIO's schedule: shows on the New York clock, a seeded running order per day, what's on at any moment
   radio-clock.ts          — The radio's shared clock: the device's time, corrected by the server's
   visitors.ts             — Anonymous visitor keys (HMAC of the address) and heartbeat parsing
+  raf-os-shell.ts         — RAF OS shell: commands, menu numbers and aliases, what a typed line means, history, the replay notes
+  raf-os-ask.ts           — RAF OS `ask`: the fact sheet built from the site's own data, the strict answer schema, the replay check
+  raf-os-ask-server.ts    — Runs a question five times on one model, and words ask's errors
   replay.ts               — Lines two runs up step by step, finds where they split, counts agreement on the ending and on the path
 ```
 
@@ -104,6 +109,8 @@ lib/
 | RadioPresence | `app/components/radio/presence.ts` | Mounted once in the layout. Sends the listener heartbeat while tuned in live, shares the "N listening" count (`useListening`) and what's on (`useOnAirNow`). |
 | ChangelogWindow | `app/components/ChangelogWindow.tsx` | CHANGELOG.txt: lines from `data/changelog.ts`, filterable by kind; a line with `open` opens that part of the desktop. |
 | ReplayWindow | `app/components/ReplayWindow.tsx` | REPLAY.EXE: a mix and an agent run side by side, each pair with the same ending, and where their paths split. One transport (Replay, Step, To the split, All) drives both decks. |
+| RafOsTerminal | `app/components/RafOsTerminal.tsx` | RAF OS. Opens on the shell (`app/components/raf-os/RafOsShell.tsx`); the venture review is program 1, with `◂ Menu`, F3 or `/menu` back. The shell stays mounted while the review runs, so its screen survives the round trip. |
+| RafOsShell | `app/components/raf-os/RafOsShell.tsx` | An ISPF-style option menu in 3270 colours (styles: `.raf-shell` in `globals.css`): `Command ===>`, history, Tab completion, F1/F3, a status line. `ask` answers from the fact sheet and prints its replay check. |
 | CodeHistory | `app/components/lab/CodeHistory.tsx` | The Architecture Studio's second wing: five eras of coding as 3D machines that come apart (`code-history-scene.ts`). |
 
 ## Security Considerations
@@ -146,6 +153,9 @@ When something ships, add a line to the top day in `data/changelog.ts` (or a new
 
 ### REPLAY.EXE
 A replay is runs of the same thing (`ReplayRun`: ordered steps and an outcome) in `data/replay.ts`. Steps match across runs by `id`, so give the same move or tool call the same id in every run. `alignRuns` lines two runs up (steps both took share a row; different moves at one point sit opposite each other; a skipped or reordered step sits opposite a gap), and the window compares each run against `baseline`. The replays are illustrations and say so; link to the real thing (Ghost Deck, the DFAH-Bench explorer) rather than presenting made-up runs as results.
+
+### RAF OS shell and ask
+RAF OS opens on its menu: review, ask, work, papers, replay and radio, by number or name (`SHELL_COMMANDS` in `lib/raf-os-shell.ts`). A line that reads like a question is asked; a slash command launches the review and runs there. `ask` answers only from `ASK_FACTS` in `lib/raf-os-ask.ts`, which is built from `data/` (About, papers, projects, Lab, the desktop), so a new paper or project is covered once it's in `data/`; keep the sheet under the size the unit test sets, since it goes out five times a question. Each question asks for consent once per session, runs five times on one provider and model (`store: false`), and the answer comes from the largest group of runs that cited the same facts. Wording may differ; the facts may not. Errors are reworded for a question by `askFailure`, and questions share the review's hourly and daily limits.
 
 ### RAF RADIO
 One station, on the air on the New York clock. The broadcast day runs 6 AM to 6 AM: Morning Crate (6 AM), BADCO Matinee (12 PM), Rush Hour (3 PM), Night Shift (7 PM) and After Hours (10 PM till sign-off), set in `SHOWS` in `lib/on-air.ts`. Each day's running order is a seeded shuffle, so every visitor works out the same song and second from the time alone; a show starts when the song before it ends. Anything played from a tape, the iPod, the ? block, the Tape Shelf or the World is a pick: it takes the deck off the air until "Back to live" (`playTrack(track, source)` vs `goLive()` in `AudioContext`). Live radio has no skip or seek. The listener count lives in Neon (`radio_listeners`, created on first use) and is only shown when `DATABASE_URL` is set; listeners are keyed by an HMAC of their address, at most three per address, and drop off 75 seconds after their last heartbeat.

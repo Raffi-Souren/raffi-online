@@ -40,7 +40,7 @@ const DESKTOP_SHORTCUTS = [
   { action: "lab", icon: "🧪", label: "LAB", description: "Experiments, papers & architecture" },
   { action: "projects", icon: "🛠️", label: "PROJECTS", description: "Things being made" },
   { action: "notes", icon: "📝", label: "NOTES", description: "Writing, research & talks" },
-  { action: "startup", icon: "💡", label: "RAF OS", description: "AI pitch review" },
+  { action: "startup", icon: "💡", label: "RAF OS", description: "Terminal: ask, pitch review" },
   { action: "replay", icon: "⏯️", label: "REPLAY.EXE", description: "Same ending, different path" },
   { action: "changelog", icon: "🗒️", label: "CHANGELOG.txt", description: "What’s new on the site" },
 ] as const
@@ -360,6 +360,15 @@ export default function Home() {
             isMinimized={Boolean(minimizedWindows.startup)}
             onClose={() => closeWindow("startup")}
             onMinimize={() => minimizeWindow("startup")}
+            onOpen={(link, fact) => {
+              if (link === "radio") return setRadioOpen(true)
+              if (link === "lab") return openWindow("lab", (fact?.startsWith("lab-") && labSlugFromPath(`/lab/${fact.slice(4)}`)) || undefined)
+              if (link === "notes") {
+                setNotesTab(fact === "writing" ? "articles" : "research")
+                setNotesTabRequest((request) => request + 1)
+              }
+              openWindow(link)
+            }}
           />
         )
       case "system":
