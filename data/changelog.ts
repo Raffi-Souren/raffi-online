@@ -33,6 +33,7 @@ export const CHANGELOG: readonly ChangeDay[] = [
   {
     date: "2026-12-04",
     changes: [
+      { kind: "tweak", text: "raffi.computer has its own icon: a record on the desktop with RAF on the gold label and the tonearm down. It replaces the starter icon in your tabs and on your home screen." },
       { kind: "new", text: "Downtown Dig hands you a receipt at the shop: your records, your rank and a word from behind the counter. Somewhere on the block there's a grail: a mix that isn't on any tape." },
       { kind: "new", open: "studio", text: "Breaking codes, a new wing in the Architecture Studio: how secrets were locked and how each lock fell, from Caesar to post-quantum. Every stop has something to break, and a scorecard shows what quantum computers change." },
       { kind: "new", text: "A post-quantum shelf in the Research library: Shor, Kyber, Dilithium, the SIKE break, Gidney's RSA estimate, and Anthropic's 2026 cryptography papers with the reply to them." },

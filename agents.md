@@ -32,6 +32,7 @@ npm run lint         # lint only
 - No `console.log` in production code
 - No `"latest"` in package.json — always pin dependencies with `^x.y.z`
 - Use `lucide-react` for icons (already installed)
+- The site's own icon (a record on the desktop, RAF on the gold label, tonearm down) is `public/icon.svg`. After editing it, run `node scripts/build-icons.mjs` to redraw `favicon.ico` and `apple-icon.png`
 - Prefer editing existing files over creating new ones
 - Do not create documentation files unless explicitly asked
 
