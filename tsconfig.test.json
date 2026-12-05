@@ -25,6 +25,8 @@
     "lib/brawl-game.test.ts",
     "lib/signal-lost.ts",
     "lib/signal-lost.test.ts",
+    "lib/dead-wax.ts",
+    "lib/dead-wax.test.ts",
     "lib/game-utils.test.ts",
     "lib/desktop-extras.ts",
     "lib/desktop-extras.test.ts",

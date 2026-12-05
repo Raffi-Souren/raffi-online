@@ -15,6 +15,7 @@
     "test:world:graphics": "node public/world/tools/graphics-browser-smoke.mjs",
     "test:world:minimap": "node public/world/tools/minimap-browser-smoke.mjs",
     "test:signal:browser": "node scripts/signal-lost-smoke.mjs",
+    "test:deadwax:browser": "node scripts/dead-wax-smoke.mjs",
     "test:windows:browser": "node scripts/window-controls-smoke.mjs",
     "test:play:browser": "node scripts/qa/play-readiness.mjs",
     "test:lab:browser": "node scripts/lab-smoke.mjs",

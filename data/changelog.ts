@@ -33,6 +33,7 @@ export const CHANGELOG: readonly ChangeDay[] = [
   {
     date: "2026-12-05",
     changes: [
+      { kind: "new", open: "games", text: "Dead Wax, a pocket noir shooter in four shades of green. Someone took Raf’s one-of-one test pressing: dive in slow motion through four rainy tracks to get it back." },
       { kind: "tweak", open: "about", text: "The About makes sense now: what Raf does by day, where the music fits, and what this desktop is for." },
     ],
   },

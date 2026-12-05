@@ -17,6 +17,7 @@ const GAME_COMPONENTS = {
   "signal-lost": dynamic(() => import("./SignalLostGame")),
   dockyard: dynamic(() => import("./DockyardGame")),
   "block-party-brawl": dynamic(() => import("./BlockPartyBrawl")),
+  "dead-wax": dynamic(() => import("./DeadWaxGame")),
 }
 
 type GameId = keyof typeof GAME_COMPONENTS
@@ -137,6 +138,15 @@ const GAMES: Game[] = [
     icon: "📡",
     color: "#d9bcc7",
   },
+  {
+    id: "dead-wax",
+    name: "Dead Wax",
+    device: "Raffi Pocket",
+    category: "Originals",
+    description: "Pocket noir in four shades of green. Dive in slow motion through four rainy tracks to win back a stolen test pressing.",
+    icon: "💿",
+    color: "#c9d9a4",
+  },
 ]
 
 const WEB_GAMES: WebGame[] = [
@@ -166,6 +176,7 @@ const WEB_GAMES: WebGame[] = [
 // intrinsic height and a top-aligned scroll origin so every control is reachable.
 const VIEWPORT_GAMES = new Set<GameId>([
   "signal-lost",
+  "dead-wax",
   "block-party-brawl",
   "borough-gp",
   "dockyard",
