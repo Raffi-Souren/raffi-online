@@ -427,11 +427,12 @@ assert.equal((await desktop.evaluate(() => window.RAFFI_WORLD.getState())).compl
 
 // Tier 2: catch only after full hold. The player is still parked in the DEAL
 // CLOCK loaner, stopped, so the police can make the arrest (police-core).
-const loanerParked = await desktop.evaluate(async () => {
+const loanerArchetype = await desktop.evaluate(async () => {
   const { player } = await import('/world/game/player.js')
-  return { archetype: player.vehicle?.archetypeId, x: player.vehicle?.x, z: player.vehicle?.z }
+  window.__ONBOARDING_LOANER__ = player.vehicle
+  return player.vehicle?.archetypeId
 })
-assert.equal(loanerParked.archetype, dealClock.startVehicle.archetype, 'expected to wait out tier 2 in the loaner')
+assert.equal(loanerArchetype, dealClock.startVehicle.archetype, 'expected to wait out tier 2 in the loaner')
 await desktop.evaluate(() => window.RAFFI_WORLD.setComplianceTier(2))
 await waitGameFrames(desktop)
 pursuit = await desktop.evaluate(() => window.RAFFI_WORLD.pursuitSnapshot())
@@ -542,8 +543,12 @@ assert.ok(
 )
 
 // Back into the mission loaner the arrest left at the kerb (generated mesh
-// with paint ranges), with the same live E interaction.
-await desktop.evaluate(({ x, z }) => window.RAFFI_WORLD.teleport(x, z), loanerParked)
+// with paint ranges), with the same live E interaction. Officers pulled onto
+// the car by the debug hook shove it along, so walk to where it ended up.
+await desktop.evaluate(() => {
+  const loaner = window.__ONBOARDING_LOANER__
+  window.RAFFI_WORLD.teleport(loaner.x, loaner.z)
+})
 await waitGameFrames(desktop)
 await pressKey(desktop, 'e')
 await waitGameFrames(desktop)
