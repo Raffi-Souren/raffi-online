@@ -429,6 +429,13 @@ function resultMustBeRead() {
   return state.mode !== 'vehicle'
 }
 
+/** The police made an arrest (pursuit.js): whatever job you were on is off. */
+export function failMissionForArrest() {
+  if (!run) return false
+  failMission('m-arrested')
+  return true
+}
+
 function failMission(line) {
   const mission = run?.mission
   if (!mission) return

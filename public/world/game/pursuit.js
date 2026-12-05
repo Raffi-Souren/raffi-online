@@ -1,14 +1,17 @@
 /**
- * RAFFI WORLD — COMPLIANCE pursuit runtime.
+ * RAFFI WORLD — the police (pursuit runtime).
  *
- * Compiles pursuer rosters from data/npcs.json, pools generated meshes, chases
- * the player, and runs the calendar-invite catch contract. Reply All Repaint
- * cancels pursuit immediately via compliance hooks.
+ * Compiles patrol rosters from data/npcs.json by HEAT tier, pools generated
+ * meshes (a drone overhead, an officer on foot, white patrol cars with a
+ * red-and-blue bar), chases the player with sirens, and makes the arrest
+ * (police-core): the cuffs only go on once you have stopped or are on foot.
+ * The arrest itself (a fine, out of the car, the job called off) is main.js's
+ * answer to the 'arrested' event. Reply All Repaint still clears it all.
  */
 
 import * as THREE from 'three'
 import { state, data, bus } from '../engine/state.js'
-import { setCompliance, toast } from './hud.js'
+import { setCompliance } from './hud.js'
 import { queueDialogue } from './dialogue.js'
 import { player } from './player.js'
 import { makePed, animatePed } from '../gen/peds.js'
@@ -17,6 +20,7 @@ import { nearestRoad } from '../gen/roads.js'
 import { resolveCircle, clampToBounds } from '../engine/physics.js'
 import { actorCollisionBodies } from '../engine/actor-collisions.js'
 import { createPursuitNav, pursuitSpawn, stepPursuitCar } from './pursuit-drive.js'
+import { canBeArrested, cooledHeat } from './police-core.js'
 import {
   compilePursuitRoster,
   complianceTuning,
@@ -46,6 +50,8 @@ let phaseT = 0
 let currentTier = 0
 let catchLineIndex = 0
 let barkT = 0
+let sirenT = 0
+let sirenHigh = false
 let nav = null
 
 export function initPursuit(options) {
@@ -75,7 +81,8 @@ function buildPools() {
   for (let i = 0; i < MAX_POOL.foot; i++) {
     const mesh = makePed(data.npcs, 'suit', 'pursuer-foot-' + i, materials.actor, atlas, data.blocks.vertexLighting, {
       includeShadow: false,
-      colors: { shirt: '#2A2E38', pants: '#1A1C22', cap: '#111318' },
+      // A patrol officer's navy, with the cap.
+      colors: { shirt: '#22304F', pants: '#151B2C', cap: '#121826' },
     })
     mesh.visible = false
     scene.add(mesh)
@@ -108,11 +115,12 @@ function makeDroneMesh(_materials) {
   // Simple generated geometry — no atlas dependency, one draw per drone.
   const body = new THREE.Mesh(
     new THREE.BoxGeometry(0.9, 0.28, 0.9),
-    new THREE.MeshBasicMaterial({ color: '#FFB03A', toneMapped: false, fog: true })
+    new THREE.MeshBasicMaterial({ color: '#2A303C', toneMapped: false, fog: true })
   )
+  // A police drone's light: red, then blue.
   const blink = new THREE.Mesh(
     new THREE.BoxGeometry(0.25, 0.12, 0.25),
-    new THREE.MeshBasicMaterial({ color: '#FFE347', toneMapped: false, fog: false })
+    new THREE.MeshBasicMaterial({ color: '#FF2B3A', toneMapped: false, fog: false })
   )
   blink.position.y = 0.22
   g.add(body)
@@ -318,10 +326,12 @@ export function updatePursuit(dt) {
     }
   }
 
-  // Contact hold uses the nearest catch-capable actor.
+  // Contact hold uses the nearest catch-capable actor, and only counts once
+  // you have stopped or are on foot (police-core): flooring it loses them.
   if (catchCandidate) {
+    const cuffable = canBeArrested({ mode: state.mode, speed: player.vehicle ? player.vehicle.speed : state.player.speed })
     contact = stepContactTracker(contact, {
-      canCatch: true,
+      canCatch: cuffable,
       distance: minCatchDist,
       interceptRadius: catchCandidate.slot.interceptRadius,
       dt,
@@ -341,9 +351,13 @@ export function updatePursuit(dt) {
   })
   if (decayState.decayed && decayState.tier !== tier) {
     state.compliance.tier = decayState.tier
+    // Cooling off a tier lets the Heat fall to where that tier starts.
+    state.compliance.heat = cooledHeat(state.compliance.heat, decayState.tier)
     setCompliance(decayState.tier)
     syncRosterToTier(decayState.tier)
   }
+
+  stepSiren(dt, px, pz)
 
   barkT -= dt
   if (barkT <= 0 && active[0]?.slot?.lines?.length) {
@@ -356,6 +370,26 @@ export function updatePursuit(dt) {
   if (contact.caught) {
     beginCatch()
   }
+}
+
+/** A patrol car's siren: a whoop, up and down, louder and nearer as it closes in. */
+function stepSiren(dt, px, pz) {
+  sirenT -= dt
+  if (sirenT > 0) return
+  let nearest = null, nearestD = Infinity
+  for (const actor of active) {
+    if (!actor.active || actor.kind !== 'vehicle') continue
+    const d = distance2d(actor.x, actor.z, px, pz)
+    if (d < nearestD) { nearestD = d; nearest = actor }
+  }
+  if (!nearest || nearestD > 140) { sirenT = 0.5; return }
+  sirenHigh = !sirenHigh
+  sirenT = 0.62
+  // Panned toward the car: right of the camera's forward is +x when facing +z.
+  const yaw = state.player.yaw || 0
+  const dx = nearest.x - px, dz = nearest.z - pz
+  const side = (dx * Math.cos(yaw) - dz * Math.sin(yaw)) / (nearestD || 1)
+  bus.emit('sfx', { id: 'siren-whoop', rate: sirenHigh ? 1.18 : 1, gain: Math.max(0.15, 1 - nearestD / 140), pan: -Math.max(-0.8, Math.min(0.8, side)) })
 }
 
 function stepActor(actor, px, pz, dt) {
@@ -380,7 +414,7 @@ function stepActor(actor, px, pz, dt) {
     actor.y = slot.hoverY || 5.5
     actor.yaw = desiredYaw
     if (actor.mesh.userData.blink) {
-      actor.mesh.userData.blink.visible = Math.sin(state.time * 12) > 0
+      actor.mesh.userData.blink.material.color.set(Math.sin(state.time * 12) > 0 ? '#FF2B3A' : '#2E6BFF')
     }
     syncActorMesh(actor)
     return
@@ -455,12 +489,14 @@ function beginCatch() {
   state.player.vx = 0
   state.player.vz = 0
   state.player.speed = 0
+  // The second line is for a driver ("out of the car"), the first for anyone on foot.
   const lines = tuning.catchLines
-  const line = lines[catchLineIndex % lines.length]
+  const line = lines.length > 1 ? lines[player.vehicle ? 1 : 0] : lines[catchLineIndex % lines.length]
   catchLineIndex += 1
   // A caption read during the hold and fade, which already say CAUGHT; control
   // comes back on its own, so nothing waits for NEXT and no toast repeats it.
   queueDialogue(line, { duration: 2.8 })
+  bus.emit('sfx', 'cuffs')
   bus.emit('pursuit', { type: 'caught', tier: currentTier })
 }
 
@@ -478,9 +514,11 @@ function stepCatchSequence(dt) {
   if (phase === 'catching' && phaseT >= 1.6) {
     phase = 'fade-out'
     phaseT = 0
-    showCatchFade(true, 'TAKE A BREATH · TRY AGAIN')
+    showCatchFade(true, 'ARRESTED')
   } else if (phase === 'fade-out' && phaseT >= 0.55) {
-    // Clear COMPLIANCE, despawn pursuers, stay at collision-resolved location.
+    // Booked: main.js takes the fine, gets you out of the car and calls off
+    // the job; then the Heat is gone and you are let go where you stand.
+    bus.emit('pursuit', { type: 'arrested', tier: currentTier })
     state.compliance.tier = 0
     state.compliance.heat = 0
     setCompliance(0)
@@ -512,7 +550,6 @@ function stepCatchSequence(dt) {
     showCatchFade(false)
     phase = 'idle'
     phaseT = 0
-    toast('WORKING GROUP DISMISSED', 2.4)
     bus.emit('pursuit', { type: 'released' })
   }
 }

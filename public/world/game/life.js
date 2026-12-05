@@ -152,6 +152,18 @@ export function earn(amount, { quiet = false } = {}) {
   return gain
 }
 
+/** Takes a fine: as much of `amount` as the wallet holds. Returns what was paid. */
+export function payFine(amount) {
+  const paid = Math.min(profile.cash, Math.max(0, Math.floor(Number(amount) || 0)))
+  if (paid && spend(profile, paid)) touch(true)
+  return paid
+}
+
+/** The wallet, for anything that needs to know what a fine can take. */
+export function walletCash() {
+  return profile.cash
+}
+
 /** Pays `cost` if the wallet covers it; says how much is missing if not. */
 export function pay(cost, what) {
   if (spend(profile, cost)) { touch(true); return true }

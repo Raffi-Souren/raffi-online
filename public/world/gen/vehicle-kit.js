@@ -299,12 +299,18 @@ export function buildStreetVehicle({ archetype, appearance = {}, silhouette: S, 
     heads.push(range(b, () => box({ x, y: belt - .045, z: length / 2 + .089, w: width * .195, h: .062, d: .014 }, '#e3e8e8', atlas.uv('headlamp')), '#e3e8e8'))
     tails.push(range(b, () => round({ x, y: belt - .035, z: -length / 2 - .027, w: width * .24, h: .12, d: .065, r: .027 }, '#f94a38', atlas.uv('taillamp')), '#f94a38'))
   }
-  let strobe = null
-  if (S.strobe) strobe = range(b, () => round({ x: 0, y: roof + .1, z: (roofRear + roofFront) / 2, w: S.strobe.width, h: S.strobe.height, d: .24, r: .04 }, S.strobe.color, atlas.uv('beacon')), S.strobe.color)
+  let strobe = null, strobeB = null
+  const strobeColors = S.strobe?.colors?.length === 2 ? S.strobe.colors.slice() : null
+  if (strobeColors) {
+    // A patrol car's light bar: two halves that flash in turn.
+    const half = S.strobe.width / 2, z = (roofRear + roofFront) / 2
+    strobe = range(b, () => round({ x: -half / 2 - .01, y: roof + .1, z, w: half - .02, h: S.strobe.height, d: .24, r: .04 }, strobeColors[0], atlas.uv('beacon')), strobeColors[0])
+    strobeB = range(b, () => round({ x: half / 2 + .01, y: roof + .1, z, w: half - .02, h: S.strobe.height, d: .24, r: .04 }, strobeColors[1], atlas.uv('beacon')), strobeColors[1])
+  } else if (S.strobe) strobe = range(b, () => round({ x: 0, y: roof + .1, z: (roofRear + roofFront) / 2, w: S.strobe.width, h: S.strobe.height, d: .24, r: .04 }, S.strobe.color, atlas.uv('beacon')), S.strobe.color)
   for (const side of [-1, 1]) for (const z of [-S.wheelbase / 2, S.wheelbase / 2]) wheels.push(wheel(b, { x: side * S.trackWidth / 2, z, radius: wr, width: S.wheelWidth, side, detail, atlas }))
   // No alpha blob is embedded in the body: physical tire contact and the
   // renderer's cheap fallback shadow own grounding without translucent faces.
   const geometry = b.build()
-  return { geometry, paintRanges: { hull: hullRanges, cabin: cabinRanges }, wheels, lights: { head: heads, tail: tails }, strobe, roofHeight: roof,
+  return { geometry, paintRanges: { hull: hullRanges, cabin: cabinRanges }, wheels, lights: { head: heads, tail: tails }, strobe, strobeB, strobeColors, roofHeight: roof,
     basePositions: new Float32Array(geometry.attributes.position.array), baseNormals: new Float32Array(geometry.attributes.normal.array) }
 }

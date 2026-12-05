@@ -1260,6 +1260,12 @@ body.photo-mode #hud, body.photo-mode #side-activities { visibility: hidden; }
 /* Speed while driving, just above the minimap. */
 #speedo { position: absolute; left: 50%; top: -30px; transform: translateX(-50%); padding: 3px 10px; border-radius: 6px; background: #0b1218cc; color: #ffd27a; font: 700 15px/1.2 ui-monospace, Menlo, monospace; letter-spacing: 0.04em; white-space: nowrap; pointer-events: none; }
 #speedo small { font-size: 10px; color: #d8cbb4; letter-spacing: 0.12em; }
+/* What is left of the car (car-damage.js): a thin bar under the speed, amber then red. */
+#car-health { position: absolute; left: 8px; right: 8px; bottom: -5px; height: 3px; border-radius: 2px; background: #ffffff22; overflow: hidden; }
+#car-health[hidden] { display: none; }
+#car-health b { display: block; height: 100%; width: 100%; background: #8fe39a; transition: width 0.25s ease-out; }
+#car-health[data-stage="smoking"] b { background: #ffc94a; }
+#car-health[data-stage="burning"] b, #car-health[data-stage="wrecked"] b { background: #ff4d4d; }
 
 /* First ride: a tag over the crib car until you choose a ride (game/ride-cue.js). */
 #ride-cue {

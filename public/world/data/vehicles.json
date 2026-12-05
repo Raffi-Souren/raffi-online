@@ -863,8 +863,8 @@
       ]
     },
     "compliance-sedan": {
-      "$comment": "Pursuer vehicle. Never spawns as ambient traffic \u2014 compliance.js owns it. Amber strobe, not red-blue: these are not police, they are stakeholders.",
-      "label": "Fleet sedan",
+      "$comment": "The police patrol car (game/pursuit.js, police-core.js). Never spawns as ambient traffic. A generic city patrol: white with a black roof and a red-and-blue light bar, no real department's name or markings.",
+      "label": "Patrol car",
       "weight": 0,
       "spawnable": false,
       "silhouette": {
@@ -895,7 +895,8 @@
           "height": 0.3
         },
         "strobe": {
-          "color": "#FFB03A",
+          "color": "#FF2B3A",
+          "colors": ["#FF2B3A", "#2E6BFF"],
           "rate": 5.5,
           "width": 1.1,
           "height": 0.12
@@ -921,12 +922,8 @@
       },
       "colors": [
         [
-          "#26262A",
-          "#1A1A1E"
-        ],
-        [
-          "#2E3440",
-          "#22262E"
+          "#ECEEF1",
+          "#16181D"
         ]
       ]
     },

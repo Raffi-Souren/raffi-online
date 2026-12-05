@@ -64,8 +64,8 @@
       "accent": "#FF9F43"
     },
     "compliance": {
-      "label": "COMPLIANCE",
-      "accent": "#8FA8FF"
+      "label": "POLICE",
+      "accent": "#5C8BFF"
     }
   },
   "lines": {
@@ -349,12 +349,14 @@
       "text": "Keep your hands where I can see them."
     },
     "caught-1": {
-      "voice": "dispatch",
-      "text": "Easy. Take a breath. You can try again."
+      "voice": "pursuer",
+      "speaker": "compliance",
+      "text": "Hands where I can see them. You're under arrest."
     },
     "caught-2": {
-      "voice": "dispatch",
-      "text": "They’ve moved on. Find another way through."
+      "voice": "pursuer",
+      "speaker": "compliance",
+      "text": "Out of the car. Slowly. You're coming with us."
     },
     "repaint-1": {
       "voice": "ad",
@@ -418,6 +420,12 @@
     "m-set-time-walk": {
       "voice": "dj",
       "text": "You walked off mid-set. The booth's still yours when you want it."
+    },
+    "m-arrested": {
+      "voice": "dispatch",
+      "speaker": "manager",
+      "delivery": "call",
+      "text": "They had you in cuffs, so the job's off. Let it cool down and run it back."
     },
     "m-out-of-time": {
       "voice": "dispatch",

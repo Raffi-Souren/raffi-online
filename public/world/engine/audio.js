@@ -86,7 +86,8 @@ export async function unlockAudio() {
     hum.connect(humGain).connect(ambience)
     hum.start()
     try { muted = localStorage.getItem('raffi-world-muted') === '1' } catch {}
-    bus.on('sfx', playSfx)
+    // An id, or { id, rate, gain, pan } for a pitched or placed one (a siren).
+    bus.on('sfx', (event) => typeof event === 'string' ? playSfx(event) : playSfx(event?.id, event || {}))
     bus.on('footfall', (event) => {
       lastFootfallAt = state.time
       // A landed foot is a step: distance stepping starts counting afresh from here.
@@ -94,7 +95,6 @@ export async function unlockAudio() {
       playFootstep(event?.speed, event?.foot)
     })
     bus.on('impact', playImpact)
-    bus.on('pursuit', (event) => { if (event.type === 'caught') playSfx('ui-deny') })
     bus.on('mission-complete', () => playSfx('compliance-clear'))
     timer = setInterval(schedule, Math.max(20, (data.radio.clock.lookaheadMs || 120) / 4))
   }

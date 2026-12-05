@@ -33,6 +33,11 @@ export const CHANGELOG: readonly ChangeDay[] = [
   {
     date: "2026-12-04",
     changes: [
+      { kind: "new", open: "world", text: "In Raffi World, SET TIME is a real DJ set: records slide down three decks in time with the club’s music. Catch each one as it lands and keep the room up." },
+      { kind: "new", open: "world", text: "Raffi World has police now. Heat brings patrol cars with lights and sirens; stop beside one and you’re arrested, fined and out of the car, and the job’s off." },
+      { kind: "new", open: "world", text: "Drive into people in Raffi World and they go flying, then get up and give you a piece of their mind. It brings the police." },
+      { kind: "new", open: "world", text: "Cars in Raffi World take damage: hard crashes make them smoke, slow down and finally quit. Any Reply All Repaint shop fixes them for free." },
+      { kind: "fix", open: "world", text: "A Raffi World mission clock is a deadline now: when it hits zero, the job’s off." },
       { kind: "new", open: "system", text: "Find the global top 10 for each arcade game in My Computer → High scores. Place a run in the top 10 to earn a crate pass." },
       { kind: "new", text: "Three lives to reach Raf’s Records. Clear the level to dig, or use a crate pass from the arcade or the Raffi World finale. Carry the grail to the shop to keep it." },
       { kind: "tweak", text: "A tidier desktop: eight apps on it, and the rest (Blogroll, REPLAY.EXE, CHANGELOG.txt) in the Start menu. On a phone the apps are matching tiles on the wallpaper, zoomed in on the diver and the clouds." },
