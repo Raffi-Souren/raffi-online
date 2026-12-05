@@ -405,11 +405,7 @@
     },
     "m-set-time-start": {
       "voice": "dj",
-      "text": "Booth's yours. Stay on the grid."
-    },
-    "m-set-time-miss": {
-      "voice": "dj",
-      "text": "That was audible."
+      "text": "Booth's yours. Catch each record as it lands on the deck and keep the room up."
     },
     "m-set-time-win": {
       "voice": "dj",
@@ -417,7 +413,17 @@
     },
     "m-set-time-fail": {
       "voice": "dj",
-      "text": "Hecklers win. Happens."
+      "text": "Room went quiet on you. Shake it off and take the booth again."
+    },
+    "m-set-time-walk": {
+      "voice": "dj",
+      "text": "You walked off mid-set. The booth's still yours when you want it."
+    },
+    "m-out-of-time": {
+      "voice": "dispatch",
+      "speaker": "manager",
+      "delivery": "call",
+      "text": "Clock ran out on that one. Run it back when you're ready."
     },
     "m-cold-boot-start": {
       "voice": "dispatch",

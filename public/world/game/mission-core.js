@@ -63,9 +63,7 @@ export function createMissionRun(mission) {
     elapsed: 0,
     completedPointIndexes: [],
     collectedIndexes: [],
-    rhythmHits: 0,
-    rhythmMisses: 0,
-    rhythmNextIndex: 0,
+    setSummary: null,
     lastSafe: null,
     avoidShuffleAt: 0,
     activeCells: [],
@@ -174,62 +172,23 @@ function stepCollect(run, actor, events) {
   }
 }
 
-export function rhythmTotalHits(spec) {
-  // 4/4 bars. `subdivision` only tightens the hit window / booth grid.
-  return Math.max(1, (spec.bars || 32) * 4)
-}
-
-export function rhythmBeatInterval(_spec, bpm) {
-  return 60 / Math.max(40, bpm || 120)
-}
-
-function stepRhythm(run, actor, dt, events) {
+/**
+ * SET TIME is played on its own screen (set-time.js, rules in set-time-core.js).
+ * The mission only hears the verdict, as `actor.set`: a cleared set completes
+ * the objective; an emptied room, or walking off the decks, fails the job.
+ */
+function stepRhythm(run, actor, _dt, events) {
   const spec = run.rhythm
   if (!spec || kindDone(run, 'rhythm')) return
-  const interval = rhythmBeatInterval(spec, actor.bpm)
-  const window = Math.max(0.04, (spec.windowMs || 110) / 1000)
-  const total = rhythmTotalHits(spec)
-  const dueAt = (run.rhythmNextIndex + 1) * interval
-  const late = run.elapsed - dueAt
-
-  if (actor.pulse && run.rhythmNextIndex < total) {
-    if (Math.abs(late) <= window) {
-      run.rhythmHits += 1
-      run.rhythmNextIndex += 1
-      events.push({ type: 'rhythm-hit', hits: run.rhythmHits, next: run.rhythmNextIndex })
-    } else {
-      run.rhythmMisses += 1
-      events.push({
-        type: 'rhythm-miss',
-        line: spec.missLine || null,
-        spawn: spec.onMiss?.spawn || null,
-        max: spec.onMiss?.max || 0,
-        misses: run.rhythmMisses,
-      })
-    }
-  } else if (late > window && run.rhythmNextIndex < total) {
-    run.rhythmMisses += 1
-    run.rhythmNextIndex += 1
-    events.push({
-      type: 'rhythm-miss',
-      line: spec.missLine || null,
-      spawn: spec.onMiss?.spawn || null,
-      max: spec.onMiss?.max || 0,
-      misses: run.rhythmMisses,
-    })
-  }
-
-  if (run.rhythmMisses >= (spec.failAfterMisses || 6)) {
-    run.status = 'failed'
-    events.push({ type: 'failed', line: spec.failLine || 'm-set-time-fail' })
-    return
-  }
-  // An expired beat advances the song just like a hit. Players who remain
-  // below the authored miss cap finish the set when its last beat passes;
-  // requiring every beat to be a hit stranded any otherwise-passing run.
-  if (run.rhythmNextIndex >= total) {
+  const set = actor.set
+  if (!set) return
+  run.setSummary = set
+  if (set.status === 'cleared') {
     markKind(run, 'rhythm')
-    events.push({ type: 'rhythm-complete' })
+    events.push({ type: 'rhythm-complete', summary: set })
+  } else if (set.status === 'emptied' || set.status === 'walked') {
+    run.status = 'failed'
+    events.push({ type: 'failed', reason: 'set', line: set.status === 'walked' ? (spec.walkLine || spec.failLine || 'm-set-time-fail') : (spec.failLine || 'm-set-time-fail') })
   }
 }
 
@@ -468,10 +427,10 @@ export function stepMissionRun(run, actor, dt) {
   if (run.status !== 'active') return events
 
   run.elapsed += Math.max(0, dt)
-  const limit = run.timer?.seconds || null
+  const limit = missionTimeLimit(run)
   if (limit !== null && run.elapsed >= limit) {
     run.status = 'failed'
-    events.push({ type: 'failed', line: run.timer?.failLine || null })
+    events.push({ type: 'failed', reason: 'time', line: run.timer?.failLine || run.mission.timeoutLine || 'm-out-of-time' })
     return events
   }
 
@@ -527,9 +486,21 @@ export function nextMissionPoint(run, actor) {
   return remaining[0]
 }
 
-export function missionSecondsRemaining(run) {
+/**
+ * The clock a mission shows is the clock it has: a timer objective, or else
+ * its target time. When it runs out the job fails. A set has no clock; its
+ * music is the clock.
+ */
+export function missionTimeLimit(run) {
+  if (!run || run.rhythm) return null
   const limit = run.timer?.seconds || run.mission.targetSeconds || 0
-  return Math.max(0, limit - run.elapsed)
+  return limit > 0 ? limit : null
+}
+
+/** Seconds left on the clock, or null for a job without one. */
+export function missionSecondsRemaining(run) {
+  const limit = missionTimeLimit(run)
+  return limit === null ? null : Math.max(0, limit - run.elapsed)
 }
 
 export function formatMissionClock(seconds) {
@@ -540,28 +511,29 @@ export function formatMissionClock(seconds) {
 
 export function formatObjective(run, templates = {}) {
   if (!run) return ''
-  const clock = formatMissionClock(missionSecondsRemaining(run))
+  const remaining = missionSecondsRemaining(run)
+  const clock = remaining === null ? '' : formatMissionClock(remaining)
+  const withClock = (text) => (clock ? text + ' · ' + clock : text)
   if (run.collect && !kindDone(run, 'collect')) {
     const done = run.collectedIndexes.length
     const total = run.collect.count || run.collect.points.length
-    return (templates.collect || 'RECOVER RECORDS ({done}/{total})')
+    return withClock((templates.collect || 'RECOVER RECORDS ({done}/{total})')
       .replace('{done}', String(done))
-      .replace('{total}', String(total)) + ' · ' + clock
+      .replace('{total}', String(total)))
   }
   if (run.rhythm && !kindDone(run, 'rhythm')) {
-    return (templates.rhythm || 'STAY ON THE GRID ({bars} BARS)')
-      .replace('{bars}', String(run.rhythm.bars || 0)) +
-      ` · ${run.rhythmHits}/${rhythmTotalHits(run.rhythm)} · ${clock}`
+    return withClock((templates.rhythm || 'PLAY YOUR SET · {bars} BARS')
+      .replace('{bars}', String(run.rhythm.bars || 0)))
   }
   if (run.escort && !kindDone(run, 'escort')) {
     const verb = run.escortBoarded ? (templates.escort || 'DELIVER YOUR PASSENGER') : 'PICK UP YOUR PASSENGER'
-    return verb + ' · ' + clock
+    return withClock(verb)
   }
   if (run.customs.some((item) => item.handler === 'penaltyShootout') && !kindDone(run, 'custom:penaltyShootout')) {
     const shoot = run.customState.shootout
     const scored = shoot?.scored || 0
     const winAt = shoot?.winAt || 3
-    return `PENALTY (${scored}/${winAt}) · ${clock}`
+    return withClock(`PENALTY (${scored}/${winAt})`)
   }
   if (run.route && !kindDone(run, run.route.kind) && routeReady(run)) {
     const total = run.route.points.length
@@ -569,11 +541,11 @@ export function formatObjective(run, templates = {}) {
     const verb = run.route.kind === 'goto-vehicle'
       ? (templates['goto-vehicle'] || 'DRIVE TO THE MARKER ({done}/{total})')
       : (templates.goto || 'GET TO THE MARKER')
-    return verb.replace('{done}', String(done)).replace('{total}', String(total)) + ' · ' + clock
+    return withClock(verb.replace('{done}', String(done)).replace('{total}', String(total)))
   }
   if (run.evade && !kindDone(run, 'evade')) {
-    return (templates.evade || 'LOSE THEM') + ' · ' + clock
+    return withClock(templates.evade || 'LOSE THEM')
   }
-  if (run.avoid) return (templates.avoid || 'DO NOT TRIP A SENSOR') + ' · ' + clock
+  if (run.avoid) return withClock(templates.avoid || 'DO NOT TRIP A SENSOR')
   return clock
 }

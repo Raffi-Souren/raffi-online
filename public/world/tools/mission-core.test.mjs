@@ -10,7 +10,7 @@ import {
   missionSecondsRemaining,
   formatMissionClock,
   formatObjective,
-  rhythmTotalHits,
+  missionTimeLimit,
   buildSensorCells,
   shuffleSensorCells,
   createShootoutState,
@@ -19,6 +19,7 @@ import {
   allProgressComplete,
   missionPrerequisitesMet,
 } from '../game/mission-core.js'
+import { createSet, tapLane, stepSet, lengthBeats } from '../game/set-time-core.js'
 
 const missionData = JSON.parse(fs.readFileSync(new URL('../data/missions.json', import.meta.url), 'utf8'))
 const dealClock = missionData.missions.find((mission) => mission.id === 'deal-clock')
@@ -90,6 +91,7 @@ test('DEAL CLOCK times out at its authored limit and remains retryable', () => {
   assert.equal(first.status, 'failed')
   assert.deepEqual(events.find((event) => event.type === 'failed'), {
     type: 'failed',
+    reason: 'time',
     line: dealClock.objectives.find((objective) => objective.kind === 'timer').failLine,
   })
 
@@ -166,11 +168,41 @@ test('CRATE DIG collects each record once and then requires the store return', (
   assert.equal(finish.some((event) => event.type === 'complete'), true)
 })
 
-test('CRATE DIG target time is a clock, not a fail timer', () => {
+test('CRATE DIG: the clock on screen is the deadline, and it runs out at zero, not a second before', () => {
   const run = of(crateDig)
-  const events = stepMissionRun(run, { mode: 'foot', x: 0, z: 0 }, crateDig.targetSeconds)
+  const far = { mode: 'foot', x: 9999, z: 9999 }
+  stepMissionRun(run, far, crateDig.targetSeconds - 0.5)
   assert.equal(run.status, 'active')
-  assert.equal(events.some((event) => event.type === 'failed'), false)
+  assert.ok(Math.abs(missionSecondsRemaining(run) - 0.5) < 1e-9)
+  assert.match(formatObjective(run, missionData.templates), /00:00|00:01/)
+  const events = stepMissionRun(run, far, 0.5)
+  assert.equal(run.status, 'failed')
+  assert.deepEqual(events, [{ type: 'failed', reason: 'time', line: 'm-out-of-time' }])
+})
+
+test('every mission that shows a clock fails when it hits zero; SET TIME shows none, because the music is its clock', () => {
+  const far = { mode: 'foot', x: 9999, z: 9999, compliance: 3 }
+  for (const mission of missionData.missions) {
+    const run = of(mission)
+    const limit = missionTimeLimit(run)
+    const line = formatObjective(run, missionData.templates)
+    if (mission.id === 'set-time') {
+      assert.equal(limit, null)
+      assert.doesNotMatch(line, /\d\d:\d\d/, 'no clock over the decks')
+      stepMissionRun(run, far, mission.targetSeconds * 10)
+      assert.equal(run.status, 'active', 'a set is never timed out')
+      continue
+    }
+    assert.ok(limit > 0, mission.id + ' has a clock')
+    assert.match(line, /\d\d:\d\d/, mission.id + ' shows its clock')
+    stepMissionRun(run, far, limit - 0.25)
+    assert.equal(run.status, 'active', mission.id + ' is still on with a quarter second left')
+    const events = stepMissionRun(run, far, 0.25)
+    assert.equal(run.status, 'failed', mission.id + ' ran out of time')
+    const failed = events.find((event) => event.type === 'failed')
+    assert.equal(failed.reason, 'time')
+    assert.ok(failed.line, mission.id + ' says something when it runs out')
+  }
 })
 
 test('YARD RUN is a supported ordered vehicle route with a hard timer', () => {
@@ -188,43 +220,49 @@ test('YARD RUN is a supported ordered vehicle route with a hard timer', () => {
   assert.equal(fail[0].type, 'failed')
 })
 
-test('SET TIME scores on-window pulses and fails after the authored miss cap', () => {
-  const spec = setTime.objectives[0]
-  const interval = 60 / 124
-  const run = of(setTime)
-  for (let i = 0; i < rhythmTotalHits(spec); i++) {
-    stepMissionRun(run, { mode: 'foot', x: 0, z: 0, bpm: 124, pulse: false }, interval - 0.02)
-    const events = stepMissionRun(run, { mode: 'foot', x: 0, z: 0, bpm: 124, pulse: true }, 0.02)
-    assert.equal(events.some((event) => event.type === 'rhythm-hit'), true)
-  }
-  assert.equal(run.status, 'complete')
-  assert.equal(run.rhythmHits, rhythmTotalHits(spec))
+function playedSet(play) {
+  const set = createSet({ bpm: 124, bars: setTime.objectives[0].bars })
+  if (play) for (const note of set.notes) tapLane(set, note.lane, note.beat)
+  stepSet(set, lengthBeats(set))
+  return set
+}
 
-  const fail = of(setTime)
-  for (let i = 0; i < spec.failAfterMisses; i++) {
-    stepMissionRun(fail, { mode: 'foot', x: 0, z: 0, bpm: 124, pulse: false }, interval + 0.2)
+test('SET TIME waits on the decks: no clock, no failure, until the set itself ends', () => {
+  const run = of(setTime)
+  for (let i = 0; i < 20; i++) {
+    assert.deepEqual(stepMissionRun(run, { mode: 'foot', x: 0, z: 0, bpm: 124, pulse: i % 2 === 0 }, 30), [])
   }
-  assert.equal(fail.status, 'failed')
-  assert.ok(fail.rhythmMisses >= spec.failAfterMisses)
+  assert.equal(run.status, 'active')
+  assert.match(formatObjective(run, missionData.templates), /PLAY YOUR SET/)
 })
 
-test('SET TIME finishes its last beat after one to five allowed misses instead of softlocking', () => {
+test('SET TIME clears when the room was held, and keeps the set for the result', () => {
+  const run = of(setTime)
+  const set = playedSet(true)
+  assert.equal(set.status, 'cleared')
+  const events = stepMissionRun(run, { mode: 'foot', x: 0, z: 0, set }, 0.016)
+  assert.equal(run.status, 'complete')
+  assert.deepEqual(events.map((event) => event.type), ['rhythm-complete', 'complete'])
+  assert.equal(run.setSummary, set)
+})
+
+test('SET TIME fails with the room\'s line when it empties, its own when you walk off, and retries fresh', () => {
   const spec = setTime.objectives[0]
-  const interval = 60 / 124
-  const total = rhythmTotalHits(spec)
-  for (let misses = 1; misses < spec.failAfterMisses; misses++) {
-    const run = of(setTime)
-    for (let i = 0; i < total; i++) {
-      // Miss the final notes as well as the first, so completion cannot rely
-      // on receiving another pulse after the authored music has ended.
-      const miss = i < misses - 1 || i === total - 1
-      const dueAt = (i + 1) * interval + (miss ? 0.12 : 0)
-      stepMissionRun(run, { mode: 'foot', x: 0, z: 0, bpm: 124, pulse: !miss }, dueAt - run.elapsed)
-    }
-    assert.equal(run.status, 'complete', `${misses} missed beats left the set unfinished`)
-    assert.equal(run.rhythmMisses, misses)
-    assert.equal(run.rhythmHits, total - misses)
-  }
+  const emptied = of(setTime)
+  const quiet = playedSet(false)
+  assert.equal(quiet.status, 'emptied')
+  const lost = stepMissionRun(emptied, { mode: 'foot', x: 0, z: 0, set: quiet }, 0.016)
+  assert.equal(emptied.status, 'failed')
+  assert.deepEqual(lost, [{ type: 'failed', reason: 'set', line: spec.failLine }])
+
+  const walked = of(setTime)
+  const left = stepMissionRun(walked, { mode: 'foot', x: 0, z: 0, set: { ...quiet, status: 'walked' } }, 0.016)
+  assert.equal(walked.status, 'failed')
+  assert.equal(left[0].line, spec.walkLine)
+
+  const retry = of(setTime)
+  assert.equal(retry.status, 'active')
+  assert.equal(retry.setSummary, null)
 })
 
 test('COLD BOOT shuffles a data-driven sensor grid and respawns on a trip', () => {

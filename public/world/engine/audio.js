@@ -155,8 +155,13 @@ function schedule() {
     nextStep = context.currentTime + 0.03
     beatOrigin = nextStep
   }
-  if (nextStep < context.currentTime - 0.1) nextStep = context.currentTime + 0.02
   const interval = 60 / (state.storyPlayingMusic ? state.storyMusic.bpm : station.bpm) / 4
+  // Back after a pause: pick up on the station's own step grid, so the music
+  // and the beat clock (audioBeat) keep agreeing about where the beat is.
+  if (nextStep < context.currentTime - 0.1) {
+    step = Math.ceil((context.currentTime + 0.02 - beatOrigin) / interval)
+    nextStep = beatOrigin + step * interval
+  }
   const horizon = context.currentTime + (data.radio.clock.scheduleAheadSec || 0.22)
   while (nextStep < horizon) {
     for (const [name, part] of Object.entries(station.synth || {})) {
@@ -184,6 +189,17 @@ export function resetAudioTransport() { stationId = null; step = 0; beatOrigin =
 export function audioBeat() {
   if (state.storyPlayingMusic || !context || context.state !== 'running' || !state.radio.on || stationId !== data.radio.stations[state.radio.stationIndex]?.id) return null
   return Math.max(0, context.currentTime - beatOrigin) * state.radio.bpm / 60
+}
+
+/** Seconds between the audio clock and the speaker (0 when the browser can't say). */
+export function audioOutputLatency() {
+  const latency = (context?.outputLatency || 0) + (context?.baseLatency || 0)
+  return Number.isFinite(latency) ? Math.min(0.3, Math.max(0, latency)) : 0
+}
+
+/** Whether the music is audible at all (sound on, not muted, the context running). */
+export function audioAudible() {
+  return !!context && context.state === 'running' && active && !muted && volume > 0
 }
 
 export function setAudioActive(on) {

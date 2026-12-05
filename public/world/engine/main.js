@@ -48,7 +48,7 @@ import {
 import {
   initMissions, updateMissions, missionContext, startMission,
   focusFirstMission, missionSnapshot, startMissionById, confirmMissionBriefing,
-  missionWantsAction, missionActionLabel, noteMissionPulse, noteMissionKick, noteAimLane,
+  missionWantsAction, missionActionLabel, noteMissionKick, noteAimLane,
   completeCrateQuest,
 } from '../game/missions.js'
 import { initSideActivities, updateSideActivities, sideActivityOpen } from '../game/side-activities.js'
@@ -76,6 +76,7 @@ import { initStorefronts, updateStorefronts, storefrontContext, storefrontsSnaps
 import { initShops, shopContext, openShop, hideShop, isShopOpen, updateShops, shopsSnapshot } from '../game/shops.js'
 import { initUpstate, rideTrain, digContext, dig, upstateSnapshot } from '../game/upstate.js'
 import { initDjGig, boothContext, startSet, endSet, isSetOpen, updateDjGig, djSnapshot } from '../game/dj-gig.js'
+import { initSetTime, isSetTimeOpen, updateSetTime, setTimeSnapshot, debugPlaySetTime, debugSetTimePress } from '../game/set-time.js'
 import { initLife, updateLife, coffeeContext, buyCoffee, lifeSnapshot, notePhoto, pay } from '../game/life.js'
 import { initGigs, updateGigs, gigContext, startGig, dropGig, gigSnapshot } from '../game/gigs.js'
 import { initPhoto, showPhoto, hidePhoto, isPhotoOpen, photoCamera, snapPhoto, photoSnapshot } from '../game/photo.js'
@@ -851,6 +852,7 @@ async function boot() {
   initShops({ close: () => setPaused(false) })
   initUpstate()
   initDjGig({ close: () => setPaused(false) })
+  initSetTime()
   initLife({ collision, textArrived: setPhoneUnread })
   initGigs({ scene: gfx.scene, deliverRide: (archetype) => deliverVehicle(archetype, 'gig:' + archetype).error || null })
   initPhoto({
@@ -1093,7 +1095,7 @@ async function boot() {
     /** The route the minimap is drawing to the current waypoint. */
     route: currentRoute,
     tapes: tapesSnapshot,
-    streetStories: streetStoriesSnapshot, wardrobe: wardrobeSnapshot, street: streetSnapshot, storefronts: storefrontsSnapshot, shops: shopsSnapshot, upstate: upstateSnapshot, dj: djSnapshot, endSet,
+    streetStories: streetStoriesSnapshot, wardrobe: wardrobeSnapshot, street: streetSnapshot, storefronts: storefrontsSnapshot, shops: shopsSnapshot, upstate: upstateSnapshot, dj: djSnapshot, endSet, setTime: setTimeSnapshot, playSetTime: debugPlaySetTime, pressSetTime: debugSetTimePress,
     labFronts: labFrontsSnapshot,
     life: lifeSnapshot,
     gig: gigSnapshot,
@@ -1115,7 +1117,6 @@ async function boot() {
     enterInterior,
     exitInterior,
     interiorSnapshot,
-    noteMissionPulse,
     noteMissionKick,
     noteAimLane,
     dismissDialogue,
@@ -1236,6 +1237,16 @@ function loop(now) {
     return
   }
 
+  // SET TIME owns the screen, the keys and the pads while the decks are up; the
+  // mission hears the verdict the frame after the result card closes.
+  if (isSetTimeOpen()) {
+    simulation.reset()
+    updateSetTime()
+    updateAudio({ dialogue: false, vehicle: null })
+    endInputFrame()
+    return
+  }
+
   updateInput(state.mode, player.vehicle?.kind || null)
 
   updateSports()
@@ -1337,7 +1348,6 @@ function loop(now) {
 
     if (!dialogueHandled && !isDialogueBlocking()) {
       if (missionWantsAction() && (keyboardAction || touchPrimary || spaceAction)) {
-        noteMissionPulse()
         noteMissionKick()
       } else if ((keyboardAction || exitPressed || spaceMicroExit) && state.mode === 'vehicle') {
         if (!isBoardTrickActive()) {

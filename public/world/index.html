@@ -109,6 +109,46 @@
     <iframe id="dj-deck" title="Ghost Deck: two-deck DJ app" allow="autoplay" sandbox="allow-scripts allow-same-origin allow-downloads" referrerpolicy="strict-origin-when-cross-origin"></iframe>
   </div>
 
+  <!-- ================= SET TIME (THE CLUB) ================= -->
+  <div id="set-time" class="hidden" role="dialog" aria-modal="true" aria-labelledby="st-title" tabindex="-1">
+    <header class="st-bar">
+      <div class="st-title"><strong id="st-title">SET TIME</strong><span id="st-station">THE CLUB</span></div>
+      <div id="st-bar-count" aria-live="off">COUNT-IN</div>
+      <div class="st-crowd"><span>ROOM</span><i id="st-meter" role="img" aria-label="Room 4 of 5"></i></div>
+      <button id="st-pause" type="button">Pause</button>
+    </header>
+    <div class="st-stage">
+      <canvas id="st-view" aria-hidden="true"></canvas>
+      <div id="st-call" aria-hidden="true"></div>
+      <div id="st-pads">
+        <button type="button" class="st-pad" data-lane="0" aria-label="Deck A"><span>DECK A</span><kbd>A</kbd></button>
+        <button type="button" class="st-pad" data-lane="1" aria-label="FX"><span>FX</span><kbd>S</kbd></button>
+        <button type="button" class="st-pad" data-lane="2" aria-label="Deck B"><span>DECK B</span><kbd>D</kbd></button>
+      </div>
+    </div>
+    <div id="st-ready" class="st-card" role="group" aria-labelledby="st-ready-title">
+      <p class="st-kicker">SET TIME · THE CLUB</p>
+      <h2 id="st-ready-title">Your set.</h2>
+      <p id="st-ready-line">Records slide down to the decks: hit each deck as its record lands on the line. Keep the room up.</p>
+      <p class="st-keys"><span class="st-touch-only">Tap the decks.</span><span class="st-key-only">Keys: A S D or ← ↓ →.</span> <span class="st-pad-only">Gamepad: X A B.</span></p>
+      <button id="st-start" type="button">Drop the needle</button>
+    </div>
+    <div id="st-paused" class="st-card hidden" role="group" aria-labelledby="st-paused-title" aria-hidden="true">
+      <h2 id="st-paused-title">Set paused</h2>
+      <p>The room’s still dancing. You’ll come back in a bar before where you stopped.</p>
+      <button id="st-resume" type="button">Back to the decks</button>
+      <button id="st-leave" type="button" class="st-quiet">Walk off</button>
+    </div>
+    <div id="st-result" class="st-card hidden" role="group" aria-labelledby="st-result-title" aria-hidden="true">
+      <p class="st-kicker">SET TIME · THE CLUB</p>
+      <h2 id="st-result-title">THE ROOM WENT OFF</h2>
+      <div id="st-grade" aria-label="Grade">A</div>
+      <dl id="st-stats"></dl>
+      <p id="st-result-line"></p>
+      <button id="st-continue" type="button">Continue</button>
+    </div>
+  </div>
+
   <!-- ================= HUDSON LINE ================= -->
   <div id="train-ride" class="hidden" role="status" aria-live="polite">
     <canvas id="train-view" width="640" height="360" aria-hidden="true"></canvas>
