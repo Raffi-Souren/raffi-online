@@ -20,7 +20,7 @@ import { bumpReaction, startScrap, temperament } from './scrap-core.js'
 import { KNOCKDOWN, shouldKnockDown, startKnockdown, knockdownEnds } from './knockdown-core.js'
 import { feelBump, feelCarImpact, feelProp } from './feel.js'
 import { CAR_HIT, carHitsPeople, overlapsCar, planCarHit, carHitLine } from './car-hit-core.js'
-import { damagePerformance } from './car-damage-core.js'
+import { damagedHandling as handlingWhenDamaged, damagedControls } from './car-damage-core.js'
 
 const WALK_SPEED = 2.8
 const PLAYER_RADIUS = 0.45
@@ -523,7 +523,8 @@ function updateDriving(dt, input, world, beatPhase = 0) {
   const bodies = people?.length ? nearby.filter((body) => !people.includes(body)) : nearby
   const ridingAir=v.kind==='skateboard'&&(player.trick||player.skateLanding)
   const contactWorld=ridingAir?{query:(x,z,r,out)=>world.query(x,z,r,out).filter(c=>c.tag!=='skate-rail')}:world
-  stepVehicle(v, car ? damagedHandling(v) : v.handling, ctl, dt, contactWorld, bodies)
+  const handling = car ? damagedHandling(v) : v.handling
+  stepVehicle(v, handling, car ? damagedControls(ctl, handling) : ctl, dt, contactWorld, bodies)
   if (people?.length) runOver(v, people)
   if (v.kind !== 'skateboard') feelCarImpact(v.lastImpact || 0)
   const groundHeight = v.y || 0
@@ -607,15 +608,19 @@ function canRunOver(mesh) {
   return typeof ud.npcId === 'string' && ud.npcId.startsWith('npc-')
 }
 
-/** A beaten car pulls less and tops out lower (car-damage-core); a wrecked one goes nowhere. */
+/**
+ * A beaten car pulls less and gives out lower (car-damage-core); a wrecked one
+ * goes nowhere. Past what the engine can manage it coasts, so it never stops
+ * dead. Kept per damage level and per pulling-or-coasting, so a drive does not
+ * build a fresh handling object every frame.
+ */
 function damagedHandling(v) {
   const damage = v.damage || 0
   if (!(damage > 0)) return v.handling
-  if (v.damagedHandling?.damage === damage) return v.damagedHandling.handling
-  const scale = damagePerformance(damage)
-  const handling = { ...v.handling, topSpeed: v.handling.topSpeed * scale.topSpeed, accel: v.handling.accel * scale.accel }
-  v.damagedHandling = { damage, handling }
-  return handling
+  const handling = handlingWhenDamaged(v.handling, damage, v.speed)
+  const cache = v.damagedHandling?.damage === damage ? v.damagedHandling : (v.damagedHandling = { damage })
+  const key = handling.accel === 0 ? 'coasting' : 'pulling'
+  return cache[key] || (cache[key] = handling)
 }
 
 /** The car's footprint went through someone: they're thrown, fall, get up and run (knockdown-core). */

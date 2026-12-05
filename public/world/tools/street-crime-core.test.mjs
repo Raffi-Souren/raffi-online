@@ -2,7 +2,16 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { CAR_HIT, carHitsPeople, overlapsCar, planCarHit, carHitLine, CAR_HIT_LINES } from '../game/car-hit-core.js'
 import { POLICE, heatTier, heatForTier, reportCrime, cooledHeat, canBeArrested, arrestFine } from '../game/police-core.js'
-import { DAMAGE, addImpactDamage, damageStage, damagePerformance, smokeFor } from '../game/car-damage-core.js'
+import fs from 'node:fs'
+import { DAMAGE, addImpactDamage, damageStage, damagePerformance, damagedHandling, damagedControls, smokeFor } from '../game/car-damage-core.js'
+
+// The real vehicle step, for driving a damaged car (physics.js reads a few browser globals).
+globalThis.location ??= { search: '' }
+globalThis.matchMedia ??= () => ({ matches: false })
+globalThis.window ??= { devicePixelRatio: 1 }
+globalThis.screen ??= { width: 1280, height: 720 }
+const { CollisionWorld, stepVehicle } = await import('../engine/physics.js')
+const vehicles = JSON.parse(fs.readFileSync(new URL('../data/vehicles.json', import.meta.url), 'utf8'))
 
 // ------------------------------------------------------------ car hits ---
 
@@ -136,4 +145,51 @@ test('smoke starts at the smoking stage and gets thicker and darker', () => {
   const burning = smokeFor(0.85)
   assert.ok(smoking.rate > 0 && burning.rate > smoking.rate)
   assert.ok(burning.shade < smoking.shade)
+})
+
+/** Drives a car on `handlingFor(car)` for `seconds`, returning the distance covered. */
+function drive(car, handlingFor, ctl, seconds) {
+  const world = new CollisionWorld()
+  const dt = 1 / 60
+  const start = { x: car.x, z: car.z }
+  for (let t = 0; t < seconds; t += dt) {
+    const handling = handlingFor(car)
+    stepVehicle(car, handling, damagedControls(ctl, handling), dt, world)
+  }
+  return Math.hypot(car.x - start.x, car.z - start.z)
+}
+const carAt = (speed) => ({ x: 0, z: 0, yaw: 0, speed, lateral: 0, angularVel: 0, slip: 0 })
+const coast = { throttle: 0, brake: 0, steer: 0, handbrake: false }
+const floorIt = { throttle: 1, brake: 0, steer: 0, handbrake: false }
+
+test('a car that dies at speed rolls on and coasts down; it does not stop dead', () => {
+  const handling = vehicles.archetypes['grand-tourer'].handling
+  const healthy = carAt(12)
+  const wrecked = carAt(12)
+  const healthyRoll = drive(healthy, () => handling, coast, 1)
+  const wreckedRoll = drive(wrecked, (car) => damagedHandling(handling, 1, car.speed), coast, 1)
+  assert.ok(Math.abs(wreckedRoll - healthyRoll) < 0.01, `a wreck rolled ${wreckedRoll.toFixed(2)} m, a healthy car ${healthyRoll.toFixed(2)} m`)
+  // Flooring a dead engine does nothing: it coasts just the same, and then sits.
+  const floored = carAt(12)
+  assert.ok(Math.abs(drive(floored, (car) => damagedHandling(handling, 1, car.speed), floorIt, 1) - healthyRoll) < 0.01)
+  drive(floored, (car) => damagedHandling(handling, 1, car.speed), floorIt, 10)
+  assert.equal(floored.speed, 0)
+})
+
+test('a beaten car tops out lower and gets there slower; it never brakes itself', () => {
+  const handling = vehicles.archetypes['grand-tourer'].handling
+  const beaten = 0.95
+  const top = handling.topSpeed * damagePerformance(beaten).topSpeed
+  const fresh = carAt(0)
+  const hurt = carAt(0)
+  drive(fresh, () => handling, floorIt, 2)
+  drive(hurt, (car) => damagedHandling(handling, beaten, car.speed), floorIt, 2)
+  assert.ok(hurt.speed < fresh.speed, 'a beaten car pulled as hard as a fresh one')
+  drive(hurt, (car) => damagedHandling(handling, beaten, car.speed), floorIt, 20)
+  assert.ok(hurt.speed <= top + 0.5 && hurt.speed > top - 1.5, `topped out at ${hurt.speed.toFixed(2)} of ${top.toFixed(2)} m/s`)
+  // Already going faster than that when it took the damage: no sudden stop, it eases down.
+  const fast = carAt(handling.topSpeed)
+  drive(fast, (car) => damagedHandling(handling, beaten, car.speed), floorIt, 0.25)
+  assert.ok(fast.speed > handling.topSpeed - 2, `lost ${(handling.topSpeed - fast.speed).toFixed(2)} m/s in a quarter second`)
+  assert.equal(damagedHandling(handling, 0.1, 5), handling, 'a few dents drive like new')
 })

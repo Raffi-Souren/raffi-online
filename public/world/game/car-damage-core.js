@@ -52,6 +52,26 @@ export function damagePerformance(damage) {
   return { topSpeed: 1 - DAMAGE.topSpeedLoss * u, accel: 1 - DAMAGE.accelLoss * u }
 }
 
+/**
+ * The handling a car this damaged drives with at `speed` (m/s). A beaten engine
+ * pulls less and gives out short of the car's old top speed: above that it
+ * stops pulling and the car rolls on, slowing as any coasting car does. It
+ * never brakes the car, so one that dies at speed coasts to a stop instead of
+ * halting on the spot. The top speed in the handling is left alone for that
+ * reason (physics pulls anything above it down hard). Wrecked: no pull at all.
+ */
+export function damagedHandling(handling, damage, speed = 0) {
+  const scale = damagePerformance(damage)
+  if (scale.topSpeed === 1 && scale.accel === 1) return handling
+  const top = handling.topSpeed * scale.topSpeed
+  return { ...handling, accel: speed >= top ? 0 : handling.accel * scale.accel }
+}
+
+/** The pedal in a car on `handling` from damagedHandling: once the engine has nothing to give, it does nothing, so the car coasts. */
+export function damagedControls(ctl, handling) {
+  return handling.accel === 0 && ctl.throttle > 0 ? { ...ctl, throttle: 0 } : ctl
+}
+
 /** Smoke puffs per second from the hood (0 when it isn't smoking yet), and how dark. */
 export function smokeFor(damage) {
   const stage = damageStage(damage)

@@ -764,5 +764,8 @@ characters, hosts and anyone squaring up stay solid.
 **Damage** (`game/car-damage-core.js`, `car-damage.js`). Crashes over 4 m/s dent
 the car, more the harder; past half it smokes, past four fifths it pours dark
 smoke and loses up to 45% of its top speed and half its pull, and at full the
-engine quits. A bar under the speed shows what is left; a Reply All Repaint bay
-fixes it for free. Damage belongs to the car.
+engine quits. Damage takes the engine's pull, never the brakes: a car going
+faster than its beaten engine can manage stops pulling and rolls on, and one
+that dies at speed coasts to a stop rather than halting on the spot. A bar
+under the speed shows what is left; a Reply All Repaint bay fixes it for free.
+Damage belongs to the car.
