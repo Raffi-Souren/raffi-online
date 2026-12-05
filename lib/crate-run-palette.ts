@@ -56,6 +56,8 @@ export const DIG_COLORS = {
   // The holy grail: gold, brighter than any record, so finding it reads at once.
   grail: "#ffe08a",
   grailDeep: "#b8862b",
+  // Sidewalk chalk on the dark brick under the curb: where somebody marked the grail's spot.
+  chalk: "#f4efe2",
 } as const
 
 export type DigColor = keyof typeof DIG_COLORS

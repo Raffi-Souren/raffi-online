@@ -1,10 +1,10 @@
 "use client"
 
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { ArrowUpRight, RotateCw } from "lucide-react"
 import WindowShell from "../../components/ui/WindowShell"
-import { NEWS_FEEDS, NEWS_LANES, timeAgo, type NewsLane, type NewsStory } from "@/lib/news"
-import { useNews } from "./news/useNews"
+import { NEWS_FEEDS, NEWS_LANES, editionDay, timeAgo, type NewsLane, type NewsStory } from "@/lib/news"
+import { useBackIssue, useNews } from "./news/useNews"
 
 interface NewsWindowProps {
   isOpen: boolean
@@ -48,42 +48,84 @@ function Story({ story, now, focused }: { story: NewsStory; now: number; focused
   )
 }
 
-/** The daily news: three editions a day, headlines with a quick summary, every story linked to its source. */
+const textButton = "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
+
+/**
+ * The daily news: three editions a day, headlines with a quick summary, every
+ * story linked to its source. The last 48 hours of editions stay on file as
+ * back issues, listed at the end of the paper.
+ */
 export default function NewsWindow({ isOpen, onClose, focusStory }: NewsWindowProps) {
   const { status, payload, retry } = useNews(isOpen)
+  const [issueId, setIssueId] = useState<string | null>(null)
+  const back = useBackIssue(issueId)
   const [lane, setLane] = useState<NewsLane | "all">("all")
   const [focused, setFocused] = useState<string | null>(null)
+  const paperRef = useRef<HTMLDivElement>(null)
+  const backIssuesRef = useRef<HTMLElement>(null)
+  const focusHandled = useRef<number | null>(null)
   const now = payload?.generatedAt ? Math.max(Date.now(), payload.generatedAt) : Date.now()
 
+  // The edition on the stands, or the back issue picked from the list.
+  const editions = payload?.editions ?? []
+  const picked = issueId ? editions.find((entry) => entry.id === issueId) ?? back.payload?.edition ?? null : null
+  const shown = issueId ? back.payload : payload
+  const shownStatus = issueId ? back.status : status
+  const edition = picked ?? payload?.edition
+
   const groups = useMemo(() => {
-    const stories = payload?.stories ?? []
+    const stories = shown?.stories ?? []
     return NEWS_LANES.filter((entry) => lane === "all" || entry.id === lane)
       .map((entry) => ({ lane: entry, stories: stories.filter((story) => story.lane === entry.id) }))
       .filter((group) => group.stories.length)
-  }, [payload, lane])
+  }, [shown, lane])
 
-  // A headline picked on the welcome card: show all lanes, then scroll to it.
+  // A headline picked on the welcome card is in the edition on the stands:
+  // go back to it if a back issue is open, show all lanes, then scroll to it.
   useEffect(() => {
-    if (!focusStory || status !== "ready") return
+    if (!focusStory || focusHandled.current === focusStory.request) return
+    if (issueId !== null) {
+      setIssueId(null)
+      return
+    }
+    if (status !== "ready") return
     setLane("all")
     setFocused(focusStory.id)
     const frame = requestAnimationFrame(() => {
+      focusHandled.current = focusStory.request
       document.querySelector(`[data-news-story="${CSS.escape(focusStory.id)}"]`)?.scrollIntoView({ block: "center", behavior: "auto" })
     })
+    return () => cancelAnimationFrame(frame)
+  }, [focusStory, status, issueId])
+
+  useEffect(() => {
+    if (!focused) return
     const clear = window.setTimeout(() => setFocused(null), 2400)
-    return () => {
-      cancelAnimationFrame(frame)
-      window.clearTimeout(clear)
-    }
-  }, [focusStory, status])
+    return () => window.clearTimeout(clear)
+  }, [focused])
 
   if (!isOpen) return null
 
-  const edition = payload?.edition
+  const scrollTo = (element: HTMLElement | null) => {
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    element?.scrollIntoView({ block: "start", behavior: reduce ? "auto" : "smooth" })
+  }
+  /** `null` is the edition on the stands. */
+  const pick = (id: string | null) => {
+    setIssueId(id && id !== editions[0]?.id ? id : null)
+    paperRef.current?.scrollIntoView({ block: "start", behavior: "auto" })
+  }
 
   return (
     <WindowShell title="NEWS" onClose={onClose} maxWidth="680px">
-      <div data-news-window="true" data-news-status={status} style={{ background: "#fffdf8", color: "#14181e", padding: "4px 6px 10px" }}>
+      <div
+        ref={paperRef}
+        data-news-window="true"
+        data-news-status={shownStatus}
+        data-news-edition={edition?.id}
+        data-news-back-issue={picked ? "true" : undefined}
+        style={{ background: "#fffdf8", color: "#14181e", padding: "4px 6px 10px" }}
+      >
         <header style={{ textAlign: "center", padding: "6px 0 9px", borderBottom: "3px double #2a2f36" }}>
           <h2 style={{ margin: 0, fontSize: 20, lineHeight: 1.1, fontWeight: 800, letterSpacing: ".12em" }}>RAF DAILY</h2>
           <p style={{ margin: "6px 0 0", display: "flex", justifyContent: "center", flexWrap: "wrap", gap: "2px 10px", color: "#4b5563", fontSize: 10.5, letterSpacing: ".08em", textTransform: "uppercase" }}>
@@ -91,12 +133,25 @@ export default function NewsWindow({ isOpen, onClose, focusStory }: NewsWindowPr
               <>
                 <span style={{ fontWeight: 700, color: "#14181e" }}>{edition.slot} edition</span>
                 <span>{edition.dateLabel}</span>
-                <span>Next at {edition.nextSlot}</span>
+                <span>{picked ? "Back issue" : `Next at ${edition.nextSlot}`}</span>
               </>
             ) : (
               <span>{SECTIONS}</span>
             )}
           </p>
+          {editions.length > 1 && (
+            <p style={{ margin: "5px 0 0", fontSize: 10.5, letterSpacing: ".08em", textTransform: "uppercase" }}>
+              {picked ? (
+                <button type="button" onClick={() => pick(null)} className={textButton} style={{ minHeight: 28, padding: "0 6px", border: 0, background: "none", color: "#163f77", font: "inherit", letterSpacing: "inherit", textTransform: "inherit", textDecoration: "underline", textUnderlineOffset: 3, cursor: "pointer" }}>
+                  ← Today’s paper
+                </button>
+              ) : (
+                <button type="button" onClick={() => scrollTo(backIssuesRef.current)} className={textButton} style={{ minHeight: 28, padding: "0 6px", border: 0, background: "none", color: "#163f77", font: "inherit", letterSpacing: "inherit", textTransform: "inherit", textDecoration: "underline", textUnderlineOffset: 3, cursor: "pointer" }}>
+                  Back issues · 48 hrs
+                </button>
+              )}
+            </p>
+          )}
         </header>
 
         {/* One row of sections; on a phone it scrolls sideways rather than stacking. */}
@@ -119,8 +174,8 @@ export default function NewsWindow({ isOpen, onClose, focusStory }: NewsWindowPr
           })}
         </div>
 
-        {status === "loading" && !payload && (
-          <div aria-busy="true" aria-label="Loading today’s edition" className="news-skeleton">
+        {shownStatus === "loading" && !shown && (
+          <div aria-busy="true" aria-label={picked ? `Loading the ${picked.slot} edition` : "Loading today’s edition"} className="news-skeleton">
             {[0, 1, 2, 3, 4].map((index) => (
               <div key={index} style={{ padding: "13px 2px", borderTop: "1px solid #e6e1d6" }}>
                 <span style={{ display: "block", height: 15, width: `${82 - index * 7}%`, borderRadius: 3 }} />
@@ -131,22 +186,22 @@ export default function NewsWindow({ isOpen, onClose, focusStory }: NewsWindowPr
           </div>
         )}
 
-        {status === "error" && !payload && (
+        {shownStatus === "error" && !shown && (
           <div role="status" style={{ padding: "28px 8px", textAlign: "center", color: "#3c4450", fontSize: 13, lineHeight: 1.5 }}>
-            <p style={{ margin: 0 }}>The news didn’t come in. Try again in a bit.</p>
+            <p style={{ margin: 0 }}>{picked ? "That edition didn’t come in. It may be out of print." : "The news didn’t come in. Try again in a bit."}</p>
             <button
               type="button"
-              onClick={retry}
+              onClick={picked ? () => pick(null) : retry}
               className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
               style={{ marginTop: 12, display: "inline-flex", alignItems: "center", gap: 6, minHeight: 40, padding: "0 14px", borderRadius: 3, border: "1px solid #7f9db9", background: "#f5f4ec", color: "#163f77", fontSize: 12, cursor: "pointer", fontFamily: "inherit" }}
             >
-              <RotateCw size={13} aria-hidden="true" />
-              Try again
+              {!picked && <RotateCw size={13} aria-hidden="true" />}
+              {picked ? "Today’s paper" : "Try again"}
             </button>
           </div>
         )}
 
-        {payload && groups.map((group) => (
+        {shown && groups.map((group) => (
           <section key={group.lane.id} aria-labelledby={`news-lane-${group.lane.id}`} style={{ marginTop: 8 }}>
             <h3 id={`news-lane-${group.lane.id}`} style={{ margin: "6px 0 0", display: "flex", alignItems: "center", gap: 7, fontSize: 10.5, letterSpacing: ".12em", textTransform: "uppercase", color: "#14181e" }}>
               <span aria-hidden="true" style={{ width: 9, height: 9, borderRadius: 2, background: group.lane.color }} />
@@ -156,8 +211,38 @@ export default function NewsWindow({ isOpen, onClose, focusStory }: NewsWindowPr
           </section>
         ))}
 
+        {/* The appendix: two days of editions, the one on the stands first. */}
+        {editions.length > 1 && (
+          <nav ref={backIssuesRef} aria-labelledby="news-back-issues" data-news-back-issues style={{ marginTop: 18, paddingTop: 10, borderTop: "3px double #2a2f36", scrollMarginTop: 8 }}>
+            <h3 id="news-back-issues" style={{ margin: 0, display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 8, fontSize: 10.5, letterSpacing: ".12em", textTransform: "uppercase", color: "#14181e" }}>
+              Back issues
+              <span style={{ fontWeight: 400, color: "#6b7280" }}>Last 48 hours</span>
+            </h3>
+            <ul role="list" style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 6, listStyle: "none", margin: "9px 0 0", padding: 0 }}>
+              {editions.map((entry, index) => {
+                const on = (picked?.id ?? editions[0].id) === entry.id
+                return (
+                  <li key={entry.id}>
+                    <button
+                      type="button"
+                      data-edition={entry.id}
+                      aria-current={on ? "true" : undefined}
+                      onClick={() => pick(index === 0 ? null : entry.id)}
+                      className={textButton}
+                      style={{ width: "100%", minHeight: 46, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 1, padding: "4px 6px", borderRadius: 4, border: `1px solid ${on ? "#14181e" : "#d6d0c2"}`, background: on ? "#14181e" : "#ffffff", color: on ? "#ffffff" : "#2a2f36", cursor: "pointer", fontFamily: "inherit" }}
+                    >
+                      <span style={{ fontSize: 12.5, fontWeight: 800, letterSpacing: ".06em" }}>{entry.slot}</span>
+                      <span style={{ fontSize: 10.5, opacity: on ? 0.85 : 0.75 }}>{index === 0 ? "On the stands" : editionDay(entry, now)}</span>
+                    </button>
+                  </li>
+                )
+              })}
+            </ul>
+          </nav>
+        )}
+
         <footer style={{ marginTop: 14, paddingTop: 10, borderTop: "1px solid #2a2f36", color: "#6b7280", fontSize: 10.5, lineHeight: 1.55 }}>
-          Headlines and summaries from {SOURCES.join(", ")}. New editions at 10AM, 3PM and 8PM, New York time.
+          Headlines and summaries from {SOURCES.join(", ")}. New editions at 10AM, 3PM and 8PM, New York time; back issues stay on file for 48 hours.
         </footer>
       </div>
     </WindowShell>

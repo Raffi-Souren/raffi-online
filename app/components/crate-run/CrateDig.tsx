@@ -5,6 +5,7 @@ import { useAudio } from "../../context/AudioContext"
 import { ChevronLeft, ChevronRight, Trophy } from "lucide-react"
 import { GRAIL_MIX, GRAIL_STORY, SOUNDCLOUD_TRACKS, type Track } from "@/data/audio-library"
 import { crateSizeFor, digRank, type DigReport } from "@/lib/crate-run-engine"
+import { chalkGrailSpot } from "@/lib/grail"
 import { PALETTE } from "./draw"
 
 interface CrateDigProps {
@@ -81,6 +82,11 @@ function GrailSleeve() {
 /** The shop's receipt: what you dug up on the way, your rank, and a word from behind the counter. */
 function Receipt({ report }: { report: DigReport }) {
   const rank = digRank(report)
+  const missedGrail = !report.grail && !report.skipped
+  // Left the grail behind: the next run finds the spot chalked.
+  useEffect(() => {
+    if (missedGrail) chalkGrailSpot()
+  }, [missedGrail])
   const row = (label: string, value: string) => (
     <div style={{ display: "flex", justifyContent: "space-between", gap: 12 }}>
       <span>{label}</span>
@@ -105,8 +111,8 @@ function Receipt({ report }: { report: DigReport }) {
           <Trophy size={13} aria-hidden="true" style={{ display: "inline", verticalAlign: -2, marginRight: 5 }} />
           GRAIL HUNTER: &ldquo;{GRAIL_STORY.shopTalk}&rdquo;
         </p>
-      ) : !report.skipped && (
-        <p style={{ margin: "8px 0 0", opacity: 0.7 }}>Shop talk: the best record on the block is behind you.</p>
+      ) : missedGrail && (
+        <p data-dig-chalked style={{ margin: "8px 0 0", opacity: 0.7 }}>Shop talk: the best record on the block is behind you. Somebody chalked the spot.</p>
       )}
     </section>
   )

@@ -1,7 +1,7 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
 
-import { GRAIL_KEY, hasGrail, resetGrailForTests, unlockGrail } from "./grail"
+import { GRAIL_HINT_KEY, GRAIL_KEY, chalkGrailSpot, hasGrail, hasGrailHint, resetGrailForTests, unlockGrail } from "./grail"
 
 function memory(initial: Record<string, string> = {}) {
   const values = new Map(Object.entries(initial))
@@ -26,4 +26,16 @@ test("blocked storage keeps the grail for the visit", () => {
   unlockGrail(blocked)
   assert.equal(hasGrail(blocked), true)
   resetGrailForTests()
+})
+
+test("a run that leaves the grail behind chalks the spot for next time", () => {
+  const store = memory()
+  assert.equal(hasGrailHint(store), false, "a first run gets only the glint")
+  chalkGrailSpot(store)
+  assert.equal(store.values.get(GRAIL_HINT_KEY), "1")
+  assert.equal(hasGrailHint(store), true)
+  assert.equal(hasGrail(store), false, "the chalk is a hint, not the grail")
+  const blocked = { getItem: () => { throw new Error("blocked") }, setItem: () => { throw new Error("blocked") } }
+  chalkGrailSpot(blocked)
+  assert.equal(hasGrailHint(blocked), false)
 })

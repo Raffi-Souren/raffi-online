@@ -1158,9 +1158,9 @@ export default function IPodPlayer() {
                   >
                     <strong>Raffi Khatchadourian</strong>
                     <p style={{ marginTop: 5 }}>
-                      DJ, builder, and co-founder of Bad Company and indify. Field CTO at IBM. New York.
+                      Builder. Co-founder of BADCOMPANY and indify. Field CTO at IBM. New York.
                     </p>
-                    <p style={{ marginTop: 8 }}>Building AI products, digging for vinyl, and DJing with friends.</p>
+                    <p style={{ marginTop: 8 }}>AI products by day. Digging for vinyl and DJing with friends by night.</p>
                     <a
                       className={focusClass}
                       href="mailto:raffi@notgoodcompany.com"

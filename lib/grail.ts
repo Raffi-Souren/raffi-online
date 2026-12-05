@@ -38,6 +38,29 @@ export function unlockGrail(store: Store | null = browserStore()) {
   if (typeof window !== "undefined") window.dispatchEvent(new Event(GRAIL_EVENT))
 }
 
+/**
+ * After a run that leaves the grail behind, somebody chalks the spot: later
+ * runs of Downtown Dig mark the wall behind the start. A first run gets
+ * nothing but the glint.
+ */
+export const GRAIL_HINT_KEY = "raffi:dig-grail-hint"
+
+export function hasGrailHint(store: Store | null = browserStore()): boolean {
+  try {
+    return store?.getItem(GRAIL_HINT_KEY) === "1"
+  } catch {
+    return false
+  }
+}
+
+export function chalkGrailSpot(store: Store | null = browserStore()) {
+  try {
+    store?.setItem(GRAIL_HINT_KEY, "1")
+  } catch {
+    // Without storage the spot just stays unmarked.
+  }
+}
+
 /** For tests: forget the in-page unlock. */
 export function resetGrailForTests() {
   unlockedThisPage = false

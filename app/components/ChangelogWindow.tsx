@@ -27,6 +27,7 @@ const OPEN_LABEL: Record<ChangeLink, string> = {
   system: "Open System Properties",
   replay: "Open REPLAY.EXE",
   startup: "Open RAF OS",
+  about: "Open About",
 }
 
 /**

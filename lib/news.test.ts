@@ -4,9 +4,12 @@ import assert from "node:assert/strict"
 import {
   NEWS_FEEDS,
   NEWS_LANES,
+  EDITIONS_ON_FILE,
   buildEdition,
   currentEdition,
   decodeEntities,
+  editionDay,
+  editionsOnFile,
   headlines,
   parseFeed,
   stripHtml,
@@ -117,6 +120,48 @@ test("editions go out at 10AM, 3PM and 8PM New York time", () => {
   // Across the spring-forward change: EDT after, EST the night before.
   assert.equal(currentEdition(Date.parse("2026-03-08T16:00:00Z")).publishedAt, Date.parse("2026-03-08T14:00:00Z"))
   assert.equal(currentEdition(Date.parse("2026-03-08T12:00:00Z")).publishedAt, Date.parse("2026-03-08T01:00:00Z"))
+})
+
+test("back issues cover the 48 hours behind the edition on the stands", () => {
+  // 7:30PM EST Friday: the 3PM edition is out, the 8PM one isn't yet.
+  const now = Date.parse("2026-12-05T00:30:00Z")
+  const editions = editionsOnFile(now)
+  assert.equal(editions.length, EDITIONS_ON_FILE)
+  assert.deepEqual(editions.map((edition) => edition.id), [
+    "2026-12-04-3pm", "2026-12-04-10am", "2026-12-03-8pm", "2026-12-03-3pm", "2026-12-03-10am", "2026-12-02-8pm",
+  ])
+  // Newest first, each one the edition that went out before the last, two days in all.
+  for (let index = 1; index < editions.length; index++) {
+    assert.ok(editions[index].publishedAt < editions[index - 1].publishedAt)
+    assert.equal(editions[index].nextAt, editions[index - 1].publishedAt)
+  }
+  assert.ok(now - editions[editions.length - 1].publishedAt <= 48 * 3_600_000)
+  assert.deepEqual(editions.map((edition) => editionDay(edition, now)), ["Today", "Today", "Yesterday", "Yesterday", "Yesterday", "Wednesday"])
+  // Before 10AM the paper on the stands is last night's, and it still reads as yesterday's.
+  const early = editionsOnFile(Date.parse("2026-12-04T13:00:00Z"))
+  assert.equal(early[0].id, "2026-12-03-8pm")
+  assert.equal(editionDay(early[0], Date.parse("2026-12-04T13:00:00Z")), "Yesterday")
+  // The spring-forward night still steps back one edition at a time.
+  const spring = editionsOnFile(Date.parse("2026-03-08T16:00:00Z"))
+  assert.deepEqual(spring.map((edition) => edition.id), [
+    "2026-03-08-10am", "2026-03-07-8pm", "2026-03-07-3pm", "2026-03-07-10am", "2026-03-06-8pm", "2026-03-06-3pm",
+  ])
+})
+
+test("a back issue holds only the news that was out when it went to press", () => {
+  const editions = editionsOnFile(Date.parse("2026-12-05T00:30:00Z"))
+  const threePm = Date.parse("2026-12-04T20:00:00Z")
+  const pool = [
+    story("music", "Pitchfork", "Afternoon", 1, threePm),
+    story("music", "Pitchfork", "Morning", 6, threePm),
+    story("music", "Stereogum", "Last night", 20, threePm),
+  ]
+  const titles = (index: number) => buildEdition(pool, editions[index]).map((entry) => entry.title)
+  assert.deepEqual(titles(0), ["Afternoon", "Morning", "Last night"])
+  // The 10AM edition went out before the afternoon story was published.
+  assert.deepEqual(titles(1), ["Morning", "Last night"])
+  // Thursday's 8PM edition only had last night's story.
+  assert.deepEqual(titles(2), ["Last night"])
 })
 
 function story(lane: NewsStory["lane"], source: string, title: string, hoursBefore: number, edition = Date.parse("2026-12-04T20:00:00Z")): NewsStory {

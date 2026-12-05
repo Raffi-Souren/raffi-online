@@ -1,10 +1,43 @@
 "use client"
+import { useEffect, useRef, useState } from "react"
 import Image from "next/image"
 import WindowShell from "../../components/ui/WindowShell"
 
 interface AboutWindowProps {
   isOpen: boolean
   onClose: () => void
+}
+
+/**
+ * The old name, under a black bar until somebody taps it. The About says
+ * less on purpose; this is the one place it says DJ.
+ */
+function OtherName() {
+  const [shown, setShown] = useState(false)
+  const revealed = useRef<HTMLSpanElement>(null)
+  // The bar was focused; hand focus to the name it hid, so it's read out.
+  useEffect(() => {
+    if (shown) revealed.current?.focus({ preventScroll: true })
+  }, [shown])
+  if (shown) {
+    return (
+      <span ref={revealed} tabIndex={-1} data-about-alias className="about-alias" style={{ color: "#111827", fontWeight: 600, outline: "none" }}>
+        DJ Sweeterman.
+      </span>
+    )
+  }
+  return (
+    <button
+      type="button"
+      onClick={() => setShown(true)}
+      aria-label="Reveal the other name"
+      title="Tap to reveal"
+      className="about-redacted focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
+      style={{ display: "inline-block", minHeight: 24, padding: "0 4px", border: 0, borderRadius: 2, background: "#111827", color: "transparent", font: "inherit", lineHeight: "inherit", verticalAlign: "baseline", cursor: "pointer", userSelect: "none" }}
+    >
+      DJ Sweeterman.
+    </button>
+  )
 }
 
 export default function AboutWindow({ isOpen, onClose }: AboutWindowProps) {
@@ -30,7 +63,7 @@ export default function AboutWindow({ isOpen, onClose }: AboutWindowProps) {
               Field CTO & Account Technical Leader · IBM Financial Services
             </p>
             <p className="text-gray-600">
-              DJ, builder, and a few things in between.
+              builder, and a few things in between.
             </p>
           </div>
         </div>
@@ -43,14 +76,17 @@ export default function AboutWindow({ isOpen, onClose }: AboutWindowProps) {
           <h2
             className="text-lg font-semibold text-gray-900 mb-3 border-b-2 border-blue-400 pb-1 inline-block"
           >
-            😎 ABOUT
+            🌙 ABOUT
           </h2>
+          {/* Lowercase and short on purpose: say less, leave the rest to be found. */}
           <p className="text-gray-700 leading-relaxed">
-            I DJ, build things, and like bringing people together. Music runs through most of it,
-            from co-founding indify to throwing events with BADCOMPANY. I also advise startups.
+            music runs through most of it: co&#8209;founding indify, the BADCOMPANY nights. i advise startups too.
           </p>
           <p style={{ color: "#374151", lineHeight: 1.625, marginTop: 12 }}>
-            This desktop holds the records, games, and experiments I pick up along the way. Some are finished. Others I’m still making and breaking.
+            some of you knew me by another name. <OtherName />
+          </p>
+          <p style={{ color: "#374151", lineHeight: 1.625, marginTop: 12 }}>
+            this desktop holds what i pick up along the way. some of it’s finished. some i’m still making and breaking. not everything is on the surface.
           </p>
           <a
             href="https://www.raffisourenkhatchadourian.com/"
@@ -59,7 +95,7 @@ export default function AboutWindow({ isOpen, onClose }: AboutWindowProps) {
             style={{ display: "inline-block", color: "#1d4ed8", marginTop: 12, fontSize: 14 }}
             className="tap-target hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-700"
           >
-            Professional bio & work ↗
+            the day job ↗
           </a>
         </div>
 
@@ -83,12 +119,12 @@ export default function AboutWindow({ isOpen, onClose }: AboutWindowProps) {
               {
                 name: "Colgate University",
                 years: "2013–2017",
-                note: "B.A. in Mathematical Economics, minor in Political Science.",
+                note: "B.A. in Mathematical Economics, minor in Political Science. One spring night, the opening set for Jidenna and iLoveMakonnen. The tape’s around here somewhere.",
               },
               {
                 name: "BADCOMPANY",
                 years: "2018–2024",
-                note: "DJing with friends in NYC. A childhood ticket business funded my DJ equipment.",
+                note: "Nights in NYC with friends. A childhood ticket business paid for the first decks.",
               },
               {
                 name: "Research",

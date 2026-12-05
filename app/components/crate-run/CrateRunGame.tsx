@@ -16,6 +16,7 @@ import {
   type CrateRunInput,
   type DigReport,
 } from "@/lib/crate-run-engine"
+import { hasGrailHint } from "@/lib/grail"
 import { PALETTE, drawCrateRun } from "./draw"
 
 type Control = keyof CrateRunInput
@@ -51,6 +52,10 @@ export default function CrateRunGame({ onCleared, onUsePass, onRetry }: CrateRun
   const [fieldSize, setFieldSize] = useState({ width: 256, height: 160 })
   const [viewW, setViewW] = useState(VIEW_W)
   const stateRef = useRef(createCrateRun())
+  // A run after one that missed the grail finds its spot chalked.
+  useEffect(() => {
+    stateRef.current.grailHint = hasGrailHint()
+  }, [])
   const keysRef = useRef<CrateRunInput>({ left: false, right: false, jump: false })
   const touchesRef = useRef(new Map<number, Control>())
   const jumpPendingRef = useRef(false)
