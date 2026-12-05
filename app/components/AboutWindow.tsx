@@ -30,7 +30,7 @@ export default function AboutWindow({ isOpen, onClose }: AboutWindowProps) {
               Field CTO & Account Technical Leader · IBM Financial Services
             </p>
             <p className="text-gray-600">
-              builder, and a few things in between.
+              Solution &amp; sales engineer. Builder.
             </p>
           </div>
         </div>
@@ -45,12 +45,15 @@ export default function AboutWindow({ isOpen, onClose }: AboutWindowProps) {
           >
             🌙 ABOUT
           </h2>
-          {/* Lowercase and short on purpose: say less. */}
+          {/* Short on purpose: the work, then the music, then this desktop. */}
           <p className="text-gray-700 leading-relaxed">
-            music runs through most of it: co&#8209;founding indify, the BADCOMPANY experiences. advising startups too.
+            I’m driven by making tech invisible, so it becomes a daily driver for enterprise clients.
           </p>
           <p style={{ color: "#374151", lineHeight: 1.625, marginTop: 12 }}>
-            this desktop holds what i pick up along the way. some of it’s finished. some i’m still making and breaking.
+            Music runs through the rest: I&nbsp;co&#8209;founded indify and BADCOMPANY. I advise startups too.
+          </p>
+          <p style={{ color: "#374151", lineHeight: 1.625, marginTop: 12 }}>
+            This desktop holds what I pick up along the way. Some of it’s finished. Some I’m still making and breaking.
           </p>
           <a
             href="https://www.raffisourenkhatchadourian.com/"
@@ -59,7 +62,7 @@ export default function AboutWindow({ isOpen, onClose }: AboutWindowProps) {
             style={{ display: "inline-block", color: "#1d4ed8", marginTop: 12, fontSize: 14 }}
             className="tap-target hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-700"
           >
-            the day job ↗
+            The day job ↗
           </a>
         </div>
 

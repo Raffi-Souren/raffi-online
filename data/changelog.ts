@@ -31,6 +31,12 @@ export const CHANGE_KINDS: Record<ChangeKind, { mark: string; label: string }> =
 
 export const CHANGELOG: readonly ChangeDay[] = [
   {
+    date: "2026-12-05",
+    changes: [
+      { kind: "tweak", open: "about", text: "The About makes sense now: what Raf does by day, where the music fits, and what this desktop is for." },
+    ],
+  },
+  {
     date: "2026-12-04",
     changes: [
       { kind: "new", open: "world", text: "In Raffi World, SET TIME is a real DJ set: records slide down three decks in time with the club’s music. Catch each one as it lands and keep the room up." },

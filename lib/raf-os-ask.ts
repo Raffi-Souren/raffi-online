@@ -44,13 +44,13 @@ const ABOUT_FACTS: AskFact[] = [
   {
     id: "about",
     label: "About",
-    text: "Raffi, who goes by Raf, is a DJ and builder. He is Field CTO & Account Technical Leader at IBM Financial Services, and he also advises startups.",
+    text: "Raffi, who goes by Raf, is a solution and sales engineer, a builder and a DJ. He is Field CTO & Account Technical Leader at IBM Financial Services, driven by making tech invisible so it becomes a daily driver for enterprise clients. He also advises startups.",
     open: "about",
   },
   {
     id: "music",
     label: "About",
-    text: "Music runs through most of Raf's work, from co-founding indify to throwing events with BADCOMPANY.",
+    text: "Outside the day job, music runs through most of what Raf does, from co-founding indify to throwing events with BADCOMPANY.",
     open: "about",
   },
   {
