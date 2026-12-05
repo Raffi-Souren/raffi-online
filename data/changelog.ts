@@ -7,7 +7,7 @@
 export type ChangeKind = "new" | "mix" | "tweak" | "fix" | "retired"
 
 /** Somewhere on the desktop a line can open. */
-export type ChangeLink = "radio" | "news" | "studio" | "world" | "games" | "blogroll" | "system" | "replay" | "startup"
+export type ChangeLink = "radio" | "news" | "studio" | "world" | "games" | "blogroll" | "system" | "replay" | "startup" | "about"
 
 export interface Change {
   kind: ChangeKind
@@ -33,10 +33,19 @@ export const CHANGELOG: readonly ChangeDay[] = [
   {
     date: "2026-12-04",
     changes: [
+      { kind: "new", open: "world", text: "In Raffi World, SET TIME is a real DJ set: records slide down three decks in time with the club’s music. Catch each one as it lands and keep the room up." },
+      { kind: "new", open: "world", text: "Raffi World has police now. Heat brings patrol cars with lights and sirens; stop beside one and you’re arrested, fined and out of the car, and the job’s off." },
+      { kind: "new", open: "world", text: "Drive into people in Raffi World and they go flying, then get up and give you a piece of their mind. It brings the police." },
+      { kind: "new", open: "world", text: "Cars in Raffi World take damage: hard crashes make them smoke, slow down and finally quit. Any Reply All Repaint shop fixes them for free." },
+      { kind: "fix", open: "world", text: "A Raffi World mission clock is a deadline now: when it hits zero, the job’s off." },
       { kind: "new", open: "system", text: "Find the global top 10 for each arcade game in My Computer → High scores. Place a run in the top 10 to earn a crate pass." },
       { kind: "new", text: "Three lives to reach Raf’s Records. Clear the level to dig, or use a crate pass from the arcade or the Raffi World finale. Carry the grail to the shop to keep it." },
       { kind: "tweak", text: "A tidier desktop: eight apps on it, and the rest (Blogroll, REPLAY.EXE, CHANGELOG.txt) in the Start menu. On a phone the apps are matching tiles on the wallpaper, zoomed in on the diver and the clouds." },
-      { kind: "tweak", open: "startup", text: "RAF OS ask knows more: Raf’s DJ sets and crate, the Colgate opening set, the post-quantum shelf and the Breaking codes wing." },
+      { kind: "new", open: "news", text: "RAF DAILY keeps back issues: the last 48 hours of editions, 10AM, 3PM and 8PM, listed at the end of the paper." },
+      { kind: "tweak", open: "about", text: "The About says less now: a few short lines in a quieter voice." },
+      { kind: "tweak", text: "Downtown Dig keeps its secret, but it glints a little brighter now, and somebody’s been chalking the sidewalk." },
+      { kind: "fix", text: "On a phone, a tape’s now-playing bar no longer covers the second row of apps." },
+      { kind: "tweak", open: "startup", text: "RAF OS ask knows more: Raf’s sets and crate, the kind of music he plays, the name he used to go by, the Colgate opening set, the post-quantum shelf and the Breaking codes wing." },
       { kind: "tweak", text: "A lighter Start menu: the eight apps in a grid up top, and My Computer, the Blogroll, REPLAY.EXE, the changelog and welcome.txt below. It fits on a phone without scrolling." },
       { kind: "tweak", text: "raffi.computer has its own icon: a record on the desktop with RAF on the gold label and the tonearm down. It replaces the starter icon in your tabs and on your home screen." },
       { kind: "new", text: "Downtown Dig hands you a receipt at the shop: your records, your rank and a word from behind the counter. Somewhere on the block there's a grail: the set from the night Raf opened for Jidenna and iLoveMakonnen, and it isn't on any tape." },

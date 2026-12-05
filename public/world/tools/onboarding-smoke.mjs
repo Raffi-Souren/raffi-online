@@ -425,7 +425,14 @@ assert.notEqual(pursuit.phase, 'catching', 'Tier 1 must never enter catch phase'
 assert.equal(pursuit.contact.caught, false, 'Tier 1 contact must never catch')
 assert.equal((await desktop.evaluate(() => window.RAFFI_WORLD.getState())).compliance.tier, 1)
 
-// Tier 2: catch only after full hold.
+// Tier 2: catch only after full hold. The player is still parked in the DEAL
+// CLOCK loaner, stopped, so the police can make the arrest (police-core).
+const loanerArchetype = await desktop.evaluate(async () => {
+  const { player } = await import('/world/game/player.js')
+  window.__ONBOARDING_LOANER__ = player.vehicle
+  return player.vehicle?.archetypeId
+})
+assert.equal(loanerArchetype, dealClock.startVehicle.archetype, 'expected to wait out tier 2 in the loaner')
 await desktop.evaluate(() => window.RAFFI_WORLD.setComplianceTier(2))
 await waitGameFrames(desktop)
 pursuit = await desktop.evaluate(() => window.RAFFI_WORLD.pursuitSnapshot())
@@ -451,6 +458,8 @@ for (let i = 0; i < 40; i++) {
 }
 assert.equal((await desktop.evaluate(() => window.RAFFI_WORLD.getState())).compliance.tier, 0, 'catch must clear COMPLIANCE')
 assert.equal(pursuit.phase, 'idle', 'catch fade must complete and return control')
+// An arrest takes you out of the car: you walk away from it.
+assert.equal((await desktop.evaluate(() => window.RAFFI_WORLD.getState())).player.vehicle, null, 'an arrest must take the player out of the car')
 await desktop.screenshot({ path: OUT + '/raffi-world-pursuit-catch-desktop.png' })
 
 // Tier 3: exactly one sedan.
@@ -471,7 +480,9 @@ pursuit = await desktop.evaluate(() => window.RAFFI_WORLD.pursuitSnapshot())
 assert.equal(pursuit.roster.kinds.vehicle, 3, 'tier 4 must compile three sedans')
 assert.equal(pursuit.active.filter((a) => a.kind === 'vehicle').length, 3)
 
-// Active mission must survive a catch (restore mission-like state then catch).
+// A mission flag with no live run has no job to call off, so a catch leaves the
+// flag and its waypoint alone. (An arrest during a real run calls the job off:
+// street-crime-browser-smoke.mjs.)
 await desktop.evaluate(async () => {
   const { state } = await import('/world/engine/state.js')
   state.mission.active = 'deal-clock'
@@ -531,7 +542,16 @@ assert.ok(
   'repaint waypoint is not an authored shop from data/world.json'
 )
 
-// Stay mounted in the mission loaner (generated mesh with paint ranges).
+// Back into the mission loaner the arrest left at the kerb (generated mesh
+// with paint ranges), with the same live E interaction. Officers pulled onto
+// the car by the debug hook shove it along, so walk to where it ended up.
+await desktop.evaluate(() => {
+  const loaner = window.__ONBOARDING_LOANER__
+  window.RAFFI_WORLD.teleport(loaner.x, loaner.z)
+})
+await waitGameFrames(desktop)
+await pressKey(desktop, 'e')
+await waitGameFrames(desktop)
 assert.equal(
   (await desktop.evaluate(() => window.RAFFI_WORLD.getState())).player.vehicle,
   dealClock.startVehicle.archetype
@@ -585,24 +605,35 @@ await pressKey(desktop, 'e')
 await waitGameFrames(desktop)
 assert.equal((await desktop.evaluate(() => window.RAFFI_WORLD.getState())).player.vehicle, 'grand-tourer')
 
-// High-speed negative: enter bay too fast — must not clear.
-await desktop.evaluate(async (shop) => {
+// High-speed negative: enter bay too fast — must not clear. Street traffic
+// turns through this bay, so the decision is read on the same tick, and the
+// car then backs out to where it was parked, stopped, before the live game can
+// run it into a passing car and leave it crawling in the bay (which is an
+// honest clear, and would use up the one the next check makes).
+const highSpeedTier = await desktop.evaluate(async ({ shop, parked }) => {
   const { player } = await import('/world/game/player.js')
   const { updateCompliance } = await import('/world/game/compliance.js')
-  player.vehicle.x = shop.at.x
-  player.vehicle.z = shop.at.z
-  player.vehicle.speed = 12
-  player.vehicle.mesh.position.set(shop.at.x, 0, shop.at.z)
   const { state } = await import('/world/engine/state.js')
-  state.player.x = shop.at.x
-  state.player.z = shop.at.z
-  state.player.speed = 12
+  const place = (x, z, speed) => {
+    player.vehicle.x = x
+    player.vehicle.z = z
+    player.vehicle.speed = speed
+    player.vehicle.mesh.position.set(x, 0, z)
+    state.player.x = x
+    state.player.z = z
+    state.player.speed = speed
+  }
+  place(shop.at.x, shop.at.z, 12)
   updateCompliance(0.016)
-}, nearestShopToSpawn)
+  const tier = state.compliance.tier
+  place(parked.x, parked.z, 0)
+  return tier
+}, { shop: nearestShopToSpawn, parked: parkedCribCar })
+assert.equal(highSpeedTier, 3, 'high-speed bay drive-through cleared COMPLIANCE')
 assert.equal(
   (await desktop.evaluate(() => window.RAFFI_WORLD.getState())).compliance.tier,
   3,
-  'high-speed bay drive-through cleared COMPLIANCE'
+  'backing out of the bay cleared COMPLIANCE'
 )
 
 // Honest clear: crawl into bay with heat.
@@ -657,7 +688,8 @@ const paintChanged =
   JSON.stringify(cleared.paint) !== JSON.stringify(paintMountedBefore.paint)
 assert.ok(
   paintChanged && cleared.paint,
-  'vehicle colour buffer / paint metadata did not change after Reply All Repaint'
+  'vehicle colour buffer / paint metadata did not change after Reply All Repaint: ' +
+    JSON.stringify({ before: paintMountedBefore.paint, after: cleared.paint, clears: cleared.snap.clearCount })
 )
 const afterRepaintPursuit = await desktop.evaluate(() => window.RAFFI_WORLD.pursuitSnapshot())
 assert.equal(

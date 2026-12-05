@@ -11,7 +11,7 @@ import { setWaypoint, setObjective, setCompliance, setRadio, toast } from './hud
 import { queueDialogue, dismissDialogue } from './dialogue.js'
 import { campaignUnlocks } from './save-core.js'
 import { makePropObject } from '../gen/props.js'
-import { makePed, animatePed } from '../gen/peds.js'
+import { makePed } from '../gen/peds.js'
 import { enterInterior, exitInterior, interiorById } from './interiors.js'
 import { teleportPlayer, player } from './player.js'
 import { applyGrade } from '../engine/render.js'
@@ -20,12 +20,10 @@ import {
   activateMissionRun,
   stepMissionRun,
   nextMissionPoint,
-  missionSecondsRemaining,
-  formatMissionClock,
   formatObjective,
-  rhythmBeatInterval,
   missionPrerequisitesMet,
 } from './mission-core.js'
+import { openSetTime, closeSetTime, isSetTimeOpen } from './set-time.js'
 
 const SUPPORTED_KINDS = new Set([
   'timer', 'goto', 'goto-vehicle', 'collect', 'rhythm',
@@ -42,15 +40,15 @@ let loaners = new Map()
 const unlocked = new Set()
 const completed = new Set()
 const pickups = []
-const hecklers = []
 const sensorTiles = []
 let passenger = null
 let ball = null
 let keeper = null
 let blackoutOn = false
-let pulseQueued = false
 let kickQueued = false
 let aimLane = 0
+/** How SET TIME went, handed over once by the set's screen when the player leaves it. */
+let setOutcome = null
 
 export function initMissions(options) {
   deps = options
@@ -180,7 +178,6 @@ export function missionContext() {
 
 export function missionWantsAction() {
   if (!run || run.status !== 'active') return false
-  if (run.rhythm && !run.completedKinds.includes('rhythm')) return true
   if (run.customs.some((item) => item.handler === 'penaltyShootout') &&
       !run.completedKinds.includes('custom:penaltyShootout')) return true
   return false
@@ -188,13 +185,8 @@ export function missionWantsAction() {
 
 export function missionActionLabel() {
   if (!run || run.status !== 'active') return null
-  if (run.rhythm && !run.completedKinds.includes('rhythm')) return 'HIT'
   if (run.customs.some((item) => item.handler === 'penaltyShootout')) return 'SHOOT'
   return null
-}
-
-export function noteMissionPulse() {
-  pulseQueued = true
 }
 
 export function noteMissionKick() {
@@ -225,6 +217,7 @@ export function startMission(mission = offered) {
       spawnShootoutActors(run)
       spawnSensorTiles(run)
       pointToNextStop()
+      beginSet(mission)
     },
   })
   return true
@@ -250,7 +243,28 @@ export function confirmMissionBriefing() {
   spawnShootoutActors(run)
   spawnSensorTiles(run)
   pointToNextStop()
+  beginSet(mission)
   return true
+}
+
+/**
+ * SET TIME: step behind the decks and the set's own screen takes over (the
+ * club's station, the records, the room). The mission hears the verdict when
+ * the player leaves the result card.
+ */
+function beginSet(mission) {
+  if (!run?.rhythm) return
+  const room = mission.interior ? interiorById(mission.interior) : null
+  const booth = room?.spec.booth || { x: 0, z: -22 }
+  teleportPlayer(booth.x, booth.z - 2.2, 0)
+  setOutcome = null
+  openSetTime({
+    bars: run.rhythm.bars || 32,
+    seed: mission.id,
+    stationId: mission.station || 'KFLP',
+    venue: room?.spec.name || 'THE CLUB',
+    onEnd: (summary) => { if (run?.mission.id === mission.id) setOutcome = summary },
+  })
 }
 
 function ensureLoaner(mission) {
@@ -286,13 +300,8 @@ function defaultLoaner(mission) {
 
 export function updateMissions(dt) {
   if (!run || run.status !== 'active') {
-    pulseQueued = false
     kickQueued = false
     return
-  }
-
-  if (run.rhythm && !run.completedKinds.includes('rhythm')) {
-    updateRhythmBooth(dt)
   }
 
   const actor = {
@@ -302,12 +311,12 @@ export function updateMissions(dt) {
     speed: player.vehicle?.speed || state.player.speed || 0,
     compliance: state.compliance.tier,
     bpm: state.radio.bpm || 120,
-    pulse: pulseQueued,
     kick: kickQueued,
     aim: aimLane,
+    set: setOutcome,
   }
-  pulseQueued = false
   kickQueued = false
+  setOutcome = null
 
   const events = stepMissionRun(run, actor, dt)
   state.mission.elapsed = run.elapsed
@@ -320,7 +329,6 @@ export function updateMissions(dt) {
   if (run?.status === 'active') {
     updateObjectiveLine()
     updateCollectSpin(dt)
-    updateHecklers(dt)
     updatePassenger()
     updateShootoutVisuals()
     updateSensorTiles()
@@ -344,14 +352,6 @@ function handleEvent(event) {
       break
     case 'collect-complete':
       pointToNextStop()
-      break
-    case 'rhythm-hit':
-      flashBooth('#3DFF9E')
-      break
-    case 'rhythm-miss':
-      flashBooth('#FF3D8A')
-      if (event.line) queueDialogue(event.line, { duration: 1.4 })
-      if (event.spawn) spawnHeckler(event.max || 5)
       break
     case 'sensor-trip':
       if (event.line) queueDialogue(event.line, { duration: 2.0 })
@@ -429,6 +429,13 @@ function resultMustBeRead() {
   return state.mode !== 'vehicle'
 }
 
+/** The police made an arrest (pursuit.js): whatever job you were on is off. */
+export function failMissionForArrest() {
+  if (!run) return false
+  failMission('m-arrested')
+  return true
+}
+
 function failMission(line) {
   const mission = run?.mission
   if (!mission) return
@@ -473,8 +480,9 @@ function completeMission() {
 function teardownRun() {
   const mission = run?.mission
   clearPickups()
-  clearHecklers()
   clearSensors()
+  if (isSetTimeOpen()) closeSetTime()
+  setOutcome = null
   clearShootoutActors()
   clearPassenger()
   if (blackoutOn) applyBlackout(false)
@@ -483,7 +491,6 @@ function teardownRun() {
   run = null
   state.mission.active = null
   state.mission.data = null
-  pulseQueued = false
   kickQueued = false
 }
 
@@ -568,42 +575,6 @@ function clearPickups() {
     mesh.traverse((obj) => obj.geometry?.dispose?.())
   }
   pickups.length = 0
-}
-
-function spawnHeckler(max) {
-  if (hecklers.length >= max) return
-  const mesh = makePed(
-    data.npcs,
-    'raver',
-    'heckler-' + hecklers.length,
-    deps.materials.actor,
-    deps.atlas,
-    data.blocks.vertexLighting,
-  )
-  mesh.userData.npcId = 'mission:set-time:heckler:' + hecklers.length
-  const ang = Math.random() * Math.PI * 2
-  mesh.position.set(state.player.x + Math.cos(ang) * 6, 0, state.player.z + Math.sin(ang) * 6)
-  deps.scene.add(mesh)
-  hecklers.push({ mesh, phase: Math.random() * 6 })
-}
-
-function updateHecklers(dt) {
-  for (const heckler of hecklers) {
-    const dx = state.player.x - heckler.mesh.position.x
-    const dz = state.player.z - heckler.mesh.position.z
-    const dist = Math.hypot(dx, dz) || 1
-    if (dist > 2.2) {
-      heckler.mesh.position.x += (dx / dist) * 1.6 * dt
-      heckler.mesh.position.z += (dz / dist) * 1.6 * dt
-      heckler.mesh.rotation.y = Math.atan2(dx, dz)
-    }
-    animatePed(heckler.mesh, data.npcs, dist > 2.2 ? 'walk' : 'idle', dt, 1.4, state.radio.beatPhase)
-  }
-}
-
-function clearHecklers() {
-  for (const heckler of hecklers) heckler.mesh.parent?.remove(heckler.mesh)
-  hecklers.length = 0
 }
 
 function spawnEscortPassenger(current) {
@@ -734,29 +705,6 @@ function clearSensors() {
   sensorTiles.length = 0
 }
 
-function updateRhythmBooth(dt) {
-  if (!run?.rhythm) return
-  const interval = rhythmBeatInterval(run.rhythm, state.radio.bpm)
-  const dueAt = (run.rhythmNextIndex + 1) * interval
-  const until = dueAt - run.elapsed
-  const window = (run.rhythm.windowMs || 110) / 1000
-  const hot = Math.abs(until) <= window
-  setBoothPulse(hot)
-  if (dt) aimFromInput()
-}
-
-function setBoothPulse(hot) {
-  const el = document.getElementById('objective')
-  if (el) el.dataset.beat = hot ? '1' : '0'
-}
-
-function flashBooth(color) {
-  const el = document.getElementById('objective')
-  if (!el) return
-  el.style.color = color
-  setTimeout(() => { el.style.color = '' }, 120)
-}
-
 function aimFromInput() {
   // Stick / A-D live in input.move; missions.js reads the last noted lane.
 }
@@ -798,8 +746,8 @@ export function missionSnapshot() {
     completedPoints: run ? [...run.completedPointIndexes] : [],
     collected: run ? [...run.collectedIndexes] : [],
     completedKinds: run ? [...run.completedKinds] : [],
-    rhythmHits: run?.rhythmHits || 0,
-    rhythmMisses: run?.rhythmMisses || 0,
+    set: run?.setSummary || null,
+    setOpen: isSetTimeOpen(),
     escortBoarded: !!run?.escortBoarded,
     shootout: run?.customState.shootout
       ? { scored: run.customState.shootout.scored, dive: run.customState.shootout.keeperDive, phase: run.customState.shootout.phase }

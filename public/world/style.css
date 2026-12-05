@@ -1207,9 +1207,65 @@ body.photo-mode #hud, body.photo-mode #side-activities { visibility: hidden; }
 #dj-deck { flex: 1 1 auto; width: 100%; min-height: 0; border: 0; background: #080a10; }
 @media (max-width: 520px) { .dj-title span, .dj-crowd span { display: none; } #dj-meter { width: 72px; } .dj-bar { gap: 10px; } }
 
+/* ---------------------------------------------- SET TIME at THE CLUB --- */
+/* Records slide down three lanes to the decks. The canvas draws the room, the
+   lanes and the records; the pads are real buttons sitting on the line. The
+   pads' size matches set-time.js layout(): clamp(96px, 20%, 150px) tall and
+   min(94%, 560px) wide. */
+#set-time { position: absolute; inset: 0; z-index: 56; display: flex; flex-direction: column; background: #06040b; color: #f2e7c9; outline: none; }
+#set-time.hidden { display: none; }
+.st-bar { flex: 0 0 auto; display: flex; align-items: center; gap: 12px; padding: max(8px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 8px max(12px, env(safe-area-inset-left)); background: linear-gradient(90deg, #2a0f3a, #4a1440); border-bottom: 1px solid #ff3d8a; font-family: Tahoma, Verdana, sans-serif; }
+.st-title { display: grid; line-height: 1.15; min-width: 0; }
+.st-title strong { font-size: 13px; letter-spacing: 0.12em; color: #ffd27a; }
+.st-title span { font-size: 10px; letter-spacing: 0.14em; color: #e9c9e4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#st-bar-count { font: 700 13px/1 ui-monospace, Menlo, monospace; color: #fff3dd; white-space: nowrap; }
+.st-crowd { display: flex; align-items: center; gap: 8px; font-size: 10px; letter-spacing: 0.14em; color: #e9c9e4; }
+#st-meter { --bars: 3; width: 92px; height: 12px; border-radius: 3px; background: repeating-linear-gradient(90deg, #39e6ff 0 16px, transparent 16px 19px) 0 0 / calc(var(--bars) * 19px) 100% no-repeat, repeating-linear-gradient(90deg, #ffffff22 0 16px, transparent 16px 19px); transition: background-size 0.25s ease; }
+#st-meter[data-low="1"] { background: repeating-linear-gradient(90deg, #ff5a6a 0 16px, transparent 16px 19px) 0 0 / calc(var(--bars) * 19px) 100% no-repeat, repeating-linear-gradient(90deg, #ffffff22 0 16px, transparent 16px 19px); }
+#st-pause { margin-left: auto; min-height: 40px; padding: 6px 14px; border: 1px solid #ffd27a; border-radius: 7px; background: transparent; color: #ffd27a; font: 700 13px Tahoma, Verdana, sans-serif; cursor: pointer; }
+.st-stage { position: relative; flex: 1 1 auto; min-height: 0; overflow: hidden; }
+#st-view { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+#st-call { position: absolute; left: 0; right: 0; top: 34%; text-align: center; font: 400 clamp(36px, 11vw, 64px)/1 var(--display); letter-spacing: 0.06em; color: #fff3dd; text-shadow: 0 0 18px #ff3d8a, 0 0 4px #000; pointer-events: none; }
+#st-pads { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); width: min(94%, 560px); height: clamp(96px, 20%, 150px); display: grid; grid-template-columns: repeat(3, 1fr); }
+.st-pad { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; padding: 0 0 max(10px, env(safe-area-inset-bottom)); border: 0; border-top: 3px solid var(--lane); background: radial-gradient(circle at 50% 46%, #1b1b22 0 30%, #0d0d12 31% 33%, #17171d 34% 54%, transparent 55%), linear-gradient(180deg, var(--glow), transparent 70%); color: #f2e7c9; font: 700 11px Tahoma, Verdana, sans-serif; letter-spacing: 0.14em; cursor: pointer; touch-action: none; -webkit-user-select: none; user-select: none; }
+.st-pad:active { background-color: var(--glow); }
+.st-pad:focus-visible { outline: 3px solid #fff3dd; outline-offset: -3px; }
+.st-pad[data-lane="0"] { --lane: #39e6ff; --glow: rgba(57, 230, 255, 0.22); }
+.st-pad[data-lane="1"] { --lane: #ffc94a; --glow: rgba(255, 201, 74, 0.22); }
+.st-pad[data-lane="2"] { --lane: #ff3d8a; --glow: rgba(255, 61, 138, 0.22); }
+.st-pad kbd { font: 700 11px ui-monospace, Menlo, monospace; padding: 1px 6px; border: 1px solid #ffffff44; border-radius: 4px; color: #fff3dd; }
+.st-card { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(360px, calc(100% - 32px)); max-height: calc(100% - 32px); overflow: auto; padding: 20px 18px; border: 1px solid #ff3d8a88; border-radius: 12px; background: rgba(16, 8, 24, 0.95); box-shadow: 0 20px 60px #000c; text-align: center; font-family: Tahoma, Verdana, sans-serif; }
+.st-card.hidden { display: none; }
+.st-card h2 { margin: 4px 0 10px; font: 400 26px/1.05 var(--display); letter-spacing: 0.05em; color: #fff3dd; }
+.st-card p { margin: 0 0 12px; font-size: 13px; line-height: 1.45; color: #e3d6ea; }
+.st-kicker { font-size: 10px !important; letter-spacing: 0.18em; color: #ff8ac0 !important; margin-bottom: 2px !important; }
+.st-keys { font-size: 12px !important; color: #b9a9c6 !important; }
+.st-card button { display: block; width: 100%; min-height: 46px; margin-top: 8px; border: 1px solid #ffd27a; border-radius: 8px; background: #ffd27a; color: #2a1238; font: 700 15px Tahoma, Verdana, sans-serif; cursor: pointer; }
+.st-card button.st-quiet { background: transparent; color: #ffd27a; }
+.st-card button:focus-visible, #st-pause:focus-visible { outline: 3px solid #39e6ff; outline-offset: 2px; }
+#st-grade { margin: 6px auto 10px; width: 64px; height: 64px; display: grid; place-items: center; border-radius: 50%; border: 3px solid #ffd27a; font: 400 38px/1 var(--display); color: #ffd27a; }
+#st-grade[data-grade="S"] { border-color: #39e6ff; color: #39e6ff; }
+#st-grade[data-grade="—"] { border-color: #ff5a6a; color: #ff5a6a; }
+#st-stats { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; margin: 0 0 12px; }
+#st-stats div { display: grid; gap: 2px; }
+#st-stats dt { font-size: 9px; letter-spacing: 0.12em; text-transform: uppercase; color: #b9a9c6; }
+#st-stats dd { margin: 0; font: 700 15px ui-monospace, Menlo, monospace; color: #fff3dd; }
+.st-touch-only { display: none; }
+@media (hover: none) and (pointer: coarse) {
+  .st-touch-only { display: inline; }
+  .st-key-only, .st-pad kbd { display: none; }
+}
+@media (max-width: 520px) { .st-crowd span { display: none; } #st-meter { width: 72px; } .st-bar { gap: 8px; } #st-stats { grid-template-columns: repeat(3, 1fr); } }
+
 /* Speed while driving, just above the minimap. */
 #speedo { position: absolute; left: 50%; top: -30px; transform: translateX(-50%); padding: 3px 10px; border-radius: 6px; background: #0b1218cc; color: #ffd27a; font: 700 15px/1.2 ui-monospace, Menlo, monospace; letter-spacing: 0.04em; white-space: nowrap; pointer-events: none; }
 #speedo small { font-size: 10px; color: #d8cbb4; letter-spacing: 0.12em; }
+/* What is left of the car (car-damage.js): a thin bar under the speed, amber then red. */
+#car-health { position: absolute; left: 8px; right: 8px; bottom: -5px; height: 3px; border-radius: 2px; background: #ffffff22; overflow: hidden; }
+#car-health[hidden] { display: none; }
+#car-health b { display: block; height: 100%; width: 100%; background: #8fe39a; transition: width 0.25s ease-out; }
+#car-health[data-stage="smoking"] b { background: #ffc94a; }
+#car-health[data-stage="burning"] b, #car-health[data-stage="wrecked"] b { background: #ff4d4d; }
 
 /* First ride: a tag over the crib car until you choose a ride (game/ride-cue.js). */
 #ride-cue {

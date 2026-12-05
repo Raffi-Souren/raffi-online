@@ -86,7 +86,8 @@ export async function unlockAudio() {
     hum.connect(humGain).connect(ambience)
     hum.start()
     try { muted = localStorage.getItem('raffi-world-muted') === '1' } catch {}
-    bus.on('sfx', playSfx)
+    // An id, or { id, rate, gain, pan } for a pitched or placed one (a siren).
+    bus.on('sfx', (event) => typeof event === 'string' ? playSfx(event) : playSfx(event?.id, event || {}))
     bus.on('footfall', (event) => {
       lastFootfallAt = state.time
       // A landed foot is a step: distance stepping starts counting afresh from here.
@@ -94,7 +95,6 @@ export async function unlockAudio() {
       playFootstep(event?.speed, event?.foot)
     })
     bus.on('impact', playImpact)
-    bus.on('pursuit', (event) => { if (event.type === 'caught') playSfx('ui-deny') })
     bus.on('mission-complete', () => playSfx('compliance-clear'))
     timer = setInterval(schedule, Math.max(20, (data.radio.clock.lookaheadMs || 120) / 4))
   }
@@ -155,8 +155,13 @@ function schedule() {
     nextStep = context.currentTime + 0.03
     beatOrigin = nextStep
   }
-  if (nextStep < context.currentTime - 0.1) nextStep = context.currentTime + 0.02
   const interval = 60 / (state.storyPlayingMusic ? state.storyMusic.bpm : station.bpm) / 4
+  // Back after a pause: pick up on the station's own step grid, so the music
+  // and the beat clock (audioBeat) keep agreeing about where the beat is.
+  if (nextStep < context.currentTime - 0.1) {
+    step = Math.ceil((context.currentTime + 0.02 - beatOrigin) / interval)
+    nextStep = beatOrigin + step * interval
+  }
   const horizon = context.currentTime + (data.radio.clock.scheduleAheadSec || 0.22)
   while (nextStep < horizon) {
     for (const [name, part] of Object.entries(station.synth || {})) {
@@ -184,6 +189,17 @@ export function resetAudioTransport() { stationId = null; step = 0; beatOrigin =
 export function audioBeat() {
   if (state.storyPlayingMusic || !context || context.state !== 'running' || !state.radio.on || stationId !== data.radio.stations[state.radio.stationIndex]?.id) return null
   return Math.max(0, context.currentTime - beatOrigin) * state.radio.bpm / 60
+}
+
+/** Seconds between the audio clock and the speaker (0 when the browser can't say). */
+export function audioOutputLatency() {
+  const latency = (context?.outputLatency || 0) + (context?.baseLatency || 0)
+  return Number.isFinite(latency) ? Math.min(0.3, Math.max(0, latency)) : 0
+}
+
+/** Whether the music is audible at all (sound on, not muted, the context running). */
+export function audioAudible() {
+  return !!context && context.state === 'running' && active && !muted && volume > 0
 }
 
 export function setAudioActive(on) {

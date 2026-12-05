@@ -32,6 +32,8 @@ test("the fact sheet is the site's own content, one id per fact", () => {
   }
   // Music and post-quantum questions have facts to stand on; the shelf is others' work.
   assert.match(askFact("music-sets")!.text, /DJ/)
+  assert.match(askFact("music-crate")!.text, /hip-hop.*electronic.*R&B.*funk/)
+  assert.match(askFact("music-alias")!.text, /DJ Sweeterman in college and in the BADCOMPANY scene; he goes by Raf now/)
   assert.match(askFact("music-colgate")!.text, /Jidenna and iLoveMakonnen/)
   const shelf = askFact("pqc-shelf")!.text + askFact("pqc-shelf-classics")!.text
   for (const paper of PQC_READING) assert.ok(shelf.includes(paper.title), paper.title)

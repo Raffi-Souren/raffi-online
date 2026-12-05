@@ -28,8 +28,11 @@ camera, and short missions with understandable stakes.
 
 Characters have their own lives and believable motivations. Allow sincerity,
 tension, humor and quiet. Corporate satire is occasional Mainframe flavor.
-Player-facing pursuit uses Heat, Lost them and Try again; internal compliance
-IDs remain compatible. No blood or death. Reply All Repaint stays a background joke.
+Player-facing pursuit is the police: Heat, a patrol, an arrest. Internal
+compliance IDs remain compatible. No blood or death: people a car knocks down
+get up and run, an arrest is a fine and a walk, and no real department's name
+or markings appear. Never "busted" or "wasted". Reply All Repaint stays a
+background joke.
 
 The first typed encounter is Last Crate: return a personal collection, cover the
 gig with replacement records, or negotiate a handoff. Each branch must have real
@@ -144,10 +147,13 @@ override the world grade while it plays.
 
 ## 6. Heat and recovery
 
-Five Heat tiers keep the existing pursuit rules and internal IDs. The HUD uses
-Heat, Lost them, Caught and Try again. A following drone, a runner and escalating
-sedan groups make the pressure visible. Getting caught produces a brief fade and
-returns control without blood, death or a forced meeting joke.
+Five Heat tiers keep the existing pursuit rules and internal IDs
+(`game/police-core.js` maps Heat to a tier). A police drone, an officer on foot
+and escalating groups of white patrol cars with a red-and-blue bar and a siren
+make the pressure visible. You are only arrested once you stop, crawl or are on
+foot beside a patrol: a fade that says ARRESTED, a fine out of the wallet (never
+more than you have), out of the car, the job you were on called off, Heat gone,
+and you walk from where you stand.
 
 Parking slowly inside a Reply All Repaint bay clears Heat and changes the car's
 two-tone paint. Escape without contact also lets Heat decay. Active mission
@@ -593,7 +599,7 @@ lands while driving is a call to drive through, because a box that waits for
 NEXT would stop the car dead in the street; on foot it waits to be read.
 Either way the HUD already shows the next step. Being caught is a caption
 read during the hold and fade, and control comes back on its own. Compliance
-barks are labelled COMPLIANCE. Toasts step aside only for a line to read, and one held longer
+barks are labelled POLICE. Toasts step aside only for a line to read, and one held longer
 than 6 s is dropped rather than shown out of context; a repeat extends the one
 showing. The EXIT prompt goes once the car is under way (above 3 m/s) and comes back
 below 1 m/s. On a phone, subtitles sit just
@@ -731,3 +737,35 @@ driving shows MPH; locked stations say how to unlock them. A standard gamepad
 plays it (`engine/gamepad-core.js`): left stick moves or steers, right stick
 looks, triggers are the pedals, A interacts, B runs or brakes, X punches, Y is
 the radio, RB drifts, LB changes the view, Start pauses, Select is the phone.
+
+## December 5 street pass (SET TIME, clocks, run-overs, police, damage)
+
+**SET TIME** (`game/set-time.js`, rules in `set-time-core.js`). The booth takes
+the whole screen: records slide down three lanes (Deck A, FX, Deck B) onto the
+decks in time with the club's station, on its beat grid when the music is
+audible, on its own clock when not. A count-in, four bars of grace, stray taps
+free, a crowd meter that drains slowly with misses; pause, walk off, a graded
+result card. Pads, A S D / J K L / arrows, and a gamepad's X A B. The mission
+hears the verdict when you leave the card. The old booth counted every beat you
+didn't press as a miss and was lost in about three seconds.
+
+**Mission clocks bind.** A clock on screen is a deadline: at zero the job fails
+and Nico calls. CRATE DIG gets 6:00 and BLACKOUT 7:00 so they can be beaten on
+the streets. SET TIME shows none; its music is the clock.
+
+**Run-overs** (`game/car-hit-core.js`). Below 3.5 m/s a car noses up to people
+and stops. Faster, street pedestrians are thrown along the bumper to their side,
+fall (knockdown-core), get up and run; the car loses a tenth of its speed. It
+costs 10–24 Heat by speed, so two hard hits bring a patrol car. Story
+characters, hosts and anyone squaring up stay solid.
+
+**Police** (`game/police-core.js`, `pursuit.js`). See §6. Jabs feed the same Heat.
+
+**Damage** (`game/car-damage-core.js`, `car-damage.js`). Crashes over 4 m/s dent
+the car, more the harder; past half it smokes, past four fifths it pours dark
+smoke and loses up to 45% of its top speed and half its pull, and at full the
+engine quits. Damage takes the engine's pull, never the brakes: a car going
+faster than its beaten engine can manage stops pulling and rolls on, and one
+that dies at speed coasts to a stop rather than halting on the spot. A bar
+under the speed shows what is left; a Reply All Repaint bay fixes it for free.
+Damage belongs to the car.

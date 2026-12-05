@@ -42,7 +42,8 @@ const SOLID = new Set<TileChar>(["#", "B", "?", "U", "T", "S", "G"])
 
 /**
  * The holy grail sits in a hidden block behind the start: the dig begins by
- * going back. It glints now and then, for anyone who looks.
+ * going back. It glints as the run starts and every couple of seconds after,
+ * for anyone who looks; after a run that misses it, the spot is chalked.
  */
 export const GRAIL_BLOCK = { col: 0, row: 5 } as const
 
@@ -101,6 +102,8 @@ export interface CrateRunState {
   totalRecords: number
   /** Found the hidden grail block. Not one of the records. */
   grail: boolean
+  /** The spot is chalked: an earlier run left the grail behind. Drawing only. */
+  grailHint: boolean
   stomps: number
   knocks: number
   lives: number
@@ -247,6 +250,7 @@ export function createCrateRun(): CrateRunState {
     records: 0,
     totalRecords,
     grail: false,
+    grailHint: false,
     stomps: 0,
     knocks: 0,
     lives: STARTING_LIVES,

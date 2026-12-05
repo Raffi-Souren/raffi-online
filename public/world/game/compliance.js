@@ -21,6 +21,7 @@ import {
   clearLineAt,
   shouldClearRepaintWaypoint,
 } from './compliance-core.js'
+import { reportCrime } from './police-core.js'
 
 let latch = createRepaintLatch()
 /** True while the navigator waypoint was last set by compliance guidance. */
@@ -63,6 +64,16 @@ export function setComplianceTier(tier, heat = state.compliance.heat) {
   updateRepaintGuidance()
   if (prev !== next) hooks.onTierChange?.(next, prev)
   return complianceSnapshot()
+}
+
+/**
+ * Something you did on the street (a jab, a car through a crowd): Heat, and
+ * the tier that much Heat brings the police at (police-core). Never lowers a
+ * tier a mission or a chase already set.
+ */
+export function addHeat(heat) {
+  const next = reportCrime(state.compliance, heat)
+  return setComplianceTier(next.tier, next.heat)
 }
 
 export function updateCompliance(dt = 0) {

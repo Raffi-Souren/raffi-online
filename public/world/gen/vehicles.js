@@ -258,7 +258,11 @@ export function animateVehicle(veh, dt, speed, steer, braking) {
   if (ud.strobe) {
     const on = Math.sin(performance.now() * 0.001 * Math.PI * 2 * 5.5) > 0
     if (on !== ud.strobeOn) {
-      paintRange(color, ud.strobe, '#39e6ff', on ? 1 : 0.02)
+      if (ud.strobeColors) {
+        // Red, then blue: the two halves of the bar take turns.
+        paintRange(color, ud.strobe, ud.strobeColors[0], on ? 1 : 0.06)
+        paintRange(color, ud.strobeB, ud.strobeColors[1], on ? 0.06 : 1)
+      } else paintRange(color, ud.strobe, '#39e6ff', on ? 1 : 0.02)
       ud.strobeOn = on
     }
   }

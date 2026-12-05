@@ -59,7 +59,7 @@ app/
   context/AudioContext.tsx — Global audio state for SoundCloud playback
   components/             — All feature components (windows, taskbar, games, etc.)
   api/scores/             — Game leaderboard API (Neon Postgres)
-  api/news/               — Daily news wire: reads public RSS/Atom feeds, cached per edition
+  api/news/               — Daily news wire: reads public RSS/Atom feeds, cached per edition; `?edition=<id>` serves a back issue from the last 48 hours
   api/radio/              — RAF RADIO: what's on the air (GET) and the listener heartbeat (POST)
   api/raf-os/             — RAF OS venture review (POST), and `ask/` for the shell's questions (POST), both same-origin and rate-limited
 components/
@@ -96,9 +96,9 @@ lib/
 | Taskbar | `app/components/Taskbar.tsx` | Fixed bottom bar. Start button, quick launch (Show desktop first: it minimizes what's open, and a second tap brings those windows back), window list, clock. |
 | DesktopIcon | `components/ui/DesktopIcon.tsx` | Desktop shortcut buttons. Pure inline styles. |
 | StartMenu | `components/ui/StartMenu.tsx` | Start menu overlay. Pure inline styles. |
-| DiggingInTheCrates | `app/components/DiggingInTheCrates.tsx` | The ? block's flow: Downtown Dig (`lib/crate-run-engine.ts`, drawn by `app/components/crate-run/draw.ts`), the shop's receipt and rank (`digRank`), then the crate (`CrateDig`). Track data lives in `data/crates-tracks.ts`. The holy grail: a hidden block behind the start (`GRAIL_BLOCK`) puts `GRAIL_MIX` (`data/audio-library.ts`) on top of the crate; pulling it calls `unlockGrail()` (`lib/grail.ts`) and the radio deck gains the gold tape. Keep `GRAIL_MIX` off every other list (mixes, crate, World tapes): the unit tests check. Its story (Raf's opening set for Jidenna and iLoveMakonnen at Colgate's Spring Party Weekend) is `GRAIL_STORY`, next to it: swap both together. |
+| DiggingInTheCrates | `app/components/DiggingInTheCrates.tsx` | The ? block's flow: Downtown Dig (`lib/crate-run-engine.ts`, drawn by `app/components/crate-run/draw.ts`), the shop's receipt and rank (`digRank`), then the crate (`CrateDig`). Track data lives in `data/crates-tracks.ts`. The holy grail: a hidden block behind the start (`GRAIL_BLOCK`) puts `GRAIL_MIX` (`data/audio-library.ts`) on top of the crate; pulling it calls `unlockGrail()` (`lib/grail.ts`) and the radio deck gains the gold tape. Finding it: the block glints 0.4s into a run and every 2.4s after; a cleared run that missed it calls `chalkGrailSpot()`, and later runs draw chalk on the brick under the start. A first run gets only the glint. Keep `GRAIL_MIX` off every other list (mixes, crate, World tapes): the unit tests check. Its story (Raf's opening set for Jidenna and iLoveMakonnen at Colgate's Spring Party Weekend) is `GRAIL_STORY`, next to it: swap both together. |
 | GameSelector | `app/components/GameSelector.tsx` | Game launcher hub. |
-| AboutWindow | `app/components/AboutWindow.tsx` | Bio + Vimeo keynote embeds. |
+| AboutWindow | `app/components/AboutWindow.tsx` | Bio + Vimeo keynote embeds. The voice is short and lowercase on purpose, and says less. Raf set its lines himself; keep that voice when editing. |
 | BlogrollWindow | `app/components/BlogrollWindow.tsx` | Curated links with search/filter. |
 | NotesWindow | `app/components/NotesWindow.tsx` | Inline `ARTICLES` and shared `data/research-papers.ts`. |
 | LabWindow | `app/components/LabWindow.tsx` | Three experiments on the shelf; archived ones (At the controls) open by link with an Archived chip. RAF OS is a separate desktop/Start app at `/?app=startup`. |
@@ -106,7 +106,7 @@ lib/
 | IPodWindow | `app/components/IPodWindow.tsx` | iPod-style music player. |
 | ProjectsWindow | `app/components/ProjectsWindow.tsx` | Portfolio project cards. |
 | QuestionBlock | `components/easter/QuestionBlock.tsx` | Mario easter egg — opens DiggingInTheCrates. |
-| NewsWindow | `app/components/NewsWindow.tsx` | Daily headlines with short summaries by lane (Music, World, Finance, Style, Tech, NYC). Uses the site font. Data from `/api/news` via `app/components/news/useNews.ts`. |
+| NewsWindow | `app/components/NewsWindow.tsx` | Daily headlines with short summaries by lane (Music, World, Finance, Style, Tech, NYC). Uses the site font. Data from `/api/news` via `app/components/news/useNews.ts`. Back issues (the five editions before the one on the stands, `editionsOnFile` in `lib/news.ts`) are listed at the end of the paper and come from the same cached feed pull. |
 | RadioTuner | `app/components/RadioTuner.tsx` | The tape deck shared by the welcome card and taskbar. RAF RADIO (one live station) sits on top; the three tapes from `data/radio-stations.ts` are picks, drawn by `app/components/radio/Cassette.tsx`. |
 | RadioPresence | `app/components/radio/presence.ts` | Mounted once in the layout. Sends the listener heartbeat while tuned in live, shares the "N listening" count (`useListening`) and what's on (`useOnAirNow`). |
 | ChangelogWindow | `app/components/ChangelogWindow.tsx` | CHANGELOG.txt: lines from `data/changelog.ts`, filterable by kind; a line with `open` opens that part of the desktop. |

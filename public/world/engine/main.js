@@ -33,7 +33,7 @@ import { nearestRoad } from '../gen/roads.js'
 import { makeRng } from './state.js'
 import {
   initPlayer, updatePlayer, settlePlayerContacts, spawnVehicle, contextAction, movementPrompt,
-  enterVehicle, exitVehicle, teleportPlayer, player,
+  enterVehicle, exitVehicle, teleportPlayer, player, carHitCount,
   tryKickflip, isBoardTrickActive,
 } from '../game/player.js'
 import {
@@ -48,8 +48,8 @@ import {
 import {
   initMissions, updateMissions, missionContext, startMission,
   focusFirstMission, missionSnapshot, startMissionById, confirmMissionBriefing,
-  missionWantsAction, missionActionLabel, noteMissionPulse, noteMissionKick, noteAimLane,
-  completeCrateQuest,
+  missionWantsAction, missionActionLabel, noteMissionKick, noteAimLane,
+  completeCrateQuest, failMissionForArrest,
 } from '../game/missions.js'
 import { initSideActivities, updateSideActivities, sideActivityOpen } from '../game/side-activities.js'
 import { initTraffic, updateTraffic, trafficSnapshot } from '../game/traffic.js'
@@ -58,8 +58,10 @@ import {
   initInteriors, enterInterior, exitInterior, interiorDoorContext, interiorSnapshot,
 } from '../game/interiors.js'
 import {
-  initCompliance, updateCompliance, setComplianceTier, complianceSnapshot,
+  initCompliance, updateCompliance, setComplianceTier, complianceSnapshot, addHeat,
 } from '../game/compliance.js'
+import { POLICE, arrestFine } from '../game/police-core.js'
+import { initCarDamage, updateCarDamage, carDamageSnapshot, debugCrashCar } from '../game/car-damage.js'
 import {
   initPursuit, updatePursuit, onComplianceCleared, onComplianceTierChange,
   pursuitSnapshot, pursuitBlocksControl,
@@ -76,7 +78,8 @@ import { initStorefronts, updateStorefronts, storefrontContext, storefrontsSnaps
 import { initShops, shopContext, openShop, hideShop, isShopOpen, updateShops, shopsSnapshot } from '../game/shops.js'
 import { initUpstate, rideTrain, digContext, dig, upstateSnapshot } from '../game/upstate.js'
 import { initDjGig, boothContext, startSet, endSet, isSetOpen, updateDjGig, djSnapshot } from '../game/dj-gig.js'
-import { initLife, updateLife, coffeeContext, buyCoffee, lifeSnapshot, notePhoto, pay } from '../game/life.js'
+import { initSetTime, isSetTimeOpen, updateSetTime, setTimeSnapshot, debugPlaySetTime, debugSetTimePress } from '../game/set-time.js'
+import { initLife, updateLife, coffeeContext, buyCoffee, lifeSnapshot, notePhoto, pay, payFine, walletCash } from '../game/life.js'
 import { initGigs, updateGigs, gigContext, startGig, dropGig, gigSnapshot } from '../game/gigs.js'
 import { initPhoto, showPhoto, hidePhoto, isPhotoOpen, photoCamera, snapPhoto, photoSnapshot } from '../game/photo.js'
 import { initRideCue, updateRideCue } from '../game/ride-cue.js'
@@ -851,6 +854,7 @@ async function boot() {
   initShops({ close: () => setPaused(false) })
   initUpstate()
   initDjGig({ close: () => setPaused(false) })
+  initSetTime()
   initLife({ collision, textArrived: setPhoneUnread })
   initGigs({ scene: gfx.scene, deliverRide: (archetype) => deliverVehicle(archetype, 'gig:' + archetype).error || null })
   initPhoto({
@@ -872,7 +876,7 @@ async function boot() {
       landJab(scrap, state.time)
       if (mesh.userData.streetReaction) mesh.userData.streetReaction.until = state.time
       bus.emit('sfx', 'boxing-touch')
-      if (scrap.by === 'jab') setComplianceTier(Math.max(1, state.compliance.tier), state.compliance.heat + 3)
+      if (scrap.by === 'jab') addHeat(POLICE.crimes.scrapJab)
       // The jab that wins it puts them on the pavement for a beat.
       if (scrap.ended === 'beaten') {
         mesh.userData.knockdown = startKnockdown(state.time, mesh.position.x, mesh.position.z, p.x, p.z)
@@ -887,7 +891,7 @@ async function boot() {
       if (mesh.userData.streetReaction) mesh.userData.streetReaction.until = state.time
       bus.emit('scrap', { event: 'start', id: who, by: 'jab' })
       bus.emit('sfx', 'boxing-touch')
-      setComplianceTier(Math.max(1, state.compliance.tier), state.compliance.heat + 8)
+      addHeat(POLICE.crimes.jab)
       return
     }
     // Caught clean, some people go down (always on a second jab); they get up and keep away.
@@ -898,11 +902,12 @@ async function boot() {
       mesh.userData.streetReaction = { start: state.time, until: knockdownEnds(mesh.userData.knockdown) + 2.5, x: p.x, z: p.z, strength: 3 }
       bus.emit('knockdown', { id: who, by: 'jab', heat: KNOCKDOWN.heat.jab })
     }
-    bus.emit('sfx','ui-deny');toast('BACK OFF. · Give them some space.',2);setComplianceTier(Math.max(1,state.compliance.tier),state.compliance.heat+8)
+    bus.emit('sfx','ui-deny');toast('BACK OFF. · Give them some space.',2);addHeat(POLICE.crimes.jab)
   }})
   // Someone hit the pavement (knockdown-core): the thud as they land, then a word from the ground.
+  // A car through them (car-hit-core) brings its own line and real Heat.
   let knockdowns = 0
-  bus.on('knockdown', ({ id, heat = 0 } = {}) => {
+  bus.on('knockdown', ({ id, heat = 0, line = null } = {}) => {
     knockdowns++
     feelPunch()
     bus.emit('sfx', 'bump-thud')
@@ -910,10 +915,22 @@ async function boot() {
     const later = () => {
       if (state.time < landed) return void requestAnimationFrame(later)
       bus.emit('sfx', 'body-fall')
-      bus.emit('dialogue', { text: knockdownLine(id, salt), label: 'PASSER-BY', accent: '#E8B07A', duration: 2.2 })
+      bus.emit('dialogue', { text: line || knockdownLine(id, salt), label: 'PASSER-BY', accent: '#E8B07A', duration: 2.2 })
     }
     requestAnimationFrame(later)
-    if (heat) setComplianceTier(Math.max(1, state.compliance.tier), state.compliance.heat + heat)
+    if (heat) addHeat(heat)
+  })
+  // An arrest (pursuit.js, police-core): a fine out of the wallet, out of the
+  // car, and whatever job you were on is off. You walk from where you stand.
+  let lastFine = 0
+  bus.on('pursuit', ({ type, tier = 0 } = {}) => {
+    if (type === 'arrested') {
+      lastFine = payFine(arrestFine(tier, walletCash()))
+      if (player.vehicle) exitVehicle(world.collision)
+      failMissionForArrest()
+    } else if (type === 'released') {
+      toast(lastFine ? `RELEASED · $${lastFine} FINE` : 'RELEASED · WATCH YOURSELF', 3)
+    }
   })
   // A scrap's moments (scrap-core): a word to start and finish, and their jab landing on you.
   let scraps = 0
@@ -1018,6 +1035,7 @@ async function boot() {
     catchEl: els.catchFade,
     catchLabel: els.catchLabel,
   })
+  initCarDamage({ scene: gfx.scene })
   initCompliance({
     onClear: () => onComplianceCleared(),
     onTierChange: (next) => onComplianceTierChange(next),
@@ -1093,7 +1111,7 @@ async function boot() {
     /** The route the minimap is drawing to the current waypoint. */
     route: currentRoute,
     tapes: tapesSnapshot,
-    streetStories: streetStoriesSnapshot, wardrobe: wardrobeSnapshot, street: streetSnapshot, storefronts: storefrontsSnapshot, shops: shopsSnapshot, upstate: upstateSnapshot, dj: djSnapshot, endSet,
+    streetStories: streetStoriesSnapshot, wardrobe: wardrobeSnapshot, street: streetSnapshot, storefronts: storefrontsSnapshot, shops: shopsSnapshot, upstate: upstateSnapshot, dj: djSnapshot, endSet, carDamage: carDamageSnapshot, crashCar: debugCrashCar, carHits: carHitCount, setTime: setTimeSnapshot, playSetTime: debugPlaySetTime, pressSetTime: debugSetTimePress,
     labFronts: labFrontsSnapshot,
     life: lifeSnapshot,
     gig: gigSnapshot,
@@ -1115,7 +1133,6 @@ async function boot() {
     enterInterior,
     exitInterior,
     interiorSnapshot,
-    noteMissionPulse,
     noteMissionKick,
     noteAimLane,
     dismissDialogue,
@@ -1236,6 +1253,16 @@ function loop(now) {
     return
   }
 
+  // SET TIME owns the screen, the keys and the pads while the decks are up; the
+  // mission hears the verdict the frame after the result card closes.
+  if (isSetTimeOpen()) {
+    simulation.reset()
+    updateSetTime()
+    updateAudio({ dialogue: false, vehicle: null })
+    endInputFrame()
+    return
+  }
+
   updateInput(state.mode, player.vehicle?.kind || null)
 
   updateSports()
@@ -1337,7 +1364,6 @@ function loop(now) {
 
     if (!dialogueHandled && !isDialogueBlocking()) {
       if (missionWantsAction() && (keyboardAction || touchPrimary || spaceAction)) {
-        noteMissionPulse()
         noteMissionKick()
       } else if ((keyboardAction || exitPressed || spaceMicroExit) && state.mode === 'vehicle') {
         if (!isBoardTrickActive()) {
@@ -1395,6 +1421,7 @@ function loop(now) {
 
       if (!world.transitBusy && !isDialogueBlocking()) { updateMissions(dt); updateSideActivities(dt) }
       if (!world.transitBusy) updateCompliance(dt)
+      if (!world.transitBusy) updateCarDamage(dt)
       if (!world.transitBusy && !state.interior) updatePursuit(dt)
 
       // Ambient NPCs + replay buffers / ghosts (signature mechanic).

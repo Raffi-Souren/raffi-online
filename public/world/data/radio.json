@@ -242,6 +242,15 @@
     ] },
     "compliance-up": { "type": "square", "hz": 220, "decay": 0.3, "gain": 0.24, "slideTo": 330 },
     "compliance-clear": { "type": "sine", "hz": 523, "decay": 0.5, "gain": 0.28, "arp": [0, 4, 7, 12] },
-    "beat-flash": { "type": "sine", "hz": 1200, "decay": 0.03, "gain": 0.05 }
+    "beat-flash": { "type": "sine", "hz": 1200, "decay": 0.03, "gain": 0.05 },
+    "$setComment": "SET TIME at the decks: a crisp tick for a clean hit (pitched by deck), a softer one for OK, a record dragged for a miss, and the room at the end.",
+    "deck-clean": { "layers": [{ "type": "noise", "hpf": 5200, "decay": 0.03, "gain": 0.22 }, { "type": "sine", "hz": 1046, "decay": 0.07, "gain": 0.1 }] },
+    "deck-ok": { "type": "noise", "hpf": 3600, "decay": 0.035, "gain": 0.18 },
+    "deck-miss": { "type": "sawtooth", "hz": 240, "slideTo": 90, "decay": 0.13, "lpf": 1500, "gain": 0.12 },
+    "crowd-cheer": { "layers": [{ "type": "noise", "bpf": 1250, "q": 0.5, "decay": 1.1, "gain": 0.34 }, { "type": "noise", "bpf": 2600, "q": 0.7, "decay": 0.8, "gain": 0.16, "delay": 0.08 }] },
+    "$policeComment": "The police: a siren whoop when a car lights up, the cuffs on an arrest. A wrecked engine coughs.",
+    "siren-whoop": { "type": "square", "hz": 620, "slideTo": 1240, "decay": 0.5, "lpf": 2400, "gain": 0.16 },
+    "cuffs": { "layers": [{ "type": "noise", "hpf": 4200, "decay": 0.05, "gain": 0.3 }, { "type": "noise", "hpf": 4200, "decay": 0.05, "gain": 0.3, "delay": 0.12 }] },
+    "engine-sputter": { "layers": [{ "type": "sawtooth", "hz": 70, "decay": 0.12, "lpf": 400, "gain": 0.3 }, { "type": "sawtooth", "hz": 60, "decay": 0.14, "lpf": 380, "gain": 0.26, "delay": 0.16 }, { "type": "noise", "lpf": 600, "decay": 0.3, "gain": 0.2, "delay": 0.3 }] }
   }
 }

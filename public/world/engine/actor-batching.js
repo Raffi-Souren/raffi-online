@@ -81,6 +81,7 @@ function bindPalette(geometry, source) {
     setRegion(ud.paintRanges?.cabin, 1)
     for (const range of ud.lights?.tail || []) setRegion(range, 2)
     setRegion(ud.strobe, 3)
+    setRegion(ud.strobeB, 4)
   }
   geometry.setAttribute('actorRegion', new THREE.Float32BufferAttribute(regions, 2))
 }
@@ -184,10 +185,13 @@ function writeInstance(batch, mesh, index) {
   let palette
   if (ud.rig) palette = (ud.instancePalette || []).map(hexToRgb)
   else {
-    const tail = hexToRgb('#ff3a2e'), strobe = hexToRgb('#39e6ff')
+    const tail = hexToRgb('#ff3a2e'), strobe = hexToRgb(ud.strobeColors?.[0] || '#39e6ff'), strobeB = hexToRgb(ud.strobeColors?.[1] || '#39e6ff')
+    // A two-colour light bar alternates; a single strobe just blinks.
+    const lit = pose[3] ?? 1
+    const [litA, litB] = ud.strobeColors ? (lit === 1 ? [1, 0.06] : [0.06, 1]) : [lit, lit]
+    const scale = (rgb, k) => ({ r: rgb.r * k, g: rgb.g * k, b: rgb.b * k })
     palette = [hexToRgb(ud.paint?.[0] || '#ffffff'), hexToRgb(ud.paint?.[1] || '#ffffff'),
-      { r: tail.r * (pose[2] ?? 0.35), g: tail.g * (pose[2] ?? 0.35), b: tail.b * (pose[2] ?? 0.35) },
-      { r: strobe.r * (pose[3] ?? 1), g: strobe.g * (pose[3] ?? 1), b: strobe.b * (pose[3] ?? 1) }]
+      scale(tail, pose[2] ?? 0.35), scale(strobe, litA), scale(strobeB, litB)]
   }
   for (let slot = 0; slot < 6; slot++) {
     const color = palette[slot] || { r: 1, g: 1, b: 1 }

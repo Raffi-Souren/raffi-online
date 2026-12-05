@@ -1,6 +1,7 @@
 /**
  * The daily news: public RSS/Atom feeds become three editions a day (10AM, 3PM
  * and 8PM in New York), each a short list of headlines with a quick summary.
+ * The last 48 hours of editions stay on file as back issues.
  * Everything here is pure so it can be tested without the network; the route
  * in app/api/news does the fetching.
  */
@@ -50,6 +51,8 @@ export interface NewsPayload {
   stories: NewsStory[]
   sources: NewsSourceStatus[]
   generatedAt: number
+  /** Every edition on file, the one on the stands first: what the back issues list offers. */
+  editions?: NewsEdition[]
 }
 
 export type EditionSlot = "10AM" | "3PM" | "8PM"
@@ -307,6 +310,33 @@ export function currentEdition(now: number): NewsEdition {
     nextSlot: SLOTS[nextIndex].slot,
     nextAt,
   }
+}
+
+/** Two days of three editions: the one on the stands and the back issues behind it. */
+export const EDITIONS_ON_FILE = 6
+
+/** The edition that went out before this one. */
+export function previousEdition(edition: NewsEdition): NewsEdition {
+  return currentEdition(edition.publishedAt - 60_000)
+}
+
+/** The edition on the stands at `now`, then the back issues from the 48 hours before it, newest first. */
+export function editionsOnFile(now: number, count = EDITIONS_ON_FILE): NewsEdition[] {
+  const editions = [currentEdition(now)]
+  while (editions.length < count) editions.push(previousEdition(editions[editions.length - 1]))
+  return editions
+}
+
+/** "Today", "Yesterday" or the weekday an edition went out, in New York, as seen at `now`. */
+export function editionDay(edition: NewsEdition, now: number): string {
+  const day = (at: number) => {
+    const parts = zonedParts(at)
+    return Date.UTC(parts.year, parts.month - 1, parts.day)
+  }
+  const days = Math.round((day(now) - day(edition.publishedAt)) / (24 * HOUR))
+  if (days <= 0) return "Today"
+  if (days === 1) return "Yesterday"
+  return new Intl.DateTimeFormat("en-US", { timeZone: ZONE, weekday: "long" }).format(new Date(edition.publishedAt))
 }
 
 const normalizedTitle = (title: string) => title.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().slice(0, 70)

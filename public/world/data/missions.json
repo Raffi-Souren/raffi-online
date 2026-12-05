@@ -53,7 +53,7 @@
       "startLine": "m-crate-dig-start",
       "grade": "night",
       "station": "KFLP",
-      "targetSeconds": 240,
+      "targetSeconds": 360,
       "objectives": [
         {
           "kind": "collect",
@@ -88,11 +88,8 @@
         {
           "kind": "rhythm",
           "bars": 32,
-          "subdivision": 2,
-          "windowMs": 110,
-          "missLine": "m-set-time-miss",
-          "onMiss": { "spawn": "heckler", "max": 5 },
-          "failAfterMisses": 6
+          "failLine": "m-set-time-fail",
+          "walkLine": "m-set-time-walk"
         }
       ],
       "reward": { "unlocks": ["cold-boot"], "radioUnlock": ["MNFR"], "line": "m-set-time-win" }
@@ -208,7 +205,7 @@
       "grade": "night",
       "forceNight": true,
       "station": "MNFR",
-      "targetSeconds": 240,
+      "targetSeconds": 420,
       "startVehicle": { "archetype": "compact", "at": { "x": -392, "z": -372 }, "yaw": 1.2 },
       "finale": true,
       "objectives": [
@@ -237,7 +234,7 @@
     "goto-vehicle": "DRIVE TO THE MARKER ({done}/{total})",
     "collect": "RECOVER RECORDS ({done}/{total})",
     "timer": "TIME {mmss}",
-    "rhythm": "STAY ON THE GRID ({bars} BARS)",
+    "rhythm": "PLAY YOUR SET · {bars} BARS",
     "avoid": "DO NOT TRIP A SENSOR",
     "escort": "DELIVER YOUR PASSENGER",
     "evade": "LOSE THEM"

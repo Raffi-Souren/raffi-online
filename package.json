@@ -21,6 +21,7 @@
     "test:desktop:extras": "node scripts/desktop-extras-smoke.mjs",
     "test:raf-os:browser": "tsc -p tsconfig.test.json && node scripts/raf-os-flow-smoke.mjs",
     "test:world:missions": "node public/world/tools/mission-campaign-smoke.mjs",
+    "test:world:crime": "node public/world/tools/street-crime-browser-smoke.mjs",
     "test": "tsc -p tsconfig.test.json && node --test .test-build/lib/*.test.js public/world/tools/*.test.mjs",
     "test:world:budget": "node public/world/tools/camera-budget-smoke.mjs",
     "test:world:replay": "node public/world/tools/replay-browser-smoke.mjs",

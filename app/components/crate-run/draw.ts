@@ -27,6 +27,30 @@ export const PALETTE = {
 
 const HORIZON = 8 * TILE
 
+/** The hidden grail's glint: first at this many seconds in, then this often, lasting this long. */
+const GRAIL_GLINT_FIRST = 0.4
+const GRAIL_GLINT_EVERY = 2.4
+const GRAIL_GLINT_FOR = 0.5
+
+/**
+ * Sidewalk chalk under the grail's spot, once an earlier run has missed it:
+ * an arrow pointing up and an X, on the dark brick below the curb.
+ */
+function drawChalk(ctx: CanvasRenderingContext2D, x: number) {
+  const y = 9 * TILE
+  ctx.globalAlpha = 0.9
+  // The arrow, a little wobbly, the way chalk goes on.
+  rect(ctx, x + 5, y + 2, 1, 7, C.chalk)
+  rect(ctx, x + 6, y + 9, 1, 5, C.chalk)
+  for (const [dx, dy] of [[4, 3], [3, 4], [2, 5], [6, 3], [7, 4], [8, 5]]) rect(ctx, x + dx, y + dy, 1, 1, C.chalk)
+  // X marks it.
+  for (let step = 0; step < 5; step++) {
+    rect(ctx, x + 10 + step, y + 7 + step, 1, 1, C.chalk)
+    rect(ctx, x + 14 - step, y + 7 + step, 1, 1, C.chalk)
+  }
+  ctx.globalAlpha = 1
+}
+
 const noise = (n: number) => {
   const value = Math.sin(n * 12.9898 + 78.233) * 43758.5453
   return value - Math.floor(value)
@@ -274,12 +298,18 @@ function drawTile(ctx: CanvasRenderingContext2D, state: CrateRunState, col: numb
       return
     }
     case "H": {
-      // Hidden, but it glints every few seconds for anyone who looks back.
-      const glint = (state.time + 0.6) % 3.2
-      if (glint < 0.36) {
-        ctx.globalAlpha = 1 - Math.abs(glint - 0.18) / 0.18
-        rect(ctx, x + 7, y + 4, 1, 7, C.grail)
-        rect(ctx, x + 4, y + 7, 7, 1, C.grail)
+      // Hidden, but it glints for anyone who looks back: once just after the
+      // run starts, while the spot is still on screen, then every couple of
+      // seconds. Timed on the run's clock, so the start screen can't eat it.
+      const glint = (state.elapsed + GRAIL_GLINT_EVERY - GRAIL_GLINT_FIRST) % GRAIL_GLINT_EVERY
+      if (state.phase === "playing" && glint < GRAIL_GLINT_FOR) {
+        const strength = 1 - Math.abs(glint - GRAIL_GLINT_FOR / 2) / (GRAIL_GLINT_FOR / 2)
+        ctx.globalAlpha = strength
+        rect(ctx, x + 8, y + 2, 1, 12, C.grail)
+        rect(ctx, x + 2, y + 8, 13, 1, C.grail)
+        rect(ctx, x + 7, y + 7, 3, 3, C.grail)
+        ctx.globalAlpha = strength * 0.6
+        for (const [dx, dy] of [[5, 5], [11, 5], [5, 11], [11, 11]]) rect(ctx, x + dx, y + dy, 1, 1, C.grail)
         ctx.globalAlpha = 1
       }
       return
@@ -487,6 +517,7 @@ export function drawCrateRun(ctx: CanvasRenderingContext2D, state: CrateRunState
     }
   }
   drawPitEdges(ctx, state, camera, firstCol, lastCol)
+  if (state.grailHint && firstCol === 0) drawChalk(ctx, -camera)
 
   drawCrate(ctx, camera, time)
 

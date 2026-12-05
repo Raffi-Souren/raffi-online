@@ -156,6 +156,12 @@
     grid-row: 1;
     margin-bottom: 0.75rem;
   }
+  /* A loaded tape docks its now-playing bar (`.radio-bar-wrap`, 56px tall)
+     8px above the taskbar. Leave that much room under the apps, so the bottom
+     row sits above the bar instead of behind it. */
+  body:has([data-radio-tuner]) .desktop-shortcuts {
+    padding-bottom: calc(0.75rem + 64px);
+  }
   /* An upright phone sees a narrow slice of the wide wallpaper. Zoom in on the
      diver and the clouds, so the colored panels stay off to the left and the
      logo in the bottom corner drops below the screen. */

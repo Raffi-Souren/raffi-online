@@ -19,11 +19,16 @@ import { canBump, planBump } from './bump-core.js'
 import { bumpReaction, startScrap, temperament } from './scrap-core.js'
 import { KNOCKDOWN, shouldKnockDown, startKnockdown, knockdownEnds } from './knockdown-core.js'
 import { feelBump, feelCarImpact, feelProp } from './feel.js'
+import { CAR_HIT, carHitsPeople, overlapsCar, planCarHit, carHitLine } from './car-hit-core.js'
+import { damagedHandling as handlingWhenDamaged, damagedControls } from './car-damage-core.js'
 
 const WALK_SPEED = 2.8
 const PLAYER_RADIUS = 0.45
 /** People the player bumped, and when, so each reacts once per cooldown. */
 const bumpedAt = new WeakMap()
+/** People a car has hit, and when (car-hit-core). */
+const hitAt = new WeakMap()
+let carHits = 0
 
 export const player = {
   group: null,
@@ -508,10 +513,19 @@ function updateDriving(dt, input, world, beatPhase = 0) {
     handbrake: tricking ? false : input.handbrake,
   }
 
-  const bodies = actorCollisionBodies(player.group.parent?.children, v.x, v.z, v.mesh, 18, v.y || 0)
+  // The gas pedal, for anything that listens to the car (a wrecked engine coughing).
+  v.pedal = ctl.throttle
+  const nearby = actorCollisionBodies(player.group.parent?.children, v.x, v.z, v.mesh, 18, v.y || 0)
+  // Faster than a walk, a car goes through people instead of stopping dead on
+  // them, and they go flying (car-hit-core); slower, they are solid as ever.
+  const car = v.kind !== 'skateboard' && v.kind !== 'scooter'
+  const people = car && carHitsPeople(v.speed) ? nearby.filter((body) => body.tag === 'pedestrian' && canRunOver(body.source)) : null
+  const bodies = people?.length ? nearby.filter((body) => !people.includes(body)) : nearby
   const ridingAir=v.kind==='skateboard'&&(player.trick||player.skateLanding)
   const contactWorld=ridingAir?{query:(x,z,r,out)=>world.query(x,z,r,out).filter(c=>c.tag!=='skate-rail')}:world
-  stepVehicle(v, v.handling, ctl, dt, contactWorld, bodies)
+  const handling = car ? damagedHandling(v) : v.handling
+  stepVehicle(v, handling, car ? damagedControls(ctl, handling) : ctl, dt, contactWorld, bodies)
+  if (people?.length) runOver(v, people)
   if (v.kind !== 'skateboard') feelCarImpact(v.lastImpact || 0)
   const groundHeight = v.y || 0
 
@@ -584,6 +598,60 @@ function updateDriving(dt, input, world, beatPhase = 0) {
     )
   }
   syncMarker(v.x, v.y, v.z, v.kind === 'car' || !v.kind ? 1.7 : 1.08)
+}
+
+/** Street pedestrians can be run over; story characters, hosts and someone squaring up stay solid. */
+function canRunOver(mesh) {
+  const ud = mesh?.userData
+  if (!ud || ud.rig !== 'biped' || ud.storyCharacter || ud.conversationCharacter) return false
+  if (ud.scrap && !ud.scrap.ended) return false
+  return typeof ud.npcId === 'string' && ud.npcId.startsWith('npc-')
+}
+
+/**
+ * A beaten car pulls less and gives out lower (car-damage-core); a wrecked one
+ * goes nowhere. Past what the engine can manage it coasts, so it never stops
+ * dead. Kept per damage level and per pulling-or-coasting, so a drive does not
+ * build a fresh handling object every frame.
+ */
+function damagedHandling(v) {
+  const damage = v.damage || 0
+  if (!(damage > 0)) return v.handling
+  const handling = handlingWhenDamaged(v.handling, damage, v.speed)
+  const cache = v.damagedHandling?.damage === damage ? v.damagedHandling : (v.damagedHandling = { damage })
+  const key = handling.accel === 0 ? 'coasting' : 'pulling'
+  return cache[key] || (cache[key] = handling)
+}
+
+/** The car's footprint went through someone: they're thrown, fall, get up and run (knockdown-core). */
+function runOver(v, people) {
+  const ud = v.mesh?.userData || {}
+  const car = { x: v.x, z: v.z, yaw: v.yaw, speed: v.speed, halfWidth: (ud.width || 1.9) / 2, halfLength: (ud.length || 4.4) / 2 }
+  const now = state.time
+  for (const body of people) {
+    const mesh = body.source
+    // Someone already on the pavement is driven past, not hit again.
+    if (mesh.userData.knockdown && now < knockdownEnds(mesh.userData.knockdown)) continue
+    if (!canBump(hitAt.get(mesh), now, CAR_HIT.cooldown)) continue
+    if (!overlapsCar(car, { x: mesh.position.x, z: mesh.position.z, r: body.r })) continue
+    hitAt.set(mesh, now)
+    bumpedAt.set(mesh, now)
+    const hit = planCarHit(car, { x: mesh.position.x, z: mesh.position.z }, now)
+    mesh.userData.bump = hit.bump
+    mesh.userData.knockdown = startKnockdown(now, mesh.position.x, mesh.position.z, hit.fromX, hit.fromZ)
+    // Back up and they keep well clear of you.
+    mesh.userData.streetReaction = { start: now, until: knockdownEnds(mesh.userData.knockdown) + 3, x: v.x, z: v.z, strength: 3 }
+    v.speed *= 1 - hit.slow
+    carHits++
+    const who = mesh.userData.npcId || mesh.uuid
+    bus.emit('sfx', 'car-hit')
+    bus.emit('knockdown', { id: who, by: 'car', heat: hit.heat, line: carHitLine(who, carHits) })
+  }
+}
+
+/** Smokes: how many people cars have knocked down this session. */
+export function carHitCount() {
+  return carHits
 }
 
 function finishGrind(){

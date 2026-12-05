@@ -164,7 +164,9 @@ try {
     interiors: window.RAFFI_WORLD.interiorSnapshot(),
     mission: window.RAFFI_WORLD.missionSnapshot(),
   }))
-  assert.deepEqual(boot.interiors.rooms.sort(), ['club-floor', 'mainframe', 'pitch'])
+  // Every room a mission sends you into is built (shops and the barn are rooms too).
+  const missionRooms = [...new Set(missions.missions.map((item) => item.interior).filter(Boolean))].sort()
+  for (const room of missionRooms) assert.ok(boot.interiors.rooms.includes(room), room + ' is not built: ' + boot.interiors.rooms)
   assert.equal(boot.mission.offered, 'deal-clock')
   assert.deepEqual(boot.mission.available, ['deal-clock'])
 
@@ -217,27 +219,17 @@ try {
   assert.ok(snap.completed.includes('crate-dig'), 'crate-dig: ' + JSON.stringify(snap))
   assert.equal(snap.offered, 'set-time', 'crate-dig did not advance the normal campaign')
 
-  // SET TIME
+  // SET TIME: the decks take the screen. Play the set through its own pads.
   await startOfferedAndAccept(page, 'set-time')
   snap = await page.evaluate(() => window.RAFFI_WORLD.missionSnapshot())
   assert.equal(snap.interior, 'club-floor')
-  await page.evaluate(async () => {
-    const { state, data } = await import('/world/engine/state.js')
-    const { updateMissions } = await import('/world/game/missions.js')
-    state.paused = true
-    const spec = data.missions.missions.find((item) => item.id === 'set-time').objectives[0]
-    const interval = 60 / 124
-    for (let i = 0; i < spec.bars * 4; i++) {
-      const live = window.RAFFI_WORLD.missionSnapshot()
-      if (live.status !== 'active') break
-      const nextIndex = live.rhythmHits + live.rhythmMisses
-      const until = (nextIndex + 1) * interval - live.elapsed
-      updateMissions(Math.max(0, until - 0.02))
-      window.RAFFI_WORLD.noteMissionPulse()
-      updateMissions(0.02)
-    }
-    state.paused = false
-  })
+  assert.equal(snap.setOpen, true, 'the decks did not come up: ' + JSON.stringify(snap))
+  await page.waitForSelector('#set-time:not(.hidden) #st-start', { state: 'visible' })
+  const played = await page.evaluate(() => window.RAFFI_WORLD.playSetTime('clean'))
+  assert.equal(played.status, 'cleared', 'set-time: ' + JSON.stringify(played))
+  await page.click('#st-continue')
+  await page.waitForFunction(() => !window.RAFFI_WORLD.missionSnapshot().setOpen)
+  await page.waitForTimeout(80)
   await finishDialogue(page)
   snap = await page.evaluate(() => window.RAFFI_WORLD.missionSnapshot())
   assert.ok(snap.completed.includes('set-time'), 'set-time: ' + JSON.stringify(snap))
