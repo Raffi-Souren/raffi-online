@@ -425,7 +425,13 @@ assert.notEqual(pursuit.phase, 'catching', 'Tier 1 must never enter catch phase'
 assert.equal(pursuit.contact.caught, false, 'Tier 1 contact must never catch')
 assert.equal((await desktop.evaluate(() => window.RAFFI_WORLD.getState())).compliance.tier, 1)
 
-// Tier 2: catch only after full hold.
+// Tier 2: catch only after full hold. The player is still parked in the DEAL
+// CLOCK loaner, stopped, so the police can make the arrest (police-core).
+const loanerParked = await desktop.evaluate(async () => {
+  const { player } = await import('/world/game/player.js')
+  return { archetype: player.vehicle?.archetypeId, x: player.vehicle?.x, z: player.vehicle?.z }
+})
+assert.equal(loanerParked.archetype, dealClock.startVehicle.archetype, 'expected to wait out tier 2 in the loaner')
 await desktop.evaluate(() => window.RAFFI_WORLD.setComplianceTier(2))
 await waitGameFrames(desktop)
 pursuit = await desktop.evaluate(() => window.RAFFI_WORLD.pursuitSnapshot())
@@ -451,6 +457,8 @@ for (let i = 0; i < 40; i++) {
 }
 assert.equal((await desktop.evaluate(() => window.RAFFI_WORLD.getState())).compliance.tier, 0, 'catch must clear COMPLIANCE')
 assert.equal(pursuit.phase, 'idle', 'catch fade must complete and return control')
+// An arrest takes you out of the car: you walk away from it.
+assert.equal((await desktop.evaluate(() => window.RAFFI_WORLD.getState())).player.vehicle, null, 'an arrest must take the player out of the car')
 await desktop.screenshot({ path: OUT + '/raffi-world-pursuit-catch-desktop.png' })
 
 // Tier 3: exactly one sedan.
@@ -471,7 +479,9 @@ pursuit = await desktop.evaluate(() => window.RAFFI_WORLD.pursuitSnapshot())
 assert.equal(pursuit.roster.kinds.vehicle, 3, 'tier 4 must compile three sedans')
 assert.equal(pursuit.active.filter((a) => a.kind === 'vehicle').length, 3)
 
-// Active mission must survive a catch (restore mission-like state then catch).
+// A mission flag with no live run has no job to call off, so a catch leaves the
+// flag and its waypoint alone. (An arrest during a real run calls the job off:
+// street-crime-browser-smoke.mjs.)
 await desktop.evaluate(async () => {
   const { state } = await import('/world/engine/state.js')
   state.mission.active = 'deal-clock'
@@ -531,7 +541,12 @@ assert.ok(
   'repaint waypoint is not an authored shop from data/world.json'
 )
 
-// Stay mounted in the mission loaner (generated mesh with paint ranges).
+// Back into the mission loaner the arrest left at the kerb (generated mesh
+// with paint ranges), with the same live E interaction.
+await desktop.evaluate(({ x, z }) => window.RAFFI_WORLD.teleport(x, z), loanerParked)
+await waitGameFrames(desktop)
+await pressKey(desktop, 'e')
+await waitGameFrames(desktop)
 assert.equal(
   (await desktop.evaluate(() => window.RAFFI_WORLD.getState())).player.vehicle,
   dealClock.startVehicle.archetype
