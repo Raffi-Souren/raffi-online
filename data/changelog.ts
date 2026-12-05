@@ -37,7 +37,7 @@ export const CHANGELOG: readonly ChangeDay[] = [
       { kind: "new", text: "Three lives to reach Raf’s Records. Clear the level to dig, or use a crate pass from the arcade or the Raffi World finale. Carry the grail to the shop to keep it." },
       { kind: "tweak", text: "A tidier desktop: eight apps on it, and the rest (Blogroll, REPLAY.EXE, CHANGELOG.txt) in the Start menu. On a phone the apps are matching tiles on the wallpaper, zoomed in on the diver and the clouds." },
       { kind: "new", open: "news", text: "RAF DAILY keeps back issues: the last 48 hours of editions, 10AM, 3PM and 8PM, listed at the end of the paper." },
-      { kind: "tweak", open: "about", text: "The About says less now. Some of you knew Raf by another name." },
+      { kind: "tweak", open: "about", text: "The About says less now: a few short lines in a quieter voice." },
       { kind: "tweak", text: "Downtown Dig keeps its secret, but it glints a little brighter now, and somebody’s been chalking the sidewalk." },
       { kind: "fix", text: "On a phone, a tape’s now-playing bar no longer covers the second row of apps." },
       { kind: "tweak", open: "startup", text: "RAF OS ask knows more: Raf’s sets and crate, the kind of music he plays, the name he used to go by, the Colgate opening set, the post-quantum shelf and the Breaking codes wing." },

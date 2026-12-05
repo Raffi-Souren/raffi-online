@@ -1,43 +1,10 @@
 "use client"
-import { useEffect, useRef, useState } from "react"
 import Image from "next/image"
 import WindowShell from "../../components/ui/WindowShell"
 
 interface AboutWindowProps {
   isOpen: boolean
   onClose: () => void
-}
-
-/**
- * The old name, under a black bar until somebody taps it. The About says
- * less on purpose; this is the one place it says DJ.
- */
-function OtherName() {
-  const [shown, setShown] = useState(false)
-  const revealed = useRef<HTMLSpanElement>(null)
-  // The bar was focused; hand focus to the name it hid, so it's read out.
-  useEffect(() => {
-    if (shown) revealed.current?.focus({ preventScroll: true })
-  }, [shown])
-  if (shown) {
-    return (
-      <span ref={revealed} tabIndex={-1} data-about-alias className="about-alias" style={{ color: "#111827", fontWeight: 600, outline: "none" }}>
-        DJ Sweeterman.
-      </span>
-    )
-  }
-  return (
-    <button
-      type="button"
-      onClick={() => setShown(true)}
-      aria-label="Reveal the other name"
-      title="Tap to reveal"
-      className="about-redacted focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
-      style={{ display: "inline-block", minHeight: 24, padding: "0 4px", border: 0, borderRadius: 2, background: "#111827", color: "transparent", font: "inherit", lineHeight: "inherit", verticalAlign: "baseline", cursor: "pointer", userSelect: "none" }}
-    >
-      DJ Sweeterman.
-    </button>
-  )
 }
 
 export default function AboutWindow({ isOpen, onClose }: AboutWindowProps) {
@@ -78,15 +45,12 @@ export default function AboutWindow({ isOpen, onClose }: AboutWindowProps) {
           >
             🌙 ABOUT
           </h2>
-          {/* Lowercase and short on purpose: say less, leave the rest to be found. */}
+          {/* Lowercase and short on purpose: say less. */}
           <p className="text-gray-700 leading-relaxed">
-            music runs through most of it: co&#8209;founding indify, the BADCOMPANY nights. i advise startups too.
+            music runs through most of it: co&#8209;founding indify, the BADCOMPANY experiences. advising startups too.
           </p>
           <p style={{ color: "#374151", lineHeight: 1.625, marginTop: 12 }}>
-            some of you knew me by another name. <OtherName />
-          </p>
-          <p style={{ color: "#374151", lineHeight: 1.625, marginTop: 12 }}>
-            this desktop holds what i pick up along the way. some of it’s finished. some i’m still making and breaking. not everything is on the surface.
+            this desktop holds what i pick up along the way. some of it’s finished. some i’m still making and breaking.
           </p>
           <a
             href="https://www.raffisourenkhatchadourian.com/"
