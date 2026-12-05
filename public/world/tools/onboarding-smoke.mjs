@@ -605,24 +605,35 @@ await pressKey(desktop, 'e')
 await waitGameFrames(desktop)
 assert.equal((await desktop.evaluate(() => window.RAFFI_WORLD.getState())).player.vehicle, 'grand-tourer')
 
-// High-speed negative: enter bay too fast — must not clear.
-await desktop.evaluate(async (shop) => {
+// High-speed negative: enter bay too fast — must not clear. Street traffic
+// turns through this bay, so the decision is read on the same tick, and the
+// car then backs out to where it was parked, stopped, before the live game can
+// run it into a passing car and leave it crawling in the bay (which is an
+// honest clear, and would use up the one the next check makes).
+const highSpeedTier = await desktop.evaluate(async ({ shop, parked }) => {
   const { player } = await import('/world/game/player.js')
   const { updateCompliance } = await import('/world/game/compliance.js')
-  player.vehicle.x = shop.at.x
-  player.vehicle.z = shop.at.z
-  player.vehicle.speed = 12
-  player.vehicle.mesh.position.set(shop.at.x, 0, shop.at.z)
   const { state } = await import('/world/engine/state.js')
-  state.player.x = shop.at.x
-  state.player.z = shop.at.z
-  state.player.speed = 12
+  const place = (x, z, speed) => {
+    player.vehicle.x = x
+    player.vehicle.z = z
+    player.vehicle.speed = speed
+    player.vehicle.mesh.position.set(x, 0, z)
+    state.player.x = x
+    state.player.z = z
+    state.player.speed = speed
+  }
+  place(shop.at.x, shop.at.z, 12)
   updateCompliance(0.016)
-}, nearestShopToSpawn)
+  const tier = state.compliance.tier
+  place(parked.x, parked.z, 0)
+  return tier
+}, { shop: nearestShopToSpawn, parked: parkedCribCar })
+assert.equal(highSpeedTier, 3, 'high-speed bay drive-through cleared COMPLIANCE')
 assert.equal(
   (await desktop.evaluate(() => window.RAFFI_WORLD.getState())).compliance.tier,
   3,
-  'high-speed bay drive-through cleared COMPLIANCE'
+  'backing out of the bay cleared COMPLIANCE'
 )
 
 // Honest clear: crawl into bay with heat.
