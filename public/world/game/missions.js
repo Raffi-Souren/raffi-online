@@ -249,7 +249,7 @@ export function confirmMissionBriefing() {
 
 /**
  * SET TIME: step behind the decks and the set's own screen takes over (the
- * club's station, the records, the room). The mission hears the verdict when
+ * band, the records, the room). The mission hears the verdict when
  * the player leaves the result card.
  */
 function beginSet(mission) {
@@ -260,8 +260,6 @@ function beginSet(mission) {
   setOutcome = null
   openSetTime({
     bars: run.rhythm.bars || 32,
-    seed: mission.id,
-    stationId: mission.station || 'KFLP',
     venue: room?.spec.name || 'THE CLUB',
     onEnd: (summary) => { if (run?.mission.id === mission.id) setOutcome = summary },
   })

@@ -18,8 +18,10 @@ try {
   const {gfx}=await import('/world/engine/render.js'),{state}=await import('/world/engine/state.js'),{actorCollisionBodies}=await import('/world/engine/actor-collisions.js')
   state.paused=true
   const sources=[];gfx.scene.traverse(o=>{if(o.userData.populationIdentity)sources.push(o)})
-  window.nearTest={gfx,state,actorCollisionBodies,sources}
-  return {stats:structuredClone(RAFFI_WORLD.nearCharacterStats()),render:RAFFI_WORLD.stats(),proxies:sources.map(o=>({id:o.uuid,identity:o.userData.populationIdentity,visible:o.visible,layer:o.layers.mask})),collision:actorCollisionBodies(sources,state.player.x,state.player.z,null,30)}
+  // Bodies carry the live Object3D they belong to; hand back its uuid, not the whole scene graph.
+  const collisionAt=(x,z)=>actorCollisionBodies(sources,x,z,null,30).map(({source,...body})=>({...body,source:source?.uuid??null}))
+  window.nearTest={gfx,state,collisionAt,sources}
+  return {stats:structuredClone(RAFFI_WORLD.nearCharacterStats()),render:RAFFI_WORLD.stats(),proxies:sources.map(o=>({id:o.uuid,identity:o.userData.populationIdentity,visible:o.visible,layer:o.layers.mask})),collision:collisionAt(state.player.x,state.player.z)}
  })
  assert.ok(initial.stats.near>0&&initial.stats.near<=4)
  assert.equal(initial.stats.error,null)
@@ -29,7 +31,7 @@ try {
  await page.screenshot({path:out+'/medium.png'})
  await page.evaluate(()=>{RAFFI_WORLD.setQuality('performance');window.dispatchEvent(new PointerEvent('pointerdown'))})
  await page.waitForFunction(()=>RAFFI_WORLD.nearCharacterStats().near===0)
- const low=await page.evaluate(()=>({stats:structuredClone(RAFFI_WORLD.nearCharacterStats()),identities:nearTest.sources.map(o=>o.userData.populationIdentity),collision:nearTest.actorCollisionBodies(nearTest.sources,nearTest.state.player.x,nearTest.state.player.z,null,30)}))
+ const low=await page.evaluate(()=>({stats:structuredClone(RAFFI_WORLD.nearCharacterStats()),identities:nearTest.sources.map(o=>o.userData.populationIdentity),collision:nearTest.collisionAt(nearTest.state.player.x,nearTest.state.player.z)}))
  assert.ok(low.stats.far>0);assert.equal(low.stats.near,0)
  assert.deepEqual(low.identities,initial.proxies.map(p=>p.identity))
  assert.deepEqual(low.collision,initial.collision,'visual LOD must preserve every collision proxy')

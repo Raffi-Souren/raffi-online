@@ -170,7 +170,7 @@
         {
           "id": "club-door",
           "x": 140,
-          "z": 136,
+          "z": 167.4,
           "yaw": 3.14159,
           "role": "interior-door"
         },
@@ -404,21 +404,22 @@
       "id": "club",
       "district": "strip",
       "type": "club",
+      "$comment": "The club faces Union St (z 160) from its north side: shopfronts sit on the back of the north sidewalk, the club itself 2 m proud of its neighbours, so the street never runs into the building.",
       "at": {
         "x": 140,
-        "z": 170
+        "z": 185.4
       },
       "keepout": {
         "minX": 100,
         "maxX": 180,
-        "minZ": 140,
+        "minZ": 165,
         "maxZ": 205
       },
       "frontage": {
         "rows": [
           {
             "x": 140,
-            "z": 157,
+            "z": 185.4,
             "yaw": 3.141592653589793,
             "bayWidth": 18,
             "count": 1,
@@ -433,7 +434,7 @@
           },
           {
             "x": 123,
-            "z": 157,
+            "z": 185.4,
             "yaw": 3.141592653589793,
             "bayWidth": 8,
             "count": 2,
@@ -446,7 +447,7 @@
           },
           {
             "x": 157,
-            "z": 157,
+            "z": 185.4,
             "yaw": 3.141592653589793,
             "bayWidth": 8,
             "count": 2,
@@ -458,23 +459,15 @@
             ]
           }
         ],
-        "paving": [
-          {
-            "x": 140,
-            "z": 137.5,
-            "w": 52,
-            "d": 7
-          }
-        ],
         "lamps": [
           {
             "x": 130,
-            "z": 139,
+            "z": 166.4,
             "type": "neon-pole"
           },
           {
             "x": 150,
-            "z": 139,
+            "z": 166.4,
             "type": "neon-pole"
           }
         ]
@@ -817,7 +810,7 @@
       },
       "exit": {
         "x": 140,
-        "z": 140,
+        "z": 167.4,
         "district": "strip"
       },
       "spawn": {
@@ -1026,7 +1019,7 @@
       },
       "exit": {
         "x": -20,
-        "z": 27.6,
+        "z": 30.4,
         "district": "strip"
       },
       "spawn": {
@@ -1076,7 +1069,7 @@
       "id": "venue",
       "interior": "venue",
       "x": -20,
-      "z": 29.4,
+      "z": 32.2,
       "ry": 3.1416,
       "style": "venue",
       "title": "CASA ESTRELLA",

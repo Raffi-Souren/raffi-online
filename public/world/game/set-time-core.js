@@ -8,9 +8,13 @@
  * A tap with nothing landing is just a DJ fidgeting, so it costs nothing.
  *
  * Time is counted in beats from the first downbeat of the set, so a chart
- * plays at any tempo and stays on the music's bar lines.
+ * plays at any tempo and stays on the music's bar lines. The chart and the
+ * music are one song (set-time-song.js).
  */
 
+import { SONG, songChart, sectionAt } from './set-time-song.js'
+
+export { sectionAt }
 export const LANES = 3
 
 export const SET = {
@@ -29,87 +33,21 @@ export const SET = {
   maxMultiplier: 4,    // ...up to 4x
 }
 
-function rng(seed) {
-  let h = 2166136261
-  for (const ch of String(seed)) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619) }
-  return () => {
-    h += 0x6D2B79F5
-    let t = h
-    t = Math.imul(t ^ (t >>> 15), t | 1)
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
-  }
-}
-
-/** The shape of the night, bar by bar: what each section asks of the DJ. */
-export function sectionAt(bar, bars = SET.bars) {
-  const u = bar / bars
-  if (u < 0.125) return 'intro'       // bars 0-3: on the one and the three
-  if (u < 0.375) return 'groove'      // 4-11: every beat
-  if (u < 0.5) return 'build'         // 12-15: eighths creep in
-  if (u < 0.75) return 'drop'         // 16-23: the room goes
-  if (u < 0.875) return 'breakdown'   // 24-27: breathe
-  return 'outro'                      // 28-31: one more time, then out
-}
-
 /**
  * The chart: every record, in order, as { id, beat, lane }. A double (two
- * lanes on one beat) is two notes with the same beat. Deterministic by seed.
+ * lanes on one beat) is two notes with the same beat. It is read off the
+ * song (set-time-song.js): each record is a hit that deck's part plays, so
+ * the records land on the music, not just on the grid.
  */
-export function buildChart({ bars = SET.bars, seed = 'set-time' } = {}) {
-  const random = rng(seed)
-  const notes = []
-  const add = (beat, lane) => notes.push({ id: notes.length, beat, lane })
-  const pick = (avoid = -1) => {
-    let lane = Math.floor(random() * LANES)
-    if (lane === avoid) lane = (lane + 1 + Math.floor(random() * (LANES - 1))) % LANES
-    return lane
-  }
-  let last = 1
-  for (let bar = 0; bar < bars; bar++) {
-    const at = bar * 4
-    const section = sectionAt(bar, bars)
-    const lastBar = bar === bars - 1
-    if (section === 'intro') {
-      add(at, 1)
-      add(at + 2, bar % 2 ? 2 : 0)
-      last = 1
-    } else if (section === 'groove') {
-      // A walk across the decks, a different one every bar.
-      for (let beat = 0; beat < 4; beat++) { last = beat === 0 ? pick() : pick(last); add(at + beat, last) }
-    } else if (section === 'build') {
-      for (let beat = 0; beat < 4; beat++) { last = pick(last); add(at + beat, last) }
-      // The build adds off-beats as it climbs: one, then two, then three.
-      const fills = Math.min(3, bar - Math.round(bars * 0.375) + 1)
-      for (let i = 0; i < fills; i++) add(at + 3.5 - i, (last + 1 + i) % LANES)
-    } else if (section === 'drop') {
-      const firstOfDrop = bar === Math.round(bars * 0.5)
-      if (firstOfDrop) { add(at, 0); add(at, 2) } else add(at, pick())
-      for (let beat = 1; beat < 4; beat++) { last = pick(last); add(at + beat, last) }
-      // Every other bar ends on a run of eighths across the decks.
-      if (bar % 2) { add(at + 2.5, 0); add(at + 3.5, 2) }
-    } else if (section === 'breakdown') {
-      add(at, 1)
-      if (bar % 2 === 0) add(at + 2, pick(1))
-    } else {
-      for (let beat = 0; beat < 4; beat++) {
-        if (lastBar && beat > 0) break
-        last = pick(last)
-        add(at + beat, last)
-      }
-      if (lastBar) { add(at, (last + 1) % LANES) }
-    }
-  }
-  notes.sort((a, b) => a.beat - b.beat || a.lane - b.lane)
-  notes.forEach((note, index) => { note.id = index })
-  return notes
+export function buildChart({ bars = SET.bars } = {}) {
+  return songChart(bars).map((note, id) => ({ id, beat: note.beat, lane: note.lane }))
 }
 
-export function createSet({ bpm = 124, bars = SET.bars, seed = 'set-time' } = {}) {
+export function createSet({ bpm = SONG.bpm, bars = SET.bars } = {}) {
   return {
-    bpm: Math.max(60, Math.min(180, Number(bpm) || 124)),
+    bpm: Math.max(60, Math.min(180, Number(bpm) || SONG.bpm)),
     bars,
-    notes: buildChart({ bars, seed }),
+    notes: buildChart({ bars }),
     judged: new Map(),   // note id -> 'perfect' | 'good' | 'miss'
     next: 0,             // first note not yet judged (all before it are)
     crowd: SET.crowdStart,

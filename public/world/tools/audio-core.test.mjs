@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import test from 'node:test'
-import { normalizeVolume, stepFootsteps, stepVariation } from '../engine/audio-core.js'
+import { normalizeVolume, smoothClock, stepFootsteps, stepVariation } from '../engine/audio-core.js'
 const radio = JSON.parse(fs.readFileSync(new URL('../data/radio.json', import.meta.url), 'utf8'))
 const cfg = radio.footsteps
 
@@ -55,4 +55,28 @@ test('car impacts are layered and the big one is heavier than a knock', () => {
   assert.ok(low(crash) < low(knock), 'a crash thumps lower')
   assert.ok(Math.max(...crash.map((l) => l.decay)) > Math.max(...knock.map((l) => l.decay)), 'and rings longer')
   assert.ok(radio.sfx.glass.layers.every((l) => l.hpf || l.hz > 2000), 'glass is all top end')
+})
+
+test('the listening clock runs smooth between the audio clock\'s blocks, and follows a real jump', () => {
+  // The browser moves the audio clock in 20 ms blocks; frames come every 1/60 s.
+  let clock = null
+  let last = -Infinity
+  let worst = 0
+  for (let frame = 0; frame < 240; frame++) {
+    const now = frame / 60
+    const reported = Math.floor(now / 0.02) * 0.02 + 5
+    clock = smoothClock(clock?.anchor, reported, now)
+    assert.ok(clock.time >= last, 'never steps back for jitter')
+    if (frame > 30) worst = Math.max(worst, Math.abs(clock.time - (now + 5)))
+    last = clock.time
+  }
+  assert.ok(worst < 0.025, `within a block of the true time (${(worst * 1000).toFixed(1)} ms)`)
+  // Steady frames: each step is one frame's worth, not a stutter of 0 then 20 ms.
+  const a = smoothClock(clock.anchor, Math.floor(4 / 0.02) * 0.02 + 5, 4)
+  const b = smoothClock(a.anchor, Math.floor((4 + 1 / 60) / 0.02) * 0.02 + 5, 4 + 1 / 60)
+  assert.ok(Math.abs(b.time - a.time - 1 / 60) < 0.004)
+  // A resume after a stall: it follows the clock at once.
+  const jumped = smoothClock(b.anchor, 12, 4.1)
+  assert.equal(jumped.time, 12)
+  assert.equal(smoothClock(null, 3, 0).time, 3)
 })

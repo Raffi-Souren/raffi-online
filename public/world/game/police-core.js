@@ -20,6 +20,10 @@ export const POLICE = {
   },
   // You are only arrested when stopped, crawling, or on foot.
   arrestMaxSpeed: 3.2,
+  // A patrol car pulled up and stopped near you: the officers get out, so it
+  // reaches a car's length further than its intercept radius.
+  parkedSpeed: 1.5,
+  pulledUpReach: 2.6,
   fine: { base: 50, perTier: 50 },
   // Losing a tier lets the Heat fall to where that tier starts.
 }
@@ -65,8 +69,90 @@ export function canBeArrested({ mode, speed }) {
   return Math.abs(Number(speed) || 0) <= POLICE.arrestMaxSpeed
 }
 
+/**
+ * How near a unit has to be to make the arrest: its intercept radius, or a
+ * car's length more for a patrol car that has pulled up and stopped.
+ */
+export function arrestReach({ kind, interceptRadius, unitSpeed = 0 }) {
+  const radius = Number(interceptRadius) || 0
+  if (radius <= 0) return 0
+  return kind === 'vehicle' && Math.abs(Number(unitSpeed) || 0) < POLICE.parkedSpeed ? radius + POLICE.pulledUpReach : radius
+}
+
 /** The fine for an arrest at `tier`, never more than you have. */
 export function arrestFine(tier, cash) {
   const fine = POLICE.fine.base + POLICE.fine.perTier * Math.max(1, Math.floor(Number(tier) || 0))
   return Math.max(0, Math.min(Math.floor(Number(cash) || 0), fine))
+}
+
+function hash(text) {
+  let h = 2166136261
+  for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 16777619) }
+  h ^= h >>> 13; h = Math.imul(h, 0x5bd1e995); h ^= h >>> 15
+  return (h >>> 0) / 4294967296
+}
+
+/*
+ * What a patrol shouts: a megaphone line from the unit nearest you, shown
+ * over it on the screen (game/police-callouts.js) for a moment. The line
+ * fits what you are doing: driving gets PULL OVER, stopped in the car gets
+ * ENGINE OFF, on foot gets STOP RIGHT THERE; a drone only says it is
+ * watching. When they give up, a unit on its way out says so: lost you, or
+ * let you go if it is right there. Dry, procedural, never mean (WORLD-BIBLE §6).
+ */
+export const CALLOUTS = {
+  drive: ['PULL OVER!', 'PULL THE CAR OVER!', 'STOP THE CAR!', 'PULL OVER, NOW!', 'TO THE CURB!'],
+  stopped: ['ENGINE OFF!', 'STAY IN THE CAR!', 'HANDS ON THE WHEEL!'],
+  foot: ['STOP RIGHT THERE!', 'HOLD IT!', 'DON’T MOVE!', 'STAY WHERE YOU ARE!', 'HANDS WHERE I CAN SEE THEM!'],
+  drone: ['YOU’RE ON CAMERA.', 'STAY IN VIEW.', 'WE SEE YOU.'],
+  lost: ['WE LOST THEM.', 'NO SIGN OF THEM.', 'LOST VISUAL.'],
+  // Called off with you right there (a repaint, the Heat let go).
+  off: ['CALLING IT OFF.', 'STAND DOWN.', 'OKAY. MOVE ALONG.'],
+}
+
+export const CALLOUT = {
+  reach: 48,          // metres a patrol's megaphone carries
+  droneReach: 36,     // a drone's little speaker
+  lostReach: 90,      // how near a unit giving up has to be for you to hear it
+  lostFrom: 25,       // nearer than this they haven't lost you, they've let you go
+  gap: [3.4, 6.2],    // seconds between shouts
+  life: 1.9,          // seconds a line stays up
+}
+
+/** What you are doing, as far as the shout goes: 'drive' | 'stopped' | 'foot' | 'drone'. */
+export function calloutSituation({ speaker, mode, speed }) {
+  if (speaker === 'drone') return 'drone'
+  if (mode !== 'vehicle') return 'foot'
+  return canBeArrested({ mode, speed }) ? 'stopped' : 'drive'
+}
+
+/** A line for the situation, never the same one twice running. */
+export function pickCallout(situation, salt = 0, last = null) {
+  const lines = CALLOUTS[situation] || []
+  if (!lines.length) return null
+  let i = Math.floor(hash(`${situation}:${salt}`) * lines.length)
+  if (lines[i] === last && lines.length > 1) i = (i + 1) % lines.length
+  return lines[i]
+}
+
+/** Seconds until the next shout. */
+export function calloutGap(salt = 0) {
+  const [lo, hi] = CALLOUT.gap
+  return lo + (hi - lo) * hash(`gap:${salt}`)
+}
+
+/**
+ * Who shouts: the nearest unit in reach that is still after you, a car or an
+ * officer before a drone. `units`: [{ kind, x, z, leaving }].
+ */
+export function pickSpeaker(units, px, pz) {
+  let best = null, bestScore = Infinity
+  for (const unit of units) {
+    if (!unit || unit.leaving) continue
+    const d = Math.hypot(unit.x - px, unit.z - pz)
+    if (d > (unit.kind === 'drone' ? CALLOUT.droneReach : CALLOUT.reach)) continue
+    const score = d + (unit.kind === 'drone' ? 30 : 0)
+    if (score < bestScore) { bestScore = score; best = unit }
+  }
+  return best
 }

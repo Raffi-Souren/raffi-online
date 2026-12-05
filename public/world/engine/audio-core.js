@@ -57,3 +57,20 @@ export function stepVariation(index, { speed = 0, foot = null, runSpeed = 4.2 } 
 export function hostPlaysStation(station, { hosted = false, storyPlayingMusic = false } = {}) {
   return !!station?.hostMixes && hosted && !storyPlayingMusic
 }
+
+/**
+ * A smooth reading of a coarse clock. Browsers move the audio clock in blocks
+ * (a few milliseconds, more on some phones), so a beat read straight off it
+ * stutters. This runs the last reading on with the frame clock and eases
+ * toward each new block; it never steps back for jitter, and only follows the
+ * clock outright on a real jump (a resume, a stall). Times in seconds;
+ * `anchor` is the previous result's (null to start).
+ */
+export function smoothClock(anchor, reported, now, { snap = 0.08, pull = 0.08 } = {}) {
+  if (!anchor || !Number.isFinite(anchor.time) || !Number.isFinite(reported)) return { time: reported, anchor: { time: reported, at: now } }
+  const predicted = anchor.time + Math.max(0, now - anchor.at)
+  const error = reported - predicted
+  if (Math.abs(error) > snap) return { time: reported, anchor: { time: reported, at: now } }
+  const time = Math.max(anchor.time, predicted + error * pull)
+  return { time, anchor: { time, at: now } }
+}

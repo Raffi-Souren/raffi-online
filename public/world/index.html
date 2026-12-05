@@ -131,6 +131,13 @@
       <h2 id="st-ready-title">Your set.</h2>
       <p id="st-ready-line">Records slide down to the decks: hit each deck as its record lands on the line. Keep the room up.</p>
       <p class="st-keys"><span class="st-touch-only">Tap the decks.</span><span class="st-key-only">Keys: A S D or ← ↓ →.</span> <span class="st-pad-only">Gamepad: X A B.</span></p>
+      <div class="st-sync" role="group" aria-labelledby="st-sync-label">
+        <span id="st-sync-label">Sound sync</span>
+        <button id="st-sync-down" type="button" aria-label="Sound sync earlier">−</button>
+        <output id="st-sync-value" aria-live="polite">0 ms</output>
+        <button id="st-sync-up" type="button" aria-label="Sound sync later">+</button>
+      </div>
+      <p class="st-keys">On Bluetooth? Turn it up until the records land on the beat you hear.</p>
       <button id="st-start" type="button">Drop the needle</button>
     </div>
     <div id="st-paused" class="st-card hidden" role="group" aria-labelledby="st-paused-title" aria-hidden="true">

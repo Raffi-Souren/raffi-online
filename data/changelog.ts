@@ -35,6 +35,11 @@ export const CHANGELOG: readonly ChangeDay[] = [
     changes: [
       { kind: "new", open: "games", text: "Dead Wax, a pocket noir shooter in four shades of green. Someone took Raf’s one-of-one test pressing: dive in slow motion through four rainy tracks to get it back." },
       { kind: "tweak", open: "about", text: "The About makes sense now: what Raf does by day, where the music fits, and what this desktop is for." },
+      { kind: "new", open: "world", text: "SET TIME plays its own funk song, UNION ST STRUT, and every record you hit is a note you hear. Miss one and that deck drops out until you catch the next. A Sound sync setting covers Bluetooth delay." },
+      { kind: "tweak", open: "world", text: "Knock someone down and they go down like a person: a stumble, a sit, flat on their back breathing, then up in stages." },
+      { kind: "tweak", open: "world", text: "The police shout now (PULL OVER!, STOP RIGHT THERE!), arrive from out of sight, and drive off when they give up instead of vanishing. Stop beside a patrol car and you will be arrested." },
+      { kind: "fix", open: "world", text: "The club and Casa Estrella no longer sit on the road; a test keeps every shopfront and door off the street." },
+      { kind: "tweak", text: "A new icon: a pixel r_ in old terminal green." },
     ],
   },
   {
