@@ -36,7 +36,7 @@ export const CHANGELOG: readonly ChangeDay[] = [
       { kind: "new", open: "system", text: "Find the global top 10 for each arcade game in My Computer → High scores. Place a run in the top 10 to earn a crate pass." },
       { kind: "new", text: "Three lives to reach Raf’s Records. Clear the level to dig, or use a crate pass from the arcade or the Raffi World finale. Carry the grail to the shop to keep it." },
       { kind: "tweak", text: "A tidier desktop: eight apps on it, and the rest (Blogroll, REPLAY.EXE, CHANGELOG.txt) in the Start menu. On a phone the apps are matching tiles on the wallpaper, zoomed in on the diver and the clouds." },
-      { kind: "tweak", open: "startup", text: "RAF OS ask knows more: Raf’s DJ sets and crate, the Colgate opening set, the post-quantum shelf and the Breaking codes wing." },
+      { kind: "tweak", open: "startup", text: "RAF OS ask knows more: Raf’s DJ sets and crate, the kind of music he plays, his DJ Sweeterman days, the Colgate opening set, the post-quantum shelf and the Breaking codes wing." },
       { kind: "tweak", text: "A lighter Start menu: the eight apps in a grid up top, and My Computer, the Blogroll, REPLAY.EXE, the changelog and welcome.txt below. It fits on a phone without scrolling." },
       { kind: "tweak", text: "raffi.computer has its own icon: a record on the desktop with RAF on the gold label and the tonearm down. It replaces the starter icon in your tabs and on your home screen." },
       { kind: "new", text: "Downtown Dig hands you a receipt at the shop: your records, your rank and a word from behind the counter. Somewhere on the block there's a grail: the set from the night Raf opened for Jidenna and iLoveMakonnen, and it isn't on any tape." },

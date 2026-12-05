@@ -125,7 +125,8 @@ const SITE_FACTS: AskFact[] = [
 
 // What Raf plays. The site never names his genre, so the crate fact names the
 // genres of the tracks he picked (by the artists' well-known styles) and lets
-// the answer describe the music from what's on the shelf.
+// the answer describe the music from what's on the shelf. DJ Sweeterman was
+// his alias in college and the BADCOMPANY scene (confirmed by Raf); he goes by Raf now.
 const RAF_SETS = BADCOMPANY_MIXES.filter((mix) => mix.artist === "raf").slice(0, 6).map((mix) => `“${mix.title}”`)
 const MUSIC_FACTS: AskFact[] = [
   {
@@ -137,8 +138,14 @@ const MUSIC_FACTS: AskFact[] = [
   {
     id: "music-crate",
     label: "iPod · Raf’s crate",
-    text: "Raf’s crate on the iPod runs through hip-hop (Mos Def’s “Auditorium”, Sango’s Dipset x Future flip), electronic (Four Tet’s “Insect Near Piha Beach”), Afrobeats and R&B (Tems’ “Me & U”, BLK remix) and Arabic funk (a Habibi Funk Beirut set).",
+    text: "Raf’s crate on the iPod runs through hip-hop (Mos Def’s “Auditorium”, Sango’s Dipset x Future flip), electronic (Four Tet’s “Insect Near Piha Beach”), Afrobeats and R&B (Tems’ “Me & U”, BLK remix) and Arabic funk (his own Habibi Funk Beirut set, posted as DJ Sweeterman).",
     open: "radio",
+  },
+  {
+    id: "music-alias",
+    label: "About · DJ Sweeterman",
+    text: "Raf DJed as DJ Sweeterman in college and in the BADCOMPANY scene; he goes by Raf now. Sets on the site credited to sweeterman, like “Andromeda by sweeterman” and “kim k by sweeterman”, are his.",
+    open: "about",
   },
   {
     id: "music-colgate",
