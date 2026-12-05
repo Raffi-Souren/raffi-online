@@ -46,6 +46,22 @@ const browser = await chromium.launch({ headless: true, args: ["--no-sandbox", "
 const report = { checks: [], errors: [] }
 const check = (name) => report.checks.push(name)
 
+/**
+ * The taskbar is server-rendered, so it shows before React hydrates the
+ * desktop, and a key or click in that gap is dropped for good (no listener
+ * yet). On a slow runner the whole Konami code fit in the gap. Wait for
+ * React's props on the Start button, as lab-smoke does, then two frames so
+ * effects that attach key listeners have run.
+ */
+async function desktopHydrated(page) {
+  await page.waitForFunction(
+    (button) => Object.keys(button).some((key) => key.startsWith("__reactProps$")),
+    await page.getByRole("region", { name: "Desktop taskbar", exact: true }).getByRole("button", { name: "Start menu", exact: true }).elementHandle(),
+    { polling: 100, timeout: 60_000 },
+  )
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+}
+
 async function open(options, { storage = {} } = {}) {
   const context = await browser.newContext(options)
   await context.addInitScript((entries) => {
@@ -114,6 +130,7 @@ try {
     })
     await page.goto(`${base}/`, { waitUntil: "domcontentloaded", timeout: 120_000 })
     await page.locator('[aria-label="Desktop taskbar"]').waitFor({ timeout: 60_000 })
+    await desktopHydrated(page)
     // Start menu → My Computer.
     await page.locator('[aria-label="Desktop taskbar"] [aria-label="Start menu"]').click()
     await page.getByRole("menuitem", { name: /My Computer/ }).click()
@@ -172,6 +189,7 @@ try {
     await page.keyboard.press("Escape")
     await page.goto(`${base}/`, { waitUntil: "domcontentloaded" })
     await page.locator('[aria-label="Desktop taskbar"]').waitFor({ timeout: 60_000 })
+    await desktopHydrated(page)
     const code = ["ArrowUp", "ArrowUp", "ArrowDown", "ArrowDown", "ArrowLeft", "ArrowRight", "ArrowLeft", "ArrowRight", "b", "a"]
     for (const key of code.slice(0, -1)) await page.keyboard.press(key)
     assert.equal(await page.locator("[data-konami-balloon]").count(), 0, "the balloon appeared before the last key")
@@ -187,6 +205,7 @@ try {
     // With a game shelf in front, arrow keys belong to it.
     await page.goto(`${base}/?app=games`, { waitUntil: "domcontentloaded" })
     await page.locator('[data-window-task="games"]').waitFor({ timeout: 60_000 })
+    await desktopHydrated(page)
     for (const key of code) await page.keyboard.press(key)
     await page.waitForTimeout(400)
     assert.equal(await page.locator("[data-konami-balloon]").count(), 0, "the code fired while Games was in front")
@@ -202,6 +221,7 @@ try {
     // earlier run here left the grail behind, so this one finds the spot chalked.
     const { context, page } = await open({ viewport: { width: 1280, height: 800 }, reducedMotion: "reduce" }, { storage: { "raffi:dig-grail-hint": "1" } })
     await page.goto(`${base}/`, { waitUntil: "domcontentloaded", timeout: 120_000 })
+    await desktopHydrated(page)
     // Three tapes on the deck until the grail is pulled.
     await page.locator("[data-radio-toggle]").click()
     const tapes = page.getByRole("group", { name: "Stations", exact: true })
@@ -246,6 +266,7 @@ try {
     // Once pulled, the grail is a gold tape on the deck, and it plays the grail.
     const unlocked = await open({ viewport: { width: 1280, height: 800 } }, { storage: { "raffi:grail": "1" } })
     await unlocked.page.goto(`${base}/`, { waitUntil: "domcontentloaded", timeout: 120_000 })
+    await desktopHydrated(unlocked.page)
     await unlocked.page.locator("[data-radio-toggle]").click()
     const deck = unlocked.page.getByRole("group", { name: "Stations", exact: true })
     await deck.waitFor({ timeout: 30_000 })
@@ -329,6 +350,7 @@ try {
     const { context, page } = await open({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 })
     await page.goto(`${base}/`, { waitUntil: "domcontentloaded", timeout: 120_000 })
     await page.locator('[data-desktop-app="about"] button').waitFor({ timeout: 60_000 })
+    await desktopHydrated(page)
     // A loaded tape docks its now-playing bar just above the taskbar.
     await page.locator('[aria-label="Desktop taskbar"] [data-radio-toggle]').click()
     const tapes = page.getByRole("group", { name: "Stations", exact: true })
