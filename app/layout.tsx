@@ -35,7 +35,7 @@ export const metadata: Metadata = {
   metadataBase: new URL("https://raffi.computer"),
   title: SITE_TITLE,
   description: SITE_DESCRIPTION,
-  // The site's own mark: a record on the desktop, RAF on the label (replaces the v0 starter icon).
+  // The site's mark: a pixel r_ in old-tech green, like a cursor waiting at a prompt.
   icons: {
     icon: [
       { url: "/favicon.ico", sizes: "16x16 32x32 48x48" },

@@ -6,7 +6,8 @@ import { chromium } from "playwright"
 
 const svg = readFileSync("public/icon.svg", "utf8")
 // iOS masks the home-screen icon itself, so the touch icon has square corners.
-const square = svg.replace(/(<rect width="180" height="180") rx="\d+"/, '$1 rx="0"')
+const square = svg.replace(/(<rect width="(\d+)" height="\2") rx="[\d.]+"/, '$1 rx="0"')
+if (square === svg) throw new Error("icon.svg: could not square off the background for the touch icon")
 const uri = (text) => "data:image/svg+xml;base64," + Buffer.from(text).toString("base64")
 
 const browser = await chromium.launch()

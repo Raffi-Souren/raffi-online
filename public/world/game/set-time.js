@@ -1,18 +1,23 @@
 /**
  * RAFFI WORLD — SET TIME on screen: the decks at THE CLUB, records sliding
- * down three lanes, the room above them. The club's station plays (FLIP SIDE),
- * and the set keeps time on the music's own clock, so a record lands on the
- * kick. Rules in set-time-core.js; the mission hears how it went through
- * `onEnd`.
+ * down three lanes, the room above them. The band plays UNION ST STRUT
+ * (set-time-song.js) and every record is one of its hits: Deck A the bass,
+ * FX the snare, Deck B the keys and horns. The set keeps time on the sound
+ * as you hear it, so a record crosses the line as its hit comes out of the
+ * speaker. Miss one and that deck's part drops out until your next hit.
+ * Rules in set-time-core.js; the mission hears how it went through `onEnd`.
  */
-import { state, data, bus } from '../engine/state.js'
-import { audioBeat, audioOutputLatency, audioAudible, requestMusicFocus, playSfx } from '../engine/audio.js'
+import { bus, clamp } from '../engine/state.js'
+import {
+  audioTime, audioHeardTime, startTrack, holdTrack, resumeTrack, stopTrack, setTrackLane,
+  requestMusicFocus, playSfx,
+} from '../engine/audio.js'
 import { resetInput } from '../engine/input.js'
-import { setRadio } from './hud.js'
 import {
   LANES, SET, createSet, tapLane, stepSet, visibleNotes, setSummary,
   crowdBars, resumeShift, secondsPerBeat, lengthBeats, sectionAt,
 } from './set-time-core.js'
+import { SONG, INSTRUMENTS, barEvents } from './set-time-song.js'
 
 const LANE_COLORS = ['#39E6FF', '#FFC94A', '#FF3D8A']
 const LANE_NAMES = ['Deck A', 'FX', 'Deck B']
@@ -25,6 +30,11 @@ const KEYS = new Map([
 const PAD_BUTTONS = [[2, 14], [0, 13, 12], [1, 15]]
 const GRADE_WORDS = { perfect: 'CLEAN', good: 'OK', miss: 'MISS' }
 const SHOUTS = { 16: 'Okay DJ!', 32: 'Who IS this?!', 48: 'Run it back!', 64: 'This is my song!' }
+// Sound sync: how much later than the browser thinks the sound reaches you
+// (Bluetooth speakers and headphones add a lot). Kept per device.
+const SYNC_KEY = 'raffi-world-set-sync'
+const SYNC_RANGE = [-150, 300]
+let syncMs = 0
 
 let els = null
 let ctx2d = null
@@ -41,6 +51,7 @@ export function initSetTime() {
     paused: $('st-paused'), resume: $('st-resume'), leave: $('st-leave'),
     result: $('st-result'), resultTitle: $('st-result-title'), grade: $('st-grade'),
     stats: $('st-stats'), resultLine: $('st-result-line'), cont: $('st-continue'),
+    syncDown: $('st-sync-down'), syncUp: $('st-sync-up'), syncValue: $('st-sync-value'),
   }
   if (!els.root) return
   ctx2d = els.canvas?.getContext('2d') || null
@@ -56,6 +67,10 @@ export function initSetTime() {
   els.resume?.addEventListener('click', () => resume())
   els.leave?.addEventListener('click', () => walkOff())
   els.cont?.addEventListener('click', () => finish())
+  try { syncMs = clampSync(Number(localStorage.getItem(SYNC_KEY)) || 0) } catch {}
+  els.syncDown?.addEventListener('click', () => setSync(syncMs - 10))
+  els.syncUp?.addEventListener('click', () => setSync(syncMs + 10))
+  showSync()
   window.addEventListener('keydown', onKey, true)
   window.addEventListener('keyup', onKeyUp, true)
   document.addEventListener('visibilitychange', () => { if (document.hidden) pause() })
@@ -70,27 +85,18 @@ export function isSetTimeOpen() {
  * Opens the set. `onEnd(summary)` runs once when the player leaves the result
  * card (summary.status 'cleared' or 'emptied', or 'walked' for walking off).
  */
-export function openSetTime({ bars = SET.bars, seed = 'set-time', stationId = 'KFLP', venue = 'THE CLUB', onEnd = null } = {}) {
+export function openSetTime({ bars = SET.bars, venue = 'THE CLUB', onEnd = null } = {}) {
   if (!els?.root || open) return false
-  const station = data.radio.stations.find((item) => item.id === stationId) || data.radio.stations[state.radio.stationIndex]
-  const before = { index: state.radio.stationIndex, on: state.radio.on }
-  // The club's sound: its station on, at its tempo, now.
-  const index = data.radio.stations.indexOf(station)
-  if (index >= 0 && (state.radio.stationIndex !== index || !state.radio.on)) {
-    state.radio.stationIndex = index
-    state.radio.on = true
-    setRadio(station)
-  }
-  state.radio.bpm = station.bpm
+  // The band takes the room: the desktop's mix gives way, and the station
+  // waits while the song plays (audio.js), then comes back as it was.
   requestMusicFocus()
   open = {
-    set: createSet({ bpm: station.bpm, bars, seed }),
+    set: createSet({ bpm: SONG.bpm, bars }),
     phase: 'ready',
     clock: null,
     onEnd,
-    station,
     venue,
-    before,
+    timing: { sum: 0, count: 0 },
     flashes: Array.from({ length: LANES }, () => ({ at: -9, grade: null })),
     shouted: new Set(),
     shout: null,
@@ -99,8 +105,8 @@ export function openSetTime({ bars = SET.bars, seed = 'set-time', stationId = 'K
     endedAt: 0,
     summary: null,
   }
-  if (els.station) els.station.textContent = `${venue} · ${station.name} · ${station.bpm} BPM`
-  if (els.readyLine) els.readyLine.textContent = `${bars} bars on ${station.name}. Records slide down to the decks: hit each deck as its record lands on the line. Keep the room up.`
+  if (els.station) els.station.textContent = `${venue} · ${SONG.title} · ${SONG.bpm} BPM`
+  if (els.readyLine) els.readyLine.textContent = `${bars} bars of ${titleCase(SONG.title)}. Every record is a hit in the band: Deck A the bass, FX the snare, Deck B the keys and horns. Hit each one as it lands and the part plays; miss and it drops out. Keep the room up.`
   els.root.classList.remove('hidden')
   show(els.ready, true)
   show(els.paused, false)
@@ -117,20 +123,10 @@ export function openSetTime({ bars = SET.bars, seed = 'set-time', stationId = 'K
 /** Closes without a verdict (the mission was torn down underneath it). */
 export function closeSetTime() {
   if (!open) return
-  const was = open
   open = null
   els.root?.classList.add('hidden')
-  restoreRadio(was.before)
+  stopTrack(0.3)
   resetInput()
-}
-
-function restoreRadio(before) {
-  if (!before) return
-  const station = data.radio.stations[before.index]
-  state.radio.stationIndex = before.index
-  state.radio.on = before.on
-  setRadio(before.on ? station : null)
-  if (station) state.radio.bpm = station.bpm
 }
 
 function show(el, on) {
@@ -141,28 +137,34 @@ function show(el, on) {
 
 // ------------------------------------------------------------- the clock ---
 
-/** Raw beats on the chosen clock: the music's when it is playing, else our own. */
-function rawBeat() {
+/**
+ * Where the set is, in beats from its first downbeat (negative during the
+ * count-in). With sound it reads the song's clock as you hear it, less your
+ * sound sync; without, the frame clock.
+ */
+function setBeat() {
   const clock = open.clock
-  if (clock.source === 'audio') {
-    const beat = audioBeat()
-    if (beat !== null) return beat - audioOutputLatency() * open.set.bpm / 60
-  }
-  return (performance.now() / 1000 - clock.t0) * open.set.bpm / 60
+  let t = clock.source === 'audio' ? audioHeardTime() : performance.now() / 1000
+  // The audio is suspended (the tab went away): hold where it was.
+  if (t === null) t = clock.last ?? clock.origin
+  clock.last = t
+  const sync = clock.source === 'audio' ? syncMs / 1000 : 0
+  return (t - sync - clock.origin) * open.set.bpm / 60
 }
 
-/** Where the set is, in beats from its first downbeat (negative during the count-in). */
-function setBeat() {
-  return rawBeat() - open.clock.startBeat
+/** The song's description for the audio engine: a bar of stick clicks, then the set. */
+function trackSpec() {
+  const bars = open.set.bars
+  return { bpm: open.set.bpm, firstBar: -1, lastBar: bars - 1, lanes: LANES, instruments: INSTRUMENTS, events: (bar) => barEvents(bar, bars) }
 }
 
 function begin() {
   if (!open || open.phase !== 'ready') return
-  const heard = audioAudible() && audioBeat() !== null
-  open.clock = { source: heard ? 'audio' : 'own', t0: performance.now() / 1000, startBeat: 0 }
-  const now = rawBeat()
-  // The first downbeat at least a count-in away, on a bar line of the music.
-  open.clock.startBeat = Math.ceil((now + SET.countIn) / 4) * 4
+  // The sticks count a bar in, starting a moment after the tap.
+  const lead = 0.25 + SET.countIn * secondsPerBeat(open.set)
+  const now = audioTime()
+  if (now !== null && startTrack(trackSpec(), now + lead)) open.clock = { source: 'audio', origin: now + lead }
+  else open.clock = { source: 'own', origin: performance.now() / 1000 + lead }
   open.phase = 'playing'
   show(els.ready, false)
   els.pause?.removeAttribute('disabled')
@@ -173,6 +175,7 @@ function pause() {
   if (!open || open.phase !== 'playing') return
   open.phase = 'paused'
   open.pausedAt = setBeat()
+  holdTrack()
   show(els.paused, true)
   requestAnimationFrame(() => els.resume?.focus({ preventScroll: true }))
 }
@@ -181,7 +184,12 @@ function resume() {
   if (!open || open.phase !== 'paused') return
   // Pick up a count-in before where it stopped, on the music's bar lines.
   const shift = resumeShift(open.pausedAt, setBeat())
-  open.clock.startBeat += shift
+  open.clock.origin += shift * secondsPerBeat(open.set)
+  if (open.clock.source === 'audio') {
+    resumeTrack(open.clock.origin)
+    // A fresh start after a break: the whole band is back in.
+    for (let lane = 0; lane < LANES; lane++) setTrackLane(lane, true)
+  }
   open.phase = 'playing'
   show(els.paused, false)
   els.root?.focus?.({ preventScroll: true })
@@ -206,7 +214,12 @@ function press(lane) {
   flash.at = performance.now() / 1000
   flash.grade = result?.grade || 'tap'
   if (result) {
-    playSfx(result.grade === 'perfect' ? 'deck-clean' : 'deck-ok', { rate: [0.89, 1, 1.12][lane] })
+    // No click of its own: the hit is the band's, already on the beat. A part
+    // that dropped out comes back in on this record (on its beat, if the tap
+    // beat the sound out of the speaker).
+    if (open.clock.source === 'audio') setTrackLane(lane, true, open.clock.origin + result.note.beat * secondsPerBeat(open.set) - 0.004)
+    open.timing.sum += result.offset
+    open.timing.count++
     const combo = open.set.combo
     const shout = SHOUTS[combo]
     if (shout && !open.shouted.has(combo)) { open.shouted.add(combo); open.shout = { text: shout, at: flash.at } }
@@ -275,6 +288,8 @@ export function updateSetTime() {
       const flash = open.flashes[note.lane]
       flash.at = performance.now() / 1000
       flash.grade = 'miss'
+      // That deck's part drops out of the mix until the next hit on it.
+      setTrackLane(note.lane, false)
     }
     if (missed.length) { playSfx('deck-miss'); updateMeter() }
     updateBarCount(beat)
@@ -294,11 +309,16 @@ function endSet() {
   show(els.paused, false)
   setCall('')
   const cleared = summary.status === 'cleared'
+  // A cleared set lets the last chord ring; anything else lifts the needle.
+  stopTrack(cleared ? 0.8 : 0.12)
+  const timing = open.timing.count >= 12 ? Math.round((open.timing.sum / open.timing.count) * 1000) : null
   if (els.resultTitle) els.resultTitle.textContent = cleared ? (summary.grade === 'S' || summary.grade === 'A' ? 'THE ROOM WENT OFF' : 'YOU HELD THE ROOM') : summary.status === 'walked' ? 'YOU WALKED OFF' : 'THE ROOM EMPTIED'
   if (els.grade) { els.grade.textContent = summary.grade; els.grade.dataset.grade = summary.grade }
   if (els.stats) {
     els.stats.innerHTML = ''
-    for (const [label, value] of [['Clean', summary.perfect], ['OK', summary.good], ['Missed', summary.miss], ['Best run', summary.bestCombo], ['Score', summary.score.toLocaleString('en-US')]]) {
+    const rows = [['Clean', summary.perfect], ['OK', summary.good], ['Missed', summary.miss], ['Best run', summary.bestCombo], ['Score', summary.score.toLocaleString('en-US')]]
+    if (timing !== null) rows.push(['Timing', Math.abs(timing) < 10 ? 'on the beat' : `${Math.abs(timing)} ms ${timing > 0 ? 'late' : 'early'}`])
+    for (const [label, value] of rows) {
       const row = document.createElement('div')
       const dt = document.createElement('dt'); dt.textContent = label
       const dd = document.createElement('dd'); dd.textContent = String(value)
@@ -306,9 +326,13 @@ function endSet() {
       els.stats.append(row)
     }
   }
-  if (els.resultLine) els.resultLine.textContent = cleared
+  // Late (or early) by the same amount all set long is the sound, not the hands.
+  const drift = open.clock?.source === 'audio' && timing !== null && Math.abs(timing) >= 30
+    ? ` You hit ${Math.abs(timing)} ms ${timing > 0 ? 'late' : 'early'} on average: if that's the speaker, set Sound sync to ${formatSync(clampSync(syncMs + timing))} next time.`
+    : ''
+  if (els.resultLine) els.resultLine.textContent = (cleared
     ? `${Math.round(summary.hit * 100)}% of the records on the beat.`
-    : summary.status === 'walked' ? 'The decks are still warm. Try again from the club door.' : 'The floor thinned out. Take the booth again from the club door.'
+    : summary.status === 'walked' ? 'The decks are still warm. Try again from the club door.' : 'The floor thinned out. Take the booth again from the club door.') + drift
   show(els.result, true)
   playSfx(cleared ? 'crowd-cheer' : 'deck-miss')
   requestAnimationFrame(() => els.cont?.focus({ preventScroll: true }))
@@ -334,6 +358,30 @@ function updateMeter() {
   els.meter.style.setProperty('--bars', String(bars))
   els.meter.setAttribute('aria-label', `Room ${bars} of 5`)
   els.meter.dataset.low = bars <= 1 ? '1' : '0'
+}
+
+function clampSync(ms) {
+  return clamp(Math.round((Number(ms) || 0) / 10) * 10, SYNC_RANGE[0], SYNC_RANGE[1])
+}
+
+function formatSync(ms) {
+  return `${ms > 0 ? '+' : ms < 0 ? '−' : ''}${Math.abs(ms)} ms`
+}
+
+function setSync(ms) {
+  syncMs = clampSync(ms)
+  try { localStorage.setItem(SYNC_KEY, String(syncMs)) } catch {}
+  showSync()
+}
+
+function showSync() {
+  if (els?.syncValue) els.syncValue.textContent = formatSync(syncMs)
+  if (els?.syncDown) els.syncDown.disabled = syncMs <= SYNC_RANGE[0]
+  if (els?.syncUp) els.syncUp.disabled = syncMs >= SYNC_RANGE[1]
+}
+
+function titleCase(text) {
+  return text.toLowerCase().replace(/\b\w/g, (letter) => letter.toUpperCase())
 }
 
 function updateBarCount(beat) {
@@ -489,7 +537,8 @@ function draw(beat) {
 
   // Count-in, the combo, a shout from the floor.
   // GO holds for the first beat of the set, then the deck is clear.
-  if (open.phase === 'playing') setCall(beat < -SET.countIn ? 'GET READY' : beat < 0 ? String(Math.ceil(-beat)) : beat < 1 ? 'GO' : '')
+  // The sticks count it in, one to four, and the band comes in on the one.
+  if (open.phase === 'playing') setCall(beat < -SET.countIn ? 'GET READY' : beat < 0 ? String(Math.floor(beat) + SET.countIn + 1) : beat < 1 ? 'GO' : '')
   const combo = open.set.combo
   if (combo >= 5 && open.phase === 'playing') {
     c.fillStyle = '#fff3dd'
@@ -571,12 +620,12 @@ export function setTimeSnapshot() {
   if (!open) return { open: false }
   const s = open.set
   return {
-    open: true, phase: open.phase, clock: open.clock?.source || null,
+    open: true, phase: open.phase, clock: open.clock?.source || null, song: SONG.id, sync: syncMs,
     beat: open.clock && open.phase === 'playing' ? setBeat() : open.lastBeat,
     bpm: s.bpm, notes: s.notes.length, next: s.next,
     perfect: s.perfect, good: s.good, miss: s.miss, combo: s.combo,
     crowd: s.crowd, status: s.status, summary: open.summary,
-    length: lengthBeats(s), station: open.station?.id || null,
+    length: lengthBeats(s),
   }
 }
 

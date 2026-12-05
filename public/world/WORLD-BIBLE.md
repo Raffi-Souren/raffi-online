@@ -153,7 +153,25 @@ and escalating groups of white patrol cars with a red-and-blue bar and a siren
 make the pressure visible. You are only arrested once you stop, crawl or are on
 foot beside a patrol: a fade that says ARRESTED, a fine out of the wallet (never
 more than you have), out of the car, the job you were on called off, Heat gone,
-and you walk from where you stand.
+and you walk from where you stand. A patrol car that has pulled up and stopped
+reaches a car's length past its intercept radius (the officers get out); once
+you stop, the car pulling alongside closes in to make it.
+
+Nobody pops in or out where you can see it. When the tier changes, units
+already out stay on you; only the difference arrives, from a junction in the
+spawn band the camera can't see (behind you, round a corner), already rolling.
+Units no longer needed turn the siren off and drive, walk or fly away, and are
+put away once out of sight and 30 m off, or lost in the fog past 190 m. One on
+its way out turns back if the Heat climbs again. A repaint or the REPLYALL code
+sends them off the same way; loading a save clears them at once.
+
+The nearest unit in earshot (48 m; a drone's speaker 36 m) shouts every few
+seconds, over itself on the screen with a megaphone yelp, or at the screen's
+edge on its side when it is behind you (`game/police-callouts.js`): PULL OVER!
+while you drive, ENGINE OFF! once you stop, STOP RIGHT THERE! on foot, YOU'RE ON
+CAMERA. from a drone. Calling it off, the last one in earshot says WE LOST THEM.
+from a distance or STAND DOWN. if it is right there. Each tier's dispatch
+caption plays once as the chase steps up; the units speak for themselves after.
 
 Parking slowly inside a Reply All Repaint bay clears Heat and changes the car's
 two-tone paint. Escape without contact also lets Heat decay. Active mission
@@ -742,10 +760,9 @@ the radio, RB drifts, LB changes the view, Start pauses, Select is the phone.
 
 **SET TIME** (`game/set-time.js`, rules in `set-time-core.js`). The booth takes
 the whole screen: records slide down three lanes (Deck A, FX, Deck B) onto the
-decks in time with the club's station, on its beat grid when the music is
-audible, on its own clock when not. A count-in, four bars of grace, stray taps
-free, a crowd meter that drains slowly with misses; pause, walk off, a graded
-result card. Pads, A S D / J K L / arrows, and a gamepad's X A B. The mission
+decks. (The music and its sync are now the set's own song: see the evening
+pass below.) A count-in, four bars of grace, stray taps free, a crowd meter that
+drains slowly with misses; pause, walk off, a graded result card. Pads, A S D / J K L / arrows, and a gamepad's X A B. The mission
 hears the verdict when you leave the card. The old booth counted every beat you
 didn't press as a miss and was lost in about three seconds.
 
@@ -769,3 +786,40 @@ faster than its beaten engine can manage stops pulling and rolls on, and one
 that dies at speed coasts to a stop rather than halting on the spot. A bar
 under the speed shows what is left; a Reply All Repaint bay fixes it for free.
 Damage belongs to the car.
+
+## December 5 evening pass (SET TIME's song, streets, knockdowns, police)
+
+**SET TIME plays its own song** (`game/set-time-song.js`). UNION ST STRUT is an
+original funk track, 112 BPM in E with a light swing, synthesized in the
+browser from code: a stick count-in, then intro, groove, build, drop, breakdown
+and an outro with a crash. Every record on the chart is a hit you hear: Deck A
+is the bass, FX the snare and claps, Deck B the clav, horns and organ (kick,
+hats and scratches play on their own). The whole song is scheduled ahead on the
+audio clock (`engine/audio.js` `startTrack`), so it never drifts from the
+records; a miss drops that deck's part out of the mix until your next hit
+brings it back. The beat you play to is the one you hear: the clock is the
+audio output's own, smoothed, and a Sound sync setting on the ready card
+(−150 to +300 ms, kept on the device) covers Bluetooth delay. The result card
+says how early or late you ran on average and, if it looks like the speaker,
+what to set. The station waits while the song plays, then picks up where your
+dial is; the set never changes your station.
+
+**Streets clear of buildings.** The club now stands north of Union St (its door
+and queue follow the `club-door` spawn point), Casa Estrella's front sits back
+off Bergen's sidewalk, and its door lets you out on the pavement.
+`tools/street-clearance.test.mjs` keeps every shopfront, landmark frontage and
+street door off the asphalt and sidewalks.
+
+**Knockdowns like a body** (`game/knockdown-core.js` keys, laid on the skeleton
+by `engine/knockdown-pose.js`). This replaces the stiff tip-over of the November
+29 pass. The hit snaps the head and chest back and carries them half a metre;
+the knees buckle so they sit before they go back, hands reaching behind; the
+back meets the pavement at 0.68 s (the thud) with a small rebound while the legs
+swing up and flop; they lie flat, breathing, one arm out and a hand to the head.
+They get up in stages: up on an elbow, sit up on both hands, feet under them
+leaning over the knees, a push up and a wobble. 3.33 s in all. The feet and
+hands are placed with two-bone IK on the ground under the hips; the rig turns
+about the hips, not the feet. Nobody is hurt.
+
+**Police arrivals, departures and shouts.** See §6.
+

@@ -221,3 +221,69 @@ export function rosterSummary(roster) {
     behaviours: roster.map((s) => s.behaviour),
   }
 }
+
+/**
+ * Who stays when the tier changes: units already out keep chasing under the
+ * new tier's slots, kind for kind (one on its way out turns back if it is
+ * needed); slots nobody fills are new arrivals; the rest head off. Nobody
+ * vanishes in plain sight and nobody appears out of nowhere.
+ * @param units [{ id, kind, leaving }]
+ * @returns {{ keep: Array<{ id, slot }>, spawn: object[], leave: Array<string|number> }}
+ */
+export function reconcileRoster(units, roster) {
+  const order = [...units.filter((unit) => !unit.leaving), ...units.filter((unit) => unit.leaving)]
+  const taken = new Set()
+  const keep = [], spawn = []
+  for (const slot of roster) {
+    const unit = order.find((candidate) => !taken.has(candidate.id) && candidate.kind === slot.kind)
+    if (unit) { taken.add(unit.id); keep.push({ id: unit.id, slot }) } else spawn.push(slot)
+  }
+  const leave = units.filter((unit) => !taken.has(unit.id) && !unit.leaving).map((unit) => unit.id)
+  return { keep, spawn, leave }
+}
+
+/**
+ * Whether a point is out of the player's sight: outside the camera's
+ * horizontal field of view (with a margin for a car's length), or too far
+ * off to make out. `view`: { x, z, dirX, dirZ, halfFov, far }.
+ */
+export function outOfSight(x, z, view, margin = 0.12) {
+  const dx = x - view.x, dz = z - view.z, d = Math.hypot(dx, dz)
+  if (d >= view.far) return true
+  if (d < 1e-6) return false
+  const dot = (dx * view.dirX + dz * view.dirZ) / d
+  return Math.acos(Math.max(-1, Math.min(1, dot))) > view.halfFov + margin
+}
+
+/**
+ * How good a spawn point is (lower is better; Infinity is never): out of
+ * sight above all, then in the [min, max] band from the player, nearest its
+ * middle, and clear of units already `avoid`ed. Never closer than most of `min`.
+ */
+export function spawnScore(candidate, { px, pz, min, max, view = null, avoid = [] }) {
+  const d = Math.hypot(candidate.x - px, candidate.z - pz)
+  if (d < min * 0.7) return Infinity
+  let score = Math.abs(d - (min + max) / 2) / Math.max(1, max - min)
+  if (d < min || d > max) score += 2
+  if (view && !outOfSight(candidate.x, candidate.z, view)) score += 10
+  for (const other of avoid) if (Math.hypot(candidate.x - other.x, candidate.z - other.z) < 15) score += 4
+  return score
+}
+
+/** The best of `candidates` ({ x, z }) by spawnScore, or null. */
+export function pickSpawn(candidates, options) {
+  let best = null, bestScore = Infinity
+  for (const candidate of candidates) {
+    if (!candidate) continue
+    const score = spawnScore(candidate, options)
+    if (score < bestScore) { bestScore = score; best = candidate }
+  }
+  return best
+}
+
+/** A unit heading off is gone once it is out of sight and a way off, or simply far. */
+export function goneFromView(x, z, { px, pz, view = null, clear = 30, far = 160 }) {
+  const d = Math.hypot(x - px, z - pz)
+  if (d >= far) return true
+  return d >= clear && (!view || outOfSight(x, z, view))
+}

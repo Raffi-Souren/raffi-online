@@ -4,6 +4,7 @@ import {
   SET, LANES, buildChart, createSet, tapLane, stepSet, visibleNotes,
   setSummary, crowdBars, resumeShift, sectionAt, secondsPerBeat, lengthBeats,
 } from '../game/set-time-core.js'
+import { SONG, INSTRUMENTS, barEvents, barParts, songChart, stepBeat } from '../game/set-time-song.js'
 
 const FRAME = 1 / 60
 
@@ -27,7 +28,6 @@ function playSet(set, play) {
 test('the chart is the same every night, in order, on the decks, and never stacks a lane', () => {
   const chart = buildChart()
   assert.deepEqual(buildChart(), chart)
-  assert.notDeepEqual(buildChart({ seed: 'another night' }), chart)
   assert.ok(chart.length > 100 && chart.length < 160, `a 32-bar set of ${chart.length} records`)
   const seen = new Set()
   for (let i = 0; i < chart.length; i++) {
@@ -146,4 +146,53 @@ test('tempo changes the seconds, not the chart', () => {
   assert.deepEqual(slow.notes, fast.notes)
   assert.ok(secondsPerBeat(slow) > secondsPerBeat(fast))
   assert.equal(createSet({ bpm: 20 }).bpm, 60, 'tempo is kept playable')
+})
+
+test('every record is a hit the band plays, on that deck: the bass on A, the snare on FX, the keys and horns on B', () => {
+  const chart = buildChart()
+  const decks = [new Set(), new Set(), new Set()]
+  for (const note of chart) {
+    const bar = Math.floor(note.beat / 4)
+    const sounds = barEvents(bar).filter((event) => event.lane === note.lane && Math.abs(event.beat - note.beat) < 1e-9)
+    assert.ok(sounds.length, `the record at beat ${note.beat} on deck ${note.lane} has nothing to play`)
+    for (const sound of sounds) decks[note.lane].add(sound.part)
+  }
+  assert.deepEqual([...decks[0]].sort(), ['bass', 'bassLong'])
+  assert.deepEqual([...decks[1]].sort(), ['clap', 'rim', 'snare'])
+  assert.deepEqual([...decks[2]].sort(), ['clav', 'hornLong', 'horns', 'organ'])
+  // The drums and hats keep time for everyone: no deck can drop them.
+  for (const part of ['kick', 'hat', 'ohat', 'crash', 'scratch', 'stick']) assert.equal(INSTRUMENTS[part].lane, undefined, part)
+})
+
+test('the song: a bar of sticks to count it in, the band on the one, and a last chord that rings out', () => {
+  assert.equal(SONG.bpm, createSet().bpm, 'the set runs at the song\'s tempo')
+  const count = barEvents(-1)
+  assert.deepEqual(count.map((event) => event.beat), [-4, -3, -2, -1])
+  assert.ok(count.every((event) => event.part === 'stick'))
+  const one = barEvents(0).filter((event) => event.beat === 0).map((event) => event.part)
+  assert.ok(one.includes('kick'), 'the kick on the first downbeat')
+  const last = barEvents(31)
+  assert.ok(last.every((event) => event.beat === 124), 'everybody on the one of the last bar, then nothing')
+  assert.deepEqual(last.map((event) => event.part).sort(), ['bassLong', 'crash', 'hornLong', 'kick'])
+  assert.equal(songChart(32).at(-1).beat, 124)
+  // A beat of silence before the drop: the build stops on its last beat.
+  assert.deepEqual(barEvents(15).filter((event) => event.step >= 12), [])
+  assert.ok(Object.keys(barParts(16)).includes('crash'), 'the drop lands with a crash')
+})
+
+test('the groove swings the off sixteenths, never the eighths the records sit on', () => {
+  assert.equal(stepBeat(0), 0)
+  assert.equal(stepBeat(2), 0.5)
+  assert.ok(stepBeat(1) > 0.25 && stepBeat(1) < 0.3)
+  for (const note of buildChart()) assert.equal((note.beat * 2) % 1, 0)
+  const offs = barEvents(5).filter((event) => event.step % 2)
+  assert.ok(offs.length > 0 && offs.every((event) => (event.beat * 4) % 1 > 0), 'the off sixteenths sit late')
+})
+
+test('pitched parts sound in tune: the bass in E, the keys voiced above it', () => {
+  const bass = barEvents(4).find((event) => event.part === 'bass' && event.step === 0)
+  assert.ok(Math.abs(bass.hz[0] - 82.41) < 0.01, `the one is an E (${bass.hz[0].toFixed(2)} Hz)`)
+  const clav = barEvents(4).find((event) => event.part === 'clav')
+  assert.equal(clav.hz.length, 4, 'the clav plays a four-note chord')
+  assert.ok(clav.hz.every((hz) => hz > bass.hz[0] * 2), 'voiced well above the bass')
 })

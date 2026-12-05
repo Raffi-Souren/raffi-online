@@ -1242,6 +1242,11 @@ body.photo-mode #hud, body.photo-mode #side-activities { visibility: hidden; }
 .st-keys { font-size: 12px !important; color: #b9a9c6 !important; }
 .st-card button { display: block; width: 100%; min-height: 46px; margin-top: 8px; border: 1px solid #ffd27a; border-radius: 8px; background: #ffd27a; color: #2a1238; font: 700 15px Tahoma, Verdana, sans-serif; cursor: pointer; }
 .st-card button.st-quiet { background: transparent; color: #ffd27a; }
+.st-sync { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 2px 0 6px; font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: #e3d6ea; }
+.st-sync span { margin-right: 4px; }
+.st-card .st-sync button { display: inline-grid; place-items: center; width: 40px; min-height: 40px; margin: 0; padding: 0; background: transparent; color: #ffd27a; font-size: 20px; line-height: 1; }
+.st-card .st-sync button:disabled { opacity: 0.35; cursor: default; }
+.st-sync output { min-width: 64px; font: 700 14px Tahoma, Verdana, sans-serif; color: #fff3dd; text-transform: none; letter-spacing: 0; }
 .st-card button:focus-visible, #st-pause:focus-visible { outline: 3px solid #39e6ff; outline-offset: 2px; }
 #st-grade { margin: 6px auto 10px; width: 64px; height: 64px; display: grid; place-items: center; border-radius: 50%; border: 3px solid #ffd27a; font: 400 38px/1 var(--display); color: #ffd27a; }
 #st-grade[data-grade="S"] { border-color: #39e6ff; color: #39e6ff; }
@@ -1329,4 +1334,59 @@ body.photo-mode #hud, body.photo-mode #side-activities { visibility: hidden; }
 @media (prefers-reduced-motion: reduce) {
   .ride-cue-arrow { animation: none; }
   #ride-cue { transition: none; }
+}
+
+/* The police shouting (game/police-callouts.js): a line over the unit, or at the screen's edge on its side. */
+#police-callouts {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+#police-callouts.blocked { visibility: hidden; }
+.police-callout {
+  position: absolute;
+  top: 0;
+  left: 0;
+  will-change: transform;
+}
+.police-callout-text {
+  display: block;
+  padding: 5px 9px 4px;
+  color: #fff;
+  background: rgba(9, 13, 27, 0.88);
+  border-left: 3px solid #ff2b3a;
+  border-right: 3px solid #2e6bff;
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  line-height: 1;
+  white-space: nowrap;
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.6);
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.45);
+  transform-origin: 50% 100%;
+  animation: police-callout 1.9s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+}
+.police-callout.edge .police-callout-text { transform-origin: 100% 50%; }
+.police-callout.edge-left .police-callout-text { transform-origin: 0 50%; }
+.police-callout.edge .police-callout-text::after { content: ' \25B6'; color: #9fb4ff; }
+.police-callout.edge-left .police-callout-text::after { content: none; }
+.police-callout.edge-left .police-callout-text::before { content: '\25C0 '; color: #ff8a93; }
+@keyframes police-callout {
+  0% { opacity: 0; transform: translateY(6px) scale(0.6); }
+  7% { opacity: 1; transform: translateY(0) scale(1.12); }
+  13% { transform: translateY(0) scale(1); }
+  80% { opacity: 1; transform: translateY(-4px) scale(1); }
+  100% { opacity: 0; transform: translateY(-16px) scale(0.97); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .police-callout-text { animation-name: police-callout-still; }
+  @keyframes police-callout-still {
+    0% { opacity: 0; }
+    8%, 80% { opacity: 1; }
+    100% { opacity: 0; }
+  }
+}
+@media (max-width: 560px) {
+  .police-callout-text { font-size: 13px; padding: 4px 7px 3px; }
 }

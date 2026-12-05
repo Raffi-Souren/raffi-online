@@ -83,6 +83,7 @@ import { initLife, updateLife, coffeeContext, buyCoffee, lifeSnapshot, notePhoto
 import { initGigs, updateGigs, gigContext, startGig, dropGig, gigSnapshot } from '../game/gigs.js'
 import { initPhoto, showPhoto, hidePhoto, isPhotoOpen, photoCamera, snapPhoto, photoSnapshot } from '../game/photo.js'
 import { initRideCue, updateRideCue } from '../game/ride-cue.js'
+import { initPoliceCallouts, updatePoliceCallouts, policeCalloutSnapshot } from '../game/police-callouts.js'
 import { createPlayerCharacter } from './player-character.js'
 import { initWardrobe, dressCharacter, wardrobeSnapshot } from '../game/wardrobe.js'
 import { createNearCharacters } from './near-characters.js'
@@ -662,7 +663,7 @@ function applyCheat(cheat) {
   }
   if (cheat.action === 'clear') {
     setComplianceTier(0)
-    onComplianceCleared()
+    onComplianceCleared({ leave: true })
     return 'Lost them. Take a different street.'
   }
   if (cheat.action === 'radio') {
@@ -911,7 +912,7 @@ async function boot() {
     knockdowns++
     feelPunch()
     bus.emit('sfx', 'bump-thud')
-    const landed = state.time + KNOCKDOWN.fall, salt = knockdowns
+    const landed = state.time + KNOCKDOWN.land, salt = knockdowns
     const later = () => {
       if (state.time < landed) return void requestAnimationFrame(later)
       bus.emit('sfx', 'body-fall')
@@ -992,6 +993,7 @@ async function boot() {
     toast: els.toast, subtitle: els.subtitle,
   }, world.graph, collision)
   initRideCue(els.hud)
+  initPoliceCallouts(els.hud)
   initHudContext({
     hud: els.hud, view: els.canvas, touch: els.touchRoot,
     compliance: els.compliance, wallet: document.getElementById('wallet'),
@@ -1034,10 +1036,13 @@ async function boot() {
     collision,
     catchEl: els.catchFade,
     catchLabel: els.catchLabel,
+    // What the player can see, so patrols arrive and leave out of sight.
+    camera: () => cam.camera,
   })
   initCarDamage({ scene: gfx.scene })
   initCompliance({
-    onClear: () => onComplianceCleared(),
+    // Repainted: they lose you and drive off.
+    onClear: () => onComplianceCleared({ leave: true }),
     onTierChange: (next) => onComplianceTierChange(next),
   })
   initReplay({
@@ -1139,6 +1144,7 @@ async function boot() {
     setComplianceTier,
     complianceSnapshot,
     pursuitSnapshot,
+    policeCallouts: policeCalloutSnapshot,
     cycleCameraMode,
     getCameraMode,
     getDrivingView,
@@ -1516,6 +1522,7 @@ function loop(now) {
   updateDjGig(dt)
   updateHud(dt)
   updateRideCue(view, world.vehicles, Boolean(photoCamera()) || isDialogueBlocking() || world.transitBusy || sideActivityOpen())
+  updatePoliceCallouts(view, state.paused ? 0 : dt, Boolean(photoCamera()) || isDialogueBlocking() || world.transitBusy || sideActivityOpen() || Boolean(state.interior))
   updateHudContext()
   if (!state.paused) updateDialogue(dt)
   updateDebugReadout(dt)

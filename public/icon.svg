@@ -1,22 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 180">
-  <!-- raffi.computer: a record on the desktop with RAF on the label, tonearm down. Run node scripts/build-icons.mjs after editing. -->
-  <defs>
-    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4a8af4"/><stop offset="1" stop-color="#1d4fc4"/></linearGradient>
-    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff3cf"/><stop offset=".45" stop-color="#ffe08a"/><stop offset="1" stop-color="#d9a441"/></linearGradient>
-    <linearGradient id="steel" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#b9c3d6"/></linearGradient>
-  </defs>
-  <rect width="180" height="180" rx="40" fill="url(#sky)"/>
-  <circle cx="80" cy="100" r="72" fill="#121826"/>
-  <g fill="none" stroke="#2c3550" stroke-width="2"><circle cx="80" cy="100" r="65"/><circle cx="80" cy="100" r="58"/></g>
-  <path d="M28 76a58 58 0 0 1 30-30" fill="none" stroke="#fff" stroke-opacity=".3" stroke-width="5" stroke-linecap="round"/>
-  <circle cx="80" cy="100" r="49" fill="url(#gold)"/>
-  <g fill="#121826" transform="translate(80 100) skewX(-12) scale(.84) translate(-49 -20)"><path fill-rule="evenodd" d="M0 0H19C27 0 32 5 32 12C32 18 28.5 22 23 23.5L33 40H21L12.5 25H11V40H0ZM11 9V17H18.5C21 17 22 15.5 22 13C22 10.5 21 9 18.5 9Z"/>
-<path fill-rule="evenodd" d="M46 0H58L70 40H58.5L56.5 33H47.5L45.5 40H34ZM49.5 25H54.5L52 15Z"/>
-<path d="M72 0H98V9.5H83V16H96V25H83V40H72Z"/></g>
-  <g stroke-linecap="round" stroke-linejoin="round" fill="none">
-    <path d="M156 26L150 100L134 118" stroke="#121826" stroke-width="11"/>
-    <path d="M156 26L150 100L134 118" stroke="url(#steel)" stroke-width="5"/>
-  </g>
-  <circle cx="156" cy="26" r="12" fill="url(#steel)" stroke="#121826" stroke-width="4"/>
-  <rect x="122" y="111" width="20" height="13" rx="3" fill="url(#steel)" stroke="#121826" stroke-width="4" transform="rotate(-48 132 117.5)"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- raffi.computer: a pixel r_ in old-tech green, on a 32-cell grid so it holds up at 16px. Run node scripts/build-icons.mjs after editing. -->
+  <rect width="32" height="32" rx="7" fill="#070b08"/>
+  <path fill="#3ccf5e" d="M6 9h5v1h-5zM14 9h6v1h-6zM6 10h5v1h-5zM12 10h8v1h-8zM6 11h14v1h-14zM8 12h12v1h-12zM8 13h7v1h-7zM8 14h5v1h-5zM8 15h4v1h-4zM8 16h4v1h-4zM8 17h4v1h-4zM8 18h4v1h-4zM8 19h4v1h-4zM6 20h8v1h-8zM16 20h10v1h-10zM6 21h8v1h-8zM16 21h10v1h-10zM6 22h8v1h-8zM16 22h10v1h-10z"/>
 </svg>

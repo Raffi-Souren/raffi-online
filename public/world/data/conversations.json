@@ -83,7 +83,7 @@
         "id": "gig",
         "at": {
           "x": 140,
-          "z": 136
+          "z": 167.4
         },
         "radius": 5.5,
         "title": "Play the replacement set",
@@ -102,7 +102,7 @@
         "id": "future-gig",
         "at": {
           "x": 140,
-          "z": 136
+          "z": 167.4
         },
         "radius": 5.5,
         "title": "Thursday opening slot",

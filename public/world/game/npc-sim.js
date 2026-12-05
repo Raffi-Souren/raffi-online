@@ -8,7 +8,7 @@ import { state, data, makeRng, bus } from '../engine/state.js'
 import { resolveCircle, moveCircle, clampToBounds } from '../engine/physics.js'
 import { shoveFraction } from './bump-core.js'
 import { SCRAP, stepScrap } from './scrap-core.js'
-import { knockdownEnds, startKnockdown } from './knockdown-core.js'
+import { knockdownEnds, knockdownPose, startKnockdown } from './knockdown-core.js'
 import { makePed, animatePed } from '../gen/peds.js'
 import { decidePolicy, verbDuration, reconsiderIn } from './npc-policy-core.js'
 import { pedestrianDetour } from './npc-navigation.js'
@@ -427,6 +427,23 @@ export function updateNpcSim(dt, ctx = {}) {
       }
     }
 
+    // Knocked down (knockdown-core): the hit carries them back a stumbling
+    // step, walls still win, and they square up to where it came from.
+    if (floored) {
+      const pose = knockdownPose(knockdown, state.time)
+      const step = pose.slide - (knockdown.carried || 0)
+      knockdown.carried = pose.slide
+      if (step > 0) {
+        const carried = resolveCircle(collisionRef, a.x + knockdown.dirX * step, a.z + knockdown.dirZ * step, NPC_RADIUS, 3)
+        a.x = carried.x
+        a.z = carried.z
+      }
+      if (pose.phase === 'stagger') {
+        const yaw = Math.atan2(-knockdown.dirX, -knockdown.dirZ)
+        a.yaw += Math.atan2(Math.sin(yaw - a.yaw), Math.cos(yaw - a.yaw)) * Math.min(1, dt * 18)
+      }
+    }
+
     // A bump from the player (bump-core): the shove eases out along the push,
     // walls still win, and they turn to see who it was.
     const bump = a.mesh.userData.bump
@@ -509,8 +526,12 @@ function buildGoalCatalog() {
   if (transit) add('transit-stop', transit.x, transit.z - 3.5, false)
   add('vendor', -60, 112, false)
   add('record-store', -69, 110, false)
-  add('club-door', 140, 136, true)
-  add('queue', 145, 130, false)
+  // The club's door and its queue along the sidewalk, wherever the club stands.
+  const clubDoor = (data.world.districts || []).flatMap((district) => district.spawnPoints || []).find((point) => point.id === 'club-door')
+  if (clubDoor) {
+    add('club-door', clubDoor.x, clubDoor.z, true)
+    add('queue', clubDoor.x + 6, clubDoor.z, false)
+  }
   for (const d of data.world.districts || []) {
     const b = d.bounds
     const cx = (b.minX + b.maxX) / 2

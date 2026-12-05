@@ -2,7 +2,7 @@
  * The audio clock schedules ahead of rendering. No downloaded recordings.
  */
 import { data, state, bus, clamp } from './state.js'
-import { hostPlaysStation, normalizeVolume, stepFootsteps, stepVariation, vehicleMotorSignature } from './audio-core.js'
+import { hostPlaysStation, normalizeVolume, smoothClock, stepFootsteps, stepVariation, vehicleMotorSignature } from './audio-core.js'
 
 let context, master, music, engine, ambience, filter, analyser, noise
 let motor, motorGain, motorFilter, windGain, hum, humGain
@@ -12,6 +12,8 @@ let voices = 0
 let volume = 1, settingsLoaded = false, footstepState = null, lastSurface = null
 // Steps come from the animated feet ('footfall'); distance stepping covers the gaps.
 let footfalls = 0, lastFootfallAt = -Infinity
+// SET TIME's band while it plays (see startTrack), and the smoothed listening clock.
+let track = null, heard = null
 const NOTES = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }
 const SCALES = { minor: [0, 2, 3, 5, 7, 8, 10], major: [0, 2, 4, 5, 7, 9, 11], minorPentatonic: [0, 3, 5, 7, 10], hijaz: [0, 1, 4, 5, 7, 8, 10] }
 
@@ -96,7 +98,7 @@ export async function unlockAudio() {
     })
     bus.on('impact', playImpact)
     bus.on('mission-complete', () => playSfx('compliance-clear'))
-    timer = setInterval(schedule, Math.max(20, (data.radio.clock.lookaheadMs || 120) / 4))
+    timer = setInterval(() => { schedule(); scheduleTrack() }, Math.max(20, (data.radio.clock.lookaheadMs || 120) / 4))
   }
   if (active && context.state === 'suspended') await context.resume().catch(() => {})
   return context.state === 'running'
@@ -145,6 +147,8 @@ function currentStation() {
 }
 function schedule() {
   if (!context || context.state !== 'running' || !active || muted || volume === 0 || (!state.radio.on && !state.storyPlayingMusic) || (state.paused && !state.storyPlayingMusic)) return
+  // A song on the decks has the room; the station waits.
+  if (track) return
   const station = currentStation()
   if (!station) return
   // BADCO FM is the desktop's real mix when there is a desktop; the synth is only its standalone fallback.
@@ -187,6 +191,7 @@ export function requestMusicFocus() {
 export function resetAudioTransport() { stationId = null; step = 0; beatOrigin = 0; nextStep = 0 }
 
 export function audioBeat() {
+  if (track && context?.state === 'running') return (context.currentTime - track.origin) * track.spec.bpm / 60
   if (state.storyPlayingMusic || !context || context.state !== 'running' || !state.radio.on || stationId !== data.radio.stations[state.radio.stationIndex]?.id) return null
   return Math.max(0, context.currentTime - beatOrigin) * state.radio.bpm / 60
 }
@@ -195,6 +200,121 @@ export function audioBeat() {
 export function audioOutputLatency() {
   const latency = (context?.outputLatency || 0) + (context?.baseLatency || 0)
   return Number.isFinite(latency) ? Math.min(0.3, Math.max(0, latency)) : 0
+}
+
+/** The audio clock's time now, or null before there is sound. */
+export function audioTime() {
+  return context && context.state === 'running' ? context.currentTime : null
+}
+
+/**
+ * The audio clock as the listener hears it: the moment of the sound coming
+ * out of the speaker now, smooth from frame to frame. The browser says so
+ * directly where it can (getOutputTimestamp); elsewhere it is the clock less
+ * the latency the browser reports. null before there is sound.
+ */
+export function audioHeardTime() {
+  if (!context || context.state !== 'running') return null
+  const now = performance.now() / 1000
+  let reported = context.currentTime - audioOutputLatency()
+  const stamp = typeof context.getOutputTimestamp === 'function' ? context.getOutputTimestamp() : null
+  if (stamp && stamp.contextTime > 0 && stamp.performanceTime > 0) {
+    const out = stamp.contextTime + (now - stamp.performanceTime / 1000)
+    // Trust it only when it is sane: never ahead of the clock, never far behind.
+    if (out <= context.currentTime + 0.005 && out > context.currentTime - 0.5) reported = out
+  }
+  heard = smoothClock(heard?.anchor, reported, now)
+  return heard.time
+}
+
+// ----------------------------------------------------------- a song ---
+
+/**
+ * SET TIME's band: a song on the audio clock, on its own bus straight to the
+ * speakers (no radio muffle), with a gain per deck so a missed record drops
+ * that deck's part until the next hit. `spec` is { bpm, firstBar, lastBar,
+ * lanes, instruments, events(bar) }, where events are { beat, part, lane,
+ * gain, hz[] } and beat 0 (the first downbeat) falls at context time `origin`.
+ * Returns false when there is no sound to play it on.
+ */
+export function startTrack(spec, origin) {
+  if (!context || context.state !== 'running') return false
+  stopTrack(0.05)
+  const bus = context.createGain()
+  bus.connect(master)
+  const lanes = Array.from({ length: spec.lanes || 3 }, () => { const gain = context.createGain(); gain.connect(bus); return gain })
+  track = { spec, origin, bus, lanes, bar: spec.firstBar, queue: [], held: false }
+  scheduleTrack()
+  return true
+}
+
+function scheduleTrack() {
+  if (!track || track.held || !context || context.state !== 'running') return
+  const spb = 60 / track.spec.bpm
+  const horizon = context.currentTime + (data.radio.clock.scheduleAheadSec || 0.22)
+  while (track.bar <= track.spec.lastBar && track.origin + track.bar * 4 * spb < horizon) {
+    track.queue.push(...track.spec.events(track.bar))
+    track.bar++
+  }
+  while (track.queue.length) {
+    const event = track.queue[0]
+    const when = track.origin + event.beat * spb
+    if (when >= horizon) break
+    track.queue.shift()
+    // A sound that can't start on time is left out rather than played late.
+    if (when >= context.currentTime - 0.005) playTrackEvent(event, when)
+  }
+}
+
+function playTrackEvent(event, when) {
+  const instrument = track.spec.instruments[event.part]
+  if (!instrument) return
+  const out = event.lane === null || event.lane === undefined ? track.bus : track.lanes[event.lane]
+  const chord = 1 / Math.sqrt(event.hz.length)
+  for (const layer of instrument.layers || [instrument]) {
+    for (const hz of event.hz) voice(layer, layer.hz || hz || 220, when + (layer.delay || 0), out, event.gain * chord, { pan: instrument.pan || 0 })
+  }
+}
+
+/** A deck's part into or out of the mix, from context time `at` (or now, if that has passed). */
+export function setTrackLane(lane, live, at = 0) {
+  const gain = track?.lanes[lane]?.gain
+  if (!gain) return
+  const when = Math.max(context.currentTime, at)
+  gain.cancelScheduledValues(when)
+  gain.setTargetAtTime(live ? 1 : 0, when, live ? 0.004 : 0.03)
+}
+
+/** Stops the band where it is: silence now, nothing more until resumeTrack. */
+export function holdTrack() {
+  if (!track || !context) return
+  track.held = true
+  track.bus.gain.cancelScheduledValues(context.currentTime)
+  track.bus.gain.setTargetAtTime(0, context.currentTime, 0.02)
+}
+
+/** Back in, with beat 0 now at context time `origin`: it picks up at the next sound still to come. */
+export function resumeTrack(origin) {
+  if (!track || !context) return
+  track.origin = origin
+  track.held = false
+  track.queue = []
+  const bar = Math.floor((context.currentTime - origin) / (60 / track.spec.bpm) / 4)
+  track.bar = Math.max(track.spec.firstBar, bar)
+  track.bus.gain.cancelScheduledValues(context.currentTime)
+  track.bus.gain.setTargetAtTime(1, context.currentTime, 0.01)
+  scheduleTrack()
+}
+
+/** Ends the song, fading over `fade` seconds; the station picks up again after. */
+export function stopTrack(fade = 0.3) {
+  if (!track) return
+  const { bus } = track
+  track = null
+  if (!context) return
+  bus.gain.cancelScheduledValues(context.currentTime)
+  bus.gain.setTargetAtTime(0, context.currentTime, Math.max(0.005, fade / 3))
+  setTimeout(() => bus.disconnect(), fade * 1000 + 800)
 }
 
 /** Whether the music is audible at all (sound on, not muted, the context running). */
@@ -284,5 +404,5 @@ export function audioSnapshot() {
     analyser.getFloatTimeDomainData(sample)
     rms = Math.sqrt(sample.reduce((sum, value) => sum + value * value, 0) / sample.length)
   }
-  return { supported: !!(window.AudioContext || window.webkitAudioContext), state: context?.state || 'locked', muted, volume: getVolume(), footsteps: footstepState?.total || 0, steps: footfalls, footstepSurface: lastSurface, hostMusicPlaying, station: stationId, step, voices, rms: clamp(rms, 0, 1), scheduled: timer !== null }
+  return { supported: !!(window.AudioContext || window.webkitAudioContext), state: context?.state || 'locked', muted, volume: getVolume(), footsteps: footstepState?.total || 0, steps: footfalls, footstepSurface: lastSurface, hostMusicPlaying, station: stationId, step, voices, rms: clamp(rms, 0, 1), scheduled: timer !== null, track: track ? { bar: track.bar, held: track.held, lanes: track.lanes.map((lane) => +lane.gain.value.toFixed(2)) } : null }
 }

@@ -79,7 +79,7 @@
       "district": "strip",
       "interior": "club-floor",
       "unlockedBy": "crate-dig",
-      "marker": { "x": 140, "z": 136 },
+      "marker": { "x": 140, "z": 167.4 },
       "startLine": "m-set-time-start",
       "grade": "night",
       "station": "KFLP",
