@@ -677,7 +677,8 @@ const paintChanged =
   JSON.stringify(cleared.paint) !== JSON.stringify(paintMountedBefore.paint)
 assert.ok(
   paintChanged && cleared.paint,
-  'vehicle colour buffer / paint metadata did not change after Reply All Repaint'
+  'vehicle colour buffer / paint metadata did not change after Reply All Repaint: ' +
+    JSON.stringify({ before: paintMountedBefore.paint, after: cleared.paint, clears: cleared.snap.clearCount })
 )
 const afterRepaintPursuit = await desktop.evaluate(() => window.RAFFI_WORLD.pursuitSnapshot())
 assert.equal(
