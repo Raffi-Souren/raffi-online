@@ -68,6 +68,7 @@ const TARGETS = [
   { id: "block-party-brawl", card: "Block Party Brawl", start: /^Hit the street$/, action: /^Punch$/ },
   { id: "dockyard", card: "Dockyard", start: /^Open the dock$/ },
   { id: "signal-lost", card: "Signal Lost", start: /^Enter the substation$/, action: /Fire/ },
+  { id: "dead-wax", card: "Dead Wax", start: /^Start a run$/, action: /^Fire$/ },
   { id: "world", open: "/?app=world", world: true },
 ].filter((t) => !ONLY || ONLY.includes(t.id))
 
