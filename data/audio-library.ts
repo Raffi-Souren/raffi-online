@@ -144,6 +144,20 @@ export const BADCOMPANY_MIXES: Track[] = [
     url: "https://api.soundcloud.com/tracks/1924236872",
   },
   {
+    // Recorded on vinyl, December 5, 2026.
+    id: "bc-floor-session-2026",
+    title: "FLOOR SESSION 12-5-2026",
+    artist: "raf",
+    url: "https://api.soundcloud.com/tracks/2450865312",
+  },
+  {
+    // From the End of Love prelude party at Cactus Shop.
+    id: "bc-end-of-love-prelude-2026",
+    title: "END OF LOVE PRELUDE 11-20-2026",
+    artist: "raf",
+    url: "https://api.soundcloud.com/tracks/2450866392",
+  },
+  {
     id: "bc-1",
     title: "BadCompany Radio",
     artist: "NotGoodCompany",

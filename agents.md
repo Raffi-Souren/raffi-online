@@ -59,6 +59,7 @@ app/
   context/AudioContext.tsx — Global audio state for SoundCloud playback
   components/             — All feature components (windows, taskbar, games, etc.)
   api/scores/             — Game leaderboard API (Neon Postgres)
+  api/sports/             — NEWS's Scores section: Raf's teams from ESPN's public site feed, read once a minute at most and cached
   api/news/               — Daily news wire: reads public RSS/Atom feeds, cached per edition; `?edition=<id>` serves a back issue from the last 48 hours
   api/radio/              — RAF RADIO: what's on the air (GET) and the listener heartbeat (POST)
   api/raf-os/             — RAF OS venture review (POST), and `ask/` for the shell's questions (POST), both same-origin and rate-limited
@@ -77,6 +78,7 @@ data/
   lab/index.ts            — Lab posts on the shelf, plus ARCHIVED_LAB_POSTS (still reachable by link, off the shelf)
 lib/
   news.ts                 — News feeds, lanes (Music, World, Finance, Style, Tech, NYC) and beats, feed parsing, editions (10AM / 3PM / 8PM New York time)
+  sports.ts               — NEWS's Scores section: the teams (`SCORES_TEAMS`), ESPN URLs, reading a game from our side, each team's live, last and next game (tested on saved responses in `sports-fixtures.ts`)
   code-history.ts         — The Architecture Studio's "art of code" eras, their screens, and the layer-tag layout
   crypto-history.ts       — The Studio's "Breaking codes" stops, the quantum scorecard, and the math behind each toy (tested)
   on-air.ts               — RAF RADIO's schedule: shows on the New York clock, a seeded running order per day, what's on at any moment
@@ -106,7 +108,7 @@ lib/
 | IPodWindow | `app/components/IPodWindow.tsx` | iPod-style music player. |
 | ProjectsWindow | `app/components/ProjectsWindow.tsx` | Portfolio project cards. |
 | QuestionBlock | `components/easter/QuestionBlock.tsx` | Mario easter egg — opens DiggingInTheCrates. |
-| NewsWindow | `app/components/NewsWindow.tsx` | Daily headlines with short summaries by lane (Music, World, Finance, Style, Tech, NYC). Uses the site font. Data from `/api/news` via `app/components/news/useNews.ts`. Back issues (the five editions before the one on the stands, `editionsOnFile` in `lib/news.ts`) are listed at the end of the paper and come from the same cached feed pull. |
+| NewsWindow | `app/components/NewsWindow.tsx` | Daily headlines with short summaries by lane (Music, World, Finance, Style, Tech, NYC). Uses the site font. Data from `/api/news` via `app/components/news/useNews.ts`. Back issues (the five editions before the one on the stands, `editionsOnFile` in `lib/news.ts`) are listed at the end of the paper and come from the same cached feed pull. Raf's teams close the paper after the stories, and the last section chip, Scores, shows them alone (`app/components/sports/ScoresBoard.tsx`, data from `/api/sports` via `app/components/sports/useSports.ts`); the welcome card shows a line per game while one is on, which opens NEWS there. |
 | RadioTuner | `app/components/RadioTuner.tsx` | The tape deck shared by the welcome card and taskbar. RAF RADIO (one live station) sits on top; the three tapes from `data/radio-stations.ts` are picks, drawn by `app/components/radio/Cassette.tsx`. |
 | RadioPresence | `app/components/radio/presence.ts` | Mounted once in the layout. Sends the listener heartbeat while tuned in live, shares the "N listening" count (`useListening`) and what's on (`useOnAirNow`). |
 | ChangelogWindow | `app/components/ChangelogWindow.tsx` | CHANGELOG.txt: lines from `data/changelog.ts`, filterable by kind; a line with `open` opens that part of the desktop. |
@@ -142,6 +144,9 @@ Add to `blogrollItems` array in `app/components/BlogrollWindow.tsx` with the nex
 ### New news feed
 Add to `NEWS_FEEDS` in `lib/news.ts` with a `lane`. Public RSS or Atom only, no X. The host also has to be reachable from the deployment.
 
+### New team on Scores (in NEWS)
+Add to `SCORES_TEAMS` in `lib/sports.ts`: ESPN's sport, league (`all` for soccer, which covers every competition) and team id, which ESPN's search (`site.web.api.espn.com/apis/search/v2?query=`) gives. Teams' colors go on the badge only; no logos. Behind an HTTPS proxy, start the server with `NODE_USE_ENV_PROXY=1`: Node's fetch ignores `HTTPS_PROXY` otherwise.
+
 ### Short links
 `/lab`, `/world`, `/raf-os` and `/news` are redirects in `next.config.mjs`; any query string is passed through.
 
@@ -168,7 +173,7 @@ One station, on the air on the New York clock. The broadcast day runs 6 AM to 6 
 2. Add to `openWindows` state in `app/page.tsx`
 3. Add `<DesktopIcon>` in the desktop grid
 4. Add the window render block in `app/page.tsx`
-5. Check it on a phone. Under 768px the same icons form the handheld home screen (`.desktop-shortcuts` in `app/globals.css`): four to a row at the bottom, on the Windows wallpaper, zoomed so the diver and clouds fill the screen and the colored panels and logo stay out of frame, each art in the same rounded tile (`.desktop-icon-art`); six on a phone held sideways, three under 340px. The grid's `::before` (the wallpaper between today's card and the apps) is layout, not decoration: keep it when restyling. Keep the desktop to its eight apps: anything else goes in the Start menu (`components/ui/StartMenu.tsx`): the eight apps in its grid, the extras as rows under More. It must fit an iPhone SE without scrolling
+5. Check it on a phone. Under 768px the same icons form the handheld home screen (`.desktop-shortcuts` in `app/globals.css`): four to a row at the bottom, on the Windows wallpaper, zoomed so the diver and clouds fill the screen and the colored panels and logo stay out of frame, each art in the same rounded tile (`.desktop-icon-art`); six on a phone held sideways, three under 340px. The grid's `::before` (the wallpaper between today's card and the apps) is layout, not decoration: keep it when restyling. Keep the desktop to its eight apps: anything else goes in the Start menu (`components/ui/StartMenu.tsx`): the eight apps in its grid, the extras as rows under More. A new feature can also live inside an app, the way Scores is a section of NEWS. It must fit an iPhone SE without scrolling
 
 ## PR and Commit Guidelines
 

@@ -7,7 +7,7 @@
 export type ChangeKind = "new" | "mix" | "tweak" | "fix" | "retired"
 
 /** Somewhere on the desktop a line can open. */
-export type ChangeLink = "radio" | "news" | "studio" | "world" | "games" | "blogroll" | "system" | "replay" | "startup" | "about"
+export type ChangeLink = "radio" | "news" | "scores" | "studio" | "world" | "games" | "blogroll" | "system" | "replay" | "startup" | "about"
 
 export interface Change {
   kind: ChangeKind
@@ -30,6 +30,14 @@ export const CHANGE_KINDS: Record<ChangeKind, { mark: string; label: string }> =
 }
 
 export const CHANGELOG: readonly ChangeDay[] = [
+  {
+    date: "2026-12-06",
+    changes: [
+      { kind: "new", open: "scores", text: "RAF DAILY ends with the scores: the Knicks, Mets, Jets, Inter, Liverpool, the USMNT and Armenia. Each one’s last result and next game, and the score live while they play. welcome.txt shows a game while it’s on." },
+      { kind: "mix", open: "radio", text: "FLOOR SESSION 12-5-2026: a vinyl session from last night. Its tape waits outside the record store in Raffi World." },
+      { kind: "mix", open: "radio", text: "END OF LOVE PRELUDE 11-20-2026, from the End of Love prelude party at Cactus Shop. Its tape is on Union St, by the club." },
+    ],
+  },
   {
     date: "2026-12-05",
     changes: [

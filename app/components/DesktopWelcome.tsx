@@ -5,7 +5,9 @@ import { FileText, FlaskConical, LoaderCircle, Minus, Newspaper, Pause, Play, Us
 import { BADCOMPANY_MIXES } from "@/data/audio-library"
 import { RADIO_STATIONS, stationFor } from "@/data/radio-stations"
 import { NEWS_LANES, headlines } from "@/lib/news"
+import { spokenScore } from "@/lib/sports"
 import { useNews } from "./news/useNews"
+import { useSports } from "./sports/useSports"
 import Cassette from "./radio/Cassette"
 import { useListening, useOnAirNow } from "./radio/presence"
 import { useAudio } from "../context/AudioContext"
@@ -18,6 +20,8 @@ interface DesktopWelcomeProps {
   onResearch: () => void
   /** Opens today's edition, at a story when one was picked. */
   onNews: (storyId?: string) => void
+  /** Opens the Scores section of NEWS, from a game that’s on now. */
+  onScores: () => void
   onDismiss: () => void
 }
 
@@ -39,13 +43,16 @@ function WelcomeListening() {
   return <span data-welcome-listening={listening} style={{ marginLeft: "auto", color: "#4b5563", fontSize: 10.5, fontWeight: 600, whiteSpace: "nowrap" }}>{listening} listening</span>
 }
 
-export default function DesktopWelcome({ collapsed, onCollapsedChange: setCollapsed, onAbout, onResearch, onNews, onDismiss }: DesktopWelcomeProps) {
+export default function DesktopWelcome({ collapsed, onCollapsedChange: setCollapsed, onAbout, onResearch, onNews, onScores, onDismiss }: DesktopWelcomeProps) {
   const titleRef = useRef<HTMLButtonElement>(null)
   const { currentTrack, isPlaying, isLoading, needsTap, error, setPlaylist, playTrack, togglePlay, onAir, goLive, retryTrack } = useAudio()
   const { reducedMotion } = useMotionPreference()
   const news = useNews(!collapsed)
   const leads = news.payload ? headlines(news.payload.stories, 3) : []
   const edition = news.payload?.edition
+  // A game on now gets a line; otherwise the card says nothing about sports.
+  const sports = useSports(!collapsed)
+  const onNow = (sports.payload?.teams ?? []).filter((team) => team.live).slice(0, 2)
   // The deck is the way in to RAF RADIO, and it shows whatever the radio holds.
   const moment = useOnAirNow(!collapsed && !currentTrack)
   const loaded = Boolean(currentTrack)
@@ -255,6 +262,33 @@ export default function DesktopWelcome({ collapsed, onCollapsedChange: setCollap
           </span>
         </button>
         {loaded && error && <p role="status" style={{ fontSize: 11, lineHeight: 1.5, color: "#92400e", margin: "8px 0 0" }}>{onAir ? "The radio didn’t come in." : "That didn’t start."} Tap to try again.</p>}
+
+        {/* Raf's teams, while one of them is playing. */}
+        {onNow.length > 0 && (
+          <ul aria-label="On now" data-welcome-scores={onNow.length} style={{ listStyle: "none", margin: "10px 0 0", padding: 0, display: "grid", gap: 4 }}>
+            {onNow.map((team) => {
+              const game = team.live!
+              return (
+                <li key={team.id}>
+                  <button
+                    type="button"
+                    onClick={onScores}
+                    aria-label={`Live: ${spokenScore(team, game)}. Open the scores`}
+                    className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
+                    style={{ width: "100%", minHeight: 44, display: "flex", alignItems: "center", gap: 7, padding: "6px 9px", borderRadius: 5, border: "1px solid #26302a", background: "#0e1311", color: "#f4f1e8", textAlign: "left", cursor: "pointer", fontFamily: "inherit" }}
+                  >
+                    <span className="scores-live-dot" aria-hidden="true" style={{ flexShrink: 0 }} />
+                    <span aria-hidden="true" style={{ color: "#ff6b57", fontSize: 9.5, fontWeight: 800, letterSpacing: ".14em" }}>LIVE</span>
+                    <span aria-hidden="true" style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontSize: 12, fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>
+                      {team.name} <span style={{ color: "#ffb000" }}>{game.us.score ?? 0}</span>, {game.them.name} <span style={{ color: "#ffb000" }}>{game.them.score ?? 0}</span>
+                    </span>
+                    <span aria-hidden="true" style={{ marginLeft: "auto", flexShrink: 0, color: "#ffd27a", fontSize: 10.5, fontWeight: 700, whiteSpace: "nowrap" }}>{game.status}</span>
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+        )}
 
         {/* Today's top headlines. Nothing shows if the news is down. */}
         {news.status !== "error" && (

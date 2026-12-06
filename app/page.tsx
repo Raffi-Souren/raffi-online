@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import dynamic from "next/dynamic"
 import Image from "next/image"
 import QuestionBlock from "../components/easter/QuestionBlock"
@@ -73,6 +73,9 @@ export default function Home() {
   const [radioOpen, setRadioOpen] = useState(false)
   // A headline picked on the welcome card, for the News window to bring into view.
   const [newsFocus, setNewsFocus] = useState<{ id: string; request: number } | null>(null)
+  // A game picked on the welcome card: News opens on its Scores section.
+  const [scoresRequest, setScoresRequest] = useState<number | null>(null)
+  const clearScoresRequest = useCallback(() => setScoresRequest(null), [])
   const [welcomeCollapsed, setWelcomeCollapsed] = useState(false)
   const [welcomeDismissed, setWelcomeDismissed] = useState(false)
   const [welcomeReady, setWelcomeReady] = useState(false)
@@ -327,7 +330,7 @@ export default function Home() {
       case "about":
         return <AboutWindow isOpen={openWindows.about} onClose={() => closeWindow("about")} />
       case "news":
-        return <NewsWindow isOpen={openWindows.news} onClose={() => closeWindow("news")} focusStory={newsFocus} />
+        return <NewsWindow isOpen={openWindows.news} onClose={() => closeWindow("news")} focusStory={newsFocus} scoresRequest={scoresRequest} onScoresShown={clearScoresRequest} />
       case "games":
         return (
           <GameSelector
@@ -413,6 +416,7 @@ export default function Home() {
             onOpen={(link) => {
               if (link === "radio") return setRadioOpen(true)
               if (link === "studio") return openWindow("lab", "architecture-studio")
+              if (link === "scores") return openScores()
               openWindow(link)
             }}
           />
@@ -440,6 +444,11 @@ export default function Home() {
     } else {
       openWindow(action)
     }
+  }
+
+  const openScores = () => {
+    setScoresRequest(Date.now())
+    openWindow("news")
   }
 
   const handleEasterEggClick = () => {
@@ -489,6 +498,7 @@ export default function Home() {
               if (storyId) setNewsFocus((previous) => ({ id: storyId, request: (previous?.request ?? 0) + 1 }))
               openWindow("news")
             }}
+            onScores={openScores}
           />
         )}
         {DESKTOP_SHORTCUTS.map((shortcut) => (

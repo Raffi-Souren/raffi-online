@@ -13,6 +13,26 @@
       }
     },
     {
+      "id": "bc-floor-session-2026",
+      "title": "FLOOR SESSION 12-5-2026",
+      "district": "strip",
+      "street": "Bedford Street",
+      "at": {
+        "x": -72,
+        "z": 112
+      }
+    },
+    {
+      "id": "bc-end-of-love-prelude-2026",
+      "title": "END OF LOVE PRELUDE 11-20-2026",
+      "district": "strip",
+      "street": "Union St",
+      "at": {
+        "x": 128,
+        "z": 166
+      }
+    },
+    {
       "id": "bc-1",
       "title": "BadCompany Radio",
       "district": "heights",

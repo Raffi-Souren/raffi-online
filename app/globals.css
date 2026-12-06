@@ -1657,6 +1657,24 @@ html {
   .news-story { transition: none; }
 }
 
+/* ----------------------------------------------------------------- scores -- */
+/* The red light on a game that's on now: in the paper's Scores section and on the welcome card. */
+.scores-live-dot {
+  flex-shrink: 0;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #ff4d3a;
+  box-shadow: 0 0 6px rgba(255, 77, 58, 0.8);
+  animation: scores-pulse 1.6s ease-in-out infinite;
+}
+@keyframes scores-pulse {
+  50% { opacity: 0.35; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .scores-live-dot { animation: none; }
+}
+
 /* ------------------------------------------------------------- RAF OS shell --
    The menu RAF OS opens on: an ISPF primary option menu in a 3270's colours
    (turquoise fields, yellow names, white numbers, blue chrome, red errors) on
