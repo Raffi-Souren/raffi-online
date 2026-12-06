@@ -31,6 +31,13 @@ export const CHANGE_KINDS: Record<ChangeKind, { mark: string; label: string }> =
 
 export const CHANGELOG: readonly ChangeDay[] = [
   {
+    date: "2026-12-06",
+    changes: [
+      { kind: "mix", open: "radio", text: "FLOOR SESSION 12-5-2026: a vinyl session from last night. Its tape waits outside the record store in Raffi World." },
+      { kind: "mix", open: "radio", text: "END OF LOVE PRELUDE 11-20-2026, from the End of Love prelude party at Cactus Shop. Its tape is on Union St, by the club." },
+    ],
+  },
+  {
     date: "2026-12-05",
     changes: [
       { kind: "new", open: "games", text: "Dead Wax, a pocket noir shooter in four shades of green. Someone took Raf’s one-of-one test pressing: dive in slow motion through four rainy tracks to get it back." },
