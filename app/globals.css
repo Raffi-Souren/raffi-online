@@ -207,13 +207,6 @@
   }
 }
 
-/* The Start menu's three rows of apps tighten on the shortest screens (an
-   original iPhone SE), so the menu still fits without scrolling. */
-@media (max-height: 600px) {
-  .start-app-tile { min-height: 46px !important; padding-block: 3px !important; gap: 2px !important; }
-  .start-menu-rule { margin-block: 0.25rem !important; }
-}
-
 /* The narrowest phones keep three to a row, so every name still fits. */
 @media (max-width: 339px) {
   .desktop-shortcuts {
@@ -1665,13 +1658,9 @@ html {
 }
 
 /* ----------------------------------------------------------------- scores -- */
-/* A stadium board: faint lamp dots behind the header, a red light for a game on now. */
-.scores-board {
-  background:
-    radial-gradient(circle, rgba(255, 176, 0, 0.09) 1px, transparent 1.6px) 0 0 / 6px 6px,
-    linear-gradient(180deg, #151c18, #0e1311);
-}
+/* The red light on a game that's on now: in the paper's Scores section and on the welcome card. */
 .scores-live-dot {
+  flex-shrink: 0;
   width: 8px;
   height: 8px;
   border-radius: 50%;
@@ -1682,14 +1671,8 @@ html {
 @keyframes scores-pulse {
   50% { opacity: 0.35; }
 }
-.scores-skeleton span {
-  display: block;
-  background: linear-gradient(90deg, #1a221d 0%, #27312b 50%, #1a221d 100%);
-  background-size: 200% 100%;
-  animation: news-shimmer 1.4s ease-in-out infinite;
-}
 @media (prefers-reduced-motion: reduce) {
-  .scores-live-dot, .scores-skeleton span { animation: none; }
+  .scores-live-dot { animation: none; }
 }
 
 /* ------------------------------------------------------------- RAF OS shell --

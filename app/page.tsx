@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import dynamic from "next/dynamic"
 import Image from "next/image"
 import QuestionBlock from "../components/easter/QuestionBlock"
@@ -27,17 +27,15 @@ const RafOsTerminal = dynamic(() => import("./components/RafOsTerminal"))
 const LabWindow = dynamic(() => import("./components/LabWindow"))
 const SystemPropertiesWindow = dynamic(() => import("./components/SystemPropertiesWindow"))
 const NewsWindow = dynamic(() => import("./components/NewsWindow"))
-const ScoresWindow = dynamic(() => import("./components/ScoresWindow"))
 const ChangelogWindow = dynamic(() => import("./components/ChangelogWindow"))
 const ReplayWindow = dynamic(() => import("./components/ReplayWindow"))
 
 // Column by column on a wide screen: the everyday apps first, then the work.
-// The desktop keeps to these nine. Blogroll, REPLAY.EXE, CHANGELOG.txt, My
+// The desktop keeps to these eight. Blogroll, REPLAY.EXE, CHANGELOG.txt, My
 // Computer and welcome.txt open from the Start menu.
 const DESKTOP_SHORTCUTS = [
   { action: "about", icon: "👤", label: "ABOUT", description: "Who’s behind this desktop" },
   { action: "news", icon: "📰", label: "NEWS", description: "Today’s edition" },
-  { action: "scores", icon: "🏟️", label: "SCORES", description: "Knicks, Mets, Jets & more" },
   { action: "ipod", icon: "🎧", label: "iPod", description: "Mixes & music" },
   { action: "games", icon: "🎮", label: "GAMES", description: "Pick up and play" },
   { action: "lab", icon: "🧪", label: "LAB", description: "Experiments, papers & architecture" },
@@ -52,7 +50,6 @@ const DESKTOP_SHORTCUTS = [
 const WINDOW_SLOTS = [
   "about",
   "news",
-  "scores",
   "games",
   "crates",
   "blogroll",
@@ -76,6 +73,9 @@ export default function Home() {
   const [radioOpen, setRadioOpen] = useState(false)
   // A headline picked on the welcome card, for the News window to bring into view.
   const [newsFocus, setNewsFocus] = useState<{ id: string; request: number } | null>(null)
+  // A game picked on the welcome card: News opens on its Scores section.
+  const [scoresRequest, setScoresRequest] = useState<number | null>(null)
+  const clearScoresRequest = useCallback(() => setScoresRequest(null), [])
   const [welcomeCollapsed, setWelcomeCollapsed] = useState(false)
   const [welcomeDismissed, setWelcomeDismissed] = useState(false)
   const [welcomeReady, setWelcomeReady] = useState(false)
@@ -85,7 +85,6 @@ export default function Home() {
   const [openWindows, setOpenWindows] = useState<Record<string, boolean>>({
     about: false,
     news: false,
-    scores: false,
     games: false,
     crates: false,
     blogroll: false,
@@ -331,9 +330,7 @@ export default function Home() {
       case "about":
         return <AboutWindow isOpen={openWindows.about} onClose={() => closeWindow("about")} />
       case "news":
-        return <NewsWindow isOpen={openWindows.news} onClose={() => closeWindow("news")} focusStory={newsFocus} />
-      case "scores":
-        return <ScoresWindow isOpen={openWindows.scores} onClose={() => closeWindow("scores")} />
+        return <NewsWindow isOpen={openWindows.news} onClose={() => closeWindow("news")} focusStory={newsFocus} scoresRequest={scoresRequest} onScoresShown={clearScoresRequest} />
       case "games":
         return (
           <GameSelector
@@ -419,6 +416,7 @@ export default function Home() {
             onOpen={(link) => {
               if (link === "radio") return setRadioOpen(true)
               if (link === "studio") return openWindow("lab", "architecture-studio")
+              if (link === "scores") return openScores()
               openWindow(link)
             }}
           />
@@ -446,6 +444,11 @@ export default function Home() {
     } else {
       openWindow(action)
     }
+  }
+
+  const openScores = () => {
+    setScoresRequest(Date.now())
+    openWindow("news")
   }
 
   const handleEasterEggClick = () => {
@@ -495,7 +498,7 @@ export default function Home() {
               if (storyId) setNewsFocus((previous) => ({ id: storyId, request: (previous?.request ?? 0) + 1 }))
               openWindow("news")
             }}
-            onScores={() => openWindow("scores")}
+            onScores={openScores}
           />
         )}
         {DESKTOP_SHORTCUTS.map((shortcut) => (

@@ -33,12 +33,11 @@ export default function StartMenu({ isOpen, onClose, onOpenWindow, onShowWelcome
 
   if (!isOpen) return null
 
-  // The nine desktop apps sit in a three-by-three grid up top; the extras that
-  // aren't on the desktop get a row each below, with a line on what they are.
+  // The eight desktop apps sit in a grid up top; the extras that aren't on the
+  // desktop get a row each below, with a line on what they are.
   const apps = [
     { icon: "👤", label: "About", description: "Who’s behind this desktop", action: () => onOpenWindow("about") },
     { icon: "📰", label: "News", description: "Today’s edition", action: () => onOpenWindow("news") },
-    { icon: "🏟️", label: "Scores", description: "Knicks, Mets, Jets & more", action: () => onOpenWindow("scores") },
     { icon: "🎧", label: "iPod", description: "Mixes & music", action: () => onOpenWindow("ipod") },
     { icon: "🎮", label: "Games", description: "Pick up and play", action: () => onOpenWindow("games") },
     { icon: "🧪", label: "Lab", description: "Experiments, papers & architecture", action: () => onOpenWindow("lab") },
@@ -159,7 +158,7 @@ export default function StartMenu({ isOpen, onClose, onOpenWindow, onShowWelcome
           }}
         >
           <p style={sectionLabel} aria-hidden="true">Apps</p>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 2 }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: 2 }}>
             {apps.map((item, index) => (
               <button
                 type="button"
@@ -171,7 +170,6 @@ export default function StartMenu({ isOpen, onClose, onOpenWindow, onShowWelcome
                 title={item.description}
                 onClick={item.action}
                 {...hover}
-                className="start-app-tile"
                 style={{ ...itemBase, display: "grid", justifyItems: "center", alignContent: "center", gap: 3, minHeight: 60, padding: "6px 2px", fontSize: 11, fontWeight: 500 }}
               >
                 <span style={{ fontSize: "1.375rem", lineHeight: 1 }} aria-hidden="true">{item.icon}</span>
@@ -180,7 +178,7 @@ export default function StartMenu({ isOpen, onClose, onOpenWindow, onShowWelcome
               </button>
             ))}
           </div>
-          <div aria-hidden="true" className="start-menu-rule" style={{ height: 1, margin: "0.5rem 0.25rem", background: "rgba(255, 255, 255, 0.25)" }} />
+          <div aria-hidden="true" style={{ height: 1, margin: "0.5rem 0.25rem", background: "rgba(255, 255, 255, 0.25)" }} />
           <p style={sectionLabel} aria-hidden="true">More</p>
           {extras.map((item, index) => (
             <button

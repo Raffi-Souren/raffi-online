@@ -5,13 +5,22 @@ import { ArrowUpRight, RotateCw } from "lucide-react"
 import WindowShell from "../../components/ui/WindowShell"
 import { NEWS_FEEDS, NEWS_LANES, editionDay, timeAgo, type NewsLane, type NewsStory } from "@/lib/news"
 import { useBackIssue, useNews } from "./news/useNews"
+import ScoresBoard from "./sports/ScoresBoard"
+import { useSports } from "./sports/useSports"
 
 interface NewsWindowProps {
   isOpen: boolean
   onClose: () => void
   /** A story picked on the welcome card, brought into view when the edition is ready. */
   focusStory?: { id: string; request: number } | null
+  /** Set when a game on the welcome card was picked: open on the Scores section. */
+  scoresRequest?: number | null
+  /** Called once the Scores section is showing, so the request isn't replayed. */
+  onScoresShown?: () => void
 }
+
+/** A lane of stories, every lane, or Raf's teams. */
+type Section = NewsLane | "all" | "scores"
 
 const SOURCES = Array.from(new Set(NEWS_FEEDS.map((feed) => feed.name)))
 const SECTIONS = NEWS_LANES.map((lane) => lane.label).join(" · ")
@@ -55,14 +64,18 @@ const textButton = "focus-visible:outline focus-visible:outline-2 focus-visible:
  * story linked to its source. The last 48 hours of editions stay on file as
  * back issues, listed at the end of the paper.
  */
-export default function NewsWindow({ isOpen, onClose, focusStory }: NewsWindowProps) {
+export default function NewsWindow({ isOpen, onClose, focusStory, scoresRequest, onScoresShown }: NewsWindowProps) {
   const { status, payload, retry } = useNews(isOpen)
+  // Scores load with the paper, so the section's chip can say when a game is on.
+  const sports = useSports(isOpen)
+  const gameOn = Boolean(sports.payload?.teams.some((team) => team.live))
   const [issueId, setIssueId] = useState<string | null>(null)
   const back = useBackIssue(issueId)
-  const [lane, setLane] = useState<NewsLane | "all">("all")
+  const [lane, setLane] = useState<Section>("all")
   const [focused, setFocused] = useState<string | null>(null)
   const paperRef = useRef<HTMLDivElement>(null)
   const backIssuesRef = useRef<HTMLElement>(null)
+  const sectionsRef = useRef<HTMLDivElement>(null)
   const focusHandled = useRef<number | null>(null)
   const now = payload?.generatedAt ? Math.max(Date.now(), payload.generatedAt) : Date.now()
 
@@ -98,6 +111,23 @@ export default function NewsWindow({ isOpen, onClose, focusStory }: NewsWindowPr
     return () => cancelAnimationFrame(frame)
   }, [focusStory, status, issueId])
 
+  // On a phone the section chips scroll sideways: keep the one picked in view.
+  useEffect(() => {
+    const row = sectionsRef.current
+    const chip = row?.querySelector<HTMLElement>('[aria-pressed="true"]')
+    if (!row || !chip) return
+    const a = row.getBoundingClientRect(), b = chip.getBoundingClientRect()
+    if (b.right > a.right) row.scrollLeft += b.right - a.right + 8
+    else if (b.left < a.left) row.scrollLeft -= a.left - b.left + 8
+  }, [lane, isOpen])
+
+  useEffect(() => {
+    if (!scoresRequest) return
+    setLane("scores")
+    paperRef.current?.scrollIntoView({ block: "start", behavior: "auto" })
+    onScoresShown?.()
+  }, [scoresRequest, onScoresShown])
+
   useEffect(() => {
     if (!focused) return
     const clear = window.setTimeout(() => setFocused(null), 2400)
@@ -124,6 +154,7 @@ export default function NewsWindow({ isOpen, onClose, focusStory }: NewsWindowPr
         data-news-status={shownStatus}
         data-news-edition={edition?.id}
         data-news-back-issue={picked ? "true" : undefined}
+        data-news-section={lane}
         style={{ background: "#fffdf8", color: "#14181e", padding: "4px 6px 10px" }}
       >
         <header style={{ textAlign: "center", padding: "6px 0 9px", borderBottom: "3px double #2a2f36" }}>
@@ -146,7 +177,12 @@ export default function NewsWindow({ isOpen, onClose, focusStory }: NewsWindowPr
                   ← Today’s paper
                 </button>
               ) : (
-                <button type="button" onClick={() => scrollTo(backIssuesRef.current)} className={textButton} style={{ minHeight: 28, padding: "0 6px", border: 0, background: "none", color: "#163f77", font: "inherit", letterSpacing: "inherit", textTransform: "inherit", textDecoration: "underline", textUnderlineOffset: 3, cursor: "pointer" }}>
+                <button type="button" onClick={() => {
+                  // On the Scores section the back issues aren't on the page yet: go back to the paper first.
+                  if (lane !== "scores") return scrollTo(backIssuesRef.current)
+                  setLane("all")
+                  requestAnimationFrame(() => scrollTo(backIssuesRef.current))
+                }} className={textButton} style={{ minHeight: 28, padding: "0 6px", border: 0, background: "none", color: "#163f77", font: "inherit", letterSpacing: "inherit", textTransform: "inherit", textDecoration: "underline", textUnderlineOffset: 3, cursor: "pointer" }}>
                   Back issues · 48 hrs
                 </button>
               )}
@@ -155,7 +191,7 @@ export default function NewsWindow({ isOpen, onClose, focusStory }: NewsWindowPr
         </header>
 
         {/* One row of sections; on a phone it scrolls sideways rather than stacking. */}
-        <div role="group" aria-label="Sections" className="news-sections" style={{ display: "flex", gap: 6, overflowX: "auto", padding: "10px 0 4px", scrollbarWidth: "none" }}>
+        <div ref={sectionsRef} role="group" aria-label="Sections" className="news-sections" style={{ display: "flex", gap: 6, overflowX: "auto", padding: "10px 0 4px", scrollbarWidth: "none" }}>
           {[{ id: "all" as const, label: "All", color: "#14181e" }, ...NEWS_LANES].map((entry) => {
             const on = lane === entry.id
             return (
@@ -172,7 +208,22 @@ export default function NewsWindow({ isOpen, onClose, focusStory }: NewsWindowPr
               </button>
             )
           })}
+          {/* Raf's teams: the paper's sports page. A red light while a game is on. */}
+          <button
+            type="button"
+            aria-pressed={lane === "scores"}
+            aria-label={gameOn ? "Scores, a game is on" : "Scores"}
+            data-news-scores-tab="true"
+            onClick={() => setLane("scores")}
+            className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
+            style={{ display: "inline-flex", alignItems: "center", gap: 6, flexShrink: 0, minHeight: 36, padding: "0 12px", borderRadius: 18, border: `1px solid ${lane === "scores" ? "#14181e" : "#d6d0c2"}`, background: lane === "scores" ? "#14181e" : "#ffffff", color: lane === "scores" ? "#ffffff" : "#2a2f36", fontSize: 12, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" }}
+          >
+            {gameOn ? <span className="scores-live-dot" aria-hidden="true" /> : <span aria-hidden="true" style={{ width: 7, height: 7, borderRadius: "50%", background: "#e09a00" }} />}
+            Scores
+          </button>
         </div>
+
+        {lane === "scores" ? <ScoresBoard sports={sports} /> : (<>
 
         {shownStatus === "loading" && !shown && (
           <div aria-busy="true" aria-label={picked ? `Loading the ${picked.slot} edition` : "Loading today’s edition"} className="news-skeleton">
@@ -211,6 +262,9 @@ export default function NewsWindow({ isOpen, onClose, focusStory }: NewsWindowPr
           </section>
         ))}
 
+        {/* The paper closes with the scores, like the back pages; today's paper only, since they're live. */}
+        {lane === "all" && !picked && <ScoresBoard sports={sports} closing />}
+
         {/* The appendix: two days of editions, the one on the stands first. */}
         {editions.length > 1 && (
           <nav ref={backIssuesRef} aria-labelledby="news-back-issues" data-news-back-issues style={{ marginTop: 18, paddingTop: 10, borderTop: "3px double #2a2f36", scrollMarginTop: 8 }}>
@@ -241,8 +295,12 @@ export default function NewsWindow({ isOpen, onClose, focusStory }: NewsWindowPr
           </nav>
         )}
 
+        </>)}
+
         <footer style={{ marginTop: 14, paddingTop: 10, borderTop: "1px solid #2a2f36", color: "#6b7280", fontSize: 10.5, lineHeight: 1.55 }}>
-          Headlines and summaries from {SOURCES.join(", ")}. New editions at 10AM, 3PM and 8PM, New York time; back issues stay on file for 48 hours.
+          {lane === "scores"
+            ? "Scores from ESPN. Times are New York time. Scores update every minute while a game is on."
+            : `Headlines and summaries from ${SOURCES.join(", ")}. New editions at 10AM, 3PM and 8PM, New York time; back issues stay on file for 48 hours.${lane === "all" && !picked ? " Scores from ESPN." : ""}`}
         </footer>
       </div>
     </WindowShell>

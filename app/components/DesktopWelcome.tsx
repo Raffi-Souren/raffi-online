@@ -20,7 +20,7 @@ interface DesktopWelcomeProps {
   onResearch: () => void
   /** Opens today's edition, at a story when one was picked. */
   onNews: (storyId?: string) => void
-  /** Opens SCORES, from a game that's on now. */
+  /** Opens the Scores section of NEWS, from a game that’s on now. */
   onScores: () => void
   onDismiss: () => void
 }
@@ -273,7 +273,7 @@ export default function DesktopWelcome({ collapsed, onCollapsedChange: setCollap
                   <button
                     type="button"
                     onClick={onScores}
-                    aria-label={`Live: ${spokenScore(team, game)}. Open SCORES`}
+                    aria-label={`Live: ${spokenScore(team, game)}. Open the scores`}
                     className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
                     style={{ width: "100%", minHeight: 44, display: "flex", alignItems: "center", gap: 7, padding: "6px 9px", borderRadius: 5, border: "1px solid #26302a", background: "#0e1311", color: "#f4f1e8", textAlign: "left", cursor: "pointer", fontFamily: "inherit" }}
                   >

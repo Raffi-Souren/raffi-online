@@ -33,7 +33,7 @@ export const CHANGELOG: readonly ChangeDay[] = [
   {
     date: "2026-12-06",
     changes: [
-      { kind: "new", open: "scores", text: "SCORES, a new app: the Knicks, Mets, Jets, Inter, Liverpool, the USMNT and Armenia. Each one’s last result and next game, and the score live while they play. welcome.txt shows a game while it’s on." },
+      { kind: "new", open: "scores", text: "RAF DAILY ends with the scores: the Knicks, Mets, Jets, Inter, Liverpool, the USMNT and Armenia. Each one’s last result and next game, and the score live while they play. welcome.txt shows a game while it’s on." },
       { kind: "mix", open: "radio", text: "FLOOR SESSION 12-5-2026: a vinyl session from last night. Its tape waits outside the record store in Raffi World." },
       { kind: "mix", open: "radio", text: "END OF LOVE PRELUDE 11-20-2026, from the End of Love prelude party at Cactus Shop. Its tape is on Union St, by the club." },
     ],

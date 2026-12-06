@@ -5,13 +5,13 @@ move it into a branch when it's time.
 
 ## Scores: what's left
 
-SCORES shipped on December 6, 2026: the Knicks, Mets, Jets, Inter, Liverpool,
-the USMNT and Armenia's national team, from ESPN's public site feed
-(`lib/sports.ts`, `app/api/sports`, `app/components/ScoresWindow.tsx`).
-Ideas for later:
+Scores shipped on December 6, 2026, as a section of NEWS: the Knicks, Mets,
+Jets, Inter, Liverpool, the USMNT and Armenia's national team, from ESPN's
+public site feed (`lib/sports.ts`, `app/api/sports`,
+`app/components/sports/ScoresBoard.tsx`). Ideas for later:
 
 - A ticker on a bodega TV in Raffi World.
-- A Sports lane in RAF DAILY, with the night's results in the 10AM edition.
+- Last night's results as a line in the 10AM edition.
 - The feed is unofficial and undocumented. If it moves, `lib/sports.test.ts`
   runs on saved responses and will keep passing: check the live window too.
 
