@@ -270,7 +270,7 @@ try {
       })
       assert.equal(layout.columns, name === "phone" ? 4 : 3, JSON.stringify(layout))
       // The extras live in the Start menu, not on the home screen.
-      assert.deepEqual(layout.apps, ["about", "news", "ipod", "games", "lab", "projects", "notes", "startup"])
+      assert.deepEqual(layout.apps, ["about", "news", "scores", "ipod", "games", "lab", "projects", "notes", "startup"])
       assert.equal(layout.deck, "none", "nothing should cover the sky behind the apps")
       assert.equal(layout.tiles.length, 1, `every app should be the same rounded tile: ${layout.tiles}`)
       assert.notEqual(layout.wallpaper, "none", "the original wallpaper should be visible underneath the phone icons")

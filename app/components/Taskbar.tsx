@@ -27,6 +27,7 @@ interface TaskbarProps {
 const WINDOW_TITLES: Record<string, string> = {
   about: "ABOUT",
   news: "NEWS",
+  scores: "SCORES",
   games: "GAMES",
   crates: "CRATES",
   blogroll: "BLOGROLL",

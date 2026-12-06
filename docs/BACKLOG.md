@@ -3,31 +3,17 @@
 Ideas and open items for later. Nothing here is scheduled; pick one up and
 move it into a branch when it's time.
 
-## Scores for the teams Raffi follows
+## Scores: what's left
 
-Live and recent scores, next fixtures, for:
+SCORES shipped on December 6, 2026: the Knicks, Mets, Jets, Inter, Liverpool,
+the USMNT and Armenia's national team, from ESPN's public site feed
+(`lib/sports.ts`, `app/api/sports`, `app/components/ScoresWindow.tsx`).
+Ideas for later:
 
-| Team | Sport | Competitions to cover |
-| --- | --- | --- |
-| Knicks | NBA | regular season, playoffs, NBA Cup |
-| Mets | MLB | regular season, postseason |
-| Jets | NFL | regular season, playoffs |
-| Inter Milan | soccer | Serie A, Champions League, Coppa Italia |
-| Liverpool | soccer | Premier League, Champions League, FA Cup, League Cup |
-| USA | soccer | national team: qualifiers, Gold Cup, World Cup, friendlies |
-| Armenia | soccer | national team: qualifiers, Nations League, friendlies |
-
-Open questions before building:
-
-- USA soccer: the men's team, the women's team, or both?
-- Armenian soccer: the national team only, or a club in the Armenian Premier League too?
-- Where it lives: a Sports lane in RAF DAILY (it already has lanes and back
-  issues), a small scoreboard window on the desktop, or both. A ticker on a
-  bodega TV in Raffi World would be a fun extra.
-- Data source: needs a look at free tiers, rate limits, terms and coverage
-  (the national teams and Armenia are the ones most likely to be missing).
-  Fetch server-side and cache, so visitors never hit the provider directly
-  and no key reaches the browser.
+- A ticker on a bodega TV in Raffi World.
+- A Sports lane in RAF DAILY, with the night's results in the 10AM edition.
+- The feed is unofficial and undocumented. If it moves, `lib/sports.test.ts`
+  runs on saved responses and will keep passing: check the live window too.
 
 ## Open from earlier work
 
