@@ -22,6 +22,7 @@ import { upstateSnapshot } from './upstate.js'
 import { djSnapshot } from './dj-gig.js'
 import { clock as setLength } from './dj-gig-core.js'
 import { dailyEdition, dailyHeadlines, dailyScores } from './daily-core.js'
+import { daily, readDaily } from './daily-feed.js'
 
 const APPS = [
   { id: 'radio', label: 'Radio' },
@@ -73,12 +74,12 @@ export function isPhoneOpen() {
   return !!root && !root.classList.contains('hidden')
 }
 
-export function showPhone() {
+export function showPhone(app = current) {
   if (!root) return
   returnFocus = document.activeElement
   root.classList.remove('hidden')
   root.setAttribute('aria-hidden', 'false')
-  show(current)
+  show(app)
   root.querySelector(`[data-phone-app="${current}"]`)?.focus({ preventScroll: true })
 }
 
@@ -285,37 +286,19 @@ function camera() {
   row('Open the camera', 'Five looks, from Disposable flash to Mono zine', () => deps.openCamera())
 }
 
-// The paper and the scores come from the site's own feeds. One read serves the
-// phone for five minutes (one while a game is on), and a failed read is retried next time.
-const daily = { at: 0, news: null, sports: null, pending: null }
-
-function readDaily() {
-  const fresh = daily.sports?.teams?.some?.((team) => team.live) ? 60_000 : 300_000
-  if (daily.at && Date.now() - daily.at < fresh) return Promise.resolve(daily)
-  if (daily.pending) return daily.pending
-  const read = (path) => fetch(path, { headers: { accept: 'application/json' } }).then((response) => (response.ok ? response.json() : null)).catch(() => null)
-  daily.pending = Promise.all([read('/api/news'), read('/api/sports')]).then(([paper, sports]) => {
-    if (paper) daily.news = paper
-    if (sports) daily.sports = sports
-    if (paper || sports) daily.at = Date.now()
-    return daily
-  }).finally(() => { daily.pending = null })
-  return daily.pending
-}
-
 function news() {
-  const paint = () => {
+  const paint = (loading) => {
     panel.replaceChildren()
     const headlines = dailyHeadlines(daily.news), scores = dailyScores(daily.sports)
-    heading('RAF DAILY', dailyEdition(daily.news) || (daily.at ? 'The paper didn’t come in. Try again in a bit.' : 'Fetching today’s paper…'))
+    heading('RAF DAILY', dailyEdition(daily.news) || (loading ? 'Fetching today’s paper…' : 'The paper didn’t come in. Try again in a bit.'))
     for (const story of headlines) row(story.title, story.detail, () => window.open(story.url, '_blank', 'noopener'))
     if (scores.length) {
       heading('Scores', scores.some((entry) => entry.live) ? 'A game is on.' : 'Raf’s teams: last result and next game.')
       for (const entry of scores) row(entry.label, entry.detail, () => {}, { disabled: true, pressed: entry.live ? true : undefined })
     }
   }
-  paint()
-  readDaily().then(() => { if (current === 'news' && panel.dataset.phoneApp === 'news') paint() })
+  paint(!daily.at)
+  readDaily().then(() => { if (current === 'news' && panel.dataset.phoneApp === 'news') paint(false) })
 }
 
 /** What the News tab holds right now, for tests. */

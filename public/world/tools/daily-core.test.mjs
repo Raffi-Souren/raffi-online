@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { dailyEdition, dailyHeadlines, dailyScores } from '../game/daily-core.js'
+import { dailyEdition, dailyHeadlines, dailyScores, standBoard, wrapLines } from '../game/daily-core.js'
 
 const story = (lane, title, extra = {}) => ({ id: title, lane, title, summary: '', url: 'https://example.com/' + title, source: 'Wire', publishedAt: 1, ...extra })
 
@@ -37,4 +37,57 @@ test('a game on now comes first with its score; the rest show last and next', ()
     { label: 'Armenia', detail: 'Nothing scheduled yet', live: false },
   ])
   assert.deepEqual(dailyScores(undefined), [])
+})
+
+const match = (at, opponent, us, them, result = 'W') => ({
+  at, home: true, us: { score: us }, them: { name: opponent, score: them }, result,
+})
+
+test('the stand pairs the first readable headline with a live score, including a scoreless draw', () => {
+  const paper = { stories: [story('music', ''), story('nyc', 'Late ferry added'), story('tech', 'Second lead')] }
+  const sports = { teams: [
+    { name: 'Knicks', last: match(30, 'Bucks', '95', '81') },
+    { name: 'USA', live: match(20, 'Canada', null, null, null) },
+    { name: 'Inter', live: match(20, 'Roma', '0', '0', null) },
+  ] }
+  assert.deepEqual(standBoard(paper, sports), { headline: 'Late ferry added', score: 'Inter 0–0 vs Roma · LIVE' })
+})
+
+test('the latest completed score wins across teams regardless of team order', () => {
+  const sports = { teams: [
+    { name: 'Mets', last: match(10, 'Braves', '4', '2') },
+    { name: 'Knicks', last: match(30, 'Bucks', '95', '81') },
+    { name: 'Jets', last: match(25, 'Bills', '10', '7') },
+    { name: 'Inter', last: match(40, 'Roma', '0', '0', null) },
+    { name: 'USA', next: match(50, 'Canada', null, null, null) },
+    null,
+  ] }
+  assert.deepEqual(standBoard(null, sports), { headline: '', score: 'Knicks 95–81 vs Bucks · Final' })
+})
+
+test('the board can use either feed by itself and leaves an empty feed blank', () => {
+  assert.deepEqual(standBoard({ stories: [story('music', 'An encore in Brooklyn')] }, { teams: 'offline' }),
+    { headline: 'An encore in Brooklyn', score: '' })
+  assert.deepEqual(standBoard(null, null), { headline: '', score: '' })
+})
+
+const width = (limit) => (line) => Array.from(line).length <= limit
+
+test('board lines wrap at words and leave an exact fit alone', () => {
+  assert.deepEqual(wrapLines('  News on\n Atlantic Avenue ', width(8), 3), ['News on', 'Atlantic', 'Avenue'])
+  assert.deepEqual(wrapLines('Game day', width(8), 1), ['Game day'])
+  assert.deepEqual(wrapLines('the docks buzz after dark', width(8), 2), ['the', 'docks…'])
+})
+
+test('an oversized word fills multiple lines and the last line reserves space for an ellipsis', () => {
+  assert.deepEqual(wrapLines('🗽Brooklyn', width(3), 3), ['🗽Br', 'ook', 'lyn'])
+  assert.deepEqual(wrapLines('🗽Brooklyn', width(3), 2), ['🗽Br', 'oo…'])
+  assert.deepEqual(wrapLines('Knicks win', width(1), 1), ['…'])
+})
+
+test('empty text or a board too small to draw a line produces no lines', () => {
+  assert.deepEqual(wrapLines(null, width(8), 2), [])
+  assert.deepEqual(wrapLines(' \t ', width(8), 2), [])
+  assert.deepEqual(wrapLines('news', width(8), 0), [])
+  assert.deepEqual(wrapLines('news', width(0), 2), [])
 })

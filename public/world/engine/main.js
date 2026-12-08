@@ -74,6 +74,7 @@ import { initWorldMap, showWorldMap, hideWorldMap, isWorldMapOpen } from '../gam
 import { initCheats, showCheats, hideCheats, cheatsOpen } from '../game/cheats.js'
 import { initPhone, showPhone, hidePhone, isPhoneOpen, setPhoneUnread } from '../game/phone.js'
 import { initLabFronts, labFrontContext, labFrontsSnapshot } from '../game/lab-fronts.js'
+import { initNewsstand, newsstandContext, updateNewsstand } from '../game/newsstand.js'
 import { initStorefronts, updateStorefronts, storefrontContext, storefrontsSnapshot } from '../game/storefronts.js'
 import { initShops, shopContext, openShop, hideShop, isShopOpen, updateShops, shopsSnapshot } from '../game/shops.js'
 import { initUpstate, rideTrain, digContext, dig, upstateSnapshot } from '../game/upstate.js'
@@ -560,14 +561,14 @@ function renderView(camera) {
   renderFrame(camera)
 }
 
-function openPhone() {
+function openPhone(app) {
   hideSaveMenu()
   hidePhoto()
   hideCheats()
   hideWorldMap()
   setPaused(true)
   els.pause?.classList.add('hidden')
-  showPhone()
+  showPhone(app)
 }
 
 /** Lab rooms open in the desktop's Lab window; on its own page, in a new tab. */
@@ -851,6 +852,7 @@ async function boot() {
   initTapes(gfx.scene)
   initStreetStories({ scene: gfx.scene, materials, atlas, collision, graph: world.graph })
   initLabFronts({ scene: world.cityRoot, collision })
+  initNewsstand({ scene: world.cityRoot, collision })
   initStorefronts({ scene: world.cityRoot, collision })
   initShops({ close: () => setPaused(false) })
   initUpstate()
@@ -1297,6 +1299,7 @@ function loop(now) {
   }
 
   if (!state.paused) {
+    updateNewsstand()
     if (consume('radio')) cycleStation(1)
     // CAM / C / V: classic → CHASE 3D → FREE 3D → birds → classic.
     // First press leaves iso into real perspective (what players expect from C).
@@ -1314,7 +1317,7 @@ function loop(now) {
 
     // Context priority: dialogue → mission/transit → nearby ride. Touch GAS
     // is a distinct input from keyboard E, so it can never eject the rider.
-    const ctx = contextAction(world.vehicles, [recordShopQuest(), storyContext(), sportsContext(), printStudioContext(), missionContext(), transitAction(), interiorDoorContext(), labFrontContext(), storefrontContext(), shopContext(), digContext(), boothContext(), gigContext(), coffeeContext(), streetStoryContext()])
+    const ctx = contextAction(world.vehicles, [recordShopQuest(), storyContext(), sportsContext(), printStudioContext(), missionContext(), transitAction(), interiorDoorContext(), labFrontContext(), newsstandContext(), storefrontContext(), shopContext(), digContext(), boothContext(), gigContext(), coffeeContext(), streetStoryContext()])
     const controls = player.vehicle?.controls
     const dialogueBlocking = isDialogueBlocking()
     const missionAction = missionActionLabel()
@@ -1388,6 +1391,7 @@ function loop(now) {
         else if (ctx.kind === 'interior-enter') enterInterior(ctx.target)
         else if (ctx.kind === 'interior-exit') exitInterior()
         else if (ctx.kind === 'lab-door') openLabRoom(ctx.target)
+        else if (ctx.kind === 'newsstand') openPhone('news')
         else if (ctx.kind === 'gig') { const problem = startGig(ctx.target); if (problem) toast(problem, 3) }
         else if (ctx.kind === 'coffee') buyCoffee()
         else if (ctx.kind === 'street-story') talkToStreetStory(ctx.target)

@@ -33,6 +33,7 @@ export const CHANGELOG: readonly ChangeDay[] = [
   {
     date: "2026-12-08",
     changes: [
+      { kind: "new", open: "world", text: "The newsstand on Atlantic Ave carries the RAF DAILY lead and the latest score. Walk up and press Read to open the paper on Raf’s phone." },
       { kind: "new", open: "talks", text: "NOTES has one Talks tab now: slides, events, podcasts and press together. First deck up, also at raffi.computer/talks: Same Decision, Different Path, a guest session on agent drift in finance." },
       { kind: "new", open: "world", text: "Raf’s phone in Raffi World has a News tab: today’s RAF DAILY headlines and the scores for his teams, live from the same feeds as the desktop." },
       { kind: "new", open: "scores", text: "RAF DAILY opens with The Box: any game on now and last night’s results for Raf’s teams, above the first headline. Tap it for the full scores." },
