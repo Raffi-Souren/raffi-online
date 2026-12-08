@@ -323,8 +323,8 @@ var { font-family: var(--serif); font-style: italic; }
 .ledger td:nth-child(2) em { color: var(--muted); font-style: normal; }
 .ledger td.hot { color: var(--coral); }
 .ledger td.ok { color: var(--teal); }
-.conserve { margin: 26px 0 0; display: flex; align-items: baseline; gap: 26px; }
-.conserve .law { font: 400 38px/1 var(--serif); white-space: nowrap; }
+.conserve { margin: 26px 0 0; display: flex; align-items: center; gap: 26px; }
+.conserve .law { font: 400 38px/1 var(--serif); white-space: nowrap; display: flex; flex-direction: column; gap: 8px; }
 .conserve .small { font-size: 18px; }
 
 /* ---------- 18 field ---------- */
@@ -673,7 +673,7 @@ html.presenter .field, html.presenter .hint { display: none; }
               </svg>
               <button type="button" class="node" data-node="identity" data-row="1" data-status="partly" style="left:0;top:0;--c:var(--violet)"><span class="chip chip--partly">Partly measured</span><span class="node-name">Person &amp; delegated identity</span><span class="node-dt">Authority drift</span></button>
               <button type="button" class="node" data-node="workspace" data-row="1" data-status="open" style="left:316px;top:0;--c:var(--muted)"><span class="chip chip--open">Open</span><span class="node-name">Sandboxed workspace</span><span class="node-dt">Environment drift</span></button>
-              <button type="button" class="node" data-node="policy" data-row="1" data-status="partly" style="left:632px;top:0;--c:var(--coral)"><span class="chip chip--partly">Partly measured</span><span class="node-name">Policy &amp; evaluators</span><span class="node-dt">Reference drift</span></button>
+              <button type="button" class="node" data-node="policy" data-row="1" data-status="open" style="left:632px;top:0;--c:var(--coral)"><span class="chip chip--open">Open</span><span class="node-name">Policy &amp; evaluators</span><span class="node-dt">Reference drift</span></button>
               <button type="button" class="node" data-node="models" data-row="2" data-status="measured" style="left:0;top:196px;--c:var(--gold)"><span class="chip chip--measured">Measured</span><span class="node-name">Model gateway &amp; models</span><span class="node-dt">Output drift</span></button>
               <button type="button" class="node" data-node="control" data-row="2" data-status="measured" style="left:316px;top:196px;--c:var(--teal)"><span class="chip chip--measured">Measured</span><span class="node-name">Agent control plane</span><span class="node-dt">Path drift</span></button>
               <button type="button" class="node" data-node="tools" data-row="2" data-status="measured" style="left:632px;top:196px;--c:var(--teal)"><span class="chip chip--measured">Measured</span><span class="node-name">Tool gateway (MCP) &amp; tools</span><span class="node-dt">Tool &amp; result drift</span></button>
@@ -695,7 +695,7 @@ html.presenter .field, html.presenter .hint { display: none; }
     <section class="slide" data-chapter="Outputs" data-title="Ask the same question twice" data-glow="tr">
       <p class="kicker">Where it started<span class="sep">/</span>AI4F @ ACM ICAIF 2025</p>
       <h2 class="h2">Ask the same question twice</h2>
-      <p class="lede">480 runs at temperature 0 with a fixed seed, 16 per condition: SQL, summarization and RAG over SEC filings, on local and cloud providers.</p>
+      <p class="lede">480 runs with a fixed seed, 16 per condition, at temperatures 0 and 0.2: SQL, summarization and RAG over SEC filings, on local and cloud providers.</p>
       <div class="stats">
         <div class="stat" style="--c:var(--teal)"><div class="num">100%</div><div class="what">7–20B configurations</div><div class="sub">up to 100% identical outputs</div></div>
         <div class="stat" style="--c:var(--gold)"><div class="num">56–100%</div><div class="what">40–70B configurations</div><div class="sub">task-dependent</div></div>
@@ -714,7 +714,7 @@ html.presenter .field, html.presenter .hint { display: none; }
       </div>
       <p class="source">Khatchadourian &amp; Franco, “LLM Output Drift: Cross-Provider Validation &amp; Mitigation for Financial Workflows,” arXiv:2511.07585 · bounded finding for the tested configurations.</p>
       <aside class="notes">
-        <p>Where this started: the AI4F workshop at ICAIF last year, with Rolando Franco. Same prompt, temperature zero, fixed seed, sixteen runs per condition.</p>
+        <p>Where this started: the AI4F workshop at ICAIF last year, with Rolando Franco. Same prompt, fixed seed, sixteen runs per condition, at temperatures zero and 0.2: 480 runs in all.</p>
         <p>The tested 7–20B configurations reached up to 100% identical outputs; the 120B configuration managed 12.5%. For the 7B model, RAG went from 100% at temperature 0 to 56% at 0.2, while SQL stayed at 100%.</p>
         <p>The lesson was not “use small models.” It was: measure the exact configuration you deploy.</p>
       </aside>
@@ -906,19 +906,19 @@ html.presenter .field, html.presenter .hint { display: none; }
       <p class="kicker">AI4F @ ACM ICAIF 2026<span class="sep">/</span>poster</p>
       <h2 class="h2">A repeated verdict is only part of the result</h2>
       <div class="stats stats--sm">
-        <div class="stat"><div class="num">1,080</div><div class="sub">episodes scheduled in τ-Knowledge banking</div></div>
-        <div class="stat" style="--c:var(--teal)"><div class="num">1,033</div><div class="sub">outcomes known</div></div>
-        <div class="stat" style="--c:var(--coral)"><div class="num">47</div><div class="sub">outcomes unknown</div></div>
+        <div class="stat" style="--c:var(--teal)"><div class="num">121</div><div class="what">Structural checks only</div><div class="sub">successes of 270 · 10 unknown</div></div>
+        <div class="stat" style="--c:var(--blue)"><div class="num">81</div><div class="what">+ generative JSON gate</div><div class="sub">successes of 270 · 7 unknown</div></div>
+        <div class="stat" style="--c:var(--coral)"><div class="num">70</div><div class="what">+ typed-choice gate</div><div class="sub">successes of 270 · 7 unknown</div></div>
       </div>
       <ol class="findings">
-        <li data-step="1">Structural checks alone completed more primary tasks than either model-based gate-and-recovery bundle. Input limits and recovery behavior are part of that comparison.</li>
+        <li data-step="1">Each arm is a complete gate-and-recovery configuration, so input limits and recovery behavior shape the result, not only the gate’s judgment. The order holds under every assignment of the unknown outcomes.</li>
         <li data-step="2">The typed-choice bundle had lower mean episode cost on complete task pairs, yet fewer successes under every assignment of the unknown outcomes.</li>
         <li data-step="3">In fixed-state probes, higher repeated decision agreement came with lower agreement with the constructed policy labels.</li>
       </ol>
-      <p class="source">“Evidence Before Execution in Financial Agent Gates,” AI4F @ ICAIF 2026 · OpenReview VWQqIgrKw4 · DeepSeek and Gemini generator cohorts; missing outcomes left the planned confirmatory tests unavailable, so comparisons are descriptive</p>
+      <p class="source">“Evidence Before Execution in Financial Agent Gates,” AI4F @ ICAIF 2026 · OpenReview VWQqIgrKw4 · primary cohort, 90 tasks × 3 trials per arm, of 1,080 episodes in three cohorts · missing outcomes left the planned tests unavailable, so comparisons are descriptive</p>
       <aside class="notes">
-        <p>Authority, part one: gates. The banking study scheduled 1,080 episodes in τ-Knowledge.</p>
-        <p>Structural checks alone completed more tasks than either model-based gate-and-recovery bundle. The cheaper typed-choice gate completed fewer tasks however you fill in the 47 unknowns. And in fixed-state probes, more repeatable verdicts came with lower agreement with the constructed rules. Repeating a verdict is not the same as applying the rule.</p>
+        <p>Authority, part one: gates. In the primary banking cohort each arm had 270 scheduled episodes. Structural checks alone: 121 successes. Adding the generative JSON gate: 81. The typed-choice gate: 70.</p>
+        <p>Each arm is a full gate-and-recovery configuration, so input limits and recovery shape the result, not only the judge, and the order holds however you fill in the unknowns. The typed-choice gate cost less per episode but completed fewer tasks. And in fixed-state probes, more repeatable verdicts came with lower agreement with the constructed rules. Repeating a verdict is not the same as applying the rule.</p>
       </aside>
     </section>
 
@@ -937,7 +937,7 @@ html.presenter .field, html.presenter .hint { display: none; }
           <tr data-step="5"><td>5</td><td>Reserve and commit B</td><td class="ok">$40</td><td>$0</td><td>2</td></tr>
         </tbody>
       </table>
-      <p class="conserve" data-step="6"><span class="law"><var>C</var> + <var>U</var> ≤ <var>B</var> · <var>I</var> ≤ <var>K</var></span><span class="small"><var>B</var> is the exposure budget, <var>K</var> the invocation limit. A $40 refund can fit under a $100 ceiling and still repeat an instruction.</span></p>
+      <p class="conserve" data-step="6"><span class="law"><span><var>C</var> + <var>U</var> ≤ <var>B</var></span><span><var>I</var> ≤ <var>K</var></span></span><span class="small"><var>B</var> is the exposure budget, <var>K</var> the invocation limit. A $40 refund can fit under a $100 ceiling and still repeat an instruction.</span></p>
       <p class="source">Illustrative walk-through · GrantDrift companion study, “Reauthorization Is Not Reset: Validating Obligation and Budget Conservation in Payment Agents”; its contract is summarized in the AI4F 2026 paper</p>
       <aside class="notes">
         <p>Authority, part two: the companion study I call GrantDrift. A payment agent reserves $40 for a refund. Then approval changes. The new approval says what may happen next; it does not settle the reservation that is still out there.</p>
@@ -1479,7 +1479,7 @@ html.presenter .field, html.presenter .hint { display: none; }
   const MAP = {
     identity: { name: "Person & delegated identity", drift: "Authority drift", c: "var(--violet)", status: "partly", what: "An agent acts for a named person and can inherit everything that person can reach, including access nobody remembers granting. A fresh approval can authorize the next step without settling earlier work.", ev: "The GrantDrift contract tracks committed effects, unresolved reservations and consumed invocations, so renewed approval cannot silently reset earlier obligations. Evaluated on synthetic payment histories.", src: "GrantDrift companion study · summarized in the AI4F 2026 paper" },
     workspace: { name: "Sandboxed workspace", drift: "Environment drift", c: "var(--muted)", status: "open", what: "Laptop or managed sandbox: image, dependencies, network egress. In NVIDIA OpenShell, filesystem and process rules are fixed when a sandbox starts, while network rules can change as it runs.", ev: "Record the sandbox image and policy version in the run manifest, and replay after a policy change. The sandbox’s allow and deny log is a candidate observer outside the agent’s process. Not yet measured.", src: "NVIDIA OpenShell documentation, v0.1.11 · open question" },
-    policy: { name: "Policy & evaluators", drift: "Reference drift", c: "var(--coral)", status: "partly", num: "19/50", numLabel: "first decisions matched the label, with 50/50 repeated", what: "Labels, rules and even word meanings move while the evaluator stays frozen. A consistent classifier can be consistently wrong.", ev: "A 7B model gave the same disposition on all eight runs of all 50 synthetic alerts; 19 first decisions matched the authored label, and two escalations were dismissed every time.", src: "Measuring LLM Consistency for Financial Inference · JFDS, under review" },
+    policy: { name: "Policy & evaluators", drift: "Reference drift", c: "var(--coral)", status: "open", what: "Labels, rules and even word meanings move while the evaluator stays frozen, so a check that passed last quarter can fail today without the model changing.", ev: "Not yet measured. It needs a changed reference: two versions of a label set or policy applied to the same cases. A fixed-label check, like the 19/50 result later in the talk, measures accuracy rather than reference drift.", src: "Open question" },
     models: { name: "Model gateway & models", drift: "Output drift", c: "var(--gold)", status: "measured", num: "12.5%", numLabel: "identical outputs, tested 120B configuration at T=0", what: "Same prompt, same settings, different output, across sizes, providers and tasks.", ev: "At temperature 0 the tested 7–20B configurations reached up to 100% identical outputs; the 120B configuration 12.5% (95% CI 3.5–36.0%). RAG lost repeatability faster than SQL as temperature rose.", src: "LLM Output Drift · AI4F @ ICAIF 2025 · arXiv:2511.07585" },
     control: { name: "Agent control plane", drift: "Path drift", c: "var(--teal)", status: "measured", num: "45–52%", numLabel: "strong path agreement, with 94–95% decision agreement", what: "Retries, recovery and planning change which tools run, with which inputs, in which order, even when the final decision repeats.", ev: "Across 570 prospective API episodes, decisions agreed 94–95% of the time while strong trajectories agreed 45–52%. Diagnostic: one coverage gate missed by a single group.", src: "DFAH-Bench · arXiv:2607.20491" },
     tools: { name: "Tool gateway (MCP) & tools", drift: "Tool & result drift", c: "var(--teal)", status: "measured", num: "67–69%", numLabel: "agreement on tool names alone", what: "A new tool version, a different argument scope or a changed result is a different path. Which version each endpoint sees belongs in the configuration.", ev: "Exact tool-name paths agreed 66.9–69.4%; adding canonical arguments and result digests drops agreement to 45.0–51.5%.", src: "DFAH-Bench public diagnostic" },
