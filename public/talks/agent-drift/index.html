@@ -706,9 +706,8 @@ html.presenter .field, html.presenter .hint { display: none; }
           <caption>RAG consistency by temperature</caption>
           <thead><tr><th>Temperature</th><th>Qwen2.5-7B</th><th>Llama-3.3-70B</th><th>GPT-OSS-120B</th></tr></thead>
           <tbody>
-            <tr><td>0.0</td><td>93.75%</td><td>75.0%</td><td>12.5%</td></tr>
-            <tr><td>0.2</td><td>56.25%</td><td>43.75%</td><td>6.25%</td></tr>
-            <tr><td>1.0</td><td>18.75%</td><td>12.5%</td><td>0%</td></tr>
+            <tr><td>0.0</td><td>100%</td><td>75.0%</td><td>12.5%</td></tr>
+            <tr><td>0.2</td><td>56.3%</td><td>56.3%</td><td>12.5%</td></tr>
           </tbody>
         </table>
         <p class="small">Temperature 0 is not a guarantee, and parameter count does not predict repeatability. Measure the exact model, provider path, task and harness you deploy.</p>
@@ -716,7 +715,7 @@ html.presenter .field, html.presenter .hint { display: none; }
       <p class="source">Khatchadourian &amp; Franco, “LLM Output Drift: Cross-Provider Validation &amp; Mitigation for Financial Workflows,” arXiv:2511.07585 · bounded finding for the tested configurations.</p>
       <aside class="notes">
         <p>Where this started: the AI4F workshop at ICAIF last year, with Rolando Franco. Same prompt, temperature zero, fixed seed, sixteen runs per condition.</p>
-        <p>The tested 7–20B configurations reached up to 100% identical outputs; the 120B configuration managed 12.5%. RAG at temperature 0.2 dropped from about 94% to 56% for the 7B model.</p>
+        <p>The tested 7–20B configurations reached up to 100% identical outputs; the 120B configuration managed 12.5%. For the 7B model, RAG went from 100% at temperature 0 to 56% at 0.2, while SQL stayed at 100%.</p>
         <p>The lesson was not “use small models.” It was: measure the exact configuration you deploy.</p>
       </aside>
     </section>
