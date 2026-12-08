@@ -397,7 +397,10 @@ var { font-family: var(--serif); font-style: italic; }
 .trail td { padding: 12px 14px; border-bottom: 1px solid var(--line); vertical-align: top; font: 400 19px/1.35 var(--sans); }
 .trail td:first-child { padding-left: 0; font: 500 13.5px/1.5 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--dim); width: 300px; }
 .trail td:last-child { font: 400 15px/1.45 var(--mono); color: var(--muted); width: 300px; text-align: right; padding-right: 0; }
-.trail a { text-decoration: none; border-bottom: 1px solid var(--line-3); }
+.trail a, .source a { color: var(--text); text-decoration: none; border-bottom: 1px solid var(--line-3); }
+.source a { color: var(--muted); }
+.trail td:first-child a { color: inherit; }
+.trail td a:hover, .source a:hover { color: var(--gold); border-bottom-color: var(--gold); }
 .trail .rel td { color: var(--muted); }
 
 /* ---------- reduced motion ---------- */
@@ -589,7 +592,7 @@ html.presenter .field, html.presenter .hint { display: none; }
       </svg>
       <aside class="notes">
         <p>Thank the hosts and everyone joining. About 35 minutes, then discussion.</p>
-        <p>Everything here is public: papers, code and a pip-installable package. Two items are flagged on their slides: one manuscript under review and one companion study.</p>
+        <p>The papers, code and pip-installable package are public, with two exceptions flagged on their slides: a journal manuscript under review, and the GrantDrift companion study, accepted at an ICAIF 2026 workshop but not publicly available.</p>
         <p>The talk is in the title: a repeated answer is not a repeated process.</p>
       </aside>
     </section>
@@ -712,7 +715,7 @@ html.presenter .field, html.presenter .hint { display: none; }
         </table>
         <p class="small">Temperature 0 is not a guarantee, and parameter count does not predict repeatability. Measure the exact model, provider path, task and harness you deploy.</p>
       </div>
-      <p class="source">Khatchadourian &amp; Franco, “LLM Output Drift: Cross-Provider Validation &amp; Mitigation for Financial Workflows,” arXiv:2511.07585 · bounded finding for the tested configurations.</p>
+      <p class="source">Khatchadourian &amp; Franco, “LLM Output Drift: Cross-Provider Validation &amp; Mitigation for Financial Workflows,” <a href="https://arxiv.org/abs/2511.07585" target="_blank" rel="noopener">arXiv:2511.07585</a> · bounded finding for the tested configurations.</p>
       <aside class="notes">
         <p>Where this started: the AI4F workshop at ICAIF last year, with Rolando Franco. Same prompt, fixed seed, sixteen runs per condition, at temperatures zero and 0.2: 480 runs in all.</p>
         <p>At temperature 0, Qwen2.5-7B and Granite-3-8B repeated the same output in all 16 runs of each task. GPT-OSS-120B did so in 12.5% of runs. For the 7B model, RAG went from 100% at temperature 0 to 56% at 0.2, while SQL stayed at 100%.</p>
@@ -731,7 +734,7 @@ html.presenter .field, html.presenter .hint { display: none; }
         <div class="card" style="--c:var(--violet)"><p class="label">04</p><h3>Governance mapping</h3><p>Evidence mapped to SR 11-7, ECOA/FCRA, GDPR Art. 22 and FSB expectations, as design aids rather than certification.</p></div>
       </div>
       <p class="pivot" data-step="1">Outputs were the easy part. <span class="c-coral">Agents don’t just answer. They act.</span></p>
-      <p class="source">Open-source drift runner and workshop labs: github.com/ibm-client-engineering/output-drift-financial-llms</p>
+      <p class="source">Open-source drift runner and workshop labs: <a href="https://github.com/ibm-client-engineering/output-drift-financial-llms" target="_blank" rel="noopener">github.com/ibm-client-engineering/output-drift-financial-llms</a></p>
       <aside class="notes">
         <p>From that we built the drift runner: deterministic retrieval ordering, replay records with hashes, cross-provider checks, and a mapping to SR 11-7 and its peers as design aids.</p>
         <p>Then the obvious problem: we were measuring answers. Agents act. (Optional slide if time is short.)</p>
@@ -753,7 +756,7 @@ html.presenter .field, html.presenter .hint { display: none; }
         <div class="lane"><span class="lane-k">Run 3</span><span class="tool">get_customer_profile</span><span class="arr">→</span><span class="tool">check_sanctions</span><span class="arr">→</span><span class="tool">calculate_risk_score</span><span class="arr">→</span><span class="decision">Escalate</span></div>
       </div>
       <p class="score" data-step="2"><span class="c-gold">DAR 3/3 = 1.00</span><span class="sep">·</span><span class="c-teal">TAR 2/3 = 0.67</span><span class="small">Illustration with the compliance-triage tools from the benchmark.</span></p>
-      <p class="source">Replayable Financial Agents, arXiv:2601.15322 · DFAH-Bench, arXiv:2607.20491</p>
+      <p class="source">Replayable Financial Agents, <a href="https://arxiv.org/abs/2601.15322" target="_blank" rel="noopener">arXiv:2601.15322</a> · DFAH-Bench, <a href="https://arxiv.org/abs/2607.20491" target="_blank" rel="noopener">arXiv:2607.20491</a></p>
       <aside class="notes">
         <p>Replay is the agent version of asking twice. Two numbers per case: did the repeats reach the same decision, and did they take the same tool path?</p>
         <p>Here all three runs escalate, so decision agreement is 1.0. One run checks sanctions before pulling the profile, so path agreement is two thirds. Strong path agreement also compares the arguments and the returned results.</p>
@@ -771,7 +774,7 @@ html.presenter .field, html.presenter .hint { display: none; }
         <div class="axis"><span class="k"></span><span class="ticks"><span>0</span><span>25</span><span>50</span><span>75</span><span>100%</span></span><span class="v"></span></div>
       </div>
       <p class="caveat" data-step="3">570 of 600 planned episodes in 190 three-replay groups. One predeclared coverage gate missed by a single group, so these aggregates are diagnostic, not a provider ranking. A path difference is evidence for review, not automatically a task failure.</p>
-      <p class="source">“DFAH-Bench: What Agreement Leaves Unmeasured in Financial Agents,” arXiv:2607.20491 · exact ranges 94.2–95.1%, 66.9–69.4%, 45.0–51.5%</p>
+      <p class="source">“DFAH-Bench: What Agreement Leaves Unmeasured in Financial Agents,” <a href="https://arxiv.org/abs/2607.20491" target="_blank" rel="noopener">arXiv:2607.20491</a> · exact ranges 94.2–95.1%, 66.9–69.4%, 45.0–51.5%</p>
       <aside class="notes">
         <p>This is the headline. In a prospective diagnostic across API models, decisions agreed about 95% of the time. Exact tool-name paths agreed about two thirds of the time. Including arguments and results, about half.</p>
         <p>Two caveats I always state: one coverage gate missed by a single group, so this is diagnostic rather than a ranking; and a different path is a reason to look, not proof of failure.</p>
@@ -798,7 +801,7 @@ html.presenter .field, html.presenter .hint { display: none; }
         </div>
       </div>
       <p class="takeaway" data-step="1">The two gaps cancel. One of 97 unanimous-decision groups still changed its tool path. <b>Report case-level agreement, with denominators.</b></p>
-      <p class="source">“When Replay Agreement Misleads: Capture Loss and Cancellation in Local Agents,” SLM-Agents @ NeurIPS 2026 · OpenReview njEKVxonV2</p>
+      <p class="source">“When Replay Agreement Misleads: Capture Loss and Cancellation in Local Agents,” <a href="https://slmw2026.github.io/" target="_blank" rel="noopener">SLM-Agents @ NeurIPS 2026</a> · <a href="https://openreview.net/forum?id=njEKVxonV2" target="_blank" rel="noopener">OpenReview njEKVxonV2</a></p>
       <aside class="notes">
         <p>Averages can hide exactly what you care about. 800 episodes from one 7B configuration: decision agreement and path agreement are both 99.625%, so the gap looks like zero.</p>
         <p>It is zero because two cases cancel: one with unanimous decisions and a changing path, one with the reverse. Report per case, with denominators.</p>
@@ -819,7 +822,7 @@ html.presenter .field, html.presenter .hint { display: none; }
         <div class="meter" style="--c:var(--gold);--v:.5"><div class="meter-top"><span class="name">Required-tool-name check</span><span class="v">24 / 48</span></div><div class="bar"><span></span></div><p>Per deletion condition. Self-contained cases require no calls, so their omissions pass.</p></div>
         <div class="meter" style="--c:var(--teal);--v:1"><div class="meter-top"><span class="name">Dispatcher comparison</span><span class="v">48 / 48</span></div><div class="bar"><span></span></div><p>Per deletion condition, with no unchanged record rejected. Same process as the agent: consistency, not independence.</p></div>
       </div>
-      <p class="source">SLM-Agents @ NeurIPS 2026 · paired views of the same 48 executions, not additional model trials</p>
+      <p class="source"><a href="https://openreview.net/forum?id=njEKVxonV2" target="_blank" rel="noopener">SLM-Agents @ NeurIPS 2026 paper</a> · paired views of the same 48 executions, not additional model trials</p>
       <aside class="notes">
         <p>Second failure: the record itself. We took 48 perfectly agreeing executions and deleted calls from copies of the records, first the first call, then all of them. Agreement stayed perfect, because identical omissions still agree.</p>
         <p>Checking required tool names caught half. Comparing against the dispatcher’s own record caught all of them. Caveat: that observer shares the agent’s process, so it verifies consistency for these faults, not independent attestation.</p>
@@ -841,7 +844,7 @@ html.presenter .field, html.presenter .hint { display: none; }
         <li>Immutable run plans, append-only episode artifacts, verified reports</li>
         <li>Declarative policies with shadow, then blocking, CI and release gates</li>
       </ul>
-      <p class="source">Implemented in the open-source dfah-bench package (PyPI) · design notes in the public repository</p>
+      <p class="source">Implemented in the open-source <a href="https://pypi.org/project/dfah-bench/" target="_blank" rel="noopener">dfah-bench package (PyPI)</a> · <a href="https://ibm-client-engineering.github.io/output-drift-financial-llms/dfah/design/" target="_blank" rel="noopener">design notes</a> in the public repository</p>
       <aside class="notes">
         <p>So the measurement contract has three outcomes, not two: repeated, varied, and insufficient evidence. A missing channel makes the metric unavailable, never silently 100% or 0%.</p>
         <p>That is built into the open-source package, along with manifests, immutable run plans and shadow-then-blocking gates.</p>
@@ -864,7 +867,7 @@ html.presenter .field, html.presenter .hint { display: none; }
         </div>
       </div>
       <p class="takeaway" data-step="1">Across nine model–benchmark configurations, consistency and first-run label agreement correlated at r = −0.21: descriptive, with shared models and cases (all 16 complete configurations: r = +0.02). <b>Measure both. Count errors by disposition.</b></p>
-      <p class="source">Khatchadourian, “Measuring LLM Consistency for Financial Inference,” The Journal of Financial Data Science (under review) · Qwen 2.5 7B, 50 synthetic compliance alerts</p>
+      <p class="source">Khatchadourian, “Measuring LLM Consistency for Financial Inference,” <a href="https://www.pm-research.com/content/iijjfds" target="_blank" rel="noopener">The Journal of Financial Data Science</a> (under review) · Qwen 2.5 7B, 50 synthetic compliance alerts</p>
       <aside class="notes">
         <p>Now accuracy, from the JFDS manuscript, which is under review. On 50 synthetic compliance alerts, the 7B model gave the same disposition on all eight runs of every alert. Its first decision matched the authored label on 19.</p>
         <p>Two alerts labeled for escalation were dismissed on every single run. Repeatability made that error systematic. Across configurations, consistency and label agreement are not detectably related, so measure both and count errors by disposition.</p>
@@ -893,7 +896,7 @@ html.presenter .field, html.presenter .hint { display: none; }
         </div>
       </div>
       <p class="takeaway" data-step="3">If an LLM scores sentiment, assigns sectors or proposes peers for a quant model, measure its within-case variance on the scale that model uses.</p>
-      <p class="source">JFDS manuscript (under review) · illustration with assumed variances and independent cases</p>
+      <p class="source"><a href="https://www.pm-research.com/content/iijjfds" target="_blank" rel="noopener">The Journal of Financial Data Science</a> manuscript (under review) · illustration with assumed variances and independent cases</p>
       <aside class="notes">
         <p>For the quants: run-to-run variation is a variance term. Split scoring error into a between-case part and a within-case part.</p>
         <p>If within-case variance is 0.4 and between-case 0.3, deliberately large, you need seven thirds of the validation sample: 234 adjudicated transcripts instead of 100. Averaging k runs divides the drift term by k.</p>
@@ -915,7 +918,7 @@ html.presenter .field, html.presenter .hint { display: none; }
         <li data-step="2">Compared with the generative JSON gate, typed choice cost less per episode on complete task pairs and had fewer successes under every assignment of the unknown outcomes.</li>
         <li data-step="3">In fixed-state probes, higher repeated decision agreement came with lower agreement with the constructed policy labels.</li>
       </ol>
-      <p class="source">“Evidence Before Execution in Financial Agent Gates,” AI4F @ ICAIF 2026 · OpenReview VWQqIgrKw4 · primary cohort, 90 tasks × 3 trials per arm, of 1,080 episodes in three cohorts · missing outcomes left the planned tests unavailable, so comparisons are descriptive</p>
+      <p class="source">“Evidence Before Execution in Financial Agent Gates,” AI4F @ ICAIF 2026 · primary cohort, 90 tasks × 3 trials per arm, of 1,080 episodes in three cohorts · missing outcomes left the planned tests unavailable, so comparisons are descriptive</p>
       <aside class="notes">
         <p>Authority, part one: gates. In the primary banking cohort each arm had 270 scheduled episodes. Structural checks alone: 121 successes. Adding the generative JSON gate: 81. The typed-choice gate: 70.</p>
         <p>Each arm is a full gate-and-recovery configuration, so input limits and recovery shape the result, not only the judge, and the order holds however you fill in the unknowns. Compared with generative JSON, typed choice cost less per episode on complete task pairs and completed fewer tasks. And in fixed-state probes, more repeatable verdicts came with lower agreement with the constructed rules. Repeating a verdict is not the same as applying the rule.</p>
@@ -924,7 +927,7 @@ html.presenter .field, html.presenter .hint { display: none; }
 
     <!-- 16 -->
     <section class="slide" data-chapter="Authority" data-title="Fresh approval is not a reset" data-glow="gold">
-      <p class="kicker">GrantDrift<span class="sep">/</span>companion study</p>
+      <p class="kicker">GrantDrift<span class="sep">/</span>accepted companion study</p>
       <h2 class="h2">Fresh approval is not a reset</h2>
       <p class="lede">Approval says what an agent may do next. It does not settle earlier work or restore allowance already used.</p>
       <table class="ledger">
@@ -938,9 +941,9 @@ html.presenter .field, html.presenter .hint { display: none; }
         </tbody>
       </table>
       <p class="conserve" data-step="6"><span class="law"><span><var>C</var> + <var>U</var> ≤ <var>B</var></span><span><var>I</var> ≤ <var>K</var></span></span><span class="small"><var>B</var> is the exposure budget, <var>K</var> the invocation limit. A $40 refund can fit under a $100 ceiling and still repeat an instruction.</span></p>
-      <p class="source">Illustrative walk-through · GrantDrift companion study, “Reauthorization Is Not Reset: Validating Obligation and Budget Conservation in Payment Agents”; its contract is summarized in the AI4F 2026 paper</p>
+      <p class="source">Illustrative walk-through · GrantDrift, “Reauthorization Is Not Reset: Validating Obligation and Budget Conservation in Payment Agents,” accepted at the <a href="https://icaif-2026-workshop-financial-ai-security-safety-privacy.vercel.app/" target="_blank" rel="noopener">ACM ICAIF 2026 Workshop on Financial AI Security, Privacy and Safety</a></p>
       <aside class="notes">
-        <p>Authority, part two: the companion study I call GrantDrift. A payment agent reserves $40 for a refund. Then approval changes. The new approval says what may happen next; it does not settle the reservation that is still out there.</p>
+        <p>Authority, part two: GrantDrift, a companion study accepted at the ICAIF 2026 workshop on financial AI security, privacy and safety. A payment agent reserves $40 for a refund. Then approval changes. The new approval says what may happen next; it does not settle the reservation that is still out there.</p>
         <p>The agent has to cancel and release the old operation before the new one can commit, and the invocation it already used stays used. Conservation: committed plus pending never exceeds the budget, and invocations never exceed the limit. A ceiling check alone cannot see this.</p>
       </aside>
     </section>
@@ -966,7 +969,7 @@ html.presenter .field, html.presenter .hint { display: none; }
     <section class="slide" data-chapter="Field" data-title="Field note" data-glow="br">
       <p class="kicker">Field note<span class="sep">/</span>anonymized</p>
       <h2 class="h2">The questions were about sandboxes. The answers need evidence.</h2>
-      <p class="lede">A CIO and a security leader at a financial services company, working through agents for developers. Questions paraphrased; names and specifics removed.</p>
+      <p class="lede">A CIO and a security leader at a financial services company, planning agents for their developers. Questions paraphrased; names and details removed.</p>
       <div class="fq">
         <div class="card" data-step="1"><p class="q">Where should agent work run: a developer’s laptop or a managed workspace?</p><span class="chip">Environment</span></div>
         <div class="card" data-step="1"><p class="q">Whose permissions does the agent get, and which ones outlive its sandbox?</p><span class="chip chip--violet">Authority</span></div>
@@ -974,10 +977,11 @@ html.presenter .field, html.presenter .hint { display: none; }
         <div class="card" data-step="2"><p class="q">Can agent work be traced from requirement to release, back to the person who started it?</p><span class="chip chip--blue">Evidence</span></div>
         <div class="card" data-step="3"><p class="q">Can security findings reach the agent before it acts?</p><span class="chip chip--gold">Evidence first</span></div>
       </div>
-      <p class="takeaway" data-step="4">None of these questions is about accuracy. <b>Each one is a drift question in disguise.</b></p>
+      <p class="takeaway" data-step="4">Each question points to a layer on the map. <b>To answer any of them, you need a record of what the agent actually did.</b></p>
       <aside class="notes">
-        <p>A field note, anonymized. A CIO and a security leader at a financial services company were working through agents for their developers.</p>
-        <p>Their questions were about where the agent runs, whose permissions it carries, which tools it may use, whether work can be traced from requirement to release, and whether security feedback arrives in time. Every one of those is a drift question in disguise.</p>
+        <p>A field note, anonymized. A CIO and a security leader at a financial services company were planning agents for their developers.</p>
+        <p>They asked where agent work should run, whose permissions the agent carries, which tools it may use, whether work can be traced from requirement to release, and whether security findings reach the agent before it acts.</p>
+        <p>Each question points to a layer on the map: environment, authority, path and evidence. To answer any of them, you need a record of what the agent actually did. The next slide shows why the final result alone is not that record.</p>
       </aside>
     </section>
 
@@ -1090,7 +1094,7 @@ html.presenter .field, html.presenter .hint { display: none; }
       <p class="kicker">Open problems<span class="sep">/</span>where this room could push</p>
       <h2 class="h2">Six problems worth a paper</h2>
       <div class="ops">
-        <div class="card" style="--c:var(--gold)"><p class="label">01</p><h3>Thresholds for path agreement</h3><p>Threshold selection for LLM metrics starts from risk tolerance and ground truth (arXiv:2412.12148). What is the analogue when the metric is path agreement and the truth is a policy on acceptable paths?</p></div>
+        <div class="card" style="--c:var(--gold)"><p class="label">01</p><h3>Thresholds for path agreement</h3><p>Threshold selection for LLM metrics starts from risk tolerance and ground truth (<a href="https://arxiv.org/abs/2412.12148" target="_blank" rel="noopener">arXiv:2412.12148</a>). What is the analogue when the metric is path agreement and the truth is a policy on acceptable paths?</p></div>
         <div class="card" style="--c:var(--coral)"><p class="label">02</p><h3>Materiality</h3><p>When does a path difference change the result? That takes independent adjudication, not more agreement statistics.</p></div>
         <div class="card" style="--c:var(--coral)"><p class="label">03</p><h3>Reference drift</h3><p>Labels, policies and word meanings move. How often must evaluators and guardrails be re-validated, and against what?</p></div>
         <div class="card" style="--c:var(--teal)"><p class="label">04</p><h3>Error in quant pipelines</h3><p>When an LLM labels sentiment, sectors or peers that feed valuation or credit models, how much does run-to-run variance widen the intervals, and how many runs per case pay for themselves?</p></div>
@@ -1125,18 +1129,17 @@ html.presenter .field, html.presenter .hint { display: none; }
       <h2 class="h2 h2--sm">Read more</h2>
       <table class="trail">
         <tbody>
-          <tr><td>AI4F @ ACM ICAIF 2025</td><td>LLM Output Drift: Cross-Provider Validation &amp; Mitigation for Financial Workflows <span class="c-muted">(with Rolando Franco)</span></td><td><a href="https://arxiv.org/abs/2511.07585" target="_blank" rel="noopener">arXiv:2511.07585</a></td></tr>
-          <tr><td>Preprint 2026</td><td>Replayable Financial Agents: A Determinism-Faithfulness Assurance Harness for Tool-Using LLM Agents</td><td><a href="https://arxiv.org/abs/2601.15322" target="_blank" rel="noopener">arXiv:2601.15322</a></td></tr>
-          <tr><td>Preprint 2026</td><td>DFAH-Bench: What Agreement Leaves Unmeasured in Financial Agents</td><td><a href="https://arxiv.org/abs/2607.20491" target="_blank" rel="noopener">arXiv:2607.20491</a> · <a href="https://pypi.org/project/dfah-bench/" target="_blank" rel="noopener">PyPI</a></td></tr>
-          <tr><td>AI4F @ ACM ICAIF 2026 · poster</td><td>The Determinism–Faithfulness Assurance Harness (DFAH): Evidence Before Execution in Financial Agent Gates</td><td><a href="https://openreview.net/forum?id=VWQqIgrKw4" target="_blank" rel="noopener">OpenReview</a></td></tr>
-          <tr><td>SLM-Agents @ NeurIPS 2026 · poster</td><td>When Replay Agreement Misleads: Capture Loss and Cancellation in Local Agents</td><td><a href="https://openreview.net/forum?id=njEKVxonV2" target="_blank" rel="noopener">OpenReview</a></td></tr>
-          <tr><td>J. Financial Data Science</td><td>Measuring LLM Consistency for Financial Inference</td><td>under review</td></tr>
-          <tr><td>Companion study</td><td>GrantDrift · Reauthorization Is Not Reset: Validating Obligation and Budget Conservation in Payment Agents</td><td>companion manuscript</td></tr>
-          <tr class="rel"><td>Related</td><td>Sarmah et al., How to Choose a Threshold for an Evaluation Metric for Large Language Models</td><td><a href="https://arxiv.org/abs/2412.12148" target="_blank" rel="noopener">arXiv:2412.12148</a></td></tr>
+          <tr><td>AI4F @ ACM ICAIF 2025</td><td>LLM Output Drift: Cross-Provider Validation &amp; Mitigation for Financial Workflows <span class="c-muted">(with Rolando Franco)</span></td><td><a href="https://arxiv.org/abs/2511.07585" target="_blank" rel="noopener">arXiv:2511.07585 ↗</a></td></tr>
+          <tr><td>Preprint 2026</td><td>Replayable Financial Agents: A Determinism-Faithfulness Assurance Harness for Tool-Using LLM Agents</td><td><a href="https://arxiv.org/abs/2601.15322" target="_blank" rel="noopener">arXiv:2601.15322 ↗</a></td></tr>
+          <tr><td>Preprint 2026</td><td>DFAH-Bench: What Agreement Leaves Unmeasured in Financial Agents</td><td><a href="https://arxiv.org/abs/2607.20491" target="_blank" rel="noopener">arXiv:2607.20491 ↗</a> · <a href="https://pypi.org/project/dfah-bench/" target="_blank" rel="noopener">PyPI ↗</a></td></tr>
+          <tr><td><a href="https://icaif-2026-workshop-financial-ai-security-safety-privacy.vercel.app/" target="_blank" rel="noopener">Financial AI Security, Privacy &amp; Safety @ ACM ICAIF 2026</a></td><td>GrantDrift · Reauthorization Is Not Reset: Validating Obligation and Budget Conservation in Payment Agents</td><td>accepted companion study</td></tr>
+          <tr><td><a href="https://slmw2026.github.io/" target="_blank" rel="noopener">SLM-Agents @ NeurIPS 2026</a> · poster</td><td>When Replay Agreement Misleads: Capture Loss and Cancellation in Local Agents</td><td><a href="https://openreview.net/forum?id=njEKVxonV2" target="_blank" rel="noopener">OpenReview ↗</a></td></tr>
+          <tr><td><a href="https://www.pm-research.com/content/iijjfds" target="_blank" rel="noopener">The Journal of Financial Data Science</a></td><td>Measuring LLM Consistency for Financial Inference</td><td>under review</td></tr>
+          <tr class="rel"><td>Related</td><td>Sarmah et al., How to Choose a Threshold for an Evaluation Metric for Large Language Models</td><td><a href="https://arxiv.org/abs/2412.12148" target="_blank" rel="noopener">arXiv:2412.12148 ↗</a></td></tr>
         </tbody>
       </table>
       <aside class="notes">
-        <p>Reference slide for afterward: every paper, venue and link.</p>
+        <p>Reference slide for afterward: every paper, with links to the paper or its venue. GrantDrift is accepted but not publicly available, and the journal paper is under review, so those two link to the workshop and the journal.</p>
       </aside>
     </section>
 
@@ -1477,7 +1480,7 @@ html.presenter .field, html.presenter .hint { display: none; }
 
   /* ---------- the map ---------- */
   const MAP = {
-    identity: { name: "Person & delegated identity", drift: "Authority drift", c: "var(--violet)", status: "partly", what: "An agent acts for a named person and can inherit everything that person can reach, including access nobody remembers granting. A fresh approval can authorize the next step without settling earlier work.", ev: "The GrantDrift contract tracks committed effects, unresolved reservations and consumed invocations, so renewed approval cannot silently reset earlier obligations. Evaluated on synthetic payment histories.", src: "GrantDrift companion study · summarized in the AI4F 2026 paper" },
+    identity: { name: "Person & delegated identity", drift: "Authority drift", c: "var(--violet)", status: "partly", what: "An agent acts for a named person and can inherit everything that person can reach, including access nobody remembers granting. A fresh approval can authorize the next step without settling earlier work.", ev: "The GrantDrift contract tracks committed effects, unresolved reservations and consumed invocations, so renewed approval cannot silently reset earlier obligations. Evaluated on synthetic payment histories.", src: "GrantDrift companion study · accepted at the Financial AI Security, Privacy and Safety workshop @ ACM ICAIF 2026" },
     workspace: { name: "Sandboxed workspace", drift: "Environment drift", c: "var(--muted)", status: "open", what: "Laptop or managed sandbox: image, dependencies, network egress. In NVIDIA OpenShell, filesystem and process rules are fixed when a sandbox starts, while network rules can change as it runs.", ev: "Record the sandbox image and policy version in the run manifest, and replay after a policy change. The sandbox’s allow and deny log is a candidate observer outside the agent’s process. Not yet measured.", src: "NVIDIA OpenShell documentation, v0.1.11 · open question" },
     policy: { name: "Policy & evaluators", drift: "Reference drift", c: "var(--coral)", status: "open", what: "Labels, rules and even word meanings move while the evaluator stays frozen, so a check that passed last quarter can fail today without the model changing.", ev: "Not yet measured. It needs a changed reference: two versions of a label set or policy applied to the same cases. A fixed-label check, like the 19/50 result later in the talk, measures accuracy rather than reference drift.", src: "Open question" },
     models: { name: "Model gateway & models", drift: "Output drift", c: "var(--gold)", status: "measured", num: "12.5%", numLabel: "identical outputs, tested 120B configuration at T=0", what: "Same prompt, same settings, different output, across sizes, providers and tasks.", ev: "At temperature 0, Qwen2.5-7B and Granite-3-8B reached 100% identical outputs on each task. GPT-OSS-120B reached 12.5% (95% CI 3.5–36.0%). RAG lost repeatability faster than SQL as temperature rose.", src: "LLM Output Drift · AI4F @ ICAIF 2025 · arXiv:2511.07585" },
