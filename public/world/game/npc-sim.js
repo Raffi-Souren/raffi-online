@@ -11,7 +11,7 @@ import { SCRAP, stepScrap } from './scrap-core.js'
 import { knockdownEnds, knockdownPose, startKnockdown } from './knockdown-core.js'
 import { makePed, animatePed } from '../gen/peds.js'
 import { decidePolicy, verbDuration, reconsiderIn } from './npc-policy-core.js'
-import { pedestrianDetour } from './npc-navigation.js'
+import { pedestrianDetour, roomFrom, stepAside } from './npc-navigation.js'
 import { createActivityState, planActivity } from './npc-activity-core.js'
 import { actorCollisionBodies } from '../engine/actor-collisions.js'
 import {
@@ -24,6 +24,10 @@ import {
 
 const NPC_RADIUS = 0.4
 const POOL = 16 // budget-friendly; still enough for DAR/TAR signal
+// Once someone has made room for the police they keep it until the unit is
+// this much further out than their flee radius, so nobody edges back in and
+// out of its reach while it sits there.
+const POLICE_KEEP = 1.5
 
 /** @type {object[]} */
 let actors = []
@@ -110,6 +114,7 @@ export function initNpcSim({ scene, materials, atlas, collision, seed }) {
       nextReconsiderAt: 0,
       decisionIndex: 0,
       blockedFor: 0, detour: null, recoverUntil: 0, recoveries: 0, routeAgainAt: 0,
+      wary: false, roomAt: 0,
       phase,
     })
     startSnapshot.push({ id: 'npc-' + i, x, z, yaw, phase, goalX: x, goalZ: z })
@@ -151,6 +156,7 @@ export function resetNpcToStart() {
     a.verb = 'idle'
     a.target = null
     a.blockedFor = 0; a.detour = null; a.recoverUntil = 0; a.recoveries = 0; a.routeAgainAt = 0
+    a.wary = false; a.roomAt = 0
     delete a.mesh.userData.streetReaction
     delete a.mesh.userData.bump
     a.decisionIndex = 0
@@ -201,8 +207,13 @@ export function npcActivitySnapshot() {
 }
 
 /**
+ * `ctx.threatNear(x, z, r)`: what a pedestrian at (x, z) with flee radius `r`
+ * is threatened by. A place ({ x, z, yaw, speed, reach }: pursuit.js's
+ * pursuitUnitNear, police on the chase) is made room for: out of its way,
+ * then they stand and watch it. Any other truthy answer is a threat with no
+ * place, met by the policy's own flee.
  * @param {number} dt
- * @param {{ threatNear?: (x,z,r)=>boolean, hour?: number }} [ctx]
+ * @param {{ threatNear?: (x,z,r)=>(boolean|{ x: number, z: number, yaw?: number, speed?: number, reach?: number }|null), hour?: number }} [ctx]
  */
 export function updateNpcSim(dt, ctx = {}) {
   if (!actors.length || !collisionRef) return
@@ -225,9 +236,20 @@ export function updateNpcSim(dt, ctx = {}) {
     const a = actors[i]
     const streetReaction = a.mesh.userData.streetReaction
     const startled = streetReaction?.until > state.time
-    const threat = startled || (ctx.threatNear
-      ? ctx.threatNear(a.x, a.z, a.arch.policy?.fleeRadius || 7)
-      : false)
+    // Someone inside a shop doesn't see the police go by. Having made room,
+    // they ask a little further out (POLICE_KEEP), and the reach comes back
+    // scaled up with it: their own is that over POLICE_KEEP.
+    const radius = a.arch.policy?.fleeRadius || 7
+    const keep = a.wary ? POLICE_KEEP : 1
+    const near = !startled && ctx.threatNear && (state.interior || a.mesh.visible)
+      ? ctx.threatNear(a.x, a.z, radius * keep)
+      : null
+    const police = near && Number.isFinite(near.x) && Number.isFinite(near.z) && a.arch.tools?.includes('flee')
+      ? { ...near, reach: (Number(near.reach) || radius * keep) / keep }
+      : null
+    // The unit has gone: back to their day at once.
+    if (a.wary && !police) { a.wary = false; a.verbEndsAt = simTime }
+    const threat = startled || Boolean(near)
 
     let activityPlan = a.activity && !threat ? planActivity(a.activity, a.activityState, a, dt, vehicles) : null
     if (activityPlan && a.activity.social && state.mode === 'foot' && !state.interior) {
@@ -246,6 +268,31 @@ export function updateNpcSim(dt, ctx = {}) {
       a.verb = 'scrap'
     } else if (startled) {
       a.verb='flee';const dx=a.x-streetReaction.x,dz=a.z-streetReaction.z,d=Math.hypot(dx,dz)||1;a.goalX=a.x+dx/d*5;a.goalZ=a.z+dz/d*5
+    } else if (police) {
+      // Out of its way (npc-navigation's roomFrom / stepAside), then stand and
+      // watch it; watching, a unit has to come a little nearer to move them again.
+      const room = roomFrom(a, police)
+      const watching = a.verb === 'idle' && a.target === 'police'
+      let verb = room.clear < room.want - (watching ? 0.6 : 0.05) ? 'flee' : 'idle'
+      if (verb === 'flee') {
+        if (a.target !== 'police' || simTime >= a.roomAt) {
+          const bodies = actorCollisionBodies(vehicleObjects, a.x, a.z, a.mesh, 14)
+          const goal = stepAside(a, police, (from, to) => moveCircle(collisionRef, from.x, from.z, to.x - from.x, to.z - from.z, NPC_RADIUS + 0.035, bodies))
+          a.goalX = goal.x; a.goalZ = goal.z; a.roomAt = simTime + 0.3
+        }
+        // As clear as they can get from here (back to a wall, a stoop): they stand and watch.
+        if (Math.hypot(a.goalX - a.x, a.goalZ - a.z) < 0.5) verb = 'idle'
+      }
+      if (verb === 'idle') {
+        a.goalX = a.x; a.goalZ = a.z
+        const yaw = Math.atan2(police.x - a.x, police.z - a.z)
+        a.yaw += Math.atan2(Math.sin(yaw - a.yaw), Math.cos(yaw - a.yaw)) * Math.min(1, dt * 5)
+      }
+      if (a.verb !== verb || a.target !== 'police') {
+        a.decisionIndex++
+        if (recording && decisionBuf) decisionBuf.push({ t: simTime, actorId: a.id, verb, target: 'police' })
+      }
+      a.verb = verb; a.target = 'police'; a.wary = true
     } else if (activityPlan) {
       if (a.verb !== activityPlan.verb || a.target !== activityPlan.target) {
         a.decisionIndex++
@@ -345,10 +392,12 @@ export function updateNpcSim(dt, ctx = {}) {
     const oldX = a.x, oldZ = a.z
     // Jabbed: flinch on the spot for a beat before running off.
     const flinching = streetReaction && state.time - streetReaction.start < 0.35
+    // Making room for the police is a hurried walk (tools.flee.speedMultiplier), not a sprint.
+    const walkSpeed = a.activity?.walkSpeed || a.arch.speed?.walk || 1.4
     const wanted = simTime<a.recoverUntil || flinching || floored ? 0 : a.verb === 'flee'
-      ? (a.arch.speed?.run || 3.2)
+      ? (a.target === 'police' ? Math.min(a.arch.speed?.run || 3.2, walkSpeed * (tools.flee?.speedMultiplier || 1.85)) : (a.arch.speed?.run || 3.2))
       : a.verb === 'walk' || a.verb === 'enter' || a.verb === 'buy'
-        ? (a.activity?.walkSpeed || a.arch.speed?.walk || 1.4)
+        ? walkSpeed
         : 0
     // People speed up and slow down (about 6 and 9 m/s²) rather than
     // jumping straight to a run: a startled sprint no longer pops on.

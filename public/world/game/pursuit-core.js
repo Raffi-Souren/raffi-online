@@ -281,6 +281,50 @@ export function pickSpawn(candidates, options) {
   return best
 }
 
+/**
+ * Who a pedestrian makes room for (npc-sim's threatNear). An officer on foot,
+ * or a patrol car pulled up or crawling, counts within the pedestrian's own
+ * flee radius. A car driving past only counts up close: people step back off
+ * the kerb, they don't run from traffic. Below `crawl` m/s a car counts in
+ * full, past `cruise` only within `passing` metres, and in between it eases
+ * from one to the other so a car slowing to a stop doesn't flick people away
+ * at one exact speed. Drones don't count: one hovers over your shoulder
+ * wherever you go, and people scattering from under it would follow you down
+ * every street.
+ */
+export const POLICE_THREAT = { passing: 3.2, crawl: 3, cruise: 8 }
+
+/** How far from a unit's centre a pedestrian with flee radius `radius` makes room for it (0: never). */
+export function policeThreatReach(kind, speed, radius) {
+  const r = Math.max(0, Number(radius) || 0)
+  if (kind === 'foot') return r
+  if (kind !== 'vehicle') return 0
+  const passing = Math.min(r, POLICE_THREAT.passing)
+  const t = Math.max(0, Math.min(1, (Math.abs(Number(speed) || 0) - POLICE_THREAT.crawl) / (POLICE_THREAT.cruise - POLICE_THREAT.crawl)))
+  return r + (passing - r) * t
+}
+
+/**
+ * The nearest unit still on the chase that a pedestrian at (x, z) with flee
+ * radius `radius` would make room for, as { kind, x, z, yaw, speed, distance,
+ * reach }, or null. Units heading off (`leaving`) are done with you and
+ * don't count.
+ * No allocation unless one is near: it runs per pedestrian per step.
+ */
+export function nearestPoliceThreat(units, x, z, radius) {
+  let best = null, bestDistance = Infinity, bestReach = 0
+  for (const unit of units) {
+    if (!unit.active || unit.leaving) continue
+    const reach = policeThreatReach(unit.kind, unit.speed, radius)
+    if (reach <= 0) continue
+    const dx = unit.x - x, dz = unit.z - z
+    if (Math.abs(dx) >= reach || Math.abs(dz) >= reach) continue
+    const distance = Math.hypot(dx, dz)
+    if (distance < reach && distance < bestDistance) { best = unit; bestDistance = distance; bestReach = reach }
+  }
+  return best ? { kind: best.kind, x: best.x, z: best.z, yaw: best.yaw || 0, speed: best.speed || 0, distance: bestDistance, reach: bestReach } : null
+}
+
 /** A unit heading off is gone once it is out of sight and a way off, or simply far. */
 export function goneFromView(x, z, { px, pz, view = null, clear = 30, far = 160 }) {
   const d = Math.hypot(x - px, z - pz)

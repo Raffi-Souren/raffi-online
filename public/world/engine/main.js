@@ -64,7 +64,7 @@ import { POLICE, arrestFine } from '../game/police-core.js'
 import { initCarDamage, updateCarDamage, carDamageSnapshot, debugCrashCar } from '../game/car-damage.js'
 import {
   initPursuit, updatePursuit, onComplianceCleared, onComplianceTierChange,
-  pursuitSnapshot, pursuitBlocksControl,
+  pursuitSnapshot, pursuitBlocksControl, pursuitUnitNear,
 } from '../game/pursuit.js'
 import { initDebug, updateDebugCamera, updateDebugReadout, debugState, exposeAuditApi } from './debug.js'
 import { updateOpaqueFogCull } from './cull-opaque.js'
@@ -1431,18 +1431,8 @@ function loop(now) {
       if (!world.transitBusy && !state.interior) updatePursuit(dt)
 
       // Ambient NPCs + replay buffers / ghosts (signature mechanic).
-      updateReplay(dt, {
-        hour: currentHour(),
-        threatNear: (x, z, r) => {
-          // Soft threat from nearby pursuers if any.
-          const snap = pursuitSnapshot()
-          if (!snap?.actors?.length) return false
-          for (const a of snap.actors) {
-            if (Math.hypot((a.x ?? 0) - x, (a.z ?? 0) - z) < r) return true
-          }
-          return false
-        },
-      })
+      // People make room for police on the chase: the unit they step back from, or null.
+      updateReplay(dt, { hour: currentHour(), threatNear: pursuitUnitNear })
 
       if (!world.transitBusy) settlePlayerContacts(world.collision)
 

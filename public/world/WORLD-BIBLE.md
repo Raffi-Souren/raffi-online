@@ -165,6 +165,16 @@ put away once out of sight and 30 m off, or lost in the fog past 190 m. One on
 its way out turns back if the Heat climbs again. A repaint or the REPLYALL code
 sends them off the same way; loading a save clears them at once.
 
+People on the street make room for the police (`pursuitUnitNear` in
+`pursuit.js`, `stepAside` in `game/npc-navigation.js`). Within their own flee
+radius (6 to 9 m) of an officer on foot or a patrol car pulled up or crawling,
+they step out of its way at a hurried walk: straight back from one standing
+still, to a little past that radius, or square out of the path of one on the
+move, 3.5 m off its line. Then they stand and watch it, and go back to what
+they were doing once it is half as far again away, or gone. A car driving past
+only moves people within 3.2 m of it, who step back off the kerb. A drone moves
+nobody, nor does a unit heading off, and nobody in a shop sees any of it.
+
 The nearest unit in earshot (48 m; a drone's speaker 36 m) shouts every few
 seconds, over itself on the screen with a megaphone yelp, or at the screen's
 edge on its side when it is behind you (`game/police-callouts.js`): PULL OVER!

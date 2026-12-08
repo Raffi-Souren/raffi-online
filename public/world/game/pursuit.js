@@ -42,6 +42,7 @@ import {
   spawnPointOnRing,
   distance2d,
   rosterSummary,
+  nearestPoliceThreat,
 } from './pursuit-core.js'
 
 const MAX_POOL = {
@@ -107,7 +108,7 @@ function buildPools() {
     scene.add(mesh)
     pool.foot.push({
       id: 'foot-' + i, mesh, kind: 'foot', active: false, slot: null,
-      x: 0, z: 0, y: 0, yaw: 0, anim: 'walk',
+      x: 0, z: 0, y: 0, yaw: 0, speed: 0, anim: 'walk',
     })
   }
   for (let i = 0; i < MAX_POOL.vehicle; i++) {
@@ -625,6 +626,8 @@ function stepActor(actor, px, pz, dt) {
     const stopAt = Math.max(0.6, slot.interceptRadius * 0.35)
     if (dist > stopAt) {
       const step = Math.min(slot.speed * dt, dist - stopAt)
+      // How fast they're going, for pedestrians getting out of their way (pursuitUnitNear).
+      actor.speed = dt > 0 ? step / dt : 0
       actor.x += (dx / dist) * step
       actor.z += (dz / dist) * step
       if (deps.collision) {
@@ -635,6 +638,7 @@ function stepActor(actor, px, pz, dt) {
       actor.yaw = desiredYaw
       animatePed(actor.mesh, data.npcs, 'walk', dt, slot.speed, state.radio.beatPhase)
     } else {
+      actor.speed = 0
       actor.yaw = desiredYaw
       animatePed(actor.mesh, data.npcs, 'idle', dt, 0, state.radio.beatPhase)
     }
@@ -805,6 +809,18 @@ export function pursuitSnapshot() {
       spawnDistance: { ...tuning.spawnDistance },
     } : null,
   }
+}
+
+/**
+ * The police unit a pedestrian at (x, z) with flee radius `r` would make room
+ * for, or null (npc-sim's threatNear): the nearest officer on foot or patrol
+ * car still on the chase, a car driving past only up close, never a drone or
+ * a unit heading off (pursuit-core's nearestPoliceThreat). Asked per
+ * pedestrian per step, so it reads the live units directly: no roster, and
+ * nothing is allocated unless one is near.
+ */
+export function pursuitUnitNear(x, z, r) {
+  return nearestPoliceThreat(active, x, z, r)
 }
 
 /** True while catch freeze/fade owns the player. */
