@@ -1019,9 +1019,9 @@ body:has(#crib-garage:not([hidden]):not(.hidden)) #side-activities {
 #phone-tabs button { padding: 0 2px; font-size: 11px; color: #10213d; background: linear-gradient(#fff, #d8d4c4); border: 1px solid #8a8670; border-radius: 4px; }
 #phone-tabs button[aria-pressed="true"] { background: linear-gradient(#ffe7a1, #f2bd45); border-color: #8a5a00; font-weight: 700; }
 #phone-panel { display: flex; flex-direction: column; gap: 6px; padding: 6px 10px 12px; overflow: auto; min-height: 0; max-height: min(52dvh, 420px); }
-#phone-panel h3 { margin: 4px 0 0; font-size: 14px; }
-#phone-panel p { margin: 0 0 4px; font-size: 12px; line-height: 1.5; color: #3a4252; }
-.phone-row { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 7px 10px; text-align: left; color: #10213d; background: #fffdf4; border: 1px solid #b7b29c; border-radius: 5px; }
+#phone-panel h3 { flex-shrink: 0; margin: 4px 0 0; font-size: 14px; }
+#phone-panel p { flex-shrink: 0; margin: 0 0 4px; font-size: 12px; line-height: 1.5; color: #3a4252; }
+.phone-row { flex-shrink: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 7px 10px; text-align: left; color: #10213d; background: #fffdf4; border: 1px solid #b7b29c; border-radius: 5px; }
 .phone-row strong { font-size: 13px; }
 .phone-row span { font-size: 11px; color: #4d5565; }
 .phone-row[aria-pressed="true"] { background: #dbe8ff; border-color: #2a6be0; }

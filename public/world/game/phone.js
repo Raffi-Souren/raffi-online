@@ -5,7 +5,8 @@
  * Radio tunes any unlocked station, Tapes lists your finds, Contacts routes
  * you to whoever has work, Lab opens a Lab room on the desktop, Map opens the
  * neighborhood map. Gigs lists paid work, Texts is what people sent you, Me is
- * your wallet and skills, Camera is photo mode. Every action is an ordinary
+ * your wallet and skills, Camera is photo mode, and News is today's RAF DAILY
+ * and the scores, from the same feeds as the desktop. Every action is an ordinary
  * button, so it works by keyboard, touch and screen reader.
  */
 
@@ -20,6 +21,7 @@ import { resolveLook } from '../engine/player-look-core.js'
 import { upstateSnapshot } from './upstate.js'
 import { djSnapshot } from './dj-gig.js'
 import { clock as setLength } from './dj-gig-core.js'
+import { dailyEdition, dailyHeadlines, dailyScores } from './daily-core.js'
 
 const APPS = [
   { id: 'radio', label: 'Radio' },
@@ -31,6 +33,7 @@ const APPS = [
   { id: 'texts', label: 'Texts' },
   { id: 'me', label: 'Me' },
   { id: 'camera', label: 'Camera' },
+  { id: 'news', label: 'News' },
 ]
 
 let root = null, panel = null, clock = null, tabs = []
@@ -94,7 +97,7 @@ function show(id) {
   }
   panel.replaceChildren()
   panel.dataset.phoneApp = id
-  ;({ radio, tapes, contacts, lab, map, gigs, texts, me, camera })[id]()
+  ;({ radio, tapes, contacts, lab, map, gigs, texts, me, camera, news })[id]()
 }
 
 function heading(text, note) {
@@ -280,6 +283,44 @@ function me() {
 function camera() {
   heading('Camera', 'The street holds still while you frame it. Photos save as PNG.')
   row('Open the camera', 'Five looks, from Disposable flash to Mono zine', () => deps.openCamera())
+}
+
+// The paper and the scores come from the site's own feeds. One read serves the
+// phone for five minutes (one while a game is on), and a failed read is retried next time.
+const daily = { at: 0, news: null, sports: null, pending: null }
+
+function readDaily() {
+  const fresh = daily.sports?.teams?.some?.((team) => team.live) ? 60_000 : 300_000
+  if (daily.at && Date.now() - daily.at < fresh) return Promise.resolve(daily)
+  if (daily.pending) return daily.pending
+  const read = (path) => fetch(path, { headers: { accept: 'application/json' } }).then((response) => (response.ok ? response.json() : null)).catch(() => null)
+  daily.pending = Promise.all([read('/api/news'), read('/api/sports')]).then(([paper, sports]) => {
+    if (paper) daily.news = paper
+    if (sports) daily.sports = sports
+    if (paper || sports) daily.at = Date.now()
+    return daily
+  }).finally(() => { daily.pending = null })
+  return daily.pending
+}
+
+function news() {
+  const paint = () => {
+    panel.replaceChildren()
+    const headlines = dailyHeadlines(daily.news), scores = dailyScores(daily.sports)
+    heading('RAF DAILY', dailyEdition(daily.news) || (daily.at ? 'The paper didn’t come in. Try again in a bit.' : 'Fetching today’s paper…'))
+    for (const story of headlines) row(story.title, story.detail, () => window.open(story.url, '_blank', 'noopener'))
+    if (scores.length) {
+      heading('Scores', scores.some((entry) => entry.live) ? 'A game is on.' : 'Raf’s teams: last result and next game.')
+      for (const entry of scores) row(entry.label, entry.detail, () => {}, { disabled: true, pressed: entry.live ? true : undefined })
+    }
+  }
+  paint()
+  readDaily().then(() => { if (current === 'news' && panel.dataset.phoneApp === 'news') paint() })
+}
+
+/** What the News tab holds right now, for tests. */
+export function phoneDailySnapshot() {
+  return { loaded: daily.at > 0, headlines: dailyHeadlines(daily.news).length, scores: dailyScores(daily.sports).length }
 }
 
 /** Marks the phone buttons and the Texts tab when texts are waiting. */
