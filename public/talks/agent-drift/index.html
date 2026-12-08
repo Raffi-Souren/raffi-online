@@ -349,10 +349,10 @@ var { font-family: var(--serif); font-style: italic; }
 .quote--sm { font-size: 50px; }
 .attrib--tight { margin-top: 14px; font-size: 16px; }
 .stack { display: flex; flex-direction: column; gap: 10px; margin-top: 24px; }
-.layer { display: grid; grid-template-columns: 64px 250px 1fr 200px; gap: 22px; align-items: center; padding: 11px 22px; border: 1px solid var(--line-2); border-left: 3px solid var(--c); border-radius: 12px; background: var(--panel); }
+.layer { display: grid; grid-template-columns: 128px 250px 1fr 200px; gap: 18px; align-items: center; padding: 11px 22px; border: 1px solid var(--line-2); border-left: 3px solid var(--c); border-radius: 12px; background: var(--panel); }
 .layer--hot { border-color: rgba(242,184,75,.45); border-left-color: var(--c); background: rgba(26,21,11,.86); }
 .layer--ours { border-style: dashed; border-left-style: solid; }
-.verb { font: 700 17px/1 var(--mono); letter-spacing: .12em; color: var(--c); }
+.verb { font: 700 14px/1.3 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--c); }
 .layer-k { display: block; font: 500 12.5px/1.2 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--dim); margin-bottom: 7px; }
 .layer-name { display: block; font: 650 23px/1.15 var(--sans); letter-spacing: -.01em; }
 .layer-d { font: 400 17px/1.42 var(--sans); color: var(--muted); margin: 0; }
@@ -1009,36 +1009,36 @@ html.presenter .field, html.presenter .hint { display: none; }
       <p class="attrib attrib--tight">John Fanelli, vice president of enterprise software, NVIDIA · OpenShell Reference Architecture launch, GTC Berlin, 21 October 2026</p>
       <div class="stack">
         <div class="layer" style="--c:var(--violet)">
-          <span class="verb">MAY</span>
+          <span class="verb">Who is acting</span>
           <div><span class="layer-k">Control plane</span><span class="layer-name">OpenClaw Enterprise</span></div>
           <p class="layer-d">Runs persistent agents across teams. Each agent has its own service principal rather than its creator’s permissions, and authorization denials are audited.</p>
           <div class="layer-s"><span class="chip chip--open">Pilot · pre-1.0</span><small>OpenClaw Foundation, Sep 2026 · began at OpenAI</small></div>
         </div>
         <div class="layer" style="--c:var(--violet)">
-          <span class="verb">MAY</span>
+          <span class="verb">Which tools</span>
           <div><span class="layer-k">Tool gateway</span><span class="layer-name">MCP gateway</span></div>
           <p class="layer-d">Admits tools, filters what each caller can see by its credentials, checks tool calls with guardrails and logs every call.</p>
           <div class="layer-s"><span class="chip chip--blue">Generally available</span><small>Red Hat Connectivity Link 1.5, Oct 2026</small></div>
         </div>
         <div class="layer layer--hot" style="--c:var(--gold)">
-          <span class="verb">CAN</span>
+          <span class="verb">What it can reach</span>
           <div><span class="layer-k">Sandbox runtime</span><span class="layer-name">NVIDIA OpenShell</span></div>
-          <p class="layer-d">Each agent runs in its own sandbox, deny by default, with policy enforced outside the agent’s process and every allow and deny logged. Red Hat and NVIDIA are its leading contributors; the reference architecture runs on Red Hat, and native Red Hat AI integration is under way.</p>
+          <p class="layer-d">Each agent runs in its own sandbox, deny by default, with policy enforced outside the agent and every allow and deny logged. Red Hat and NVIDIA are its leading contributors; the reference architecture runs on Red Hat, and native Red Hat AI integration is under way.</p>
           <div class="layer-s"><span class="chip chip--gold">CNCF Sandbox</span><small>Launched at GTC, Mar 2026 · CNCF since Nov 2026</small></div>
         </div>
         <div class="layer layer--ours" style="--c:var(--teal)" data-step="1">
-          <span class="verb">DID</span>
+          <span class="verb">What happened</span>
           <div><span class="layer-k">Replay evidence</span><span class="layer-name">DFAH-Bench</span></div>
           <p class="layer-d">Replays cases, compares decisions and paths, keeps insufficient evidence apart, and reconciles the agent’s trace with records kept outside it.</p>
           <div class="layer-s"><span class="chip chip--teal">Open source</span><small>pip install dfah-bench</small></div>
         </div>
       </div>
-      <p class="takeaway" data-step="2">The same holds for evidence. <b>Every layer keeps a record outside the agent: reconcile it with the agent’s own trace, and replay when a policy changes.</b></p>
+      <p class="takeaway" data-step="2">The first three set boundaries outside the agent. <b>Each keeps its own record: reconcile those records with the agent’s trace, and replay when a policy changes.</b></p>
       <p class="source">NVIDIA and Red Hat releases and blogs, Mar–Nov 2026 · OpenShell docs v0.1.11 · OpenClaw Enterprise repository</p>
       <aside class="notes">
         <p>The control layer is arriving, mostly as open source. At GTC Berlin in October, NVIDIA’s John Fanelli put the principle in one line: an agent shouldn’t be enforcing its own boundaries.</p>
         <p>OpenShell is NVIDIA’s sandbox runtime, a CNCF Sandbox project since November. Red Hat and NVIDIA are its leading contributors: an OpenShift driver runs each agent as a policy-enforced pod, NVIDIA’s reference architecture runs on Red Hat, and native integration into Red Hat AI is under way. Above it, the MCP gateway decides which tools a caller may use. Above that, OpenClaw Enterprise, which began inside OpenAI and was released the day of OpenAI’s DevDay, gives each agent its own identity instead of its creator’s permissions.</p>
-        <p>Every layer keeps a record outside the agent: the independent observer the capture study said we lacked. And because OpenShell can change network rules on a running sandbox, a policy change is a configuration change. Replay after it.</p>
+        <p>Read the questions down the left: they are the field note’s questions, answered layer by layer. The first three set boundaries outside the agent, and each keeps its own record. That gives us a second record; we still have to test which failures both records could miss. And because OpenShell can change network rules on a running sandbox, a policy change is a configuration change. Replay after it.</p>
       </aside>
     </section>
 
