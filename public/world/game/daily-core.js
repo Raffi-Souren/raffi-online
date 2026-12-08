@@ -1,7 +1,6 @@
 /**
- * RAFFI WORLD — RAF DAILY on Raf's phone. Pure shaping, no DOM or network:
- * the site's own news wire (/api/news) and scores (/api/sports) cut down to
- * what fits a flip phone. Anything missing or odd in a feed is left out.
+ * RAFFI WORLD — RAF DAILY on Raf's phone and the Atlantic Avenue newsstand.
+ * Pure shaping of the site's news wire and scores, with no DOM or network.
  */
 
 const text = (value) => (typeof value === 'string' ? value.trim() : '')
@@ -54,4 +53,55 @@ export function dailyScores(payload) {
   }
   const lines = teams.map(line)
   return [...lines.filter((entry) => entry.live), ...lines.filter((entry) => !entry.live)]
+}
+
+/** The newsstand carries the paper's lead and one score: live first, otherwise the latest final. */
+export function standBoard(paper, sports) {
+  const headline = dailyHeadlines(paper, 1)[0]?.title || ''
+  const teams = Array.isArray(sports?.teams) ? sports.teams : []
+  let latestAt = -Infinity, latestScore = ''
+  for (const team of teams) {
+    const name = text(team?.name)
+    if (!name) continue
+    if (team.live && score(team.live)) {
+      return { headline, score: `${name} ${score(team.live)} ${side(team.live)} · LIVE` }
+    }
+    const game = team.last
+    if (game && RESULT[game.result] && Number.isFinite(game.at) && game.at > latestAt && score(game)) {
+      latestAt = game.at
+      latestScore = `${name} ${score(game)} ${side(game)} · Final`
+    }
+  }
+  return { headline, score: latestScore }
+}
+
+/** Fit whole words when possible, breaking an oversized word only when it needs its own line. */
+export function wrapLines(value, fits, rows) {
+  let remaining = text(value).replace(/\s+/gu, ' ')
+  const lines = []
+  const limit = Math.floor(rows)
+  while (remaining && lines.length < limit) {
+    let line = ''
+    for (const character of remaining) {
+      if (!fits(line + character)) break
+      line += character
+    }
+    if (line === remaining) {
+      lines.push(line)
+      break
+    }
+    const space = line.lastIndexOf(' ')
+    if (space > 0 && remaining[line.length] !== ' ') line = line.slice(0, space)
+    if (!line || lines.length + 1 === limit) {
+      if (fits('…')) {
+        const letters = Array.from(line.trimEnd())
+        while (letters.length && !fits(letters.join('') + '…')) letters.pop()
+        lines.push(letters.join('').trimEnd() + '…')
+      } else if (line) lines.push(line.trimEnd())
+      break
+    }
+    lines.push(line.trimEnd())
+    remaining = remaining.slice(line.length).trimStart()
+  }
+  return lines
 }

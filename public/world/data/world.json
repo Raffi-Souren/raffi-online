@@ -772,6 +772,7 @@
     {"slug": "research", "name": "Research papers", "note": "The reading room", "district": "bowl", "street": "Clinton St", "x": -255.5, "z": 206, "ry": 4.32},
     {"slug": "architecture-studio", "name": "Architecture Studio", "note": "How the research works", "district": "strip", "street": "Vantage Ave", "x": 52, "z": 259, "ry": 0}
   ],
+  "newsstand": {"street": "Atlantic Ave", "x": -153.4, "z": -143.1, "ry": 5.89},
   "interiors": [
     {
       "id": "mainframe",

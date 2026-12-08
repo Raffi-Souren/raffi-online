@@ -82,10 +82,20 @@ async function holdUntil(keys, seconds, done) {
   }
 }
 
-async function capture(name) {
-  const setActive = (active) => page.evaluate((active) => window.postMessage({ type: 'raffi-world:activity', active }, location.origin), active)
+async function capture(name, renderView) {
+  const setActive = (active) => page.evaluate((active) => {
+    window.dispatchEvent(new MessageEvent('message', {
+      source: window.parent, origin: location.origin, data: { type: 'raffi-world:activity', active },
+    }))
+  }, active)
   await setActive(false)
-  try { await page.screenshot({ path: `${out}/${name}.png`, timeout: 120_000 }) } finally { await setActive(true) }
+  try {
+    if (renderView) await page.evaluate(renderView)
+    await page.screenshot({
+      path: `${out}/${name}.png`, timeout: 120_000,
+      style: renderView ? '#stage > :not(#view) { visibility: hidden !important }' : undefined,
+    })
+  } finally { await setActive(true) }
 }
 
 const life = () => page.evaluate(() => window.RAFFI_WORLD.life())
@@ -96,6 +106,22 @@ const phoneTab = (name) => page.locator(`#phone-tabs button[data-phone-app="${na
 try {
   // ---------------------------------------------------- desktop, keyboard
   let context = await browser.newContext({ viewport: { width: 1280, height: 720 } })
+  // An original test bulletin and result keep the physical board reproducible offline.
+  const headline = 'Atlantic Avenue opens its night market'
+  const last = {
+    at: Date.UTC(2026, 11, 7), home: true, result: 'W', status: 'Final',
+    us: { name: 'Harbor', score: '3' }, them: { name: 'Yards', score: '2' },
+  }
+  const feeds = {
+    news: { stories: [{ title: headline, lane: 'nyc', source: 'World Wire', url: 'https://example.com/market' }] },
+    sports: { teams: [{ name: 'Harbor', last }] },
+  }
+  const reads = { news: 0, sports: 0 }
+  await context.route(/\/api\/(news|sports)$/, (route) => {
+    const feed = new URL(route.request().url()).pathname.split('/').pop()
+    reads[feed]++
+    return route.fulfill({ json: feeds[feed] })
+  })
   await boot(context)
 
   const fresh = await life()
@@ -127,6 +153,56 @@ try {
   report.points = points
   assert.deepEqual(points.bad, [], 'points a player cannot stand on')
   assert.equal(points.markers, 4, 'the four Hustle 1 gigs should be on the map, Crosstown Run should not')
+
+  // ---- the Atlantic Avenue kiosk loads on approach; its reader can reach the News tab.
+  const stand = await page.evaluate(async () => {
+    const { data, physics } = window.__LIFE__
+    const { x, z, ry } = data.world.newsstand
+    const collision = window.RAFFI_WORLD.collision()
+    const box = collision.all.find((c) => c.tag === 'newsstand')
+    if (box?.type !== 'box') throw new Error('Missing newsstand collision box')
+    // A circle around all four corners covers the entire rotated footprint.
+    const radius = Math.hypot(box.hx, box.hz)
+    const neighbors = new physics.CollisionWorld()
+    neighbors.addAll(collision.query(box.x, box.z, radius + 1).filter((c) => c !== box))
+    const reader = { x: x + 2.35 * Math.sin(ry), z: z + 2.35 * Math.cos(ry), yaw: ry + Math.PI }
+    const { gfx } = await import('/world/engine/render.js')
+    const board = gfx.scene.getObjectByName('newsstand-board')
+    window.__LIFE__.board = board.material.map
+    return {
+      x, z, ry, reader, version: board.material.map.version,
+      overlap: physics.penetrationDepth(neighbors, box.x, box.z, radius),
+      readerOverlap: physics.penetrationDepth(collision, reader.x, reader.z, 0.6),
+    }
+  })
+  assert.equal(stand.overlap, 0, 'another solid clips the newsstand footprint')
+  assert.equal(stand.readerOverlap, 0, 'the reading spot is blocked')
+  await simWait(1)
+  assert.deepEqual(reads, { news: 0, sports: 0 }, 'the distant kiosk fetched at spawn')
+  // The reader is still a block away while the board gets its first edition.
+  await place({ x: stand.x - 57, z: stand.z + 15, yaw: Math.PI / 2 })
+  await page.waitForFunction((version) => window.__LIFE__.board.version > version, stand.version)
+  assert.deepEqual(reads, { news: 1, sports: 1 })
+  await capture('atlantic-newsstand', () => {
+    const { x, z, ry } = window.__LIFE__.data.world.newsstand
+    // A pedestrian-height three-quarter view shows the board, base and adjoining pavement.
+    const camera = window.__LIFE__.camera.cam.persp.clone()
+    camera.fov = 43
+    camera.updateProjectionMatrix()
+    camera.position.set(x + 4.6 * Math.sin(ry) + 1.5 * Math.cos(ry), 1.92, z + 4.6 * Math.cos(ry) - 1.5 * Math.sin(ry))
+    camera.lookAt(x, 1.34, z)
+    camera.updateMatrixWorld(true)
+    window.RAFFI_WORLD.renderAuditView(camera)
+  })
+  await place(stand.reader)
+  await page.waitForFunction(() => document.querySelector('#interaction-prompt.show')?.textContent.includes('READ RAF DAILY'))
+  await page.keyboard.press('e')
+  await page.locator('#phone-panel[data-phone-app="news"]').getByText(headline, { exact: true }).waitFor()
+  assert.equal(await phoneTab('News').getAttribute('aria-pressed'), 'true')
+  assert.match(await page.locator('#phone-panel').innerText(), /3–2/)
+  assert.deepEqual(reads, { news: 1, sports: 1 }, 'opening the paper should reuse the newsstand edition')
+  report.newsstand = { x: stand.x, z: stand.z, overlap: stand.overlap, readerOverlap: stand.readerOverlap, headline }
+  await page.locator('#phone-close').click()
 
   // ---- sprint until winded: the meter empties, the sprint stops, Legs grows.
   await place({ x: -548, z: -257.2, yaw: Math.PI / 2 })
