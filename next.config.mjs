@@ -70,7 +70,20 @@ const nextConfig = {
           },
           {
             key: 'Content-Security-Policy',
-            value: "frame-ancestors 'self'; frame-src 'self' https://raffi-souren.github.io https://w.soundcloud.com https://api.soundcloud.com https://soundcloud.com https://player.vimeo.com https://vimeo.com https://www.youtube.com https://youtube.com https://www.youtube-nocookie.com; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://w.soundcloud.com https://connect.soundcloud.com https://player.vimeo.com https://www.youtube.com https://va.vercel-scripts.com;",
+            value: "frame-ancestors 'self'; frame-src 'self' https://raffi-souren.github.io https://w.soundcloud.com https://api.soundcloud.com https://soundcloud.com https://player.vimeo.com https://vimeo.com https://www.youtube.com https://youtube.com https://www.youtube-nocookie.com; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://w.soundcloud.com https://connect.soundcloud.com https://player.vimeo.com https://www.youtube.com https://va.vercel-scripts.com; object-src 'none'; base-uri 'self'; form-action 'self';",
+          },
+          {
+            // Browser features the site never uses stay off, for the page and
+            // anything it embeds. Gamepad, fullscreen, autoplay, motion and
+            // clipboard are left alone: the World, the emulator and the
+            // players need them.
+            key: 'Permissions-Policy',
+            value: 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), hid=(), midi=(), browsing-topics=()',
+          },
+          {
+            // HTTPS only, here and on every subdomain, for two years.
+            key: 'Strict-Transport-Security',
+            value: 'max-age=63072000; includeSubDomains',
           },
         ],
       },

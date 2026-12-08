@@ -1,0 +1,5 @@
+# Found a security problem on raffi.computer? Please report it privately.
+Contact: https://github.com/Raffi-Souren/raffi-online/security/advisories/new
+Expires: 2027-12-08T00:00:00.000Z
+Preferred-Languages: en
+Canonical: https://raffi.computer/.well-known/security.txt
