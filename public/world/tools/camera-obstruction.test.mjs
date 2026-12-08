@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { cameraBoomFraction } from '../engine/camera-obstruction.js'
+import { boomLookPoint, cameraBoomFraction } from '../engine/camera-obstruction.js'
 
 const origin = { x: 0, y: 1.5, z: 0 }
 const end = { x: 0, y: 4, z: -10 }
@@ -33,4 +33,26 @@ test('circle props and an origin close to a wall cannot be crossed', () => {
   const wall = { type: 'box', x: 0, z: 0, hx: 1, hz: 1, height: 20 }
   assert.equal(cameraBoomFraction(origin, end, [wall]), 0)
   assert.equal(cameraBoomFraction(origin, { ...origin }, []), 1)
+})
+
+test('a wall behind the player pulls the lens in without turning the view', () => {
+  // The foot rig: the lens sits behind the player and half a metre to their
+  // right, and slides toward them along that line when something is behind.
+  const yaw = 0.7, horizontal = 6, shoulder = 0.5
+  const player = { x: 12, z: -30 }
+  const out = {
+    x: player.x + Math.sin(yaw) * horizontal + Math.cos(yaw) * shoulder,
+    z: player.z + Math.cos(yaw) * horizontal - Math.sin(yaw) * shoulder,
+  }
+  for (const fraction of [1, 0.6, 0.14, 0.03]) {
+    const lens = { x: player.x + (out.x - player.x) * fraction, z: player.z + (out.z - player.z) * fraction }
+    const look = boomLookPoint(lens, yaw, horizontal, fraction)
+    const length = Math.hypot(look.x - lens.x, look.z - lens.z)
+    const heading = ((look.x - lens.x) * -Math.sin(yaw) + (look.z - lens.z) * -Math.cos(yaw)) / length
+    assert.ok(heading > 1 - 1e-9, `the view turned at boom ${fraction}`)
+  }
+  // Fully out, it is the spot beside the player the rig has always aimed at.
+  const look = boomLookPoint(out, yaw, horizontal, 1)
+  assert.ok(Math.abs(look.x - (player.x + Math.cos(yaw) * shoulder)) < 1e-9)
+  assert.ok(Math.abs(look.z - (player.z - Math.sin(yaw) * shoulder)) < 1e-9)
 })

@@ -12,7 +12,7 @@
 
 import * as THREE from 'three'
 import { data, state, damp, clamp, lerp } from './state.js'
-import { cameraBoomFraction } from './camera-obstruction.js'
+import { boomLookPoint, cameraBoomFraction } from './camera-obstruction.js'
 
 const DEG = Math.PI / 180
 
@@ -417,13 +417,13 @@ function updatePerspRig(dt, sx, sy, focus, collisionWorld) {
   // Snap inward for safety, ease outward to avoid pumping along doorways.
   cam.boomDistance = safeDistance < cam.boomDistance ? safeDistance : damp(cam.boomDistance, safeDistance, 5, dt)
   cam.persp.position.copy(boomOrigin).lerp(boomEnd, cam.boomDistance / distance)
+  // Aim along the rig's yaw from wherever the boom left the lens, so a wall
+  // behind the player pulls the view in without turning it. Shake still
+  // nudges the lens after the aim is taken, as it always has.
+  const look = boomLookPoint(cam.persp.position, cam.currentYaw, horizontal, cam.boomDistance / distance)
   cam.persp.position.x += sx * 0.06
   cam.persp.position.y += sy * 0.06
-  cam.persp.lookAt(
-    cam.target.x + (mounted ? 0 : Math.cos(cam.currentYaw) * 0.5),
-    cam.target.y + 0.2,
-    cam.target.z - (mounted ? 0 : Math.sin(cam.currentYaw) * 0.5),
-  )
+  cam.persp.lookAt(look.x, cam.target.y + 0.2, look.z)
   cam.camera = cam.persp
 }
 

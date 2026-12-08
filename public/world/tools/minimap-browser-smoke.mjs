@@ -44,6 +44,9 @@ try {
       window.RAFFI_WORLD.setQuality("balanced")
     })
     await page.evaluate(async () => { window.__MINIMAP_STATE__ = (await import("/world/engine/state.js")).state })
+    // 3D modes start behind the player, so the measured view depends on which
+    // way they face. Face north every run instead of wherever the intro left them.
+    await page.evaluate(() => { window.__MINIMAP_STATE__.player.yaw = 0 })
     for (const mode of ["classic", "chase", "free", "birds"]) {
       await page.evaluate((mode) => window.RAFFI_WORLD.setCameraMode(mode), mode)
       const frame = await page.evaluate(() => window.__MINIMAP_STATE__.frame + 3)
@@ -76,6 +79,31 @@ try {
       assert.ok(sample.drawCalls < 250 && sample.visibleTriangles < 150_000,
         `${name}/${mode}: Medium budget exceeded (${sample.drawCalls} draws, ${sample.visibleTriangles} visible triangles)`)
     }
+    // A wall right behind the player pulls the chase lens in close. The view
+    // must not turn as it closes in, or the sector and the screen disagree
+    // (and the stick stops meaning what the screen shows).
+    await page.evaluate(() => {
+      window.RAFFI_WORLD.teleport(-432, -101)
+      window.__MINIMAP_STATE__.player.yaw = 0
+      window.RAFFI_WORLD.setCameraMode("classic")
+      window.RAFFI_WORLD.setCameraMode("chase")
+    })
+    const walledFrame = await page.evaluate(() => window.__MINIMAP_STATE__.frame + 6)
+    await page.waitForFunction((target) => window.__MINIMAP_STATE__.frame >= target, walledFrame, { timeout: 60_000 })
+    const walled = await page.evaluate(async () => {
+      const { cam } = await import("/world/engine/camera.js")
+      const { state } = await import("/world/engine/state.js")
+      const { mapViewAngle } = await import("/world/game/minimap-details.js")
+      cam.camera.updateMatrixWorld(true)
+      const e = cam.camera.matrixWorld.elements
+      const length = Math.hypot(e[8], e[10])
+      const angle = mapViewAngle(state.camera.yaw)
+      return { dot: (Math.cos(angle) * -e[8]) / length + (Math.sin(angle) * -e[10]) / length, boom: cam.boomDistance / cam.chaseDistance, ...window.RAFFI_WORLD.stats() }
+    })
+    samples.push({ name, mode: "chase-walled", ...walled })
+    assert.ok(walled.boom < 0.5, `${name}: expected a wall behind the player at the garage (boom ${walled.boom.toFixed(2)})`)
+    assert.ok(walled.dot > 0.999, `${name}/chase: a wall behind the player turned the view (dot ${walled.dot.toFixed(4)})`)
+    await page.evaluate(() => window.RAFFI_WORLD.teleport(-438, -101))
     // The Medium budget is measured. The rest of the run returns to the tier it
     // started in, so the waypoint redraw below does not wait on Medium frames.
     await page.evaluate((quality) => window.RAFFI_WORLD.setQuality(quality), functionalQuality)

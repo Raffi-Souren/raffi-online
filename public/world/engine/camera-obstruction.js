@@ -51,3 +51,15 @@ export function cameraBoomFraction(origin, end, colliders, padding = 0.32) {
   }
   return nearest
 }
+
+/** Where the lens looks, on the ground plane, so its heading stays on the
+ * rig's yaw however far a wall has pulled it in. The lens slides along the
+ * boom from the player toward its shoulder spot behind them; aiming it at a
+ * fixed point beside the player would swing the whole view sideways as it
+ * closes in, and the minimap and the stick would stop matching the screen.
+ * With the boom fully out this is the same point the rig always looked at.
+ */
+export function boomLookPoint(lens, yaw, horizontal, fraction) {
+  const reach = Math.max(0.05, horizontal * Math.min(1, Math.max(0, fraction)))
+  return { x: lens.x - Math.sin(yaw) * reach, z: lens.z - Math.cos(yaw) * reach }
+}

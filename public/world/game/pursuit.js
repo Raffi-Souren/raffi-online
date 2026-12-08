@@ -42,6 +42,7 @@ import {
   spawnPointOnRing,
   distance2d,
   rosterSummary,
+  groundUnitNear,
 } from './pursuit-core.js'
 
 const MAX_POOL = {
@@ -770,6 +771,11 @@ function showCatchFade(on, label) {
     el.classList.remove('show')
     setTimeout(() => el.classList.add('hidden'), 280)
   }
+}
+
+/** Is a pursuing officer or patrol car close to this spot? Cheap enough to ask for every pedestrian, every frame. */
+export function pursuerNear(x, z, r) {
+  return groundUnitNear(active, x, z, r)
 }
 
 export function pursuitSnapshot() {

@@ -34,6 +34,8 @@ export const CHANGELOG: readonly ChangeDay[] = [
     date: "2026-12-08",
     changes: [
       { kind: "new", open: "talks", text: "NOTES has one Talks tab now: slides, events, podcasts and press together. First deck up, also at raffi.computer/talks: Same Decision, Different Path, a guest session on agent drift in finance." },
+      { kind: "fix", open: "world", text: "In Raffi World, backing up to a wall in chase view no longer swings the camera sideways: the view, the minimap and the stick stay lined up." },
+      { kind: "fix", open: "world", text: "People on the street now step out of the way of officers and patrol cars during a chase, and the nightlife buildings by Casa Estrella no longer have black ground floors." },
     ],
   },
   {
