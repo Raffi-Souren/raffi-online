@@ -209,6 +209,20 @@ export function distance2d(ax, az, bx, bz) {
 }
 
 /** Roster summary for snapshots / tests. */
+/** True when an officer on foot or a patrol car is within `r` of a spot.
+ * Bystanders clear out of their way. Drones fly over the street and frighten
+ * no one, and a unit that has given up and is driving off is no threat.
+ */
+export function groundUnitNear(units, x, z, r) {
+  const r2 = r * r
+  for (const unit of units) {
+    if (!unit.active || unit.leaving || unit.kind === 'drone') continue
+    const dx = unit.x - x, dz = unit.z - z
+    if (dx * dx + dz * dz < r2) return true
+  }
+  return false
+}
+
 export function rosterSummary(roster) {
   const kinds = { drone: 0, foot: 0, vehicle: 0 }
   for (const slot of roster) {

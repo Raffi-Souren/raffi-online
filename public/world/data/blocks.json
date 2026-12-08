@@ -89,7 +89,7 @@
       "floors": { "min": 2, "max": 3 },
       "floorHeight": 4.0,
       "setback": { "mode": "none" },
-      "massing": { "baseFloors": 1, "baseOutset": 0.16, "baseHeightScale": 1.35, "windowStyle": "recessed", "ledgeColor": "#6a6070", "baseColor": "#3a3540", "frameColor": "#e8e0f0" },
+      "massing": { "baseFloors": 1, "baseOutset": 0.16, "baseHeightScale": 1.35, "windowStyle": "recessed", "ledgeColor": "#6a6070", "baseColor": "#9a94a6", "frameColor": "#e8e0f0" },
       "cap": { "type": "parapet", "height": 1.25, "overhang": 0.22 },
       "windows": { "tile": "window-shop", "colsPer": 3.6, "rowsPerFloor": 1, "litChance": { "haze": 0.2, "dusk": 0.7, "night": 0.95 } },
       "facade": ["panel-black", "stucco-plum", "panel-teal", "brick-grey"],

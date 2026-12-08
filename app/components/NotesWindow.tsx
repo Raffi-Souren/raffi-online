@@ -2,6 +2,7 @@
 
 import { useState } from "react"
 import { RESEARCH_PAPERS } from "@/data/research-papers"
+import { TALKS, TALKS_URL, talkPlayUrl, talkUrl } from "@/data/talks"
 import WindowShell from "../../components/ui/WindowShell"
 
 interface Article {
@@ -259,14 +260,16 @@ interface NotesWindowProps {
   onOpenLabResearch?: () => void
 }
 
-type NotesTab = "articles" | "research" | "events" | "podcasts"
-const NOTES_TABS: readonly NotesTab[] = ["articles", "research", "events", "podcasts"]
+export type NotesTab = "articles" | "research" | "talks"
+const NOTES_TABS: readonly NotesTab[] = ["articles", "research", "talks"]
+// Events and Podcasts were tabs of their own before they joined Talks.
+const OLD_TABS: Record<string, NotesTab> = { events: "talks", podcasts: "talks" }
 
 // Old routes (/events, /writing) land here with ?tab= so the right list opens first.
 function notesTabFromLocation(): NotesTab {
   if (typeof window === "undefined") return "articles"
   const tab = new URLSearchParams(window.location.search).get("tab")
-  return NOTES_TABS.find((name) => name === tab) ?? "articles"
+  return NOTES_TABS.find((name) => name === tab) ?? (tab ? OLD_TABS[tab] : undefined) ?? "articles"
 }
 
 export default function NotesWindow({ isOpen, onClose, initialTab, tabRequest, onOpenLabResearch }: NotesWindowProps) {
@@ -308,7 +311,7 @@ export default function NotesWindow({ isOpen, onClose, initialTab, tabRequest, o
   }
 
   const tabButtonStyle = (isActive: boolean) => ({
-    flex: "1 1 124px",
+    flex: "1 1 96px",
     minHeight: 44,
     padding: "0.5rem 0.75rem",
     fontSize: "0.875rem",
@@ -345,7 +348,7 @@ export default function NotesWindow({ isOpen, onClose, initialTab, tabRequest, o
         {/* Header */}
         <div style={{ textAlign: "center" }}>
           <h1 style={{ fontSize: "1.5rem", fontWeight: "bold", color: "#111827", marginBottom: "0.5rem" }}>
-            MY ARTICLES, RESEARCH PAPERS & EVENTS
+            MY ARTICLES, RESEARCH & TALKS
           </h1>
           <p style={{ color: "#6b7280", fontSize: "0.875rem" }}>
             Collection of writings, research, and speaking engagements
@@ -371,25 +374,17 @@ export default function NotesWindow({ isOpen, onClose, initialTab, tabRequest, o
             🎓 Papers
           </button>
           <button
-            aria-pressed={activeTab === "events"}
+            aria-pressed={activeTab === "talks"}
             className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
-            onClick={() => setActiveTab("events")}
-            style={tabButtonStyle(activeTab === "events")}
+            onClick={() => setActiveTab("talks")}
+            style={tabButtonStyle(activeTab === "talks")}
           >
-            📅 Events
-          </button>
-          <button
-            aria-pressed={activeTab === "podcasts"}
-            className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
-            onClick={() => setActiveTab("podcasts")}
-            style={tabButtonStyle(activeTab === "podcasts")}
-          >
-            🎙️ Podcasts
+            🎤 Talks
           </button>
         </div>
 
         {/* Tab Content */}
-        <div style={{ backgroundColor: "#f9fafb", borderRadius: 6, padding: "clamp(0.75rem, 3vw, 1.5rem)" }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: "2rem", backgroundColor: "#f9fafb", borderRadius: 6, padding: "clamp(0.75rem, 3vw, 1.5rem)" }}>
           {activeTab === "articles" && (
             <div style={{ display: "flex", flexDirection: "column", gap: "1.5rem" }}>
               {/* Substack Section */}
@@ -599,7 +594,79 @@ export default function NotesWindow({ isOpen, onClose, initialTab, tabRequest, o
             </div>
           )}
 
-          {activeTab === "events" && (
+          {activeTab === "talks" && (
+            <div data-notes-talks="true">
+              <div
+                style={{
+                  fontSize: "1.125rem",
+                  fontWeight: "600",
+                  color: "#b45309",
+                  marginBottom: "0.5rem",
+                  borderBottom: "2px solid #f59e0b",
+                  paddingBottom: "0.25rem",
+                  display: "inline-block",
+                }}
+              >
+                🎤 Talks & Slides
+              </div>
+              <p style={{ margin: "0 0 1rem", color: "#4b5563", fontSize: "0.875rem", lineHeight: 1.5 }}>
+                Slides from talks and guest sessions. Each deck runs in the browser: arrow keys move through it, P opens a presenter view, and phones get a scrolling reader.
+              </p>
+              <div style={{ display: "flex", flexDirection: "column", gap: "0.75rem" }}>
+                {TALKS.map((talk) => (
+                  <article key={talk.slug} data-notes-talk={talk.slug} style={{ ...cardStyle, borderLeft: "4px solid #f59e0b" }}>
+                    <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "0.5rem", marginBottom: "0.375rem" }}>
+                      <span style={{ fontSize: "0.75rem", fontWeight: "500", color: "#6b7280", backgroundColor: "#f3f4f6", padding: "0.125rem 0.5rem", borderRadius: "0.25rem" }}>
+                        {talk.when}
+                      </span>
+                      <span style={{ fontSize: "0.75rem", fontWeight: "600", color: "#b45309" }}>{talk.kind}</span>
+                    </div>
+                    <h4 style={{ margin: 0, fontWeight: "700", color: "#111827", fontSize: "1.0625rem", lineHeight: 1.3 }}>
+                      <a href={talkUrl(talk)} target="_blank" rel="noopener noreferrer" className="hover:underline" style={{ color: "inherit", textDecoration: "none" }}>
+                        {talk.title}
+                      </a>
+                    </h4>
+                    <p style={{ margin: "0.375rem 0 0", fontSize: "0.875rem", color: "#374151", lineHeight: 1.5 }}>{talk.summary}</p>
+                    <p style={{ margin: "0.375rem 0 0", fontSize: "0.75rem", color: "#6b7280" }}>{talk.length}</p>
+                    <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem", marginTop: "0.75rem" }}>
+                      <a
+                        href={talkUrl(talk)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label={`Open the slides for ${talk.title}`}
+                        className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
+                        style={{ display: "inline-flex", alignItems: "center", minHeight: 44, padding: "0 14px", borderRadius: 4, background: "#111827", color: "#ffffff", fontSize: "0.8125rem", fontWeight: 600, textDecoration: "none" }}
+                      >
+                        Open slides →
+                      </a>
+                      <a
+                        href={talkPlayUrl(talk)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label={`Play ${talk.title} from the start`}
+                        className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
+                        style={{ display: "inline-flex", alignItems: "center", minHeight: 44, padding: "0 14px", borderRadius: 4, border: "1px solid #b9c7d9", background: "#ffffff", color: "#1f2937", fontSize: "0.8125rem", fontWeight: 600, textDecoration: "none" }}
+                      >
+                        Play from the start
+                      </a>
+                    </div>
+                  </article>
+                ))}
+              </div>
+              <a
+                href={TALKS_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="hover:underline"
+                style={{ display: "inline-flex", alignItems: "center", minHeight: 40, marginTop: "0.5rem", color: "#2563eb", fontSize: "0.875rem", fontWeight: 500, textDecoration: "none" }}
+              >
+                All talks →
+              </a>
+            </div>
+          )}
+
+          {/* Talks goes on with events, then podcasts and press. */}
+          {activeTab === "talks" && (
             <div>
               <div style={{ display: "flex", flexDirection: "column", gap: "1.5rem" }}>
                 {/* Upcoming Events */}
@@ -616,7 +683,7 @@ export default function NotesWindow({ isOpen, onClose, initialTab, tabRequest, o
                       display: "inline-block",
                     }}
                   >
-                    📅 UPCOMING
+                    📅 UPCOMING EVENTS
                   </div>
                   <div style={{ display: "flex", flexDirection: "column", gap: "0.75rem" }}>
                     {upcomingEvents.map((event, index) => (
@@ -691,7 +758,7 @@ export default function NotesWindow({ isOpen, onClose, initialTab, tabRequest, o
                         display: "inline-block",
                       }}
                     >
-                      📋 PREVIOUS
+                      📋 PAST EVENTS
                     </div>
                     <div style={{ display: "flex", flexDirection: "column", gap: "0.75rem" }}>
                       {previousEvents.map((event, index) => (
@@ -760,9 +827,9 @@ export default function NotesWindow({ isOpen, onClose, initialTab, tabRequest, o
             </div>
           )}
 
-          {activeTab === "podcasts" && (
+          {activeTab === "talks" && (
             <div style={{ display: "flex", flexDirection: "column", gap: "1.5rem" }}>
-              {/* Podcasts & Talks */}
+              {/* Podcasts */}
               <div>
                 <div
                   style={{
@@ -775,7 +842,7 @@ export default function NotesWindow({ isOpen, onClose, initialTab, tabRequest, o
                     display: "inline-block",
                   }}
                 >
-                  🎙️ PODCASTS & TALKS
+                  🎙️ PODCASTS
                 </div>
                 <div style={{ display: "flex", flexDirection: "column", gap: "0.75rem" }}>
                   {PODCASTS.map((podcast) => (

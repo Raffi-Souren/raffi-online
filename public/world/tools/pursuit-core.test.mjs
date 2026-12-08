@@ -10,6 +10,7 @@ import {
   stepNoContactDecay,
   approachAngles,
   rosterSummary,
+  groundUnitNear,
 } from '../game/pursuit-core.js'
 
 const npcs = JSON.parse(fs.readFileSync(new URL('../data/npcs.json', import.meta.url), 'utf8'))
@@ -261,4 +262,16 @@ test('repaint-cancel contract is pure-clear of contact hold', () => {
   tracker = createContactTracker()
   assert.equal(tracker.hold, 0)
   assert.equal(tracker.caught, false)
+})
+
+test('bystanders see officers and patrol cars near them, not drones or units driving off', () => {
+  const at = (kind, x, z, extra = {}) => ({ kind, x, z, active: true, leaving: false, ...extra })
+  assert.equal(groundUnitNear([], 0, 0, 7), false)
+  assert.equal(groundUnitNear([at('foot', 3, 4)], 0, 0, 7), true)
+  assert.equal(groundUnitNear([at('vehicle', 0, 6.9)], 0, 0, 7), true)
+  assert.equal(groundUnitNear([at('vehicle', 0, 7.1)], 0, 0, 7), false)
+  assert.equal(groundUnitNear([at('drone', 1, 1)], 0, 0, 7), false)
+  assert.equal(groundUnitNear([at('foot', 1, 1, { leaving: true })], 0, 0, 7), false)
+  assert.equal(groundUnitNear([at('foot', 1, 1, { active: false })], 0, 0, 7), false)
+  assert.equal(groundUnitNear([at('drone', 1, 1), at('foot', 40, 40), at('vehicle', -2, 0)], 0, 0, 7), true)
 })

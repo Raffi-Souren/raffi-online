@@ -4,6 +4,7 @@ import assert from "node:assert/strict"
 import {
   SCORES_TEAMS,
   anyLive,
+  boxScore,
   collectGames,
   opponent,
   parseGame,
@@ -189,4 +190,27 @@ test("seven teams, each once, every request to ESPN's site feed over https", () 
     assert.equal(urls.page, urls.schedule.replace(/\/schedule$/, ""))
     if (entry.sport === "soccer") assert.match(urls.page, /\/soccer\/all\//, `${entry.name} covers every competition`)
   }
+})
+
+test("the front page's box: live games first, then today's and last night's results, and nothing on a quiet day", () => {
+  const knicks = summarizeTeam(team("knicks"), [KNICKS_SCHEDULE, KNICKS_TEAM], NOW)
+  const liverpool = summarizeTeam(team("liverpool"), [LIVERPOOL_RESULTS, LIVERPOOL_TEAM], NOW)
+  const mets = summarizeTeam(team("mets"), [METS_SCHEDULE_NEXT_SEASON, METS_TEAM, METS_SCHEDULE_LAST_SEASON], NOW)
+  const box = boxScore([mets, knicks, liverpool], NOW)
+  assert.ok(box.length >= 1)
+  assert.ok(box.every((line) => !line.live && ["Today", "Yesterday"].includes(playedLabel(line.game.at, NOW))))
+  const pool = box.find((line) => line.teamId === "liverpool")!
+  assert.match(pool.text, /^Liverpool (won|lost|drew) \d+–\d+ (vs|at) Chelsea$/)
+  assert.equal(box.some((line) => line.teamId === "mets"), false, "last season's final game is not news")
+  for (let index = 1; index < box.length; index += 1) assert.ok(box[index - 1].game.at >= box[index].game.at, "newest first")
+
+  // A game on now leads, with the clock.
+  const tipoff = at("2026-12-07T00:10:00Z")
+  const on = summarizeTeam(team("knicks"), [KNICKS_SCHEDULE, goingOn(KNICKS_TEAM, (root) => root.team.nextEvent[0] as unknown as Event, THIRD_QUARTER, { NY: "78", WSH: "71" })], tipoff)
+  const live = boxScore([liverpool, on], tipoff)
+  assert.equal(live[0].live, true)
+  assert.equal(live[0].text, "Knicks 78–71 vs Wizards, 4:14 - 3rd")
+
+  // A week on, nothing is recent.
+  assert.deepEqual(boxScore([mets, knicks, liverpool], NOW + 7 * 86_400_000), [])
 })

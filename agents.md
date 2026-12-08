@@ -63,12 +63,14 @@ app/
   api/news/               — Daily news wire: reads public RSS/Atom feeds, cached per edition; `?edition=<id>` serves a back issue from the last 48 hours
   api/radio/              — RAF RADIO: what's on the air (GET) and the listener heartbeat (POST)
   api/raf-os/             — RAF OS venture review (POST), and `ask/` for the shell's questions (POST), both same-origin and rate-limited
+public/talks/              — Slide decks, one self-contained HTML page each (`<slug>/index.html`), and the `/talks` list (`index.html`); `next.config.mjs` rewrites `/talks` and `/talks/<slug>` onto them
 components/
   ui/                     — Shared UI primitives (WindowShell, DesktopIcon, StartMenu, Button, etc.)
   easter/                 — QuestionBlock easter egg
 data/
   research-papers.ts       — Shared authored papers, collected reading, and the post-quantum shelf (`PQC_READING`). Other authors' work never goes in `RESEARCH_PAPERS`
   projects.ts             — What Raf has built: the Projects window and RAF OS's `work` and `ask` read it
+  talks.ts                — Raf's talks: NOTES's Talks tab and RAF OS's `ask` read it; each deck lives in `public/talks/`
   crates-tracks.ts        — 233 SoundCloud tracks for DiggingInTheCrates
   radio-stations.ts       — The three tapes on the radio deck: BADCO (mixes), CRATE (singles), CLICKWHEEL (the iPod DJ sets); a fourth, gold GRAIL tape once the grail is pulled
   on-air.ts               — RAF RADIO's programme: which tape each show plays (crate shows: singles under 15 minutes)
@@ -102,7 +104,7 @@ lib/
 | GameSelector | `app/components/GameSelector.tsx` | Game launcher hub. |
 | AboutWindow | `app/components/AboutWindow.tsx` | Bio + Vimeo keynote embeds. The voice is short and lowercase on purpose, and says less. Raf set its lines himself; keep that voice when editing. |
 | BlogrollWindow | `app/components/BlogrollWindow.tsx` | Curated links with search/filter. |
-| NotesWindow | `app/components/NotesWindow.tsx` | Inline `ARTICLES` and shared `data/research-papers.ts`. |
+| NotesWindow | `app/components/NotesWindow.tsx` | Three tabs: Articles (inline `ARTICLES`), Papers (shared `data/research-papers.ts`) and Talks: the slide decks from `data/talks.ts` (each opens in a new tab), then inline `EVENTS`, `PODCASTS` and `PRESS`. `?app=notes&tab=talks` opens it there; the old `tab=events` and `tab=podcasts` land on Talks. |
 | LabWindow | `app/components/LabWindow.tsx` | Three experiments on the shelf; archived ones (At the controls) open by link with an Archived chip. RAF OS is a separate desktop/Start app at `/?app=startup`. |
 | GlobalAudioPlayer | `app/components/GlobalAudioPlayer.tsx` | Shared SoundCloud widget; no SoundCloud API proxy. |
 | IPodWindow | `app/components/IPodWindow.tsx` | iPod-style music player. |
@@ -130,7 +132,6 @@ These components look unused at first glance but **are imported by game componen
 
 - `app/components/GameControls.tsx` — used by Brickbreaker
 - `app/components/GameOverScreen.tsx` — used by Brickbreaker and ParachuteGame
-- `app/components/LevelSelector.tsx` — used by Brickbreaker
 - `app/components/Leaderboard.tsx` — used by Brickbreaker and ParachuteGame
 - `app/components/RetroEmulator.tsx` — used by `app/games/emulator/page.tsx`
 
@@ -152,6 +153,9 @@ Add to `SCORES_TEAMS` in `lib/sports.ts`: ESPN's sport, league (`all` for soccer
 
 ### New article/note
 Add to `ARTICLES` in `app/components/NotesWindow.tsx`. Research belongs in `data/research-papers.ts`, which is shared by Notes and the Lab.
+
+### New talk
+Put the deck at `public/talks/<slug>/index.html` (lowercase letters, digits and dashes), add it to the list in `public/talks/index.html`, and add it to `TALKS` in `data/talks.ts` with the same title. NOTES, RAF OS and `/talks` then all show it, and `lib/talks.test.ts` fails if the three disagree. Everything on the slides is public: hosts, clients and private remarks are said in the room, not written down.
 
 ### New SoundCloud track
 Add to `SOUNDCLOUD_TRACKS` array in `data/crates-tracks.ts` with `{ id, title, artist, url }`. Then run `pnpm radio:lengths` (it needs a browser and SoundCloud's widget hosts) so RAF RADIO knows its length; a track without a length is never on the air, but can still be picked.
@@ -186,7 +190,7 @@ One station, on the air on the New York clock. The broadcast day runs 6 AM to 6 
 
 | Package | Purpose | Notes |
 |---|---|---|
-| `three` | 3D rendering for MinecraftGame | Types in `@types/three`. Import OrbitControls with `.js` extension. |
+| `three` | 3D rendering for the kart, brawl and overtime scenes | Types in `@types/three`. Import OrbitControls with `.js` extension. |
 | `@neondatabase/serverless` | Game leaderboard database | Connection string in Vercel env vars |
 | `react-player` | Video playback | Used in IPodWindow |
 | `lucide-react` | Icons | Used throughout all components |

@@ -13,6 +13,7 @@ import RadioTuner from "./components/RadioTuner"
 import DesktopWelcome from "./components/DesktopWelcome"
 import WindowShell, { WindowActivityProvider } from "../components/ui/WindowShell"
 import { DEFAULT_LAB_SLUG, labSlugFromPath, type LabSlug } from "@/data/lab"
+import type { NotesTab } from "./components/NotesWindow"
 
 const AboutWindow = dynamic(() => import("./components/AboutWindow"))
 const GameSelector = dynamic(() => import("./components/GameSelector"))
@@ -100,7 +101,7 @@ export default function Home() {
     changelog: false,
   })
   const [labSlug, setLabSlug] = useState<LabSlug>(DEFAULT_LAB_SLUG)
-  const [notesTab, setNotesTab] = useState<"articles" | "research" | undefined>(undefined)
+  const [notesTab, setNotesTab] = useState<NotesTab | undefined>(undefined)
   const [notesTabRequest, setNotesTabRequest] = useState(0)
   // Keep World and terminal sessions in stable slots, including after closing.
   // A close removes their taskbar entry; a minimize keeps it available to restore.
@@ -382,7 +383,7 @@ export default function Home() {
               if (link === "radio") return setRadioOpen(true)
               if (link === "lab") return openWindow("lab", (fact?.startsWith("lab-") && labSlugFromPath(`/lab/${fact.slice(4)}`)) || undefined)
               if (link === "notes") {
-                setNotesTab(fact === "writing" ? "articles" : "research")
+                setNotesTab(fact === "writing" ? "articles" : fact === "talks" ? "talks" : "research")
                 setNotesTabRequest((request) => request + 1)
               }
               openWindow(link)
@@ -417,6 +418,7 @@ export default function Home() {
               if (link === "radio") return setRadioOpen(true)
               if (link === "studio") return openWindow("lab", "architecture-studio")
               if (link === "scores") return openScores()
+              if (link === "talks") return openNotesOn("talks")
               openWindow(link)
             }}
           />
@@ -449,6 +451,12 @@ export default function Home() {
   const openScores = () => {
     setScoresRequest(Date.now())
     openWindow("news")
+  }
+
+  const openNotesOn = (tab: NotesTab) => {
+    setNotesTab(tab)
+    setNotesTabRequest((request) => request + 1)
+    openWindow("notes")
   }
 
   const handleEasterEggClick = () => {

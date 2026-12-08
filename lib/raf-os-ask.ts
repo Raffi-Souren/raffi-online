@@ -4,6 +4,7 @@ import { ALL_LAB_POSTS, ARCHIVED_LAB_POSTS } from "../data/lab"
 import { PROJECTS } from "../data/projects"
 import { PQC_READING, RESEARCH_PAPERS } from "../data/research-papers"
 import { BADCOMPANY_MIXES } from "../data/audio-library"
+import { TALKS } from "../data/talks"
 import { ASK_QUESTION_CHARACTERS, ASK_RUNS } from "./raf-os-shell"
 
 /**
@@ -114,6 +115,12 @@ const SITE_FACTS: AskFact[] = [
     label: "Raffi World",
     text: "Raffi World is a 3D Brooklyn you can walk and drive around, with shops on Atlantic Ave, a train upstate to an antique barn and a DJ gig played on Ghost Deck.",
     open: "world",
+  },
+  {
+    id: "talks",
+    label: "Notes · Talks",
+    text: `Raf's talks are on the site as slide decks that run in the browser, under Talks in NOTES and at raffi.computer/talks. ${TALKS.map((talk) => `“${talk.title}” (${talk.kind.toLowerCase()}, ${talk.when}): ${talk.summary}`).join(" ")}`,
+    open: "notes",
   },
   {
     id: "writing",
