@@ -297,11 +297,11 @@ try {
     }
     const tabs = await page.goto(`${base}/?app=notes`, { waitUntil: "domcontentloaded" }).then(async () => {
       await page.locator('[data-window-task="notes"]').waitFor({ timeout: 60_000 })
-      const notesTabs = page.locator('button[aria-pressed]', { hasText: /Articles|Papers|Events|Podcasts/ })
+      const notesTabs = page.locator('button[aria-pressed]', { hasText: /Articles|Papers|Talks/ })
       await notesTabs.first().waitFor({ timeout: 30_000 })
       return notesTabs.evaluateAll((buttons) => buttons.map((button) => Math.round(button.getBoundingClientRect().height)))
     })
-    assert.ok(tabs.length >= 4 && tabs.every((height) => height >= 44), "Notes tabs under 44px: " + tabs.join(","))
+    assert.ok(tabs.length >= 3 && tabs.every((height) => height >= 44), "Notes tabs under 44px: " + tabs.join(","))
     // A taskbar button answers a touch anywhere in the bar's height, not just on its 32px face.
     const bar = await page.evaluate(() => {
       const taskbar = document.querySelector('[aria-label="Desktop taskbar"]').getBoundingClientRect()

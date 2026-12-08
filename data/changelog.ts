@@ -7,7 +7,7 @@
 export type ChangeKind = "new" | "mix" | "tweak" | "fix" | "retired"
 
 /** Somewhere on the desktop a line can open. */
-export type ChangeLink = "radio" | "news" | "scores" | "studio" | "world" | "games" | "blogroll" | "system" | "replay" | "startup" | "about"
+export type ChangeLink = "radio" | "news" | "scores" | "talks" | "studio" | "world" | "games" | "blogroll" | "system" | "replay" | "startup" | "about"
 
 export interface Change {
   kind: ChangeKind
@@ -30,6 +30,12 @@ export const CHANGE_KINDS: Record<ChangeKind, { mark: string; label: string }> =
 }
 
 export const CHANGELOG: readonly ChangeDay[] = [
+  {
+    date: "2026-12-08",
+    changes: [
+      { kind: "new", open: "talks", text: "NOTES has one Talks tab now: slides, events, podcasts and press together. First deck up, also at raffi.computer/talks: Same Decision, Different Path, a guest session on agent drift in finance." },
+    ],
+  },
   {
     date: "2026-12-06",
     changes: [

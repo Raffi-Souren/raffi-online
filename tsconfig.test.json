@@ -43,6 +43,8 @@
     "lib/raf-os-ask.ts",
     "lib/raf-os-ask-server.ts",
     "lib/raf-os-ask.test.ts",
+    "lib/talks.test.ts",
+    "data/talks.ts",
     "lib/raf-os-shell.ts",
     "lib/raf-os-shell.test.ts",
     "data/projects.ts",
