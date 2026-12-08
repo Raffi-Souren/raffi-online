@@ -40,6 +40,14 @@ const nextConfig = {
       },
     ]
   },
+  async rewrites() {
+    return [
+      // Talks are self-contained decks in public/talks/<slug>/index.html.
+      // These map the clean URLs onto those files.
+      { source: '/talks', destination: '/talks/index.html' },
+      { source: '/talks/:slug([a-z0-9-]+)', destination: '/talks/:slug/index.html' },
+    ]
+  },
   async headers() {
     return [
       {

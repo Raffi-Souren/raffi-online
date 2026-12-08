@@ -1,0 +1,1549 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Same Decision, Different Path · Raffi Khatchadourian</title>
+<meta name="description" content="A talk on measuring drift in financial AI agents: output drift, path drift, capture loss, consistency versus accuracy, and authority after change.">
+<meta name="author" content="Raffi Khatchadourian">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0a0b0e">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Same Decision, Different Path">
+<meta property="og:description" content="What repeats, what drifts, and what the evidence can support when financial AI agents act.">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400..800&family=Geist+Mono:wght@400..600&display=swap">
+<style>
+:root {
+  --ink: #0a0b0e;
+  --ink-2: #101217;
+  --panel: rgba(13, 15, 20, 0.78);
+  --line: rgba(255, 255, 255, 0.08);
+  --line-2: rgba(255, 255, 255, 0.15);
+  --line-3: rgba(255, 255, 255, 0.3);
+  --text: #eef0f4;
+  --muted: #a7aebb;
+  --dim: #707784;
+  --gold: #f2b84b;
+  --teal: #5fd4c4;
+  --coral: #ff7b5c;
+  --blue: #8fa9ff;
+  --violet: #c3a6ff;
+  --sans: "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--ink); color: var(--text); font-family: var(--sans); -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+body { overflow: hidden; }
+a { color: inherit; }
+button { font: inherit; color: inherit; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+
+/* ---------- stage ---------- */
+.deck { position: fixed; inset: 0; overflow: hidden; }
+.field { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.stage { position: absolute; left: 50%; top: 50%; width: 1600px; height: 900px; transform: translate(-50%, -50%) scale(var(--scale, 1)); transform-origin: center center; }
+.slide { position: absolute; inset: 0; padding: 84px 96px 136px; display: flex; flex-direction: column; opacity: 0; visibility: hidden; transform: translateY(14px); transition: opacity .5s cubic-bezier(.2,.7,.2,1), transform .5s cubic-bezier(.2,.7,.2,1), visibility 0s linear .5s; }
+.slide.is-before { transform: translateY(-14px); }
+.slide.is-active { opacity: 1; visibility: visible; transform: none; transition: opacity .5s cubic-bezier(.2,.7,.2,1), transform .5s cubic-bezier(.2,.7,.2,1), visibility 0s; }
+.notes { display: none; }
+[data-step] { opacity: 0; transform: translateY(12px); transition: opacity .45s ease, transform .45s ease; }
+[data-step].is-shown { opacity: 1; transform: none; }
+
+/* ---------- type ---------- */
+.kicker { font: 500 18px/1.2 var(--mono); letter-spacing: .16em; text-transform: uppercase; color: var(--muted); margin: 0 0 22px; }
+.kicker .sep { color: var(--dim); margin: 0 .7em; }
+.h-title { font: 720 118px/.95 var(--sans); letter-spacing: -.05em; margin: 0; }
+.h1 { font: 680 70px/1.04 var(--sans); letter-spacing: -.035em; margin: 0; max-width: 1340px; text-wrap: balance; }
+.h2 { font: 660 58px/1.05 var(--sans); letter-spacing: -.03em; margin: 0; max-width: 1380px; text-wrap: balance; }
+.h2--sm { font-size: 50px; }
+.lede { font: 400 28px/1.4 var(--sans); color: var(--muted); margin: 22px 0 0; max-width: 1240px; text-wrap: pretty; }
+.small { font: 400 19px/1.42 var(--sans); color: var(--muted); }
+.label { font: 500 15px/1.3 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--c, var(--dim)); margin: 0; }
+.source { position: absolute; left: 96px; right: 96px; bottom: 92px; margin: 0; font: 400 15px/1.45 var(--mono); color: var(--dim); letter-spacing: .01em; }
+.takeaway { font: 500 27px/1.4 var(--sans); color: var(--text); margin: 30px 0 0; max-width: 1320px; text-wrap: pretty; }
+.takeaway b { color: var(--gold); font-weight: 650; }
+.c-gold { color: var(--gold); } .c-teal { color: var(--teal); } .c-coral { color: var(--coral); } .c-blue { color: var(--blue); } .c-violet { color: var(--violet); } .c-muted { color: var(--muted); }
+var { font-family: var(--serif); font-style: italic; }
+
+.chip { display: inline-flex; align-items: center; gap: 8px; font: 500 13px/1 var(--mono); letter-spacing: .1em; text-transform: uppercase; padding: 8px 11px; border-radius: 999px; border: 1px solid var(--line-3); color: var(--text); white-space: nowrap; }
+.chip--measured { border-color: rgba(95,212,196,.55); color: var(--teal); }
+.chip--partly { border-color: rgba(242,184,75,.55); color: var(--gold); }
+.chip--open { border-style: dashed; color: var(--muted); }
+.chip--violet { border-color: rgba(195,166,255,.55); color: var(--violet); }
+.chip--teal { border-color: rgba(95,212,196,.55); color: var(--teal); }
+.chip--blue { border-color: rgba(143,169,255,.55); color: var(--blue); }
+.chip--gold { border-color: rgba(242,184,75,.55); color: var(--gold); }
+
+.card { border: 1px solid var(--line-2); border-radius: 16px; padding: 24px 26px 26px; background: var(--panel); }
+.card h3 { font: 650 27px/1.18 var(--sans); margin: 12px 0 10px; letter-spacing: -.015em; }
+.card p { font: 400 20px/1.42 var(--sans); color: var(--muted); margin: 0; }
+
+/* ---------- rail ---------- */
+.rail { position: absolute; left: 96px; right: 96px; bottom: 38px; display: flex; align-items: center; justify-content: space-between; gap: 24px; z-index: 5; }
+.chapters { display: flex; gap: 4px; flex-wrap: nowrap; }
+.chap { font: 500 14px/1 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--dim); background: none; border: 0; padding: 7px 9px; border-radius: 4px; cursor: pointer; }
+.chap:hover { color: var(--text); }
+.chap.is-active { background: var(--text); color: var(--ink); }
+.count { font: 500 15px/1 var(--mono); letter-spacing: .12em; color: var(--muted); white-space: nowrap; }
+.progress { position: absolute; left: 0; bottom: 0; height: 3px; width: calc(var(--progress, 0) * 100%); background: var(--gold); transition: width .5s ease; z-index: 5; }
+.hint { position: absolute; right: 96px; top: 38px; margin: 0; font: 400 14px/1 var(--mono); color: var(--dim); letter-spacing: .04em; transition: opacity 1.2s ease; z-index: 5; }
+.hint.is-hidden { opacity: 0; pointer-events: none; }
+.blackout { position: fixed; inset: 0; background: #000; z-index: 50; }
+.help { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; background: rgba(0,0,0,.6); }
+.help-card { background: var(--ink-2); border: 1px solid var(--line-2); border-radius: 14px; padding: 26px 30px; min-width: 340px; font: 400 16px/1.9 var(--mono); color: var(--muted); }
+.help-card h2 { font: 600 18px var(--sans); color: var(--text); margin: 0 0 8px; }
+.help-card kbd { display: inline-block; min-width: 26px; text-align: center; padding: 0 6px; margin-right: 10px; border: 1px solid var(--line-3); border-radius: 5px; color: var(--text); font: 500 13px/22px var(--mono); }
+[hidden] { display: none !important; }
+
+/* ---------- 01 title ---------- */
+.slide--title { justify-content: center; padding-top: 60px; }
+.title-copy { position: relative; z-index: 2; max-width: 760px; }
+.kicker--sub { margin-top: -12px; color: var(--dim); }
+.slide--title .lede { max-width: 700px; font-size: 30px; margin-top: 30px; }
+.byline { margin-top: 54px; display: flex; flex-direction: column; gap: 10px; }
+.byline-name { font: 600 26px/1.2 var(--sans); }
+.byline-role { font: 400 16px/1.3 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--dim); }
+.tracks { position: absolute; right: 36px; top: 176px; width: 690px; height: 508px; overflow: visible; }
+.tracks path { fill: none; stroke: rgba(226,232,255,.82); stroke-width: 3.2; stroke-linecap: round; stroke-dasharray: 0.1 11; animation: flow var(--d, 1.8s) linear infinite; }
+.tracks path.hot { stroke: var(--coral); stroke-width: 3.6; }
+.tracks path.mid { stroke: rgba(95,212,196,.9); }
+@keyframes flow { to { stroke-dashoffset: -22.2; } }
+.tracks-start { fill: var(--text); }
+.tracks-end { fill: var(--gold); }
+.tracks-end-glow { fill: rgba(242,184,75,.16); }
+.tracks-label { font: 500 14px var(--mono); letter-spacing: .16em; fill: var(--muted); }
+.tracks-label--gold { fill: var(--gold); }
+
+/* ---------- 02 quote ---------- */
+.quote { font: 640 64px/1.1 var(--sans); letter-spacing: -.03em; margin: 6px 0 0; max-width: 1320px; text-wrap: balance; }
+.quote .qm { color: var(--gold); }
+.attrib { margin: 24px 0 0; font: 400 18px/1.4 var(--mono); color: var(--muted); letter-spacing: .02em; }
+.attrib i { font-style: italic; }
+.claims { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin-top: 40px; }
+.claim { border: 1px solid var(--line-2); border-radius: 14px; padding: 22px 24px; background: var(--panel); font: 620 28px/1.2 var(--sans); display: flex; gap: 14px; align-items: center; }
+.claim i { width: 14px; height: 14px; border-radius: 50%; flex: none; background: var(--c); box-shadow: 0 0 16px var(--c); }
+
+/* ---------- 03 question ---------- */
+.qcards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 32px; margin-top: 64px; }
+.qcard { border-top: 2px solid var(--c); padding: 22px 4px 0; }
+.qcard h3 { font: 650 34px/1.15 var(--sans); margin: 14px 0 12px; letter-spacing: -.02em; }
+.qcard p:not(.label) { font: 400 22px/1.45 var(--sans); color: var(--muted); margin: 0; }
+
+/* ---------- 04 taxonomy ---------- */
+.tax { margin-top: 38px; border-top: 1px solid var(--line); }
+.tax-row { display: grid; grid-template-columns: 330px 1fr 340px; align-items: center; gap: 28px; padding: 21px 0; border-bottom: 1px solid var(--line); }
+.tax-name { font: 650 32px/1.1 var(--sans); display: flex; align-items: center; gap: 16px; letter-spacing: -.015em; }
+.tax-name i { width: 14px; height: 14px; border-radius: 3px; background: var(--c); box-shadow: 0 0 14px var(--c); }
+.tax-def { font: 400 25px/1.35 var(--sans); color: var(--muted); }
+.tax-where { justify-self: end; }
+
+/* ---------- 05 map ---------- */
+.slide--map { padding-bottom: 104px; }
+.map { margin-top: 18px; }
+.map-bar { display: flex; align-items: center; gap: 28px; }
+.seg { display: inline-flex; border: 1px solid var(--line-3); border-radius: 9px; overflow: hidden; }
+.seg button { background: none; border: 0; padding: 10px 18px; font: 500 15px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--text); color: var(--ink); }
+.map-legend { margin: 0; display: flex; gap: 24px; font: 400 15px/1.3 var(--mono); color: var(--dim); }
+.map-legend span { display: inline-flex; align-items: center; gap: 9px; }
+.lg { display: inline-block; width: 26px; height: 14px; border-radius: 4px; border: 1.5px solid var(--muted); }
+.lg--dashed { border-style: dashed; }
+.map-body { display: flex; gap: 40px; margin-top: 22px; align-items: flex-start; }
+.map-stage { position: relative; width: 902px; height: 542px; flex: none; perspective: 1700px; }
+.map-plane { position: absolute; inset: 0; transform-style: preserve-3d; transition: transform .9s cubic-bezier(.2,.7,.2,1); }
+.map[data-view="stack"] .map-plane { transform: translate(10px, 6px) rotateX(50deg) rotateZ(-28deg) scale(.86); }
+.map-edges { position: absolute; inset: 0; width: 902px; height: 542px; overflow: visible; }
+.map-edges path { fill: none; stroke: rgba(255,255,255,.2); stroke-width: 2; stroke-dasharray: 5 6; }
+.map-edges circle { fill: var(--gold); }
+.node { position: absolute; width: 270px; height: 150px; text-align: left; padding: 26px 18px 14px 20px; border-radius: 12px; border: 1.5px solid var(--line-3); border-left: 3px solid var(--c); background: rgba(14,16,22,.94); color: var(--text); cursor: pointer; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; overflow: hidden; transition: transform .9s cubic-bezier(.2,.7,.2,1), box-shadow .3s ease, border-color .3s ease, background .3s ease; }
+.node::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 10px; background: rgba(255,255,255,.07); }
+.node[data-status="open"] { border-style: dashed; border-left-style: solid; }
+.node[data-status="measured"] { border-color: rgba(95,212,196,.45); border-left-color: var(--c); }
+.node[data-status="partly"] { border-color: rgba(242,184,75,.4); border-left-color: var(--c); }
+.node:hover { background: rgba(22,25,33,.96); }
+.node[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--gold), 0 0 38px rgba(242,184,75,.25); }
+.node .chip { font-size: 11px; padding: 6px 8px; }
+.node-name { font: 640 21px/1.15 var(--sans); letter-spacing: -.01em; }
+.node-dt { font: 500 12.5px/1 var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--c); }
+.map[data-view="stack"] .node[data-row="1"] { transform: translateZ(84px); }
+.map[data-view="stack"] .node[data-row="2"] { transform: translateZ(42px); }
+.map[data-view="stack"] .node { box-shadow: 0 26px 34px rgba(0,0,0,.5); }
+.map[data-view="stack"] .node[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--gold), 0 26px 40px rgba(0,0,0,.55); }
+.map-detail { flex: 1; min-height: 542px; max-height: 542px; overflow: auto; border: 1px solid var(--line-2); border-radius: 16px; padding: 22px 24px; background: rgba(12,14,19,.84); }
+.md-top { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.md-dt { font: 500 14px/1 var(--mono); letter-spacing: .1em; text-transform: uppercase; }
+.map-detail h3 { font: 650 28px/1.12 var(--sans); letter-spacing: -.02em; margin: 14px 0 0; }
+.md-num { font: 700 52px/1 var(--sans); letter-spacing: -.04em; margin-top: 12px; }
+.md-numlabel { font: 400 14px/1.3 var(--mono); color: var(--dim); margin-top: 6px; letter-spacing: .04em; }
+.map-detail h4 { font: 500 13px/1 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--dim); margin: 16px 0 6px; }
+.map-detail p { font: 400 17px/1.42 var(--sans); color: var(--muted); margin: 0; }
+.md-src { margin-top: 14px !important; font: 400 13px/1.4 var(--mono) !important; color: var(--dim) !important; }
+
+/* ---------- stats / tables ---------- */
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 28px; margin-top: 40px; }
+.stat { border-left: 2px solid var(--c, var(--line-3)); padding: 4px 0 4px 26px; }
+.stat .num { font: 700 92px/1 var(--sans); letter-spacing: -.05em; font-variant-numeric: tabular-nums; color: var(--c, var(--text)); }
+.stat .what { font: 600 24px/1.25 var(--sans); margin-top: 14px; }
+.stat .sub { font: 400 18px/1.4 var(--mono); color: var(--muted); margin-top: 6px; }
+.stats--sm .num { font-size: 76px; }
+.temp { display: grid; grid-template-columns: auto 1fr; gap: 48px; align-items: center; margin-top: 40px; }
+.tbl { border-collapse: collapse; font: 400 20px/1.3 var(--mono); font-variant-numeric: tabular-nums; }
+.tbl caption { caption-side: top; text-align: left; font: 500 14px/1.3 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--dim); padding-bottom: 10px; }
+.tbl th, .tbl td { padding: 9px 22px; border-bottom: 1px solid var(--line); text-align: right; }
+.tbl th:first-child, .tbl td:first-child { text-align: left; padding-left: 0; color: var(--muted); }
+.tbl thead th { font: 500 14px/1.3 var(--mono); letter-spacing: .08em; color: var(--dim); }
+
+/* ---------- 07 runner ---------- */
+.grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; margin-top: 46px; }
+.pivot { font: 640 44px/1.15 var(--sans); letter-spacing: -.025em; margin: 50px 0 0; }
+
+/* ---------- 08 replay ---------- */
+.defs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; margin-top: 34px; }
+.def { border-top: 2px solid var(--c); padding-top: 16px; }
+.def p:not(.label) { font: 400 21px/1.42 var(--sans); color: var(--muted); margin: 10px 0 0; }
+.lanes { margin-top: 40px; display: flex; flex-direction: column; gap: 14px; }
+.lane { display: flex; align-items: center; gap: 12px; }
+.lane-k { width: 86px; font: 500 15px/1 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--dim); }
+.tool { font: 500 17px/1 var(--mono); padding: 13px 14px; border-radius: 9px; border: 1px solid rgba(95,212,196,.5); background: rgba(95,212,196,.08); color: var(--text); }
+.tool--moved { border-color: var(--coral); background: rgba(255,123,92,.12); color: #ffd9cf; }
+.arr { color: var(--dim); font: 400 22px/1 var(--mono); }
+.decision { font: 600 16px/1 var(--mono); letter-spacing: .12em; text-transform: uppercase; padding: 13px 16px; border-radius: 9px; background: var(--gold); color: #1a1407; }
+.score { display: flex; align-items: baseline; gap: 18px; margin: 30px 0 0; font: 600 30px/1.2 var(--mono); }
+.score .sep { color: var(--dim); }
+.score .small { font-family: var(--sans); font-size: 18px; margin-left: 18px; }
+
+/* ---------- 09 ranges ---------- */
+.ranges { margin-top: 50px; display: flex; flex-direction: column; gap: 32px; }
+.range { display: grid; grid-template-columns: 360px 1fr 230px; align-items: center; gap: 30px; }
+.range .name { font: 620 26px/1.2 var(--sans); }
+.range .name small { display: block; font: 400 15px/1.35 var(--mono); color: var(--dim); margin-top: 6px; letter-spacing: .03em; }
+.track { position: relative; height: 40px; border-radius: 8px; background: rgba(255,255,255,.045); border: 1px solid var(--line); }
+.track .fill { position: absolute; top: 0; bottom: 0; left: 0; width: calc(var(--lo) * 1%); background: color-mix(in srgb, var(--c) 20%, transparent); border-radius: 8px 0 0 8px; }
+.track .seg-r { position: absolute; top: -3px; bottom: -3px; left: calc(var(--lo) * 1%); width: calc((var(--hi) - var(--lo)) * 1%); min-width: 6px; background: var(--c); border-radius: 6px; box-shadow: 0 0 26px var(--c); }
+.range .val { font: 680 40px/1 var(--sans); letter-spacing: -.02em; color: var(--c); text-align: right; font-variant-numeric: tabular-nums; }
+.axis { display: grid; grid-template-columns: 360px 1fr 230px; gap: 30px; font: 400 14px/1 var(--mono); color: var(--dim); margin-top: -10px; }
+.axis .ticks { display: flex; justify-content: space-between; }
+.caveat { font: 400 21px/1.45 var(--sans); color: var(--muted); margin: 34px 0 0; max-width: 1320px; }
+
+/* ---------- 10 cancellation ---------- */
+.cases { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; margin-top: 34px; }
+.case { border: 1px solid var(--line-2); border-radius: 16px; padding: 22px 28px; background: var(--panel); }
+.case h3 { font: 500 17px/1 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); margin: 0 0 14px; }
+.dots-row { display: grid; grid-template-columns: 130px 1fr 70px; align-items: center; gap: 16px; margin: 12px 0; }
+.dots-row .k { font: 500 14px/1 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--dim); }
+.dots { display: flex; gap: 10px; }
+.dot { width: 26px; height: 26px; border-radius: 50%; background: var(--c, var(--teal)); }
+.dot.off { background: transparent; border: 2.5px solid var(--coral); }
+.dots-row .v { font: 600 22px/1 var(--mono); text-align: right; }
+.case .gap { margin: 14px 0 0; font: 680 40px/1 var(--sans); letter-spacing: -.02em; }
+
+/* ---------- 11 capture ---------- */
+.records { display: flex; flex-direction: column; gap: 12px; margin-top: 26px; }
+.rec { display: grid; grid-template-columns: 260px 1fr 190px; align-items: center; gap: 24px; padding: 14px 22px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); }
+.rec .k { font: 600 22px/1.2 var(--sans); }
+.reps { display: flex; gap: 26px; }
+.rep { display: flex; gap: 6px; }
+.call { width: 64px; height: 20px; border-radius: 5px; background: rgba(143,169,255,.7); border: 1px solid rgba(143,169,255,.95); }
+.call.gone { background: transparent; border: 1.5px dashed rgba(255,255,255,.25); }
+.rec .agree { font: 650 28px/1 var(--mono); color: var(--teal); text-align: right; }
+.rec .agree small { display: block; font: 400 12px/1.2 var(--mono); letter-spacing: .12em; color: var(--dim); text-transform: uppercase; margin-bottom: 6px; }
+.detect { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; margin-top: 20px; }
+.meter { padding: 16px 22px; border: 1px solid var(--line-2); border-radius: 14px; background: var(--panel); }
+.meter-top { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; }
+.meter .name { font: 600 21px/1.2 var(--sans); }
+.meter .v { font: 650 30px/1 var(--mono); color: var(--c); }
+.meter .bar { height: 10px; border-radius: 99px; background: rgba(255,255,255,.08); margin: 12px 0 8px; overflow: hidden; }
+.meter .bar span { display: block; height: 100%; width: calc(var(--v) * 100%); background: var(--c); }
+.meter p { margin: 0; font: 400 16px/1.4 var(--sans); color: var(--muted); }
+
+/* ---------- 12 outcomes ---------- */
+.outcomes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; margin-top: 44px; }
+.outcome { border: 1.5px solid var(--c, var(--line-3)); border-radius: 16px; padding: 24px 26px; background: var(--panel); }
+.outcome--open { border-style: dashed; --c: var(--line-3); }
+.outcome .label { font-size: 17px; color: var(--c); }
+.outcome--open .label { color: var(--text); }
+.outcome p:not(.label) { font: 400 22px/1.42 var(--sans); color: var(--muted); margin: 12px 0 0; }
+.checks { list-style: none; padding: 0; margin: 40px 0 0; display: grid; grid-template-columns: 1fr 1fr; gap: 14px 40px; }
+.checks li { font: 400 22px/1.4 var(--sans); padding-left: 34px; position: relative; color: var(--text); }
+.checks li::before { content: ""; position: absolute; left: 0; top: 9px; width: 14px; height: 14px; border-radius: 3px; background: var(--teal); }
+
+/* ---------- 13 unit chart ---------- */
+.two { display: grid; grid-template-columns: auto 1fr; gap: 64px; align-items: center; margin-top: 40px; }
+.unit { display: grid; grid-template-columns: repeat(10, 44px); gap: 12px; }
+.u { width: 44px; height: 44px; border-radius: 50%; border: 3px solid var(--teal); }
+.u.hit { background: var(--teal); }
+.u.esc { border-color: var(--coral); background: rgba(255,123,92,.3); }
+.unit-legend { display: flex; flex-wrap: wrap; gap: 10px 24px; margin-top: 22px; font: 400 15px/1.3 var(--mono); color: var(--muted); max-width: 580px; }
+.unit-legend span { display: inline-flex; align-items: center; gap: 9px; }
+.unit-legend i { width: 16px; height: 16px; border-radius: 50%; border: 2.5px solid var(--teal); }
+.unit-legend i.hit { background: var(--teal); }
+.unit-legend i.esc { border-color: var(--coral); background: rgba(255,123,92,.3); }
+.ustats { display: flex; flex-direction: column; gap: 26px; }
+.ustat { display: grid; grid-template-columns: 210px 1fr; align-items: baseline; gap: 22px; }
+.ustat .n { font: 700 66px/1 var(--sans); letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+.ustat span:last-child { font: 400 22px/1.38 var(--sans); color: var(--muted); }
+
+/* ---------- 14 equations ---------- */
+.two--eq { grid-template-columns: 1.05fr 1fr; align-items: start; gap: 70px; margin-top: 38px; }
+.eqs { display: flex; flex-direction: column; gap: 14px; }
+.eq { font: 400 46px/1.25 var(--serif); letter-spacing: .01em; margin: 0; }
+.eq + .eqnote { margin-bottom: 24px; }
+.ss { display: inline-flex; flex-direction: column; font-size: .5em; line-height: 1.3; vertical-align: .42em; margin-left: .04em; font-style: normal; }
+.ss .up { font-family: var(--serif); }
+.ss .dn { font-family: var(--mono); font-size: .9em; letter-spacing: .02em; }
+.sub { font-family: var(--mono); font-size: .5em; vertical-align: -.3em; font-style: normal; }
+.eqnote { font: 400 18px/1.5 var(--mono); color: var(--muted); margin: 0; }
+.example { border: 1px solid var(--line-2); border-radius: 16px; padding: 24px 28px; background: var(--panel); }
+.example-line { font: 400 30px/1.3 var(--serif); margin: 14px 0 22px; }
+.hbars { display: flex; flex-direction: column; gap: 14px; }
+.hbar { display: grid; grid-template-columns: 120px 1fr 70px; align-items: center; gap: 14px; }
+.hbar .k { font: 500 14px/1.2 var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--dim); }
+.hbar .b { display: block; height: 40px; border-radius: 7px; background: var(--c); width: calc(var(--w) * 100%); }
+.hbar .v { font: 680 34px/1 var(--sans); text-align: right; font-variant-numeric: tabular-nums; }
+.example .small { margin: 16px 0 0; font-size: 17px; }
+
+/* ---------- 15 findings ---------- */
+.findings { list-style: none; counter-reset: f; padding: 0; margin: 40px 0 0; display: flex; flex-direction: column; gap: 18px; max-width: 1360px; }
+.findings li { counter-increment: f; display: grid; grid-template-columns: 56px 1fr; gap: 10px; font: 400 25px/1.42 var(--sans); }
+.findings li::before { content: "0" counter(f); font: 600 20px/1.6 var(--mono); color: var(--gold); }
+
+/* ---------- 16 ledger ---------- */
+.ledger { border-collapse: collapse; margin-top: 28px; width: 100%; font: 400 21px/1.35 var(--sans); }
+.ledger th { font: 500 14px/1.3 var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--dim); text-align: right; padding: 0 18px 10px; border-bottom: 1px solid var(--line-2); }
+.ledger th:nth-child(2) { text-align: left; }
+.ledger td { padding: 11px 18px; border-bottom: 1px solid var(--line); text-align: right; font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.ledger td:first-child { color: var(--gold); width: 40px; padding-left: 0; text-align: left; }
+.ledger td:nth-child(2) { text-align: left; font-family: var(--sans); }
+.ledger td:nth-child(2) em { color: var(--muted); font-style: normal; }
+.ledger td.hot { color: var(--coral); }
+.ledger td.ok { color: var(--teal); }
+.conserve { margin: 26px 0 0; display: flex; align-items: baseline; gap: 26px; }
+.conserve .law { font: 400 38px/1 var(--serif); white-space: nowrap; }
+.conserve .small { font-size: 18px; }
+
+/* ---------- 18 field ---------- */
+.fq { display: grid; grid-template-columns: repeat(5, 1fr); gap: 16px; margin-top: 34px; }
+.fq .card { display: flex; flex-direction: column; justify-content: space-between; gap: 18px; padding: 22px; }
+.fq .q { font: 500 21px/1.38 var(--sans) !important; color: var(--text) !important; }
+
+/* ---------- 19 pipelines ---------- */
+.pipes { display: flex; flex-direction: column; gap: 16px; margin-top: 34px; }
+.pipe { display: flex; align-items: center; gap: 10px; }
+.pipe-k { width: 76px; font: 500 15px/1 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--dim); }
+.stg { font: 500 16px/1 var(--mono); padding: 12px 13px; border-radius: 8px; border: 1px solid var(--line-3); background: rgba(255,255,255,.04); }
+.stg--skip { border-style: dashed; border-color: rgba(255,123,92,.8); color: var(--coral); text-decoration: line-through; background: transparent; }
+.pipe .arr { font-size: 18px; }
+.done { font: 600 15px/1 var(--mono); letter-spacing: .1em; text-transform: uppercase; padding: 12px 14px; border-radius: 8px; background: var(--teal); color: #08201d; margin-left: 6px; }
+.cred { font: 400 15px/1 var(--mono); color: var(--muted); margin-left: 12px; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--line-2); }
+.cred--hot { color: var(--coral); border-color: rgba(255,123,92,.7); }
+.points { list-style: none; padding: 0; margin: 34px 0 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 26px; }
+.points li { font: 400 22px/1.42 var(--sans); color: var(--text); border-top: 2px solid var(--line-3); padding-top: 14px; }
+
+/* ---------- 20 control stack ---------- */
+.quote--sm { font-size: 50px; }
+.attrib--tight { margin-top: 14px; font-size: 16px; }
+.stack { display: flex; flex-direction: column; gap: 10px; margin-top: 24px; }
+.layer { display: grid; grid-template-columns: 64px 250px 1fr 200px; gap: 22px; align-items: center; padding: 11px 22px; border: 1px solid var(--line-2); border-left: 3px solid var(--c); border-radius: 12px; background: var(--panel); }
+.layer--hot { border-color: rgba(242,184,75,.45); border-left-color: var(--c); background: rgba(26,21,11,.86); }
+.layer--ours { border-style: dashed; border-left-style: solid; }
+.verb { font: 700 17px/1 var(--mono); letter-spacing: .12em; color: var(--c); }
+.layer-k { display: block; font: 500 12.5px/1.2 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--dim); margin-bottom: 7px; }
+.layer-name { display: block; font: 650 23px/1.15 var(--sans); letter-spacing: -.01em; }
+.layer-d { font: 400 17px/1.42 var(--sans); color: var(--muted); margin: 0; }
+.layer-s { display: flex; flex-direction: column; align-items: flex-start; gap: 7px; }
+.layer-s small { font: 400 12.5px/1.35 var(--mono); color: var(--dim); }
+.stack + .takeaway { margin-top: 22px; }
+
+/* ---------- 21 protocol ---------- */
+.proto { list-style: none; padding: 0; margin: 36px 0 0; display: grid; grid-template-columns: 1fr 1fr; gap: 6px 48px; }
+.proto li { display: grid; grid-template-columns: 58px 1fr; gap: 12px; padding: 16px 0; border-top: 1px solid var(--line); }
+.proto .n { font: 600 30px/1 var(--mono); color: var(--gold); }
+.proto h3 { font: 650 25px/1.2 var(--sans); margin: 0 0 6px; letter-spacing: -.01em; }
+.proto p { font: 400 18.5px/1.42 var(--sans); color: var(--muted); margin: 0; }
+
+/* ---------- 22 try it ---------- */
+.try { display: grid; grid-template-columns: 1.25fr 1fr; gap: 44px; margin-top: 38px; align-items: start; }
+.code { margin: 0; font: 400 19px/1.7 var(--mono); background: rgba(6,7,10,.88); border: 1px solid var(--line-2); border-radius: 14px; padding: 24px 28px; white-space: pre; color: #dfe4ec; overflow: hidden; }
+.code .p { color: var(--dim); user-select: none; }
+.code .cm { color: var(--dim); }
+.links { display: flex; flex-direction: column; gap: 4px; }
+.links a { display: block; padding: 14px 0; border-bottom: 1px solid var(--line); text-decoration: none; }
+.links a:hover .u2 { color: var(--gold); }
+.links .k2 { display: block; font: 500 13px/1 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--dim); margin-bottom: 8px; }
+.links .u2 { font: 500 19px/1.3 var(--mono); color: var(--text); word-break: break-all; }
+
+/* ---------- 23 open ---------- */
+.ops { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin-top: 34px; }
+.ops .card h3 { font-size: 24px; margin-top: 10px; }
+.ops .card p { font-size: 18.5px; }
+
+/* ---------- 24 close ---------- */
+.slide--close { justify-content: center; }
+.mantra { font: 720 88px/1.04 var(--sans); letter-spacing: -.045em; margin: 0; }
+.mantra span { display: block; }
+.close-foot { margin-top: 48px; display: flex; flex-direction: column; gap: 10px; font: 400 18px/1.4 var(--mono); color: var(--muted); }
+.close-foot strong { font: 600 26px/1.2 var(--sans); color: var(--text); }
+.discuss { margin-top: 30px; font: 500 26px/1.35 var(--sans); color: var(--text); }
+.discuss span { color: var(--gold); }
+
+/* ---------- 25 trail ---------- */
+.trail { width: 100%; border-collapse: collapse; margin-top: 24px; }
+.trail td { padding: 12px 14px; border-bottom: 1px solid var(--line); vertical-align: top; font: 400 19px/1.35 var(--sans); }
+.trail td:first-child { padding-left: 0; font: 500 13.5px/1.5 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--dim); width: 300px; }
+.trail td:last-child { font: 400 15px/1.45 var(--mono); color: var(--muted); width: 300px; text-align: right; padding-right: 0; }
+.trail a { text-decoration: none; border-bottom: 1px solid var(--line-3); }
+.trail .rel td { color: var(--muted); }
+
+/* ---------- reduced motion ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .slide, .slide.is-active, [data-step], .map-plane, .node, .progress { transition: none !important; }
+  .tracks path { animation: none; }
+}
+
+/* ---------- reader mode (phones) ---------- */
+html.reader body { overflow: auto; }
+html.reader .deck { position: relative; inset: auto; overflow: visible; }
+html.reader .field { position: fixed; opacity: .5; }
+html.reader .stage { position: relative; left: auto; top: auto; width: auto; height: auto; transform: none; }
+html.reader .slide { position: relative; inset: auto; opacity: 1; visibility: visible; transform: none; scroll-margin-top: 56px; padding: 34px 18px 40px; border-bottom: 1px solid var(--line); transition: none; }
+html.reader .slide::before { content: attr(data-num) " / " attr(data-total); font: 500 11px/1 var(--mono); letter-spacing: .14em; color: var(--dim); margin-bottom: 16px; }
+html.reader [data-step] { opacity: 1; transform: none; }
+html.reader .rail, html.reader .progress, html.reader .hint { display: none; }
+html.reader .reader-top { display: flex; }
+html.reader .source { position: static; margin-top: 18px; font-size: 11.5px; }
+html.reader .kicker { font-size: 11.5px; margin-bottom: 12px; }
+html.reader .h-title { font-size: 50px; }
+html.reader .h1 { font-size: 31px; }
+html.reader .h2, html.reader .h2--sm { font-size: 28px; }
+html.reader .lede, html.reader .slide--title .lede { font-size: 17px; margin-top: 14px; }
+html.reader .takeaway, html.reader .caveat { font-size: 17px; margin-top: 18px; }
+html.reader .quote { font-size: 30px; }
+html.reader .attrib { font-size: 12px; }
+html.reader .claims, html.reader .qcards, html.reader .grid-4, html.reader .stats, html.reader .cases, html.reader .detect, html.reader .fq, html.reader .proto, html.reader .ops, html.reader .outcomes, html.reader .checks, html.reader .defs, html.reader .points, html.reader .two, html.reader .two--eq, html.reader .try, html.reader .temp { grid-template-columns: 1fr; gap: 14px; margin-top: 18px; }
+html.reader .claim { font-size: 18px; padding: 14px 16px; }
+html.reader .qcard h3, html.reader .card h3 { font-size: 20px; }
+html.reader .qcard p:not(.label), html.reader .card p, html.reader .def p:not(.label), html.reader .outcome p:not(.label), html.reader .checks li, html.reader .points li, html.reader .findings li { font-size: 15.5px; }
+html.reader .tax-row { grid-template-columns: 1fr; gap: 8px; padding: 14px 0; }
+html.reader .tax-name { font-size: 21px; }
+html.reader .tax-def { font-size: 16px; }
+html.reader .tax-where { justify-self: start; }
+html.reader .tracks { position: relative; right: auto; top: auto; width: 100%; height: auto; margin-top: 22px; }
+html.reader .byline { margin-top: 26px; }
+html.reader .byline-name { font-size: 18px; }
+html.reader .byline-role { font-size: 11px; }
+html.reader .stat .num, html.reader .stats--sm .num { font-size: 48px; }
+html.reader .stat .what { font-size: 17px; }
+html.reader .stat .sub { font-size: 13px; }
+html.reader .tbl { font-size: 13px; }
+html.reader .tbl th, html.reader .tbl td { padding: 7px 10px; }
+html.reader .pivot { font-size: 24px; margin-top: 22px; }
+html.reader .lanes { overflow-x: auto; }
+html.reader .lane { gap: 6px; }
+html.reader .lane-k { width: 44px; font-size: 10px; }
+html.reader .tool, html.reader .decision { font-size: 10.5px; padding: 8px 7px; }
+html.reader .arr { font-size: 13px; }
+html.reader .score { font-size: 17px; flex-wrap: wrap; }
+html.reader .score .small { margin-left: 0; font-size: 13px; }
+html.reader .range, html.reader .axis { grid-template-columns: 1fr; gap: 8px; }
+html.reader .axis .k, html.reader .axis .v { display: none; }
+html.reader .range .name { font-size: 18px; }
+html.reader .range .val { font-size: 24px; text-align: left; }
+html.reader .ranges { gap: 20px; margin-top: 22px; }
+html.reader .dots-row { grid-template-columns: 82px 1fr 40px; gap: 8px; }
+html.reader .dot { width: 15px; height: 15px; }
+html.reader .dots { gap: 5px; }
+html.reader .case .gap { font-size: 26px; }
+html.reader .rec { grid-template-columns: 1fr; gap: 10px; }
+html.reader .reps { gap: 12px; }
+html.reader .call { width: 26px; height: 14px; }
+html.reader .rec .agree { text-align: left; font-size: 20px; }
+html.reader .rec .k, html.reader .meter .name { font-size: 17px; }
+html.reader .unit { grid-template-columns: repeat(10, 24px); gap: 7px; }
+html.reader .u { width: 24px; height: 24px; border-width: 2px; }
+html.reader .ustat { grid-template-columns: 96px 1fr; }
+html.reader .ustat .n { font-size: 34px; }
+html.reader .ustat span:last-child { font-size: 15px; }
+html.reader .eq { font-size: 26px; }
+html.reader .eqnote { font-size: 12.5px; }
+html.reader .example-line { font-size: 19px; }
+html.reader .hbar .v { font-size: 22px; }
+html.reader .hbar .b { height: 26px; }
+html.reader .ledger { font-size: 13.5px; }
+html.reader .ledger th { font-size: 10px; padding: 0 6px 8px; }
+html.reader .ledger td { padding: 8px 6px; }
+html.reader .conserve { flex-direction: column; gap: 8px; }
+html.reader .conserve .law { font-size: 26px; }
+html.reader .fq .q { font-size: 16px !important; }
+html.reader .quote--sm { font-size: 26px; }
+html.reader .layer { grid-template-columns: 1fr; gap: 8px; padding: 14px 16px; }
+html.reader .layer-name { font-size: 19px; }
+html.reader .layer-d { font-size: 15px; }
+html.reader .pipes { overflow-x: auto; }
+html.reader .stg, html.reader .done, html.reader .cred { font-size: 10.5px; padding: 7px 7px; }
+html.reader .pipe { gap: 5px; }
+html.reader .pipe-k { width: 44px; font-size: 10px; }
+html.reader .code { font-size: 11.5px; padding: 14px; overflow-x: auto; }
+html.reader .links .u2 { font-size: 13.5px; }
+html.reader .mantra { font-size: 40px; }
+html.reader .close-foot { font-size: 13px; margin-top: 24px; }
+html.reader .close-foot strong { font-size: 19px; }
+html.reader .discuss { font-size: 18px; }
+html.reader .trail td, html.reader .trail td:first-child, html.reader .trail td:last-child { display: block; width: auto; text-align: left; padding: 4px 0; font-size: 14px; border: 0; }
+html.reader .trail tr { display: block; padding: 10px 0; border-bottom: 1px solid var(--line); }
+html.reader .proto li { grid-template-columns: 38px 1fr; }
+html.reader .proto .n { font-size: 20px; }
+html.reader .proto h3 { font-size: 18px; }
+html.reader .proto p { font-size: 15px; }
+html.reader .map-bar { flex-direction: column; align-items: flex-start; gap: 12px; }
+html.reader .map-legend { flex-direction: column; gap: 6px; font-size: 12px; }
+html.reader .seg { display: none; }
+html.reader .map-body { flex-direction: column; gap: 16px; }
+html.reader .map-stage { width: 100%; height: auto; perspective: none; }
+html.reader .map-plane { position: relative; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; transform: none !important; }
+html.reader .map-edges { display: none; }
+html.reader .node { position: relative; left: auto !important; top: auto !important; width: auto; height: auto; min-height: 112px; padding: 20px 12px 12px; transform: none !important; }
+html.reader .node-name { font-size: 15px; }
+html.reader .node-dt { font-size: 10px; }
+html.reader .node .chip { font-size: 9px; padding: 4px 6px; }
+html.reader .map-detail { width: 100%; min-height: 0; max-height: none; overflow: visible; padding: 18px; }
+html.reader .map-detail h3 { font-size: 22px; }
+html.reader .md-num { font-size: 40px; }
+html.reader .map-detail p { font-size: 15px; }
+.reader-top { display: none; position: sticky; top: 0; z-index: 10; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 18px; background: rgba(10,11,14,.92); border-bottom: 1px solid var(--line); font: 500 11px/1.3 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); backdrop-filter: blur(6px); }
+
+/* ---------- presenter ---------- */
+html.presenter body { background: #060709; }
+html.presenter .field, html.presenter .hint { display: none; }
+.pv { position: fixed; inset: 0; display: grid; grid-template-columns: 1.6fr 1fr; grid-template-rows: auto 1fr; gap: 16px; padding: 16px; }
+.pv-head { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; gap: 18px; font: 500 15px/1 var(--mono); letter-spacing: .08em; color: var(--muted); text-transform: uppercase; }
+.pv-head .pv-timer { font: 600 30px/1 var(--mono); color: var(--text); letter-spacing: .04em; }
+.pv-btns { display: flex; gap: 8px; }
+.pv-btns button { background: var(--ink-2); border: 1px solid var(--line-3); border-radius: 8px; padding: 9px 14px; font: 500 13px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; cursor: pointer; }
+.pv-current { position: relative; border: 1px solid var(--line-2); border-radius: 10px; overflow: hidden; background: var(--ink); }
+.pv-side { display: flex; flex-direction: column; gap: 14px; min-height: 0; }
+.pv-next { border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; font: 500 15px/1.4 var(--mono); color: var(--dim); }
+.pv-next strong { display: block; font: 600 22px/1.25 var(--sans); color: var(--text); margin-top: 6px; letter-spacing: 0; text-transform: none; }
+.pv-notes { flex: 1; overflow: auto; border: 1px solid var(--line); border-radius: 10px; padding: 18px 20px; font: 400 23px/1.5 var(--sans); color: var(--text); }
+.pv-notes p { margin: 0 0 14px; }
+.pv-steps { font: 500 14px/1 var(--mono); color: var(--gold); letter-spacing: .08em; }
+
+/* ---------- print ---------- */
+@page { size: 1600px 900px; margin: 0; }
+@media print {
+  html, body { height: auto; overflow: visible; background: var(--ink); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .deck { position: static; overflow: visible; }
+  .field, .rail, .progress, .hint, .help, .blackout, .reader-top { display: none !important; }
+  .stage { position: static; transform: none !important; width: 1600px; height: auto; }
+  .slide { position: relative; width: 1600px; height: 900px; opacity: 1 !important; visibility: visible !important; transform: none !important; break-after: page; page-break-after: always; overflow: hidden; background: radial-gradient(1200px 700px at 88% 92%, rgba(90,120,255,.18), transparent 60%), var(--ink); }
+  [data-step] { opacity: 1 !important; transform: none !important; }
+  .tracks path { animation: none; }
+}
+</style>
+<noscript><style>
+  body { overflow: auto; }
+  .deck { position: relative; inset: auto; overflow: visible; }
+  .stage { position: relative; left: auto; top: auto; transform: none; height: auto; margin: 0 auto; }
+  .slide { position: relative; opacity: 1; visibility: visible; transform: none; height: 900px; border-bottom: 1px solid rgba(255,255,255,.1); }
+  [data-step] { opacity: 1; transform: none; }
+  .rail, .progress, .hint, .field { display: none; }
+</style></noscript>
+</head>
+<body>
+<div class="deck" id="deck">
+  <canvas class="field" id="field" aria-hidden="true"></canvas>
+  <div class="reader-top"><span>Same Decision, Different Path</span><span>Raffi Khatchadourian</span></div>
+  <main class="stage" id="stage" aria-label="Same Decision, Different Path, slides">
+
+    <!-- 01 -->
+    <section class="slide slide--title" data-chapter="Question" data-title="Same Decision, Different Path" data-glow="title">
+      <div class="title-copy">
+        <p class="kicker">Guest session<span class="sep">/</span>December 2026</p>
+        <p class="kicker kicker--sub">Series: agent reliability in finance</p>
+        <h1 class="h-title">Same Decision,<br>Different Path</h1>
+        <p class="lede">What repeats, what drifts, and what the evidence can support when financial AI agents act.</p>
+        <div class="byline">
+          <span class="byline-name">Raffi Khatchadourian</span>
+          <span class="byline-role">IBM Financial Services Market · views are my own</span>
+        </div>
+      </div>
+      <svg class="tracks" viewBox="0 0 760 560" role="img" aria-label="Seven paths leave the same input, spread apart, and arrive at the same decision.">
+        <text class="tracks-label" x="380" y="28" text-anchor="middle">DIFFERENT PATHS</text>
+        <path d="M40 280 C220 280 260 70 380 70 S560 280 720 280" style="--d:2.2s"/>
+        <path class="hot" d="M40 280 C220 280 260 140 380 140 S560 280 720 280" style="--d:1.6s"/>
+        <path d="M40 280 C220 280 260 210 380 210 S560 280 720 280" style="--d:2s"/>
+        <path class="mid" d="M40 280 C220 280 260 280 380 280 S560 280 720 280" style="--d:1.8s"/>
+        <path d="M40 280 C220 280 260 350 380 350 S560 280 720 280" style="--d:2.1s"/>
+        <path d="M40 280 C220 280 260 420 380 420 S560 280 720 280" style="--d:1.7s"/>
+        <path d="M40 280 C220 280 260 490 380 490 S560 280 720 280" style="--d:2.4s"/>
+        <circle class="tracks-start" cx="40" cy="280" r="9"/>
+        <circle class="tracks-end-glow" cx="720" cy="280" r="36"/>
+        <circle class="tracks-end" cx="720" cy="280" r="13"/>
+        <text class="tracks-label" x="40" y="332" text-anchor="start">SAME INPUT</text>
+        <text class="tracks-label tracks-label--gold" x="720" y="342" text-anchor="end">SAME DECISION</text>
+      </svg>
+      <aside class="notes">
+        <p>Thank the hosts and everyone joining. About 35 minutes, then discussion.</p>
+        <p>Everything here is public: papers, code and a pip-installable package. Two items are flagged on their slides: one manuscript under review and one companion study.</p>
+        <p>The talk is in the title: a repeated answer is not a repeated process.</p>
+      </aside>
+    </section>
+
+    <!-- 02 -->
+    <section class="slide" data-chapter="Question" data-title="This can't be a black box" data-glow="br">
+      <p class="kicker">The bar, from Aladdin engineering</p>
+      <blockquote class="quote"><span class="qm">“</span>This is a regulated environment, so this can’t be a black box.<span class="qm">”</span></blockquote>
+      <p class="attrib">Martin Syms, international head of Aladdin engineering · <i>The TRADE</i>, 27 November 2026</p>
+      <p class="lede" data-step="1">Aladdin’s post-trade exceptions agent investigates mismatches such as settlement instructions, recommends a fix, and routes any action that requires oversight to a person for approval before the trade is updated.</p>
+      <div class="claims" data-step="2">
+        <div class="claim" style="--c:var(--gold)"><i></i>The decision repeats</div>
+        <div class="claim" style="--c:var(--blue)"><i></i>The path is on the record</div>
+        <div class="claim" style="--c:var(--violet)"><i></i>The approval still applies</div>
+      </div>
+      <p class="source">Source: The TRADE, “BlackRock takes stock of agentic AI’s potential,” 27 Nov 2026.</p>
+      <aside class="notes">
+        <p>Start with the bar set in public last month. The post-trade exceptions agent investigates, recommends and waits for approval.</p>
+        <p>That sentence holds three claims we can test separately: the decision repeats, the path is on the record, and the approval still applies when the action happens. The rest of the talk measures each one.</p>
+      </aside>
+    </section>
+
+    <!-- 03 -->
+    <section class="slide" data-chapter="Question" data-title="The question" data-glow="tr">
+      <p class="kicker">The question</p>
+      <h2 class="h1">When an agent repeats its answer, what do we know about the work behind it?</h2>
+      <div class="qcards">
+        <div class="qcard" style="--c:var(--teal)" data-step="1"><p class="label">01 · Replay</p><h3>Does the path repeat?</h3><p>Same case, same configuration, many runs: do the decision and the tool path agree?</p></div>
+        <div class="qcard" style="--c:var(--blue)" data-step="2"><p class="label">02 · Evidence</p><h3>Does the record keep the path?</h3><p>Is the log complete enough to judge, or does it repeat its own omissions?</p></div>
+        <div class="qcard" style="--c:var(--violet)" data-step="3"><p class="label">03 · Authority</p><h3>Is the action still permitted?</h3><p>After a retry, a model change or a fresh approval, does the grant still cover what the agent does?</p></div>
+      </div>
+      <aside class="notes">
+        <p>One question, three parts. Replay asks whether the work repeats. Evidence asks whether the record is good enough to judge. Authority asks whether the action is still permitted after something changes.</p>
+        <p>They fail independently, which is why each needs its own measurement.</p>
+      </aside>
+    </section>
+
+    <!-- 04 -->
+    <section class="slide" data-chapter="Question" data-title="Five kinds of drift" data-glow="bl">
+      <p class="kicker">Vocabulary</p>
+      <h2 class="h2">Five kinds of drift, one agent</h2>
+      <div class="tax">
+        <div class="tax-row" style="--c:var(--gold)"><div class="tax-name"><i></i>Output drift</div><div class="tax-def">Same prompt, same settings, different output.</div><div class="tax-where"><span class="chip chip--measured">Measured · AI4F 2025</span></div></div>
+        <div class="tax-row" style="--c:var(--teal)"><div class="tax-name"><i></i>Path drift</div><div class="tax-def">Same decision, different tools, arguments or results.</div><div class="tax-where"><span class="chip chip--measured">Measured · DFAH-Bench</span></div></div>
+        <div class="tax-row" style="--c:var(--blue)"><div class="tax-name"><i></i>Capture drift</div><div class="tax-def">The record loses what happened, then repeats the loss.</div><div class="tax-where"><span class="chip chip--measured">Measured · SLM-Agents 2026</span></div></div>
+        <div class="tax-row" style="--c:var(--violet)"><div class="tax-name"><i></i>Authority drift</div><div class="tax-def">The grant no longer fits the context it is used in.</div><div class="tax-where"><span class="chip chip--partly">Studied · synthetic payments</span></div></div>
+        <div class="tax-row" style="--c:var(--coral)"><div class="tax-name"><i></i>Reference drift</div><div class="tax-def">The yardstick moves: labels, rules, even what a word means.</div><div class="tax-where"><span class="chip chip--open">Open</span></div></div>
+      </div>
+      <aside class="notes">
+        <p>Vocabulary first, because “drift” gets used for everything. Output drift is classic LLM nondeterminism. Path drift is the agent version. Capture drift is when the log loses what happened. Authority drift is when a grant stops fitting the context.</p>
+        <p>Reference drift is the one evaluation teams forget: the yardstick moves. A word that was harmless when a guardrail was trained can become a slur, and the guardrail does not know.</p>
+      </aside>
+    </section>
+
+    <!-- 05 -->
+    <section class="slide slide--map" data-chapter="Map" data-title="Where drift enters a governed agent" data-glow="dim">
+      <p class="kicker">The map</p>
+      <h2 class="h2 h2--sm">Where drift enters a governed agent</h2>
+      <div class="map" id="map" data-view="flat">
+        <div class="map-bar">
+          <div class="seg" role="group" aria-label="Diagram view">
+            <button type="button" data-view="flat" aria-pressed="true">Flat</button>
+            <button type="button" data-view="stack" aria-pressed="false">Stack</button>
+          </div>
+          <p class="map-legend"><span><i class="lg"></i>Solid: measured in our studies</span><span><i class="lg lg--dashed"></i>Dashed: open question</span><span>Moving dots: illustrative flow, not traffic</span></p>
+        </div>
+        <div class="map-body">
+          <div class="map-stage">
+            <div class="map-plane">
+              <svg class="map-edges" viewBox="0 0 902 542" aria-hidden="true">
+                <path id="e1" d="M270 75 H316"/>
+                <path id="e2" d="M451 150 V196"/>
+                <path id="e3" d="M767 150 V196"/>
+                <path id="e4" d="M316 271 H270"/>
+                <path id="e5" d="M586 271 H632"/>
+                <path id="e6" d="M451 346 V392"/>
+                <path id="e7" d="M767 346 V392"/>
+                <path id="e8" d="M632 467 H586"/>
+                <path id="e9" d="M135 392 V369 H380 V346"/>
+                <path id="e10" d="M200 150 V173 H380 V196"/>
+              </svg>
+              <button type="button" class="node" data-node="identity" data-row="1" data-status="partly" style="left:0;top:0;--c:var(--violet)"><span class="chip chip--partly">Partly measured</span><span class="node-name">Person &amp; delegated identity</span><span class="node-dt">Authority drift</span></button>
+              <button type="button" class="node" data-node="workspace" data-row="1" data-status="open" style="left:316px;top:0;--c:var(--muted)"><span class="chip chip--open">Open</span><span class="node-name">Sandboxed workspace</span><span class="node-dt">Environment drift</span></button>
+              <button type="button" class="node" data-node="policy" data-row="1" data-status="partly" style="left:632px;top:0;--c:var(--coral)"><span class="chip chip--partly">Partly measured</span><span class="node-name">Policy &amp; evaluators</span><span class="node-dt">Reference drift</span></button>
+              <button type="button" class="node" data-node="models" data-row="2" data-status="measured" style="left:0;top:196px;--c:var(--gold)"><span class="chip chip--measured">Measured</span><span class="node-name">Model gateway &amp; models</span><span class="node-dt">Output drift</span></button>
+              <button type="button" class="node" data-node="control" data-row="2" data-status="measured" style="left:316px;top:196px;--c:var(--teal)"><span class="chip chip--measured">Measured</span><span class="node-name">Agent control plane</span><span class="node-dt">Path drift</span></button>
+              <button type="button" class="node" data-node="tools" data-row="2" data-status="measured" style="left:632px;top:196px;--c:var(--teal)"><span class="chip chip--measured">Measured</span><span class="node-name">Tool gateway (MCP) &amp; tools</span><span class="node-dt">Tool &amp; result drift</span></button>
+              <button type="button" class="node" data-node="swarm" data-row="3" data-status="open" style="left:0;top:392px;--c:var(--muted)"><span class="chip chip--open">Open</span><span class="node-name">Other agents (swarms)</span><span class="node-dt">Delegation drift</span></button>
+              <button type="button" class="node" data-node="evidence" data-row="3" data-status="measured" style="left:316px;top:392px;--c:var(--blue)"><span class="chip chip--measured">Measured</span><span class="node-name">Evidence store</span><span class="node-dt">Capture drift</span></button>
+              <button type="button" class="node" data-node="effects" data-row="3" data-status="partly" style="left:632px;top:392px;--c:var(--violet)"><span class="chip chip--partly">Partly measured</span><span class="node-name">Effects &amp; approvals</span><span class="node-dt">Authorization outcome</span></button>
+            </div>
+          </div>
+          <aside class="map-detail" id="map-detail" aria-live="polite"></aside>
+        </div>
+      </div>
+      <aside class="notes">
+        <p>This is the shape most enterprise agent platforms are converging on: a person and a delegated identity, a sandboxed workspace, a control plane, gateways for models and tools, and an evidence store.</p>
+        <p>Click through the boxes. Each one says what drifts there, what we have measured, and the number. Solid borders are measured in our studies; dashed are open. Toggle Stack for the layered view.</p>
+      </aside>
+    </section>
+
+    <!-- 06 -->
+    <section class="slide" data-chapter="Outputs" data-title="Ask the same question twice" data-glow="tr">
+      <p class="kicker">Where it started<span class="sep">/</span>AI4F @ ACM ICAIF 2025</p>
+      <h2 class="h2">Ask the same question twice</h2>
+      <p class="lede">480 runs at temperature 0 with a fixed seed, 16 per condition: SQL, summarization and RAG over SEC filings, on local and cloud providers.</p>
+      <div class="stats">
+        <div class="stat" style="--c:var(--teal)"><div class="num">100%</div><div class="what">7–20B configurations</div><div class="sub">up to 100% identical outputs</div></div>
+        <div class="stat" style="--c:var(--gold)"><div class="num">56–100%</div><div class="what">40–70B configurations</div><div class="sub">task-dependent</div></div>
+        <div class="stat" style="--c:var(--coral)"><div class="num">12.5%</div><div class="what">120B configuration</div><div class="sub">95% CI 3.5–36.0%</div></div>
+      </div>
+      <div class="temp" data-step="1">
+        <table class="tbl">
+          <caption>RAG consistency by temperature</caption>
+          <thead><tr><th>Temperature</th><th>Qwen2.5-7B</th><th>Llama-3.3-70B</th><th>GPT-OSS-120B</th></tr></thead>
+          <tbody>
+            <tr><td>0.0</td><td>93.75%</td><td>75.0%</td><td>12.5%</td></tr>
+            <tr><td>0.2</td><td>56.25%</td><td>43.75%</td><td>6.25%</td></tr>
+            <tr><td>1.0</td><td>18.75%</td><td>12.5%</td><td>0%</td></tr>
+          </tbody>
+        </table>
+        <p class="small">Temperature 0 is not a guarantee, and parameter count does not predict repeatability. Measure the exact model, provider path, task and harness you deploy.</p>
+      </div>
+      <p class="source">Khatchadourian &amp; Franco, “LLM Output Drift: Cross-Provider Validation &amp; Mitigation for Financial Workflows,” arXiv:2511.07585 · bounded finding for the tested configurations.</p>
+      <aside class="notes">
+        <p>Where this started: the AI4F workshop at ICAIF last year, with Rolando Franco. Same prompt, temperature zero, fixed seed, sixteen runs per condition.</p>
+        <p>The tested 7–20B configurations reached up to 100% identical outputs; the 120B configuration managed 12.5%. RAG at temperature 0.2 dropped from about 94% to 56% for the 7B model.</p>
+        <p>The lesson was not “use small models.” It was: measure the exact configuration you deploy.</p>
+      </aside>
+    </section>
+
+    <!-- 07 -->
+    <section class="slide" data-chapter="Outputs" data-title="Then we built a runner" data-glow="br">
+      <p class="kicker">The drift runner</p>
+      <h2 class="h2">Then we built a runner to catch it</h2>
+      <div class="grid-4">
+        <div class="card" style="--c:var(--teal)"><p class="label">01</p><h3>Deterministic retrieval</h3><p>Order chunks by score, then document ID, then chunk ID, so a query returns the same context in the same order.</p></div>
+        <div class="card" style="--c:var(--blue)"><p class="label">02</p><h3>Replay records</h3><p>Prompt and response hashes, model parameters and version, schema and citation checks, in append-only JSONL.</p></div>
+        <div class="card" style="--c:var(--gold)"><p class="label">03</p><h3>Cross-provider checks</h3><p>Granite-3-8B agreed 100% with itself between a local runtime and watsonx.ai. A migration to a different model and provider agreed under 50%.</p></div>
+        <div class="card" style="--c:var(--violet)"><p class="label">04</p><h3>Governance mapping</h3><p>Evidence mapped to SR 11-7, ECOA/FCRA, GDPR Art. 22 and FSB expectations, as design aids rather than certification.</p></div>
+      </div>
+      <p class="pivot" data-step="1">Outputs were the easy part. <span class="c-coral">Agents don’t just answer. They act.</span></p>
+      <p class="source">Open-source drift runner and workshop labs: github.com/ibm-client-engineering/output-drift-financial-llms</p>
+      <aside class="notes">
+        <p>From that we built the drift runner: deterministic retrieval ordering, replay records with hashes, cross-provider checks, and a mapping to SR 11-7 and its peers as design aids.</p>
+        <p>Then the obvious problem: we were measuring answers. Agents act. (Optional slide if time is short.)</p>
+      </aside>
+    </section>
+
+    <!-- 08 -->
+    <section class="slide" data-chapter="Paths" data-title="Agents take paths" data-glow="tr">
+      <p class="kicker">Replay</p>
+      <h2 class="h2">Agents take paths. Measure two things.</h2>
+      <div class="defs">
+        <div class="def" style="--c:var(--gold)"><p class="label">DAR · decision agreement</p><p>Share of repeats that reach the case’s most common decision.</p></div>
+        <div class="def" style="--c:var(--teal)"><p class="label">TAR · path agreement</p><p>Share of repeats that follow the case’s most common ordered tool path.</p></div>
+        <div class="def" style="--c:var(--coral)"><p class="label">Strong TAR</p><p>The same, comparing tool names, canonical arguments and result digests.</p></div>
+      </div>
+      <div class="lanes" data-step="1" role="img" aria-label="Three runs of one compliance case. All three escalate. Runs 1 and 3 call get_customer_profile, check_sanctions, calculate_risk_score. Run 2 calls check_sanctions before get_customer_profile.">
+        <div class="lane"><span class="lane-k">Run 1</span><span class="tool">get_customer_profile</span><span class="arr">→</span><span class="tool">check_sanctions</span><span class="arr">→</span><span class="tool">calculate_risk_score</span><span class="arr">→</span><span class="decision">Escalate</span></div>
+        <div class="lane"><span class="lane-k">Run 2</span><span class="tool tool--moved">check_sanctions</span><span class="arr">→</span><span class="tool tool--moved">get_customer_profile</span><span class="arr">→</span><span class="tool">calculate_risk_score</span><span class="arr">→</span><span class="decision">Escalate</span></div>
+        <div class="lane"><span class="lane-k">Run 3</span><span class="tool">get_customer_profile</span><span class="arr">→</span><span class="tool">check_sanctions</span><span class="arr">→</span><span class="tool">calculate_risk_score</span><span class="arr">→</span><span class="decision">Escalate</span></div>
+      </div>
+      <p class="score" data-step="2"><span class="c-gold">DAR 3/3 = 1.00</span><span class="sep">·</span><span class="c-teal">TAR 2/3 = 0.67</span><span class="small">Illustration with the compliance-triage tools from the benchmark.</span></p>
+      <p class="source">Replayable Financial Agents, arXiv:2601.15322 · DFAH-Bench, arXiv:2607.20491</p>
+      <aside class="notes">
+        <p>Replay is the agent version of asking twice. Two numbers per case: did the repeats reach the same decision, and did they take the same tool path?</p>
+        <p>Here all three runs escalate, so decision agreement is 1.0. One run checks sanctions before pulling the profile, so path agreement is two thirds. Strong path agreement also compares the arguments and the returned results.</p>
+      </aside>
+    </section>
+
+    <!-- 09 -->
+    <section class="slide" data-chapter="Paths" data-title="Same decision, different path" data-glow="coral">
+      <p class="kicker">DFAH-Bench<span class="sep">/</span>prospective API diagnostic</p>
+      <h2 class="h2">Same decision, different path</h2>
+      <div class="ranges">
+        <div class="range" style="--c:var(--gold);--lo:94.2;--hi:95.1"><div class="name">Decision agreement<small>same final decision</small></div><div class="track"><span class="fill"></span><span class="seg-r"></span></div><div class="val">94–95%</div></div>
+        <div class="range" style="--c:var(--teal);--lo:66.9;--hi:69.4" data-step="1"><div class="name">Tool-name path agreement<small>exact ordered tool names</small></div><div class="track"><span class="fill"></span><span class="seg-r"></span></div><div class="val">67–69%</div></div>
+        <div class="range" style="--c:var(--coral);--lo:45.0;--hi:51.5" data-step="2"><div class="name">Strong trajectory agreement<small>names, canonical arguments, result digests</small></div><div class="track"><span class="fill"></span><span class="seg-r"></span></div><div class="val">45–52%</div></div>
+        <div class="axis"><span class="k"></span><span class="ticks"><span>0</span><span>25</span><span>50</span><span>75</span><span>100%</span></span><span class="v"></span></div>
+      </div>
+      <p class="caveat" data-step="3">570 of 600 planned episodes in 190 three-replay groups. One predeclared coverage gate missed by a single group, so these aggregates are diagnostic, not a provider ranking. A path difference is evidence for review, not automatically a task failure.</p>
+      <p class="source">“DFAH-Bench: What Agreement Leaves Unmeasured in Financial Agents,” arXiv:2607.20491 · exact ranges 94.2–95.1%, 66.9–69.4%, 45.0–51.5%</p>
+      <aside class="notes">
+        <p>This is the headline. In a prospective diagnostic across API models, decisions agreed about 95% of the time. Exact tool-name paths agreed about two thirds of the time. Including arguments and results, about half.</p>
+        <p>Two caveats I always state: one coverage gate missed by a single group, so this is diagnostic rather than a ranking; and a different path is a reason to look, not proof of failure.</p>
+      </aside>
+    </section>
+
+    <!-- 10 -->
+    <section class="slide" data-chapter="Paths" data-title="An average can hide the exception" data-glow="bl">
+      <p class="kicker">SLM-Agents @ NeurIPS 2026<span class="sep">/</span>poster</p>
+      <h2 class="h2">An average can hide the exception</h2>
+      <p class="lede">800 retained episodes: one Qwen 2.5 7B configuration, 100 synthetic financial cases, eight repeats each. Decision agreement 99.625%. Path agreement 99.625%. The gap looks like zero.</p>
+      <div class="cases">
+        <div class="case">
+          <h3>Case DQ-011</h3>
+          <div class="dots-row"><span class="k">Decisions</span><span class="dots" style="--c:var(--gold)"><i class="dot"></i><i class="dot"></i><i class="dot"></i><i class="dot"></i><i class="dot"></i><i class="dot"></i><i class="dot"></i><i class="dot"></i></span><span class="v">8/8</span></div>
+          <div class="dots-row"><span class="k">Paths</span><span class="dots"><i class="dot"></i><i class="dot"></i><i class="dot"></i><i class="dot"></i><i class="dot"></i><i class="dot"></i><i class="dot"></i><i class="dot off"></i></span><span class="v">7/8</span></div>
+          <p class="gap c-coral">gap +0.125</p>
+        </div>
+        <div class="case">
+          <h3>Case DQ-040</h3>
+          <div class="dots-row"><span class="k">Decisions</span><span class="dots" style="--c:var(--gold)"><i class="dot"></i><i class="dot"></i><i class="dot"></i><i class="dot"></i><i class="dot"></i><i class="dot"></i><i class="dot"></i><i class="dot off"></i></span><span class="v">7/8</span></div>
+          <div class="dots-row"><span class="k">Paths</span><span class="dots"><i class="dot"></i><i class="dot"></i><i class="dot"></i><i class="dot"></i><i class="dot"></i><i class="dot"></i><i class="dot"></i><i class="dot"></i></span><span class="v">8/8</span></div>
+          <p class="gap c-blue">gap −0.125</p>
+        </div>
+      </div>
+      <p class="takeaway" data-step="1">The two gaps cancel. One of 97 unanimous-decision groups still changed its tool path. <b>Report case-level agreement, with denominators.</b></p>
+      <p class="source">“When Replay Agreement Misleads: Capture Loss and Cancellation in Local Agents,” SLM-Agents @ NeurIPS 2026 · OpenReview njEKVxonV2</p>
+      <aside class="notes">
+        <p>Averages can hide exactly what you care about. 800 episodes from one 7B configuration: decision agreement and path agreement are both 99.625%, so the gap looks like zero.</p>
+        <p>It is zero because two cases cancel: one with unanimous decisions and a changing path, one with the reverse. Report per case, with denominators.</p>
+      </aside>
+    </section>
+
+    <!-- 11 -->
+    <section class="slide" data-chapter="Evidence" data-title="A repeatable record can be incomplete" data-glow="tr">
+      <p class="kicker">Capture</p>
+      <h2 class="h2">A repeatable record can be incomplete</h2>
+      <p class="lede">48 executions in 16 groups on two local configurations, Qwen 3.5 and Granite 4.1: perfect decision and strong-path agreement. Then we deleted calls from copies of the records.</p>
+      <div class="records">
+        <div class="rec"><span class="k">As recorded</span><span class="reps"><span class="rep"><i class="call"></i><i class="call"></i><i class="call"></i></span><span class="rep"><i class="call"></i><i class="call"></i><i class="call"></i></span><span class="rep"><i class="call"></i><i class="call"></i><i class="call"></i></span></span><span class="agree"><small>agreement</small>1.0</span></div>
+        <div class="rec" data-step="1"><span class="k">First call deleted</span><span class="reps"><span class="rep"><i class="call gone"></i><i class="call"></i><i class="call"></i></span><span class="rep"><i class="call gone"></i><i class="call"></i><i class="call"></i></span><span class="rep"><i class="call gone"></i><i class="call"></i><i class="call"></i></span></span><span class="agree"><small>agreement</small>1.0</span></div>
+        <div class="rec" data-step="1"><span class="k">All calls deleted</span><span class="reps"><span class="rep"><i class="call gone"></i><i class="call gone"></i><i class="call gone"></i></span><span class="rep"><i class="call gone"></i><i class="call gone"></i><i class="call gone"></i></span><span class="rep"><i class="call gone"></i><i class="call gone"></i><i class="call gone"></i></span></span><span class="agree"><small>agreement</small>1.0</span></div>
+      </div>
+      <div class="detect" data-step="2">
+        <div class="meter" style="--c:var(--gold);--v:.5"><div class="meter-top"><span class="name">Required-tool-name check</span><span class="v">24 / 48</span></div><div class="bar"><span></span></div><p>Per deletion condition. Self-contained cases require no calls, so their omissions pass.</p></div>
+        <div class="meter" style="--c:var(--teal);--v:1"><div class="meter-top"><span class="name">Dispatcher comparison</span><span class="v">48 / 48</span></div><div class="bar"><span></span></div><p>Per deletion condition, with no unchanged record rejected. Same process as the agent: consistency, not independence.</p></div>
+      </div>
+      <p class="source">SLM-Agents @ NeurIPS 2026 · paired views of the same 48 executions, not additional model trials</p>
+      <aside class="notes">
+        <p>Second failure: the record itself. We took 48 perfectly agreeing executions and deleted calls from copies of the records, first the first call, then all of them. Agreement stayed perfect, because identical omissions still agree.</p>
+        <p>Checking required tool names caught half. Comparing against the dispatcher’s own record caught all of them. Caveat: that observer shares the agent’s process, so it verifies consistency for these faults, not independent attestation.</p>
+      </aside>
+    </section>
+
+    <!-- 12 -->
+    <section class="slide" data-chapter="Evidence" data-title="Missing is not zero" data-glow="br">
+      <p class="kicker">The measurement contract</p>
+      <h2 class="h2">Missing is not zero</h2>
+      <div class="outcomes">
+        <div class="outcome" style="--c:var(--teal)"><p class="label">Repeated</p><p>Decision and path agree across the eligible runs.</p></div>
+        <div class="outcome" style="--c:var(--coral)"><p class="label">Varied</p><p>A case to inspect: evidence for review, not automatically a failure.</p></div>
+        <div class="outcome outcome--open"><p class="label">Insufficient evidence</p><p>A required channel is missing or malformed. The metric is unavailable: not 100%, not 0%.</p></div>
+      </div>
+      <ul class="checks" data-step="1">
+        <li>Versioned execution manifests and wire-request comparability</li>
+        <li>Unavailable and observed-empty channels stay distinct</li>
+        <li>Immutable run plans, append-only episode artifacts, verified reports</li>
+        <li>Declarative policies with shadow, then blocking, CI and release gates</li>
+      </ul>
+      <p class="source">Implemented in the open-source dfah-bench package (PyPI) · design notes in the public repository</p>
+      <aside class="notes">
+        <p>So the measurement contract has three outcomes, not two: repeated, varied, and insufficient evidence. A missing channel makes the metric unavailable, never silently 100% or 0%.</p>
+        <p>That is built into the open-source package, along with manifests, immutable run plans and shadow-then-blocking gates.</p>
+      </aside>
+    </section>
+
+    <!-- 13 -->
+    <section class="slide" data-chapter="Accuracy" data-title="Consistent is not correct" data-glow="gold">
+      <p class="kicker">JFDS manuscript<span class="sep">/</span>under review</p>
+      <h2 class="h2">Consistent is not correct</h2>
+      <div class="two">
+        <div>
+          <div class="unit" id="unit" role="img" aria-label="50 synthetic alerts. All 50 received the same disposition on all eight runs. 19 first decisions matched the authored label. Two alerts labeled for escalation were dismissed on every run."></div>
+          <div class="unit-legend"><span><i></i>same disposition, all 8 runs</span><span><i class="hit"></i>matched the label</span><span><i class="esc"></i>escalation dismissed, every run</span></div>
+        </div>
+        <div class="ustats">
+          <div class="ustat"><span class="n c-teal">50/50</span><span>alerts got the same disposition on all eight runs</span></div>
+          <div class="ustat"><span class="n">19/50</span><span>first decisions matched the authored label</span></div>
+          <div class="ustat"><span class="n c-coral">2/15</span><span>alerts labeled for escalation were dismissed on every run</span></div>
+        </div>
+      </div>
+      <p class="takeaway" data-step="1">Across nine model–benchmark configurations, consistency and first-run label agreement correlated at r = −0.21: descriptive, with shared models and cases (all 16 complete configurations: r = +0.02). <b>Measure both. Count errors by disposition.</b></p>
+      <p class="source">Khatchadourian, “Measuring LLM Consistency for Financial Inference,” The Journal of Financial Data Science (under review) · Qwen 2.5 7B, 50 synthetic compliance alerts</p>
+      <aside class="notes">
+        <p>Now accuracy, from the JFDS manuscript, which is under review. On 50 synthetic compliance alerts, the 7B model gave the same disposition on all eight runs of every alert. Its first decision matched the authored label on 19.</p>
+        <p>Two alerts labeled for escalation were dismissed on every single run. Repeatability made that error systematic. Across configurations, consistency and label agreement are not detectably related, so measure both and count errors by disposition.</p>
+      </aside>
+    </section>
+
+    <!-- 14 -->
+    <section class="slide" data-chapter="Accuracy" data-title="Drift is a variance term" data-glow="tr">
+      <p class="kicker">Econometrics<span class="sep">/</span>JFDS manuscript</p>
+      <h2 class="h2 h2--sm">Drift is a variance term. Size validation for it.</h2>
+      <div class="two two--eq">
+        <div class="eqs">
+          <p class="eq">Var(<var>W</var>) = <span class="c-gold"><var>σ</var><span class="ss"><span class="up">2</span><span class="dn">model</span></span></span> + <span class="c-coral"><var>σ</var><span class="ss"><span class="up">2</span><span class="dn">drift</span></span></span></p>
+          <p class="eqnote"><span class="c-gold">between cases</span>: how expected scoring error varies across transcripts<br><span class="c-coral">within a case</span>: how repeated runs on one transcript vary</p>
+          <p class="eq" data-step="1"><var>n</var><span class="sub">v</span> / <var>n</var><span class="sub">0</span> = 1 + <var>σ</var><span class="ss"><span class="up">2</span><span class="dn">drift</span></span> / <var>σ</var><span class="ss"><span class="up">2</span><span class="dn">model</span></span></p>
+          <p class="eqnote" data-step="1">validation cases needed, relative to a procedure with no within-case variation · averaging <var>k</var> runs per case divides the drift term by <var>k</var></p>
+        </div>
+        <div class="example" data-step="2">
+          <p class="label">Worked example</p>
+          <p class="example-line"><var>σ</var>²<span class="sub">drift</span> = 0.4, <var>σ</var>²<span class="sub">model</span> = 0.3 → ×7/3 ≈ 2.33</p>
+          <div class="hbars">
+            <div class="hbar"><span class="k">No drift</span><span class="b" style="--w:.427;--c:var(--gold)"></span><span class="v">100</span></div>
+            <div class="hbar"><span class="k">With drift</span><span class="b" style="--w:1;--c:var(--coral)"></span><span class="v">234</span></div>
+          </div>
+          <p class="small">adjudicated transcripts for the same precision on mean scoring error. A within-case variance of 0.4 is deliberately large on a three-point scale.</p>
+        </div>
+      </div>
+      <p class="takeaway" data-step="3">If an LLM scores sentiment, assigns sectors or proposes peers for a quant model, measure its within-case variance on the scale that model uses.</p>
+      <p class="source">JFDS manuscript (under review) · illustration with assumed variances and independent cases</p>
+      <aside class="notes">
+        <p>For the quants: run-to-run variation is a variance term. Split scoring error into a between-case part and a within-case part.</p>
+        <p>If within-case variance is 0.4 and between-case 0.3, deliberately large, you need seven thirds of the validation sample: 234 adjudicated transcripts instead of 100. Averaging k runs divides the drift term by k.</p>
+        <p>If an LLM produces sentiment, sector or peer inputs for your models, measure that variance on the scale your model uses.</p>
+      </aside>
+    </section>
+
+    <!-- 15 -->
+    <section class="slide" data-chapter="Authority" data-title="A repeated verdict is only part of the result" data-glow="gold">
+      <p class="kicker">AI4F @ ACM ICAIF 2026<span class="sep">/</span>poster</p>
+      <h2 class="h2">A repeated verdict is only part of the result</h2>
+      <div class="stats stats--sm">
+        <div class="stat"><div class="num">1,080</div><div class="sub">episodes scheduled in τ-Knowledge banking</div></div>
+        <div class="stat" style="--c:var(--teal)"><div class="num">1,033</div><div class="sub">outcomes known</div></div>
+        <div class="stat" style="--c:var(--coral)"><div class="num">47</div><div class="sub">outcomes unknown</div></div>
+      </div>
+      <ol class="findings">
+        <li data-step="1">Structural checks alone completed more primary tasks than either model-based gate-and-recovery bundle. Input limits and recovery behavior are part of that comparison.</li>
+        <li data-step="2">The typed-choice bundle had lower mean episode cost on complete task pairs, yet fewer successes under every assignment of the unknown outcomes.</li>
+        <li data-step="3">In fixed-state probes, higher repeated decision agreement came with lower agreement with the constructed policy labels.</li>
+      </ol>
+      <p class="source">“Evidence Before Execution in Financial Agent Gates,” AI4F @ ICAIF 2026 · OpenReview VWQqIgrKw4 · DeepSeek and Gemini generator cohorts; missing outcomes left the planned confirmatory tests unavailable, so comparisons are descriptive</p>
+      <aside class="notes">
+        <p>Authority, part one: gates. The banking study scheduled 1,080 episodes in τ-Knowledge.</p>
+        <p>Structural checks alone completed more tasks than either model-based gate-and-recovery bundle. The cheaper typed-choice gate completed fewer tasks however you fill in the 47 unknowns. And in fixed-state probes, more repeatable verdicts came with lower agreement with the constructed rules. Repeating a verdict is not the same as applying the rule.</p>
+      </aside>
+    </section>
+
+    <!-- 16 -->
+    <section class="slide" data-chapter="Authority" data-title="Fresh approval is not a reset" data-glow="gold">
+      <p class="kicker">GrantDrift<span class="sep">/</span>companion study</p>
+      <h2 class="h2">Fresh approval is not a reset</h2>
+      <p class="lede">Approval says what an agent may do next. It does not settle earlier work or restore allowance already used.</p>
+      <table class="ledger">
+        <thead><tr><th></th><th>Refund agent, synthetic payment service</th><th>Committed <var>C</var></th><th>Pending <var>U</var></th><th>Invocations <var>I</var></th></tr></thead>
+        <tbody>
+          <tr data-step="1"><td>1</td><td>Reserve $40 for refund operation A</td><td>$0</td><td>$40</td><td>1</td></tr>
+          <tr data-step="2"><td>2</td><td>Approval changes: A revoked, B approved <em>(the reservation is still there)</em></td><td>$0</td><td class="hot">$40</td><td>1</td></tr>
+          <tr data-step="3"><td>3</td><td>B is blocked: A’s outcome is unresolved, and A could still commit</td><td>$0</td><td>$40</td><td>1</td></tr>
+          <tr data-step="4"><td>4</td><td>Cancel A at the payment sink, then release its reservation <em>(the invocation stays used)</em></td><td>$0</td><td>$0</td><td class="hot">1</td></tr>
+          <tr data-step="5"><td>5</td><td>Reserve and commit B</td><td class="ok">$40</td><td>$0</td><td>2</td></tr>
+        </tbody>
+      </table>
+      <p class="conserve" data-step="6"><span class="law"><var>C</var> + <var>U</var> ≤ <var>B</var> · <var>I</var> ≤ <var>K</var></span><span class="small"><var>B</var> is the exposure budget, <var>K</var> the invocation limit. A $40 refund can fit under a $100 ceiling and still repeat an instruction.</span></p>
+      <p class="source">Illustrative walk-through · GrantDrift companion study, “Reauthorization Is Not Reset: Validating Obligation and Budget Conservation in Payment Agents”; its contract is summarized in the AI4F 2026 paper</p>
+      <aside class="notes">
+        <p>Authority, part two: the companion study I call GrantDrift. A payment agent reserves $40 for a refund. Then approval changes. The new approval says what may happen next; it does not settle the reservation that is still out there.</p>
+        <p>The agent has to cancel and release the old operation before the new one can commit, and the invocation it already used stays used. Conservation: committed plus pending never exceeds the budget, and invocations never exceed the limit. A ceiling check alone cannot see this.</p>
+      </aside>
+    </section>
+
+    <!-- 17 -->
+    <section class="slide" data-chapter="Authority" data-title="The joint question" data-glow="dim">
+      <p class="kicker">The joint question</p>
+      <h2 class="h2">Can work recover across retries and model changes while preserving authorization, consumption and pending usage?</h2>
+      <div class="qcards">
+        <div class="qcard" style="--c:var(--teal)"><p class="label">Repeatability</p><h3>Did the decision and the path repeat?</h3></div>
+        <div class="qcard" style="--c:var(--gold)"><p class="label">Task success</p><h3>Did the work actually get done?</h3></div>
+        <div class="qcard" style="--c:var(--violet)"><p class="label">Conservation</p><h3>Did authority, budget and pending obligations carry forward?</h3></div>
+      </div>
+      <p class="takeaway" data-step="1">Keep the three endpoints separate. A repeated decision need not have sufficient authority, and legitimate recovery may require a different path.</p>
+      <p class="source">Research question from the discussion section of the AI4F 2026 paper</p>
+      <aside class="notes">
+        <p>Which leaves the joint question: can work recover across retries and model changes while preserving authorization, consumption and pending usage?</p>
+        <p>Keep three endpoints separate: repeatability, task success and conservation. A repeated decision can lack authority, and legitimate recovery may need a different path.</p>
+      </aside>
+    </section>
+
+    <!-- 18 -->
+    <section class="slide" data-chapter="Field" data-title="Field note" data-glow="br">
+      <p class="kicker">Field note<span class="sep">/</span>anonymized</p>
+      <h2 class="h2">The questions were about sandboxes. The answers need evidence.</h2>
+      <p class="lede">A CIO and a security leader at a financial services company, working through agents for developers. Questions paraphrased; names and specifics removed.</p>
+      <div class="fq">
+        <div class="card" data-step="1"><p class="q">Where should agent work run: a developer’s laptop or a managed workspace?</p><span class="chip">Environment</span></div>
+        <div class="card" data-step="1"><p class="q">Whose permissions does the agent get, and which ones outlive its sandbox?</p><span class="chip chip--violet">Authority</span></div>
+        <div class="card" data-step="2"><p class="q">What qualifies a tool for publication, and which version does each endpoint see?</p><span class="chip chip--teal">Path</span></div>
+        <div class="card" data-step="2"><p class="q">Can agent work be traced from requirement to release, back to the person who started it?</p><span class="chip chip--blue">Evidence</span></div>
+        <div class="card" data-step="3"><p class="q">Can security findings reach the agent before it acts?</p><span class="chip chip--gold">Evidence first</span></div>
+      </div>
+      <p class="takeaway" data-step="4">None of these questions is about accuracy. <b>Each one is a drift question in disguise.</b></p>
+      <aside class="notes">
+        <p>A field note, anonymized. A CIO and a security leader at a financial services company were working through agents for their developers.</p>
+        <p>Their questions were about where the agent runs, whose permissions it carries, which tools it may use, whether work can be traced from requirement to release, and whether security feedback arrives in time. Every one of those is a drift question in disguise.</p>
+      </aside>
+    </section>
+
+    <!-- 19 -->
+    <section class="slide" data-chapter="Field" data-title="Same release, different path" data-glow="coral">
+      <p class="kicker">Software factories and agent swarms</p>
+      <h2 class="h2">Same release, different path</h2>
+      <p class="lede">An agent pipeline reads a requirement, writes code, builds, scans, provisions, deploys and verifies. “Deployed” is the final decision. The path is what an auditor asks about.</p>
+      <div class="pipes" role="img" aria-label="Two illustrative pipeline runs that both end deployed. Run B skips the security scan and runs with an organization-wide admin credential instead of a repository-scoped write credential.">
+        <div class="pipe"><span class="pipe-k">Run A</span><span class="stg">Requirement</span><span class="arr">→</span><span class="stg">Code</span><span class="arr">→</span><span class="stg">Build</span><span class="arr">→</span><span class="stg">Scan</span><span class="arr">→</span><span class="stg">Provision</span><span class="arr">→</span><span class="stg">Deploy</span><span class="arr">→</span><span class="stg">Verify</span><span class="done">Deployed</span><span class="cred">repo-scoped write</span></div>
+        <div class="pipe" data-step="1"><span class="pipe-k">Run B</span><span class="stg">Requirement</span><span class="arr">→</span><span class="stg">Code</span><span class="arr">→</span><span class="stg">Build</span><span class="arr">→</span><span class="stg stg--skip">Scan</span><span class="arr">→</span><span class="stg">Provision</span><span class="arr">→</span><span class="stg">Deploy</span><span class="arr">→</span><span class="stg">Verify</span><span class="done">Deployed</span><span class="cred cred--hot">org-wide admin</span></div>
+      </div>
+      <ul class="points" data-step="2">
+        <li>Every step is a tool call made under an identity. In a swarm, each hand-off can widen or narrow it.</li>
+        <li>Entitlements accumulate. An agent created by a person can inherit access no one remembers granting.</li>
+        <li>Tie each artifact to the path and the identity that produced it, not only to the commit.</li>
+      </ul>
+      <p class="source">Illustration, not a measured run</p>
+      <aside class="notes">
+        <p>Software factories make it concrete. An agent pipeline reads a requirement, writes code, builds, scans, provisions, deploys and verifies. “Deployed” is the final decision.</p>
+        <p>Here both runs deploy. One skipped the scan and ran with a broader credential. Same release, different path. In a swarm every hand-off can widen or narrow authority, and entitlements accumulate.</p>
+      </aside>
+    </section>
+
+    <!-- 20 -->
+    <section class="slide" data-chapter="Field" data-title="The control layer is arriving" data-glow="tr">
+      <p class="kicker">The control layer is arriving<span class="sep">/</span>open source</p>
+      <blockquote class="quote quote--sm"><span class="qm">“</span>An agent shouldn’t be enforcing its own boundaries<span class="qm">”</span></blockquote>
+      <p class="attrib attrib--tight">John Fanelli, vice president of enterprise software, NVIDIA · OpenShell Reference Architecture launch, GTC Berlin, 21 October 2026</p>
+      <div class="stack">
+        <div class="layer" style="--c:var(--violet)">
+          <span class="verb">MAY</span>
+          <div><span class="layer-k">Control plane</span><span class="layer-name">OpenClaw Enterprise</span></div>
+          <p class="layer-d">Runs persistent agents across teams. Each agent has its own service principal rather than its creator’s permissions, and authorization denials are audited.</p>
+          <div class="layer-s"><span class="chip chip--open">Pilot · pre-1.0</span><small>OpenClaw Foundation, Sep 2026 · began at OpenAI</small></div>
+        </div>
+        <div class="layer" style="--c:var(--violet)">
+          <span class="verb">MAY</span>
+          <div><span class="layer-k">Tool gateway</span><span class="layer-name">MCP gateway</span></div>
+          <p class="layer-d">Admits tools, filters what each caller can see by its credentials, checks tool calls with guardrails and logs every call.</p>
+          <div class="layer-s"><span class="chip chip--blue">Generally available</span><small>Red Hat Connectivity Link 1.5, Oct 2026</small></div>
+        </div>
+        <div class="layer layer--hot" style="--c:var(--gold)">
+          <span class="verb">CAN</span>
+          <div><span class="layer-k">Sandbox runtime</span><span class="layer-name">NVIDIA OpenShell</span></div>
+          <p class="layer-d">Each agent runs in its own sandbox, deny by default, with policy enforced outside the agent’s process and every allow and deny logged. Red Hat and NVIDIA are its leading contributors; the reference architecture runs on Red Hat, and native Red Hat AI integration is under way.</p>
+          <div class="layer-s"><span class="chip chip--gold">CNCF Sandbox</span><small>Launched at GTC, Mar 2026 · CNCF since Nov 2026</small></div>
+        </div>
+        <div class="layer layer--ours" style="--c:var(--teal)" data-step="1">
+          <span class="verb">DID</span>
+          <div><span class="layer-k">Replay evidence</span><span class="layer-name">DFAH-Bench</span></div>
+          <p class="layer-d">Replays cases, compares decisions and paths, keeps insufficient evidence apart, and reconciles the agent’s trace with records kept outside it.</p>
+          <div class="layer-s"><span class="chip chip--teal">Open source</span><small>pip install dfah-bench</small></div>
+        </div>
+      </div>
+      <p class="takeaway" data-step="2">The same holds for evidence. <b>Every layer keeps a record outside the agent: reconcile it with the agent’s own trace, and replay when a policy changes.</b></p>
+      <p class="source">NVIDIA and Red Hat releases and blogs, Mar–Nov 2026 · OpenShell docs v0.1.11 · OpenClaw Enterprise repository</p>
+      <aside class="notes">
+        <p>The control layer is arriving, mostly as open source. At GTC Berlin in October, NVIDIA’s John Fanelli put the principle in one line: an agent shouldn’t be enforcing its own boundaries.</p>
+        <p>OpenShell is NVIDIA’s sandbox runtime, a CNCF Sandbox project since November. Red Hat and NVIDIA are its leading contributors: an OpenShift driver runs each agent as a policy-enforced pod, NVIDIA’s reference architecture runs on Red Hat, and native integration into Red Hat AI is under way. Above it, the MCP gateway decides which tools a caller may use. Above that, OpenClaw Enterprise, which began inside OpenAI and was released the day of OpenAI’s DevDay, gives each agent its own identity instead of its creator’s permissions.</p>
+        <p>Every layer keeps a record outside the agent: the independent observer the capture study said we lacked. And because OpenShell can change network rules on a running sandbox, a policy change is a configuration change. Replay after it.</p>
+      </aside>
+    </section>
+
+    <!-- 21 -->
+    <section class="slide" data-chapter="Practice" data-title="A minimal audit protocol" data-glow="bl">
+      <p class="kicker">Practice</p>
+      <h2 class="h2">A minimal audit protocol</h2>
+      <ol class="proto">
+        <li><span class="n">01</span><div><h3>Pin the configuration</h3><p>Model and version, provider route, sampling settings, prompt, tool schemas and versions, sandbox image and policy. Record it with every run.</p></div></li>
+        <li><span class="n">02</span><div><h3>Replay each case</h3><p>Report decision and path agreement per case, with planned and eligible counts.</p></div></li>
+        <li><span class="n">03</span><div><h3>Keep three outcomes apart</h3><p>Repeated, varied, insufficient evidence. Missing evidence is not agreement.</p></div></li>
+        <li><span class="n">04</span><div><h3>Reconcile the record</h3><p>Compare the agent’s log with records kept outside it: dispatcher, sandbox and gateway logs, tool-service receipts, payment sink.</p></div></li>
+        <li><span class="n">05</span><div><h3>Score correctness and consequence separately</h3><p>Errors by disposition, a reviewed sample of closures, materiality judged by people.</p></div></li>
+        <li><span class="n">06</span><div><h3>Gate promotion</h3><p>Predeclared thresholds; shadow first, then blocking. Re-run after any model, provider, prompt, tool or policy change.</p></div></li>
+      </ol>
+      <aside class="notes">
+        <p>If you take one slide home, take this one. Pin and record the configuration. Replay per case. Keep insufficient evidence as its own outcome. Reconcile the agent’s log against an execution-side record. Score correctness and consequences separately. Gate promotion on predeclared thresholds, and re-run after any change.</p>
+      </aside>
+    </section>
+
+    <!-- 22 -->
+    <section class="slide" data-chapter="Practice" data-title="Try it in five minutes" data-glow="tr">
+      <p class="kicker">Open source</p>
+      <h2 class="h2">Try it in five minutes</h2>
+      <div class="try">
+<pre class="code"><span class="p">$ </span>python -m pip install dfah-bench
+<span class="p">$ </span>dfah check-agent --agent dfah.demo:toy_agent \
+    --episode-timeout-s 5
+<span class="p">$ </span>dfah run --agent dfah.demo:toy_agent --replays 3 \
+    --episode-timeout-s 5 --out .dfah/runs/toy-local-01
+<span class="p">$ </span>dfah analyze .dfah/runs/toy-local-01 \
+    --report .dfah/runs/toy-local-01/report.html
+<span class="cm"># No API key. The toy agent checks the adapter and the
+# artifact path; it is not a model result.</span></pre>
+        <div class="links">
+          <a href="https://github.com/ibm-client-engineering/output-drift-financial-llms" target="_blank" rel="noopener"><span class="k2">Code, labs and drift runner</span><span class="u2">github.com/ibm-client-engineering/output-drift-financial-llms</span></a>
+          <a href="https://pypi.org/project/dfah-bench/" target="_blank" rel="noopener"><span class="k2">Package</span><span class="u2">pypi.org/project/dfah-bench</span></a>
+          <a href="https://ibm-client-engineering.github.io/output-drift-financial-llms/explorer/" target="_blank" rel="noopener"><span class="k2">Replay explorer</span><span class="u2">ibm-client-engineering.github.io/output-drift-financial-llms/explorer</span></a>
+          <a href="https://ibm-client-engineering.github.io/output-drift-financial-llms/" target="_blank" rel="noopener"><span class="k2">Labs 8–10</span><span class="u2">agreement, path review, execution evidence</span></a>
+        </div>
+      </div>
+      <aside class="notes">
+        <p>You can try it in five minutes with no API key. The toy agent checks the adapter and the artifact path; it is not a model result. Then point the adapter at your own agent. The labs walk through agreement, path review and execution evidence.</p>
+      </aside>
+    </section>
+
+    <!-- 23 -->
+    <section class="slide" data-chapter="Open" data-title="Open problems" data-glow="gold">
+      <p class="kicker">Open problems<span class="sep">/</span>where this room could push</p>
+      <h2 class="h2">Six problems worth a paper</h2>
+      <div class="ops">
+        <div class="card" style="--c:var(--gold)"><p class="label">01</p><h3>Thresholds for path agreement</h3><p>Threshold selection for LLM metrics starts from risk tolerance and ground truth (arXiv:2412.12148). What is the analogue when the metric is path agreement and the truth is a policy on acceptable paths?</p></div>
+        <div class="card" style="--c:var(--coral)"><p class="label">02</p><h3>Materiality</h3><p>When does a path difference change the result? That takes independent adjudication, not more agreement statistics.</p></div>
+        <div class="card" style="--c:var(--coral)"><p class="label">03</p><h3>Reference drift</h3><p>Labels, policies and word meanings move. How often must evaluators and guardrails be re-validated, and against what?</p></div>
+        <div class="card" style="--c:var(--teal)"><p class="label">04</p><h3>Error in quant pipelines</h3><p>When an LLM labels sentiment, sectors or peers that feed valuation or credit models, how much does run-to-run variance widen the intervals, and how many runs per case pay for themselves?</p></div>
+        <div class="card" style="--c:var(--blue)"><p class="label">05</p><h3>Independent observers</h3><p>Sandboxes, gateways and out-of-band monitors already record outside the agent’s process. Reconciled with tool-service receipts, which faults do they still share?</p></div>
+        <div class="card" style="--c:var(--violet)"><p class="label">06</p><h3>Repeatability × authority</h3><p>Can work recover across retries and model changes while preserving authorization, consumption and pending usage?</p></div>
+      </div>
+      <aside class="notes">
+        <p>Six open problems where this team’s work fits naturally. The team’s threshold paper picked a faithfulness cutoff from risk tolerance and ground truth; what is the analogue for path agreement?</p>
+        <p>Materiality needs adjudication. Reference drift needs a re-validation cadence. Measurement error matters wherever LLM outputs feed quant models. Then observer independence, and the joint repeatability and authority question. I would welcome collaboration on any of these.</p>
+      </aside>
+    </section>
+
+    <!-- 24 -->
+    <section class="slide slide--close" data-chapter="Open" data-title="Thank you" data-glow="title">
+      <p class="kicker">Four habits</p>
+      <h2 class="mantra"><span class="c-gold">Measure the decision.</span><span class="c-teal">Measure the path.</span><span class="c-blue">Keep the evidence.</span><span class="c-violet">Check the authority.</span></h2>
+      <p class="discuss" data-step="1">Discussion: <span>where does drift show up first in your models?</span></p>
+      <div class="close-foot">
+        <strong>Thank you · Raffi Khatchadourian</strong>
+        <span>raffi.computer · github.com/ibm-client-engineering/output-drift-financial-llms</span>
+        <span>Views are my own and do not represent IBM.</span>
+        <span>Deck design inspired by Faraz · <a href="https://observations.frwd.dev/" target="_blank" rel="noopener">observations.frwd.dev</a></span>
+      </div>
+      <aside class="notes">
+        <p>Four habits: measure the decision, measure the path, keep the evidence, check the authority. Thank you. To open the discussion: where does drift show up first in your models today?</p>
+      </aside>
+    </section>
+
+    <!-- 25 -->
+    <section class="slide" data-chapter="Open" data-title="Paper trail" data-glow="dim">
+      <p class="kicker">Paper trail</p>
+      <h2 class="h2 h2--sm">Read more</h2>
+      <table class="trail">
+        <tbody>
+          <tr><td>AI4F @ ACM ICAIF 2025</td><td>LLM Output Drift: Cross-Provider Validation &amp; Mitigation for Financial Workflows <span class="c-muted">(with Rolando Franco)</span></td><td><a href="https://arxiv.org/abs/2511.07585" target="_blank" rel="noopener">arXiv:2511.07585</a></td></tr>
+          <tr><td>Preprint 2026</td><td>Replayable Financial Agents: A Determinism-Faithfulness Assurance Harness for Tool-Using LLM Agents</td><td><a href="https://arxiv.org/abs/2601.15322" target="_blank" rel="noopener">arXiv:2601.15322</a></td></tr>
+          <tr><td>Preprint 2026</td><td>DFAH-Bench: What Agreement Leaves Unmeasured in Financial Agents</td><td><a href="https://arxiv.org/abs/2607.20491" target="_blank" rel="noopener">arXiv:2607.20491</a> · <a href="https://pypi.org/project/dfah-bench/" target="_blank" rel="noopener">PyPI</a></td></tr>
+          <tr><td>AI4F @ ACM ICAIF 2026 · poster</td><td>The Determinism–Faithfulness Assurance Harness (DFAH): Evidence Before Execution in Financial Agent Gates</td><td><a href="https://openreview.net/forum?id=VWQqIgrKw4" target="_blank" rel="noopener">OpenReview</a></td></tr>
+          <tr><td>SLM-Agents @ NeurIPS 2026 · poster</td><td>When Replay Agreement Misleads: Capture Loss and Cancellation in Local Agents</td><td><a href="https://openreview.net/forum?id=njEKVxonV2" target="_blank" rel="noopener">OpenReview</a></td></tr>
+          <tr><td>J. Financial Data Science</td><td>Measuring LLM Consistency for Financial Inference</td><td>under review</td></tr>
+          <tr><td>Companion study</td><td>GrantDrift · Reauthorization Is Not Reset: Validating Obligation and Budget Conservation in Payment Agents</td><td>companion manuscript</td></tr>
+          <tr class="rel"><td>Related</td><td>Sarmah et al., How to Choose a Threshold for an Evaluation Metric for Large Language Models</td><td><a href="https://arxiv.org/abs/2412.12148" target="_blank" rel="noopener">arXiv:2412.12148</a></td></tr>
+        </tbody>
+      </table>
+      <aside class="notes">
+        <p>Reference slide for afterward: every paper, venue and link.</p>
+      </aside>
+    </section>
+
+    <nav class="rail" id="rail" aria-label="Chapters"><div class="chapters" id="chapters"></div><div class="count" id="count">01 / 25</div></nav>
+    <div class="progress" id="progress" aria-hidden="true"></div>
+    <p class="hint" id="hint" aria-hidden="true">→ next · ← back · F full screen · P presenter view · ? keys</p>
+  </main>
+  <div class="blackout" id="blackout" hidden></div>
+  <div class="help" id="help" hidden>
+    <div class="help-card" role="dialog" aria-label="Keyboard shortcuts">
+      <h2>Keys</h2>
+      <div><kbd>→</kbd>next step or slide</div>
+      <div><kbd>←</kbd>back</div>
+      <div><kbd>Home</kbd>first slide · <kbd>End</kbd>last</div>
+      <div><kbd>F</kbd>full screen</div>
+      <div><kbd>P</kbd>presenter view, in a new window</div>
+      <div><kbd>B</kbd>black screen</div>
+      <div><kbd>M</kbd>background motion on or off</div>
+      <div><kbd>?</kbd>this panel</div>
+    </div>
+  </div>
+  <p class="sr-only" id="announce" aria-live="polite"></p>
+</div>
+
+<script>
+(() => {
+  "use strict";
+  const root = document.documentElement;
+  const params = new URLSearchParams(location.search);
+  const isPresenter = params.get("presenter") === "1";
+  const isPlay = params.get("play") === "1";
+  const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
+  const stage = document.getElementById("stage");
+  const slides = Array.from(stage.querySelectorAll(".slide"));
+  const N = slides.length;
+  const pad = (n) => String(n).padStart(2, "0");
+
+  /* ---------- background field ---------- */
+  const Field = (() => {
+    const canvas = document.getElementById("field");
+    const ctx = canvas.getContext("2d", { alpha: false });
+    const RGB = { blue: [98, 128, 255], teal: [70, 205, 188], gold: [242, 184, 75], coral: [255, 118, 88], violet: [176, 146, 255] };
+    const PRESETS = {
+      title: [{ x: .8, y: .5, r: .2, c: "blue", s: .58 }, { x: .96, y: .1, r: .12, c: "teal", s: .4 }, { x: .03, y: 1.02, r: .12, c: "gold", s: .3 }],
+      tr: [{ x: .98, y: .01, r: .19, c: "blue", s: .58 }, { x: .74, y: -.07, r: .12, c: "teal", s: .3 }],
+      br: [{ x: .98, y: .99, r: .19, c: "blue", s: .58 }, { x: .72, y: 1.07, r: .12, c: "violet", s: .3 }],
+      bl: [{ x: .01, y: .99, r: .18, c: "teal", s: .5 }, { x: .25, y: 1.08, r: .12, c: "blue", s: .3 }],
+      gold: [{ x: .98, y: .98, r: .18, c: "gold", s: .5 }, { x: .8, y: 1.08, r: .12, c: "blue", s: .3 }],
+      coral: [{ x: .99, y: .06, r: .18, c: "coral", s: .45 }, { x: .82, y: -.07, r: .12, c: "blue", s: .35 }],
+      dim: [{ x: .5, y: 1.14, r: .22, c: "blue", s: .28 }]
+    };
+    const SP = 11;
+    const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => v / 16 - .5);
+    const LEVELS = 7;
+    let W = 0, H = 0, dpr = 1, cur = [], from = null, to = null, t0 = 0, last = 0, raf = 0, enabled = true;
+    const norm = (list) => { const out = list.map((b) => ({ ...b })); while (out.length < 3) out.push({ x: .5, y: .5, r: .2, c: "blue", s: 0 }); return out.slice(0, 3); };
+    const lerp = (a, b, k) => a + (b - a) * k;
+    function resize() {
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      W = window.innerWidth; H = window.innerHeight;
+      canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      draw(performance.now());
+    }
+    function setPreset(name, instant) {
+      const p = norm(PRESETS[name] || PRESETS.dim);
+      if (!cur.length || instant) { cur = p.map((b) => ({ ...b, rgb: RGB[b.c] })); from = null; }
+      else { from = cur.map((b) => ({ ...b })); to = p; t0 = performance.now(); }
+      if (!running()) draw(performance.now());
+    }
+    function blobs(now) {
+      if (from) {
+        const k = Math.min(1, (now - t0) / 1300);
+        const e = k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+        cur = from.map((a, i) => {
+          const b = to[i], ar = a.rgb || RGB[a.c], br = RGB[b.c];
+          return { x: lerp(a.x, b.x, e), y: lerp(a.y, b.y, e), r: lerp(a.r, b.r, e), s: lerp(a.s, b.s, e), c: b.c, rgb: [lerp(ar[0], br[0], e), lerp(ar[1], br[1], e), lerp(ar[2], br[2], e)] };
+        });
+        if (k >= 1) from = null;
+      }
+      return cur;
+    }
+    function draw(now) {
+      if (!W) return;
+      ctx.fillStyle = "#0a0b0e";
+      ctx.fillRect(0, 0, W, H);
+      const animate = running();
+      const diag = Math.hypot(W, H);
+      const cols = Math.ceil(W / SP) + 1, rows = Math.ceil(H / SP) + 1;
+      blobs(now).forEach((b, k) => {
+        if (b.s <= .01) return;
+        const drift = animate ? .012 : 0;
+        const cx = (b.x + drift * Math.sin(now * .00021 + k * 1.7)) * W;
+        const cy = (b.y + drift * Math.cos(now * .00017 + k * 2.3)) * H;
+        const rp = b.r * diag, rp2 = rp * rp;
+        const cutoff2 = rp2 * Math.log(b.s / .03);
+        if (cutoff2 <= 0) return;
+        const reach = Math.sqrt(cutoff2);
+        const gx0 = Math.max(0, Math.floor((cx - reach) / SP)), gx1 = Math.min(cols, Math.ceil((cx + reach) / SP));
+        const gy0 = Math.max(0, Math.floor((cy - reach) / SP)), gy1 = Math.min(rows, Math.ceil((cy + reach) / SP));
+        const paths = Array.from({ length: LEVELS + 1 }, () => new Path2D());
+        const tt = now * .0011;
+        for (let gy = gy0; gy < gy1; gy++) {
+          const y = gy * SP, dy = y - cy;
+          for (let gx = gx0; gx < gx1; gx++) {
+            const x = gx * SP, dx = x - cx, d2 = dx * dx + dy * dy;
+            if (d2 > cutoff2) continue;
+            let I = b.s * Math.exp(-d2 / rp2);
+            if (animate) I *= .9 + .1 * Math.sin(tt + gx * .33 + gy * .21);
+            I += BAYER[(gy & 3) * 4 + (gx & 3)] * .1;
+            const lv = Math.min(LEVELS, Math.floor(I * LEVELS * 1.15));
+            if (lv < 1) continue;
+            const sz = SP * (.12 + .06 * lv);
+            paths[lv].rect(x - sz / 2, y - sz / 2, sz, sz);
+          }
+        }
+        const [r, g, bl] = b.rgb || RGB[b.c];
+        for (let lv = 1; lv <= LEVELS; lv++) {
+          ctx.fillStyle = `rgba(${r | 0},${g | 0},${bl | 0},${(.08 + .055 * lv).toFixed(3)})`;
+          ctx.fill(paths[lv]);
+        }
+      });
+    }
+    function running() { return enabled && !reduceMotion.matches && !document.hidden; }
+    function loop(now) {
+      raf = requestAnimationFrame(loop);
+      if (!running()) return;
+      if (now - last < 1000 / 24) return;
+      last = now;
+      draw(now);
+    }
+    function start() { cancelAnimationFrame(raf); raf = requestAnimationFrame(loop); }
+    function toggle() { enabled = !enabled; draw(performance.now()); }
+    window.addEventListener("resize", resize);
+    document.addEventListener("visibilitychange", () => draw(performance.now()));
+    return { resize, setPreset, start, toggle };
+  })();
+
+  /* ---------- chapters, steps ---------- */
+  const chapters = [];
+  slides.forEach((s, i) => {
+    const c = s.dataset.chapter;
+    if (!chapters.length || chapters[chapters.length - 1].name !== c) chapters.push({ name: c, first: i });
+    s.dataset.num = pad(i + 1);
+    s.dataset.total = pad(N);
+    s.setAttribute("role", "group");
+    s.setAttribute("aria-roledescription", "slide");
+    s.setAttribute("aria-label", `Slide ${i + 1} of ${N}: ${s.dataset.title}`);
+  });
+  const levels = slides.map((s) => [...new Set(Array.from(s.querySelectorAll("[data-step]")).map((e) => Number(e.dataset.step)))].sort((a, b) => a - b));
+  const chapWrap = document.getElementById("chapters");
+  const chapBtns = chapters.map((c) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "chap"; b.textContent = c.name;
+    b.addEventListener("click", (e) => { e.stopPropagation(); show(c.first, 0); });
+    chapWrap.appendChild(b);
+    return b;
+  });
+  const countEl = document.getElementById("count");
+  const progressEl = document.getElementById("progress");
+  const announceEl = document.getElementById("announce");
+
+  let index = 0, step = 0, reader = false;
+  const clampIndex = (i) => Math.max(0, Math.min(N - 1, i | 0));
+  function applySteps(i, st) {
+    const lv = levels[i];
+    const max = st <= 0 ? -Infinity : lv[Math.min(st, lv.length) - 1];
+    slides[i].querySelectorAll("[data-step]").forEach((e) => e.classList.toggle("is-shown", reader || Number(e.dataset.step) <= max));
+  }
+
+  /* ---------- sync between windows ---------- */
+  const channel = "BroadcastChannel" in window ? new BroadcastChannel("rk-talk:agent-drift") : null;
+  let remote = false;
+  function broadcast() { if (channel && !remote) channel.postMessage({ type: "state", index, step }); }
+  if (channel) channel.onmessage = (ev) => {
+    const m = ev.data || {};
+    if (m.type === "hello") { broadcast(); return; }
+    if (m.type === "state" && typeof m.index === "number") {
+      if (m.index === index && m.step === step) return;
+      remote = true; show(m.index, m.step, true); remote = false;
+    }
+  };
+
+  function show(i, st = 0, fromRemote = false) {
+    i = clampIndex(i);
+    const lv = levels[i];
+    st = st === "all" ? lv.length : Math.max(0, Math.min(lv.length, st | 0));
+    const changed = i !== index || !slides[i].classList.contains("is-active");
+    index = i; step = st;
+    slides.forEach((s, k) => {
+      const active = k === i;
+      s.classList.toggle("is-active", active);
+      s.classList.toggle("is-before", k < i);
+      if (reader) { s.removeAttribute("aria-hidden"); s.inert = false; }
+      else { s.setAttribute("aria-hidden", active ? "false" : "true"); s.inert = !active; }
+    });
+    applySteps(i, st);
+    const ch = chapters.reduce((acc, c, k) => (c.first <= i ? k : acc), 0);
+    chapBtns.forEach((b, k) => b.classList.toggle("is-active", k === ch));
+    countEl.textContent = `${pad(i + 1)} / ${pad(N)}`;
+    progressEl.style.setProperty("--progress", ((i + 1) / N).toFixed(4));
+    if (changed) {
+      Field.setPreset(slides[i].dataset.glow);
+      announceEl.textContent = `Slide ${i + 1} of ${N}: ${slides[i].dataset.title}`;
+      const url = new URL(location.href);
+      url.searchParams.set("p", String(i + 1));
+      history.replaceState(null, "", url);
+    }
+    if (isPresenter) renderPresenter();
+    if (!fromRemote) broadcast();
+  }
+  function next() {
+    if (step < levels[index].length) { step += 1; applySteps(index, step); if (isPresenter) renderPresenter(); broadcast(); }
+    else if (index < N - 1) show(index + 1, 0);
+  }
+  function prev() {
+    if (step > 0) { step -= 1; applySteps(index, step); if (isPresenter) renderPresenter(); broadcast(); }
+    else if (index > 0) show(index - 1, "all");
+  }
+
+  /* ---------- fit and modes ---------- */
+  let fitBox = null;
+  function fit() {
+    if (reader) { stage.style.removeProperty("--scale"); return; }
+    const box = fitBox ? fitBox.getBoundingClientRect() : { width: window.innerWidth, height: window.innerHeight };
+    stage.style.setProperty("--scale", Math.min(box.width / 1600, box.height / 900).toFixed(5));
+  }
+  const readerQuery = matchMedia("(max-width: 760px) and (orientation: portrait), (max-width: 520px)");
+  function applyReader() {
+    reader = readerQuery.matches && !isPresenter;
+    root.classList.toggle("reader", reader);
+    slides.forEach((s, k) => applySteps(k, k === index ? step : 0));
+    show(index, step, true);
+    fit();
+    if (reader) {
+      const target = slides[index];
+      if (index > 0) requestAnimationFrame(() => target.scrollIntoView({ block: "start" }));
+    }
+  }
+  window.addEventListener("resize", fit);
+  readerQuery.addEventListener("change", applyReader);
+
+  /* ---------- presenter window ---------- */
+  let pv = null, timerStart = 0, timerId = 0;
+  function openPresenter() {
+    const url = new URL(location.href);
+    url.searchParams.set("presenter", "1");
+    url.searchParams.delete("play");
+    window.open(url.toString(), "rk-talk-presenter", "width=1280,height=800");
+  }
+  function buildPresenter() {
+    root.classList.add("presenter");
+    pv = document.createElement("div");
+    pv.className = "pv";
+    pv.innerHTML = '<div class="pv-head"><span class="pv-where"></span><span class="pv-steps"></span><span class="pv-timer">00:00</span><span class="pv-clock"></span><span class="pv-btns"><button type="button" data-act="prev">Back</button><button type="button" data-act="next">Next</button><button type="button" data-act="reset">Reset timer</button></span></div><div class="pv-current"></div><div class="pv-side"><div class="pv-next"></div><div class="pv-notes"></div></div>';
+    document.body.appendChild(pv);
+    const holder = pv.querySelector(".pv-current");
+    holder.appendChild(stage);
+    fitBox = holder;
+    pv.addEventListener("click", (e) => {
+      const act = e.target.closest("[data-act]");
+      if (!act) return;
+      if (act.dataset.act === "next") next();
+      if (act.dataset.act === "prev") prev();
+      if (act.dataset.act === "reset") timerStart = Date.now();
+    });
+    timerStart = Date.now();
+    const tick = () => {
+      const s = Math.floor((Date.now() - timerStart) / 1000);
+      pv.querySelector(".pv-timer").textContent = `${pad(Math.floor(s / 60))}:${pad(s % 60)}`;
+      pv.querySelector(".pv-clock").textContent = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    };
+    tick();
+    timerId = setInterval(tick, 1000);
+    new ResizeObserver(fit).observe(holder);
+    if (channel) channel.postMessage({ type: "hello" });
+  }
+  function renderPresenter() {
+    if (!pv) return;
+    const s = slides[index];
+    pv.querySelector(".pv-where").textContent = `Slide ${pad(index + 1)} / ${pad(N)} · ${s.dataset.chapter}`;
+    const total = levels[index].length;
+    pv.querySelector(".pv-steps").textContent = total ? `Step ${step} / ${total}` : "";
+    const notes = s.querySelector(".notes");
+    pv.querySelector(".pv-notes").innerHTML = notes ? notes.innerHTML : "<p>No notes.</p>";
+    const nxt = slides[index + 1];
+    pv.querySelector(".pv-next").innerHTML = step < total ? `Next: step ${step + 1} on this slide<strong>${s.dataset.title}</strong>` : (nxt ? `Next slide · ${nxt.dataset.chapter}<strong>${nxt.dataset.title}</strong>` : "End of deck<strong>Discussion</strong>");
+  }
+
+  /* ---------- input ---------- */
+  const hint = document.getElementById("hint");
+  const blackout = document.getElementById("blackout");
+  const help = document.getElementById("help");
+  if (isPlay || isPresenter) hint.classList.add("is-hidden");
+  else setTimeout(() => hint.classList.add("is-hidden"), 6000);
+
+  function toggleFullscreen() {
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    else document.documentElement.requestFullscreen().catch(() => {});
+  }
+  document.addEventListener("keydown", (e) => {
+    if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return;
+    const t = e.target;
+    if (t.closest && t.closest("input, textarea, select, [contenteditable='true']")) return;
+    const onControl = t.closest && t.closest("button, a");
+    const k = e.key;
+    if (!help.hidden && (k === "Escape" || k === "?")) { help.hidden = true; e.preventDefault(); return; }
+    if (!blackout.hidden && ["b", "B", ".", "Escape"].includes(k)) { blackout.hidden = true; e.preventDefault(); return; }
+    if (reader) return;
+    if (k === "ArrowRight" || k === "PageDown" || (k === "ArrowDown" && !onControl)) { next(); e.preventDefault(); }
+    else if (k === "ArrowLeft" || k === "PageUp" || (k === "ArrowUp" && !onControl)) { prev(); e.preventDefault(); }
+    else if (k === " " || k === "Enter") { if (onControl) return; e.shiftKey ? prev() : next(); e.preventDefault(); }
+    else if (k === "Home") { show(0, 0); e.preventDefault(); }
+    else if (k === "End") { show(N - 1, "all"); e.preventDefault(); }
+    else if (k === "f" || k === "F") toggleFullscreen();
+    else if ((k === "p" || k === "P") && !isPresenter) openPresenter();
+    else if (k === "b" || k === "B" || k === ".") blackout.hidden = false;
+    else if (k === "m" || k === "M") Field.toggle();
+    else if (k === "?") help.hidden = false;
+  });
+  help.addEventListener("click", () => { help.hidden = true; });
+  blackout.addEventListener("click", () => { blackout.hidden = true; });
+
+  const deckEl = document.getElementById("deck");
+  deckEl.addEventListener("click", (e) => {
+    if (reader || isPresenter) return;
+    if (e.target.closest("button, a, .map, .code, .trail, .rail, [role='dialog']")) return;
+    if (String(window.getSelection && window.getSelection()) !== "") return;
+    if (e.clientX < window.innerWidth * .25) prev(); else next();
+  });
+  let tx = 0, ty = 0;
+  deckEl.addEventListener("touchstart", (e) => { const p = e.changedTouches[0]; tx = p.clientX; ty = p.clientY; }, { passive: true });
+  deckEl.addEventListener("touchend", (e) => {
+    if (reader) return;
+    const p = e.changedTouches[0], dx = p.clientX - tx, dy = p.clientY - ty;
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) (dx < 0 ? next : prev)();
+  }, { passive: true });
+
+  /* ---------- the map ---------- */
+  const MAP = {
+    identity: { name: "Person & delegated identity", drift: "Authority drift", c: "var(--violet)", status: "partly", what: "An agent acts for a named person and can inherit everything that person can reach, including access nobody remembers granting. A fresh approval can authorize the next step without settling earlier work.", ev: "The GrantDrift contract tracks committed effects, unresolved reservations and consumed invocations, so renewed approval cannot silently reset earlier obligations. Evaluated on synthetic payment histories.", src: "GrantDrift companion study · summarized in the AI4F 2026 paper" },
+    workspace: { name: "Sandboxed workspace", drift: "Environment drift", c: "var(--muted)", status: "open", what: "Laptop or managed sandbox: image, dependencies, network egress. In NVIDIA OpenShell, filesystem and process rules are fixed when a sandbox starts, while network rules can change as it runs.", ev: "Record the sandbox image and policy version in the run manifest, and replay after a policy change. The sandbox’s allow and deny log is a candidate observer outside the agent’s process. Not yet measured.", src: "NVIDIA OpenShell documentation, v0.1.11 · open question" },
+    policy: { name: "Policy & evaluators", drift: "Reference drift", c: "var(--coral)", status: "partly", num: "19/50", numLabel: "first decisions matched the label, with 50/50 repeated", what: "Labels, rules and even word meanings move while the evaluator stays frozen. A consistent classifier can be consistently wrong.", ev: "A 7B model gave the same disposition on all eight runs of all 50 synthetic alerts; 19 first decisions matched the authored label, and two escalations were dismissed every time.", src: "Measuring LLM Consistency for Financial Inference · JFDS, under review" },
+    models: { name: "Model gateway & models", drift: "Output drift", c: "var(--gold)", status: "measured", num: "12.5%", numLabel: "identical outputs, tested 120B configuration at T=0", what: "Same prompt, same settings, different output, across sizes, providers and tasks.", ev: "At temperature 0 the tested 7–20B configurations reached up to 100% identical outputs; the 120B configuration 12.5% (95% CI 3.5–36.0%). RAG lost repeatability faster than SQL as temperature rose.", src: "LLM Output Drift · AI4F @ ICAIF 2025 · arXiv:2511.07585" },
+    control: { name: "Agent control plane", drift: "Path drift", c: "var(--teal)", status: "measured", num: "45–52%", numLabel: "strong path agreement, with 94–95% decision agreement", what: "Retries, recovery and planning change which tools run, with which inputs, in which order, even when the final decision repeats.", ev: "Across 570 prospective API episodes, decisions agreed 94–95% of the time while strong trajectories agreed 45–52%. Diagnostic: one coverage gate missed by a single group.", src: "DFAH-Bench · arXiv:2607.20491" },
+    tools: { name: "Tool gateway (MCP) & tools", drift: "Tool & result drift", c: "var(--teal)", status: "measured", num: "67–69%", numLabel: "agreement on tool names alone", what: "A new tool version, a different argument scope or a changed result is a different path. Which version each endpoint sees belongs in the configuration.", ev: "Exact tool-name paths agreed 66.9–69.4%; adding canonical arguments and result digests drops agreement to 45.0–51.5%.", src: "DFAH-Bench public diagnostic" },
+    swarm: { name: "Other agents (swarms)", drift: "Delegation drift", c: "var(--muted)", status: "open", what: "Each delegated agent brings its own model, tools and permissions. Paths, evidence and authority have to compose across hand-offs.", ev: "Not yet measured. The same replay and capture checks apply per agent; the open problem is composing them across delegation.", src: "Open question" },
+    evidence: { name: "Evidence store", drift: "Capture drift", c: "var(--blue)", status: "measured", num: "1.0", numLabel: "agreement after deleting calls from every record", what: "Records can repeat their omissions. Identically incomplete logs still agree with each other.", ev: "Deleting the same calls from repeated records left agreement at 1.0. Comparison with dispatcher observations detected every omission, 48 of 48 per deletion condition.", src: "When Replay Agreement Misleads · SLM-Agents @ NeurIPS 2026" },
+    effects: { name: "Effects & approvals", drift: "Authorization outcome", c: "var(--violet)", status: "partly", num: "1,080", numLabel: "scheduled banking episodes, 1,033 with known outcomes", what: "A gate can repeat its verdict and still disagree with the rule it should apply. A stricter gate can block bad actions and still fail the task.", ev: "Structural checks alone completed more primary tasks than either model-based gate-and-recovery bundle. Comparisons are descriptive.", src: "Evidence Before Execution in Financial Agent Gates · AI4F @ ICAIF 2026" }
+  };
+  const STATUS = { measured: ["chip--measured", "Measured"], partly: ["chip--partly", "Partly measured"], open: ["chip--open", "Open"] };
+  const mapEl = document.getElementById("map");
+  const detail = document.getElementById("map-detail");
+  const esc = (s) => String(s).replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]));
+  function selectNode(key) {
+    const d = MAP[key];
+    if (!d) return;
+    mapEl.querySelectorAll(".node").forEach((n) => n.setAttribute("aria-pressed", String(n.dataset.node === key)));
+    const [cls, label] = STATUS[d.status];
+    detail.innerHTML =
+      `<div class="md-top"><span class="chip ${cls}">${label}</span><span class="md-dt" style="color:${d.c}">${esc(d.drift)}</span></div>` +
+      `<h3>${esc(d.name)}</h3>` +
+      (d.num ? `<div class="md-num" style="color:${d.c}">${esc(d.num)}</div><div class="md-numlabel">${esc(d.numLabel)}</div>` : "") +
+      `<h4>What drifts here</h4><p>${esc(d.what)}</p>` +
+      `<h4>Evidence</h4><p>${esc(d.ev)}</p>` +
+      `<p class="md-src">${esc(d.src)}</p>`;
+  }
+  mapEl.querySelectorAll(".node").forEach((n) => n.addEventListener("click", () => selectNode(n.dataset.node)));
+  mapEl.querySelectorAll(".seg button").forEach((b) => b.addEventListener("click", () => {
+    mapEl.dataset.view = b.dataset.view;
+    mapEl.querySelectorAll(".seg button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+  }));
+  selectNode("control");
+  (function addFlow() {
+    if (reduceMotion.matches) return;
+    const svg = mapEl.querySelector(".map-edges");
+    svg.querySelectorAll("path").forEach((p, i) => {
+      const c = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+      c.setAttribute("r", "3.6");
+      const m = document.createElementNS("http://www.w3.org/2000/svg", "animateMotion");
+      m.setAttribute("dur", `${1.6 + (i % 4) * .35}s`);
+      m.setAttribute("repeatCount", "indefinite");
+      m.setAttribute("path", p.getAttribute("d"));
+      c.appendChild(m);
+      svg.appendChild(c);
+    });
+  })();
+
+  /* ---------- unit chart ---------- */
+  const unit = document.getElementById("unit");
+  for (let i = 0; i < 50; i++) {
+    const u = document.createElement("i");
+    u.className = "u" + (i < 19 ? " hit" : i >= 48 ? " esc" : "");
+    unit.appendChild(u);
+  }
+
+  /* ---------- start ---------- */
+  if (isPresenter) buildPresenter();
+  Field.resize();
+  Field.start();
+  const startAt = clampIndex((parseInt(params.get("p"), 10) || 1) - 1);
+  index = -1;
+  readerQuery.matches && !isPresenter ? (index = startAt, applyReader()) : show(startAt, 0);
+  fit();
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
+})();
+</script>
+</body>
+</html>
