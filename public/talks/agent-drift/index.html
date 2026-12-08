@@ -697,9 +697,9 @@ html.presenter .field, html.presenter .hint { display: none; }
       <h2 class="h2">Ask the same question twice</h2>
       <p class="lede">480 runs with a fixed seed, 16 per condition, at temperatures 0 and 0.2: SQL, summarization and RAG over SEC filings, on local and cloud providers.</p>
       <div class="stats">
-        <div class="stat" style="--c:var(--teal)"><div class="num">100%</div><div class="what">7–20B configurations</div><div class="sub">up to 100% identical outputs</div></div>
-        <div class="stat" style="--c:var(--gold)"><div class="num">56–100%</div><div class="what">40–70B configurations</div><div class="sub">task-dependent</div></div>
-        <div class="stat" style="--c:var(--coral)"><div class="num">12.5%</div><div class="what">120B configuration</div><div class="sub">95% CI 3.5–36.0%</div></div>
+        <div class="stat" style="--c:var(--teal)"><div class="num">100%</div><div class="what">7B and 8B configurations</div><div class="sub">identical outputs at T=0</div></div>
+        <div class="stat" style="--c:var(--gold)"><div class="num">56–100%</div><div class="what">Mistral Medium and Llama 70B</div><div class="sub">identical outputs at T=0, by task</div></div>
+        <div class="stat" style="--c:var(--coral)"><div class="num">12.5%</div><div class="what">GPT-OSS-120B</div><div class="sub">at T=0 · 95% CI 3.5–36.0%</div></div>
       </div>
       <div class="temp" data-step="1">
         <table class="tbl">
@@ -715,7 +715,7 @@ html.presenter .field, html.presenter .hint { display: none; }
       <p class="source">Khatchadourian &amp; Franco, “LLM Output Drift: Cross-Provider Validation &amp; Mitigation for Financial Workflows,” arXiv:2511.07585 · bounded finding for the tested configurations.</p>
       <aside class="notes">
         <p>Where this started: the AI4F workshop at ICAIF last year, with Rolando Franco. Same prompt, fixed seed, sixteen runs per condition, at temperatures zero and 0.2: 480 runs in all.</p>
-        <p>The tested 7–20B configurations reached up to 100% identical outputs; the 120B configuration managed 12.5%. For the 7B model, RAG went from 100% at temperature 0 to 56% at 0.2, while SQL stayed at 100%.</p>
+        <p>At temperature 0, Qwen2.5-7B and Granite-3-8B repeated the same output in all 16 runs of each task. GPT-OSS-120B did so in 12.5% of runs. For the 7B model, RAG went from 100% at temperature 0 to 56% at 0.2, while SQL stayed at 100%.</p>
         <p>The lesson was not “use small models.” It was: measure the exact configuration you deploy.</p>
       </aside>
     </section>
@@ -912,13 +912,13 @@ html.presenter .field, html.presenter .hint { display: none; }
       </div>
       <ol class="findings">
         <li data-step="1">Each arm is a complete gate-and-recovery configuration, so input limits and recovery behavior shape the result, not only the gate’s judgment. The order holds under every assignment of the unknown outcomes.</li>
-        <li data-step="2">The typed-choice bundle had lower mean episode cost on complete task pairs, yet fewer successes under every assignment of the unknown outcomes.</li>
+        <li data-step="2">Compared with the generative JSON gate, typed choice cost less per episode on complete task pairs and had fewer successes under every assignment of the unknown outcomes.</li>
         <li data-step="3">In fixed-state probes, higher repeated decision agreement came with lower agreement with the constructed policy labels.</li>
       </ol>
       <p class="source">“Evidence Before Execution in Financial Agent Gates,” AI4F @ ICAIF 2026 · OpenReview VWQqIgrKw4 · primary cohort, 90 tasks × 3 trials per arm, of 1,080 episodes in three cohorts · missing outcomes left the planned tests unavailable, so comparisons are descriptive</p>
       <aside class="notes">
         <p>Authority, part one: gates. In the primary banking cohort each arm had 270 scheduled episodes. Structural checks alone: 121 successes. Adding the generative JSON gate: 81. The typed-choice gate: 70.</p>
-        <p>Each arm is a full gate-and-recovery configuration, so input limits and recovery shape the result, not only the judge, and the order holds however you fill in the unknowns. The typed-choice gate cost less per episode but completed fewer tasks. And in fixed-state probes, more repeatable verdicts came with lower agreement with the constructed rules. Repeating a verdict is not the same as applying the rule.</p>
+        <p>Each arm is a full gate-and-recovery configuration, so input limits and recovery shape the result, not only the judge, and the order holds however you fill in the unknowns. Compared with generative JSON, typed choice cost less per episode on complete task pairs and completed fewer tasks. And in fixed-state probes, more repeatable verdicts came with lower agreement with the constructed rules. Repeating a verdict is not the same as applying the rule.</p>
       </aside>
     </section>
 
@@ -1098,7 +1098,7 @@ html.presenter .field, html.presenter .hint { display: none; }
         <div class="card" style="--c:var(--violet)"><p class="label">06</p><h3>Repeatability × authority</h3><p>Can work recover across retries and model changes while preserving authorization, consumption and pending usage?</p></div>
       </div>
       <aside class="notes">
-        <p>Six open problems where this team’s work fits naturally. The team’s threshold paper picked a faithfulness cutoff from risk tolerance and ground truth; what is the analogue for path agreement?</p>
+        <p>Six open problems. The threshold paper picked a faithfulness cutoff from risk tolerance and ground truth. What is the analogue for path agreement?</p>
         <p>Materiality needs adjudication. Reference drift needs a re-validation cadence. Measurement error matters wherever LLM outputs feed quant models. Then observer independence, and the joint repeatability and authority question. I would welcome collaboration on any of these.</p>
       </aside>
     </section>
@@ -1480,7 +1480,7 @@ html.presenter .field, html.presenter .hint { display: none; }
     identity: { name: "Person & delegated identity", drift: "Authority drift", c: "var(--violet)", status: "partly", what: "An agent acts for a named person and can inherit everything that person can reach, including access nobody remembers granting. A fresh approval can authorize the next step without settling earlier work.", ev: "The GrantDrift contract tracks committed effects, unresolved reservations and consumed invocations, so renewed approval cannot silently reset earlier obligations. Evaluated on synthetic payment histories.", src: "GrantDrift companion study · summarized in the AI4F 2026 paper" },
     workspace: { name: "Sandboxed workspace", drift: "Environment drift", c: "var(--muted)", status: "open", what: "Laptop or managed sandbox: image, dependencies, network egress. In NVIDIA OpenShell, filesystem and process rules are fixed when a sandbox starts, while network rules can change as it runs.", ev: "Record the sandbox image and policy version in the run manifest, and replay after a policy change. The sandbox’s allow and deny log is a candidate observer outside the agent’s process. Not yet measured.", src: "NVIDIA OpenShell documentation, v0.1.11 · open question" },
     policy: { name: "Policy & evaluators", drift: "Reference drift", c: "var(--coral)", status: "open", what: "Labels, rules and even word meanings move while the evaluator stays frozen, so a check that passed last quarter can fail today without the model changing.", ev: "Not yet measured. It needs a changed reference: two versions of a label set or policy applied to the same cases. A fixed-label check, like the 19/50 result later in the talk, measures accuracy rather than reference drift.", src: "Open question" },
-    models: { name: "Model gateway & models", drift: "Output drift", c: "var(--gold)", status: "measured", num: "12.5%", numLabel: "identical outputs, tested 120B configuration at T=0", what: "Same prompt, same settings, different output, across sizes, providers and tasks.", ev: "At temperature 0 the tested 7–20B configurations reached up to 100% identical outputs; the 120B configuration 12.5% (95% CI 3.5–36.0%). RAG lost repeatability faster than SQL as temperature rose.", src: "LLM Output Drift · AI4F @ ICAIF 2025 · arXiv:2511.07585" },
+    models: { name: "Model gateway & models", drift: "Output drift", c: "var(--gold)", status: "measured", num: "12.5%", numLabel: "identical outputs, tested 120B configuration at T=0", what: "Same prompt, same settings, different output, across sizes, providers and tasks.", ev: "At temperature 0, Qwen2.5-7B and Granite-3-8B reached 100% identical outputs on each task. GPT-OSS-120B reached 12.5% (95% CI 3.5–36.0%). RAG lost repeatability faster than SQL as temperature rose.", src: "LLM Output Drift · AI4F @ ICAIF 2025 · arXiv:2511.07585" },
     control: { name: "Agent control plane", drift: "Path drift", c: "var(--teal)", status: "measured", num: "45–52%", numLabel: "strong path agreement, with 94–95% decision agreement", what: "Retries, recovery and planning change which tools run, with which inputs, in which order, even when the final decision repeats.", ev: "Across 570 prospective API episodes, decisions agreed 94–95% of the time while strong trajectories agreed 45–52%. Diagnostic: one coverage gate missed by a single group.", src: "DFAH-Bench · arXiv:2607.20491" },
     tools: { name: "Tool gateway (MCP) & tools", drift: "Tool & result drift", c: "var(--teal)", status: "measured", num: "67–69%", numLabel: "agreement on tool names alone", what: "A new tool version, a different argument scope or a changed result is a different path. Which version each endpoint sees belongs in the configuration.", ev: "Exact tool-name paths agreed 66.9–69.4%; adding canonical arguments and result digests drops agreement to 45.0–51.5%.", src: "DFAH-Bench public diagnostic" },
     swarm: { name: "Other agents (swarms)", drift: "Delegation drift", c: "var(--muted)", status: "open", what: "Each delegated agent brings its own model, tools and permissions. Paths, evidence and authority have to compose across hand-offs.", ev: "Not yet measured. The same replay and capture checks apply per agent; the open problem is composing them across delegation.", src: "Open question" },
