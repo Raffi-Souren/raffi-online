@@ -70,7 +70,7 @@ jobs:
           done
 
           curl --fail --silent http://127.0.0.1:3100/world/index.html > /dev/null
-          mkdir -p /tmp/raffi-world-smoke /tmp/raffi-world-collisions /tmp/raffi-world-feel /tmp/raffi-world-city-life /tmp/raffi-world-street-life /tmp/raffi-world-minimap /tmp/raffi-signal-smoke /tmp/raffi-dead-wax-smoke /tmp/raffi-camera-budget /tmp/raffi-replay-smoke /tmp/raffi-world-graphics
+          mkdir -p /tmp/raffi-world-smoke /tmp/raffi-world-collisions /tmp/raffi-world-contact /tmp/raffi-world-feel /tmp/raffi-world-city-life /tmp/raffi-world-street-life /tmp/raffi-world-minimap /tmp/raffi-signal-smoke /tmp/raffi-dead-wax-smoke /tmp/raffi-camera-budget /tmp/raffi-replay-smoke /tmp/raffi-world-graphics
           export RAFFI_WORLD_URL=http://127.0.0.1:3100/world/index.html
           export RAFFI_APP_URL=http://127.0.0.1:3100
           # GitHub's CPU-only SwiftShader runs gameplay in Low. The independent
@@ -89,6 +89,8 @@ jobs:
           pnpm run test:world:browser
           export RAFFI_SMOKE_OUT=/tmp/raffi-world-collisions
           pnpm run test:world:collisions
+          export RAFFI_SMOKE_OUT=/tmp/raffi-world-contact
+          pnpm run test:world:contact
           export RAFFI_SMOKE_OUT=/tmp/raffi-world-feel
           pnpm run test:world:feel
           export RAFFI_SMOKE_OUT=/tmp/raffi-world-city-life
@@ -117,6 +119,7 @@ jobs:
             /tmp/raffi-next.log
             /tmp/raffi-world-smoke
             /tmp/raffi-world-collisions
+            /tmp/raffi-world-contact
             /tmp/raffi-world-feel
             /tmp/raffi-world-city-life
             /tmp/raffi-world-street-life

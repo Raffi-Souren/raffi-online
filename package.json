@@ -9,6 +9,7 @@
     "start": "next start",
     "test:world:browser": "node public/world/tools/onboarding-smoke.mjs",
     "test:world:collisions": "node public/world/tools/collision-browser-smoke.mjs",
+    "test:world:contact": "node public/world/tools/driving-contact-browser-smoke.mjs",
     "test:world:feel": "node public/world/tools/feel-browser-smoke.mjs",
     "test:world:city": "node public/world/tools/city-life-browser-smoke.mjs",
     "test:world:life": "node public/world/tools/street-life-browser-smoke.mjs",
