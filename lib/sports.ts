@@ -295,3 +295,40 @@ export function scoreLine(game: Game): string {
 export function spokenScore(team: Pick<ScoresTeam, "name">, game: Game): string {
   return `${team.name} ${game.us.score ?? 0}, ${game.them.name} ${game.them.score ?? 0}, ${game.status}`
 }
+
+// ------------------------------------------------------------ the box ---
+
+export interface BoxLine {
+  teamId: string
+  team: string
+  game: Game
+  live: boolean
+  /** "Knicks lost 103–114 at Bucks", "Inter 2–1 vs Milan, 67'". */
+  text: string
+}
+
+const VERB = { W: "won", L: "lost", D: "drew" } as const
+
+/**
+ * The front page's box: games on now, then anything finished today or last
+ * night (New York days). Empty on a quiet day, and the paper leaves it out.
+ */
+export function boxScore(teams: readonly TeamScores[], now: number): BoxLine[] {
+  const lines: BoxLine[] = []
+  for (const team of teams) {
+    if (team.live) {
+      lines.push({ teamId: team.id, team: team.name, game: team.live, live: true, text: `${team.name} ${scoreLine(team.live)} ${opponent(team.live)}, ${team.live.status}` })
+    }
+  }
+  const finals: BoxLine[] = []
+  for (const team of teams) {
+    const game = team.last
+    if (!game || team.live?.id === game.id || !scoreLine(game)) continue
+    const played = playedLabel(game.at, now)
+    if (played !== "Today" && played !== "Yesterday") continue
+    const verb = game.result ? VERB[game.result] : "played"
+    finals.push({ teamId: team.id, team: team.name, game, live: false, text: `${team.name} ${verb} ${scoreLine(game)} ${opponent(game)}` })
+  }
+  finals.sort((a, b) => b.game.at - a.game.at)
+  return [...lines, ...finals]
+}

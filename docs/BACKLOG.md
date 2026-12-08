@@ -11,7 +11,6 @@ public site feed (`lib/sports.ts`, `app/api/sports`,
 `app/components/sports/ScoresBoard.tsx`). Ideas for later:
 
 - A ticker on a bodega TV in Raffi World.
-- Last night's results as a line in the 10AM edition.
 - The feed is unofficial and undocumented. If it moves, `lib/sports.test.ts`
   runs on saved responses and will keep passing: check the live window too.
 

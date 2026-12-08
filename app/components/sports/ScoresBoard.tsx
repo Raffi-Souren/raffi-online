@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react"
 import { RotateCw } from "lucide-react"
-import { SCORES_TEAMS, opponent, playedLabel, scoreLine, spokenScore, whenLabel, type Game, type TeamScores } from "@/lib/sports"
+import { SCORES_TEAMS, boxScore, opponent, playedLabel, scoreLine, spokenScore, whenLabel, type Game, type TeamScores } from "@/lib/sports"
 import type { useSports } from "./useSports"
 
 const teamOf = (id: string) => SCORES_TEAMS.find((team) => team.id === id)!
@@ -184,5 +184,36 @@ export default function ScoresBoard({ sports, closing = false }: {
 
       {ordered.map((team) => <TeamRow key={team.id} team={team} now={now} />)}
     </section>
+  )
+}
+
+/**
+ * The box on the front page: what's on now and last night's results, one line
+ * a game. A quiet day has no box. The whole strip opens the Scores section.
+ */
+export function BoxScore({ sports, onOpen }: { sports: ReturnType<typeof useSports>; onOpen: () => void }) {
+  const lines = boxScore(sports.payload?.teams ?? [], Date.now())
+  if (!lines.length) return null
+  return (
+    <button
+      type="button"
+      data-news-box={lines.length}
+      onClick={onOpen}
+      aria-label={`Scores: ${lines.map((line) => line.text).join(". ")}. Open the scores.`}
+      className={focus}
+      style={{ display: "flex", alignItems: "baseline", flexWrap: "wrap", gap: "4px 14px", width: "100%", margin: "10px 0 2px", padding: "9px 12px", borderRadius: 5, border: "none", background: "#14181e", color: "#f4f1e8", fontFamily: "inherit", fontSize: 12.5, lineHeight: 1.45, textAlign: "left", cursor: "pointer" }}
+    >
+      <span style={{ color: "#ffb000", fontSize: 10, fontWeight: 800, letterSpacing: ".14em" }}>THE BOX</span>
+      {lines.map((line) => (
+        <span key={`${line.teamId}-${line.game.id}`} style={{ display: "inline-flex", alignItems: "center", gap: 6, fontWeight: 700 }}>
+          {line.live && <span className="scores-live-dot" aria-hidden="true" />}
+          <span>
+            {line.team} <span style={{ color: line.live ? "#ffb000" : line.game.result === "W" ? "#7fd69b" : line.game.result === "L" ? "#ff9a8a" : "#d5dae2", fontVariantNumeric: "tabular-nums" }}>{scoreLine(line.game)}</span>{" "}
+            <span style={{ fontWeight: 400, color: "#d5dae2" }}>{opponent(line.game)}{line.live ? ` · ${line.game.status}` : ""}</span>
+          </span>
+        </span>
+      ))}
+      <span aria-hidden="true" style={{ marginLeft: "auto", color: "#ffd27a", fontSize: 11 }}>All scores →</span>
+    </button>
   )
 }

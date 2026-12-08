@@ -5,7 +5,7 @@ import { ArrowUpRight, RotateCw } from "lucide-react"
 import WindowShell from "../../components/ui/WindowShell"
 import { NEWS_FEEDS, NEWS_LANES, editionDay, timeAgo, type NewsLane, type NewsStory } from "@/lib/news"
 import { useBackIssue, useNews } from "./news/useNews"
-import ScoresBoard from "./sports/ScoresBoard"
+import ScoresBoard, { BoxScore } from "./sports/ScoresBoard"
 import { useSports } from "./sports/useSports"
 
 interface NewsWindowProps {
@@ -224,6 +224,9 @@ export default function NewsWindow({ isOpen, onClose, focusStory, scoresRequest,
         </div>
 
         {lane === "scores" ? <ScoresBoard sports={sports} /> : (<>
+
+        {/* Above the fold: what's on now and last night's results; today's paper only. */}
+        {lane === "all" && !picked && shown && <BoxScore sports={sports} onOpen={() => setLane("scores")} />}
 
         {shownStatus === "loading" && !shown && (
           <div aria-busy="true" aria-label={picked ? `Loading the ${picked.slot} edition` : "Loading today’s edition"} className="news-skeleton">

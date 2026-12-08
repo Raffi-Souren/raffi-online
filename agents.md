@@ -132,7 +132,6 @@ These components look unused at first glance but **are imported by game componen
 
 - `app/components/GameControls.tsx` — used by Brickbreaker
 - `app/components/GameOverScreen.tsx` — used by Brickbreaker and ParachuteGame
-- `app/components/LevelSelector.tsx` — used by Brickbreaker
 - `app/components/Leaderboard.tsx` — used by Brickbreaker and ParachuteGame
 - `app/components/RetroEmulator.tsx` — used by `app/games/emulator/page.tsx`
 
@@ -191,7 +190,7 @@ One station, on the air on the New York clock. The broadcast day runs 6 AM to 6 
 
 | Package | Purpose | Notes |
 |---|---|---|
-| `three` | 3D rendering for MinecraftGame | Types in `@types/three`. Import OrbitControls with `.js` extension. |
+| `three` | 3D rendering for the kart, brawl and overtime scenes | Types in `@types/three`. Import OrbitControls with `.js` extension. |
 | `@neondatabase/serverless` | Game leaderboard database | Connection string in Vercel env vars |
 | `react-player` | Video playback | Used in IPodWindow |
 | `lucide-react` | Icons | Used throughout all components |

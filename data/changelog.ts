@@ -35,6 +35,7 @@ export const CHANGELOG: readonly ChangeDay[] = [
     changes: [
       { kind: "new", open: "talks", text: "NOTES has one Talks tab now: slides, events, podcasts and press together. First deck up, also at raffi.computer/talks: Same Decision, Different Path, a guest session on agent drift in finance." },
       { kind: "new", open: "world", text: "Raf’s phone in Raffi World has a News tab: today’s RAF DAILY headlines and the scores for his teams, live from the same feeds as the desktop." },
+      { kind: "new", open: "scores", text: "RAF DAILY opens with The Box: any game on now and last night’s results for Raf’s teams, above the first headline. Tap it for the full scores." },
       { kind: "fix", open: "world", text: "In Raffi World, backing up to a wall in chase view no longer swings the camera sideways: the view, the minimap and the stick stay lined up." },
       { kind: "fix", open: "world", text: "People on the street now step out of the way of officers and patrol cars during a chase, and the nightlife buildings by Casa Estrella no longer have black ground floors." },
     ],
