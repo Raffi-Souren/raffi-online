@@ -734,16 +734,17 @@ html.presenter .field, html.presenter .hint { display: none; }
         <div class="card" style="--c:var(--violet)"><p class="label">04</p><h3>Governance mapping</h3><p>Evidence mapped to SR 11-7, ECOA/FCRA, GDPR Art. 22 and FSB expectations, as design aids rather than certification.</p></div>
       </div>
       <p class="pivot" data-step="1">Outputs were the easy part. <span class="c-coral">Agents don’t just answer. They act.</span></p>
-      <p class="source">Open-source drift runner and workshop labs: <a href="https://github.com/ibm-client-engineering/output-drift-financial-llms" target="_blank" rel="noopener">github.com/ibm-client-engineering/output-drift-financial-llms</a></p>
+      <p class="source">Open-source drift runner and workshop labs: <a href="https://github.com/ibm-client-engineering/output-drift-financial-llms" target="_blank" rel="noopener">github.com/ibm-client-engineering/output-drift-financial-llms</a><br>SR 11-7 was superseded in April 2026 by <a href="https://www.federalreserve.gov/supervisionreg/srletters/SR2602.htm" target="_blank" rel="noopener">SR 26-2</a>, which places generative and agentic AI models outside its scope.</p>
       <aside class="notes">
         <p>From that we built the drift runner: deterministic retrieval ordering, replay records with hashes, cross-provider checks, and a mapping to SR 11-7 and its peers as design aids.</p>
+        <p>SR 11-7 has since been superseded by SR 26-2 (April 2026). Its footnote 3 places generative and agentic AI models outside its scope and leaves their controls to each bank’s own risk management.</p>
         <p>Then the obvious problem: we were measuring answers. Agents act. (Optional slide if time is short.)</p>
       </aside>
     </section>
 
     <!-- 08 -->
     <section class="slide" data-chapter="Paths" data-title="Agents take paths" data-glow="tr">
-      <p class="kicker">Replay</p>
+      <p class="kicker"><span class="c-teal">01 · Replay</span></p>
       <h2 class="h2">Agents take paths. Measure two things.</h2>
       <div class="defs">
         <div class="def" style="--c:var(--gold)"><p class="label">DAR · decision agreement</p><p>Share of repeats that reach the case’s most common decision.</p></div>
@@ -810,7 +811,7 @@ html.presenter .field, html.presenter .hint { display: none; }
 
     <!-- 11 -->
     <section class="slide" data-chapter="Evidence" data-title="A repeatable record can be incomplete" data-glow="tr">
-      <p class="kicker">Capture</p>
+      <p class="kicker"><span class="c-blue">02 · Evidence</span><span class="sep">/</span>Capture</p>
       <h2 class="h2">A repeatable record can be incomplete</h2>
       <p class="lede">48 executions in 16 groups on two local configurations, Qwen 3.5 and Granite 4.1: perfect decision and strong-path agreement. Then we deleted calls from copies of the records.</p>
       <div class="records">
@@ -906,7 +907,7 @@ html.presenter .field, html.presenter .hint { display: none; }
 
     <!-- 15 -->
     <section class="slide" data-chapter="Authority" data-title="A repeated verdict is only part of the result" data-glow="gold">
-      <p class="kicker">AI4F @ ACM ICAIF 2026<span class="sep">/</span>poster</p>
+      <p class="kicker"><span class="c-violet">03 · Authority</span><span class="sep">/</span>AI4F @ ACM ICAIF 2026<span class="sep">/</span>poster</p>
       <h2 class="h2">A repeated verdict is only part of the result</h2>
       <div class="stats stats--sm">
         <div class="stat" style="--c:var(--teal)"><div class="num">121</div><div class="what">Structural checks only</div><div class="sub">successes of 270 · 10 unknown</div></div>
