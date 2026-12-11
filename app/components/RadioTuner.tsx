@@ -94,7 +94,7 @@ export default function RadioTuner({ open, onOpenChange }: RadioTunerProps) {
         : live
           ? onAir ? "On air" : "Your pick"
           : currentTrack ? "Paused" : "Stopped"
-  const playLabel = isPlaying && !isLoading ? "Pause" : "Play"
+  const playLabel = isPlaying && !isLoading && !needsTap ? "Pause" : "Play"
   const next = moment ? upNext(moment, PROGRAMME) : null
   const pickedFrom = currentTrack && !onAir && source && source !== "radio" ? PICKED_FROM[source] : null
 
@@ -242,7 +242,7 @@ export default function RadioTuner({ open, onOpenChange }: RadioTunerProps) {
               onClick={play}
               aria-label={currentTrack ? `${playLabel} the radio` : moment ? "Tune in to RAF RADIO" : `Play ${station.name}`}
             >
-              {isPlaying && !isLoading ? <Pause size={17} fill="currentColor" aria-hidden="true" /> : <Play size={17} fill="currentColor" aria-hidden="true" style={{ marginLeft: 2 }} />}
+              {isPlaying && !isLoading && !needsTap ? <Pause size={17} fill="currentColor" aria-hidden="true" /> : <Play size={17} fill="currentColor" aria-hidden="true" style={{ marginLeft: 2 }} />}
             </button>
             <button type="button" className="radio-key" onClick={nextTrack} disabled={!canStep} aria-label="Next track">
               <SkipForward size={15} fill="currentColor" aria-hidden="true" />
@@ -327,7 +327,7 @@ export default function RadioTuner({ open, onOpenChange }: RadioTunerProps) {
             </div>
             <div role="group" aria-label="Playback controls" className="radio-bar-controls">
               <button type="button" className="radio-key radio-bar-play" data-down={live} onClick={play} aria-label={playLabel}>
-                {isPlaying && !isLoading ? <Pause size={16} fill="currentColor" aria-hidden="true" /> : <Play size={16} fill="currentColor" aria-hidden="true" style={{ marginLeft: 2 }} />}
+                {isPlaying && !isLoading && !needsTap ? <Pause size={16} fill="currentColor" aria-hidden="true" /> : <Play size={16} fill="currentColor" aria-hidden="true" style={{ marginLeft: 2 }} />}
               </button>
             </div>
           </div>

@@ -18,21 +18,35 @@ const report = {
 // context, and controls still execute normally, without sending audio traffic.
 const soundCloudFixture = `(() => {
   const events = { READY: "READY", PLAY_PROGRESS: "PLAY_PROGRESS", PLAY: "PLAY", FINISH: "FINISH", ERROR: "ERROR" };
-  const evidence = window.__labSoundCloudFixture = { calls: [], lastUrl: null, blockPlayback: false };
+  const evidence = window.__labSoundCloudFixture = { calls: [], lastUrl: null, blockPlayback: false, widgets: [] };
+  // Behaves like the real widget: a playing stream reports a position that moves. A start
+  // the browser holds (blockPlayback) still reports PLAY, then a position that never moves.
   function Widget(iframe) {
     const listeners = new Map();
     evidence.lastUrl = new URL(iframe.src).searchParams.get("url");
     const emit = (event, value = {}) => setTimeout(() => listeners.get(event)?.(value), 0);
-    return {
+    let position = 0;
+    let ticker = null;
+    const stop = () => { clearInterval(ticker); ticker = null; };
+    const widget = {
       bind(event, listener) { listeners.set(event, listener); if (event === events.READY) emit(events.READY); },
       unbind(event) { listeners.delete(event); },
-      play() { evidence.calls.push("play"); if (!evidence.blockPlayback) emit(events.PLAY); },
-      pause() { evidence.calls.push("pause"); },
-      seekTo(value) { evidence.calls.push("seek"); emit(events.PLAY_PROGRESS, { currentPosition: value }); },
+      play() {
+        evidence.calls.push("play");
+        emit(events.PLAY);
+        if (evidence.blockPlayback) return emit(events.PLAY_PROGRESS, { currentPosition: position });
+        if (!ticker) ticker = setInterval(() => { position += 250; listeners.get(events.PLAY_PROGRESS)?.({ currentPosition: position }); }, 250);
+      },
+      pause() { evidence.calls.push("pause"); stop(); },
+      seekTo(value) { evidence.calls.push("seek"); position = value; emit(events.PLAY_PROGRESS, { currentPosition: value }); },
       setVolume() {},
       getDuration(callback) { callback(180000); },
-      load(url, options) { evidence.lastUrl = url; evidence.calls.push("load"); setTimeout(options.callback, 0); }
+      load(url, options) { stop(); position = 0; evidence.lastUrl = url; evidence.calls.push("load"); setTimeout(options.callback, 0); },
+      // The test's hand on the stream: the song ends, as SoundCloud reports it.
+      finish() { stop(); listeners.get(events.FINISH)?.({}); }
     };
+    evidence.widgets.push(widget);
+    return widget;
   }
   Widget.Events = events;
   window.SC = { Widget };

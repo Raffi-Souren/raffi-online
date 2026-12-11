@@ -18,21 +18,35 @@ await fs.mkdir(out, { recursive: true })
 
 const soundCloudFixture = `(() => {
   const events = { READY: "READY", PLAY_PROGRESS: "PLAY_PROGRESS", PLAY: "PLAY", FINISH: "FINISH", ERROR: "ERROR" };
-  const evidence = window.__deckFixture = { calls: [], lastUrl: null };
+  const evidence = window.__deckFixture = { calls: [], lastUrl: null, blockPlayback: false, widgets: [] };
+  // Behaves like the real widget: a playing stream reports a position that moves. A start
+  // the browser holds (blockPlayback) still reports PLAY, then a position that never moves.
   function Widget(iframe) {
     const listeners = new Map();
     try { evidence.lastUrl = new URL(iframe.src).searchParams.get("url"); } catch {}
     const emit = (event, value = {}) => setTimeout(() => listeners.get(event)?.(value), 0);
-    return {
+    let position = 0;
+    let ticker = null;
+    const stop = () => { clearInterval(ticker); ticker = null; };
+    const widget = {
       bind(event, listener) { listeners.set(event, listener); if (event === events.READY) emit(events.READY); },
       unbind(event) { listeners.delete(event); },
-      play() { evidence.calls.push("play"); emit(events.PLAY); },
-      pause() { evidence.calls.push("pause"); },
-      seekTo() {},
+      play() {
+        evidence.calls.push("play");
+        emit(events.PLAY);
+        if (evidence.blockPlayback) return emit(events.PLAY_PROGRESS, { currentPosition: position });
+        if (!ticker) ticker = setInterval(() => { position += 250; listeners.get(events.PLAY_PROGRESS)?.({ currentPosition: position }); }, 250);
+      },
+      pause() { evidence.calls.push("pause"); stop(); },
+      seekTo(value) { evidence.calls.push("seek"); position = value; emit(events.PLAY_PROGRESS, { currentPosition: value }); },
       setVolume() {},
       getDuration(callback) { callback(180000); },
-      load(url, options) { evidence.lastUrl = url; evidence.calls.push("load"); setTimeout(options.callback, 0); }
+      load(url, options) { stop(); position = 0; evidence.lastUrl = url; evidence.calls.push("load"); setTimeout(options.callback, 0); },
+      // The test's hand on the stream: the song ends, as SoundCloud reports it.
+      finish() { stop(); listeners.get(events.FINISH)?.({}); }
     };
+    evidence.widgets.push(widget);
+    return widget;
   }
   Widget.Events = events;
   window.SC = { Widget };
@@ -371,6 +385,53 @@ try {
     assert.deepEqual(covered, [], "the now-playing bar covers apps on the home screen")
     await page.screenshot({ path: `${out}/phone-deck-home.png` })
     check("on a phone, a loaded tape's now-playing bar leaves every app uncovered")
+    await context.close()
+  }
+
+  // ------------------------------------------- radio: the next song, held
+  {
+    // Safari and iOS hold a song no tap started, like the next one on the radio. The widget
+    // still reports PLAY, so the deck used to say Pause over silence until a pause and a
+    // play. Now it asks for the tap, and one tap (or any tap on the page) starts it.
+    const { context, page } = await open({ viewport: { width: 1280, height: 800 } })
+    await page.goto(`${base}/`, { waitUntil: "domcontentloaded", timeout: 120_000 })
+    await desktopHydrated(page)
+    await page.locator("[data-radio-toggle]").first().click()
+    await page.getByRole("button", { name: "Tune in", exact: true }).first().click()
+    await page.keyboard.press("Escape")
+    const key = page.locator(".radio-bar-play")
+    const label = (name) => page.waitForFunction((want) => document.querySelector(".radio-bar-play")?.getAttribute("aria-label") === want, name, { timeout: 30_000 })
+    await label("Pause")
+    const held = async () => {
+      const before = await page.evaluate(() => window.__deckFixture.lastUrl)
+      await page.evaluate(() => {
+        window.__deckFixture.blockPlayback = true
+        window.__deckFixture.widgets.at(-1).finish()
+      })
+      await page.waitForFunction((url) => window.__deckFixture.lastUrl !== url, before, { timeout: 30_000 })
+      // Cueing first, then, once the song has not moved, the ask.
+      await page.waitForFunction(() => /press play/i.test(document.querySelector("[data-radio-tuner]")?.textContent ?? ""), null, { timeout: 30_000 })
+      assert.equal(await key.getAttribute("aria-label"), "Play", "a held song must not offer Pause")
+      assert.equal(await page.locator('.radio-bar-play[data-down="true"]').count(), 0, "a held song must not look live")
+      await page.evaluate(() => { window.__deckFixture.blockPlayback = false })
+    }
+    await held()
+    await page.screenshot({ path: `${out}/radio-held.png` })
+    await key.click()
+    await label("Pause")
+    // Any tap on the page is the tap, not only the deck's button.
+    await held()
+    const spot = await page.evaluate(() => {
+      for (const [x, y] of [[1100, 140], [900, 260], [700, 200]]) {
+        const hit = document.elementFromPoint(x, y)
+        if (hit && !hit.closest("button, a, input, textarea, select, [role=button], [data-radio-tuner], iframe")) return { x, y }
+      }
+      return null
+    })
+    assert.ok(spot, "no plain spot on the desktop to tap")
+    await page.mouse.click(spot.x, spot.y)
+    await label("Pause")
+    check("radio: when the browser holds the next song, the deck says Press play, and one tap (the deck's or any) starts it")
     await context.close()
   }
 

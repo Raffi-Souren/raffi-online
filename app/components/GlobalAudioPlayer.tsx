@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import { BADCOMPANY_MIXES } from "@/data/audio-library"
 import { PROGRAMME } from "@/data/on-air"
+import { STILL, trackMotion, type StreamMotion } from "@/lib/audio-engine"
 import { onAirAt } from "@/lib/on-air"
 import { clockNow } from "@/lib/radio-clock"
 import { useAudio } from "../context/AudioContext"
@@ -124,6 +125,9 @@ export default function GlobalAudioPlayer() {
   const fadeRef = useRef<{ timer: number; done?: () => void } | null>(null)
   // True from the widget's PLAY until it is paused, finished or replaced.
   const audibleRef = useRef(false)
+  // Whether the latest start is really playing. The widget reports PLAY even when the
+  // browser holds the stream, so only a position that moves counts (see trackMotion).
+  const motionRef = useRef<StreamMotion>(STILL)
 
   // Keep the latest callbacks/state in refs so the widget's bound listeners
   // always use fresh values without needing to rebind.
@@ -227,23 +231,37 @@ export default function GlobalAudioPlayer() {
   )
   useEffect(() => () => stopFade(false), [stopFade])
 
-  // play() outside a tap starts on Chrome, but Safari and iOS hold it. If the stream has
-  // not started shortly after, say so, rather than leaving "Cueing…" up.
+  // play() outside a tap starts on Chrome, but Safari and iOS hold it: the widget still
+  // reports PLAY, and its position never moves. That is how the next song on the radio
+  // went silent while the deck said "On air". If the stream has not moved shortly after
+  // a start, say so ("Press play"), so one tap starts it, rather than leaving the deck
+  // showing Pause over silence.
   const clearNudge = useCallback(() => {
     if (nudgeRef.current !== null) window.clearTimeout(nudgeRef.current)
     nudgeRef.current = null
   }, [])
+  const nudgeIfHeld = useCallback(
+    (url: string, milliseconds: number) => {
+      clearNudge()
+      motionRef.current = STILL
+      nudgeRef.current = window.setTimeout(() => {
+        nudgeRef.current = null
+        if (currentUrlRef.current !== url || !isPlayingRef.current || motionRef.current.moving) return
+        // Held: the start the tap makes eases in, and joins the broadcast at that second.
+        audibleRef.current = false
+        joinedRef.current = null
+        setNeedsTap(true)
+      }, milliseconds)
+    },
+    [clearNudge, setNeedsTap],
+  )
   const playOutsideTap = useCallback(
     (widget: SoundCloudWidget, url: string) => {
       silenceForStart(widget)
       widget.play()
-      clearNudge()
-      nudgeRef.current = window.setTimeout(() => {
-        nudgeRef.current = null
-        if (currentUrlRef.current === url && isPlayingRef.current) setNeedsTap(true)
-      }, 3000)
+      nudgeIfHeld(url, 3500)
     },
-    [clearNudge, setNeedsTap, silenceForStart],
+    [nudgeIfHeld, silenceForStart],
   )
   useEffect(() => clearNudge, [clearNudge])
 
@@ -255,9 +273,11 @@ export default function GlobalAudioPlayer() {
         const widget = widgetRef.current
         if (!widget || readyUrlRef.current !== url) return false
         try {
-          clearNudge()
           silenceForStart(widget)
           widget.play()
+          // A tap can be held too (it did not reach the player in time): give the
+          // stream longer to start on a slow line, then ask again.
+          nudgeIfHeld(url, 6000)
           return true
         } catch {
           return false
@@ -295,7 +315,7 @@ export default function GlobalAudioPlayer() {
       },
     })
     return () => registerEngine(null)
-  }, [registerEngine, clearNudge, playOutsideTap, silenceForStart, applyVolume])
+  }, [registerEngine, nudgeIfHeld, playOutsideTap, silenceForStart, applyVolume])
 
   // Warm the player once the page settles, so the first "Tune in" starts inside its tap.
   useEffect(() => {
@@ -398,10 +418,7 @@ export default function GlobalAudioPlayer() {
           if (gainRef.current < 1 && !fadeRef.current) fadeTo(1, 700)
           if (!readyUrlRef.current || readyUrlRef.current !== currentUrlRef.current) return
           joinLive(widget, readyUrlRef.current, true)
-          clearNudge()
-          setNeedsTap(false)
-          setLoading(false)
-          setError(null)
+          // Not "playing" yet: the browser may be holding it. PLAY_PROGRESS decides.
         })
 
         widget.bind(events.PLAY_PROGRESS, (data) => {
@@ -411,6 +428,15 @@ export default function GlobalAudioPlayer() {
             data?.currentPosition !== undefined
           ) {
             setCurrentTime(data.currentPosition / 1000)
+            const wasMoving = motionRef.current.moving
+            motionRef.current = trackMotion(motionRef.current, data.currentPosition, performance.now())
+            // The stream really started: whatever was waiting on it can stop waiting.
+            if (motionRef.current.moving && !wasMoving && isPlayingRef.current) {
+              clearNudge()
+              setNeedsTap(false)
+              setLoading(false)
+              setError(null)
+            }
             // On the air, a join the widget dropped leaves this far behind the broadcast:
             // seek once more. Never back: a song that ended a moment early starts the
             // next one a moment ahead, and that's fine.
@@ -422,8 +448,7 @@ export default function GlobalAudioPlayer() {
                 widget.seekTo(clockNow() - live.startedAt)
               }
             }
-            if (isPlayingRef.current) {
-              setLoading(false)
+            if (isPlayingRef.current && motionRef.current.moving) {
               // Never left quiet: anything playing without a fade comes back up.
               audibleRef.current = true
               if (gainRef.current < 1 && !fadeRef.current) fadeTo(1, 400)
@@ -434,6 +459,7 @@ export default function GlobalAudioPlayer() {
         // Read through the ref so this binding never captures a stale callback.
         widget.bind(events.FINISH, () => {
           audibleRef.current = false
+          motionRef.current = STILL
           if (readyUrlRef.current && readyUrlRef.current === currentUrlRef.current) handleTrackEndRef.current()
         })
 
@@ -520,6 +546,7 @@ export default function GlobalAudioPlayer() {
 
     loadedUrlRef.current = url
     readyUrlRef.current = null
+    motionRef.current = STILL
     setLoading(true)
     setCurrentTime(0)
     setDuration(0)
@@ -557,7 +584,10 @@ export default function GlobalAudioPlayer() {
         stopFade()
         // Pressed again while it was still easing out: bring it back up.
         if (audibleRef.current) fadeTo(1, 300)
-        else silenceForStart(widget)
+        else {
+          silenceForStart(widget)
+          motionRef.current = STILL
+        }
         widget.play()
       } else {
         const halt = () => {
@@ -603,6 +633,7 @@ export default function GlobalAudioPlayer() {
     if (replayToken === 0) return
     if (!widgetRef.current || !widgetReady) return
     try {
+      motionRef.current = STILL
       widgetRef.current.seekTo(0)
       widgetRef.current.play()
       setCurrentTime(0)
@@ -641,7 +672,7 @@ export default function GlobalAudioPlayer() {
         height="166"
         scrolling="no"
         frameBorder="no"
-        allow="autoplay"
+        allow="autoplay; encrypted-media"
         tabIndex={-1}
       />
     </div>

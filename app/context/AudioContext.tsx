@@ -1,6 +1,6 @@
 "use client"
 
-import { createContext, useContext, useState, useCallback, useRef, type ReactNode } from "react"
+import { createContext, useContext, useState, useCallback, useEffect, useRef, type ReactNode } from "react"
 import { type Track, getRandomTrackIndex } from "@/data/audio-library"
 import { PROGRAMME } from "@/data/on-air"
 import { resolveTrackEnd, type RepeatMode } from "@/lib/audio-engine"
@@ -225,16 +225,31 @@ export function AudioProvider({ children }: { children: ReactNode }) {
   }, [currentTrack, recoverFromError, onAir, goLive])
 
   const togglePlay = useCallback(() => {
-    // A press while the stream is still starting means "start", not "pause": when a browser
-    // blocked the first attempt, this tap is the gesture it was waiting for.
-    if (isPlaying && isLoading && currentTrack) {
-      setNeedsTap(false)
-      engineRef.current?.startInGesture(currentTrack.url)
+    // A press while the stream is still starting, or held for a tap, means "start", not
+    // "pause": when a browser blocked the start, this tap is the gesture it was waiting for.
+    if (isPlaying && (isLoading || needsTap) && currentTrack) {
+      if (engineRef.current?.startInGesture(currentTrack.url)) setNeedsTap(false)
       return
     }
     if (isPlaying) pauseTrack()
     else resumeTrack()
-  }, [isPlaying, isLoading, currentTrack, pauseTrack, resumeTrack])
+  }, [isPlaying, isLoading, needsTap, currentTrack, pauseTrack, resumeTrack])
+
+  // Held for a tap (Safari and iOS hold a song that no tap started, such as the next one
+  // on the radio): any tap or key on the page is that tap, not only the deck's own button.
+  useEffect(() => {
+    const url = currentTrack?.url
+    if (!isPlaying || !needsTap || !url) return
+    const types = ["pointerup", "touchend", "click", "keydown"] as const
+    const start = (event: Event) => {
+      if (event instanceof KeyboardEvent && (event.metaKey || event.ctrlKey || event.altKey || event.key === "Escape" || event.key === "Tab")) return
+      if (engineRef.current?.startInGesture(url)) setNeedsTap(false)
+    }
+    for (const type of types) window.addEventListener(type, start, { capture: true, passive: true })
+    return () => {
+      for (const type of types) window.removeEventListener(type, start, { capture: true })
+    }
+  }, [isPlaying, needsTap, currentTrack?.url])
 
   const stopTrack = useCallback(() => {
     setOnAir(false)
@@ -328,6 +343,22 @@ export function AudioProvider({ children }: { children: ReactNode }) {
 
     startTrack(nextTrackToPlay)
   }, [currentTrack, playlist, startTrack, shuffle, repeatMode, requestReplay, onAir, tuneIn])
+
+  // A held song never finishes, so the deck would sit on it after it left the air. Keep
+  // the song that is on the air now loaded (when its slot ends, and on coming back to the
+  // page), so the tap starts the broadcast where it is, not a song that has gone by.
+  useEffect(() => {
+    if (!onAir || !isPlaying || !needsTap) return
+    const follow = () => {
+      if (clockNow() > liveEndsRef.current) tuneIn(clockNow())
+    }
+    const timer = window.setTimeout(follow, Math.max(1_000, liveEndsRef.current - clockNow() + 1_000))
+    document.addEventListener("visibilitychange", follow)
+    return () => {
+      window.clearTimeout(timer)
+      document.removeEventListener("visibilitychange", follow)
+    }
+  }, [onAir, isPlaying, needsTap, tuneIn])
 
   return (
     <AudioContext.Provider
