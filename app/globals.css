@@ -1262,6 +1262,7 @@ html {
 }
 .bbx {
   --bbx-ink: #1d242c;
+  container: bbx / inline-size;
   margin: 4px 0 0;
   padding: 6px;
   border: 2px solid #2b3138;
@@ -1375,10 +1376,11 @@ html {
   line-height: 1;
   transform: translateX(-50%);
 }
+/* The needle rides the tick band, under the numbers, so it never covers one. */
 .bbx-dial-needle {
   position: absolute;
-  top: 1px;
-  bottom: 1px;
+  top: 11px;
+  bottom: 2px;
   left: calc(var(--dial-l) + (100% - var(--dial-l) - var(--dial-r)) * var(--at, 0));
   width: 2px;
   background: #ff3b2f;
@@ -1388,7 +1390,7 @@ html {
 .bbx-dial-st { position: absolute; top: 3px; right: 3px; color: #4a5560; font-size: 6.5px; font-weight: 700; }
 .bbx-dial-st[data-lit="true"] { color: #ffb43a; text-shadow: 0 0 4px rgba(255, 180, 58, 0.8); }
 
-/* The tape well: the cassette behind the door's window, the arrows printed on the glass. */
+/* The tape well: the cassette behind the door's window. */
 .bbx-well {
   position: relative;
   display: grid;
@@ -1400,33 +1402,13 @@ html {
   background: #10141a;
   box-shadow: inset 2px 2px 0 #000000;
 }
-.bbx-well .px-cassette { position: relative; }
+.bbx-well .px-cassette { position: relative; width: min(128px, calc(100% - 8px)); height: auto; }
 .bbx-well::after {
   content: "";
   position: absolute;
   inset: 0 0 14px;
   background: linear-gradient(115deg, rgba(255, 255, 255, 0.1) 0 22%, transparent 22% 100%);
   pointer-events: none;
-}
-.bbx-arrow {
-  position: absolute;
-  top: 33px;
-  z-index: 1;
-  display: grid;
-  place-items: center;
-  width: 25px;
-  height: 22px;
-  color: #ffffff;
-  font-size: 5.5px;
-  font-weight: 700;
-  opacity: 0.9;
-  background: center / 100% 100% no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 30' shape-rendering='crispEdges'%3E%3Cpath d='M33 1 L1 15 L33 29 Z' fill='none' stroke='white' stroke-width='2'/%3E%3C/svg%3E");
-}
-.bbx-arrow[data-dir="rew"] { left: 1px; padding-left: 8px; }
-.bbx-arrow[data-dir="fwd"] {
-  right: 1px;
-  padding-right: 8px;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 30' shape-rendering='crispEdges'%3E%3Cpath d='M1 1 L33 15 L1 29 Z' fill='none' stroke='white' stroke-width='2'/%3E%3C/svg%3E");
 }
 .bbx-plate {
   position: absolute;
@@ -1560,6 +1542,25 @@ html {
 .bbx-key:disabled { cursor: not-allowed; }
 .bbx-key:disabled .bbx-key-cap,
 .bbx-key:disabled .bbx-key-label { opacity: 0.45; }
+/* A narrow deck (small phones): a slimmer middle, one source slider, smaller meters, and
+   the badge's small print on two lines, so nothing runs off the edge or gets cut. */
+@container bbx (max-width: 320px) {
+  .bbx-face { grid-template-columns: minmax(0, 1fr) 116px minmax(0, 1fr); gap: 4px; }
+  .bbx-slider[data-color="pink"] { display: none; }
+  .bbx-knobs { gap: 4px; }
+  .bbx-knob { width: 24px; height: 24px; }
+  .bbx-lcd { padding: 3px 5px; }
+  .bbx-lcd-line { font-size: 8px; letter-spacing: 0.02em; }
+  .bbx-dial { --dial-l: 16px; --dial-r: 20px; }
+  .bbx-dial-scale span { font-size: 6px; }
+  .bbx-dial-band,
+  .bbx-dial-st { font-size: 6px; }
+  .bbx-strip { gap: 6px; padding: 4px 5px; }
+  .bbx-badge small { white-space: normal; line-height: 1.35; }
+  .bbx-vu { width: 46px; height: 29px; }
+  .bbx-fn-key { width: 32px; }
+  .bbx-key-label { gap: 2px; font-size: 6.5px; }
+}
 .bbx-model { margin: 4px 2px 0 0; color: #5b6570; font-size: 6.5px; font-weight: 700; letter-spacing: 0.14em; text-align: right; }
 .radio-panel .bbx + .radio-now { margin-top: 10px; }
 .radio-panel button.bbx-key:focus-visible .bbx-key-cap,
