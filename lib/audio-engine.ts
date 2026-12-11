@@ -62,3 +62,34 @@ export function resolveTrackEnd({
   // Wraps for repeat "all"; an unknown current track (-1) starts from the top.
   return { type: "advance", index: (currentIndex + 1) % playlistLength }
 }
+
+/**
+ * Whether a stream is really playing, judged from its progress reports.
+ *
+ * SoundCloud's widget reports PLAY as soon as play() is called, even when the
+ * browser holds the stream for a tap (Safari and iOS do this to a play() that
+ * no tap started, such as the next song on the radio). Its progress reports
+ * then keep arriving with a position that never moves. So a start only counts
+ * once the position has moved on by `MOVED_MS` at about the speed of the clock;
+ * a seek (a jump back, or ahead faster than time allows) starts the count over.
+ */
+export interface StreamMotion {
+  /** Where the count started: the position and the moment it was reported. */
+  anchor: { position: number; at: number } | null
+  moving: boolean
+}
+
+export const MOVED_MS = 600
+// Slack for reports that arrive late or in a bunch.
+const JITTER_MS = 1500
+
+export const STILL: StreamMotion = { anchor: null, moving: false }
+
+export function trackMotion(motion: StreamMotion, position: number, at: number): StreamMotion {
+  if (motion.moving) return motion
+  const anchor = motion.anchor
+  if (!anchor) return { anchor: { position, at }, moving: false }
+  const advanced = position - anchor.position
+  if (advanced < 0 || advanced > at - anchor.at + JITTER_MS) return { anchor: { position, at }, moving: false }
+  return { anchor, moving: advanced >= MOVED_MS }
+}

@@ -40,14 +40,14 @@ export default function StartMenu({ isOpen, onClose, onOpenWindow, onShowWelcome
     { icon: "📰", label: "News", description: "Today’s edition", action: () => onOpenWindow("news") },
     { icon: "🎧", label: "iPod", description: "Mixes & music", action: () => onOpenWindow("ipod") },
     { icon: "🎮", label: "Games", description: "Pick up and play", action: () => onOpenWindow("games") },
-    { icon: "🧪", label: "Lab", description: "Experiments, papers & architecture", action: () => onOpenWindow("lab") },
-    { icon: "🛠️", label: "Projects", description: "Things being made", action: () => onOpenWindow("projects") },
+    { icon: "🧪", label: "Lab", description: "Projects, experiments & papers", action: () => onOpenWindow("lab") },
+    { icon: "🌐", label: "Blogroll", description: "Sites and people worth a visit", action: () => onOpenWindow("blogroll") },
     { icon: "📝", label: "Notes", description: "Writing, research & talks", action: () => onOpenWindow("notes") },
     { icon: "💡", label: "RAF OS", description: "Terminal: ask, pitch review", action: () => onOpenWindow("startup") },
   ]
   const extras = [
     { icon: "🖥️", label: "My Computer", description: "System properties & high scores", action: () => onOpenWindow("system") },
-    { icon: "🌐", label: "Blogroll", description: "Sites and people worth a visit", action: () => onOpenWindow("blogroll") },
+    { icon: "🛠️", label: "Projects", description: "In the Lab: things being made", action: () => onOpenWindow("projects") },
     { icon: "⏯️", label: "REPLAY.EXE", description: "Same ending, different path", action: () => onOpenWindow("replay") },
     { icon: "🗒️", label: "CHANGELOG.txt", description: "What’s new on the site", action: () => onOpenWindow("changelog") },
     ...(onShowWelcome ? [{ icon: "📄", label: "welcome.txt", description: "Today’s card: the mix and the headlines", action: onShowWelcome }] : []),

@@ -32,7 +32,6 @@ const WINDOW_TITLES: Record<string, string> = {
   blogroll: "BLOGROLL",
   notes: "NOTES",
   ipod: "iPod",
-  projects: "PROJECTS",
   world: "RAFFI WORLD",
   startup: "RAF OS TERMINAL",
   counter: "BY THE NUMBERS",

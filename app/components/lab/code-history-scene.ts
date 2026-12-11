@@ -1,75 +1,19 @@
 import * as THREE from "three"
-import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js"
 import { getCodeEra, SCREEN_LOOKS, tokens, type CodeEra, type CodeEraId } from "@/lib/code-history"
+import { createExplodedScene, MONO, SANS, type ExplodedSceneController, type ExplodedSceneState, type LayerLabelPoint, type SceneKit, type Stage, type Vec } from "./exploded-scene"
 
-export interface CodeHistorySceneState {
-  era: CodeEraId
-  /** 0 is the machine together, 1 is every layer pulled apart. */
-  separation: number
-  selectedLayer: number
-  active: boolean
-  motionPaused: boolean
-}
-
-/** Where a layer's tag sits on the stage, in CSS pixels from its top-left corner. */
-export interface LayerLabelPoint {
-  x: number
-  y: number
-  visible: boolean
-}
-
-export interface CodeHistorySceneController {
-  update: (state: CodeHistorySceneState) => void
-  rotate: (direction: number) => void
-  zoom: (direction: number) => void
-  reset: () => void
-  dispose: () => void
-}
-
-type Vec = [number, number, number]
-
-const MONO = 'ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace'
-const SANS = 'Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif'
-// The agents bob at about 30 frames a second; everything else draws on demand.
-const AMBIENT_FRAME_MS = 33
+export type { LayerLabelPoint }
+export type CodeHistorySceneState = ExplodedSceneState<CodeEraId>
+export type CodeHistorySceneController = ExplodedSceneController<CodeEraId>
 
 /** Each era's stage: the backdrop and the platform the machine stands on. */
-const STAGES: Record<CodeEraId, { clear: number; floor: number; scale: number }> = {
+const STAGES: Record<CodeEraId, Stage> = {
   assembler: { clear: 0x0d1a14, floor: 0x18342a, scale: 1 },
   code: { clear: 0x1b140b, floor: 0x3a2b18, scale: 1 },
   completion: { clear: 0x14304a, floor: 0x2d5f78, scale: 1 },
   // The laptop is the smallest machine, so it stands a little closer.
   ide: { clear: 0x14171c, floor: 0x262b33, scale: 1.35 },
   agents: { clear: 0x0b1020, floor: 0x1a2440, scale: 1 },
-}
-
-class Resources {
-  geometries = new Set<THREE.BufferGeometry>()
-  materials = new Set<THREE.Material>()
-  textures = new Set<THREE.Texture>()
-  instanced = new Set<THREE.InstancedMesh>()
-
-  dispose() {
-    this.instanced.forEach((mesh) => mesh.dispose())
-    this.geometries.forEach((geometry) => geometry.dispose())
-    this.materials.forEach((material) => material.dispose())
-    this.textures.forEach((texture) => texture.dispose())
-    this.instanced.clear()
-    this.geometries.clear()
-    this.materials.clear()
-    this.textures.clear()
-  }
-}
-
-/** A layer of the machine: where it rests, and which way it moves when the machine comes apart. */
-interface Layer {
-  group: THREE.Group
-  explode: THREE.Vector3
-  /** The tag's anchor, in the layer's own space, or from `follow` when the tag rides on one part. */
-  anchor: THREE.Vector3
-  follow?: THREE.Object3D
-  /** Parts that also spread apart, or turn, inside the layer. */
-  parts: Array<{ object: THREE.Object3D; rest: THREE.Vector3; spread: THREE.Vector3; restTurn: THREE.Euler; turn: THREE.Vector3 }>
 }
 
 /**
@@ -82,156 +26,12 @@ export function createCodeHistoryScene(
   onContextLost: () => void,
   onLabels: (points: LayerLabelPoint[]) => void,
 ): CodeHistorySceneController {
-  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: "low-power" })
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5))
-  renderer.outputColorSpace = THREE.SRGBColorSpace
-  renderer.toneMapping = THREE.ACESFilmicToneMapping
-  renderer.toneMappingExposure = 1.15
-  renderer.domElement.style.display = "block"
-  renderer.domElement.style.width = "100%"
-  renderer.domElement.style.height = "100%"
-  renderer.domElement.setAttribute("aria-hidden", "true")
-  host.appendChild(renderer.domElement)
+  return createExplodedScene(host, initial, onContextLost, onLabels, { stages: STAGES, build: buildEra })
+}
 
-  const scene = new THREE.Scene()
-  const camera = new THREE.OrthographicCamera(-7, 7, 5, -5, 0.1, 100)
-  const controls = new OrbitControls(camera, renderer.domElement)
-  controls.enableDamping = false
-  controls.enablePan = false
-  controls.minPolarAngle = 0.15
-  controls.maxPolarAngle = Math.PI / 2.1
-  controls.minZoom = 0.6
-  controls.maxZoom = 2.4
-  controls.touches.ONE = THREE.TOUCH.ROTATE
-  controls.touches.TWO = THREE.TOUCH.DOLLY_PAN
-  // Hand vertical swipes back to the page so the Lab still scrolls past the stage on a phone.
-  renderer.domElement.style.touchAction = "pan-y"
-
-  scene.add(new THREE.HemisphereLight(0xe4eefc, 0x2a3442, 2.2))
-  const key = new THREE.DirectionalLight(0xfff1dc, 2.8)
-  key.position.set(-6, 11, 9)
-  scene.add(key)
-  const rim = new THREE.DirectionalLight(0x9cc4ff, 1.6)
-  rim.position.set(7, 5, -8)
-  scene.add(rim)
-
-  const fixed = new Resources()
-  let rig = new Resources()
-  const floorMaterial = new THREE.MeshStandardMaterial({ color: 0x18342a, roughness: 0.95 })
-  fixed.materials.add(floorMaterial)
-  const floor = new THREE.Mesh(new THREE.CylinderGeometry(4.9, 5.05, 0.22, 64), floorMaterial)
-  fixed.geometries.add(floor.geometry)
-  floor.position.y = -0.11
-  scene.add(floor)
-
-  const assembly = new THREE.Group()
-  scene.add(assembly)
-  let layers: Layer[] = []
-  let bobbers: THREE.Object3D[] = []
-  let state: CodeHistorySceneState = initial
-  let builtEra: CodeEraId | null = null
-  let currentSeparation = initial.motionPaused ? initial.separation : Math.max(initial.separation, 0.85)
-  let frameId = 0
-  let lastDrawn = 0
-  let previousTime = 0
-  let disposed = false
-  let contextLost = false
-  const restTarget = new THREE.Vector3(0, 1.25, 0)
-  const projected = new THREE.Vector3()
-
-  // ------------------------------------------------------------ helpers ---
-
-  function standard(color: number, options: { metal?: number; rough?: number; emissive?: number; glow?: number } = {}) {
-    const material = new THREE.MeshStandardMaterial({
-      color,
-      metalness: options.metal ?? 0.08,
-      roughness: options.rough ?? 0.62,
-      emissive: options.emissive ?? 0x000000,
-      emissiveIntensity: options.glow ?? 0,
-    })
-    rig.materials.add(material)
-    return material
-  }
-
-  function geometry<T extends THREE.BufferGeometry>(value: T): T {
-    rig.geometries.add(value)
-    return value
-  }
-
-  function box(parent: THREE.Object3D, size: Vec, position: Vec, material: THREE.Material, rotation?: Vec) {
-    const mesh = new THREE.Mesh(geometry(new THREE.BoxGeometry(...size)), material)
-    mesh.position.set(...position)
-    if (rotation) mesh.rotation.set(...rotation)
-    parent.add(mesh)
-    return mesh
-  }
-
-  function cylinder(parent: THREE.Object3D, radius: number, height: number, position: Vec, material: THREE.Material, rotation?: Vec, segments = 32) {
-    const mesh = new THREE.Mesh(geometry(new THREE.CylinderGeometry(radius, radius, height, segments)), material)
-    mesh.position.set(...position)
-    if (rotation) mesh.rotation.set(...rotation)
-    parent.add(mesh)
-    return mesh
-  }
-
-  function texture(width: number, height: number, draw: (context: CanvasRenderingContext2D) => void) {
-    const canvas = document.createElement("canvas")
-    canvas.width = width
-    canvas.height = height
-    const context = canvas.getContext("2d")
-    if (context) draw(context)
-    const map = new THREE.CanvasTexture(canvas)
-    map.colorSpace = THREE.SRGBColorSpace
-    map.anisotropy = 4
-    rig.textures.add(map)
-    return map
-  }
-
-  /** A flat picture facing +z: screens, cards and panes. They glow, so light doesn't dim them. */
-  function picture(parent: THREE.Object3D, size: [number, number], position: Vec, map: THREE.Texture, rotation?: Vec) {
-    const material = new THREE.MeshBasicMaterial({ map, toneMapped: false })
-    rig.materials.add(material)
-    const mesh = new THREE.Mesh(geometry(new THREE.PlaneGeometry(...size)), material)
-    mesh.position.set(...position)
-    if (rotation) mesh.rotation.set(...rotation)
-    parent.add(mesh)
-    return mesh
-  }
-
-  /** Many copies of one small part (keys, lamps, memory cores) in a single draw. */
-  function many(parent: THREE.Object3D, shape: THREE.BufferGeometry, material: THREE.Material, positions: Vec[], rotation?: Vec) {
-    const mesh = new THREE.InstancedMesh(geometry(shape), material, positions.length)
-    const matrix = new THREE.Matrix4()
-    const turn = new THREE.Quaternion().setFromEuler(new THREE.Euler(...(rotation ?? [0, 0, 0])))
-    positions.forEach((position, index) => {
-      matrix.compose(new THREE.Vector3(...position), turn, new THREE.Vector3(1, 1, 1))
-      mesh.setMatrixAt(index, matrix)
-    })
-    rig.instanced.add(mesh)
-    parent.add(mesh)
-    return mesh
-  }
-
-  function grid(columns: number, rows: number, origin: Vec, step: [number, number], y?: number): Vec[] {
-    const out: Vec[] = []
-    for (let row = 0; row < rows; row++) {
-      for (let column = 0; column < columns; column++) out.push([origin[0] + column * step[0], y ?? origin[1], origin[2] + row * step[1]])
-    }
-    return out
-  }
-
-  function layer(index: number, explode: Vec, anchor: Vec): Layer {
-    const group = new THREE.Group()
-    group.name = `layer-${index}`
-    assembly.add(group)
-    const entry: Layer = { group, explode: new THREE.Vector3(...explode), anchor: new THREE.Vector3(...anchor), parts: [] }
-    layers[index] = entry
-    return entry
-  }
-
-  function spread(entry: Layer, object: THREE.Object3D, direction: Vec, turn: Vec = [0, 0, 0]) {
-    entry.parts.push({ object, rest: object.position.clone(), spread: new THREE.Vector3(...direction), restTurn: object.rotation.clone(), turn: new THREE.Vector3(...turn) })
-  }
+function buildEra(eraId: CodeEraId, kit: SceneKit) {
+  const { standard, geometry, keep, box, cylinder, texture, picture, card, many, grid, layer, spread, bob } = kit
+  const era = getCodeEra(eraId)
 
   // ------------------------------------------------------------ screens ---
 
@@ -300,15 +100,6 @@ export function createCodeHistoryScene(
         context.fillStyle = "rgba(0, 0, 0, 0.22)"
         for (let y = 0; y < height; y += 4) context.fillRect(0, y, width, 2)
       }
-    })
-  }
-
-  function card(width: number, height: number, background: string, draw: (context: CanvasRenderingContext2D) => void) {
-    return texture(width, height, (context) => {
-      context.fillStyle = background
-      context.fillRect(0, 0, width, height)
-      context.textBaseline = "top"
-      draw(context)
     })
   }
 
@@ -521,38 +312,38 @@ export function createCodeHistoryScene(
     spread(history, commits, [0, 0, 0], [1.05, 0, 0])
     // 2 · the editor
     const editor = layer(2, [0, 0.85, 0.95], [0.05, 0.5, 0])
-    const code = screenTexture(era, { width: 512, height: 400, left: 54, top: 28, size: 17, line: 34, gutter: true })
+    const code = screenTexture(era, { width: 640, height: 502, left: 64, top: 34, size: 22, line: 44, gutter: true })
     const editorPane = picture(editor.group, [1.62, 1.27], onLid(0.05, 1.05, 0.03), code, lidTurn)
     editor.anchor.copy(editorPane.position).add(new THREE.Vector3(0, 0.72, 0))
     // Mark the paused line (line 4, return total), as a debugger does: in the gutter, by its number.
-    const pausedLine = ((28 + 3 * 34 + 8.5) / 400) * 1.27
+    const pausedLine = ((34 + 3 * 44 + 11) / 502) * 1.27
     const marker = new THREE.Mesh(geometry(new THREE.CircleGeometry(0.03, 16)), standard(0xff5c5c, { emissive: 0xff3b3b, glow: 1.5 }))
-    marker.position.set(...onLid(0.05 - 0.81 + (8 / 512) * 1.62, 1.05 + 0.635 - pausedLine, 0.034))
+    marker.position.set(...onLid(0.05 - 0.81 + (12 / 640) * 1.62, 1.05 + 0.635 - pausedLine, 0.034))
     marker.rotation.set(...lidTurn)
     editor.group.add(marker)
     // 3 · the file tree and the debugger spread to either side
     const sides = layer(3, [0, 0.7, 0.45], [0, 0.72, 0])
     const tree = card(176, 400, "#23262c", (context) => {
-      context.font = `17px ${MONO}`
+      context.font = `20px ${MONO}`
       context.fillStyle = "#8b93a0"
-      context.fillText("PROJECT", 14, 16)
+      context.fillText("PROJECT", 12, 16)
       for (const [row, text, color] of [[0, "▾ src", "#d5d9e0"], [1, "  sum.ts", "#e3a06b"], [2, "  sum.test.ts", "#d5d9e0"], [3, "▸ docs", "#d5d9e0"], [4, "README.md", "#d5d9e0"]] as const) {
         context.fillStyle = color
-        context.fillText(text, 10, 56 + row * 30)
+        context.fillText(text, 8, 58 + row * 36)
       }
     })
     const debug = card(176, 400, "#23262c", (context) => {
-      context.font = `17px ${MONO}`
+      context.font = `20px ${MONO}`
       context.fillStyle = "#8b93a0"
-      context.fillText("VARIABLES", 14, 16)
+      context.fillText("VARIABLES", 12, 16)
       for (const [row, text, color] of [[0, "n = 10", "#d5d9e0"], [1, "i = 11", "#d5d9e0"], [2, "total = 55", "#7fd36b"]] as const) {
         context.fillStyle = color
-        context.fillText(text, 14, 56 + row * 30)
+        context.fillText(text, 12, 58 + row * 36)
       }
       context.fillStyle = "#8b93a0"
-      context.fillText("CALL STACK", 14, 180)
+      context.fillText("CALL STACK", 12, 196)
       context.fillStyle = "#d5d9e0"
-      context.fillText("sum  sum.ts:4", 14, 214)
+      context.fillText("sum  sum.ts:4", 12, 232)
     })
     const left = picture(sides.group, [0.56, 1.27], onLid(-1.14, 1.05, 0.03), tree, lidTurn)
     const right = picture(sides.group, [0.56, 1.27], onLid(1.14, 1.05, 0.03), debug, lidTurn)
@@ -579,11 +370,12 @@ export function createCodeHistoryScene(
     const base = layer(0, [0, 0, 0], [-2.4, 0.95, 0.9])
     box(base.group, [6.0, 0.12, 2.4], [0, 0.72, 0.05], standard(0x2b3442, { rough: 0.55 }))
     for (const x of [-2.8, 2.8]) box(base.group, [0.1, 0.7, 2.2], [x, 0.35, 0.05], standard(0x202734))
-    box(base.group, [1.5, 0.06, 1.0], [0, 0.81, 0.45], standard(0xc3c9d0, { metal: 0.5, rough: 0.35 }))
+    // The laptop is where you read the agents' work, so its screen is big enough to read.
+    box(base.group, [2.1, 0.06, 1.25], [0, 0.81, 0.5], standard(0xc3c9d0, { metal: 0.5, rough: 0.35 }))
     const tilt = 0.24
-    box(base.group, [1.5, 0.98, 0.04], [0, 0.84 + 0.49 * Math.cos(tilt), -0.05 - 0.49 * Math.sin(tilt)], standard(0xc3c9d0, { metal: 0.5, rough: 0.35 }), [-tilt, 0, 0])
-    const session = screenTexture(era, { width: 640, height: 400, size: 17, line: 34, top: 24, left: 18 })
-    picture(base.group, [1.36, 0.85], [0, 0.84 + 0.49 * Math.cos(tilt) + 0.025 * Math.sin(tilt), -0.05 - 0.49 * Math.sin(tilt) + 0.025 * Math.cos(tilt)], session, [-tilt, 0, 0])
+    box(base.group, [2.1, 1.3, 0.04], [0, 0.84 + 0.65 * Math.cos(tilt), -0.12 - 0.65 * Math.sin(tilt)], standard(0xc3c9d0, { metal: 0.5, rough: 0.35 }), [-tilt, 0, 0])
+    const session = screenTexture(era, { width: 800, height: 470, size: 25, line: 50, top: 26, left: 22 })
+    picture(base.group, [1.96, 1.15], [0, 0.84 + 0.65 * Math.cos(tilt) + 0.025 * Math.sin(tilt), -0.12 - 0.65 * Math.sin(tilt) + 0.025 * Math.cos(tilt)], session, [-tilt, 0, 0])
     // 1 · the repository and the pull request
     const repo = layer(1, [0, 1.0, 0.35], [-2.05, 1.05, 0.55])
     const sheet = standard(0xf3f5f8, { rough: 0.9 })
@@ -612,7 +404,7 @@ export function createCodeHistoryScene(
       context.beginPath(); context.moveTo(34, 68); context.lineTo(56, 90); context.lineTo(96, 40); context.stroke()
     })
     const disc = new THREE.MeshBasicMaterial({ map: tick, toneMapped: false })
-    rig.materials.add(disc)
+    keep(disc)
     for (let index = 0; index < 3; index++) {
       const badge = new THREE.Mesh(geometry(new THREE.CircleGeometry(0.21, 32)), disc)
       badge.position.set(1.5 + index * 0.55, 1.12, 0.75)
@@ -623,264 +415,53 @@ export function createCodeHistoryScene(
     const crew = layer(3, [0, 1.25, -0.2], [0, 0.78, 0])
     const names = ["planner", "worker", "worker"]
     const colors = [0x7aa2ff, 0x56d364, 0xf0b86e]
-    const spots: Vec[] = [[-1.7, 1.3, -0.75], [0, 1.5, -1.0], [1.7, 1.3, -0.75]]
+    const spots: Vec[] = [[-1.85, 1.35, -0.7], [0, 1.95, -1.2], [1.85, 1.35, -0.7]]
     const directions: Vec[] = [[-1.1, 0.25, -0.25], [0, 0.55, -0.45], [1.1, 0.25, -0.25]]
     spots.forEach((spot, index) => {
       const unit = new THREE.Group()
       unit.position.set(...spot)
       unit.rotation.y = -spot[0] * 0.22
-      box(unit, [0.62, 0.7, 0.42], [0, 0, 0], standard(0xf1f3f6, { rough: 0.35 }))
-      const face = card(256, 220, look.background, (context) => {
-        context.font = `bold 26px ${MONO}`
+      box(unit, [0.8, 0.86, 0.5], [0, 0, 0], standard(0xf1f3f6, { rough: 0.35 }))
+      const face = card(256, 216, look.background, (context) => {
+        context.font = `bold 34px ${MONO}`
         context.fillStyle = `#${colors[index].toString(16).padStart(6, "0")}`
-        context.fillText(names[index], 18, 20)
-        context.font = `20px ${MONO}`
-        context.fillStyle = "#8b949e"
+        context.fillText(names[index], 16, 18)
+        context.font = `26px ${MONO}`
+        context.fillStyle = "#c9d1d9"
         const steps = index === 0 ? ["read sum.ts", "plan 3 steps"] : index === 1 ? ["edit sum.ts", "+3 lines"] : ["write tests", "✓ 5 passed"]
-        steps.forEach((step, row) => context.fillText(step, 18, 80 + row * 40))
+        steps.forEach((step, row) => context.fillText(step, 16, 90 + row * 46))
       })
-      picture(unit, [0.52, 0.44], [0, 0.04, 0.215], face)
-      cylinder(unit, 0.012, 0.22, [0, 0.46, 0], standard(0x8b949e), undefined, 8)
+      picture(unit, [0.68, 0.574], [0, 0.04, 0.255], face)
+      cylinder(unit, 0.012, 0.22, [0, 0.54, 0], standard(0x8b949e), undefined, 8)
       const bulb = new THREE.Mesh(geometry(new THREE.SphereGeometry(0.06, 12, 10)), standard(colors[index], { emissive: colors[index], glow: 1.6 }))
-      bulb.position.set(0, 0.6, 0)
+      bulb.position.set(0, 0.68, 0)
       unit.add(bulb)
       crew.group.add(unit)
       spread(crew, unit, directions[index])
-      bobbers.push(unit)
+      bob(unit)
       if (index === 1) crew.follow = unit
     })
     // 4 · your ask, above it all
-    const ask = layer(4, [0, 1.65, 0.45], [0, 2.85, 0.35])
-    const bubble = card(640, 120, "#ffffff", (context) => {
-      context.font = `bold 28px ${SANS}`
+    const ask = layer(4, [0, 1.2, 0.45], [0, 3.42, -0.1])
+    // The ask floats over the crew, in two lines big enough to read from across the stage.
+    const words = era.screen.lines[0].replace(/^›\s*/, "")
+    const split = words.indexOf(". ") + 1
+    const bubble = card(720, 200, "#ffffff", (context) => {
+      context.font = `bold 36px ${SANS}`
       context.fillStyle = "#0b1020"
-      context.fillText(era.screen.lines[0].replace(/^›\s*/, ""), 26, 42)
+      context.fillText(split > 0 ? words.slice(0, split) : words, 30, 42)
+      if (split > 0) context.fillText(words.slice(split).trim(), 30, 106)
     })
-    picture(ask.group, [2.4, 0.45], [0, 2.45, 0.35], bubble)
+    picture(ask.group, [2.6, 0.72], [0, 3.02, -0.1], bubble)
     const tail = new THREE.Mesh(geometry(new THREE.ConeGeometry(0.12, 0.25, 3)), standard(0xffffff))
-    tail.position.set(0, 2.12, 0.33)
+    tail.position.set(0, 2.56, -0.12)
     tail.rotation.set(Math.PI, 0, 0)
     ask.group.add(tail)
   }
 
-  // ---------------------------------------------------------- lifecycle ---
-
-  function build(eraId: CodeEraId) {
-    assembly.clear()
-    rig.dispose()
-    rig = new Resources()
-    layers = []
-    bobbers = []
-    const era = getCodeEra(eraId)
-    renderer.setClearColor(STAGES[era.id].clear)
-    floorMaterial.color.setHex(STAGES[era.id].floor)
-    assembly.scale.setScalar(STAGES[era.id].scale)
-    if (era.id === "assembler") buildAssembler(era)
-    else if (era.id === "code") buildCode(era)
-    else if (era.id === "completion") buildCompletion(era)
-    else if (era.id === "ide") buildIde(era)
-    else buildAgents(era)
-    // Each layer gets its own copy of shared finishes, so a highlight stays in one layer.
-    layers.forEach(({ group }) => {
-      const copies = new Map<THREE.Material, THREE.Material>()
-      group.traverse((object) => {
-        if (!(object instanceof THREE.Mesh)) return
-        const copy = (surface: THREE.Material) => {
-          if (!(surface instanceof THREE.MeshStandardMaterial)) return surface
-          let finish = copies.get(surface)
-          if (!finish) {
-            finish = surface.clone()
-            rig.materials.add(finish)
-            copies.set(surface, finish)
-          }
-          return finish
-        }
-        object.material = Array.isArray(object.material) ? object.material.map(copy) : copy(object.material)
-      })
-    })
-    builtEra = era.id
-    highlight()
-  }
-
-  function highlight() {
-    layers.forEach(({ group }, index) => {
-      group.traverse((object) => {
-        if (!(object instanceof THREE.Mesh)) return
-        const surfaces = Array.isArray(object.material) ? object.material : [object.material]
-        surfaces.forEach((surface) => {
-          if (!(surface instanceof THREE.MeshStandardMaterial)) return
-          // Lamps and bulbs keep their own glow.
-          if (surface.userData.glow === undefined) surface.userData.glow = { color: surface.emissive.getHex(), intensity: surface.emissiveIntensity }
-          const own = surface.userData.glow as { color: number; intensity: number }
-          const selected = index === state.selectedLayer && own.intensity === 0
-          surface.emissive.setHex(selected ? 0x4a6a7a : own.color)
-          surface.emissiveIntensity = selected ? 0.32 : own.intensity
-        })
-      })
-    })
-  }
-
-  function place(time: number) {
-    layers.forEach((entry) => {
-      entry.group.position.copy(entry.explode).multiplyScalar(currentSeparation)
-      entry.parts.forEach((part) => {
-        part.object.position.copy(part.rest).addScaledVector(part.spread, currentSeparation)
-        part.object.rotation.set(part.restTurn.x + part.turn.x * currentSeparation, part.restTurn.y + part.turn.y * currentSeparation, part.restTurn.z + part.turn.z * currentSeparation)
-      })
-    })
-    if (!state.motionPaused) {
-      bobbers.forEach((unit, index) => { unit.position.y += Math.sin(time / 520 + index * 1.7) * 0.05 })
-    }
-    // Keep the machine framed as it comes apart.
-    const lift = 1.25 + currentSeparation * 1.55
-    const delta = lift - controls.target.y
-    if (Math.abs(delta) > 0.0001) {
-      controls.target.y += delta
-      camera.position.y += delta
-    }
-  }
-
-  function labels() {
-    const width = host.clientWidth
-    const height = host.clientHeight
-    onLabels(layers.map((entry) => {
-      projected.copy(entry.anchor)
-      if (entry.follow) projected.add(entry.follow.position)
-      entry.group.localToWorld(projected).project(camera)
-      return {
-        x: ((projected.x + 1) / 2) * width,
-        y: ((1 - projected.y) / 2) * height,
-        visible: currentSeparation > 0.45 && Math.abs(projected.x) < 1.05 && Math.abs(projected.y) < 1.05,
-      }
-    }))
-  }
-
-  function ambient() {
-    return builtEra === "agents" && !state.motionPaused
-  }
-
-  function requestRender() {
-    if (disposed || contextLost || !state.active || document.hidden || frameId) return
-    frameId = requestAnimationFrame(render)
-  }
-
-  function render(time: number) {
-    frameId = 0
-    if (disposed || contextLost || !state.active || document.hidden) return
-    const moving = Math.abs(state.separation - currentSeparation) >= 0.001
-    if (!moving && ambient() && time - lastDrawn < AMBIENT_FRAME_MS && lastDrawn) {
-      requestRender()
-      return
-    }
-    const delta = previousTime ? Math.min((time - previousTime) / 1000, 0.05) : 1 / 60
-    previousTime = time
-    lastDrawn = time
-    const difference = state.separation - currentSeparation
-    currentSeparation = state.motionPaused || Math.abs(difference) < 0.001 ? state.separation : currentSeparation + difference * Math.min(delta * 5.5, 1)
-    place(time)
-    controls.update()
-    renderer.render(scene, camera)
-    labels()
-    host.dataset.historyEra = builtEra ?? ""
-    host.dataset.historySeparation = currentSeparation.toFixed(2)
-    host.dataset.historyRendered = "true"
-    if (moving || ambient()) requestRender()
-  }
-
-  function reset() {
-    const lift = 1.25 + currentSeparation * 1.55
-    controls.target.set(restTarget.x, lift, restTarget.z)
-    camera.position.set(6.8, 5.6 + lift, 9.4)
-    camera.zoom = 1.05
-    camera.updateProjectionMatrix()
-    controls.update()
-    requestRender()
-  }
-
-  function resize() {
-    const width = host.clientWidth
-    const height = host.clientHeight
-    if (!width || !height) return
-    renderer.setSize(width, height, false)
-    const aspect = width / height
-    // Fit the stage across narrow screens and the full height of the pulled-apart machine on wide ones.
-    const halfWidth = Math.max(5.6, 4.3 * aspect)
-    camera.left = -halfWidth
-    camera.right = halfWidth
-    camera.top = halfWidth / aspect
-    camera.bottom = -halfWidth / aspect
-    camera.updateProjectionMatrix()
-    requestRender()
-  }
-
-  function onLost(event: Event) {
-    event.preventDefault()
-    contextLost = true
-    cancelAnimationFrame(frameId)
-    frameId = 0
-    onContextLost()
-  }
-
-  function onVisibility() {
-    previousTime = 0
-    if (document.hidden) {
-      cancelAnimationFrame(frameId)
-      frameId = 0
-    } else requestRender()
-  }
-
-  controls.addEventListener("change", requestRender)
-  renderer.domElement.addEventListener("webglcontextlost", onLost)
-  document.addEventListener("visibilitychange", onVisibility)
-  const observer = new ResizeObserver(resize)
-  observer.observe(host)
-  build(state.era)
-  reset()
-  resize()
-
-  return {
-    update(next) {
-      const eraChanged = next.era !== builtEra
-      const layerChanged = next.selectedLayer !== state.selectedLayer
-      state = next
-      controls.enabled = next.active
-      if (eraChanged) {
-        build(next.era)
-        // The next machine arrives in pieces and comes together.
-        if (!next.motionPaused) currentSeparation = Math.max(next.separation, 0.85)
-      } else if (layerChanged) highlight()
-      if (!state.active) {
-        cancelAnimationFrame(frameId)
-        frameId = 0
-        previousTime = 0
-      } else requestRender()
-    },
-    rotate(direction) {
-      const offset = camera.position.clone().sub(controls.target)
-      offset.applyAxisAngle(new THREE.Vector3(0, 1, 0), direction * Math.PI / 12)
-      camera.position.copy(controls.target).add(offset)
-      controls.update()
-      requestRender()
-    },
-    zoom(direction) {
-      camera.zoom = THREE.MathUtils.clamp(camera.zoom + direction * 0.15, controls.minZoom, controls.maxZoom)
-      camera.updateProjectionMatrix()
-      requestRender()
-    },
-    reset,
-    dispose() {
-      disposed = true
-      cancelAnimationFrame(frameId)
-      observer.disconnect()
-      document.removeEventListener("visibilitychange", onVisibility)
-      renderer.domElement.removeEventListener("webglcontextlost", onLost)
-      controls.removeEventListener("change", requestRender)
-      controls.dispose()
-      rig.dispose()
-      fixed.dispose()
-      renderer.dispose()
-      renderer.forceContextLoss()
-      renderer.domElement.remove()
-    },
-  }
+  if (era.id === "assembler") buildAssembler(era)
+  else if (era.id === "code") buildCode(era)
+  else if (era.id === "completion") buildCompletion(era)
+  else if (era.id === "ide") buildIde(era)
+  else buildAgents(era)
 }

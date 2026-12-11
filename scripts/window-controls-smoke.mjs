@@ -48,7 +48,10 @@ async function check(name, page, run) {
     }).catch((failure) => ({ unavailable: failure.message }))
     const minesweeperRoleCount = await page.getByRole("button", { name: "Play Minesweeper", exact: true }).count().catch(() => null)
     report.failures.push({ name, error: error.stack, dom, minesweeperRoleCount })
-    console.error(`FAIL ${name}: ${error.message}`)
+    // Name the smoke line that failed: CI evidence artifacts are not always
+    // reachable, and a bare Playwright timeout does not say which step stalled.
+    const where = error.stack?.split("\n").find((line) => line.includes("window-controls-smoke.mjs"))?.trim()
+    console.error(`FAIL ${name}: ${error.message}${where ? ` (${where.replace(/^at\s+/, "")})` : ""}`)
     await page.screenshot({ path: `${out}/${name.replace(/[^a-z0-9-]+/gi, "-")}-failure.png` }).catch(() => {})
   }
 }
@@ -71,9 +74,6 @@ async function open(page, app, query = "") {
       && dialog?.getAttribute("aria-modal") === "true"
       && !dialog.closest('[aria-hidden="true"], [inert]')
   }, app, { polling: 100 })
-  // Projects loads inside a parent-owned shell, so its initial shell can be
-  // visible before the dynamic content has established its natural height.
-  if (app === "projects") await shell(page, app).getByRole("heading", { name: "Projects", exact: true }).waitFor()
   return shell(page, app)
 }
 
@@ -126,19 +126,25 @@ async function bounds(page, dialog, name) {
 }
 async function minimize(page, app) {
   const dialog = shell(page, app)
+  await requireLiveFrames(page, `${app}-minimize`)
   await dialog.getByRole("group", { name: "Window controls" }).getByRole("button", { name: /^Minimize / }).click()
   await dialog.waitFor({ state: "hidden" })
   assert.equal(await task(page, app).getAttribute("data-window-state"), "minimized")
   assert.match(await task(page, app).getAttribute("aria-label"), /^Restore /)
   assert.equal(await dialog.count(), 1, `${app}: minimize unmounted component`)
   assert.equal(await dialog.evaluate((node) => Boolean(node.closest('[aria-hidden="true"]'))), true)
-  await page.waitForFunction((app) => document.activeElement?.getAttribute("data-window-task") === app, app)
+  // Focus is React state, not paint: poll on the clock so a stalled headless
+  // compositor cannot hold this wait (the same rule as open()).
+  await page.waitForFunction((app) => document.activeElement?.getAttribute("data-window-task") === app, app, { polling: 100 })
 }
 async function restore(page, app) {
+  // The taskbar click needs fresh frames too, and a page whose window was just
+  // hidden is where CI's headless compositor has stalled.
+  await requireLiveFrames(page, `${app}-restore`)
   await task(page, app).click()
   const dialog = shell(page, app)
   await dialog.waitFor({ state: "visible" })
-  await page.waitForFunction((app) => document.querySelector(`[data-window-id="${app}"]`)?.contains(document.activeElement), app)
+  await page.waitForFunction((app) => document.querySelector(`[data-window-id="${app}"]`)?.contains(document.activeElement), app, { polling: 100 })
   assert.equal(await task(page, app).getAttribute("data-window-state"), "active")
   return dialog
 }
@@ -185,7 +191,7 @@ try {
         return arc.call(this, x, y, radius, ...rest)
       }
     })
-    for (const app of ["notes", "blogroll", "about", "projects", "ipod", "crates", "games", "startup", "counter", "replay", "changelog"]) {
+    for (const app of ["notes", "blogroll", "about", "ipod", "crates", "games", "startup", "counter", "replay", "changelog"]) {
       await check(`${name}-${app}-controls`, page, async () => {
         const dialog = await open(page, app)
         const original = await bounds(page, dialog, app)
@@ -270,7 +276,7 @@ try {
       })
       assert.equal(layout.columns, name === "phone" ? 4 : 3, JSON.stringify(layout))
       // The extras live in the Start menu, not on the home screen.
-      assert.deepEqual(layout.apps, ["about", "news", "ipod", "games", "lab", "projects", "notes", "startup"])
+      assert.deepEqual(layout.apps, ["about", "news", "ipod", "games", "lab", "blogroll", "notes", "startup"])
       assert.equal(layout.deck, "none", "nothing should cover the sky behind the apps")
       assert.equal(layout.tiles.length, 1, `every app should be the same rounded tile: ${layout.tiles}`)
       assert.notEqual(layout.wallpaper, "none", "the original wallpaper should be visible underneath the phone icons")
@@ -278,7 +284,7 @@ try {
       if (name === "phone") assert.ok(layout.top > layout.barTop / 2, `the apps should sit low, within a thumb's reach: ${JSON.stringify(layout)}`)
       await page.screenshot({ path: `${out}/${name}-handheld-home.png` })
       await page.getByRole("button", { name: "Start menu", exact: true }).click()
-      for (const item of ["Blogroll", "REPLAY.EXE", "CHANGELOG.txt"]) await page.getByRole("menuitem", { name: item, exact: true }).waitFor()
+      for (const item of ["Projects", "REPLAY.EXE", "CHANGELOG.txt"]) await page.getByRole("menuitem", { name: item, exact: true }).waitFor()
       const fits = await page.getByRole("menu", { name: "Start menu", exact: true }).evaluate((menu) => {
         const list = [...menu.querySelectorAll("div")].find((el) => getComputedStyle(el).overflowY === "auto")
         return { scroll: list.scrollHeight, client: list.clientHeight }
@@ -383,7 +389,12 @@ try {
       // completed, but Playwright's implicit navigation wait stalled. Wait for
       // the actual board below, while preserving normal click actionability.
       await page.getByRole("button", { name: "Play Minesweeper", exact: true }).click({ noWaitAfter: true })
-      await dialog.getByRole("button", { name: "Row 4, column 4: hidden", exact: true }).click()
+      // Every click below needs fresh frames for actionability, and CI's desktop
+      // compositor has stalled after the card swaps in the board. Recover first.
+      const cell = dialog.getByRole("button", { name: "Row 4, column 4: hidden", exact: true })
+      await cell.waitFor()
+      await requireLiveFrames(page, `${name}-minesweeper-board`)
+      await cell.click()
       const clock = dialog.locator('[aria-label^="Elapsed time "]')
       await page.waitForTimeout(350)
       const seconds = async () => Number((await clock.getAttribute("aria-label")).match(/[\d.]+/)[0])

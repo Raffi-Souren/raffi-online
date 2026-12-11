@@ -1,15 +1,15 @@
 "use client"
 
 import { useEffect, useRef, useState, type CSSProperties } from "react"
-import { ChevronDown, ChevronUp, Pause, Play, Radio, Repeat, Repeat1, Shuffle, SkipBack, SkipForward } from "lucide-react"
+import { ChevronDown, ChevronUp, Pause, Play, Radio } from "lucide-react"
 import { useAudio, type TrackSource } from "../context/AudioContext"
 import { useMotionPreference } from "../context/MotionContext"
 import { PROGRAMME } from "@/data/on-air"
 import { GRAIL_STATION, RADIO_STATIONS, stationFor, type RadioStation } from "@/data/radio-stations"
 import { useGrail } from "./radio/useGrail"
-import { newYorkClock, showHour, upNext, type OnAirMoment } from "@/lib/on-air"
+import { SHOWS, newYorkClock, showHour, upNext, type OnAirMoment } from "@/lib/on-air"
 import { clockNow } from "@/lib/radio-clock"
-import Cassette from "./radio/Cassette"
+import { Knob, KeyGlyph, PixelCassette, Speaker, VuMeter } from "./radio/Boombox"
 import { useListening, useOnAirNow } from "./radio/presence"
 
 interface RadioTunerProps {
@@ -39,14 +39,10 @@ const PICKED_FROM: Record<Exclude<TrackSource, "radio">, string> = {
 
 const tapeFor = (moment: OnAirMoment | null) => RADIO_STATIONS.find((entry) => entry.id === moment?.show.tape)
 
-function EjectIcon() {
-  return (
-    <svg width={13} height={13} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-      <path d="M12 4 21 15H3z" />
-      <rect x={3} y={18} width={18} height={3} rx={1} />
-    </svg>
-  )
-}
+// Each show has its own spot on the dial, in the order they go on the air.
+const FREQUENCIES = [88.3, 92.7, 96.1, 100.9, 105.5]
+const DIAL = [88, 92, 96, 100, 104, 108]
+const dialAt = (megahertz: number) => ((megahertz - 87.5) / 20.5) * 100
 
 /** "12 listening", or nothing when the room can't be counted. */
 function ListeningCount({ tunedIn, className }: { tunedIn: boolean; className: string }) {
@@ -72,7 +68,7 @@ export default function RadioTuner({ open, onOpenChange }: RadioTunerProps) {
   const {
     currentTrack, isPlaying, isLoading, needsTap, error, playlist, currentTime, duration,
     shuffle, repeatMode, togglePlay, playTrack, setPlaylist, stopTrack, nextTrack, previousTrack,
-    toggleShuffle, cycleRepeatMode, onAir, source, goLive,
+    toggleShuffle, cycleRepeatMode, onAir, source, goLive, pauseTrack, volume,
   } = useAudio()
   const { reducedMotion } = useMotionPreference()
   const panelRef = useRef<HTMLDivElement>(null)
@@ -94,7 +90,7 @@ export default function RadioTuner({ open, onOpenChange }: RadioTunerProps) {
         : live
           ? onAir ? "On air" : "Your pick"
           : currentTrack ? "Paused" : "Stopped"
-  const playLabel = isPlaying && !isLoading ? "Pause" : "Play"
+  const playLabel = isPlaying && !isLoading && !needsTap ? "Pause" : "Play"
   const next = moment ? upNext(moment, PROGRAMME) : null
   const pickedFrom = currentTrack && !onAir && source && source !== "radio" ? PICKED_FROM[source] : null
 
@@ -149,6 +145,18 @@ export default function RadioTuner({ open, onOpenChange }: RadioTunerProps) {
       : `Next: ${next.show.name} at ${newYorkClock(next.startedAt)}`
     : null
 
+  // The boombox's own read-outs: the dial finds the show on the air, the LCD says what the
+  // deck is doing, and the sliders sit where a real one's would.
+  const showIndex = moment ? SHOWS.findIndex((show) => show.id === moment.show.id) : -1
+  const frequency = showIndex >= 0 ? FREQUENCIES[showIndex % FREQUENCIES.length] : null
+  const needle = frequency ? dialAt(frequency) : 2
+  const lcdWord = error ? "JAM" : needsTap ? "PRESS ▶" : !currentTrack ? "STBY" : isPlaying && isLoading ? "CUE" : onAir ? "RADIO" : "TAPE"
+  const lcdLine = currentTrack && !onAir
+    ? `SIDE A  ${time(currentTime)}`
+    : frequency ? `FM ${frequency.toFixed(1)}  ${newYorkClock(clockNow())}` : newYorkClock(clockNow())
+  const sourceStop = !currentTrack ? "off" : onAir ? "radio" : "tape"
+  const pause = () => (isPlaying ? pauseTrack() : play())
+
   return (
     <>
       {open && (
@@ -168,10 +176,135 @@ export default function RadioTuner({ open, onOpenChange }: RadioTunerProps) {
               <span aria-hidden="true" className="radio-lamp" />
               {status}
             </span>
+            <span className="bbx-handle" aria-hidden="true"><i /></span>
             <button type="button" className="radio-icon-button" aria-label="Close radio" onClick={() => onOpenChange(false)}>
               <ChevronDown size={16} aria-hidden="true" />
             </button>
           </div>
+
+          {/* The boombox: speakers either side, the LCD and dial, the tape in its well. */}
+          <div className="bbx" data-live={live} data-held={needsTap}>
+            <div className="bbx-face">
+              <div className="bbx-side" data-side="left">
+                <div className="bbx-sliders" aria-hidden="true">
+                  <span className="bbx-slider" data-color="cyan" data-stop={sourceStop}>
+                    <i />
+                    <b>RADIO</b>
+                    <b>TAPE</b>
+                    <b>OFF</b>
+                  </span>
+                  <span className="bbx-slider" data-color="pink" data-stop={onAir && live ? "radio" : "tape"}>
+                    <i />
+                    <b>FM ST</b>
+                    <b>FM</b>
+                    <b>AM</b>
+                  </span>
+                </div>
+                <Speaker live={live} />
+              </div>
+              <div className="bbx-core">
+                <div className="bbx-lcd" aria-hidden="true" data-held={needsTap}>
+                  <span className="bbx-lcd-word">{lcdWord}</span>
+                  <span className="bbx-lcd-line">{lcdLine}</span>
+                </div>
+                <div className="bbx-dial" aria-hidden="true">
+                  <span className="bbx-dial-band">FM</span>
+                  <span className="bbx-dial-scale">
+                    {DIAL.map((mark) => <span key={mark} style={{ "--at": dialAt(mark) / 100 } as CSSProperties}>{mark}</span>)}
+                  </span>
+                  <span className="bbx-dial-needle" style={{ "--at": needle / 100 } as CSSProperties} />
+                  <span className="bbx-dial-st" data-lit={onAir && live}>ST</span>
+                </div>
+                <div className="bbx-well">
+                  <PixelCassette station={station} progress={progress} spinning={live} named scale={2} />
+                  <span className="bbx-arrow" data-dir="rew" aria-hidden="true">REW</span>
+                  <span className="bbx-arrow" data-dir="fwd" aria-hidden="true">FWD</span>
+                  <span className="bbx-plate" aria-hidden="true">TAPE</span>
+                </div>
+              </div>
+              <div className="bbx-side" data-side="right">
+                <div className="bbx-knobs" aria-hidden="true">
+                  <span><Knob turn={needle / 100} />TUNING</span>
+                  <span><Knob turn={volume / 100} />VOLUME</span>
+                </div>
+                <Speaker live={live} />
+              </div>
+            </div>
+
+            <div className="bbx-strip">
+              <span className="bbx-badge" aria-hidden="true">
+                <b>RAF</b>
+                <small>STEREO RADIO CASSETTE</small>
+              </span>
+              <span className="bbx-meters" aria-hidden="true">
+                <span><VuMeter live={live} side="left" /><small>LEVEL-L</small></span>
+                <span><VuMeter live={live} side="right" /><small>LEVEL-R</small></span>
+              </span>
+              <span className="bbx-fn" role="group" aria-label="Play order">
+                <button type="button" className="bbx-fn-key" onClick={toggleShuffle} disabled={onAir} aria-pressed={shuffle} aria-label={shuffle ? "Shuffle on" : "Shuffle off"}>
+                  <small>SHUF</small>
+                  <i />
+                </button>
+                <button type="button" className="bbx-fn-key" onClick={cycleRepeatMode} disabled={onAir} aria-pressed={repeatMode !== "off"} aria-label={`Repeat: ${repeatMode}`}>
+                  <small>{repeatMode === "one" ? "REP 1" : "REP"}</small>
+                  <i />
+                </button>
+              </span>
+            </div>
+
+            {/* Piano keys. A key stays down while it holds: PLAY while the tape runs, PAUSE while paused. */}
+            <div className="bbx-keys" role="group" aria-label="Radio controls">
+              <button type="button" className="bbx-key" data-key="live" data-down={tunedIn} disabled={!moment} onClick={() => goLive()} aria-label={tunedIn ? "Live on RAF RADIO" : "Go live on RAF RADIO"}>
+                <span className="bbx-key-label">LIVE<KeyGlyph name="rec" /></span>
+                <span className="bbx-key-cap" />
+              </button>
+              <button
+                type="button"
+                className="bbx-key radio-play"
+                data-key="play"
+                data-down={live}
+                onClick={() => { if (!live) play() }}
+                aria-label={currentTrack ? "Play the radio" : moment ? "Tune in to RAF RADIO" : `Play ${station.name}`}
+              >
+                <span className="bbx-key-label">PLAY<KeyGlyph name="play" /></span>
+                <span className="bbx-key-cap" />
+              </button>
+              <button type="button" className="bbx-key" data-key="rew" onClick={previousTrack} disabled={!canStep} aria-label="Previous track">
+                <span className="bbx-key-label">REW<KeyGlyph name="rew" /></span>
+                <span className="bbx-key-cap" />
+              </button>
+              <button type="button" className="bbx-key" data-key="ffwd" onClick={nextTrack} disabled={!canStep} aria-label="Next track">
+                <span className="bbx-key-label">FFWD<KeyGlyph name="ffwd" /></span>
+                <span className="bbx-key-cap" />
+              </button>
+              <button type="button" className="bbx-key" data-key="eject" disabled={!currentTrack} onClick={() => { stopTrack(); onOpenChange(false) }} aria-label="Eject">
+                <span className="bbx-key-label">STOP/EJ<KeyGlyph name="eject" /></span>
+                <span className="bbx-key-cap" />
+              </button>
+              <button type="button" className="bbx-key" data-key="pause" data-down={Boolean(currentTrack) && !isPlaying} disabled={!currentTrack} onClick={pause} aria-label="Pause the radio">
+                <span className="bbx-key-label">PAUSE<KeyGlyph name="pause" /></span>
+                <span className="bbx-key-cap" />
+              </button>
+            </div>
+            <p className="bbx-model" aria-hidden="true">RB-718 · BROOKLYN, N.Y.</p>
+          </div>
+
+          <div className="radio-now">
+            <div className="radio-now-title">{currentTrack ? currentTrack.title : moment ? "Nothing loaded" : station.name}</div>
+            <div className="radio-now-artist">
+              {currentTrack
+                ? currentTrack.artist
+                : moment ? "Tune in to RAF RADIO, or pick a tape." : station.tagline}
+            </div>
+            {pickedFrom && <div className="radio-now-pick">Your pick · from {pickedFrom}</div>}
+          </div>
+
+          <div className="radio-counter" aria-hidden="true">
+            <span>{time(currentTime)}</span>
+            <span className="radio-progress"><span style={{ width: `${progress * 100}%` }} /></span>
+            <span>{time(duration)}</span>
+          </div>
+          {onAir && currentTrack && <p className="radio-live-note">Live radio doesn’t skip. Pick a tape to choose your own.</p>}
 
           {/* The station: what's on the air right now, for everyone. */}
           {moment && (
@@ -207,52 +340,6 @@ export default function RadioTuner({ open, onOpenChange }: RadioTunerProps) {
             </section>
           )}
 
-          {/* The loaded tape, behind the deck's window. */}
-          <div className="radio-window">
-            <Cassette station={station} progress={progress} spinning={live} named />
-          </div>
-
-          <div className="radio-now">
-            <div className="radio-now-title">{currentTrack ? currentTrack.title : moment ? "Nothing loaded" : station.name}</div>
-            <div className="radio-now-artist">
-              {currentTrack
-                ? currentTrack.artist
-                : moment ? "Tune in to RAF RADIO, or pick a tape." : station.tagline}
-            </div>
-            {pickedFrom && <div className="radio-now-pick">Your pick · from {pickedFrom}</div>}
-          </div>
-
-          <div className="radio-counter" aria-hidden="true">
-            <span>{time(currentTime)}</span>
-            <span className="radio-progress"><span style={{ width: `${progress * 100}%` }} /></span>
-            <span>{time(duration)}</span>
-          </div>
-
-          <div className="radio-controls" role="group" aria-label="Radio controls">
-            <button type="button" className="radio-key" onClick={toggleShuffle} disabled={onAir} aria-pressed={shuffle} aria-label={shuffle ? "Shuffle on" : "Shuffle off"}>
-              <Shuffle size={15} aria-hidden="true" />
-            </button>
-            <button type="button" className="radio-key" onClick={previousTrack} disabled={!canStep} aria-label="Previous track">
-              <SkipBack size={15} fill="currentColor" aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              className="radio-key radio-play"
-              data-down={live}
-              onClick={play}
-              aria-label={currentTrack ? `${playLabel} the radio` : moment ? "Tune in to RAF RADIO" : `Play ${station.name}`}
-            >
-              {isPlaying && !isLoading ? <Pause size={17} fill="currentColor" aria-hidden="true" /> : <Play size={17} fill="currentColor" aria-hidden="true" style={{ marginLeft: 2 }} />}
-            </button>
-            <button type="button" className="radio-key" onClick={nextTrack} disabled={!canStep} aria-label="Next track">
-              <SkipForward size={15} fill="currentColor" aria-hidden="true" />
-            </button>
-            <button type="button" className="radio-key" onClick={cycleRepeatMode} disabled={onAir} aria-pressed={repeatMode !== "off"} aria-label={`Repeat: ${repeatMode}`}>
-              {repeatMode === "one" ? <Repeat1 size={15} aria-hidden="true" /> : <Repeat size={15} aria-hidden="true" />}
-            </button>
-          </div>
-          {onAir && currentTrack && <p className="radio-live-note">Live radio doesn’t skip. Pick a tape to choose your own.</p>}
-
           <p className="radio-section-label">Pick your own</p>
           <div className="radio-tapes" role="group" aria-label="Stations" data-tapes={tapes.length}>
             {tapes.map((entry) => (
@@ -265,7 +352,7 @@ export default function RadioTuner({ open, onOpenChange }: RadioTunerProps) {
                 data-tape={entry.id}
                 onClick={() => tune(entry)}
               >
-                <Cassette station={entry} width={52} />
+                <PixelCassette station={entry} />
                 <span className="radio-tape-name">{entry.name}</span>
               </button>
             ))}
@@ -289,18 +376,13 @@ export default function RadioTuner({ open, onOpenChange }: RadioTunerProps) {
             </details>
           )}
 
-          {currentTrack && (
-            <button type="button" className="radio-off" onClick={() => { stopTrack(); onOpenChange(false) }}>
-              <EjectIcon />
-              Eject
-            </button>
-          )}
         </div>
       )}
 
       {currentTrack && (
         <div data-radio-tuner="true" data-station={station.id} data-on-air={onAir} data-motion-paused={reducedMotion} className="radio-bar-wrap" style={tint}>
-          <div className="radio-bar" data-live={live}>
+          <span className="bbx-bar-handle" aria-hidden="true" />
+          <div className="radio-bar" data-live={live} data-held={needsTap}>
             <button
               type="button"
               data-radio-toggle="true"
@@ -309,7 +391,7 @@ export default function RadioTuner({ open, onOpenChange }: RadioTunerProps) {
               aria-label={open ? "Close radio" : "Open radio"}
               onClick={() => onOpenChange(!open)}
             >
-              <Cassette station={station} progress={progress} spinning={live} width={46} />
+              <PixelCassette station={station} progress={progress} spinning={live} />
               {open ? <ChevronDown size={13} aria-hidden="true" /> : <ChevronUp size={13} aria-hidden="true" />}
             </button>
             {/* The text opens the deck too; the tape button is the keyboard way in. */}
@@ -327,7 +409,7 @@ export default function RadioTuner({ open, onOpenChange }: RadioTunerProps) {
             </div>
             <div role="group" aria-label="Playback controls" className="radio-bar-controls">
               <button type="button" className="radio-key radio-bar-play" data-down={live} onClick={play} aria-label={playLabel}>
-                {isPlaying && !isLoading ? <Pause size={16} fill="currentColor" aria-hidden="true" /> : <Play size={16} fill="currentColor" aria-hidden="true" style={{ marginLeft: 2 }} />}
+                {isPlaying && !isLoading && !needsTap ? <Pause size={16} fill="currentColor" aria-hidden="true" /> : <Play size={16} fill="currentColor" aria-hidden="true" style={{ marginLeft: 2 }} />}
               </button>
             </div>
           </div>

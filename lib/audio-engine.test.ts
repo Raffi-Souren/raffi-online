@@ -13,7 +13,7 @@ import {
   RAFS_CRATE,
   getRandomTrackIndex,
 } from "../data/audio-library"
-import { resolveTrackEnd } from "./audio-engine"
+import { STILL, resolveTrackEnd, trackMotion } from "./audio-engine"
 
 // --- getRandomTrackIndex ----------------------------------------------------
 
@@ -329,4 +329,37 @@ test("default behavior is unchanged: shuffle off + repeat all walks the playlist
     visited.push(index)
   }
   assert.deepEqual(visited, [1, 2, 3, 4, 0, 1])
+})
+
+// --- trackMotion ------------------------------------------------------------
+
+const feed = (reports: Array<[position: number, at: number]>) =>
+  reports.reduce((motion, [position, at]) => trackMotion(motion, position, at), STILL)
+
+test("trackMotion counts a stream as playing once its position moves with the clock", () => {
+  // SoundCloud reports about every third of a second while it really plays.
+  assert.equal(feed([[3534, 0], [3869, 333]]).moving, false)
+  assert.equal(feed([[3534, 0], [3869, 333], [4200, 666]]).moving, true)
+})
+
+test("trackMotion never counts a held stream: PLAY was reported, the position never moves", () => {
+  // Captured from a held start: one small settle after the seek, then the same spot.
+  const held: Array<[number, number]> = [[213786, 0], [213822, 40]]
+  for (let at = 1000; at <= 20000; at += 1000) held.push([213822, at])
+  assert.equal(feed(held).moving, false)
+})
+
+test("trackMotion starts over after a seek instead of mistaking it for playback", () => {
+  // Joining the broadcast jumps 40 s in a moment: not playback.
+  assert.equal(feed([[0, 0], [40000, 50]]).moving, false)
+  // A jump back is a seek too.
+  assert.equal(feed([[40000, 0], [1000, 400]]).moving, false)
+  // After the seek, real playback still counts.
+  assert.equal(feed([[0, 0], [40000, 50], [40340, 383], [40680, 716]]).moving, true)
+})
+
+test("trackMotion stays playing once it has moved", () => {
+  const moving = feed([[0, 0], [700, 700]])
+  assert.equal(moving.moving, true)
+  assert.equal(trackMotion(moving, 700, 5000), moving)
 })

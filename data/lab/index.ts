@@ -2,9 +2,10 @@ import tapeShelf from "./tape-shelf"
 import gearAnatomy from "./gear-anatomy"
 import research from "./research"
 import researchArchitecture from "./research-architecture"
+import projects from "./projects"
 
 /** The experiments on the Lab's shelf, in order. */
-export const LAB_POSTS = [tapeShelf, research, researchArchitecture] as const
+export const LAB_POSTS = [tapeShelf, projects, research, researchArchitecture] as const
 /** Off the shelf, but their links still open them. */
 export const ARCHIVED_LAB_POSTS = [gearAnatomy] as const
 export const ALL_LAB_POSTS = [...LAB_POSTS, ...ARCHIVED_LAB_POSTS] as const

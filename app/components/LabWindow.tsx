@@ -2,18 +2,20 @@
 
 import dynamic from "next/dynamic"
 import { useEffect, useRef, useState } from "react"
-import { Link2, FlaskConical, Music2, FileText, Boxes } from "lucide-react"
+import { Link2, FlaskConical, Music2, FileText, Boxes, Hammer } from "lucide-react"
 import WindowShell from "@/components/ui/WindowShell"
 import { useMotionPreference } from "@/app/context/MotionContext"
 import { DEFAULT_LAB_SLUG, getLabPost, isArchivedLabPost, LAB_POSTS, type LabSlug } from "@/data/lab"
 import type { ResearchArchitectureId } from "@/data/research-architectures"
+import type { ProjectRoom } from "@/data/projects"
 
 const loading = () => <p role="status" style={{ padding: 24, color: "#454c56", fontSize: 13 }}>Opening experiment…</p>
 const TapeShelf = dynamic(() => import("./lab/TapeShelf"), { ssr: false, loading })
 const GearAnatomy = dynamic(() => import("./lab/GearAnatomy"), { ssr: false, loading })
 const ResearchShelf = dynamic(() => import("./lab/ResearchShelf"), { ssr: false, loading })
 const ResearchArchitecture = dynamic(() => import("./lab/ResearchArchitecture"), { ssr: false, loading })
-const roomIcons = { "tape-shelf": Music2, research: FileText, "architecture-studio": Boxes }
+const ProjectBench = dynamic(() => import("./lab/ProjectBench"), { ssr: false, loading })
+const roomIcons = { "tape-shelf": Music2, projects: Hammer, research: FileText, "architecture-studio": Boxes }
 
 interface LabWindowProps {
   isOpen: boolean
@@ -22,9 +24,11 @@ interface LabWindowProps {
   onSelect: (slug: LabSlug) => void
   onClose: () => void
   onOpenNotes: () => void
+  /** Opens a desktop window a project lives in: its set in REPLAY.EXE, the site's changelog. */
+  onOpenWindow?: (name: "replay" | "changelog") => void
 }
 
-export default function LabWindow({ isOpen, active, slug, onSelect, onClose, onOpenNotes }: LabWindowProps) {
+export default function LabWindow({ isOpen, active, slug, onSelect, onClose, onOpenNotes, onOpenWindow }: LabWindowProps) {
   const post = getLabPost(slug) ?? getLabPost(DEFAULT_LAB_SLUG)!
   const { reducedMotion } = useMotionPreference()
   const stageRef = useRef<HTMLDivElement>(null)
@@ -90,6 +94,12 @@ export default function LabWindow({ isOpen, active, slug, onSelect, onClose, onO
   const running = active && inView && pageVisible
   const motionPaused = reducedMotion
   const linkPath = `/lab/${post.slug}`
+  const openProjectRoom = (room: ProjectRoom) => {
+    if (room === "output-drift") {
+      setArchitectureProject("output-drift")
+      onSelect("architecture-studio")
+    } else onOpenWindow?.(room)
+  }
   const copyLink = async () => {
     try {
       await navigator.clipboard.writeText(new URL(linkPath, window.location.origin).href)
@@ -109,7 +119,7 @@ export default function LabWindow({ isOpen, active, slug, onSelect, onClose, onO
               <h1 style={{ margin: 0, fontSize: "var(--lab-title-size, 20px)", color: "#0a246a", fontWeight: 700, whiteSpace: "nowrap" }}>The lab</h1>
             </div>
           </div>
-          <p className="lab-subtitle" style={{ margin: "3px 0 7px", fontSize: 11, lineHeight: 1.5, color: "#405c7d" }}>Filed under play. Music, experiments, and the work behind them.</p>
+          <p className="lab-subtitle" style={{ margin: "3px 0 7px", fontSize: 11, lineHeight: 1.5, color: "#405c7d" }}>Filed under play. Music, projects, experiments, and the work behind them.</p>
           <nav ref={navigationRef} aria-label="Lab collection" style={{ position: "relative", display: "flex", gap: 4, flexWrap: "nowrap", overflowX: "auto", overflowY: "hidden", maxWidth: "100%", padding: "3px 2px", marginTop: "var(--lab-navigation-gap, 0px)", scrollbarWidth: "thin", scrollbarColor: "#9bb4d5 #ece9d8" }}>
             {LAB_POSTS.map((entry) => {
               const Icon = roomIcons[entry.slug]
@@ -136,7 +146,7 @@ export default function LabWindow({ isOpen, active, slug, onSelect, onClose, onO
               {shareState === "fallback" && <a href={linkPath} style={{ display: "block", marginTop: 8, color: "#24599a", overflowWrap: "anywhere", fontSize: 12 }}>Open or copy this experiment’s link: {linkPath}</a>}
             </div>
             <div ref={stageRef} data-lab-stage={post.slug} style={{ minHeight: 250 }}>
-              {(inView || revealed === slug) && (post.slug === "tape-shelf" ? <TapeShelf key={post.slug} active={running} motionPaused={motionPaused} /> : post.slug === "gear-anatomy" ? <GearAnatomy key={post.slug} active={running} motionPaused={motionPaused} /> : post.slug === "research" ? <ResearchShelf key={post.slug} onOpenNotes={onOpenNotes} onOpenArchitecture={(project) => {
+              {(inView || revealed === slug) && (post.slug === "tape-shelf" ? <TapeShelf key={post.slug} active={running} motionPaused={motionPaused} /> : post.slug === "gear-anatomy" ? <GearAnatomy key={post.slug} active={running} motionPaused={motionPaused} /> : post.slug === "projects" ? <ProjectBench key={post.slug} onOpenRoom={openProjectRoom} /> : post.slug === "research" ? <ResearchShelf key={post.slug} onOpenNotes={onOpenNotes} onOpenArchitecture={(project) => {
                 setArchitectureProject(project)
                 onSelect("architecture-studio")
               }} /> : <ResearchArchitecture key={post.slug} active={running} motionPaused={motionPaused} initialProject={architectureProject} onOpenResearch={() => onSelect("research")} />)}
