@@ -141,8 +141,8 @@ export default function RadioTuner({ open, onOpenChange }: RadioTunerProps) {
   const tint = { "--tape-stripe": station.look.stripe } as CSSProperties
   const nextLine = next
     ? next.show.id === moment?.show.id
-      ? `Next: ${next.track.title}`
-      : `Next: ${next.show.name} at ${newYorkClock(next.startedAt)}`
+      ? `Up next: ${next.track.title} — ${next.track.artist}`
+      : `Up next: ${next.show.name} at ${newYorkClock(next.startedAt)}`
     : null
 
   // The boombox's own read-outs: the dial finds the show on the air, the LCD says what the
@@ -217,8 +217,6 @@ export default function RadioTuner({ open, onOpenChange }: RadioTunerProps) {
                 </div>
                 <div className="bbx-well">
                   <PixelCassette station={station} progress={progress} spinning={live} named scale={2} />
-                  <span className="bbx-arrow" data-dir="rew" aria-hidden="true">REW</span>
-                  <span className="bbx-arrow" data-dir="fwd" aria-hidden="true">FWD</span>
                   <span className="bbx-plate" aria-hidden="true">TAPE</span>
                 </div>
               </div>
@@ -289,21 +287,22 @@ export default function RadioTuner({ open, onOpenChange }: RadioTunerProps) {
             <p className="bbx-model" aria-hidden="true">RB-718 · BROOKLYN, N.Y.</p>
           </div>
 
-          <div className="radio-now">
-            <div className="radio-now-title">{currentTrack ? currentTrack.title : moment ? "Nothing loaded" : station.name}</div>
-            <div className="radio-now-artist">
-              {currentTrack
-                ? currentTrack.artist
-                : moment ? "Tune in to RAF RADIO, or pick a tape." : station.tagline}
+          {/* With nothing loaded, the on-air card below says what to do: no blank title or counter. */}
+          {(currentTrack || !moment) && (
+            <div className="radio-now">
+              <div className="radio-now-title">{currentTrack ? currentTrack.title : station.name}</div>
+              <div className="radio-now-artist">{currentTrack ? currentTrack.artist : station.tagline}</div>
+              {pickedFrom && <div className="radio-now-pick">Your pick · from {pickedFrom}</div>}
             </div>
-            {pickedFrom && <div className="radio-now-pick">Your pick · from {pickedFrom}</div>}
-          </div>
+          )}
 
-          <div className="radio-counter" aria-hidden="true">
-            <span>{time(currentTime)}</span>
-            <span className="radio-progress"><span style={{ width: `${progress * 100}%` }} /></span>
-            <span>{time(duration)}</span>
-          </div>
+          {currentTrack && (
+            <div className="radio-counter" aria-hidden="true">
+              <span>{time(currentTime)}</span>
+              <span className="radio-progress"><span style={{ width: `${progress * 100}%` }} /></span>
+              <span>{time(duration)}</span>
+            </div>
+          )}
           {onAir && currentTrack && <p className="radio-live-note">Live radio doesn’t skip. Pick a tape to choose your own.</p>}
 
           {/* The station: what's on the air right now, for everyone. */}

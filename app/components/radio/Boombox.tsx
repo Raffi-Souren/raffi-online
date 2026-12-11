@@ -186,8 +186,8 @@ const VU_ART = {
     return r > 10 && r < 12 && [-140, -115, -90, -65, -40].some((tick) => Math.abs(angle - tick) < 3.2)
   }, VU_W, VU_H),
 }
-// "VU", three cells wide each.
-const VU_GLYPHS = "M12 14h1v3h-1zM14 14h1v3h-1zM13 17h1v1h-1zM17 14h1v4h-1zM19 14h1v4h-1zM18 17h1v1h-1z"
+// The housing over the needle's pivot, a half-dome on the meter's bottom edge.
+const VU_DOME = cells(within(16, 21, 4.6), VU_W, VU_H - 1)
 
 /** A level meter. The needle rests on the left and swings while the tape plays. */
 export function VuMeter({ live, side }: { live: boolean; side: "left" | "right" }) {
@@ -199,11 +199,11 @@ export function VuMeter({ live, side }: { live: boolean; side: "left" | "right" 
       <path d={VU_ART.green} fill="#41c46f" />
       <path d={VU_ART.red} fill="#e2453a" />
       <path d={VU_ART.ticks} fill="#e9edf2" />
-      <path d={VU_GLYPHS} fill="#e9edf2" />
       <g className="bbx-needle">
-        <rect x={15.5} y={6} width={1} height={15} fill="#ff6a52" shapeRendering="geometricPrecision" />
+        <rect x={15.5} y={6} width={1} height={10} fill="#ff6a52" shapeRendering="geometricPrecision" />
       </g>
-      <rect x={15} y={18} width={2} height={2} fill="#0b0e12" />
+      <path d={VU_DOME} fill="#0b0e12" />
+      <rect x={15} y={16} width={2} height={1} fill="#ffffff" fillOpacity={0.2} />
     </svg>
   )
 }
