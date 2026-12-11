@@ -273,11 +273,12 @@ export default function GlobalAudioPlayer() {
         const widget = widgetRef.current
         if (!widget || readyUrlRef.current !== url) return false
         try {
+          clearNudge()
+          // A start from a tap is not held; if it never moves, the stream is the
+          // problem, and the load timeout says so.
+          motionRef.current = STILL
           silenceForStart(widget)
           widget.play()
-          // A tap can be held too (it did not reach the player in time): give the
-          // stream longer to start on a slow line, then ask again.
-          nudgeIfHeld(url, 6000)
           return true
         } catch {
           return false
@@ -315,7 +316,7 @@ export default function GlobalAudioPlayer() {
       },
     })
     return () => registerEngine(null)
-  }, [registerEngine, nudgeIfHeld, playOutsideTap, silenceForStart, applyVolume])
+  }, [registerEngine, clearNudge, playOutsideTap, silenceForStart, applyVolume])
 
   // Warm the player once the page settles, so the first "Tune in" starts inside its tap.
   useEffect(() => {

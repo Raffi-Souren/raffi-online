@@ -31,6 +31,13 @@ export const CHANGE_KINDS: Record<ChangeKind, { mark: string; label: string }> =
 
 export const CHANGELOG: readonly ChangeDay[] = [
   {
+    date: "2026-12-11",
+    changes: [
+      { kind: "new", open: "radio", text: "The radio is a pixel boombox now: speakers that thump, a blue LCD, an FM dial with a spot for each show, level meters, piano keys, and a handwritten label on every tape. Press LIVE to go back on the air." },
+      { kind: "fix", open: "radio", text: "On iPhone and Safari, the next song on RAF RADIO no longer goes silent while the deck says it’s playing. If the browser holds it, the deck says Press play, and one tap anywhere starts it at the live second." },
+    ],
+  },
+  {
     date: "2026-12-08",
     changes: [
       { kind: "new", open: "world", text: "The newsstand on Atlantic Ave carries the RAF DAILY lead and the latest score. Walk up and press Read to open the paper on Raf’s phone." },
