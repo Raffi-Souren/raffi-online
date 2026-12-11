@@ -148,7 +148,7 @@ function Work({ onOpen }: { onOpen: OpenHandler }) {
       <p className="raf-shell-head">
         <Key>Work</Key>
         {PROJECTS.length} projects
-        <button type="button" className="raf-shell-inline tap-target" onClick={() => onOpen("projects")}>Open PROJECTS</button>
+        <button type="button" className="raf-shell-inline tap-target" onClick={() => onOpen("projects")}>Open in the LAB</button>
       </p>
       <ul className="raf-shell-list">
         {PROJECTS.map((project) => (

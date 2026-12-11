@@ -1,12 +1,18 @@
-/** Things Raf has built: the Projects window and RAF OS's `work` and `ask` read this list. */
+/** Things Raf has built: the Lab's Projects room and RAF OS's `work` and `ask` read this list. */
+
+/** Where a project lives elsewhere on the desktop, so its card can take you there. */
+export type ProjectRoom = "replay" | "changelog" | "output-drift"
+
 export interface Project {
   name: string
   description: string
   github: string
   demo?: string
+  /** The project's own results site. */
   lab?: string
   madeWith: string
   year: string
+  room?: { label: string; open: ProjectRoom }
 }
 
 export const PROJECTS: Project[] = [
@@ -18,6 +24,7 @@ export const PROJECTS: Project[] = [
     demo: "https://raffi-souren.github.io/ghost-deck/",
     madeWith: "Vite + React + Web Audio",
     year: "Aug 2026",
+    room: { label: "Replay a set", open: "replay" },
   },
   {
     name: "raffi.computer",
@@ -26,6 +33,7 @@ export const PROJECTS: Project[] = [
     demo: "https://raffi.computer",
     madeWith: "Next.js + TypeScript",
     year: "2025",
+    room: { label: "What’s new", open: "changelog" },
   },
   {
     name: "LLM Output Drift Research",
@@ -35,6 +43,7 @@ export const PROJECTS: Project[] = [
     lab: "https://ibm-client-engineering.github.io/output-drift-financial-llms/",
     madeWith: "IBM Research",
     year: "2025",
+    room: { label: "Walk the architecture", open: "output-drift" },
   },
   {
     name: "Is It Real?",

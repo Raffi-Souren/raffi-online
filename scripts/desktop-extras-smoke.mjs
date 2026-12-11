@@ -297,8 +297,10 @@ try {
     const { context, page } = await open({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 })
     const sizes = {}
     for (const app of ["about", "games", "notes", "projects", "blogroll"]) {
+      // Projects is a room in the Lab now; its old link still opens it there.
       await page.goto(`${base}/?app=${app}`, { waitUntil: "domcontentloaded", timeout: 120_000 })
-      await page.locator(`[data-window-task="${app}"]`).waitFor({ timeout: 60_000 })
+      await page.locator(`[data-window-task="${app === "projects" ? "lab" : app}"]`).waitFor({ timeout: 60_000 })
+      if (app === "projects") await page.locator("[data-project-bench]").waitFor({ timeout: 60_000 })
       // The taskbar button shows before the window's own chunk has loaded and rendered.
       if (app !== "notes") await page.locator(".tap-target").first().waitFor({ timeout: 60_000 })
       await page.waitForTimeout(300)

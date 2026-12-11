@@ -33,6 +33,9 @@ export const CHANGELOG: readonly ChangeDay[] = [
   {
     date: "2026-12-11",
     changes: [
+      { kind: "new", open: "studio", text: "The Architecture Studio has a fourth wing, The art of the mix: one mix done five ways, from two turntables and timecode vinyl to CDJs, all-in-ones and today’s open decks. Each setup is 3D and comes apart." },
+      { kind: "tweak", open: "blogroll", text: "Projects moved into the Lab, and each card opens where its project lives here: GHOST DECK in REPLAY.EXE, the drift research in the Studio. Blogroll is back on the desktop." },
+      { kind: "tweak", open: "studio", text: "The Studio’s 3D machines cast soft shadows and stand closer now, and the IDE and agents screens are big enough to read." },
       { kind: "new", open: "radio", text: "The radio is a pixel boombox now: speakers that thump, a blue LCD, an FM dial with a spot for each show, level meters, piano keys, and a handwritten label on every tape. Press LIVE to go back on the air." },
       { kind: "fix", open: "radio", text: "On iPhone and Safari, the next song on RAF RADIO no longer goes silent while the deck says it’s playing. If the browser holds it, the deck says Press play, and one tap anywhere starts it at the live second." },
     ],

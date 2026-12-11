@@ -69,7 +69,7 @@ components/
   easter/                 — QuestionBlock easter egg
 data/
   research-papers.ts       — Shared authored papers, collected reading, and the post-quantum shelf (`PQC_READING`). Other authors' work never goes in `RESEARCH_PAPERS`
-  projects.ts             — What Raf has built: the Projects window and RAF OS's `work` and `ask` read it
+  projects.ts             — What Raf has built: the Lab's Projects room and RAF OS's `work` and `ask` read it; `room` sends a card to where the project lives on the desktop
   talks.ts                — Raf's talks: NOTES's Talks tab and RAF OS's `ask` read it; each deck lives in `public/talks/`
   crates-tracks.ts        — 233 SoundCloud tracks for DiggingInTheCrates
   radio-stations.ts       — The three tapes on the radio deck: BADCO (mixes), CRATE (singles), CLICKWHEEL (the iPod DJ sets); a fourth, gold GRAIL tape once the grail is pulled
@@ -82,6 +82,7 @@ lib/
   news.ts                 — News feeds, lanes (Music, World, Finance, Style, Tech, NYC) and beats, feed parsing, editions (10AM / 3PM / 8PM New York time)
   sports.ts               — NEWS's Scores section: the teams (`SCORES_TEAMS`), ESPN URLs, reading a game from our side, each team's live, last and next game (tested on saved responses in `sports-fixtures.ts`)
   code-history.ts         — The Architecture Studio's "art of code" eras, their screens, and the layer-tag layout
+  mix-history.ts          — The Studio's "art of the mix" eras (two turntables to open decks), each era's screen, and the 121 → 124 BPM mix every era does (tested)
   crypto-history.ts       — The Studio's "Breaking codes" stops, the quantum scorecard, and the math behind each toy (tested)
   on-air.ts               — RAF RADIO's schedule: shows on the New York clock, a seeded running order per day, what's on at any moment
   radio-clock.ts          — The radio's shared clock: the device's time, corrected by the server's
@@ -105,10 +106,10 @@ lib/
 | AboutWindow | `app/components/AboutWindow.tsx` | Bio + Vimeo keynote embeds. The voice is short and lowercase on purpose, and says less. Raf set its lines himself; keep that voice when editing. |
 | BlogrollWindow | `app/components/BlogrollWindow.tsx` | Curated links with search/filter. |
 | NotesWindow | `app/components/NotesWindow.tsx` | Three tabs: Articles (inline `ARTICLES`), Papers (shared `data/research-papers.ts`) and Talks: the slide decks from `data/talks.ts` (each opens in a new tab), then inline `EVENTS`, `PODCASTS` and `PRESS`. `?app=notes&tab=talks` opens it there; the old `tab=events` and `tab=podcasts` land on Talks. |
-| LabWindow | `app/components/LabWindow.tsx` | Three experiments on the shelf; archived ones (At the controls) open by link with an Archived chip. RAF OS is a separate desktop/Start app at `/?app=startup`. |
+| LabWindow | `app/components/LabWindow.tsx` | Four rooms on the shelf: Tape Shelf, Projects, Research papers, Architecture Studio. Archived ones (At the controls) open by link with an Archived chip. RAF OS is a separate desktop/Start app at `/?app=startup`. |
 | GlobalAudioPlayer | `app/components/GlobalAudioPlayer.tsx` | Shared SoundCloud widget; no SoundCloud API proxy. |
 | IPodWindow | `app/components/IPodWindow.tsx` | iPod-style music player. |
-| ProjectsWindow | `app/components/ProjectsWindow.tsx` | Portfolio project cards. |
+| ProjectBench | `app/components/lab/ProjectBench.tsx` | The Lab's Projects room (`/lab/projects`): a card per project with its live version, code, and the way to where it lives here (REPLAY.EXE, CHANGELOG.txt, its Architecture Studio room). Projects was its own window; `/projects`, `?app=projects` and `openWindow("projects")` all land here. |
 | QuestionBlock | `components/easter/QuestionBlock.tsx` | Mario easter egg — opens DiggingInTheCrates. |
 | NewsWindow | `app/components/NewsWindow.tsx` | Daily headlines with short summaries by lane (Music, World, Finance, Style, Tech, NYC). Uses the site font. Data from `/api/news` via `app/components/news/useNews.ts`. Back issues (the five editions before the one on the stands, `editionsOnFile` in `lib/news.ts`) are listed at the end of the paper and come from the same cached feed pull. Raf's teams close the paper after the stories, and the last section chip, Scores, shows them alone (`app/components/sports/ScoresBoard.tsx`, data from `/api/sports` via `app/components/sports/useSports.ts`); the welcome card shows a line per game while one is on, which opens NEWS there. |
 | RadioTuner | `app/components/RadioTuner.tsx` | The tape deck shared by the welcome card and taskbar. RAF RADIO (one live station) sits on top; the three tapes from `data/radio-stations.ts` are picks, drawn by `app/components/radio/Cassette.tsx`. |
@@ -117,7 +118,9 @@ lib/
 | ReplayWindow | `app/components/ReplayWindow.tsx` | REPLAY.EXE: a mix and an agent run side by side, each pair with the same ending, and where their paths split. One transport (Replay, Step, To the split, All) drives both decks. |
 | RafOsTerminal | `app/components/RafOsTerminal.tsx` | RAF OS. Opens on the shell (`app/components/raf-os/RafOsShell.tsx`); the venture review is program 1, with `◂ Menu`, F3 or `/menu` back. The shell stays mounted while the review runs, so its screen survives the round trip. |
 | RafOsShell | `app/components/raf-os/RafOsShell.tsx` | An ISPF-style option menu in 3270 colours (styles: `.raf-shell` in `globals.css`): `Command ===>`, history, Tab completion, F1/F3, a status line. `ask` answers from the fact sheet and prints its replay check. |
+| ExplodedStory | `app/components/lab/ExplodedStory.tsx` | The frame both history wings share: a timeline of eras, a 3D stage whose five layers lift off with tags, the era's story and layers beside it, its screen below. The 3D side is `exploded-scene.ts` (renderer, soft shadows, camera, layers, tags); a story passes its stages and a builder per era. |
 | CodeHistory | `app/components/lab/CodeHistory.tsx` | The Architecture Studio's second wing: five eras of coding as 3D machines that come apart (`code-history-scene.ts`). |
+| MixHistory | `app/components/lab/MixHistory.tsx` | The Studio's fourth wing, The art of the mix: two turntables, timecode vinyl, CDJs, all-in-ones, open decks, each a setup that comes apart (`mix-history-scene.ts`), unbranded. Today's stop cites its sources. |
 | CryptoHistory | `app/components/lab/CryptoHistory.tsx` | The Studio's third wing: nine stops from Caesar to the 2035 deadline, each with a toy to break (Caesar count, Enigma crib, DES key space, factoring, Shor's period, a lattice, a hybrid lock, qubit counts, Mosca's sum). Papers link to `PQC_READING`. |
 
 ## Security Considerations

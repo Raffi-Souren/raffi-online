@@ -11,7 +11,7 @@ import KonamiBalloon from "../components/easter/KonamiBalloon"
 import Taskbar from "./components/Taskbar"
 import RadioTuner from "./components/RadioTuner"
 import DesktopWelcome from "./components/DesktopWelcome"
-import WindowShell, { WindowActivityProvider } from "../components/ui/WindowShell"
+import { WindowActivityProvider } from "../components/ui/WindowShell"
 import { DEFAULT_LAB_SLUG, labSlugFromPath, type LabSlug } from "@/data/lab"
 import type { NotesTab } from "./components/NotesWindow"
 
@@ -22,7 +22,6 @@ const BlogrollWindow = dynamic(() => import("./components/BlogrollWindow"))
 const NotesWindow = dynamic(() => import("./components/NotesWindow"))
 const UnderConstructionWindow = dynamic(() => import("./components/UnderConstructionWindow"))
 const IPodWindow = dynamic(() => import("./components/IPodWindow"))
-const ProjectsWindow = dynamic(() => import("./components/ProjectsWindow"))
 const RaffiWorldWindow = dynamic(() => import("./components/RaffiWorldWindow"))
 const RafOsTerminal = dynamic(() => import("./components/RafOsTerminal"))
 const LabWindow = dynamic(() => import("./components/LabWindow"))
@@ -32,15 +31,15 @@ const ChangelogWindow = dynamic(() => import("./components/ChangelogWindow"))
 const ReplayWindow = dynamic(() => import("./components/ReplayWindow"))
 
 // Column by column on a wide screen: the everyday apps first, then the work.
-// The desktop keeps to these eight. Blogroll, REPLAY.EXE, CHANGELOG.txt, My
-// Computer and welcome.txt open from the Start menu.
+// The desktop keeps to these eight. Projects live in the Lab; REPLAY.EXE,
+// CHANGELOG.txt, My Computer and welcome.txt open from the Start menu.
 const DESKTOP_SHORTCUTS = [
   { action: "about", icon: "👤", label: "ABOUT", description: "Who’s behind this desktop" },
   { action: "news", icon: "📰", label: "NEWS", description: "Today’s edition" },
   { action: "ipod", icon: "🎧", label: "iPod", description: "Mixes & music" },
   { action: "games", icon: "🎮", label: "GAMES", description: "Pick up and play" },
-  { action: "lab", icon: "🧪", label: "LAB", description: "Experiments, papers & architecture" },
-  { action: "projects", icon: "🛠️", label: "PROJECTS", description: "Things being made" },
+  { action: "lab", icon: "🧪", label: "LAB", description: "Projects, experiments & papers" },
+  { action: "blogroll", icon: "🌐", label: "BLOGROLL", description: "Sites and people worth a visit" },
   { action: "notes", icon: "📝", label: "NOTES", description: "Writing, research & talks" },
   { action: "startup", icon: "💡", label: "RAF OS", description: "Terminal: ask, pitch review" },
 ] as const
@@ -57,7 +56,6 @@ const WINDOW_SLOTS = [
   "notes",
   "ipod",
   "world",
-  "projects",
   "startup",
   "counter",
   "lab",
@@ -93,7 +91,6 @@ export default function Home() {
     startup: false,
     counter: false,
     ipod: false,
-    projects: false,
     world: false,
     lab: false,
     system: false,
@@ -118,9 +115,12 @@ export default function Home() {
   const [windowOrder, setWindowOrder] = useState<string[]>([])
 
   useEffect(() => {
-    const initialLabSlug = labSlugFromPath(window.location.pathname)
+    // Projects moved into the Lab; old ?app=projects links open its Projects room.
+    const askedForProjects = new URLSearchParams(window.location.search).get("app") === "projects"
+    const initialLabSlug = askedForProjects ? "projects" : labSlugFromPath(window.location.pathname)
     if (initialLabSlug) setLabSlug(initialLabSlug)
-    const requestedApp = new URLSearchParams(window.location.search).get("app")
+    if (askedForProjects) window.history.replaceState(window.history.state, "", "/lab/projects")
+    const requestedApp = askedForProjects ? "lab" : new URLSearchParams(window.location.search).get("app")
     const app = requestedApp && WINDOW_SLOTS.some((name) => name === requestedApp) ? requestedApp : initialLabSlug ? "lab" : null
     if (app && WINDOW_SLOTS.some((name) => name === app)) {
       setOpenWindows((previous) => ({ ...previous, ...(initialLabSlug ? { lab: true } : {}), [app]: true }))
@@ -159,7 +159,9 @@ export default function Home() {
     })
   }
 
-  const openWindow = (windowName: string, requestedLabSlug?: LabSlug) => {
+  const openWindow = (windowName: string, requestedLabSlug?: LabSlug): void => {
+    // Projects is a room in the Lab now; RAF OS, the context menu and old links still ask for it by name.
+    if (windowName === "projects") return openWindow("lab", "projects")
     setMinimizedWindows((previous) => ({ ...previous, [windowName]: false }))
     setWindowNotice(null)
     if (windowName === "world") setWorldLaunched(true)
@@ -366,12 +368,6 @@ export default function Home() {
             }}
           />
         )
-      case "projects":
-        return (
-          <WindowShell title="PROJECTS" onClose={() => closeWindow("projects")}>
-            <ProjectsWindow />
-          </WindowShell>
-        )
       case "startup":
         return (
           <RafOsTerminal
@@ -424,7 +420,7 @@ export default function Home() {
           />
         )
       case "lab":
-        return <LabWindow isOpen={openWindows.lab} active={activeWindow === "lab" && !showStartMenu} slug={labSlug} onClose={() => closeWindow("lab")} onSelect={selectLabPost} onOpenNotes={() => {
+        return <LabWindow isOpen={openWindows.lab} active={activeWindow === "lab" && !showStartMenu} slug={labSlug} onClose={() => closeWindow("lab")} onSelect={selectLabPost} onOpenWindow={(name) => openWindow(name)} onOpenNotes={() => {
           setNotesTab("research")
           setNotesTabRequest((request) => request + 1)
           minimizeWindow("lab")

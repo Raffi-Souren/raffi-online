@@ -276,14 +276,14 @@ try {
       assert.deepEqual(evidence.clippedBy, [], "Start button is clipped by an overflow ancestor")
       const navigation = dialog(page).getByRole("navigation", { name: "Lab collection", exact: true })
       assert.deepEqual(await navigation.getByRole("link").evaluateAll((links) => links.map((link) => link.getAttribute("href"))), [
-        "/lab/tape-shelf", "/lab/research", "/lab/architecture-studio",
-      ], "The three experiment doors must stay available, with the archived one off the shelf")
+        "/lab/tape-shelf", "/lab/projects", "/lab/research", "/lab/architecture-studio",
+      ], "The four Lab doors must stay available, with the archived one off the shelf")
       if (viewport !== "desktop") {
         const row = await navigation.locator("a, button").evaluateAll((items) => items.map((item) => {
           const box = item.getBoundingClientRect()
           return { x: box.x, y: box.y, height: box.height }
         }))
-        assert.equal(row.length, 3, "Expected the three experiment links")
+        assert.equal(row.length, 4, "Expected the four Lab links")
         assert.ok(row.every((item) => Math.abs(item.y - row[0].y) <= 1 && item.height >= 44), "Phone Lab navigation wrapped or lost usable tap targets")
         assert.ok(row.every((item, index) => index === 0 || item.x > row[index - 1].x), "Phone Lab navigation must remain a horizontal row")
         assert.equal(await dialog(page).locator(".lab-subtitle").isVisible(), false, "Phone subtitle crowds the compact Lab header")
@@ -693,6 +693,73 @@ try {
       await codes.getByRole("table", { name: "The quantum scorecard", exact: true }).waitFor()
       await assertBounds(page)
       await screenshot(page, `${viewport}-crypto-history`)
+    })
+
+    await check("architecture-mix-wing", viewport, page, async () => {
+      await openLab(page, "architecture-studio")
+      const studio = page.locator('[data-lab-experiment="architecture-studio"]')
+      await studio.waitFor()
+      await studio.getByRole("group", { name: "Studio wings", exact: true }).getByRole("button", { name: "The art of the mix", exact: true }).click()
+      assert.equal(await studio.getAttribute("data-architecture-wing"), "mix")
+      const mix = page.locator("[data-mix-history]")
+      await mix.waitFor()
+      assert.equal(await mix.getAttribute("data-mix-history"), "vinyl", "The story starts at two turntables")
+      await page.waitForFunction(() => document.querySelector('[data-testid="mix-history-stage"]')?.dataset.historyRendered === "true"
+        || document.querySelector("[data-mix-history]")?.textContent.includes("The 3D view needs WebGL"), null, { timeout: 60_000 })
+      const rendered = await page.getByTestId("mix-history-stage").getAttribute("data-history-rendered") === "true"
+      // Every era brings track B, cut at 121, up to the 124 that's playing; the sleeve says so in pencil.
+      assert.match(await mix.locator("figure.era-screen").innerText(), /121 → 124/)
+      const eras = mix.getByRole("group", { name: "Eras", exact: true }).getByRole("button")
+      assert.equal(await eras.count(), 5)
+      await eras.nth(2).click()
+      assert.equal(await mix.getAttribute("data-mix-history"), "cdj")
+      await mix.getByRole("button", { name: "Break it apart", exact: true }).click()
+      if (rendered) {
+        await page.getByTestId("mix-history-stage").scrollIntoViewIfNeeded()
+        await page.waitForFunction(() => Number(document.querySelector('[data-testid="mix-history-stage"]')?.dataset.historySeparation) >= 0.99 && document.querySelector('[data-testid="mix-history-stage"]')?.dataset.historyEra === "cdj", null, { timeout: 30_000 })
+        const tags = await page.evaluate(() => [...document.querySelectorAll("[data-mix-history] .era-tag")]
+          .filter((tag) => getComputedStyle(tag).visibility === "visible")
+          .map((tag) => tag.querySelector("span").getBoundingClientRect().toJSON()))
+        assert.ok(tags.length >= 4, `Expected the layer tags on the pulled-apart booth, saw ${tags.length}`)
+        tags.forEach((a, i) => tags.slice(i + 1).forEach((b) => {
+          assert.ok(a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top, "Two layer tags overlap")
+        }))
+        await screenshot(page, `${viewport}-mix-history-apart`)
+      }
+      const layers = mix.getByRole("group", { name: "Setup layers", exact: true }).getByRole("button")
+      assert.equal(await layers.count(), 5)
+      await layers.nth(1).click()
+      assert.equal(await layers.nth(1).getAttribute("aria-pressed"), "true")
+      await eras.nth(4).click()
+      assert.equal(await mix.getAttribute("data-mix-history"), "open")
+      assert.match(await mix.locator("figure.era-screen").innerText(), /\+2\.48%/, "Software syncs to the exact pitch")
+      const sources = mix.locator("[data-era-sources] a")
+      assert.equal(await sources.count(), 3, "Today's stop cites its news")
+      assert.equal(await mix.locator('[data-era-sources] a[target="_blank"][rel~="noopener"]').count(), 3)
+      assert.equal(await mix.getByRole("button", { name: /Next era/ }).isDisabled(), true, "The story runs past today")
+      await assertBounds(page)
+      await screenshot(page, `${viewport}-mix-history`)
+    })
+
+    await check("projects-room", viewport, page, async () => {
+      // The old Projects window's link lands in the Lab's Projects room.
+      await page.goto(`${base}/?app=projects`, { waitUntil: "domcontentloaded" })
+      const bench = page.locator("[data-project-bench]")
+      await bench.waitFor({ timeout: 60_000 })
+      await page.waitForFunction(() => location.pathname === "/lab/projects")
+      assert.equal(await page.locator('[data-desktop-app="projects"]').count(), 0, "Projects left the desktop")
+      assert.equal(await page.locator('[data-desktop-app="blogroll"]').count(), 1, "Blogroll took its place")
+      const cards = bench.locator("li[data-project]")
+      assert.ok(await cards.count() >= 5, "Expected the project cards")
+      for (const link of await bench.locator('a[target="_blank"]').all()) assert.match(await link.getAttribute("rel"), /noopener/)
+      await assertBounds(page)
+      await screenshot(page, `${viewport}-projects-room`)
+      // The research project walks into its room in the Architecture Studio.
+      await bench.locator('li[data-project="LLM Output Drift Research"]').getByRole("button", { name: /Walk the architecture/ }).click()
+      const studio = page.locator('[data-lab-experiment="architecture-studio"]')
+      await studio.waitFor()
+      assert.equal(await studio.getAttribute("data-architecture-project"), "output-drift")
+      assert.equal(new URL(page.url()).pathname, "/lab/architecture-studio")
     })
 
     await check("os-motion-preference-updates-live", viewport, page, async () => {
