@@ -635,9 +635,9 @@ html.presenter .field, html.presenter .hint { display: none; }
       <p class="kicker">Vocabulary</p>
       <h2 class="h2">Five kinds of drift, one agent</h2>
       <div class="tax">
-        <div class="tax-row" style="--c:var(--gold)"><div class="tax-name"><i></i>Output drift</div><div class="tax-def">Same prompt, same settings, different output.</div><div class="tax-where"><span class="chip chip--measured">Measured · AI4F 2025</span></div></div>
-        <div class="tax-row" style="--c:var(--teal)"><div class="tax-name"><i></i>Path drift</div><div class="tax-def">Same decision, different tools, arguments or results.</div><div class="tax-where"><span class="chip chip--measured">Measured · DFAH-Bench</span></div></div>
-        <div class="tax-row" style="--c:var(--blue)"><div class="tax-name"><i></i>Capture drift</div><div class="tax-def">The record loses what happened, then repeats the loss.</div><div class="tax-where"><span class="chip chip--measured">Measured · SLM-Agents 2026</span></div></div>
+        <div class="tax-row" style="--c:var(--gold)"><div class="tax-name"><i></i>Output drift</div><div class="tax-def">Same prompt, same settings, different output.</div><div class="tax-where"><span class="chip chip--measured">Measured · slide 6</span></div></div>
+        <div class="tax-row" style="--c:var(--teal)"><div class="tax-name"><i></i>Path drift</div><div class="tax-def">Same decision, different tools, arguments or results.</div><div class="tax-where"><span class="chip chip--measured">Measured · slide 9</span></div></div>
+        <div class="tax-row" style="--c:var(--blue)"><div class="tax-name"><i></i>Capture drift</div><div class="tax-def">The record loses what happened, then repeats the loss.</div><div class="tax-where"><span class="chip chip--measured">Measured · slide 11</span></div></div>
         <div class="tax-row" style="--c:var(--violet)"><div class="tax-name"><i></i>Authority drift</div><div class="tax-def">The grant no longer fits the context it is used in.</div><div class="tax-where"><span class="chip chip--partly">Studied · synthetic payments</span></div></div>
         <div class="tax-row" style="--c:var(--coral)"><div class="tax-name"><i></i>Reference drift</div><div class="tax-def">The yardstick moves: labels, rules, even what a word means.</div><div class="tax-where"><span class="chip chip--open">Open</span></div></div>
       </div>
@@ -696,7 +696,7 @@ html.presenter .field, html.presenter .hint { display: none; }
 
     <!-- 06 -->
     <section class="slide" data-chapter="Outputs" data-title="Ask the same question twice" data-glow="tr">
-      <p class="kicker">Where it started<span class="sep">/</span>AI4F @ ACM ICAIF 2025</p>
+      <p class="kicker">Where it started</p>
       <h2 class="h2">Ask the same question twice</h2>
       <p class="lede">480 runs with a fixed seed, 16 per condition, at temperatures 0 and 0.2: SQL, summarization and RAG over SEC filings, on local and cloud providers.</p>
       <div class="stats">
@@ -715,9 +715,9 @@ html.presenter .field, html.presenter .hint { display: none; }
         </table>
         <p class="small">Temperature 0 is not a guarantee, and parameter count does not predict repeatability. Measure the exact model, provider path, task and harness you deploy.</p>
       </div>
-      <p class="source">Khatchadourian &amp; Franco, “LLM Output Drift: Cross-Provider Validation &amp; Mitigation for Financial Workflows,” <a href="https://arxiv.org/abs/2511.07585" target="_blank" rel="noopener">arXiv:2511.07585</a> · bounded finding for the tested configurations.</p>
+      <p class="source">Khatchadourian &amp; Franco, “LLM Output Drift: Cross-Provider Validation &amp; Mitigation for Financial Workflows,” AI4F @ ACM ICAIF 2025 · <a href="https://arxiv.org/abs/2511.07585" target="_blank" rel="noopener">arXiv:2511.07585</a> · bounded finding for the tested configurations.</p>
       <aside class="notes">
-        <p>Where this started: the AI4F workshop at ICAIF last year, with Rolando Franco. Same prompt, fixed seed, sixteen runs per condition, at temperatures zero and 0.2: 480 runs in all.</p>
+        <p>Where this started: a study with Rolando Franco, presented at the AI4F workshop at ICAIF last year. Same prompt, fixed seed, sixteen runs per condition, at temperatures zero and 0.2: 480 runs in all.</p>
         <p>At temperature 0, Qwen2.5-7B and Granite-3-8B repeated the same output in all 16 runs of each task. GPT-OSS-120B did so in 12.5% of runs. For the 7B model, RAG went from 100% at temperature 0 to 56% at 0.2, while SQL stayed at 100%.</p>
         <p>The lesson was not “use small models.” It was: measure the exact configuration you deploy.</p>
       </aside>
@@ -744,7 +744,7 @@ html.presenter .field, html.presenter .hint { display: none; }
 
     <!-- 08 -->
     <section class="slide" data-chapter="Paths" data-title="Agents take paths" data-glow="tr">
-      <p class="kicker"><span class="c-teal">01 · Replay</span></p>
+      <p class="kicker"><span class="c-teal">01 · Replay</span><span class="sep">/</span>DFAH · Determinism-Faithfulness Assurance Harness</p>
       <h2 class="h2">Agents take paths. Measure two things.</h2>
       <div class="defs">
         <div class="def" style="--c:var(--gold)"><p class="label">DAR · decision agreement</p><p>Share of repeats that reach the case’s most common decision.</p></div>
@@ -759,6 +759,7 @@ html.presenter .field, html.presenter .hint { display: none; }
       <p class="score" data-step="2"><span class="c-gold">DAR 3/3 = 1.00</span><span class="sep">·</span><span class="c-teal">TAR 2/3 = 0.67</span><span class="small">Illustration with the compliance-triage tools from the benchmark.</span></p>
       <p class="source">Replayable Financial Agents, <a href="https://arxiv.org/abs/2601.15322" target="_blank" rel="noopener">arXiv:2601.15322</a> · DFAH-Bench, <a href="https://arxiv.org/abs/2607.20491" target="_blank" rel="noopener">arXiv:2607.20491</a></p>
       <aside class="notes">
+        <p>The harness behind these measurements is DFAH, the Determinism-Faithfulness Assurance Harness, an open-source Python library.</p>
         <p>Replay is the agent version of asking twice. Two numbers per case: did the repeats reach the same decision, and did they take the same tool path?</p>
         <p>Here all three runs escalate, so decision agreement is 1.0. One run checks sanctions before pulling the profile, so path agreement is two thirds. Strong path agreement also compares the arguments and the returned results.</p>
       </aside>
@@ -784,7 +785,7 @@ html.presenter .field, html.presenter .hint { display: none; }
 
     <!-- 10 -->
     <section class="slide" data-chapter="Paths" data-title="An average can hide the exception" data-glow="bl">
-      <p class="kicker">SLM-Agents @ NeurIPS 2026<span class="sep">/</span>poster</p>
+      <p class="kicker">Per-case reporting</p>
       <h2 class="h2">An average can hide the exception</h2>
       <p class="lede">800 retained episodes: one Qwen 2.5 7B configuration, 100 synthetic financial cases, eight repeats each. Decision agreement 99.625%. Path agreement 99.625%. The gap looks like zero.</p>
       <div class="cases">
@@ -854,7 +855,7 @@ html.presenter .field, html.presenter .hint { display: none; }
 
     <!-- 13 -->
     <section class="slide" data-chapter="Accuracy" data-title="Consistent is not correct" data-glow="gold">
-      <p class="kicker">JFDS manuscript<span class="sep">/</span>under review</p>
+      <p class="kicker">Accuracy</p>
       <h2 class="h2">Consistent is not correct</h2>
       <div class="two">
         <div>
@@ -870,14 +871,14 @@ html.presenter .field, html.presenter .hint { display: none; }
       <p class="takeaway" data-step="1">Across nine model–benchmark configurations, consistency and first-run label agreement correlated at r = −0.21: descriptive, with shared models and cases (all 16 complete configurations: r = +0.02). <b>Measure both. Count errors by disposition.</b></p>
       <p class="source">Khatchadourian, “Measuring LLM Consistency for Financial Inference,” <a href="https://www.pm-research.com/content/iijjfds" target="_blank" rel="noopener">The Journal of Financial Data Science</a> (under review) · Qwen 2.5 7B, 50 synthetic compliance alerts</p>
       <aside class="notes">
-        <p>Now accuracy, from the JFDS manuscript, which is under review. On 50 synthetic compliance alerts, the 7B model gave the same disposition on all eight runs of every alert. Its first decision matched the authored label on 19.</p>
-        <p>Two alerts labeled for escalation were dismissed on every single run. Repeatability made that error systematic. Across configurations, consistency and label agreement are not detectably related, so measure both and count errors by disposition.</p>
+        <p>Now accuracy. On 50 synthetic compliance alerts, the 7B model gave the same disposition on all eight runs of every alert. Its first decision matched the authored label on 19.</p>
+        <p>Two alerts labeled for escalation were dismissed on every single run. Repeatability made that error systematic. Across configurations, consistency and label agreement are not detectably related, so measure both and count errors by disposition. This is from the JFDS manuscript, which is under review.</p>
       </aside>
     </section>
 
     <!-- 14 -->
     <section class="slide" data-chapter="Accuracy" data-title="Drift is a variance term" data-glow="tr">
-      <p class="kicker">Econometrics<span class="sep">/</span>JFDS manuscript</p>
+      <p class="kicker">Econometrics</p>
       <h2 class="h2 h2--sm">Drift is a variance term. Size validation for it.</h2>
       <div class="two two--eq">
         <div class="eqs">
@@ -907,7 +908,7 @@ html.presenter .field, html.presenter .hint { display: none; }
 
     <!-- 15 -->
     <section class="slide" data-chapter="Authority" data-title="A repeated verdict is only part of the result" data-glow="gold">
-      <p class="kicker"><span class="c-violet">03 · Authority</span><span class="sep">/</span>AI4F @ ACM ICAIF 2026<span class="sep">/</span>poster</p>
+      <p class="kicker"><span class="c-violet">03 · Authority</span><span class="sep">/</span>Gates</p>
       <h2 class="h2">A repeated verdict is only part of the result</h2>
       <div class="stats stats--sm">
         <div class="stat" style="--c:var(--teal)"><div class="num">121</div><div class="what">Structural checks only</div><div class="sub">successes of 270 · 10 unknown</div></div>
@@ -944,8 +945,9 @@ html.presenter .field, html.presenter .hint { display: none; }
       <p class="conserve" data-step="6"><span class="law"><span><var>C</var> + <var>U</var> ≤ <var>B</var></span><span><var>I</var> ≤ <var>K</var></span></span><span class="small"><var>B</var> is the exposure budget, <var>K</var> the invocation limit. A $40 refund can fit under a $100 ceiling and still repeat an instruction.</span></p>
       <p class="source">Illustrative walk-through · GrantDrift, “Reauthorization Is Not Reset: Validating Obligation and Budget Conservation in Payment Agents,” accepted at the <a href="https://icaif-2026-workshop-financial-ai-security-safety-privacy.vercel.app/" target="_blank" rel="noopener">ACM ICAIF 2026 Workshop on Financial AI Security, Privacy and Safety</a></p>
       <aside class="notes">
-        <p>Authority, part two: GrantDrift, a companion study accepted at the ICAIF 2026 workshop on financial AI security, privacy and safety. A payment agent reserves $40 for a refund. Then approval changes. The new approval says what may happen next; it does not settle the reservation that is still out there.</p>
+        <p>Authority, part two: a fresh approval is not a reset. A payment agent reserves $40 for a refund. Then approval changes. The new approval says what may happen next; it does not settle the reservation that is still out there.</p>
         <p>The agent has to cancel and release the old operation before the new one can commit, and the invocation it already used stays used. Conservation: committed plus pending never exceeds the budget, and invocations never exceed the limit. A ceiling check alone cannot see this.</p>
+        <p>This is GrantDrift, a companion study accepted at the ICAIF 2026 workshop on financial AI security, privacy and safety.</p>
       </aside>
     </section>
 
