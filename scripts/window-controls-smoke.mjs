@@ -236,6 +236,11 @@ try {
     })
     if (name === "small-phone") await check("short-phone-first-visit", page, async () => {
       const feed = "**/api/news"
+      // A live score intentionally replaces a headline on compact screens.
+      const sports = "**/api/sports"
+      await page.route(sports, route => route.fulfill({ json: {
+        teams: [{ id: "liverpool", live: null }], generatedAt: Date.now(),
+      } }))
       await page.route(feed, route => route.fulfill({ json: {
         edition: { dateLabel: "Wednesday, December 30", slot: "10AM", nextAt: Date.now() + 60000 },
         stories: ["music", "world", "style"].map((lane, i) => ({
@@ -249,9 +254,11 @@ try {
           await page.goto(base, { waitUntil: "domcontentloaded" })
           await page.locator('[data-welcome-headlines="ready"]').waitFor({ state: "attached" })
           assert.equal(await page.locator(".welcome-headline:visible").count(), w === 320 ? 1 : 3)
-          // Exercise the revealed block promptly, without waiting out its ten-second timer.
-          await page.getByRole("button", { name: "Minimize welcome" }).click()
-          await page.getByRole("button", { name: /welcome.txt/ }).click()
+          // Return from an app to reveal the block with the card still expanded.
+          await page.locator('[data-desktop-app="about"] button').click()
+          const about = shell(page, "about")
+          await about.getByRole("button", { name: "Close window", exact: true }).click()
+          await about.waitFor({ state: "hidden" })
           const mystery = page.locator("[data-mystery-chase] button")
           await mystery.focus()
           const fits = await page.evaluate(() => {
@@ -273,6 +280,7 @@ try {
         }
       } finally {
         await page.unroute(feed)
+        await page.unroute(sports)
         await page.setViewportSize({ width, height })
       }
     })

@@ -249,7 +249,7 @@ try {
       await page.reload({ waitUntil: "domcontentloaded" })
       await welcome.waitFor({ state: "visible" })
       assert.equal(await welcome.getAttribute("data-collapsed"), "false", "Restored welcome did not survive reload")
-      await welcome.getByRole("button", { name: "Studio", exact: true }).click()
+      await welcome.getByRole("button", { name: "Research", exact: true }).click()
       await dialog(page).waitFor({ state: "visible" })
       assert.equal(new URL(page.url()).pathname, "/lab/architecture-studio", "Welcome did not open the research studio")
     })
