@@ -35,10 +35,12 @@ export default function QuestionBlock({ onClick, active = true }: QuestionBlockP
     }, reducedMotion ? 250 : 800)
   }
 
-  if (!active) return null
+  // Keep the dock's flex item in place when the button hides. The desktop
+  // field is fixed, so it still takes no space in the wide taskbar.
   return (
-    <div className="mystery-field" data-mystery-chase="true" data-settled={settled}>
+    <div className="mystery-field" data-mystery-chase={active || undefined} data-settled={settled}>
       <button
+        hidden={!active}
         type="button"
         aria-label={settled ? "Play the secret level" : "Question block: unlock a secret level"}
         onClick={revealSurprise}

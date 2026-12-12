@@ -156,7 +156,8 @@ export default function Taskbar({
         overflow: "hidden",
       }}
     >
-      <div style={{ display: "flex", alignItems: "center", gap: "8px", flex: 1, minWidth: 0, overflow: "hidden", paddingBlock: "4px" }}>
+      {/* Tighten spacing on narrow screens to keep one full task in view beside the reserved block. */}
+      <div className="gap-1 min-[600px]:gap-2" style={{ display: "flex", alignItems: "center", flex: 1, minWidth: 0, overflow: "hidden", paddingBlock: "4px" }}>
         <button
           type="button"
           onClick={onStartClick}
@@ -222,12 +223,10 @@ export default function Taskbar({
 
         {/* Quick Launch section with pinned apps (Crates, Games, About) */}
         <div
-          className="gap-2 min-[520px]:gap-4 shadow-[1px_0px_0px_rgba(255,255,255,0.2)]"
+          className="gap-1 min-[600px]:gap-4 min-[600px]:mr-1 min-[600px]:pr-1 shadow-[1px_0px_0px_rgba(255,255,255,0.2)]"
           style={{
             display: "flex",
             alignItems: "center",
-            marginRight: "4px",
-            paddingRight: "4px",
             borderRight: "1px solid #1846A0",
             flexShrink: 0,
           }}
@@ -322,11 +321,10 @@ export default function Taskbar({
           <div
             role="group"
             aria-label="Open windows"
-            className="flex"
+            className="flex min-[600px]:mr-2"
             style={{
               gap: "4px",
               overflowX: "auto",
-              marginRight: "8px",
               flex: "1 1 auto",
               minWidth: 0,
             }}
@@ -355,8 +353,8 @@ export default function Taskbar({
                     fontSize: "12px",
                     borderRadius: "4px",
                     cursor: "pointer",
-                    minWidth: "clamp(72px, 22vw, 100px)",
-                    maxWidth: "160px",
+                    minWidth: "min(100%, clamp(72px, 22vw, 100px))",
+                    maxWidth: "min(160px, 100%)",
                     whiteSpace: "nowrap",
                     overflow: "hidden",
                     textOverflow: "ellipsis",
