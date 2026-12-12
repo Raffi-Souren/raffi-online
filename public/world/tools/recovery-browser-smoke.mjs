@@ -14,11 +14,20 @@ for(const kind of ['graphics','asset']){
   const frame=await p.locator('iframe[title="RAFFI WORLD"]').contentFrame()
   await frame.locator('#graphics-error').waitFor({state:'visible',timeout:90000})
   const copy=await frame.locator('#graphics-error').innerText();report.last={kind,copy};await p.screenshot({path:out+'/'+kind+'.png'})
-  if(kind==='graphics'){assert.match(copy,/cannot start 3D/);assert.match(copy,/hardware acceleration/);assert.equal(await frame.locator('#graphics-light').isVisible(),false)}
-  else assert.match(copy,/could not load/)
+  if(kind==='graphics'){
+    assert.match(copy,/cannot start 3D/)
+    assert.match(copy,/hardware acceleration/)
+    assert.doesNotMatch(copy,/after reloading/)
+    assert.equal(await frame.locator('#graphics-light').isVisible(),false)
+    assert.equal(await frame.locator('#graphics-shelf').evaluate(el=>el===document.activeElement),true)
+  } else {
+    assert.match(copy,/could not load/)
+    assert.equal(await frame.locator('#graphics-shelf').isVisible(),false)
+  }
   assert.doesNotMatch(copy,/checkpoint is|place is saved|verified local save/)
   await p.screenshot({path:out+'/'+kind+'.png'})
-  await p.getByRole('button',{name:'Game shelf',exact:true}).click()
+  if(kind==='graphics')await frame.locator('#graphics-shelf').press('Enter')
+  else await p.getByRole('button',{name:'Game shelf',exact:true}).click()
   await p.getByRole('dialog',{name:'Games',exact:true}).waitFor({state:'visible'})
   report.checks.push({kind,copy,shelf:true})
  }catch(e){report.failure=String(e);process.exitCode=1;break}finally{await b.close()}

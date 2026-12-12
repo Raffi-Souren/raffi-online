@@ -16,14 +16,50 @@ globalThis.matchMedia = () => ({ matches: true })
 window.devicePixelRatio = 2
 const { state } = await import('../engine/state.js')
 const { input, initInput, updateInput, resetInput } = await import('../engine/input.js')
-const elements = Object.fromEntries(['zone', 'base', 'knob', 'action', 'second', 'handbrake', 'touchRoot'].map(name => [name, new Surface()]))
+const elements = Object.fromEntries(['canvas', 'zone', 'base', 'knob', 'action', 'second', 'handbrake', 'touchRoot'].map(name => [name, new Surface()]))
+elements.canvas.clientWidth = 390
 initInput(elements)
 function emit(target, type, properties = {}) {
-  target.dispatchEvent(Object.assign(new Event(type, { cancelable: true }), { button: 0, clientX: 60, clientY: 80, ...properties }))
+  return target.dispatchEvent(Object.assign(new Event(type, { cancelable: true }), { button: 0, clientX: 60, clientY: 80, ...properties }))
 }
 function pointer(target, type, pointerId, clientX = 60, clientY = 80) { emit(target, type, { pointerId, clientX, clientY }) }
 function keyboard(type, code) { emit(window, type, { code, key: code }) }
 test.beforeEach(() => { resetInput(); state.ready = true; state.paused = false; document.hidden = false })
+
+test('Tab and activation keys stay native on the recovery screen, and Tab pauses during play', () => {
+  state.ready = false
+  for (const code of ['Tab', 'Space', 'Enter']) {
+    assert.equal(emit(window, 'keydown', { code }), true)
+    assert.equal(input.pressed.size, 0)
+  }
+  state.ready = true
+  assert.equal(emit(window, 'keydown', { code: 'Tab' }), false)
+  assert.ok(input.pressed.has('pause'))
+})
+
+test('an interrupted pinch leaves a fresh one-finger drag in control without changing zoom', () => {
+  const finger = (type, pointerId, clientX) => emit(elements.canvas, type, { pointerId, clientX, pointerType: 'touch' })
+  for (const [target, event] of [[window, 'blur'], [window, 'resize'], [document, 'visibilitychange'], [elements.canvas, 'lostpointercapture']]) {
+    finger('pointerdown', 1, 225)
+    finger('pointerdown', 2, 325)
+    finger('pointermove', 2, 305)
+    assert.equal(input.pinch, 1.25)
+    if (target === elements.canvas) {
+      finger(event, 1, 225)
+      finger(event, 2, 305)
+    } else {
+      document.hidden = true
+      emit(target, event)
+      document.hidden = false
+    }
+    finger('pointerdown', 3, 275)
+    finger('pointermove', 3, 325)
+    assert.equal(input.look.x, 50, event)
+    assert.equal(input.pinch, 1.25, event)
+    resetInput()
+    input.pinch = 1
+  }
+})
 
 test('a movement thumb and action thumb remain independent through a third pointer cancellation', () => {
   pointer(elements.zone, 'pointerdown', 1)

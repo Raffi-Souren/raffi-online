@@ -31,6 +31,14 @@ export const CHANGE_KINDS: Record<ChangeKind, { mark: string; label: string }> =
 
 export const CHANGELOG: readonly ChangeDay[] = [
   {
+    date: "2026-12-12",
+    changes: [
+      { kind: "tweak", open: "studio", text: "Studio now frames each machine as you take it apart, with a cutaway for browsers that can’t run 3D. Copy link remembers the room or era." },
+      { kind: "fix", open: "radio", text: "Escape closes the radio and leaves your window open. On a phone, the question block has its own spot on the taskbar." },
+      { kind: "tweak", open: "world", text: "Raffi World lets you step outside while the street fills in. Lights come on at dusk, even if you started in the morning." },
+    ],
+  },
+  {
     date: "2026-12-11",
     changes: [
       { kind: "tweak", open: "radio", text: "The boombox is tidier on phones: nothing on the tape window, the dial needle under the numbers, cleaner level meters, and a slimmer deck on small screens. With nothing loaded, Tune in sits higher." },

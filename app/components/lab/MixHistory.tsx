@@ -34,9 +34,11 @@ function MixScreen({ era }: { era: MixEra }) {
  * The art of the mix: bringing the next record in on the beat, from two
  * turntables to open decks. Each setup comes apart into layers.
  */
-export default function MixHistory({ active = true, motionPaused = false }: { active?: boolean; motionPaused?: boolean }) {
+export default function MixHistory({ era, onEraChange, active = true, motionPaused = false }: { era: string; onEraChange: (era: string) => void; active?: boolean; motionPaused?: boolean }) {
   return (
     <ExplodedStory<MixEraId>
+      eraId={getMixEra(era).id}
+      onEraChange={onEraChange}
       name="mix-history"
       title="The art of the mix"
       intro="One job, bringing the next record in on the beat, done five ways: from two turntables to decks you can build and code yourself. Break each setup apart to see what changed."

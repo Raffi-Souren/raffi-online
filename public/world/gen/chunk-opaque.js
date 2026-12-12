@@ -92,6 +92,10 @@ export function partitionOpaqueGeometry(pos, uvs, colors, indices, opts = {}) {
       }
     }
 
+    if (opts.lightAt?.[t]) {
+      bucket.lightAt ??= []
+      bucket.lightAt[bucket.indices.length / 3] = opts.lightAt[t]
+    }
     appendTri(bucket, pos, uvs, colors, i0, i1, i2, opts.normals)
     triCount++
   }

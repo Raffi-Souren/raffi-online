@@ -46,6 +46,7 @@
     calc(1rem + env(safe-area-inset-right, 0px)) 5rem
     calc(1rem + env(safe-area-inset-left, 0px));
   overflow-y: auto;
+  overflow-x: hidden;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
 }
@@ -59,8 +60,18 @@
   grid-column: 1 / -1;
   width: min(100%, 320px);
   justify-self: center;
-  margin-bottom: 0.25rem;
+  /* This slot takes the space left by the shortcuts and taskbar. Its
+     contents adapt to the available height, including safe areas and radio. */
+  container: welcome / size;
+  pointer-events: none;
 }
+.welcome-card {
+  pointer-events: auto;
+  max-height: 100%;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.desktop-shortcut [role="tooltip"] { left: 0; }
 
 @media (min-width: 768px) {
   /* Icons stand in tidy columns down the left, like a desktop someone keeps;
@@ -88,58 +99,42 @@
     grid-row: auto;
     position: absolute;
     top: 1.5rem;
-    right: 1.75rem;
+    right: max(1.75rem, env(safe-area-inset-right, 0px));
+    bottom: calc(56px + env(safe-area-inset-bottom, 0px));
     width: 330px;
     margin: 0;
     z-index: 21;
   }
-
+  body:has([data-radio-tuner]) .desktop-welcome {
+    bottom: calc(128px + env(safe-area-inset-bottom, 0px));
+  }
 }
 
 @media (min-width: 768px) and (max-height: 620px) {
   .desktop-shortcuts { grid-template-rows: repeat(4, 6.25rem); }
 }
 
-/* Wide phones are too short for icon columns with the card beside them.
-   Lay the same DOM out as rows instead, with the card across the top. */
+/* Wide phones on their side have space for both the card and three
+   short columns. Keep the card and app launchers accessible together. */
 @media (min-width: 768px) and (max-height: 500px) {
   .desktop-shortcuts {
-    display: grid;
-    grid-auto-flow: row;
-    grid-template-rows: none;
-    grid-auto-columns: auto;
-    justify-content: stretch;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    align-content: start;
-    gap: 0.5rem;
-    padding: 0.5rem 1rem 4rem;
+    grid-template-rows: repeat(3, 5.5rem);
+    grid-auto-columns: min(6.5rem, 13vw);
+    padding: 0.5rem max(0.5rem, env(safe-area-inset-left, 0px)) 4rem;
     overflow-y: auto;
   }
-
-  .desktop-shortcut {
-    position: static;
-    transform: none;
-  }
-
-  .desktop-welcome {
-    grid-column: 1 / -1;
-    position: static;
-    transform: none;
-    margin: 0.5rem 0;
-  }
-
+  .desktop-welcome { top: 0.5rem; }
 }
 
 /* Handheld mode. A phone held upright gets a home screen for thumbs rather
    than a shrunken desktop: four columns of apps sit low, within reach of a
    thumb, straight on the wallpaper. Today's card stays on top, and the sky
-   shows between. The empty row between them takes the spare height (`1fr`),
-   so on a short screen it shrinks to nothing and the page scrolls as before. */
+   shows between. The card can grow into the spare height above the apps. */
 @media (max-width: 767px) {
   .desktop-shortcuts {
     grid-template-columns: repeat(4, minmax(0, 7.5rem));
     /* The card, the wallpaper, then rows for the apps: the rows they don't use take no height. */
-    grid-template-rows: auto 1fr repeat(8, auto);
+    grid-template-rows: auto minmax(58px, 1fr) repeat(8, auto);
     justify-content: center;
     gap: 0;
     padding: calc(0.75rem + env(safe-area-inset-top, 0px)) calc(0.5rem + env(safe-area-inset-right, 0px)) 0.75rem
@@ -153,7 +148,7 @@
     grid-column: 1 / -1;
   }
   .desktop-welcome {
-    grid-row: 1;
+    grid-row: 1 / 3;
     margin-bottom: 0.75rem;
   }
   /* A loaded tape docks its now-playing bar (`.radio-bar-wrap`, 56px tall)
@@ -204,6 +199,16 @@
   .desktop-shortcut [role="tooltip"] {
     top: auto !important;
     bottom: calc(100% - 6px);
+    max-width: min(170px, 195%) !important;
+    overflow-wrap: anywhere;
+  }
+  /* Anchor tips on the inward edge of the outer columns. */
+  .desktop-shortcut:nth-last-child(4n + 1) [role="tooltip"] { left: auto; right: 0; }
+}
+@media (max-width: 767px) and (max-height: 680px) {
+  .desktop-shortcut > button {
+    min-height: 76px !important;
+    padding-block: 2px !important;
   }
 }
 
@@ -212,6 +217,8 @@
   .desktop-shortcuts {
     grid-template-columns: repeat(3, minmax(0, 7.5rem));
   }
+  .desktop-shortcut:nth-last-child(4n + 1) [role="tooltip"] { left: 0; right: auto; }
+  .desktop-shortcut:nth-last-child(3n) [role="tooltip"] { left: auto; right: 0; }
 }
 
 /* A phone on its side has the width for six to a row, and not the height for more rows. */
@@ -219,6 +226,7 @@
   .desktop-shortcuts {
     grid-template-columns: repeat(6, minmax(0, 6.5rem));
   }
+  .desktop-shortcut:nth-last-child(3) [role="tooltip"] { left: auto; right: 0; }
 }
 
 /* A tap presses the app in, like a button on a handheld. */
@@ -777,6 +785,31 @@ html {
 }
 
 /* The welcome is a quiet desktop note; only its playing cassette moves. */
+/* Reserve space for the launchers first. Headlines are also available in
+   NEWS, including on short screens with live scores or a docked player. */
+@container welcome (height < 515px) {
+  [data-welcome-scores] li + li { display: none; }
+  [data-welcome-scores] ~ [data-welcome-headlines] li:nth-child(n + 3) { display: none; }
+}
+@container welcome (height < 420px) {
+  [data-welcome-headlines] li:nth-child(n + 3),
+  [data-welcome-scores] ~ [data-welcome-headlines] li:nth-child(n + 2) { display: none; }
+}
+@container welcome (height < 345px) {
+  [data-welcome-headlines] li:nth-child(n + 2),
+  [data-welcome-scores] { display: none !important; }
+}
+@container welcome (height < 280px) {
+  [data-welcome-headlines] { margin-top: 2px !important; }
+  .welcome-headline-title { -webkit-line-clamp: 1 !important; }
+  .welcome-headline-title + span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+}
+@container welcome (height < 250px) {
+  [data-welcome-headlines] { display: none; }
+}
+@container welcome (height < 190px) {
+  [data-welcome-dateline] { display: none !important; }
+}
 .welcome-deck:hover {
   filter: brightness(1.04);
 }
@@ -837,7 +870,7 @@ html {
 .welcome-eq span:nth-child(2) { animation-delay: -0.45s; }
 .welcome-eq span:nth-child(3) { animation-delay: -0.2s; }
 .welcome-eq span:nth-child(4) { animation-delay: -0.65s; }
-.desktop-welcome[data-motion-paused="true"] .welcome-eq span {
+.welcome-card[data-motion-paused="true"] .welcome-eq span {
   animation-play-state: paused;
 }
 @keyframes welcome-eq {

@@ -35,7 +35,6 @@ import {
   trialDivide,
   universeAges,
   type CryptoEra,
-  type CryptoEraId,
   type CryptoToyId,
   type Vec,
 } from "@/lib/crypto-history"
@@ -344,13 +343,13 @@ function Stamp({ era }: { era: CryptoEra }) {
  * Breaking codes: nine stops from Caesar to the post-quantum deadline. Each
  * one has a lock, the way it fell or the threat to it, and a toy to try.
  */
-export default function CryptoHistory() {
-  const [eraId, setEraId] = useState<CryptoEraId>("by-hand")
-  const era = getCryptoEra(eraId)
+export default function CryptoHistory({ eraId: requested, onEraChange }: { eraId: string; onEraChange: (id: string) => void }) {
+  const era = getCryptoEra(requested)
+  const eraId = era.id
   const index = CRYPTO_ERAS.indexOf(era)
   const Toy = TOYS[era.toy]
   const papers = era.papers.map((id) => PQC_READING.find((paper) => paper.id === id)).filter((paper): paper is NonNullable<typeof paper> => paper !== undefined)
-  const goTo = (next: number) => setEraId(CRYPTO_ERAS[Math.max(0, Math.min(CRYPTO_ERAS.length - 1, next))].id)
+  const goTo = (next: number) => onEraChange(CRYPTO_ERAS[Math.max(0, Math.min(CRYPTO_ERAS.length - 1, next))].id)
   const stripRef = useRef<HTMLDivElement>(null)
 
   // Keep the current stop in view on a narrow strip, without moving the page.

@@ -37,6 +37,9 @@ export default function LabWindow({ isOpen, active, slug, onSelect, onClose, onO
   const [inView, setInView] = useState(false)
   const [revealed, setRevealed] = useState<LabSlug | null>(null)
   const [architectureProject, setArchitectureProject] = useState<ResearchArchitectureId>("dfah")
+  const studio = post.slug === "architecture-studio"
+  const [visit, setVisit] = useState(0)
+  const [studioSearch, setStudioSearch] = useState("")
   const [pageVisible, setPageVisible] = useState(true)
   const [shareState, setShareState] = useState<"idle" | "copied" | "fallback">("idle")
 
@@ -57,6 +60,7 @@ export default function LabWindow({ isOpen, active, slug, onSelect, onClose, onO
 
   useEffect(() => {
     setShareState("idle")
+    if (slug !== "architecture-studio") setStudioSearch("")
     document.title = `${post.title} · Raffi’s lab`
     scrollerRef.current?.scrollTo({ top: 0, behavior: "auto" })
   }, [slug, post.title])
@@ -90,10 +94,28 @@ export default function LabWindow({ isOpen, active, slug, onSelect, onClose, onO
     return () => window.clearTimeout(timer)
   }, [shareState])
 
+  useEffect(() => setShareState("idle"), [studioSearch])
+
+  // The desktop may foreground a different Studio link without remounting LAB.
+  useEffect(() => {
+    if (!studio) return
+    const navigate = () => {
+      setArchitectureProject("dfah")
+      setVisit(n => n + 1)
+      scrollerRef.current?.scrollTo({ top: 0 })
+    }
+    window.addEventListener("studio-navigate", navigate)
+    window.addEventListener("popstate", navigate)
+    return () => {
+      window.removeEventListener("studio-navigate", navigate)
+      window.removeEventListener("popstate", navigate)
+    }
+  }, [studio])
+
   if (!isOpen) return null
   const running = active && inView && pageVisible
   const motionPaused = reducedMotion
-  const linkPath = `/lab/${post.slug}`
+  const linkPath = `/lab/${post.slug}` + (studio && studioSearch ? `?${studioSearch}` : "")
   const openProjectRoom = (room: ProjectRoom) => {
     if (room === "output-drift") {
       setArchitectureProject("output-drift")
@@ -109,10 +131,15 @@ export default function LabWindow({ isOpen, active, slug, onSelect, onClose, onO
     }
   }
 
+  const copyButton = (
+    <button type="button" onClick={copyLink} aria-label="Copy experiment link" className="hover:brightness-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#245dda]" style={{ display: "flex", flexShrink: 0, alignItems: "center", gap: 5, fontSize: 11, color: "#163f77", minHeight: 44, padding: "6px 9px", border: "1px solid #7f9db9", borderRadius: 3, background: "#f5f4ec", boxShadow: "inset 0 1px 0 #fff" }}><Link2 size={13} aria-hidden="true" /><span aria-live="polite">{shareState === "copied" ? "Link copied" : "Copy link"}</span></button>
+  )
+
   return (
     <WindowShell title="LAB" onClose={onClose} fullBleed maxWidth="1120px">
       <div className="lab-window" style={{ display: "flex", flexDirection: "column", height: "min(780px, calc(100dvh - 156px))", minHeight: 120, background: "#ece9d8", color: "#1d2c43" }}>
-        <header style={{ padding: "var(--lab-header-padding, 10px 14px 8px)", borderBottom: "1px solid #8ba4c4", boxShadow: "inset 0 -1px 0 #fff", flexShrink: 0, minWidth: 0 }}>
+        <header style={{ display: studio ? "flex" : "block", gap: 8, alignItems: "center", padding: studio ? "4px 10px" : "var(--lab-header-padding, 10px 14px 8px)", borderBottom: "1px solid #8ba4c4", boxShadow: "inset 0 -1px 0 #fff", flexShrink: 0, minWidth: 0 }}>
+          {!studio && <>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
             <div style={{ display: "flex", alignItems: "center", gap: 9 }}>
               <FlaskConical size={20} strokeWidth={1.7} color="#245edb" aria-hidden="true" />
@@ -120,39 +147,45 @@ export default function LabWindow({ isOpen, active, slug, onSelect, onClose, onO
             </div>
           </div>
           <p className="lab-subtitle" style={{ margin: "3px 0 7px", fontSize: 11, lineHeight: 1.5, color: "#405c7d" }}>Filed under play. Music, projects, experiments, and the work behind them.</p>
-          <nav ref={navigationRef} aria-label="Lab collection" style={{ position: "relative", display: "flex", gap: 4, flexWrap: "nowrap", overflowX: "auto", overflowY: "hidden", maxWidth: "100%", padding: "3px 2px", marginTop: "var(--lab-navigation-gap, 0px)", scrollbarWidth: "thin", scrollbarColor: "#9bb4d5 #ece9d8" }}>
+          </>}
+          <nav ref={navigationRef} aria-label="Lab collection" style={{ flex: 1, minWidth: 0, position: "relative", display: "flex", gap: 4, flexWrap: "nowrap", overflowX: "auto", overflowY: "hidden", maxWidth: "100%", padding: "3px 2px", marginTop: "var(--lab-navigation-gap, 0px)", scrollbarWidth: "thin", scrollbarColor: "#9bb4d5 #ece9d8" }}>
             {LAB_POSTS.map((entry) => {
               const Icon = roomIcons[entry.slug]
               return (
               <a key={entry.slug} href={`/lab/${entry.slug}`} aria-current={entry.slug === slug ? "page" : undefined} onClick={(event) => {
                 if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return
                 event.preventDefault()
+                if (entry.slug === "architecture-studio") setArchitectureProject("dfah")
                 onSelect(entry.slug)
               }} className="hover:brightness-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#245dda]" style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 6, flexShrink: 0, whiteSpace: "nowrap", padding: "8px 11px", minHeight: 44, border: "1px solid", borderColor: entry.slug === slug ? "#316ac5" : "#aca899", background: entry.slug === slug ? "#dce9fa" : "#f5f4ec", boxShadow: entry.slug === slug ? "inset 0 1px 2px #b0c5e2" : "inset 0 1px 0 #fff", color: "#123567", borderRadius: 3, fontSize: 12, fontWeight: entry.slug === slug ? 700 : 400, textDecoration: "none" }}><Icon size={15} color={entry.slug === slug ? "#174fb0" : "#55758f"} aria-hidden="true" />{entry.title}</a>
               )
             })}
           </nav>
+          {studio && copyButton}
         </header>
         <div ref={scrollerRef} data-lab-scroll="true" style={{ overflowY: "auto", overscrollBehavior: "contain", minHeight: 0, flex: 1, background: "#fff" }}>
           <article aria-labelledby="lab-post-title" data-lab-post={post.slug}>
-            <div style={{ padding: "var(--lab-post-padding, 12px 16px 14px)", background: "#f4f8fd", borderBottom: "1px solid #c8d6e8" }}>
+            {studio ? (
+              <h1 id="lab-post-title" className="sr-only">{post.title}</h1>
+            ) : <div style={{ padding: "var(--lab-post-padding, 12px 16px 14px)", background: "#f4f8fd", borderBottom: "1px solid #c8d6e8" }}>
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 8 }}>
                 <p style={{ margin: "0 0 4px", fontSize: 11, color: "#4b6484" }}>{isArchivedLabPost(post.slug) && <span data-lab-archived="true" style={{ marginRight: 7, padding: "1px 6px", border: "1px solid #b8c9df", borderRadius: 3, background: "#fff", color: "#4b607a", fontWeight: 700, letterSpacing: ".06em", textTransform: "uppercase", fontSize: 10 }}>Archived</span>}{post.medium} <span aria-hidden="true">/</span> <time dateTime={post.date}>{new Date(`${post.date}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" })}</time></p>
-                <button type="button" onClick={copyLink} aria-label="Copy experiment link" className="hover:brightness-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#245dda]" style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 11, color: "#163f77", minHeight: 44, padding: "6px 9px", border: "1px solid #7f9db9", borderRadius: 3, background: "#f5f4ec", boxShadow: "inset 0 1px 0 #fff" }}><Link2 size={13} aria-hidden="true" /><span aria-live="polite">{shareState === "copied" ? "Link copied" : "Copy link"}</span></button>
+                {copyButton}
               </div>
               <h2 id="lab-post-title" style={{ margin: "0 0 5px", color: "#0a246a", fontSize: 22, lineHeight: 1.25, fontWeight: 700 }}>{post.title}</h2>
               <p style={{ margin: "0 0 4px", fontSize: 13, lineHeight: 1.5 }}>{post.caption}</p>
               <p style={{ margin: 0, fontSize: 12, lineHeight: 1.65, color: "#4b607a", maxWidth: 650 }}>{post.description}</p>
-              {shareState === "fallback" && <a href={linkPath} style={{ display: "block", marginTop: 8, color: "#24599a", overflowWrap: "anywhere", fontSize: 12 }}>Open or copy this experiment’s link: {linkPath}</a>}
-            </div>
+            </div>}
+            {shareState === "fallback" && <a href={linkPath} style={{ display: "block", marginTop: 8, color: "#24599a", overflowWrap: "anywhere", fontSize: 12 }}>Open or copy this experiment’s link: {linkPath}</a>}
             <div ref={stageRef} data-lab-stage={post.slug} style={{ minHeight: 250 }}>
               {(inView || revealed === slug) && (post.slug === "tape-shelf" ? <TapeShelf key={post.slug} active={running} motionPaused={motionPaused} /> : post.slug === "gear-anatomy" ? <GearAnatomy key={post.slug} active={running} motionPaused={motionPaused} /> : post.slug === "projects" ? <ProjectBench key={post.slug} onOpenRoom={openProjectRoom} /> : post.slug === "research" ? <ResearchShelf key={post.slug} onOpenNotes={onOpenNotes} onOpenArchitecture={(project) => {
                 setArchitectureProject(project)
                 onSelect("architecture-studio")
-              }} /> : <ResearchArchitecture key={post.slug} active={running} motionPaused={motionPaused} initialProject={architectureProject} onOpenResearch={() => onSelect("research")} />)}
+              }} /> : <ResearchArchitecture key={visit} onLinkChange={setStudioSearch} active={running} motionPaused={motionPaused} initialProject={architectureProject} onOpenResearch={() => onSelect("research")} />)}
             </div>
             <details key={post.slug} style={{ margin: "12px 16px 20px", border: "1px solid #b8c9df", background: "#f4f8fd", padding: "0 12px", fontSize: 12 }}>
               <summary className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#245dda]" style={{ cursor: "pointer", minHeight: 44, lineHeight: "44px", color: "#0a246a", fontWeight: 700 }}>Build notes & references</summary>
+              {studio && <p style={{ lineHeight: 1.6 }}>{post.description} <time dateTime={post.date}>{post.date}</time></p>}
               <ol style={{ paddingLeft: 20, margin: "7px 0 12px", lineHeight: 1.8, maxWidth: 720 }}>{post.notes.map((note) => <li key={note} style={{ paddingLeft: 3, marginBottom: 6 }}>{note}</li>)}</ol>
               <p style={{ margin: "12px 0 5px", color: "#4b607a" }}>References</p>
               {post.references.map((reference) => <a key={reference.url} href={reference.url} target="_blank" rel="noopener noreferrer" className="hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#245dda]" style={{ display: "flex", alignItems: "center", color: "#003399", minHeight: 44, padding: "7px 0", width: "fit-content", maxWidth: "100%", overflowWrap: "anywhere" }}>{reference.label}</a>)}

@@ -729,6 +729,7 @@ export function buildAtlas(blocks, dialogue, seed = 'atlas') {
     roughnessTexture,
     bumpTexture, metalnessTexture, emissiveTexture,
     lightSources: [],
+    windowLights: [],
     signLabels: { ...signage, ...Object.fromEntries(SHOP_WORDS.map((text, i) => ['shop-' + i, text])) },
     shopCount: SHOP_WORDS.length,
     billboardCount: (signage.billboards || []).length,

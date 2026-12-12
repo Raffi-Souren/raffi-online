@@ -28,6 +28,8 @@ export type SceneFactory<Id extends string> = (
 
 interface ExplodedStoryProps<Id extends string> {
   /** Names the story's root attribute and its stage, e.g. "code-history" gives data-code-history and the code-history-stage test id. */
+  eraId: Id
+  onEraChange: (id: Id) => void
   name: string
   title: string
   intro: string
@@ -49,8 +51,7 @@ interface ExplodedStoryProps<Id extends string> {
  * beside it, and the era's screen below. The art of code and the art of the
  * mix both use it.
  */
-export default function ExplodedStory<Id extends string>({ name, title, intro, eras, loadScene, screen, stageLabel, booting, layersLabel, footnote, active = true, motionPaused = false }: ExplodedStoryProps<Id>) {
-  const [eraId, setEraId] = useState<Id>(eras[0].id)
+export default function ExplodedStory<Id extends string>({ eraId, onEraChange, name, title, intro, eras, loadScene, screen, stageLabel, booting, layersLabel, footnote, active = true, motionPaused = false }: ExplodedStoryProps<Id>) {
   const [separation, setSeparation] = useState(0)
   const [selectedLayer, setSelectedLayer] = useState(4)
   const [reducedMotion, setReducedMotion] = useState(true)
@@ -83,7 +84,7 @@ export default function ExplodedStory<Id extends string>({ name, title, intro, e
     tags.forEach(({ label, tag, x, y, visible }, layer) => {
       if (!label || !tag) return
       const { lift, shift } = placements[layer]
-      label.style.visibility = visible ? "visible" : "hidden"
+      label.style.visibility = visible && !placements[layer].hidden ? "visible" : "hidden"
       label.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`
       tag.style.transform = shift ? `translateX(${shift.toFixed(1)}px)` : ""
       const pin = label.lastElementChild as HTMLElement | null
@@ -117,11 +118,22 @@ export default function ExplodedStory<Id extends string>({ name, title, intro, e
 
   useEffect(() => {
     sceneRef.current?.update({ era: eraId, separation, selectedLayer, active, motionPaused: motionPaused || reducedMotion })
-  }, [eraId, separation, selectedLayer, active, motionPaused, reducedMotion])
+  }, [eraId, separation, selectedLayer, active, motionPaused, reducedMotion, ready])
+
+  const strip = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const timeline = strip.current
+    const current = timeline?.querySelector<HTMLElement>('[aria-pressed="true"]')
+    if (!timeline || !current) return
+    const rect = current.getBoundingClientRect()
+    const viewport = timeline.getBoundingClientRect()
+    if (rect.left < viewport.left) timeline.scrollLeft -= viewport.left - rect.left + 2
+    if (rect.right > viewport.right) timeline.scrollLeft += rect.right - viewport.right + 2
+  }, [eraId])
 
   const goTo = (next: number) => {
     const target = eras[Math.max(0, Math.min(eras.length - 1, next))]
-    setEraId(target.id)
+    onEraChange(target.id)
     setSelectedLayer(4)
   }
   // Top layer first, the way you'd lift them off.
@@ -132,10 +144,9 @@ export default function ExplodedStory<Id extends string>({ name, title, intro, e
 
   return (
     <div {...root} data-exploded-story={name}>
-      <div style={{ padding: "14px 18px 12px", borderBottom: "1px solid #c4d0d9" }}>
-        <h4 style={{ margin: 0, fontSize: 18, fontWeight: 700, letterSpacing: -0.3 }}>{title}</h4>
-        <p style={{ margin: "5px 0 12px", fontSize: 12, lineHeight: 1.6, color: "#5b7285", maxWidth: 640 }}>{intro}</p>
-        <div role="group" aria-label="Eras" className="era-timeline">
+      <div style={{ padding: "7px 12px", borderBottom: "1px solid #c4d0d9" }}>
+        <h4 className="sr-only">{title}</h4>
+        <div ref={strip} role="group" aria-label="Eras" className="era-timeline">
           {eras.map((entry, entryIndex) => (
             <button key={entry.id} type="button" aria-pressed={entry.id === eraId} onClick={() => goTo(entryIndex)} className={`era-stop ${focus}`}>
               <span className="era-stop-years">{entry.years}</span>
@@ -146,9 +157,10 @@ export default function ExplodedStory<Id extends string>({ name, title, intro, e
       </div>
 
       <div className="exploded-story-body">
-        <div style={{ minWidth: 0, background: "#0d1218" }}>
-          <div style={{ position: "relative", height: "clamp(290px, 50vw, 440px)" }}>
-            <div ref={hostRef} data-testid={`${name}-stage`} role="img" aria-label={stageLabel(era)} style={{ width: "100%", height: "100%", overflow: "hidden" }} />
+        <div style={{ minWidth: 0, background: "#0d1218", alignSelf: "start" }}>
+          {/* Leave room for the Lab title bar, navigation and era strip on short laptops. */}
+          <div style={{ position: "relative", height: "clamp(290px, min(50vw, 100dvh - 360px), 440px)" }}>
+            <div ref={hostRef} aria-hidden={unavailable} data-testid={`${name}-stage`} role="img" aria-label={stageLabel(era)} style={{ width: "100%", height: "100%", overflow: "hidden" }} />
             {ready && !unavailable && (
               // Tags for the pulled-apart layers; the layer list beside the stage is the keyboard route.
               <div aria-hidden="true" style={{ position: "absolute", inset: 0, overflow: "hidden", pointerEvents: "none" }}>
@@ -169,16 +181,20 @@ export default function ExplodedStory<Id extends string>({ name, title, intro, e
                 ))}
               </div>
             )}
-            {(!ready || unavailable) && (
-              <div role="status" style={{ position: "absolute", inset: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 12, padding: 24, textAlign: "center", color: "#c9d6df", fontSize: 13 }}>
-                <Layers size={28} color="#9cc4ff" aria-hidden="true" />
-                <span>{unavailable ? "The 3D view needs WebGL. The story and the screens below still work." : booting}</span>
-                {unavailable && <button type="button" onClick={() => setAttempt((value) => value + 1)} className={focus} style={button}>Try 3D again</button>}
+            {unavailable ? (
+              <Cutaway era={era} apart={separation > 0} layer={selectedLayer} />
+            ) : !ready && (
+              <div role="status" style={{ position: "absolute", inset: 0, display: "grid", placeContent: "center", gap: 12, justifyItems: "center", color: "#c9d6df", fontSize: 13 }}>
+                <Layers size={28} color="#9cc4ff" aria-hidden="true" />{booting}
               </div>
             )}
           </div>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, padding: "8px 12px", minHeight: 52, borderTop: "1px solid #24303c", color: "#9fb1c2", fontSize: 10 }}>
-            <span>Drag to turn · scroll or pinch to zoom</span>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, padding: "8px 12px", minHeight: 52, borderTop: "1px solid #324557", background: "#142130", color: "#c2d2e1", fontSize: 11 }}>
+            {unavailable ? <>
+              <span role="status">Illustration · 3D requires WebGL</span>
+              <button type="button" onClick={() => setAttempt(value => value + 1)} className={focus} style={button}>Retry 3D</button>
+            </> : <>
+            <span>Drag to turn · pinch or use +/− to zoom</span>
             <div role="group" aria-label="History camera controls" style={{ display: "flex", gap: 4 }}>
               <button type="button" disabled={!ready || unavailable} aria-label="Turn left" onClick={() => sceneRef.current?.rotate(-1)} className={focus} style={{ ...button, padding: 7 }}><RotateCcw size={13} /></button>
               <button type="button" disabled={!ready || unavailable} aria-label="Turn right" onClick={() => sceneRef.current?.rotate(1)} className={focus} style={{ ...button, padding: 7 }}><RotateCw size={13} /></button>
@@ -186,6 +202,7 @@ export default function ExplodedStory<Id extends string>({ name, title, intro, e
               <button type="button" disabled={!ready || unavailable} aria-label="Zoom in" onClick={() => sceneRef.current?.zoom(1)} className={focus} style={{ ...button, padding: 7 }}><Plus size={13} /></button>
               <button type="button" disabled={!ready || unavailable} onClick={() => sceneRef.current?.reset()} className={focus} style={{ ...button, padding: "7px 9px" }}>Reset</button>
             </div>
+            </>}
           </div>
         </div>
 
@@ -206,13 +223,13 @@ export default function ExplodedStory<Id extends string>({ name, title, intro, e
               <Layers size={14} aria-hidden="true" />{separation > 0 ? "Put it back together" : "Break it apart"}
             </button>
           </div>
-          <label style={{ display: "flex", flexDirection: "column", gap: 6, margin: "12px 0", fontSize: 11, color: "#4f677b" }}>
+          {!unavailable && <label style={{ display: "flex", flexDirection: "column", gap: 6, margin: "12px 0", fontSize: 11, color: "#4f677b" }}>
             <span style={{ display: "flex", justifyContent: "space-between" }}>Layer separation <output>{Math.round(separation * 100)}%</output></span>
             <input type="range" min="0" max="1" step="0.01" value={separation} aria-label="Layer separation" onChange={(event) => setSeparation(Number(event.target.value))} className={focus} style={{ width: "100%", accentColor: "#225fa5", minHeight: 24, margin: 0, cursor: "pointer" }} />
-          </label>
-          <div role="group" aria-label={layersLabel} style={{ display: "grid", gap: 3 }}>
+          </label>}
+          <div role="group" aria-label={layersLabel} style={{ display: "grid", gap: 3, marginTop: 10 }}>
             {layerOrder.map((layer, position) => (
-              <button key={layer.label} type="button" aria-pressed={selectedLayer === layer.layerIndex} onClick={() => setSelectedLayer(layer.layerIndex)} className={focus} style={{ ...button, justifyContent: "flex-start", gap: 8, minHeight: 34, padding: "6px 8px", background: selectedLayer === layer.layerIndex ? "#dbe7f1" : "transparent", borderColor: selectedLayer === layer.layerIndex ? "#6489ad" : "transparent" }}>
+              <button key={layer.label} type="button" aria-pressed={selectedLayer === layer.layerIndex} onClick={() => { setSelectedLayer(layer.layerIndex); if (unavailable) setSeparation(1) }} className={focus} style={{ ...button, justifyContent: "flex-start", gap: 8, minHeight: 34, padding: "6px 8px", background: selectedLayer === layer.layerIndex ? "#dbe7f1" : "transparent", borderColor: selectedLayer === layer.layerIndex ? "#6489ad" : "transparent" }}>
                 <span style={{ color: "#648098", fontVariantNumeric: "tabular-nums", fontSize: 11 }}>{String(position + 1).padStart(2, "0")}</span>
                 {layer.label}
               </button>
@@ -223,6 +240,7 @@ export default function ExplodedStory<Id extends string>({ name, title, intro, e
       </div>
 
       <div style={{ padding: "14px 16px 4px", borderTop: "1px solid #c4d0d9" }}>
+        <p style={{ margin: "0 0 12px", fontSize: 12, lineHeight: 1.6, color: "#475d70" }}>{intro}</p>
         {screen(era)}
       </div>
 
@@ -241,5 +259,41 @@ export default function ExplodedStory<Id extends string>({ name, title, intro, e
         }
       `}</style>
     </div>
+  )
+}
+
+
+// Projected anchors on the 640 × 460 illustrations, in assembly order.
+const anchors: Record<string, number[][]> = {
+  assembler: [[234.9, 84.8], [364.3, 254.5], [335.5, 175.8], [489.3, 256.7], [440.7, 44.4]],
+  code: [[528.2, 282.5], [528.2, 199.3], [213, 237.1], [287.3, 56.9], [211, 71.9]],
+  completion: [[489.1, 237.9], [489.1, 126.7], [252.3, 245.3], [326.6, 53.4], [271.3, 114.7]],
+  ide: [[395.5, 372.1], [192.8, 314.5], [313, 109.5], [522.7, 177.9], [420.7, 86.5]],
+  agents: [[137.7, 274], [157.3, 211.5], [381.3, 212.7], [384, 25.9], [294.7, 74]],
+  vinyl: [[124.7, 243.9], [174.2, 167.6], [303.3, 170.5], [492.2, 145.8], [190.9, 43.3]],
+  timecode: [[95.6, 243], [156.5, 158], [295.8, 153.4], [424.5, 75.9], [376.1, 34.5]],
+  cdj: [[109.1, 277.3], [314.5, 188.3], [145.1, 188.9], [184.8, 137.6], [467, 115.4]],
+  standalone: [[128.6, 266.2], [394, 228.1], [302.1, 192.8], [200.6, 121.3], [369.6, 39.4]],
+  open: [[228.6, 285.7], [315.5, 181.9], [316.6, 167.8], [361.5, 35.5], [428.2, 232.2]],
+}
+
+function Cutaway({ era, apart, layer }: { era: StoryEra<string>; apart: boolean; layer: number }) {
+  const [x, y] = anchors[era.id][layer]
+  const left = x < 320
+  const label = era.layers[layer].label
+  const textY = Math.max(28, y - 42)
+  return (
+    <svg data-cutaway={era.id} viewBox="0 0 640 460" role="img"
+      aria-label={apart ? `${era.label} apart, showing ${label}` : `${era.label} assembled`}
+      style={{ position: "absolute", inset: 0, width: "100%", height: "100%", background: "radial-gradient(ellipse at 48% 45%, #354960, #152334 68%, #101c2c)" }}>
+      <image width="640" height="460" href={`/lab/cutaways/${era.id}${apart ? "-open" : ""}.webp`} />
+      {apart && <g>
+        <path d={`M${x} ${y} V${textY} H${left ? 18 : 622}`} fill="none" stroke="#acd8ff" strokeWidth="2" />
+        <circle cx={x} cy={y} r="5" stroke="#183148" strokeWidth="2" fill="#9cd7ff" />
+        <text x={left ? 18 : 622} y={textY - 6} textAnchor={left ? "start" : "end"} fontSize="17" fontWeight="bold" fill="white" paintOrder="stroke" stroke="#152334" strokeWidth="4">
+          {String(5 - layer).padStart(2, "0")} {label}
+        </text>
+      </g>}
+    </svg>
   )
 }

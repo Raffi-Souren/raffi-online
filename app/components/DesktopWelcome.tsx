@@ -103,7 +103,7 @@ export default function DesktopWelcome({ collapsed, onCollapsedChange: setCollap
 
   return (
     <section
-      className="desktop-welcome"
+      className="welcome-card"
       data-desktop-welcome="true"
       data-collapsed={collapsed}
       data-motion-paused={reducedMotion}

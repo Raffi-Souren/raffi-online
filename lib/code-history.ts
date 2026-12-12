@@ -227,10 +227,33 @@ export interface TagSpot {
 export interface TagPlacement {
   lift: number
   shift: number
+  hidden?: boolean
 }
 
 export const TAG_PIN = 12
 const TAG_GAP = 4
+
+/** Fit the history stage in camera space. The camera's zoom stays a separate
+ * user control, so a resize or a change in separation never resets it. */
+export function historyFrame(
+  bounds: { min: { x: number; y: number }; max: { x: number; y: number } },
+  width: number, height: number, separation: number,
+) {
+  const { min, max } = bounds
+  const margin = Math.min(24, 0.065 * Math.min(width, height))
+  // Make room for two rows of tags gradually, before they appear.
+  const header = Math.min(TAG_PIN + 36, height * 0.23) * Math.min(1, separation / 0.45)
+  const units = Math.max(
+    (max.x - min.x) / (width - 2 * margin),
+    (max.y - min.y) / (height - 2 * margin - header),
+  )
+  const x = (min.x + max.x) / 2
+  const y = (min.y + max.y + header * units) / 2
+  return {
+    left: x - width * units / 2, right: x + width * units / 2,
+    top: y + height * units / 2, bottom: y - height * units / 2,
+  }
+}
 
 /**
  * Keeps the pulled-apart layers' tags from covering each other. Each tag first
@@ -240,31 +263,39 @@ const TAG_GAP = 4
 export function placeTags(tags: readonly TagSpot[], bounds: { width: number; height: number }, order: readonly number[]): TagPlacement[] {
   const out: TagPlacement[] = tags.map(() => ({ lift: 0, shift: 0 }))
   const taken: Array<{ left: number; right: number; top: number; bottom: number }> = []
-  for (const index of order) {
+  // Five tags, with the preferred placement tried first. Back up when a
+  // centered tag would leave a neighbor no room near the top or a side.
+  function place(position: number, allowHiding: boolean): boolean {
+    if (position === order.length) return true
+    const index = order[position]
     const tag = tags[index]
-    if (!tag?.visible || !tag.width) continue
-    // The pin stays under the tag, so it slides at most this far either way.
+    if (!tag?.visible || !tag.width) return place(position + 1, allowHiding)
     const reach = Math.max(0, tag.width / 2 - 6)
-    const inside = Math.min(reach, Math.max(-reach, Math.max(0, 4 - (tag.x - tag.width / 2)) - Math.max(0, tag.x + tag.width / 2 - (bounds.width - 4))))
-    const box = (lift: number, shift: number) => {
-      const left = tag.x - tag.width / 2 + shift
+    const leftmost = Math.max(-reach, TAG_GAP - tag.x + tag.width / 2)
+    const rightmost = Math.min(reach, bounds.width - TAG_GAP - tag.x - tag.width / 2)
+    const preferred = Math.max(leftmost, Math.min(rightmost, 0))
+    const shifts = leftmost <= rightmost ? Array.from(new Set([preferred, leftmost, rightmost])) : []
+    const lifts = taken.map(({ top }) => Math.ceil(tag.y - TAG_PIN - top + TAG_GAP)).filter((lift) => lift > 0)
+    for (const lift of [0, ...lifts.sort((a, b) => a - b)]) {
       const bottom = tag.y - TAG_PIN - lift
-      return { left, right: left + tag.width, top: bottom - tag.height, bottom }
-    }
-    const clear = (rect: ReturnType<typeof box>) => taken.every((other) => rect.right + TAG_GAP <= other.left || rect.left >= other.right + TAG_GAP || rect.bottom + TAG_GAP <= other.top || rect.top >= other.bottom + TAG_GAP)
-    let chosen: TagPlacement = { lift: 0, shift: inside }
-    search: for (let step = 0; step < 6; step++) {
-      const lift = step * (tag.height + TAG_GAP)
-      if (step && box(lift, 0).top < 0) break
-      for (const shift of [inside, Math.max(-reach, inside - reach * 0.8), Math.min(reach, inside + reach * 0.8)]) {
-        if (clear(box(lift, shift))) {
-          chosen = { lift, shift }
-          break search
-        }
+      const top = bottom - tag.height
+      if (top < TAG_GAP) break
+      for (const shift of shifts) {
+        const left = tag.x - tag.width / 2 + shift
+        const right = left + tag.width
+        if (taken.some((other) => right + TAG_GAP > other.left && left < other.right + TAG_GAP && bottom + TAG_GAP > other.top && top < other.bottom + TAG_GAP)) continue
+        out[index] = { lift, shift }
+        taken.push({ left, right, top, bottom })
+        if (place(position + 1, allowHiding)) return true
+        taken.pop()
       }
     }
-    out[index] = chosen
-    taken.push(box(chosen.lift, chosen.shift))
+    if (!allowHiding) return false
+    out[index] = { lift: 0, shift: 0, hidden: true }
+    return place(position + 1, true)
   }
+  // A manual zoom can leave too little room. Keep the selected tag first
+  // and let the keyboard-accessible list carry the remaining labels.
+  if (!place(0, false)) place(0, true)
   return out
 }

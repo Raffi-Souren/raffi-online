@@ -71,6 +71,12 @@ test('a jab cannot land after its player enters a vehicle during wind-up',()=>{
 })
 test('graphics recovery distinguishes unavailable context, missing assets, and verified saves',()=>{
   const noGpu=recoveryFor(new Error('Error creating WebGL context.'));assert.equal(noGpu.kind,'graphics-unavailable');assert.equal(noGpu.offerPerformance,false);assert.doesNotMatch(noGpu.save,/available/)
+  assert.match(noGpu.message,/game on the shelf/)
+  for (const validSave of [false,true]) {
+    const recovery = recoveryFor(new Error('WebGL2 unavailable'), { saveChecked:true,validSave })
+    assert.doesNotMatch(recovery.save + recovery.message, /reload/i)
+    assert.match(recovery.save, validSave ? /verified local save/ : /No valid local save/)
+  }
   assert.equal(recoveryFor(new Error('Failed to fetch world.json')).kind,'load-failed')
   const lost=recoveryFor(null,{contextLost:true,saveChecked:true,validSave:true});assert.equal(lost.offerPerformance,true);assert.match(lost.save,/verified local save/)
   assert.match(recoveryFor(null,{saveChecked:true}).save,/No valid local save/)

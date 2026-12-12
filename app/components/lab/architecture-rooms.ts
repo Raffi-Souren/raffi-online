@@ -415,8 +415,9 @@ const wave = (time: number, speed: number, phase = 0) => Math.sin(time * speed +
 /** Breathing and the odd glance round the room. Every resident gets these. */
 function idle(person: Resident, phase: number, look = 0.35): Animator {
   const base = person.head.rotation.y
+  const height = person.torso.scale.y
   return (time) => {
-    person.torso.scale.y = 1 + 0.018 * wave(time, 2.1, phase)
+    person.torso.scale.y = height * (1 + 0.018 * wave(time, 2.1, phase))
     person.head.rotation.y = base + look * Math.max(-1, Math.min(1, wave(time, 0.45, phase) * 1.6)) * (time ? 1 : 0)
   }
 }

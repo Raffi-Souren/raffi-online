@@ -5,6 +5,7 @@ import { ChevronDown, ChevronUp, Pause, Play, Radio } from "lucide-react"
 import { useAudio, type TrackSource } from "../context/AudioContext"
 import { useMotionPreference } from "../context/MotionContext"
 import { PROGRAMME } from "@/data/on-air"
+import { getFocusableElements } from "@/components/ui/WindowShell"
 import { GRAIL_STATION, RADIO_STATIONS, stationFor, type RadioStation } from "@/data/radio-stations"
 import { useGrail } from "./radio/useGrail"
 import { SHOWS, newYorkClock, showHour, upNext, type OnAirMoment } from "@/lib/on-air"
@@ -95,20 +96,45 @@ export default function RadioTuner({ open, onOpenChange }: RadioTunerProps) {
   const pickedFrom = currentTrack && !onAir && source && source !== "radio" ? PICKED_FROM[source] : null
 
   useEffect(() => {
-    if (!open) return
+    const panel = panelRef.current
+    if (!open || !panel) return
+    const trigger = document.activeElement instanceof HTMLElement && document.activeElement !== document.body
+      ? document.activeElement
+      : null
+    const close = panel.querySelector<HTMLButtonElement>('[aria-label="Close radio"]')
+    close?.focus({ preventScroll: true })
+    let restore = true
     const keydown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onOpenChange(false)
+      if (event.key === "Escape") {
+        event.preventDefault()
+        event.stopPropagation()
+        if (!event.repeat) onOpenChange(false)
+        return
+      }
+      if (event.key !== "Tab") return
+      const controls = getFocusableElements(panel)
+      const first = controls[0]
+      const last = controls[controls.length - 1]
+      if (!panel.contains(document.activeElement) || document.activeElement === (event.shiftKey ? first : last)) {
+        event.preventDefault()
+        ;(event.shiftKey ? last : first)?.focus()
+      }
     }
     const pointerdown = (event: PointerEvent) => {
       const target = event.target as Element | null
-      if (panelRef.current?.contains(target) || target?.closest?.("[data-radio-toggle]")) return
+      if (panel.contains(target) || target?.closest?.("[data-radio-toggle]")) return
+      // A click elsewhere should keep its new destination, including Start.
+      restore = false
       onOpenChange(false)
     }
-    window.addEventListener("keydown", keydown)
+    window.addEventListener("keydown", keydown, true)
     window.addEventListener("pointerdown", pointerdown, true)
     return () => {
-      window.removeEventListener("keydown", keydown)
+      window.removeEventListener("keydown", keydown, true)
       window.removeEventListener("pointerdown", pointerdown, true)
+      if (!restore) return
+      const fallback = document.querySelector<HTMLButtonElement>('button[data-radio-toggle][aria-label="Radio"]')
+      ;(trigger?.isConnected ? trigger : fallback)?.focus({ preventScroll: true })
     }
   }, [open, onOpenChange])
 
@@ -163,6 +189,7 @@ export default function RadioTuner({ open, onOpenChange }: RadioTunerProps) {
         <div
           ref={panelRef}
           role="dialog"
+          aria-modal="true"
           aria-label="Radio"
           data-radio-panel="true"
           data-station={station.id}

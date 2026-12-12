@@ -9,145 +9,41 @@ interface QuestionBlockProps {
   active?: boolean
 }
 
-// 64px hit area around the 56px block art.
-const BLOCK_SIZE = 64
-const BLOCK_PADDING = 4
-// Let the block disappear just beyond an edge before bouncing back into view.
-const EDGE_OVERSHOOT = BLOCK_SIZE + 16
-
 export default function QuestionBlock({ onClick, active = true }: QuestionBlockProps) {
   const { reducedMotion } = useMotionPreference()
-  const fieldRef = useRef<HTMLDivElement>(null)
-  const blockRef = useRef<HTMLButtonElement>(null)
-  const motionRef = useRef({ active, focused: false, reduced: reducedMotion, revealing: false, settled: false })
-  motionRef.current.active = active
-  motionRef.current.reduced = reducedMotion
   const rewardTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [settled, setSettled] = useState(false)
   const [revealing, setRevealing] = useState(false)
-  const [motionReady, setMotionReady] = useState(false)
 
   useEffect(() => {
-    const field = fieldRef.current
-    const block = blockRef.current
-    if (!field || !block) return
-    let width = field.clientWidth
-    let height = field.clientHeight
-    let x = Math.max(0, width * 0.12)
-    let y = Math.max(0, height * 0.55 - BLOCK_SIZE)
-    let directionX = 1
-    let directionY = -1
-    let previous = 0
-    let animation = 0
-    const resize = new ResizeObserver(() => {
-      width = field.clientWidth
-      height = field.clientHeight
-      x = Math.max(0, Math.min(x, width - BLOCK_SIZE))
-      y = Math.max(0, Math.min(y, height - BLOCK_SIZE))
-      block.style.transform = `translate3d(${x}px, ${y}px, 0)`
-      setMotionReady(true)
-    })
-    resize.observe(field)
-
-    const frame = (now: number) => {
-      const dt = previous ? Math.min((now - previous) / 1000, 0.04) : 0
-      previous = now
-      const state = motionRef.current
-      if (
-        state.active &&
-        !state.focused &&
-        !state.reduced &&
-        !state.revealing &&
-        !document.hidden
-      ) {
-        const speed = 64
-        const min = -EDGE_OVERSHOOT
-        const maxX = width - BLOCK_SIZE + EDGE_OVERSHOOT
-        const maxY = height - BLOCK_SIZE + EDGE_OVERSHOOT
-        x += directionX * speed * dt
-        y += directionY * speed * 0.72 * dt
-        if (x <= min || x >= maxX) {
-          directionX *= -1
-          x = Math.max(min, Math.min(maxX, x))
-        }
-        if (y <= min || y >= maxY) {
-          directionY *= -1
-          y = Math.max(min, Math.min(maxY, y))
-        }
-      }
-      block.style.transform = `translate3d(${x}px, ${y}px, 0)`
-      animation = requestAnimationFrame(frame)
-    }
-    animation = requestAnimationFrame(frame)
-    return () => {
-      cancelAnimationFrame(animation)
-      resize.disconnect()
-      if (rewardTimerRef.current) clearTimeout(rewardTimerRef.current)
-    }
+    if (active) return
+    if (rewardTimerRef.current) clearTimeout(rewardTimerRef.current)
+    setRevealing(false)
+  }, [active])
+  useEffect(() => () => {
+    if (rewardTimerRef.current) clearTimeout(rewardTimerRef.current)
   }, [])
 
   const revealSurprise = () => {
-    if (motionRef.current.revealing) return
-    if (motionRef.current.settled) {
-      onClick?.()
-      return
-    }
-    motionRef.current.revealing = true
-    motionRef.current.settled = true
+    if (revealing) return
+    if (settled) return onClick?.()
     setSettled(true)
     setRevealing(true)
-    rewardTimerRef.current = setTimeout(
-      () => {
-        motionRef.current.revealing = false
-        motionRef.current.focused = false
-        setRevealing(false)
-        onClick?.()
-      },
-      motionRef.current.reduced ? 250 : 800,
-    )
+    rewardTimerRef.current = setTimeout(() => {
+      setRevealing(false)
+      onClick?.()
+    }, reducedMotion ? 250 : 800)
   }
 
+  if (!active) return null
   return (
-    <div
-      ref={fieldRef}
-      data-mystery-chase="true"
-      data-settled={settled}
-      style={{
-        position: "fixed",
-        inset: "0 0 calc(44px + env(safe-area-inset-bottom, 0px))",
-        zIndex: 20,
-        pointerEvents: "none",
-        visibility: active && motionReady ? "visible" : "hidden",
-      }}
-    >
+    <div className="mystery-field" data-mystery-chase="true" data-settled={settled}>
       <button
-        ref={blockRef}
         type="button"
         aria-label={settled ? "Play the secret level" : "Question block: unlock a secret level"}
         onClick={revealSurprise}
-        onFocus={() => {
-          motionRef.current.focused = true
-        }}
-        onBlur={() => {
-          motionRef.current.focused = false
-        }}
-        style={{
-          position: "absolute",
-          top: 0,
-          left: 0,
-          width: BLOCK_SIZE,
-          height: BLOCK_SIZE,
-          boxSizing: "border-box",
-          border: 0,
-          padding: BLOCK_PADDING,
-          background: "transparent",
-          pointerEvents: active ? "auto" : "none",
-          cursor: "pointer",
-          touchAction: "manipulation",
-          willChange: "transform",
-          borderRadius: 5,
-        }}
-        className="focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-white"
+        data-revealing={revealing}
+        className="mystery-block focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
       >
         <span
           className={revealing ? "surprise-block" : ""}
@@ -180,8 +76,8 @@ export default function QuestionBlock({ onClick, active = true }: QuestionBlockP
         role="status"
         aria-live="polite"
         style={{
-          position: "absolute",
-          bottom: 45,
+          position: "fixed",
+          bottom: "calc(52px + env(safe-area-inset-bottom, 0px))",
           left: "50%",
           transform: "translateX(-50%)",
           maxWidth: "calc(100% - 32px)",
@@ -204,6 +100,50 @@ export default function QuestionBlock({ onClick, active = true }: QuestionBlockP
         )}
       </div>
       <style jsx>{`
+        /* A quick-launch item when space is tight. On wide screens the
+           wallpaper between both shortcut columns and welcome is free. */
+        .mystery-field {
+          flex: none;
+          width: 32px;
+          height: 32px;
+          pointer-events: none;
+        }
+        .mystery-block {
+          position: relative;
+          width: 100%;
+          height: 100%;
+          padding: 3px;
+          border-radius: 4px;
+          pointer-events: auto;
+          cursor: pointer;
+          touch-action: manipulation;
+        }
+        @media (min-width: 768px) and (min-height: 501px) {
+          .mystery-field {
+            position: fixed;
+            inset: 1.5rem 374px calc(120px + env(safe-area-inset-bottom, 0px)) 16.5rem;
+            width: auto;
+            height: auto;
+          }
+          .mystery-block {
+            position: absolute;
+            width: 64px;
+            height: 64px;
+            left: 0;
+            top: 0;
+            transform: translate(0, 10vh);
+          }
+        }
+        @media (min-width: 768px) and (min-height: 501px) and (prefers-reduced-motion: no-preference) {
+          .mystery-block { animation: chase 19s linear infinite; }
+          .mystery-block:focus, .mystery-block[data-revealing="true"] { animation-play-state: paused; }
+        }
+        @keyframes chase {
+          0%, 100% { transform: translate(0, 10vh); }
+          25% { transform: translate(calc(100vw - 374px - 16.5rem - 64px), 0); }
+          50% { transform: translate(0, calc(100dvh - 1.5rem - 184px - env(safe-area-inset-bottom, 0px))); }
+          75% { transform: translate(calc(100vw - 374px - 16.5rem - 64px), 45vh); }
+        }
         @keyframes surprise-block {
           35% {
             transform: translateY(-14px) rotate(-8deg) scale(1.16);

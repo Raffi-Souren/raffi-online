@@ -92,7 +92,7 @@ interface WindowShellProps {
 const FOCUSABLE_SELECTOR =
   'button, [href], input, select, textarea, iframe, details > summary:first-of-type, [contenteditable="true"], [tabindex]:not([tabindex="-1"])'
 
-function getFocusableElements(dialog: HTMLElement) {
+export function getFocusableElements(dialog: HTMLElement) {
   return Array.from(dialog.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter((element) => {
     const editable = element.isContentEditable && !element.hasAttribute("tabindex")
     if ((element.tabIndex < 0 && !editable) || element.matches(":disabled, input[type='hidden']")) return false
@@ -162,7 +162,7 @@ export default function WindowShell({
   useEffect(() => {
     if (hidden || !isActive || !closeOnEscape) return
     const handleEscape = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !e.defaultPrevented) onClose()
+      if (e.key === "Escape" && !e.repeat && !e.defaultPrevented) onClose()
     }
     document.addEventListener("keydown", handleEscape)
     return () => document.removeEventListener("keydown", handleEscape)
@@ -175,6 +175,9 @@ export default function WindowShell({
     const frame = window.requestAnimationFrame(() => {
       const dialog = windowRef.current
       if (!dialog || dialog.contains(document.activeElement)) return
+      // The tuner restored focus to the taskbar button that opened it.
+      // Reactivating the window behind it must not take that focus away.
+      if (document.activeElement?.matches('button[data-radio-toggle][aria-expanded="false"]')) return
       const initial = initialFocusRef?.current
       const focusTarget = initial && window.matchMedia("(pointer: fine)").matches && getFocusableElements(dialog).includes(initial)
         ? initial

@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import dynamic from "next/dynamic"
 import Image from "next/image"
-import QuestionBlock from "../components/easter/QuestionBlock"
 import DesktopIcon from "../components/ui/DesktopIcon"
 import StartMenu from "../components/ui/StartMenu"
 import DesktopContextMenu from "../components/ui/DesktopContextMenu"
@@ -66,6 +65,10 @@ const WINDOW_SLOTS = [
 
 const WELCOME_COLLAPSED_KEY = "raffi:welcome-collapsed"
 const WELCOME_DISMISSED_KEY = "raffi:welcome-dismissed"
+
+function clearStudioView(url: URL) {
+  for (const key of ["wing", "era", "project", "room"]) url.searchParams.delete(key)
+}
 
 export default function Home() {
   const [showStartMenu, setShowStartMenu] = useState(false)
@@ -169,6 +172,7 @@ export default function Home() {
       const targetSlug = requestedLabSlug ?? labSlug
       if (requestedLabSlug) setLabSlug(requestedLabSlug)
       const url = new URL(window.location.href)
+      if (url.pathname === "/lab/architecture-studio" && targetSlug !== "architecture-studio") clearStudioView(url)
       url.pathname = `/lab/${targetSlug}`
       url.searchParams.delete("app")
       if (url.pathname !== window.location.pathname || url.search !== window.location.search) {
@@ -190,6 +194,7 @@ export default function Home() {
 
   const closeWindow = (windowName: string) => {
     setClosedWindow(windowName)
+    if (windowName === "news") setNewsFocus(null)
     setOpenWindows((prev) => ({ ...prev, [windowName]: false }))
     setMinimizedWindows((previous) => ({ ...previous, [windowName]: false }))
     setWindowNotice(null)
@@ -202,6 +207,7 @@ export default function Home() {
     }
     if (windowName === "lab") {
       const url = new URL(window.location.href)
+      if (url.pathname === "/lab/architecture-studio") clearStudioView(url)
       if (labSlugFromPath(url.pathname)) url.pathname = "/"
       if (url.searchParams.get("app") === "lab") url.searchParams.delete("app")
       window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`)
@@ -212,6 +218,7 @@ export default function Home() {
   const selectLabPost = (slug: LabSlug) => {
     setLabSlug(slug)
     const url = new URL(window.location.href)
+    if (url.pathname === "/lab/architecture-studio" && slug !== "architecture-studio") clearStudioView(url)
     url.pathname = `/lab/${slug}`
     url.searchParams.delete("app")
     if (url.pathname !== window.location.pathname || url.search !== window.location.search) {
@@ -420,7 +427,7 @@ export default function Home() {
           />
         )
       case "lab":
-        return <LabWindow isOpen={openWindows.lab} active={activeWindow === "lab" && !showStartMenu} slug={labSlug} onClose={() => closeWindow("lab")} onSelect={selectLabPost} onOpenWindow={(name) => openWindow(name)} onOpenNotes={() => {
+        return <LabWindow isOpen={openWindows.lab} active={activeWindow === "lab" && !showStartMenu && !radioOpen} slug={labSlug} onClose={() => closeWindow("lab")} onSelect={selectLabPost} onOpenWindow={(name) => openWindow(name)} onOpenNotes={() => {
           setNotesTab("research")
           setNotesTabRequest((request) => request + 1)
           minimizeWindow("lab")
@@ -453,10 +460,6 @@ export default function Home() {
     setNotesTab(tab)
     setNotesTabRequest((request) => request + 1)
     openWindow("notes")
-  }
-
-  const handleEasterEggClick = () => {
-    openWindow("crates")
   }
 
   const handleStartMenuToggle = () => {
@@ -492,18 +495,20 @@ export default function Home() {
 
       <div data-desktop-icons="true" className="desktop-shortcuts">
         {welcomeReady && !welcomeDismissed && (
-          <DesktopWelcome
-            collapsed={welcomeCollapsed}
-            onCollapsedChange={changeWelcomeCollapsed}
-            onDismiss={dismissWelcome}
-            onAbout={() => openWindow("about")}
-            onResearch={() => openWindow("lab", "architecture-studio")}
-            onNews={(storyId) => {
-              if (storyId) setNewsFocus((previous) => ({ id: storyId, request: (previous?.request ?? 0) + 1 }))
-              openWindow("news")
-            }}
-            onScores={openScores}
-          />
+          <div className="desktop-welcome">
+            <DesktopWelcome
+              collapsed={welcomeCollapsed}
+              onCollapsedChange={changeWelcomeCollapsed}
+              onDismiss={dismissWelcome}
+              onAbout={() => openWindow("about")}
+              onResearch={() => openWindow("lab", "architecture-studio")}
+              onNews={(storyId) => {
+                if (storyId) setNewsFocus((previous) => ({ id: storyId, request: (previous?.request ?? 0) + 1 }))
+                openWindow("news")
+              }}
+              onScores={openScores}
+            />
+          </div>
         )}
         {DESKTOP_SHORTCUTS.map((shortcut) => (
           <div key={shortcut.action} data-desktop-app={shortcut.action} className={`desktop-shortcut desktop-shortcut-${shortcut.action}`}>
@@ -512,15 +517,14 @@ export default function Home() {
         ))}
       </div>
 
-      <QuestionBlock active={(welcomeDismissed || welcomeCollapsed || blockPeek) && activeWindow === null && !showStartMenu} onClick={handleEasterEggClick} />
-
       {/* One radio for every player on the site. */}
       <RadioTuner open={radioOpen} onOpenChange={setRadioOpen} />
 
-      <KonamiBalloon enabled={!showStartMenu && activeWindow !== "games" && activeWindow !== "world" && activeWindow !== "startup"} />
+      <KonamiBalloon enabled={!showStartMenu && !radioOpen && activeWindow !== "games" && activeWindow !== "world" && activeWindow !== "startup"} />
 
       {/* Taskbar - z-50 */}
       <Taskbar
+        showQuestionBlock={(welcomeDismissed || welcomeCollapsed || blockPeek) && activeWindow === null && !showStartMenu && !radioOpen}
         onStartClick={handleStartMenuToggle}
         onWindowClick={openWindow}
         onTaskClick={(name) => (activeWindow === name ? minimizeWindow(name) : openWindow(name))}
@@ -553,7 +557,7 @@ export default function Home() {
         return (
           <WindowActivityProvider
             key={windowName}
-            active={!showStartMenu && activeWindow === windowName}
+            active={!showStartMenu && !radioOpen && activeWindow === windowName}
             minimized={Boolean(minimizedWindows[windowName]) || !openWindows[windowName]}
             windowId={windowName}
             layer={100 + orderIndex * 2}

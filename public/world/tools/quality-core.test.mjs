@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { GOVERNOR, TIERS, applyLearnedCeiling, classifyGpu, createGovernor, startPlan, stepGovernor } from '../engine/quality-core.js'
+import { GOVERNOR, TIERS, applyLearnedCeiling, classifyGpu, createGovernor, readLearnedCeiling, startPlan, stepGovernor } from '../engine/quality-core.js'
 
 test('GPUs are recognised from what WebGL reports', () => {
   const cases = [
@@ -67,18 +67,51 @@ function run(governor, frameMs, seconds, clock) {
   return changes
 }
 
-test('slow frames lower the resolution first, then the tier', () => {
+test('stable frame pacing restores full resolution and leaves the next visit alone', () => {
+  for (const gpu of ['apple', 'integrated', 'mobile', 'software']) {
+    const clock = { now: 0 }, plan = startPlan(gpu), governor = createGovernor(plan)
+    const changes = run(governor, 1000 / 30, 60, clock)
+    assert.deepEqual(changes.map(c => c.scale), [0.9, 0.8, 1])
+    assert.equal(governor.tier, plan.tier)
+    assert.equal(governor.ceiling, plan.ceiling)
+    assert.equal(governor.learned, null)
+    assert.deepEqual(applyLearnedCeiling(plan, governor.learned), plan)
+    stepGovernor(governor, 200, clock.now += .2)
+    assert.deepEqual(run(governor, 1000 / 30, 8, clock), [], 'a single hitch must not restart the probe')
+    // A real slowdown after detecting a cap still gets a response.
+    assert.equal(run(governor, 46, 6, clock)[0]?.scale, 0.9)
+  }
+})
+
+test('only a measurable response to resolution can lower the next visit’s ceiling', () => {
+  const clock = { now: 0 }, governor = createGovernor(startPlan('discrete'))
+  // Fill cost rises with the number of pixels. Even 70% remains over budget.
+  while (clock.now < 60 && governor.tier === 'high') {
+    const frameMs = 12 + 27 * governor.scale ** 2
+    clock.now += frameMs / 1000
+    stepGovernor(governor, frameMs, clock.now)
+  }
+  assert.equal(governor.learned, 'balanced')
+  const saved = { renderer: 'GPU', ceiling: governor.learned, at: 1000 }
+  assert.equal(readLearnedCeiling(saved, 'GPU', 1001), 'balanced')
+  assert.equal(readLearnedCeiling(saved, 'other GPU', 1001), null)
+  assert.equal(readLearnedCeiling(saved, 'GPU', 1000 + 7 * 86400000), null)
+  assert.equal(readLearnedCeiling({ ...saved, at: undefined }, 'GPU', 1001), null)
+})
+
+test('severe slowdowns lower resolution then tier but avoid persisting an unresponsive result', () => {
   const clock = { now: 0 }
   const governor = createGovernor({ tier: 'high', ceiling: 'ultra' })
-  const changes = until(governor, 30, clock, (change) => change.tier)
+  const changes = until(governor, 40, clock, (change) => change.tier)
   assert.deepEqual(changes.slice(0, 3).map((c) => c.scale), [0.9, 0.8, 0.7], 'resolution steps down before anything else')
   assert.ok(changes.slice(0, 3).every((c) => !c.tier))
   assert.deepEqual(changes[3] && { tier: changes[3].tier, scale: changes[3].scale }, { tier: 'balanced', scale: 1 })
   assert.equal(governor.ceiling, 'balanced', 'a tier it fell out of is not tried again')
   // It keeps going down if the device is truly struggling, but never below Performance.
-  changes.push(...run(governor, 30, 80, clock))
+  changes.push(...run(governor, 40, 80, clock))
   assert.equal(governor.tier, 'performance')
   assert.equal(governor.ceiling, 'performance')
+  assert.equal(governor.learned, null)
   assert.ok(changes.every((c, i) => i === 0 || c.at - changes[i - 1].at >= GOVERNOR.cooldown - 1e-6), 'changes respect the cooldown')
 })
 

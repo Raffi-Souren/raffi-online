@@ -1,4 +1,5 @@
 import * as THREE from "three"
+import { allowStageScroll } from "./stage-controls"
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js"
 
 export type GearSetup = "xdj" | "rotary"
@@ -82,9 +83,7 @@ export function createGearScene(host: HTMLDivElement, onContextLost: () => void)
   controls.autoRotateSpeed = 0.6
   controls.touches.ONE = THREE.TOUCH.ROTATE
   controls.touches.TWO = THREE.TOUCH.DOLLY_PAN
-  // OrbitControls claims every touch gesture when it connects. Hand vertical
-  // swipes back to the page so the Lab still scrolls past the stage on a phone.
-  renderer.domElement.style.touchAction = "pan-y"
+  const releaseScroll = allowStageScroll(renderer.domElement)
 
   const fixedResources = new Resources()
   let rigResources = new Resources()
@@ -456,6 +455,7 @@ export function createGearScene(host: HTMLDivElement, onContextLost: () => void)
       document.removeEventListener("visibilitychange", onVisibility)
       renderer.domElement.removeEventListener("webglcontextlost", onLost)
       controls.removeEventListener("change", requestRender)
+      releaseScroll()
       controls.dispose()
       rigResources.dispose()
       fixedResources.dispose()

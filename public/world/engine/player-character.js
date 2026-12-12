@@ -86,7 +86,7 @@ export async function createPlayerCharacter(player, { tier = 'medium', surfaceRo
     surfaces.length = 0; groundCache.x = Infinity
     surfaceRoot?.updateMatrixWorld(true)
     surfaceRoot?.traverse(object => {
-      if (!object.isMesh || object.material?.transparent) return
+      if (!object.isMesh || object.userData.urbanProp || object.material?.transparent) return
       if (!object.geometry.boundingBox) object.geometry.computeBoundingBox()
       surfaces.push({ object, bounds: object.geometry.boundingBox.clone().applyMatrix4(object.matrixWorld) })
     })
