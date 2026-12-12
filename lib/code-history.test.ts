@@ -1,7 +1,7 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
 
-import { CODE_ERAS, getCodeEra, placeTags, TAG_PIN, tokens } from "./code-history"
+import { CODE_ERAS, getCodeEra, historyFrame, placeTags, TAG_PIN, tokens } from "./code-history"
 
 test("the story runs assembler, code, completion, IDEs, agents", () => {
   assert.deepEqual(CODE_ERAS.map((era) => era.id), ["assembler", "code", "completion", "ide", "agents"])
@@ -64,4 +64,34 @@ test("pulled-apart tags never cover each other, and a lone tag stays on its pin"
   assert.deepEqual(placeTags([{ ...tag(400, 200), visible: false }, tag(400, 200)], bounds, [0, 1])[1], { lift: 0, shift: 0 })
   const edge = placeTags([tag(20, 200)], bounds, [0])[0]
   assert.ok(20 - 55 + edge.shift >= 4, "the tag is pulled in from the left edge")
+})
+
+test("an off-center history assembly fits at every stop without changing its proportions", () => {
+  for (const [width, height] of [[830, 440], [364, 290], [304, 290]]) {
+    for (const separation of [0, 0.5, 1]) {
+      const min = { x: -3.9, y: -1.9 }
+      const max = { x: 4.5, y: 2 + 3.5 * separation }
+      const { left, right, top, bottom } = historyFrame({ min, max }, width, height, separation)
+      const scale = width / (right - left)
+      assert.ok(Math.abs(scale - height / (top - bottom)) < 1e-8)
+      assert.ok((min.x - left) * scale >= 12 && (right - max.x) * scale >= 12)
+      assert.ok((min.y - bottom) * scale >= 12)
+      assert.ok((top - max.y) * scale >= (separation ? 2 * 23 + TAG_PIN + 4 : 12))
+    }
+  }
+})
+
+test("a pair of side-by-side tags can slide apart even when they cannot rise", () => {
+  const tags = [93, 152].map((x) => ({ x, y: 46, width: 104, height: 22, visible: true }))
+  const placed = placeTags(tags, { width: 304, height: 290 }, [0, 1])
+  const [left, right] = tags.map(({ x }, index) => x + placed[index].shift)
+  assert.ok(placed.every((tag) => !tag.hidden))
+  assert.ok(left >= 56 && right <= 248 && right - left >= 108)
+})
+
+test("at extreme zoom only the selected tag stays when two share the last free spot", () => {
+  const tag = { x: 45, y: 46, width: 90, height: 22, visible: true }
+  const placed = placeTags([tag, tag], { width: 304, height: 290 }, [1, 0])
+  assert.ok(!placed[1].hidden && placed[1].shift >= 4)
+  assert.equal(placed[0].hidden, true)
 })

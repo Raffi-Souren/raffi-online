@@ -19,10 +19,10 @@
 <body>
 
 <div id="stage">
-  <canvas id="view" tabindex="0" aria-label="Raffi World 3D game. WASD to move, drag to look, E to interact, Escape to pause."></canvas>
+  <canvas id="view" inert tabindex="0" aria-label="Raffi World 3D game. WASD to move, drag to look, E to interact, Escape to pause."></canvas>
 
   <!-- ================= HUD ================= -->
-  <div id="hud" class="hidden" aria-hidden="true">
+  <div id="hud" inert class="hidden" aria-hidden="true">
     <div class="hud-top-left">
       <div id="district-name">THE HEIGHTS</div>
       <div id="street-name" hidden></div>
@@ -169,7 +169,7 @@
   </div>
 
   <!-- ================= DEBUG ================= -->
-  <div id="debug" class="hidden">
+  <div id="debug" inert class="hidden">
     <pre id="debug-readout"></pre>
     <div id="debug-buttons">
       <button data-dbg="fly">FLY</button>
@@ -292,10 +292,11 @@
     <div class="end-hint">TAP TO CONTINUE</div>
   </div>
 
-  <div id="graphics-error" class="hidden" role="alertdialog" aria-modal="true" aria-labelledby="graphics-error-title">
+  <div id="graphics-error" class="hidden" role="alertdialog" aria-modal="true" aria-labelledby="graphics-error-title" aria-describedby="graphics-error-message graphics-save-status">
     <div class="pause-panel">
       <h2 id="graphics-error-title">Let's get you back.</h2>
       <p id="graphics-error-message" class="pause-location">The graphics connection was interrupted.</p>
+      <button id="graphics-shelf" type="button" hidden>Back to game shelf</button>
       <button id="graphics-retry" type="button">Reload the game</button>
       <button id="graphics-light" type="button">Try performance mode</button>
       <p id="graphics-save-status" class="pause-foot"></p>

@@ -425,7 +425,13 @@ export function createPostPass({ hdr = true, bloom = true } = {}) {
     setBloomEnabled(enabled) { bloomEnabled = enabled },
     setBloomLevels(count) { bloomLevels = Math.max(1, Math.min(MAX_LEVELS, count | 0)) },
     setAOEnabled(enabled) { aoEnabled = enabled },
-    setAOScale(scale) { aoScale = scale },
+    setAOScale(scale) {
+      if (scale === aoScale) return
+      aoScale = scale
+      // High and Ultra can share the same scene dimensions at DPR 1. In
+      // that case the renderer skips setInternalSize on a quality switch.
+      resizeAO(ldr.width, ldr.height)
+    },
     /** FXAA on tiers without MSAA; sharpening when the scene is drawn smaller than the screen. */
     setPresent({ antialias, sharpen: amount }) { fxaa = !!antialias; sharpen = Math.max(0, Math.min(0.6, amount || 0)) },
     setInternalSize(w, h) {
@@ -434,7 +440,7 @@ export function createPostPass({ hdr = true, bloom = true } = {}) {
         lw = Math.max(1, Math.ceil(lw / 2)); lh = Math.max(1, Math.ceil(lh / 2))
         level.setSize(lw, lh)
       }
-      aoTarget.setSize(Math.max(1, Math.ceil(w * aoScale)), Math.max(1, Math.ceil(h * aoScale)))
+      resizeAO(w, h)
       ldr.setSize(w, h)
       presentUniforms.resolution.value.set(1 / w, 1 / h)
     },
@@ -442,6 +448,10 @@ export function createPostPass({ hdr = true, bloom = true } = {}) {
       quad.geometry.dispose()
       for (const item of [material, bloomDown, bloomUp, aoMaterial, presentMaterial, black, white, lut, aoTarget, ldr, ...levels]) item.dispose()
     },
+  }
+
+  function resizeAO(w, h) {
+    aoTarget.setSize(Math.max(1, Math.ceil(w * aoScale)), Math.max(1, Math.ceil(h * aoScale)))
   }
 }
 

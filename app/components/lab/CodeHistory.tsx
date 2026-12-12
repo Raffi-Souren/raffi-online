@@ -43,9 +43,11 @@ function EraScreen({ era }: { era: CodeEra }) {
  * The art of code: the same small program through five eras, each a machine
  * that comes apart into layers, like the decks in At the controls did.
  */
-export default function CodeHistory({ active = true, motionPaused = false }: { active?: boolean; motionPaused?: boolean }) {
+export default function CodeHistory({ era, onEraChange, active = true, motionPaused = false }: { era: string; onEraChange: (era: string) => void; active?: boolean; motionPaused?: boolean }) {
   return (
     <ExplodedStory<CodeEraId>
+      eraId={getCodeEra(era).id}
+      onEraChange={onEraChange}
       name="code-history"
       title="The art of code"
       intro="One small job, adding up 1 to 10, written five ways. Break each machine apart to see what changed."

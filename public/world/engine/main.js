@@ -842,7 +842,7 @@ async function boot() {
   const collision = new CollisionWorld()
   collision.addAll(built.collision)
   world.collision = collision
-  await addUrbanProps(world.cityRoot, collision)
+  const streamUrbanProps = addUrbanProps(world.cityRoot, collision)
 
   setBoot(0.85, 'parking cars…')
   const aspect = els.canvas.clientWidth / Math.max(els.canvas.clientHeight, 1)
@@ -957,16 +957,7 @@ async function boot() {
   initSideActivities(gfx.scene, world.vehicles)
   initTraffic({ scene: gfx.scene, materials, atlas, graph: world.graph, collision, vehicles: world.vehicles })
 
-  setBoot(0.94, 'wiring input…')
-  initInput({
-    canvas: els.canvas,
-    zone: els.zone, base: els.base, knob: els.knob,
-    action: els.action, second: els.second, radio: els.btnRadio, cam: els.cam,
-    exit: els.exit, punch: els.punch, handbrake: els.handbrake,
-    pauseButton: els.pauseButton,
-    phoneButton: els.phoneButton,
-    touchRoot: els.touchRoot,
-  })
+  setBoot(0.94, 'setting up the menus…')
   initPauseMenu()
   initWorldMap(world.graph, () => { hideWorldMap(); setPaused(true) })
   initCheats({ close: () => setPaused(false), apply: applyCheat, station: tuneStation })
@@ -1184,8 +1175,12 @@ async function boot() {
     },
   })
 
+  if (graphicsFailed) return
   setBoot(1, 'ready')
   state.ready = true
+  // Street furniture is already visible and solid. Its authored models can
+  // arrive independently of both the start button and the player's save.
+  void streamUrbanProps()
   bus.emit('saves-changed')
 
   if (query.debug) console.info(
@@ -1202,9 +1197,23 @@ async function boot() {
 }
 
 function startGame() {
-  if (gameStarted) return
+  if (gameStarted || graphicsFailed) return
   gameStarted = true
+  // Let Tab, Space and Enter work on Step outside and Continue. Only bind
+  // gameplay keys once the player has left those buttons behind.
+  initInput({
+    canvas: els.canvas,
+    zone: els.zone, base: els.base, knob: els.knob,
+    action: els.action, second: els.second, radio: els.btnRadio, cam: els.cam,
+    exit: els.exit, punch: els.punch, handbrake: els.handbrake,
+    pauseButton: els.pauseButton,
+    phoneButton: els.phoneButton,
+    touchRoot: els.touchRoot,
+  })
   els.boot?.classList.add('hidden')
+  els.canvas.inert = false
+  els.hud.inert = false
+  els.debugRoot.inert = false
   els.hud?.setAttribute('aria-hidden', 'false')
   els.canvas?.focus({ preventScroll: true })
   setCameraMode('chase')
@@ -1533,17 +1542,30 @@ function showGraphicsError(error, contextLost = false) {
   try { if(data.world && data.missions && data.conversations){validSave=saveSlots().some(slot=>slot.valid);saveChecked=true} } catch {}
   const recovery=recoveryFor(error,{contextLost,validSave,saveChecked})
   graphicsFailed = true
+  state.ready = false
   resetInput()
   setAudioActive(false)
   const panel = document.getElementById('graphics-error')
+  // Never tab into the loader or a paused game under the recovery panel.
+  for (const sibling of panel.parentElement.children) sibling.inert = sibling !== panel
+  const needsWebGL = recovery.kind === 'graphics-unavailable'
+  const shelf = document.getElementById('graphics-shelf')
+  const retry = document.getElementById('graphics-retry')
+  shelf.hidden = !needsWebGL
+  retry.textContent = needsWebGL ? 'Try 3D again' : 'Reload the game'
   document.getElementById('graphics-error-message').textContent = recovery.message
   document.getElementById('graphics-error-title').textContent = recovery.title
   document.getElementById('graphics-save-status').textContent = recovery.save
   document.getElementById('graphics-light').hidden = !recovery.offerPerformance
-  panel?.classList.remove('hidden')
-  document.getElementById('graphics-retry')?.focus()
+  panel.classList.remove('hidden')
+  const primary = needsWebGL ? shelf : retry
+  primary.focus()
 }
 
+document.getElementById('graphics-shelf')?.addEventListener('click', () => {
+  if (window.parent === window) location.assign('/games')
+  else window.parent.postMessage({ type: 'raffi-world:open-shelf', action: 'open' }, location.origin)
+})
 document.getElementById('graphics-retry')?.addEventListener('click', () => location.reload())
 document.addEventListener('visibilitychange', () => {
   setAudioActive(!document.hidden && hostActive && (!state.paused || state.storyPlayingMusic || state.sportsPlayingSound))

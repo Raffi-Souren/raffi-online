@@ -60,6 +60,8 @@ export default function RaffiWorldWindow({ isOpen, onClose, onOpenShelf, cheatRe
   const iframeRef = useRef<HTMLIFrameElement>(null)
   const openLabRef = useRef(onOpenLab)
   openLabRef.current = onOpenLab
+  const openShelfRef = useRef(onOpenShelf)
+  openShelfRef.current = onOpenShelf
   const questRef = useRef<HTMLDivElement>(null)
   const { active } = useWindowActivity()
   const { isPlaying, isLoading, needsTap, pauseTrack, resumeTrack, currentTrack, playTrack, setPlaylist, volume, setVolume } = useAudio()
@@ -147,6 +149,7 @@ export default function RaffiWorldWindow({ isOpen, onClose, onOpenShelf, cheatRe
         setVolume(worldBaseVolumeRef.current * event.data.volume)
       }
       if (event.data.type === "raffi-world:crate-quest" && event.data.action === "open") setQuestOpen(true)
+      if (event.data.type === "raffi-world:open-shelf" && event.data.action === "open") openShelfRef.current?.()
       if (event.data.type === "raffi-world:open-lab" && typeof event.data.slug === "string") {
         const post = getLabPost(event.data.slug)
         if (post) openLabRef.current?.(post.slug)

@@ -262,8 +262,8 @@ export function buildBuilding(set, atlas, lot, cfg, opts = {}) {
   }
 
   // ------------------------------------------------------ lit windows ---
-  const litChance = arch.windows?.litChance?.[opts.grade || 'dusk'] ?? 0.3
-  if (litChance > 0.01 && winStyle !== 'none') {
+  const litChance = arch.windows?.litChance
+  if (litChance && winStyle !== 'none') {
     addLitWindows(set, atlas, lot, {
       floors, fh, bays, totalH, litChance, rng, shells,
     })
@@ -699,8 +699,11 @@ function addRollDoors(b, lot, ground, atlas, rng) {
 function addLitWindows(set, atlas, lot, ctx) {
   const { floors, fh, bays, totalH, litChance, rng, shells } = ctx
   const litRect = atlas.uv('litwindow')
-  // Emissive billboards are cheap but still add draw cost via builder verts.
-  const maxLit = Math.min(8, Math.round(floors * bays * litChance * 0.35))
+  // Always build the same night set. The earlier presets are prefixes of
+  // that set, so changing the hour cannot reshuffle windows or roof props.
+  const count = chance => Math.min(8, Math.round(floors * bays * chance * 0.35))
+  const day = count(litChance.haze), dusk = count(litChance.dusk), maxLit = count(litChance.night)
+  const timing = makeRng('windows:' + lot.district + ':' + lot.id)
   const main = shells[0]
   for (let i = 0; i < maxLit; i++) {
     const f = rng.int(0, Math.max(0, floors - 1))
@@ -720,6 +723,7 @@ function addLitWindows(set, atlas, lot, ctx) {
       ry: lot.ry + (side < 0 ? Math.PI : 0),
       color: rng.pick(['#ffe9b8', '#ffd98a', '#d8e4ff', '#ffcf9a', '#fff0c8']),
       rect: litRect, emissive: true,
+      lightAt: i < day ? 0 : i < dusk ? timing.range(0.04, 0.36) : timing.range(0.52, 0.86),
     })
   }
 }

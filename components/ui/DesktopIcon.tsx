@@ -41,7 +41,7 @@ export default function DesktopIcon({ icon, label, description, onClick }: Deskt
         pointerEvents: 'auto',
         background: 'transparent',
         border: 'none',
-        minWidth: '80px',
+        minWidth: 0,
         minHeight: '90px',
         width: '100%',
         maxWidth: '100px'
@@ -118,7 +118,7 @@ export default function DesktopIcon({ icon, label, description, onClick }: Deskt
           id={descriptionId}
           role="tooltip"
           className="opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity"
-          style={{ position: "absolute", top: "100%", left: "50%", transform: "translateX(-50%)", width: "max-content", maxWidth: 170, padding: "5px 8px", border: "1px solid #9b9474", borderRadius: 3, background: "#fffde8", color: "#353b45", fontSize: 11, fontWeight: 400, lineHeight: 1.4, textAlign: "center", boxShadow: "0 2px 5px #0002", pointerEvents: "none", zIndex: 30 }}
+          style={{ position: "absolute", top: "100%", width: "max-content", maxWidth: 170, padding: "5px 8px", border: "1px solid #9b9474", borderRadius: 3, background: "#fffde8", color: "#353b45", fontSize: 11, fontWeight: 400, lineHeight: 1.4, textAlign: "center", boxShadow: "0 2px 5px #0002", pointerEvents: "none", zIndex: 30 }}
         >{description}</span>
       )}
     </button>

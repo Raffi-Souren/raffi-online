@@ -127,8 +127,9 @@ function release(name, owner) {
 // ------------------------------------------------------------ keyboard ---
 
 function onKeyDown(e) {
-  if (e.altKey || e.ctrlKey || e.metaKey) return
+  if (!state.ready || e.altKey || e.ctrlKey || e.metaKey) return
   if (e.key !== 'Escape' && ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target?.tagName)) return
+  if (e.target?.tagName === 'BUTTON' && (e.code === 'Space' || e.code === 'Enter')) return
   // Tab opens pause during play, then returns to its native focus-navigation
   // job inside the modal. Escape remains the keyboard close action.
   if (e.code === 'Tab' && state.paused) return
@@ -168,6 +169,8 @@ let els = {}
 let lookPointer = null
 let lookX = 0
 let lookY = 0
+const fingers = new Map()
+let pinchFrom = null
 
 function bindLook(canvas) {
   if (!canvas) return
@@ -204,8 +207,6 @@ function bindLook(canvas) {
   }, { passive: false })
   // Two fingers on the view pinch the camera in and out, as on any phone map;
   // the + / − buttons fade away with the rest of the quiet HUD.
-  const fingers = new Map()
-  let pinchFrom = null
   const spread = () => { const [a, b] = [...fingers.values()]; return Math.hypot(a.x - b.x, a.y - b.y) || 1 }
   canvas.addEventListener('pointerdown', (event) => {
     if (event.pointerType !== 'touch' || state.paused) return
@@ -224,8 +225,7 @@ function bindLook(canvas) {
     bus.emit('pinch', input.pinch)
   })
   const lift = (event) => { fingers.delete(event.pointerId); if (fingers.size < 2) pinchFrom = null }
-  canvas.addEventListener('pointerup', lift)
-  canvas.addEventListener('pointercancel', lift)
+  for (const event of ['pointerup', 'pointercancel', 'lostpointercapture']) canvas.addEventListener(event, lift)
 }
 
 function setStickVisual(on, ox, oy, kx, ky) {
@@ -312,6 +312,10 @@ export function resetInput() {
   stick.x = 0
   stick.y = 0
   lookPointer = null
+  // A blur or hidden iframe can swallow pointerup. End the gesture but keep
+  // the player's chosen camera distance.
+  fingers.clear()
+  pinchFrom = null
   input.look.x = 0
   input.look.y = 0
   els.canvas?.classList.remove('looking')

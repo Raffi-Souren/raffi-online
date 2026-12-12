@@ -10,6 +10,7 @@ import { knockdownPose } from '../game/knockdown-core.js'
 
 const ALLOWED = new Set(['commuter', 'raver', 'tailgater', 'dockworker', 'jogger'])
 const LOW = new Set(['low', 'performance'])
+const FAR_REQUESTS = 2
 const fallAxis = new THREE.Vector3(), fallTurn = new THREE.Quaternion(), rollTurn = new THREE.Quaternion(), hipLift = new THREE.Vector3()
 const UP = new THREE.Vector3(0, 1, 0)
 const groundFrame = { origin: new THREE.Vector3(), right: new THREE.Vector3(), forward: new THREE.Vector3(), up: UP, hip: 0.95 }
@@ -65,37 +66,63 @@ function selectAction(rig, name, phase = null) {
   return action
 }
 
-export async function createNearCharacters(scene, { tier = 'medium', surfaceRoot = null } = {}) {
+export async function createNearCharacters(scene, { tier = 'medium', surfaceRoot = null, loadTemplate = loadPopulationTemplate } = {}) {
   const root = new THREE.Group(); root.name = 'near-characters'; scene.add(root)
   const catalog = await loadPopulation(), entries = new Map(), farTemplates = new Map()
   const surfaces = [], ray = new THREE.Raycaster(), normal = new THREE.Vector3(), projection = new THREE.Matrix4(), frustum = new THREE.Frustum(), sphere = new THREE.Sphere()
-  const stats = { ready: false, enabled: true, active: 0, near: 0, far: 0, slots: 0, triangles: 0, draws: 0, bones: 0, mixerUpdates: 0, groundQueries: 0, groundCandidates: 0, sources: [], error: null }
+  const stats = { ready: true, enabled: true, active: 0, near: 0, far: 0, proxies: 0, slots: 0, triangles: 0, draws: 0, bones: 0, mixerUpdates: 0, groundQueries: 0, groundCandidates: 0, sources: [], error: null }
   let disposed = false, capacity = LOW.has(tier) ? 0 : ['high', 'ultra', 'cinematic'].includes(tier) ? 6 : 4, farDistance = LOW.has(tier) ? 70 : 120
   surfaceRoot?.updateMatrixWorld(true)
   surfaceRoot?.traverse(object => {
-    if (!object.isMesh || object.material?.transparent) return
+    if (!object.isMesh || object.userData.urbanProp || object.material?.transparent) return
     if (!object.geometry.boundingBox) object.geometry.computeBoundingBox()
     surfaces.push({ object, bounds: object.geometry.boundingBox.clone().applyMatrix4(object.matrixWorld) })
   })
-  // Small far templates cover the complete cast on first play. Foreground meshes
-  // stream only when their stable identity approaches the camera.
-  await Promise.all(catalog.identities.map(async identity => farTemplates.set(identity.id, await loadPopulationTemplate(identity.id, 'far'))))
-  stats.ready = true
-
+  // Until a rig is ready, the existing animated, batched pedestrian remains
+  // the visible actor as well as the simulation and collision handle.
+  const loading = new Set(), failedNear = new Set()
   function createEntry(source, seed) {
-    const identity = appearanceForActor(source, seed, catalog), far = createRig(farTemplates.get(identity.id), identity, 'far')
-    root.add(far.model)
-    const entry = { source, identity, far, near: null, pending: null, rig: far, wantNear: false, accessory: null, carriedItem: null, last: source.position.clone(), speed: 0, floor: { x: Infinity, z: Infinity, y: 0, offset: 0 } }
-    source.userData.presentationOriginalLayers = source.userData.presentationOriginalLayers ?? source.layers.mask
-    source.userData.presentationReplaced = true; source.layers.set(31)
+    const identity = appearanceForActor(source, seed, catalog)
     source.userData.populationIdentity = identity.id
-    entries.set(source, entry)
-    return entry
+    entries.set(source, {
+      source, identity, far: null, near: null, pending: null, rig: null, wantNear: false,
+      accessory: null, carriedItem: null, last: source.position.clone(), speed: 0,
+      floor: { x: Infinity, z: Infinity, y: 0, offset: 0 },
+    })
+  }
+  function ensureFar(entry) {
+    const { identity, source } = entry
+    if (!farTemplates.has(identity.id)) {
+      if (loading.has(identity.id) || loading.size >= FAR_REQUESTS) return
+      loading.add(identity.id)
+      loadTemplate(identity.id, 'far').then(template => {
+        farTemplates.set(identity.id, template)
+      }).catch(error => {
+        // Remember an unavailable model so it isn't fetched every frame.
+        farTemplates.set(identity.id, null)
+        stats.error = `${identity.id}: ${error.message}`
+      }).finally(() => loading.delete(identity.id))
+      return
+    }
+    const template = farTemplates.get(identity.id)
+    // Commit only on a frame where this source is still present and visible.
+    entry.last.copy(source.position)
+    entry.rig = entry.far = createRig(template, identity, 'far')
+    root.add(entry.far.model)
+    // A batched source is already on layer 31. The batcher owns its original
+    // mask and restores it on a quality change or when an actor leaves the pool.
+    if (!source.userData.actorBatched) source.userData.presentationOriginalLayers = source.layers.mask
+    source.userData.presentationReplaced = true
+    source.layers.set(31)
   }
   function removeEntry(entry) {
     entries.delete(entry.source)
+    delete entry.source.userData.populationIdentity
+    if (!entry.far) return
     delete entry.source.userData.presentationReplaced
-    entry.source.layers.mask = entry.source.userData.actorBatched ? (1 << 31) >>> 0 : entry.source.userData.presentationOriginalLayers
+    if (!entry.source.userData.actorBatched && entry.source.userData.presentationOriginalLayers !== undefined) {
+      entry.source.layers.mask = entry.source.userData.presentationOriginalLayers
+    }
     delete entry.source.userData.presentationOriginalLayers
     disposeRig(entry.near); disposeRig(entry.far)
     entry.accessory?.dispose()
@@ -111,12 +138,15 @@ export async function createNearCharacters(scene, { tier = 'medium', surfaceRoot
   }
   function requestNear(entry) {
     if (entry.near) { swap(entry, entry.near); return }
-    if (entry.pending) return
-    entry.pending = loadPopulationTemplate(entry.identity.id, 'near').then(template => {
-      if (disposed || !entries.has(entry.source) || !entry.wantNear) return
+    if (entry.pending || failedNear.has(entry.identity.id)) return
+    entry.pending = loadTemplate(entry.identity.id, 'near').then(template => {
+      if (disposed || entries.get(entry.source) !== entry || !entry.wantNear) return
       entry.near = createRig(template, entry.identity, 'near'); entry.near.model.visible = false; root.add(entry.near.model)
       swap(entry, entry.near)
-    }).catch(error => { stats.error = `${entry.identity.id}: ${error.message}` }).finally(() => { entry.pending = null })
+    }).catch(error => {
+      failedNear.add(entry.identity.id)
+      stats.error = `${entry.identity.id}: ${error.message}`
+    }).finally(() => { entry.pending = null })
   }
   function floorOffset(entry) {
     const p = entry.source.position, cache = entry.floor
@@ -141,7 +171,7 @@ export async function createNearCharacters(scene, { tier = 'medium', surfaceRoot
     },
     update(dt, state, camera = null) {
       dt = Number.isFinite(dt) ? Math.max(0, Math.min(.1, dt)) : 0
-      stats.active = stats.near = stats.far = stats.triangles = stats.draws = stats.bones = stats.mixerUpdates = 0; stats.sources = []
+      stats.active = stats.near = stats.far = stats.proxies = stats.triangles = stats.draws = stats.bones = stats.mixerUpdates = 0; stats.sources = []
       root.visible = !state.interior && !disposed
       if (disposed) return stats
       const sources = []
@@ -157,9 +187,21 @@ export async function createNearCharacters(scene, { tier = 'medium', surfaceRoot
         sphere.center.copy(source.position); sphere.center.y += .9; sphere.radius = 1.15
         return !camera || frustum.intersectsSphere(sphere)
       }
-      const candidates = sources.filter(onScreen), assigned = [...entries.values()].filter(entry => entry.wantNear).map(entry => entry.source)
-      const selected = selectNearActors(candidates, assigned, state.player, capacity, 18, 21)
+      const candidates = sources.filter(onScreen)
+      const pending = candidates.filter(source => {
+        const entry = entries.get(source)
+        return !entry.far && !loading.has(entry.identity.id) && farTemplates.get(entry.identity.id) !== null
+      })
+      if (pending.length) {
+        const distance = source => Math.hypot(source.position.x - state.player.x, source.position.z - state.player.z)
+        pending.sort((a, b) => distance(a) - distance(b))
+        for (const source of pending) ensureFar(entries.get(source))
+      }
+      const assigned = [...entries.values()].filter(entry => entry.wantNear).map(entry => entry.source)
+      const ready = candidates.filter(source => entries.get(source).far && !failedNear.has(source.userData.populationIdentity))
+      const selected = selectNearActors(ready, assigned, state.player, capacity, 18, 21)
       for (const entry of entries.values()) {
+        if (!entry.far) continue
         const source = entry.source; source.layers.set(31)
         entry.wantNear = selected.includes(source)
         if (entry.wantNear) requestNear(entry)
@@ -230,6 +272,7 @@ export async function createNearCharacters(scene, { tier = 'medium', surfaceRoot
         stats.active++; stats[rig.lod]++; stats.triangles += rig.triangles; stats.draws += rig.draws; stats.bones += rig.bones
         stats.sources.push({ name: source.name, id: source.uuid, npcId: source.userData.npcId, identity: entry.identity.id, lod: rig.lod, animation, x: source.position.x, z: source.position.z, groundOffset: entry.floor.offset, renderedY: rig.model.position.y })
       }
+      stats.proxies = candidates.length - stats.active
       return stats
     },
     dispose() { disposed = true; for (const entry of entries.values()) removeEntry(entry); root.removeFromParent() },

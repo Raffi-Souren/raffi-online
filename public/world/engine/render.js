@@ -11,7 +11,7 @@ import { applyUrbanSurfaceShader } from './urban-assets.js'
 import { createFoliageMaterial, addFoliageMotion, updateFoliageCell, foliageTime, foliageWind } from '../gen/foliage.js'
 import { addPropWobble } from './prop-wobble.js'
 import { data, state, device, query, lerp, clamp, makeRng } from './state.js'
-import { TIERS, classifyGpu, startPlan, applyLearnedCeiling, createGovernor, stepGovernor } from './quality-core.js'
+import { TIERS, classifyGpu, startPlan, applyLearnedCeiling, readLearnedCeiling, createGovernor, stepGovernor } from './quality-core.js'
 
 export const gfx = {
   renderer: null, scene: null, rt: null, post: null,
@@ -43,6 +43,7 @@ const originalMaterialHooks = new Map()
 const lowLightUniforms = { uLowSun: { value: sunDirection }, uLowKey: { value: new THREE.Color(1, 1, 1) }, uLowFill: { value: new THREE.Color(0.65, 0.72, 0.85) } }
 const wetness = { value: 0 }
 let localLightSources = []
+let windowLights = []
 let localLightPool = []
 let headlight = null
 let lightSelection = createLightSelector()
@@ -220,7 +221,10 @@ export function initRenderer(canvas) {
   if (query.lowfi) qualityPreset = 'performance'
   gpu = detectGpu(renderer)
   let learned = null
-  try { const saved = JSON.parse(localStorage.getItem(CEILING_KEY) || 'null'); if (saved?.renderer === gpu.renderer) learned = saved.ceiling } catch {}
+  try {
+    const saved = JSON.parse(localStorage.getItem(CEILING_KEY) || 'null')
+    learned = readLearnedCeiling(saved, gpu.renderer, Date.now())
+  } catch {}
   plan = applyLearnedCeiling(startPlan(gpu.class), learned)
   dynamicScale = 1
   governor = qualityPreset === 'auto' ? createGovernor(plan) : null
@@ -366,6 +370,7 @@ function createWaterMaterial() {
 export function initMaterials(atlasTexture, channels = {}) {
   gfx.atlas = atlasTexture
   localLightSources = channels.lightSources || atlasTexture.userData.lightSources || []
+  windowLights = channels.windowLights || []
   lightSelection = createLightSelector()
   const surfaces = atlasTexture.userData.surfaceMaps || atlasTexture.userData.materialTextures || {}
   const roughnessMap = surfaces.roughnessMap || channels.roughnessTexture || null
@@ -582,6 +587,7 @@ export function applyGrade(id, blend = 1, fromId = null) {
   lowLightUniforms.uLowFill.value.copy(hemi.color)
   const nightAmount = (grade) => grade === 'night' || grade === 'mainframe' ? 1 : grade === 'dusk' ? 0.5 : 0
   localLightMix = lerp(nightAmount(fromId || id), nightAmount(id), t)
+  for (const update of windowLights) update(localLightMix)
   // Daytime glass bulbs remain visible, but no longer read as white light balls.
   // Emission and pooled lights follow the same sun/night transition.
   gfx.materials.emissive?.color.setScalar(lerp(0.32, 2.7, localLightMix))
@@ -797,8 +803,7 @@ function detectGpu(renderer) {
 
 /**
  * Auto mode: the governor lowers the render resolution before a tier, and
- * climbs back when frames have room. A tier this device could not hold is
- * remembered for its next visit, so it is not tried again every session.
+ * climbs back when frames have room. Only confirmed improvements are saved.
  */
 function updateAutomaticQuality() {
   const now = performance.now()
@@ -809,10 +814,10 @@ function updateAutomaticQuality() {
 }
 
 function governFrame(frameMs, seconds) {
-  const ceiling = governor.ceiling
+  const learned = governor.learned
   const next = stepGovernor(governor, frameMs, seconds)
-  if (governor.ceiling !== ceiling) {
-    try { localStorage.setItem(CEILING_KEY, JSON.stringify({ renderer: gpu.renderer, ceiling: governor.ceiling })) } catch {}
+  if (gpu.renderer && governor.learned !== learned) {
+    try { localStorage.setItem(CEILING_KEY, JSON.stringify({ renderer: gpu.renderer, ceiling: governor.learned, at: Date.now() })) } catch {}
   }
   if (!next) return null
   dynamicScale = next.scale

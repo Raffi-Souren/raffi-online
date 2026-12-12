@@ -161,43 +161,62 @@ export function applyUrbanSurfaceShader(shader, surfaces) {
   `)
 }
 
-/** Place the authored street props selected in world data, with shared geometry
- * and textures, two bounded mesh LODs and a simple gameplay collision proxy. */
-export async function addUrbanProps(scene, collision) {
-  const added = addUrbanSigns(scene)
+// Match the authored silhouette and collider while the two optional LODs
+// stream in. Share one closed, rolled-rim profile across all placements.
+function binStandIn() {
+  const profile = [[0, 0], [.28, 0], [.32, .87], [.36, .88], [.36, .93],
+    [.31, .96], [.09, .99], [.08, 1.04], [0, 1.04]]
+  const geometry = new THREE.LatheGeometry(profile.map(([r, y]) => new THREE.Vector2(r, y)), 12)
+  const mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ color: 0x818785, roughness: .62, metalness: .45 }))
+  mesh.castShadow = mesh.receiveShadow = true
+  mesh.userData.urbanProp = true
+  return mesh
+}
+
+/** Register every collider synchronously in the original order. The returned
+ * loader upgrades the visuals only, so a late or missing bin can't change a run. */
+export function addUrbanProps(scene, collision, loader = new GLTFLoader()) {
+  addUrbanSigns(scene)
   const placements = (data.world.heroProps || []).filter((prop) => prop.asset === 'metal-trash-can')
-  if (!placements.length) return added
-  const loader = new GLTFLoader()
-  const [near, far] = await Promise.all([0, 1].map((lod) => loader.loadAsync(new URL(`../assets/props/metal-trash-can-lod${lod}.glb`, import.meta.url).href)))
-  for (const placement of placements) {
+  if (!placements.length) return async () => {}
+  const standIn = binStandIn()
+  const bins = placements.map(placement => {
     const object = new THREE.LOD()
     object.name = `urban-prop:${placement.id}`
-    // A metre-tall bin no longer needs thousands of rim/handle triangles once
-    // it is a small street object. The original close mesh remains within 16m.
-    for (const [source, distance] of [[near.scene, 0], [far.scene, 16]]) {
-      const mesh = source.clone(true)
-      mesh.traverse((child) => {
+    for (const distance of [0, 16]) object.addLevel(new THREE.Group().add(standIn.clone()), distance, 0.12)
+    object.position.set(placement.x, placement.y || 0, placement.z)
+    object.rotation.y = placement.yaw || 0
+    scene.add(object)
+    collision?.add({ type: 'circle', x: placement.x, z: placement.z, r: 0.36, height: 1.04, tag: placement.id })
+    return object
+  })
+
+  return async () => {
+    const loaded = await Promise.all([0, 1].map(async lod => {
+      const url = new URL(`../assets/props/metal-trash-can-lod${lod}.glb`, import.meta.url)
+      const gltf = await loader.loadAsync(url.href).catch(() => null)
+      if (!gltf) return false // Keep the stand-in at this distance.
+      gltf.scene.traverse(child => {
         if (!child.isMesh) return
         child.castShadow = child.receiveShadow = true
         child.userData.urbanProp = true
         for (const map of [child.material.map, child.material.normalMap, child.material.roughnessMap]) if (map) map.anisotropy = 4
       })
-      object.addLevel(mesh, distance, 0.12)
+      for (const bin of bins) bin.levels[lod].object.clear().add(gltf.scene.clone(true))
+      return true
+    }))
+    if (loaded.every(Boolean)) {
+      standIn.geometry.dispose()
+      standIn.material.dispose()
     }
-    object.position.set(placement.x, placement.y || 0, placement.z)
-    object.rotation.y = placement.yaw || 0
-    scene.add(object)
-    collision?.add({ type: 'circle', x: placement.x, z: placement.z, r: 0.36, height: 1.04, tag: placement.id })
-    added.push(object)
   }
-  return added
 }
 
 /** Text is rasterized at the actual sign aspect, so letters have the same
  * proportions on a narrow awning as they do on the main record-store fascia. */
 function addUrbanSigns(scene) {
   const sources = urbanSignSources
-  const cache = new Map(), signs = []
+  const cache = new Map()
   for (const source of sources) {
     const key = [source.text,source.w,source.h,source.color].join(':')
     let material = cache.get(key)
@@ -217,9 +236,8 @@ function addUrbanSigns(scene) {
     const mesh = new THREE.Mesh(new THREE.PlaneGeometry(source.w,source.h),material)
     mesh.name = 'shop-sign:'+source.text; mesh.position.set(source.x,source.y,source.z)
     mesh.rotation.y = source.yaw; mesh.receiveShadow = true
-    scene.add(mesh); signs.push(mesh)
+    scene.add(mesh)
   }
-  return signs
 }
 
 // Geometry records only small placements; all sign instances are added after

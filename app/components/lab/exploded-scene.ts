@@ -1,5 +1,7 @@
 import * as THREE from "three"
+import { allowStageScroll } from "./stage-controls"
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js"
+import { historyFrame } from "@/lib/code-history"
 
 /**
  * The stage both of the studio's history stories stand on: a small machine on
@@ -113,7 +115,7 @@ export function createExplodedScene<Id extends string>(
   renderer.toneMappingExposure = 1.15
   // Soft shadows ground each machine on its platform and show how far the layers have lifted.
   renderer.shadowMap.enabled = true
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap
+  renderer.shadowMap.type = THREE.PCFShadowMap
   renderer.domElement.style.display = "block"
   renderer.domElement.style.width = "100%"
   renderer.domElement.style.height = "100%"
@@ -127,12 +129,11 @@ export function createExplodedScene<Id extends string>(
   controls.enablePan = false
   controls.minPolarAngle = 0.15
   controls.maxPolarAngle = Math.PI / 2.1
-  controls.minZoom = 0.6
-  controls.maxZoom = 2.4
+  controls.minZoom = 0.5
+  controls.maxZoom = 2
   controls.touches.ONE = THREE.TOUCH.ROTATE
   controls.touches.TWO = THREE.TOUCH.DOLLY_PAN
-  // Hand vertical swipes back to the page so the Lab still scrolls past the stage on a phone.
-  renderer.domElement.style.touchAction = "pan-y"
+  const releaseScroll = allowStageScroll(renderer.domElement)
 
   scene.add(new THREE.HemisphereLight(0xe4eefc, 0x2a3442, 2.2))
   const key = new THREE.DirectionalLight(0xfff1dc, 2.8)
@@ -171,7 +172,7 @@ export function createExplodedScene<Id extends string>(
   scene.add(assembly)
   let layers: Layer[] = []
   let bobbers: THREE.Object3D[] = []
-  let spinners: Array<{ object: THREE.Object3D; speed: number }> = []
+  let spinners: Array<{ object: THREE.Object3D; speed: number; angle: number }> = []
   let state: ExplodedSceneState<Id> = initial
   let builtEra: Id | null = null
   let currentSeparation = initial.motionPaused ? initial.separation : Math.max(initial.separation, 0.85)
@@ -180,7 +181,13 @@ export function createExplodedScene<Id extends string>(
   let previousTime = 0
   let disposed = false
   let contextLost = false
-  const restTarget = new THREE.Vector3(0, 1.25, 0)
+  let width = 0
+  let height = 0
+  let onStage = true
+  let needsLayout = true
+  const bounds = new THREE.Box3()
+  const partBounds = new THREE.Box3()
+  const modelView = new THREE.Matrix4()
   const projected = new THREE.Vector3()
 
   // ------------------------------------------------------------ the kit ---
@@ -292,7 +299,7 @@ export function createExplodedScene<Id extends string>(
   const kit: SceneKit = {
     standard, geometry, keep, box, cylinder, texture, picture, card, many, grid, layer, spread,
     bob: (object) => { bobbers.push(object) },
-    spin: (object, speed) => { spinners.push({ object, speed }) },
+    spin: (object, speed) => { spinners.push({ object, speed, angle: object.rotation.y }) },
   }
 
   // ---------------------------------------------------------- lifecycle ---
@@ -352,7 +359,7 @@ export function createExplodedScene<Id extends string>(
     })
   }
 
-  function place(time: number, delta: number) {
+  function place() {
     layers.forEach((entry) => {
       entry.group.position.copy(entry.explode).multiplyScalar(currentSeparation)
       entry.parts.forEach((part) => {
@@ -360,30 +367,42 @@ export function createExplodedScene<Id extends string>(
         part.object.rotation.set(part.restTurn.x + part.turn.x * currentSeparation, part.restTurn.y + part.turn.y * currentSeparation, part.restTurn.z + part.turn.z * currentSeparation)
       })
     })
-    if (!state.motionPaused) {
-      bobbers.forEach((unit, index) => { unit.position.y += Math.sin(time / 520 + index * 1.7) * 0.05 })
-      spinners.forEach(({ object, speed }) => { object.rotation.y -= speed * Math.PI * 2 * delta })
-    }
-    // Keep the machine framed as it comes apart.
-    const lift = 1.25 + currentSeparation * 1.55
-    const shift = lift - controls.target.y
-    if (Math.abs(shift) > 0.0001) {
-      controls.target.y += shift
-      camera.position.y += shift
-    }
+  }
+
+  function anchor(entry: Layer) {
+    projected.copy(entry.anchor)
+    if (entry.follow) projected.add(entry.follow.position)
+    return projected.applyMatrix4(entry.group.matrixWorld)
+  }
+
+  function fit() {
+    // Measure each part separately. A single world-aligned box would frame a
+    // lot of empty space between the two decks, especially at oblique angles.
+    // Measure the circular parts at rest so their spinning can't pulse the zoom.
+    spinners.forEach(({ object }) => { object.rotation.y = 0 })
+    assembly.updateMatrixWorld(true)
+    camera.updateMatrixWorld(true)
+    bounds.makeEmpty()
+    assembly.traverseVisible((object) => {
+      if (!(object instanceof THREE.Mesh)) return
+      const shape = object instanceof THREE.InstancedMesh ? object : object.geometry
+      if (!shape.boundingBox) shape.computeBoundingBox()
+      modelView.multiplyMatrices(camera.matrixWorldInverse, object.matrixWorld)
+      bounds.union(partBounds.copy(shape.boundingBox).applyMatrix4(modelView))
+    })
+    for (const entry of layers) bounds.expandByPoint(anchor(entry).applyMatrix4(camera.matrixWorldInverse))
+    Object.assign(camera, historyFrame(bounds, width, height, currentSeparation))
+    camera.updateProjectionMatrix()
   }
 
   function labels() {
-    const width = host.clientWidth
-    const height = host.clientHeight
     onLabels(layers.map((entry) => {
-      projected.copy(entry.anchor)
-      if (entry.follow) projected.add(entry.follow.position)
-      entry.group.localToWorld(projected).project(camera)
+      anchor(entry).project(camera)
+      const x = ((projected.x + 1) / 2) * width
+      const y = ((1 - projected.y) / 2) * height
       return {
-        x: ((projected.x + 1) / 2) * width,
-        y: ((1 - projected.y) / 2) * height,
-        visible: currentSeparation > 0.45 && Math.abs(projected.x) < 1.05 && Math.abs(projected.y) < 1.05,
+        x, y,
+        visible: currentSeparation > 0.45 && x >= 10 && x <= width - 10 && y >= 40 && y <= height,
       }
     }))
   }
@@ -392,17 +411,22 @@ export function createExplodedScene<Id extends string>(
     return !state.motionPaused && (bobbers.length > 0 || spinners.length > 0)
   }
 
-  function requestRender() {
-    if (disposed || contextLost || !state.active || document.hidden || frameId) return
+  function schedule() {
+    if (disposed || contextLost || !state.active || document.hidden || !onStage || !width || !height || frameId) return
     frameId = requestAnimationFrame(render)
+  }
+
+  function requestRender() {
+    needsLayout = true
+    schedule()
   }
 
   function render(time: number) {
     frameId = 0
-    if (disposed || contextLost || !state.active || document.hidden) return
+    if (disposed || contextLost || !state.active || document.hidden || !onStage || !width || !height) return
     const moving = Math.abs(state.separation - currentSeparation) >= 0.001
-    if (!moving && ambient() && time - lastDrawn < AMBIENT_FRAME_MS && lastDrawn) {
-      requestRender()
+    if (!needsLayout && !moving && ambient() && time - lastDrawn < AMBIENT_FRAME_MS && lastDrawn) {
+      schedule()
       return
     }
     const delta = previousTime ? Math.min((time - previousTime) / 1000, 0.05) : 1 / 60
@@ -410,39 +434,43 @@ export function createExplodedScene<Id extends string>(
     lastDrawn = time
     const difference = state.separation - currentSeparation
     currentSeparation = state.motionPaused || Math.abs(difference) < 0.001 ? state.separation : currentSeparation + difference * Math.min(delta * 5.5, 1)
-    place(time, delta)
-    controls.update()
+    const layout = needsLayout || difference !== 0
+    if (layout || bobbers.length) place()
+    if (layout) {
+      fit()
+      needsLayout = false
+    }
+    if (!state.motionPaused) {
+      bobbers.forEach((unit, index) => { unit.position.y += Math.sin(time / 520 + index * 1.7) * 0.05 })
+    }
+    for (const spinner of spinners) {
+      if (!state.motionPaused) spinner.angle -= spinner.speed * Math.PI * 2 * delta
+      spinner.object.rotation.y = spinner.angle
+    }
     renderer.render(scene, camera)
-    labels()
-    host.dataset.historyEra = builtEra ?? ""
-    host.dataset.historySeparation = currentSeparation.toFixed(2)
-    host.dataset.historyRendered = "true"
-    if (moving || ambient()) requestRender()
+    if (layout || (bobbers.length && currentSeparation > 0.45)) labels()
+    if (layout) {
+      host.dataset.historyEra = builtEra ?? ""
+      host.dataset.historySeparation = currentSeparation.toFixed(2)
+      host.dataset.historyRendered = "true"
+    }
+    if (currentSeparation !== state.separation || ambient()) schedule()
   }
 
   function reset() {
-    const lift = 1.25 + currentSeparation * 1.55
-    controls.target.set(restTarget.x, lift, restTarget.z)
-    camera.position.set(6.8, 5.6 + lift, 9.4)
-    camera.zoom = 1.2
+    controls.target.set(0, 0, 0)
+    camera.position.set(6.8, 5.6, 9.4)
+    camera.zoom = 1
     camera.updateProjectionMatrix()
     controls.update()
     requestRender()
   }
 
   function resize() {
-    const width = host.clientWidth
-    const height = host.clientHeight
+    width = host.clientWidth
+    height = host.clientHeight
     if (!width || !height) return
     renderer.setSize(width, height, false)
-    const aspect = width / height
-    // Fit the stage across narrow screens and the full height of the pulled-apart machine on wide ones.
-    const halfWidth = Math.max(5.6, 4.3 * aspect)
-    camera.left = -halfWidth
-    camera.right = halfWidth
-    camera.top = halfWidth / aspect
-    camera.bottom = -halfWidth / aspect
-    camera.updateProjectionMatrix()
     requestRender()
   }
 
@@ -456,7 +484,7 @@ export function createExplodedScene<Id extends string>(
 
   function onVisibility() {
     previousTime = 0
-    if (document.hidden) {
+    if (document.hidden || !onStage) {
       cancelAnimationFrame(frameId)
       frameId = 0
     } else requestRender()
@@ -467,6 +495,12 @@ export function createExplodedScene<Id extends string>(
   document.addEventListener("visibilitychange", onVisibility)
   const observer = new ResizeObserver(resize)
   observer.observe(host)
+  // The surrounding story can remain visible long after the canvas has left it.
+  const stageWatch = typeof IntersectionObserver === "undefined" ? null : new IntersectionObserver(([entry]) => {
+    onStage = entry.isIntersecting
+    onVisibility()
+  })
+  stageWatch?.observe(host)
   build(state.era)
   reset()
   resize()
@@ -505,9 +539,11 @@ export function createExplodedScene<Id extends string>(
       disposed = true
       cancelAnimationFrame(frameId)
       observer.disconnect()
+      stageWatch?.disconnect()
       document.removeEventListener("visibilitychange", onVisibility)
       renderer.domElement.removeEventListener("webglcontextlost", onLost)
       controls.removeEventListener("change", requestRender)
+      releaseScroll()
       controls.dispose()
       rig.dispose()
       fixed.dispose()

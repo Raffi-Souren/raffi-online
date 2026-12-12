@@ -5,7 +5,7 @@
  */
 
 import * as THREE from 'three'
-import { hexToRgb } from '../engine/state.js'
+import { hexToRgb, smoothstep } from '../engine/state.js'
 import {
   isOpaqueChunkingEnabled,
   partitionOpaqueGeometry,
@@ -176,6 +176,11 @@ export class MeshBuilder {
     const cos = Math.cos(ry)
     const sin = Math.sin(ry)
     const P = (lx, ly) => ({ x: x + lx * cos, y: y + ly, z: z + lx * sin })
+    if (o.lightAt > 0) {
+      // Each pane owns both triangles. Keep the schedule off the GPU.
+      this.lightAt ??= []
+      this.lightAt[this.triangleCount] = this.lightAt[this.triangleCount + 1] = o.lightAt
+    }
     this.quad([P(-hw, -h / 2), P(hw, -h / 2), P(hw, h / 2), P(-hw, h / 2)], color, rect, 1, 1, { emissive, shadeOverride: emissive ? 1 : 0.95 })
   }
 
@@ -429,6 +434,7 @@ export function meshesFrom(set, materials, name = 'chunk') {
     }
     const geo = set[key].build()
     if (!geo) continue
+    if (set[key].lightAt) scheduleWindows(geo, set[key].lightAt, set[key].atlas)
     const mesh = new THREE.Mesh(geo, materials[key])
     mesh.name = `${name}:${key}`
     mesh.frustumCulled = true
@@ -438,6 +444,47 @@ export function meshesFrom(set, materials, name = 'chunk') {
   }
 
   return group
+}
+
+// Sort only the index buffer of each existing emissive mesh. During a grade
+// transition the draw range reveals panes in order and just the warming
+// panes change colour. Unlit windows leave the original glass visible.
+function scheduleWindows(geometry, lightAt, atlas) {
+  const index = geometry.index.array, color = geometry.attributes.color
+  const fixed = [], windows = []
+  for (let i = 0; i < index.length; i += 3) {
+    const at = lightAt[i / 3]
+    if (at) {
+      // Emissive billboards have one unshaded colour for the whole pane.
+      const v = index[i]
+      windows.push({ at, vertices: [v, index[i + 1], index[i + 2]], brightness: -1,
+        r: color.getX(v), g: color.getY(v), b: color.getZ(v) })
+    }
+    else fixed.push(index[i], index[i + 1], index[i + 2])
+  }
+  windows.sort((a, b) => a.at - b.at)
+  index.set(fixed)
+  const alwaysOn = fixed.length
+  let offset = alwaysOn
+  for (const pane of windows) {
+    index.set(pane.vertices, offset)
+    offset += 3
+  }
+  atlas.windowLights ??= []
+  atlas.windowLights.push(night => {
+    let count = alwaysOn, changed = false
+    for (const pane of windows) {
+      if (night <= pane.at) break
+      count += 3
+      const brightness = 0.1 + 0.9 * smoothstep(pane.at, pane.at + 0.14, night)
+      if (pane.brightness === brightness) continue
+      pane.brightness = brightness
+      for (const i of pane.vertices) color.setXYZ(i, pane.r * brightness, pane.g * brightness, pane.b * brightness)
+      changed = true
+    }
+    if (changed) color.needsUpdate = true
+    geometry.setDrawRange(0, count)
+  })
 }
 
 /**
@@ -453,6 +500,7 @@ function buildChunkedOpaque(builder, material, name, kind = 'opaque') {
     cellSize: DEFAULT_CELL,
     spillExtent: DEFAULT_SPILL_EXTENT,
     normals: builder.normals,
+    lightAt: builder.lightAt,
   })
 
   const meshes = []
@@ -462,6 +510,7 @@ function buildChunkedOpaque(builder, material, name, kind = 'opaque') {
   for (const part of all) {
     const geo = geometryFromChunk(part)
     if (!geo) continue
+    if (part.lightAt) scheduleWindows(geo, part.lightAt, builder.atlas)
     const mesh = new THREE.Mesh(geo, material)
     mesh.name = part.key === 'spill'
       ? `${name}:${kind}:spill`

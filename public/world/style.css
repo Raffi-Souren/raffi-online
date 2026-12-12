@@ -731,7 +731,12 @@ button:focus-visible { outline: 3px solid var(--paper); outline-offset: 4px; }
 #view.looking { cursor: grabbing; }
 #view:focus-visible { outline: none; }
 #graphics-error { position: absolute; inset: 0; z-index: 80; display: grid; place-items: center; padding: 16px; background: rgba(12, 25, 36, 0.96); }
-#graphics-error .pause-panel { border-top-color: var(--cyan); }
+#graphics-error .pause-panel { border-top-color: var(--cyan); touch-action: pan-y; }
+#graphics-error-title { font-size: clamp(24px, 5vw, 32px); }
+#graphics-error-message { margin: 12px 0 20px; font-size: 14px; line-height: 1.5; color: #c5d5e2; }
+#graphics-error button { min-height: 44px; font-size: 14px; }
+#graphics-shelf { background: var(--amber); color: var(--ink); border-color: var(--amber); font-weight: 700; }
+#graphics-save-status { font-size: 12px; margin-bottom: 0; }
 #play-tools { position: absolute; right: calc(20px + var(--safe-r)); bottom: calc(22px + var(--safe-b)); display: flex; gap: 10px; pointer-events: auto; }
 #play-tools button { color: #e8edf2; font: inherit; font-size: 11px; padding: 9px 12px; background: rgba(17, 29, 43, 0.8); border: 1px solid rgba(232, 237, 242, 0.25); border-radius: 4px; }
 #play-tools button:hover { background: #223448; }
@@ -955,7 +960,7 @@ button:focus-visible { outline: 3px solid var(--paper); outline-offset: 4px; }
   #touch.dialogue #buttons { bottom: 12px; }
 }
 
-#graphics-light[hidden] { display: none !important; }
+#graphics-error button[hidden] { display: none; }
 
 /* Touch targets: at least 44x44 CSS px. */
 #garage-open {
@@ -967,6 +972,7 @@ button:focus-visible { outline: 3px solid var(--paper); outline-offset: 4px; }
 @media (pointer: coarse) { .kbd-hint { display: none; } }
 
 /* M7: world buttons sit below every modal, at every screen size. */
+body:has(#graphics-error:not(.hidden)) #side-activities,
 body:has(#cheat-menu:not(.hidden)) #side-activities,
 body:has(#save-menu:not(.hidden)) #side-activities,
 body:has(#world-map:not(.hidden)) #side-activities,

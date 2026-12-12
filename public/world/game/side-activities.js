@@ -60,8 +60,10 @@ export function initSideActivities(scene, vehicles) {
   scene.add(marker)
   panel = document.createElement('div')
   panel.id = 'side-activities'
+  // Spawn is inside the garage radius. The first gameplay update reveals
+  // this shortcut once the player has left the boot screen.
   panel.innerHTML =
-    '<button type="button" id="garage-open" aria-keyshortcuts="G">Crib Garage<span class="kbd-hint"> · G</span></button><div id="sprint-status" role="status"></div><button type="button" id="sprint-cancel" hidden>End sprint</button>'
+    '<button type="button" id="garage-open" hidden aria-keyshortcuts="G">Crib Garage<span class="kbd-hint"> · G</span></button><div id="sprint-status" role="status"></div><button type="button" id="sprint-cancel" hidden>End sprint</button>'
   document.body.append(panel)
   panel.querySelector('#garage-open').addEventListener('click', openGarage)
   panel.querySelector('#sprint-cancel').addEventListener('click', () => {
@@ -182,6 +184,8 @@ export function initSideActivities(scene, vehicles) {
   window.addEventListener('keydown', (event) => {
     if (
       event.code !== 'KeyG' ||
+      !state.ready ||
+      panel.querySelector('#garage-open').hidden ||
       event.repeat ||
       garage.open ||
       /INPUT|TEXTAREA|SELECT/.test(event.target?.tagName)

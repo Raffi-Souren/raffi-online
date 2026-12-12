@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState, type CSSProperties } from "react"
 import { ArrowLeft, ArrowRight, Building2, ExternalLink, Minus, Plus, RotateCcw, RotateCw } from "lucide-react"
 import { getResearchArchitecture, RESEARCH_ARCHITECTURES, type ResearchArchitecture, type ResearchArchitectureId } from "@/data/research-architectures"
 import type { ArchitectureSceneController, ArchitectureSceneState, RoomLabelPoint } from "./architecture-scene"
+import { readStudio, studioQuery, type Wing, type StudioView } from "@/lib/studio-location"
 import CodeHistory from "./CodeHistory"
 import CryptoHistory from "./CryptoHistory"
 import MixHistory from "./MixHistory"
@@ -41,28 +42,40 @@ function WorkflowDiagram({ architecture, selectedIndex, onEnter }: { architectur
   )
 }
 
-export default function ResearchArchitecture({ active = true, motionPaused = false, initialProject = "dfah", onOpenResearch }: { active?: boolean; motionPaused?: boolean; initialProject?: ResearchArchitectureId; onOpenResearch?: () => void }) {
-  const [projectId, setProjectId] = useState<ResearchArchitectureId>(initialProject)
-  // The research rooms, then the histories of the crafts behind them.
-  const [wing, setWing] = useState<"research" | "code" | "crypto" | "mix">("research")
-  const [selectedIndex, setSelectedIndex] = useState(0)
-  const [entered, setEntered] = useState(false)
+export default function ResearchArchitecture({ active = true, motionPaused = false, initialProject = "dfah", onLinkChange, onOpenResearch }: { active?: boolean; motionPaused?: boolean; initialProject?: ResearchArchitectureId; onLinkChange: (query: string) => void; onOpenResearch?: () => void }) {
+  const [initial] = useState(() => readStudio(window.location.search, initialProject))
+  const [projectId, setProjectId] = useState<ResearchArchitectureId>(initial.project)
+  const [wing, setWing] = useState<Wing>(initial.wing)
+  const [era, setEra] = useState(initial.era)
+  const [selectedIndex, setSelectedIndex] = useState(initial.room)
+  const [camera, setCamera] = useState<StudioView>(initial.entered ? "room" : "mall")
+  const entered = camera === "room"
+  const top = camera === "top"
+  const query = studioQuery(wing, era, projectId, selectedIndex, entered)
+  useEffect(() => {
+    onLinkChange(query)
+    const url = new URL(window.location.href)
+    if (url.pathname !== "/lab/architecture-studio") return
+    for (const key of ["wing", "era", "project", "room"]) url.searchParams.delete(key)
+    new URLSearchParams(query).forEach((value, key) => url.searchParams.set(key, value))
+    if (url.href !== window.location.href) window.history.replaceState(window.history.state, "", url)
+  }, [query, onLinkChange])
+
   const [view, setView] = useState<"3d" | "2d">("3d")
   const [reducedMotion, setReducedMotion] = useState(true)
   const [ready, setReady] = useState(false)
   const [unavailable, setUnavailable] = useState(false)
-  const [attempt, setAttempt] = useState(0)
   const hostRef = useRef<HTMLDivElement>(null)
   const controllerRef = useRef<ArchitectureSceneController | null>(null)
   const architecture = getResearchArchitecture(projectId)
   const station = architecture.stations[selectedIndex]
-  const sceneState = { architecture, selectedIndex, entered, active, motionPaused: motionPaused || reducedMotion }
+  const sceneState = { architecture, selectedIndex, entered, top, active, motionPaused: motionPaused || reducedMotion }
   const stateRef = useRef<ArchitectureSceneState>(sceneState)
   stateRef.current = sceneState
   const selectRef = useRef<(index: number) => void>(() => {})
   const enterRef = useRef<(index: number) => void>(() => {})
   selectRef.current = (index) => setSelectedIndex(index)
-  enterRef.current = (index) => { setSelectedIndex(index); setEntered(true) }
+  enterRef.current = (index) => { setSelectedIndex(index); setCamera("room") }
   const stageRef = useRef<HTMLDivElement>(null)
   const labelRefs = useRef<Array<HTMLButtonElement | null>>([])
   const placeLabelsRef = useRef<(points: RoomLabelPoint[]) => void>(() => {})
@@ -92,7 +105,7 @@ export default function ResearchArchitecture({ active = true, motionPaused = fal
     const observer = new ResizeObserver(([entry]) => setCompactLabels(entry.contentRect.width < 700))
     observer.observe(stage)
     return () => observer.disconnect()
-  }, [])
+  }, [wing])
 
   // Labels mount after the scene's first frame, and change width in compact
   // mode; ask for one more frame so they are placed and kept on the stage.
@@ -113,6 +126,12 @@ export default function ResearchArchitecture({ active = true, motionPaused = fal
     let cancelled = false
     setReady(false)
     setUnavailable(false)
+    const fallback = () => {
+      if (cancelled) return
+      setUnavailable(true)
+      setCamera(previous => previous === "top" ? "mall" : previous)
+      setView("2d")
+    }
     import("./architecture-scene").then(({ createArchitectureScene }) => {
       if (cancelled || !hostRef.current) return
       controllerRef.current = createArchitectureScene(
@@ -120,63 +139,60 @@ export default function ResearchArchitecture({ active = true, motionPaused = fal
         stateRef.current,
         (index) => selectRef.current(index),
         (index) => enterRef.current(index),
-        () => { if (!cancelled) setUnavailable(true) },
+        fallback,
         (points) => placeLabelsRef.current(points),
       )
       setReady(true)
-    }).catch(() => { if (!cancelled) setUnavailable(true) })
+    }).catch(fallback)
     return () => {
       cancelled = true
       controllerRef.current?.dispose()
       controllerRef.current = null
     }
-  }, [view, attempt, wing])
+  }, [view, wing])
 
   useEffect(() => {
-    controllerRef.current?.update({ architecture, selectedIndex, entered, active, motionPaused: motionPaused || reducedMotion })
-  }, [architecture, selectedIndex, entered, active, motionPaused, reducedMotion])
+    controllerRef.current?.update({ architecture, selectedIndex, entered, top, active, motionPaused: motionPaused || reducedMotion })
+  }, [architecture, selectedIndex, entered, top, active, motionPaused, reducedMotion])
 
-  const enter = (index: number) => { setSelectedIndex(index); setEntered(true) }
-  const overview = () => { setEntered(false); controllerRef.current?.overview() }
-  const changeProject = (id: ResearchArchitectureId) => { setProjectId(id); setSelectedIndex(0); setEntered(false) }
+  const enter = (index: number) => { setSelectedIndex(index); setCamera("room") }
+  const overview = () => { if (camera === "mall") controllerRef.current?.overview(); setCamera("mall") }
+  const changeProject = (id: ResearchArchitectureId) => { setProjectId(id); setSelectedIndex(0); setCamera("mall") }
 
   return (
-    <section data-lab-experiment="architecture-studio" data-architecture-wing={wing} data-architecture-project={projectId} data-architecture-mode={entered ? "room" : "mall"} style={{ background: "#f6f8f9", color: "#263f53", border: "1px solid #b7c5cf" }}>
-      <header style={{ padding: "16px 18px", borderBottom: "1px solid #c4d0d9" }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 9 }}>
-          <Building2 size={22} color="#225fa5" strokeWidth={1.7} aria-hidden="true" />
-          <h3 style={{ margin: 0, fontSize: 21, letterSpacing: -0.6, fontWeight: 700 }}>Raffi’s Architecture Studio</h3>
-        </div>
-        <div role="group" aria-label="Studio wings" style={{ display: "inline-flex", flexWrap: "wrap", maxWidth: "100%", margin: "11px 0 0", border: "1px solid #9fb2c2", borderRadius: 4, overflow: "hidden" }}>
+    <section data-lab-experiment="architecture-studio" data-architecture-wing={wing} data-architecture-project={projectId} data-architecture-mode={camera} style={{ background: "#f6f8f9", color: "#263f53", border: "1px solid #b7c5cf" }}>
+      <header className="studio-head">
+        <div role="group" aria-label="Studio wings" className="studio-wings">
           {([{ id: "research", label: "Research rooms" }, { id: "code", label: "The art of code" }, { id: "crypto", label: "Breaking codes" }, { id: "mix", label: "The art of the mix" }] as const).map((entry) => (
-            <button key={entry.id} type="button" aria-pressed={wing === entry.id} onClick={() => setWing(entry.id)} className={focus} style={{ ...button, border: 0, borderRadius: 0, minHeight: 38, padding: "8px 13px", background: wing === entry.id ? "#dbe7f1" : "#ffffff", color: wing === entry.id ? "#173f6d" : "#385770", fontWeight: wing === entry.id ? 700 : 400 }}>{entry.label}</button>
+            <button key={entry.id} type="button" aria-pressed={wing === entry.id} onClick={() => {
+              if (entry.id !== wing) { setWing(entry.id); setEra("") }
+            }} className={focus}>{entry.label}</button>
           ))}
         </div>
-        {wing === "research" && <>
-          <p style={{ margin: "10px 0 13px", fontSize: 12, lineHeight: 1.6, color: "#5b7285" }}>Enter a room. Follow the connections. See how the research works.</p>
-          <div role="group" aria-label="Research projects" style={{ display: "flex", flexWrap: "wrap", gap: 5 }}>
-            {RESEARCH_ARCHITECTURES.map((project) => <button type="button" key={project.id} aria-pressed={projectId === project.id} onClick={() => changeProject(project.id)} className={focus} style={{ ...button, background: projectId === project.id ? "#225fa5" : "#ffffff", color: projectId === project.id ? "#ffffff" : "#385770", borderColor: projectId === project.id ? "#225fa5" : "#b4c3cf", fontWeight: projectId === project.id ? 700 : 400 }}>{project.label}</button>)}
-          </div>
-        </>}
+        {wing === "research" && <select aria-label="Research project" value={projectId}
+          onChange={event => changeProject(event.target.value as ResearchArchitectureId)}
+          className={focus} style={{ ...button, fontWeight: 600 }}>
+          {RESEARCH_ARCHITECTURES.map(project => <option key={project.id} value={project.id}>{project.label}</option>)}
+        </select>}
       </header>
 
-      {wing === "code" ? <CodeHistory active={active} motionPaused={motionPaused} /> : wing === "crypto" ? <CryptoHistory /> : wing === "mix" ? <MixHistory active={active} motionPaused={motionPaused} /> : <>
+      {wing === "code" ? <CodeHistory era={era} onEraChange={setEra} active={active} motionPaused={motionPaused} /> : wing === "crypto" ? <CryptoHistory eraId={era} onEraChange={setEra} /> : wing === "mix" ? <MixHistory era={era} onEraChange={setEra} active={active} motionPaused={motionPaused} /> : <>
 
-      <div style={{ padding: "12px 16px", borderBottom: "1px solid #c4d0d9", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10, background: "#eef3f6" }}>
+      <div style={{ padding: "7px 12px", borderBottom: "1px solid #c4d0d9", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10, background: "#eef3f6" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", fontSize: 12 }}>
           <button type="button" onClick={overview} className={focus} style={button}><ArrowLeft size={13} aria-hidden="true" />{entered ? "Back to mall" : "Overview"}</button>
-          <span style={{ color: "#567084" }}>{entered ? `Inside room ${String(selectedIndex + 1).padStart(2, "0")}` : "Six connected rooms"}</span>
+          <span style={{ color: "#567084" }}>{entered ? `Inside room ${String(selectedIndex + 1).padStart(2, "0")}` : top ? "Top view" : "Six connected rooms"}</span>
           {architecture.preview && <span style={{ border: "1px solid #b5a176", color: "#715f37", padding: "3px 6px", borderRadius: 2, fontSize: 10 }}>Research preview</span>}
         </div>
         <div role="group" aria-label="Architecture view" style={{ display: "flex", gap: 4 }}>
-          <button type="button" aria-pressed={view === "3d"} onClick={() => setView("3d")} className={focus} style={{ ...button, background: view === "3d" ? "#dbe7f1" : "#fff" }}>3D mall</button>
-          <button type="button" aria-pressed={view === "2d"} onClick={() => setView("2d")} className={focus} style={{ ...button, background: view === "2d" ? "#dbe7f1" : "#fff" }}>2D diagram</button>
+          <button type="button" aria-pressed={view === "3d"} onClick={() => setView("3d")} className={focus} style={{ ...button, background: view === "3d" ? "#dbe7f1" : "#fff" }}>{unavailable ? "Retry 3D" : "3D mall"}</button>
+          <button type="button" aria-pressed={view === "2d"} onClick={() => { if (top) setCamera("mall"); setView("2d") }} className={focus} style={{ ...button, background: view === "2d" ? "#dbe7f1" : "#fff" }}>2D diagram</button>
         </div>
       </div>
 
       <div className="research-architecture-body" style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)" }}>
         <div style={{ minWidth: 0, background: "#dde5ec" }}>
-          <div ref={stageRef} style={{ position: "relative", height: "clamp(300px, 50vw, 460px)", minWidth: 0 }}>
+          <div ref={stageRef} style={{ position: "relative", height: view === "2d" ? "clamp(165px, min(46vw, 100dvh - 360px), 405px)" : "clamp(300px, min(50vw, 100dvh - 340px), 460px)", minWidth: 0 }}>
             {view === "3d" ? <>
               <div ref={hostRef} data-testid="architecture-stage" role="img" aria-label={`${architecture.label}, six connected rooms in a cutaway research mall`} style={{ width: "100%", height: "100%", overflow: "hidden" }} />
               {ready && !unavailable && (
@@ -212,21 +228,19 @@ export default function ResearchArchitecture({ active = true, motionPaused = fal
                   })}
                 </div>
               )}
-              {(!ready || unavailable) && <div role="status" style={{ position: "absolute", inset: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 12, textAlign: "center", padding: 24, background: "#dde5ec", color: "#547087", fontSize: 13 }}>
-                <Building2 size={30} color="#6487a5" aria-hidden="true" />
-                <span>{unavailable ? "The 3D view is unavailable. The diagram and room directory still work." : "Opening the architecture studio…"}</span>
-                {unavailable && <div style={{ display: "flex", gap: 7, flexWrap: "wrap", justifyContent: "center" }}><button type="button" onClick={() => setView("2d")} className={focus} style={button}>Show 2D diagram</button><button type="button" onClick={() => setAttempt((value) => value + 1)} className={focus} style={button}>Retry 3D</button></div>}
+              {!ready && <div role="status" style={{ position: "absolute", inset: 0, display: "grid", placeContent: "center", gap: 10, justifyItems: "center", color: "#405c7d", fontSize: 13 }}>
+                <Building2 size={30} aria-hidden="true" /> Opening the architecture studio…
               </div>}
             </> : <WorkflowDiagram architecture={architecture} selectedIndex={selectedIndex} onEnter={enter} />}
           </div>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 9, padding: "8px 12px", minHeight: 52, borderTop: "1px solid #c3ced8", fontSize: 10, color: "#61798d" }}>
-            <span>{view === "3d" ? "Drag to orbit · scroll or pinch to zoom · tap a room’s label to step inside" : "The same workflow, shown as a diagram"}</span>
+            <span>{view === "3d" ? "Drag to orbit · pinch or use +/− to zoom · tap a room’s label to step inside" : unavailable ? "3D is unavailable. Select a room on the diagram." : "Select a room on the diagram."}</span>
             {view === "3d" && <div role="group" aria-label="Studio camera controls" style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
               <button type="button" disabled={!ready || unavailable} aria-label="Rotate studio left" onClick={() => controllerRef.current?.rotate(-1)} className={focus} style={{ ...button, padding: 7 }}><RotateCcw size={13} /></button>
               <button type="button" disabled={!ready || unavailable} aria-label="Rotate studio right" onClick={() => controllerRef.current?.rotate(1)} className={focus} style={{ ...button, padding: 7 }}><RotateCw size={13} /></button>
               <button type="button" disabled={!ready || unavailable} aria-label="Zoom studio out" onClick={() => controllerRef.current?.zoom(-1)} className={focus} style={{ ...button, padding: 7 }}><Minus size={13} /></button>
               <button type="button" disabled={!ready || unavailable} aria-label="Zoom studio in" onClick={() => controllerRef.current?.zoom(1)} className={focus} style={{ ...button, padding: 7 }}><Plus size={13} /></button>
-              <button type="button" disabled={!ready || unavailable} onClick={() => controllerRef.current?.overview(true)} className={focus} style={{ ...button, padding: "7px 9px" }}>Top view</button>
+              <button type="button" disabled={!ready || unavailable} aria-pressed={top} onClick={() => { if (top) controllerRef.current?.overview(true); setCamera("top") }} className={focus} style={{ ...button, padding: "7px 9px" }}>Top view</button>
             </div>}
           </div>
         </div>
@@ -262,6 +276,15 @@ export default function ResearchArchitecture({ active = true, motionPaused = fal
       </div>
       </>}
       <style jsx>{`
+        .studio-head { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 6px; padding: 8px 12px; background: #fff; border-bottom: 1px solid #c4d0d9; }
+        .studio-wings { display: grid; grid-template-columns: repeat(4, auto); gap: 3px; }
+        .studio-wings button { min-height: 38px; padding: 6px 12px; font-size: 12px; color: #354f6a; border-radius: 3px; border: 1px solid transparent; }
+        .studio-wings button:hover { background: #edf3fa; }
+        .studio-wings button[aria-pressed="true"] { background: #225fa5; color: #fff; border-color: #164376; font-weight: 700; }
+        @media (max-width: 580px) {
+          .studio-wings { width: 100%; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+          .studio-wings button { padding: 6px 3px; }
+        }
         @media (min-width: 900px) {
           .research-architecture-body { grid-template-columns: minmax(0, 1fr) 270px !important; }
           .research-architecture-body > aside { border-top: 0 !important; border-left: 1px solid #c4d0d9; }

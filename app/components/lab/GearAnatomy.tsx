@@ -92,7 +92,7 @@ export default function GearAnatomy({ active = true, motionPaused = false }: { a
             </div>
           )}
           <div style={{ padding: "4px 14px 12px", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, color: "#9eb1c3", fontSize: 11 }}>
-            <span>Drag to turn · scroll or pinch to zoom</span>
+            <span>Drag to turn · pinch or use +/− to zoom</span>
             <div role="group" aria-label="Camera controls" style={{ display: "flex", gap: 4 }}>
               <button type="button" aria-label="Rotate setup left" disabled={!ready || unavailable} onClick={() => sceneRef.current?.rotate(-1)} className={focusClass} style={{ ...buttonStyle, padding: 7 }}><RotateCcw size={14} /></button>
               <button type="button" aria-label="Rotate setup right" disabled={!ready || unavailable} onClick={() => sceneRef.current?.rotate(1)} className={focusClass} style={{ ...buttonStyle, padding: 7 }}><RotateCw size={14} /></button>

@@ -217,6 +217,65 @@ try {
         }, app)
       })
     }
+    await check(`${name}-radio-over-window`, page, async () => {
+      const about = await open(page, "about")
+      const tray = page.locator('button[data-radio-toggle][aria-label="Radio"]')
+      await tray.click()
+      const radio = page.getByRole("dialog", { name: "Radio", exact: true })
+      await radio.waitFor()
+      await page.waitForFunction(() => document.activeElement?.matches('[data-radio-panel] button[aria-label="Close radio"]'))
+      await page.keyboard.press("Shift+Tab")
+      assert.ok(await radio.evaluate(panel => panel.contains(document.activeElement)), "Tab left the open tuner")
+      await page.keyboard.press("Escape")
+      await radio.waitFor({ state: "detached" })
+      await pause(page)
+      assert.ok(await about.isVisible(), "Closing Radio also closed About")
+      assert.ok(await tray.evaluate(button => document.activeElement === button), "Focus did not return to the radio button")
+      await page.keyboard.press("Escape")
+      await about.waitFor({ state: "detached" })
+    })
+    if (name === "small-phone") await check("short-phone-first-visit", page, async () => {
+      const feed = "**/api/news"
+      await page.route(feed, route => route.fulfill({ json: {
+        edition: { dateLabel: "Wednesday, December 30", slot: "10AM", nextAt: Date.now() + 60000 },
+        stories: ["music", "world", "style"].map((lane, i) => ({
+          id: lane, lane, title: "A headline long enough to wrap onto two lines on a very small phone",
+          publishedAt: Date.now() - i, source: "Resident Advisor",
+        })),
+      } }))
+      try {
+        for (const [w, h] of [[320, 568], [375, 667], [390, 710]]) {
+          await page.setViewportSize({ width: w, height: h })
+          await page.goto(base, { waitUntil: "domcontentloaded" })
+          await page.locator('[data-welcome-headlines="ready"]').waitFor({ state: "attached" })
+          assert.equal(await page.locator(".welcome-headline:visible").count(), w === 320 ? 1 : 3)
+          // Exercise the revealed block promptly, without waiting out its ten-second timer.
+          await page.getByRole("button", { name: "Minimize welcome" }).click()
+          await page.getByRole("button", { name: /welcome.txt/ }).click()
+          const mystery = page.locator("[data-mystery-chase] button")
+          await mystery.focus()
+          const fits = await page.evaluate(() => {
+            const grid = document.querySelector("[data-desktop-icons]")
+            const welcome = document.querySelector("[data-desktop-welcome]")
+            const block = document.querySelector("[data-mystery-chase] button").getBoundingClientRect()
+            const bar = document.querySelector('[aria-label="Desktop taskbar"]').getBoundingClientRect()
+            const apps = [...grid.querySelectorAll("[data-desktop-app] button")].map(el => el.getBoundingClientRect())
+            const tips = [...grid.querySelectorAll('[role="tooltip"]')].map(el => el.getBoundingClientRect())
+            return {
+              grid: grid.scrollHeight <= grid.clientHeight + 1 && grid.scrollWidth <= grid.clientWidth + 1,
+              card: welcome.scrollHeight <= welcome.clientHeight + 1,
+              apps: apps.length === 8 && apps.every(box => box.top >= welcome.getBoundingClientRect().bottom && box.bottom <= bar.top),
+              tips: tips.every(box => box.left >= 0 && box.right <= innerWidth),
+              dock: block.top >= bar.top && block.bottom <= innerHeight && block.left >= 0 && block.right <= innerWidth,
+            }
+          })
+          assert.ok(Object.values(fits).every(Boolean), `${w}×${h}: ${JSON.stringify(fits)}`)
+        }
+      } finally {
+        await page.unroute(feed)
+        await page.setViewportSize({ width, height })
+      }
+    })
     await check(`${name}-show-desktop`, page, async () => {
       const about = await open(page, "about")
       await page.getByRole("button", { name: "Digging in the Crates", exact: true }).click()

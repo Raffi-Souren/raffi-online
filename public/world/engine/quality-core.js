@@ -5,8 +5,8 @@
  * rate. It starts from what the GPU looks like, then a governor watches frame
  * times: when frames run long it first lowers the render resolution a step at
  * a time, and only then drops a tier; when frames have been short for a
- * while it raises resolution back, then tries the next tier up. A tier that
- * could not hold is remembered as the ceiling, so it never flip-flops.
+ * while it raises resolution back, then tries the next tier up. A session
+ * ceiling prevents oscillation. Only a measured speedup justifies saving it.
  * No browser, storage or renderer effects here.
  */
 
@@ -31,6 +31,10 @@ export const GOVERNOR = {
   cooldown: 2.5,
   /** A probe that turns slow within this many seconds is undone. */
   probeWindow: 8,
+  /** A stable 30 Hz display can sit near 33 ms even on an empty page. */
+  pacedMaxMs: 35,
+  /** Minimum reduction in frame time to carry a limit across sessions. */
+  minGain: 0.08,
   minScale: 0.7,
   scaleStep: 0.1,
 }
@@ -76,8 +80,19 @@ export function applyLearnedCeiling(plan, learned) {
   return { tier: TIERS[Math.min(index(plan.tier), index(ceiling))], ceiling }
 }
 
+/** Discard old, unverified records and periodically try the GPU's own plan again. */
+export function readLearnedCeiling(saved, renderer, now) {
+  if (!renderer || saved?.renderer !== renderer || !Number.isFinite(saved.at)) return null
+  const age = now - saved.at
+  return age >= 0 && age < 7 * 86400000 && TIERS.includes(saved.ceiling) ? saved.ceiling : null
+}
+
 export function createGovernor({ tier, ceiling, scale = 1 }) {
-  return { tier, ceiling, scale, average: 16.7, samples: 0, fastFor: 0, slowFor: 0, lastChange: -Infinity, probe: null }
+  return {
+    tier, ceiling, scale, average: 16.7, deviation: 0, samples: 0,
+    fastFor: 0, slowFor: 0, lastChange: -Infinity, probe: null,
+    baseline: null, pacedMs: null, driftFor: 0, learned: null,
+  }
 }
 
 /**
@@ -87,8 +102,19 @@ export function createGovernor({ tier, ceiling, scale = 1 }) {
  */
 export function stepGovernor(governor, frameMs, now, tuning = GOVERNOR) {
   if (!(frameMs > 0) || frameMs > 1000) return null
-  governor.average += (Math.min(frameMs, tuning.frameCap) - governor.average) * tuning.alpha
+  const delta = Math.min(frameMs, tuning.frameCap) - governor.average
+  governor.average += delta * tuning.alpha
+  governor.deviation += (Math.abs(delta) - governor.deviation) * tuning.alpha
   if (++governor.samples < tuning.warmup) return null
+  // Once two smaller buffers failed to improve a steady cadence, leave
+  // resolution alone until frame times actually move away from that cadence.
+  if (governor.pacedMs !== null) {
+    const drifting = Math.abs(governor.average - governor.pacedMs) >= 2 || governor.deviation >= 2
+    governor.driftFor = drifting ? governor.driftFor + Math.min(frameMs, tuning.frameCap) / 1000 : 0
+    if (governor.driftFor < tuning.slowHold) return null
+    governor.pacedMs = null
+    governor.driftFor = 0
+  }
   governor.fastFor = governor.average < tuning.fastMs ? governor.fastFor + frameMs / 1000 : 0
   governor.slowFor = governor.average > tuning.slowMs ? governor.slowFor + frameMs / 1000 : 0
   const slow = governor.slowFor >= tuning.slowHold
@@ -102,11 +128,20 @@ export function stepGovernor(governor, frameMs, now, tuning = GOVERNOR) {
   if (governor.probe && now - governor.probe.at > tuning.probeWindow) governor.probe = null
   if (now - governor.lastChange < tuning.cooldown) return null
   if (slow) {
+    if (governor.scale === 1) governor.baseline = governor.average
+    if (governor.baseline && governor.scale <= 1 - 2 * tuning.scaleStep &&
+        governor.average <= tuning.pacedMaxMs && governor.deviation < 1 &&
+        Math.abs(governor.average - governor.baseline) < 1) {
+      governor.pacedMs = governor.average
+      return change(governor, { scale: 1 }, now)
+    }
     if (governor.scale > tuning.minScale + 1e-6) return change(governor, { scale: round(Math.max(tuning.minScale, governor.scale - tuning.scaleStep)) }, now)
     if (index(governor.tier) > 0) {
       const lower = TIERS[index(governor.tier) - 1]
-      // Falling out of a tier means it is too much for this device.
+      // CPU contention or an external frame cap can survive every scale
+      // change. Keep those decisions local to this visit.
       governor.ceiling = TIERS[Math.min(index(governor.ceiling), index(lower))]
+      if (governor.baseline && governor.average <= governor.baseline * (1 - tuning.minGain)) governor.learned = lower
       return change(governor, { tier: lower, scale: 1 }, now)
     }
     return null
@@ -122,12 +157,14 @@ export function stepGovernor(governor, frameMs, now, tuning = GOVERNOR) {
 
 function change(governor, next, now) {
   if (next.tier) governor.tier = next.tier
+  if (next.scale === 1) governor.baseline = null
   governor.scale = next.scale
   governor.lastChange = now
   governor.samples = 0
   governor.fastFor = 0
   governor.slowFor = 0
   governor.average = 16.7
+  governor.deviation = 0
   return next
 }
 

@@ -15,16 +15,33 @@ const browser = await chromium.launch({ headless: true, args: ['--no-sandbox', '
 const report = { checks: [], errors: [] }
 let page
 
-async function ready() {
+async function ready(continueSaved = false) {
   await page.goto(url.href, { waitUntil: 'domcontentloaded', timeout: 120_000 })
   await page.locator('#boot-start').waitFor({ state: 'visible', timeout: 120_000 })
-  await page.locator('#boot-start').click()
+  await page.keyboard.press('g')
+  assert.equal(await page.locator('#crib-garage').isVisible(), false, 'G opened the garage before play')
+  await page.keyboard.press('Tab')
+  const focusedId = () => page.evaluate(() => document.activeElement.id)
+  if (continueSaved) {
+    assert.equal(await focusedId(), 'boot-continue')
+    await page.keyboard.press('Tab')
+    assert.equal(await focusedId(), 'boot-start')
+    await page.keyboard.press('Shift+Tab')
+    assert.equal(await focusedId(), 'boot-continue')
+    await page.keyboard.press('Enter')
+  } else {
+    if (await focusedId() === 'boot-continue') await page.keyboard.press('Tab')
+    assert.equal(await focusedId(), 'boot-start')
+    await page.keyboard.press('Space')
+  }
+  await page.locator('#boot').waitFor({ state: 'hidden' })
   await page.evaluate(async () => {
     window.__SAVES__ = await import('/world/game/saves.js')
     window.__SAVE_STATE__ = (await import('/world/engine/state.js')).state
     window.RAFFI_WORLD.dismissDialogue()
   })
   await frames()
+  assert.equal(await page.evaluate(() => window.__SAVE_STATE__.paused), false, 'boot keystrokes opened pause')
 }
 
 async function frames(n = 2) {
@@ -73,7 +90,8 @@ try {
   const beforeReload = await inspect()
   result = await page.evaluate(() => window.__SAVES__.saveGame('slot-2'))
   assert.equal(result.ok, true)
-  await ready()
+  await ready(true)
+  assert.equal((await inspect()).player.vehicle, 'skateboard', 'Continue must restore the most recent ride')
   result = await page.evaluate(() => window.__SAVES__.loadGame('slot-2'))
   assert.equal(result.ok, true, JSON.stringify(result))
   await frames()

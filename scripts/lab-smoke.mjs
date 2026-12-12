@@ -91,6 +91,12 @@ async function check(name, viewport, page, run) {
   }
 }
 
+async function assertStageWheelScrolls(stage) {
+  const ordinaryScroll = await stage.locator("canvas").evaluate(canvas =>
+    canvas.dispatchEvent(new WheelEvent("wheel", { bubbles: true, cancelable: true, deltaY: 80 })))
+  assert.ok(ordinaryScroll, "Stage intercepted a normal wheel scroll")
+}
+
 async function openLab(page, slug = "tape-shelf") {
   const response = await page.goto(`${base}/lab/${slug}`, { waitUntil: "domcontentloaded" })
   assert.equal(response?.status(), 200, `Expected a successful permalink for ${slug}`)
@@ -161,13 +167,13 @@ async function gearVariant(page, viewport) {
 
 async function architectureVariant(page, viewport) {
   const stage = page.getByTestId("architecture-stage")
-  await stage.scrollIntoViewIfNeeded()
+  await page.locator('[data-lab-experiment="architecture-studio"]').scrollIntoViewIfNeeded()
   await page.waitForFunction(() => {
     const stage = document.querySelector('[data-testid="architecture-stage"]')
     return stage?.dataset.architectureRendered === "true"
-      || document.querySelector('[data-lab-experiment="architecture-studio"]')?.textContent.includes("3D view is unavailable")
+      || Boolean(document.querySelector('[data-testid="architecture-diagram"]'))
   }, null, { timeout: 30000 })
-  const rendered = await stage.getAttribute("data-architecture-rendered") === "true"
+  const rendered = await stage.count() > 0 && await stage.getAttribute("data-architecture-rendered") === "true"
   if (rendered) {
     assert.equal(await stage.locator("canvas").count(), 1, "Architecture render hook requires a canvas")
     const canvas = await stage.locator("canvas").evaluate((element) => ({ width: element.width, height: element.height }))
@@ -243,7 +249,7 @@ try {
       await page.reload({ waitUntil: "domcontentloaded" })
       await welcome.waitFor({ state: "visible" })
       assert.equal(await welcome.getAttribute("data-collapsed"), "false", "Restored welcome did not survive reload")
-      await welcome.getByRole("button", { name: "Research", exact: true }).click()
+      await welcome.getByRole("button", { name: "Studio", exact: true }).click()
       await dialog(page).waitFor({ state: "visible" })
       assert.equal(new URL(page.url()).pathname, "/lab/architecture-studio", "Welcome did not open the research studio")
     })
@@ -574,14 +580,24 @@ try {
       assert.equal(await page.getByTestId("architecture-inspector").getByRole("heading", { level: 4 }).innerText(), roomTwoLabel.replace(/^Enter room \d+: /, ""))
       if (rendered) {
         await page.getByTestId("architecture-stage").scrollIntoViewIfNeeded()
+        await assertStageWheelScrolls(page.getByTestId("architecture-stage"))
         await page.waitForFunction(() => document.querySelector('[data-testid="architecture-stage"]')?.dataset.architectureStation === "2")
       }
+      if (rendered) {
+        await studio.getByRole("button", { name: "Top view", exact: true }).click()
+        assert.equal(await studio.getAttribute("data-architecture-mode"), "top")
+        await rooms.nth(1).click()
+        assert.equal(await studio.getAttribute("data-architecture-mode"), "room")
+      } else {
+        assert.equal(await studio.getByRole("group", { name: "Studio camera controls" }).count(), 0)
+      }
+      await page.waitForURL(url => url.searchParams.get("room") === "2")
       await studio.getByRole("button", { name: "Next stop", exact: true }).click()
       assert.equal(await rooms.nth(2).getAttribute("aria-pressed"), "true")
       await studio.getByRole("button", { name: "Back to mall", exact: true }).click()
       assert.equal(await studio.getAttribute("data-architecture-mode"), "mall")
 
-      await studio.getByRole("group", { name: "Research projects", exact: true }).getByRole("button", { name: "LLM Output Drift", exact: true }).click()
+      await studio.getByRole("combobox", { name: "Research project", exact: true }).selectOption("output-drift")
       assert.equal(await studio.getAttribute("data-architecture-project"), "output-drift")
       await studio.getByRole("button", { name: "2D diagram", exact: true }).click()
       await page.getByTestId("architecture-diagram").waitFor()
@@ -591,7 +607,7 @@ try {
       await rooms.nth(1).press("Enter")
       assert.equal(await studio.getAttribute("data-architecture-mode"), "room")
 
-      await studio.getByRole("group", { name: "Research projects", exact: true }).getByRole("button", { name: "GrantDrift", exact: true }).click()
+      await studio.getByRole("combobox", { name: "Research project", exact: true }).selectOption("grantdrift")
       await studio.getByText("Research preview", { exact: true }).waitFor()
       assert.equal(await studio.getAttribute("data-architecture-project"), "grantdrift")
       assert.equal(await page.getByTestId("architecture-inspector").getByRole("link").count(), 0, "Conceptual preview unexpectedly exposes a source link")
@@ -620,7 +636,7 @@ try {
       await history.waitFor()
       assert.equal(await history.getAttribute("data-code-history"), "assembler", "The story starts at assembler")
       await page.waitForFunction(() => document.querySelector('[data-testid="code-history-stage"]')?.dataset.historyRendered === "true"
-        || document.querySelector("[data-code-history]")?.textContent.includes("The 3D view needs WebGL"), null, { timeout: 60_000 })
+        || Boolean(document.querySelector("[data-code-history] [data-cutaway]")), null, { timeout: 60_000 })
       const rendered = await page.getByTestId("code-history-stage").getAttribute("data-history-rendered") === "true"
       const eras = history.getByRole("group", { name: "Eras", exact: true }).getByRole("button")
       assert.equal(await eras.count(), 5)
@@ -632,6 +648,7 @@ try {
       assert.equal(await history.getByRole("button", { name: "Put it back together", exact: true }).getAttribute("aria-pressed"), "true")
       if (rendered) {
         await page.getByTestId("code-history-stage").scrollIntoViewIfNeeded()
+        await assertStageWheelScrolls(page.getByTestId("code-history-stage"))
         await page.waitForFunction(() => Number(document.querySelector('[data-testid="code-history-stage"]')?.dataset.historySeparation) >= 0.99 && document.querySelector('[data-testid="code-history-stage"]')?.dataset.historyEra === "ide", null, { timeout: 30_000 })
         // Every pulled-apart layer is tagged, and no tag covers another.
         const tags = await page.evaluate(() => [...document.querySelectorAll(".era-tag")]
@@ -642,6 +659,16 @@ try {
           assert.ok(a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top, "Two layer tags overlap")
         }))
         await screenshot(page, `${viewport}-code-history-apart`)
+        // Exercise the recovery path without requiring a driver reset.
+        const stage = page.getByTestId("code-history-stage")
+        await stage.locator("canvas").dispatchEvent("webglcontextlost", { cancelable: true })
+        await history.locator("[data-cutaway]").waitFor()
+        await history.getByRole("button", { name: "Retry 3D", exact: true }).click()
+        await history.locator("[data-cutaway]").waitFor({ state: "detached" })
+        await stage.scrollIntoViewIfNeeded()
+        await page.waitForFunction(() => document.querySelector('[data-testid="code-history-stage"] canvas')
+          && Number(document.querySelector('[data-testid="code-history-stage"]')?.dataset.historySeparation) >= 0.99)
+        assert.equal(await history.getAttribute("data-code-history"), "ide")
       }
       const layers = history.getByRole("group", { name: "Machine layers", exact: true }).getByRole("button")
       await layers.nth(2).click()
@@ -705,7 +732,7 @@ try {
       await mix.waitFor()
       assert.equal(await mix.getAttribute("data-mix-history"), "vinyl", "The story starts at two turntables")
       await page.waitForFunction(() => document.querySelector('[data-testid="mix-history-stage"]')?.dataset.historyRendered === "true"
-        || document.querySelector("[data-mix-history]")?.textContent.includes("The 3D view needs WebGL"), null, { timeout: 60_000 })
+        || Boolean(document.querySelector("[data-mix-history] [data-cutaway]")), null, { timeout: 60_000 })
       const rendered = await page.getByTestId("mix-history-stage").getAttribute("data-history-rendered") === "true"
       // Every era brings track B, cut at 121, up to the 124 that's playing; the sleeve says so in pencil.
       assert.match(await mix.locator("figure.era-screen").innerText(), /121 → 124/)
@@ -716,6 +743,7 @@ try {
       await mix.getByRole("button", { name: "Break it apart", exact: true }).click()
       if (rendered) {
         await page.getByTestId("mix-history-stage").scrollIntoViewIfNeeded()
+        await assertStageWheelScrolls(page.getByTestId("mix-history-stage"))
         await page.waitForFunction(() => Number(document.querySelector('[data-testid="mix-history-stage"]')?.dataset.historySeparation) >= 0.99 && document.querySelector('[data-testid="mix-history-stage"]')?.dataset.historyEra === "cdj", null, { timeout: 30_000 })
         const tags = await page.evaluate(() => [...document.querySelectorAll("[data-mix-history] .era-tag")]
           .filter((tag) => getComputedStyle(tag).visibility === "visible")
@@ -739,6 +767,17 @@ try {
       assert.equal(await mix.getByRole("button", { name: /Next era/ }).isDisabled(), true, "The story runs past today")
       await assertBounds(page)
       await screenshot(page, `${viewport}-mix-history`)
+    })
+
+    await check("studio-mix-link", viewport, page, async () => {
+      await page.goto(base + "/lab/architecture-studio?wing=mix&era=cdj", { waitUntil: "domcontentloaded" })
+      await page.locator('[data-mix-history="cdj"]').waitFor()
+      await page.getByRole("group", { name: "Eras", exact: true }).getByRole("button").last().click()
+      await page.waitForURL(url => url.searchParams.get("era") === "open")
+      await page.reload({ waitUntil: "domcontentloaded" })
+      await page.locator('[data-mix-history="open"]').waitFor()
+      await dialog(page).getByRole("link", { name: "Projects", exact: true }).click()
+      await page.waitForURL(url => url.pathname === "/lab/projects" && !url.searchParams.has("wing") && !url.searchParams.has("era"))
     })
 
     await check("projects-room", viewport, page, async () => {

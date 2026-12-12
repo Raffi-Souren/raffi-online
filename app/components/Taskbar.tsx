@@ -1,9 +1,11 @@
 "use client"
 
 import { useState, useEffect } from "react"
+import QuestionBlock from "@/components/easter/QuestionBlock"
 import { ArrowUpRight, CassetteTape, Disc, Gamepad2, House, Minus, User } from "lucide-react"
 
 interface TaskbarProps {
+  showQuestionBlock: boolean
   onStartClick: () => void
   onWindowClick: (windowName: string) => void
   onTaskClick: (windowName: string) => void
@@ -42,6 +44,7 @@ const WINDOW_TITLES: Record<string, string> = {
 }
 
 export default function Taskbar({
+  showQuestionBlock,
   onStartClick,
   onWindowClick,
   onTaskClick,
@@ -312,6 +315,7 @@ export default function Taskbar({
           >
             <User size={20} className="text-white drop-shadow-md" />
           </button>
+          <QuestionBlock active={showQuestionBlock} onClick={() => onWindowClick("crates")} />
         </div>
 
         {taskbarWindowNames.length > 0 && (

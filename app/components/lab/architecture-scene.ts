@@ -1,4 +1,5 @@
 import * as THREE from "three"
+import { allowStageScroll } from "./stage-controls"
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js"
 import type { ResearchArchitecture } from "@/data/research-architectures"
 import { furnishRoom, type Animator, type MaterialOptions, type RoomParts } from "./architecture-rooms"
@@ -7,6 +8,7 @@ export interface ArchitectureSceneState {
   architecture: ResearchArchitecture
   selectedIndex: number
   entered: boolean
+  top?: boolean
   active: boolean
   motionPaused: boolean
 }
@@ -32,6 +34,7 @@ interface Room {
   bounds: THREE.Box3
   label: THREE.Vector3
   floor: THREE.Mesh<THREE.BoxGeometry, THREE.MeshStandardMaterial>
+  beam: THREE.Mesh<THREE.BoxGeometry, THREE.MeshStandardMaterial>
   outline: THREE.LineSegments<THREE.EdgesGeometry, THREE.LineBasicMaterial>
   hit: THREE.Mesh<THREE.BoxGeometry, THREE.MeshBasicMaterial>
   /** The ring under the room's resident, shown while the room is selected. */
@@ -85,6 +88,7 @@ export function createArchitectureScene(
   controls.maxZoom = 4
   controls.rotateSpeed = 0.6
   controls.zoomSpeed = 0.8
+  const releaseScroll = allowStageScroll(renderer.domElement)
   scene.add(new THREE.HemisphereLight(0xffffff, 0x71818f, 2.5))
   const light = new THREE.DirectionalLight(0xfff8ee, 2.7)
   light.position.set(-8, 14, 10)
@@ -106,15 +110,15 @@ export function createArchitectureScene(
   let frame = 0
   let disposed = false
   let lost = false
-  // Which view the camera keeps fitted on resize. A drag or wheel hands the
+  // Which view the camera keeps fitted on resize. A drag or pinch hands the
   // camera to the visitor until they pick a view again.
-  let framing: "overview" | "top" | "room" | null = initial.entered ? "room" : "overview"
+  let framing: "overview" | "top" | "room" | null = initial.entered ? "room" : initial.top ? "top" : "overview"
   let tween: { from: THREE.Vector3; to: THREE.Vector3; targetFrom: THREE.Vector3; targetTo: THREE.Vector3; zoomFrom: number; zoomTo: number; started: number } | null = null
 
   const geo = <T extends THREE.BufferGeometry>(value: T) => { geometries.add(value); return value }
   const mat = <T extends THREE.Material>(value: T) => { materials.add(value); return value }
   const finish = (color: number, opacity = 1) => mat(new THREE.MeshStandardMaterial({ color, roughness: 0.82, metalness: 0.06, transparent: opacity < 1, opacity, depthWrite: opacity === 1 }))
-  const box = (size: [number, number, number], position: [number, number, number], surface: THREE.Material) => {
+  const box = <M extends THREE.Material>(size: [number, number, number], position: [number, number, number], surface: M) => {
     const mesh = new THREE.Mesh(geo(new THREE.BoxGeometry(...size)), surface)
     mesh.position.set(...position)
     model.add(mesh)
@@ -167,17 +171,19 @@ export function createArchitectureScene(
     const z = level ? -2.35 : 1.3
     const plaster = finish(0xf7f7f3)
     const edge = finish(0x93a8ba)
-    const floor = box([3.82, 0.15, 2.6], [x, y + 0.04, z], finish(0xd3dde6)) as Room["floor"]
+    const floor = box([3.82, 0.15, 2.6], [x, y + 0.04, z], finish(0xd3dde6))
     box([3.82, 1.85, 0.12], [x, y + 1.02, z - 1.24], plaster)
     box([0.1, 1.85, 2.6], [x - 1.86, y + 1.02, z], plaster)
     box([0.1, 0.75, 2.6], [x + 1.86, y + 0.47, z], plaster)
-    box([3.75, 0.16, 0.18], [x, y + 1.97, z + 1.2], edge)
+    const beam = box([3.75, 0.16, 0.18], [x, y + 1.97, z + 1.2], finish(0x93a8ba))
+    beam.material.transparent = true
     box([0.12, 1.9, 0.12], [x + 1.84, y + 1.02, z + 1.2], edge)
     // Each step is its own furnished room, with a resident at work in it.
     const dressed = new THREE.Group()
     dressed.position.set(x, y + 0.115, z)
     model.add(dressed)
-    const furnished = furnishRoom(state.architecture.stations[index]?.id ?? "", dressed, roomParts())
+    const station = state.architecture.stations[index]?.id ?? ""
+    const furnished = furnishRoom(station, dressed, roomParts())
     animators.push(...furnished.animators)
     const center = new THREE.Vector3(x, y + 1.02, z)
     const outline = new THREE.LineSegments(
@@ -195,6 +201,7 @@ export function createArchitectureScene(
       // The label hangs just above the room's front beam.
       label: new THREE.Vector3(x, y + 2.2, z + 1.05),
       floor,
+      beam,
       outline,
       hit,
       marker: furnished.marker,
@@ -243,7 +250,32 @@ export function createArchitectureScene(
       room.outline.material.opacity = selected ? 1 : 0.6
       room.marker.visible = selected
     })
-    routeMaterials.forEach((surface, index) => surface.color.setHex(index === state.selectedIndex - 1 || index === state.selectedIndex ? 0x225fa5 : 0x7f9fbd))
+    routeMaterials.forEach((surface, index) => surface.color.setHex(index === state.selectedIndex ? 0x0076eb : index === state.selectedIndex - 1 ? 0x225fa5 : 0x7f9fbd))
+  }
+
+  // The orthographic sightline is parallel for all points in a room. Cut
+  // away only the selected lintel when it crosses the resident's silhouette.
+  const sight = new THREE.Vector3()
+  const feet = new THREE.Vector3()
+  function cutaway() {
+    sight.copy(camera.position).sub(controls.target)
+    rooms.forEach((room, index) => {
+      const { beam, marker } = room
+      let opacity = 1
+      if (index === state.selectedIndex && sight.z > 0) {
+        marker.getWorldPosition(feet)
+        const distance = (beam.position.z - feet.z) / sight.z
+        const crossX = feet.x + sight.x * distance
+        const crossHeight = beam.position.y - sight.y * distance - feet.y
+        // Soften the transition over roughly one head width as the view turns.
+        const pastEnd = Math.abs(crossX - beam.position.x) - beam.geometry.parameters.width / 2
+        opacity = THREE.MathUtils.smoothstep(Math.max(pastEnd, -crossHeight, crossHeight - 1.65), -0.08, 0.2)
+      }
+      beam.visible = opacity > 0
+      beam.material.opacity = opacity
+      beam.material.depthWrite = opacity === 1
+      if (index === state.selectedIndex) room.outline.material.opacity = 0.25 + 0.75 * opacity
+    })
   }
 
   const scratch = new THREE.OrthographicCamera()
@@ -344,6 +376,7 @@ export function createArchitectureScene(
       if (ambient()) schedule()
       return
     }
+    const viewChanged = dirty || !!tween
     dirty = false
     lastDrawn = now
     if (tween) {
@@ -360,12 +393,13 @@ export function createArchitectureScene(
     const time = state.motionPaused ? 0 : now / 1000
     for (const animate of animators) animate(time)
     try {
+      if (viewChanged) cutaway()
       renderer.render(scene, camera)
-      placeLabels()
+      if (viewChanged) placeLabels()
       host.dataset.architectureRendered = "true"
       host.dataset.architectureProject = state.architecture.id
       host.dataset.architectureStation = String(state.selectedIndex + 1)
-      host.dataset.architectureMode = state.entered ? "room" : "mall"
+      host.dataset.architectureMode = state.entered ? "room" : state.top ? "top" : "mall"
     } catch {
       lost = true
       onUnavailable()
@@ -437,13 +471,13 @@ export function createArchitectureScene(
     update(next) {
       const changed = state.architecture.id !== next.architecture.id
       const selected = state.selectedIndex !== next.selectedIndex
-      const entered = state.entered !== next.entered
+      const viewChanged = state.entered !== next.entered || state.top !== next.top
       state = next
       controls.enabled = state.active
-      if (changed) { build(); overview(false, false) }
+      if (changed) build()
       else if (selected) highlight()
-      if (state.entered && (changed || selected || entered)) enter(state.selectedIndex)
-      else if (entered) overview()
+      if (state.entered && (changed || selected || viewChanged)) enter(state.selectedIndex)
+      else if (changed || viewChanged) overview(state.top, !changed)
       if (!state.active) { cancelAnimationFrame(frame); frame = 0 }
       else request()
     },
@@ -471,6 +505,7 @@ export function createArchitectureScene(
       document.removeEventListener("visibilitychange", visibility)
       controls.removeEventListener("change", request)
       controls.removeEventListener("start", takeCamera)
+      releaseScroll()
       controls.dispose()
       renderer.domElement.removeEventListener("pointerdown", pointerDown)
       renderer.domElement.removeEventListener("pointermove", pointerMove)
