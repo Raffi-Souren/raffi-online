@@ -83,6 +83,39 @@ test('stable frame pacing restores full resolution and leaves the next visit alo
   }
 })
 
+test('a 30 Hz cap survives frame jitter, alternating intervals and occasional hitches', () => {
+  for (const pattern of ['jitter', 'alternating', 'hitch']) {
+    const governor = createGovernor(startPlan('mobile-high'))
+    const clock = { now: 0 }
+    const scales = []
+    let seed = 17
+    for (let i = 0; i < 1800; i++) {
+      seed = (Math.imul(1664525, seed) + 1013904223) >>> 0
+      let frameMs = 1000 / 30 + 6 * (seed / 2 ** 32 - 0.5)
+      if (pattern === 'alternating') frameMs = i % 2 ? 31 : 35.7
+      if (pattern === 'hitch') frameMs = i % 120 === 119 ? 60 : 1000 / 30
+      clock.now += frameMs / 1000
+      const change = stepGovernor(governor, frameMs, clock.now)
+      if (change) scales.push(change.scale)
+    }
+    assert.deepEqual(scales, [0.9, 0.8, 1], pattern)
+    assert.equal(governor.tier, 'balanced', pattern)
+    assert.equal(governor.learned, null, pattern)
+    assert.equal(run(governor, 16.6, 15, clock).at(-1)?.tier, 'high', 'detect when the cap lifts')
+  }
+})
+
+test('a 30 fps average with frequent dropped frames is not steady pacing', () => {
+  const governor = createGovernor(startPlan('mobile-high'))
+  let now = 0
+  for (let i = 0; i < 1200; i++) {
+    const frameMs = i % 2 ? 16.7 : 50
+    stepGovernor(governor, frameMs, now += frameMs / 1000)
+  }
+  assert.equal(governor.tier, 'performance')
+  assert.equal(governor.learned, null)
+})
+
 test('only a measurable response to resolution can lower the next visit’s ceiling', () => {
   const clock = { now: 0 }, governor = createGovernor(startPlan('discrete'))
   // Fill cost rises with the number of pixels. Even 70% remains over budget.

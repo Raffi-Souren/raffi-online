@@ -1517,7 +1517,7 @@ function loop(now) {
       playerCharacter?.update(state.paused ? 0 : dt, presentationState)
       nearCharacters?.update(state.paused ? 0 : dt, presentationState, view)
       actorBatcher?.update(view)
-      renderFrame(view)
+      renderFrame(view, now)
     } finally { renderPoses.restore() }
     pausedFrameDirty = false
   }

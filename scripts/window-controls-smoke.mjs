@@ -217,6 +217,28 @@ try {
         }, app)
       })
     }
+    if (name === "phone") await check("phone-repeat-task-tap", page, async () => {
+      try {
+        await page.setViewportSize({ width: 390, height: 844 })
+        const notes = await open(page, "notes")
+        const button = task(page, "notes")
+        const before = await button.boundingBox()
+        // Tap near the left edge twice without relocating the finger. The
+        // newly revealed question block used to occupy this exact spot.
+        const x = before.x + 6, y = before.y + before.height / 2
+        await page.touchscreen.tap(x, y)
+        await notes.waitFor({ state: "hidden" })
+        await page.locator("[data-mystery-chase] button").waitFor()
+        const after = await button.boundingBox()
+        assert.ok(Math.abs(after.x - before.x) < 1, "NOTES moved when the question block appeared")
+        await page.touchscreen.tap(x, y)
+        await notes.waitFor({ state: "visible" })
+        assert.equal(await button.getAttribute("data-window-state"), "active")
+        assert.equal(await task(page, "crates").count(), 0)
+      } finally {
+        await page.setViewportSize({ width, height })
+      }
+    })
     await check(`${name}-radio-over-window`, page, async () => {
       const about = await open(page, "about")
       const tray = page.locator('button[data-radio-toggle][aria-label="Radio"]')

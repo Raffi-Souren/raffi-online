@@ -33,6 +33,8 @@ export const CHANGELOG: readonly ChangeDay[] = [
   {
     date: "2026-12-12",
     changes: [
+      { kind: "fix", text: "On phones, taskbar buttons stay put when the question block appears. Tap the same spot twice to minimize and restore a window." },
+      { kind: "fix", open: "world", text: "Raffi World keeps the picture sharp when a phone limits the game to 30 frames a second, even with an occasional stutter." },
       { kind: "tweak", open: "studio", text: "Studio now frames each machine as you take it apart, with a cutaway for browsers that can’t run 3D. Copy link remembers the room or era." },
       { kind: "fix", open: "radio", text: "Escape closes the radio and leaves your window open. On a phone, the question block has its own spot on the taskbar." },
       { kind: "tweak", open: "world", text: "Raffi World lets you step outside while the street fills in. Lights come on at dusk, even if you started in the morning." },

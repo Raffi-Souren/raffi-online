@@ -40,6 +40,7 @@ export const GOVERNOR = {
 }
 
 const index = (tier) => Math.max(0, TIERS.indexOf(tier))
+const PACE_FRAMES = 60
 
 /**
  * What kind of GPU a WebGL renderer string describes. Software renderers are
@@ -89,10 +90,23 @@ export function readLearnedCeiling(saved, renderer, now) {
 
 export function createGovernor({ tier, ceiling, scale = 1 }) {
   return {
-    tier, ceiling, scale, average: 16.7, deviation: 0, samples: 0,
+    tier, ceiling, scale, average: 16.7, samples: 0,
     fastFor: 0, slowFor: 0, lastChange: -Infinity, probe: null,
-    baseline: null, pacedMs: null, driftFor: 0, learned: null,
+    recent: new Float64Array(PACE_FRAMES), baseline: null, pacedMs: null, learned: null,
   }
+}
+
+// Sample only at resolution probes and once per second at 30 Hz while capped.
+// Trim the outer 10% on each side so one delayed frame (and its short
+// successor) cannot disguise a cap. Frequent missed frames still fail the
+// spread check, even if their average happens to be 33 ms.
+function steadyInterval(governor) {
+  if (governor.samples < PACE_FRAMES) return null
+  const sorted = governor.recent.slice().sort()
+  const trim = PACE_FRAMES / 10
+  const middle = sorted.subarray(trim, PACE_FRAMES - trim)
+  if (middle[middle.length - 1] - middle[0] > 8) return null
+  return middle.reduce((sum, ms) => sum + ms, 0) / middle.length
 }
 
 /**
@@ -104,16 +118,15 @@ export function stepGovernor(governor, frameMs, now, tuning = GOVERNOR) {
   if (!(frameMs > 0) || frameMs > 1000) return null
   const delta = Math.min(frameMs, tuning.frameCap) - governor.average
   governor.average += delta * tuning.alpha
-  governor.deviation += (Math.abs(delta) - governor.deviation) * tuning.alpha
+  governor.recent[governor.samples % PACE_FRAMES] = frameMs
   if (++governor.samples < tuning.warmup) return null
   // Once two smaller buffers failed to improve a steady cadence, leave
   // resolution alone until frame times actually move away from that cadence.
   if (governor.pacedMs !== null) {
-    const drifting = Math.abs(governor.average - governor.pacedMs) >= 2 || governor.deviation >= 2
-    governor.driftFor = drifting ? governor.driftFor + Math.min(frameMs, tuning.frameCap) / 1000 : 0
-    if (governor.driftFor < tuning.slowHold) return null
+    if (governor.samples % (PACE_FRAMES / 2) !== 0) return null
+    const pace = steadyInterval(governor)
+    if (pace !== null && Math.abs(pace - governor.pacedMs) < 2) return null
     governor.pacedMs = null
-    governor.driftFor = 0
   }
   governor.fastFor = governor.average < tuning.fastMs ? governor.fastFor + frameMs / 1000 : 0
   governor.slowFor = governor.average > tuning.slowMs ? governor.slowFor + frameMs / 1000 : 0
@@ -128,12 +141,16 @@ export function stepGovernor(governor, frameMs, now, tuning = GOVERNOR) {
   if (governor.probe && now - governor.probe.at > tuning.probeWindow) governor.probe = null
   if (now - governor.lastChange < tuning.cooldown) return null
   if (slow) {
-    if (governor.scale === 1) governor.baseline = governor.average
-    if (governor.baseline && governor.scale <= 1 - 2 * tuning.scaleStep &&
-        governor.average <= tuning.pacedMaxMs && governor.deviation < 1 &&
-        Math.abs(governor.average - governor.baseline) < 1) {
-      governor.pacedMs = governor.average
-      return change(governor, { scale: 1 }, now)
+    if (governor.scale === 1) governor.baseline = { average: governor.average, pace: steadyInterval(governor) }
+    // Recheck at the floor too, but avoid sorting every frame on slow devices.
+    const atFloor = governor.scale <= tuning.minScale + 1e-6 && governor.tier === TIERS[0]
+    if (atFloor && governor.samples % (PACE_FRAMES / 2) !== 0) return null
+    if (governor.baseline?.pace != null && governor.scale <= 1 - 2 * tuning.scaleStep) {
+      const pace = steadyInterval(governor)
+      if (pace !== null && pace <= tuning.pacedMaxMs && Math.abs(pace - governor.baseline.pace) < 1.5) {
+        governor.pacedMs = pace
+        return change(governor, { scale: 1 }, now)
+      }
     }
     if (governor.scale > tuning.minScale + 1e-6) return change(governor, { scale: round(Math.max(tuning.minScale, governor.scale - tuning.scaleStep)) }, now)
     if (index(governor.tier) > 0) {
@@ -141,7 +158,7 @@ export function stepGovernor(governor, frameMs, now, tuning = GOVERNOR) {
       // CPU contention or an external frame cap can survive every scale
       // change. Keep those decisions local to this visit.
       governor.ceiling = TIERS[Math.min(index(governor.ceiling), index(lower))]
-      if (governor.baseline && governor.average <= governor.baseline * (1 - tuning.minGain)) governor.learned = lower
+      if (governor.baseline && governor.average <= governor.baseline.average * (1 - tuning.minGain)) governor.learned = lower
       return change(governor, { tier: lower, scale: 1 }, now)
     }
     return null
@@ -164,7 +181,6 @@ function change(governor, next, now) {
   governor.fastFor = 0
   governor.slowFor = 0
   governor.average = 16.7
-  governor.deviation = 0
   return next
 }
 

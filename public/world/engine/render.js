@@ -51,7 +51,6 @@ let localLightMix = 0.45
 let currentRenderCamera = null
 let shadowSubmission = null
 let qualityPreset = 'auto'
-let lastFrameTime = 0
 /** Auto mode's plan for this device and the governor that adjusts it while playing. */
 let gpu = { renderer: '', class: 'unknown' }
 let plan = startPlan('unknown')
@@ -805,12 +804,11 @@ function detectGpu(renderer) {
  * Auto mode: the governor lowers the render resolution before a tier, and
  * climbs back when frames have room. Only confirmed improvements are saved.
  */
-function updateAutomaticQuality() {
-  const now = performance.now()
-  const elapsed = now - lastFrameTime
-  lastFrameTime = now
-  if (qualityPreset !== 'auto' || !governor || !state.ready || state.paused || document.hidden || elapsed <= 0 || elapsed > 2000) return
-  governFrame(elapsed, now / 1000)
+function updateAutomaticQuality(frameTime) {
+  if (qualityPreset !== 'auto' || !governor || !state.ready || state.paused || document.hidden) return
+  // Use animation-frame timestamps, before variable simulation work. Renders
+  // outside the main loop (warmup, captures) are not display samples.
+  if (frameTime !== undefined) governFrame(state.stats.frameMs, frameTime / 1000)
 }
 
 function governFrame(frameMs, seconds) {
@@ -843,9 +841,9 @@ export function feedQualityGovernor(frameMs, frames) {
   return changes
 }
 
-export function renderFrame(camera) {
+export function renderFrame(camera, frameTime) {
   const renderer = gfx.renderer
-  updateAutomaticQuality()
+  updateAutomaticQuality(frameTime)
   if (camera.isPerspectiveCamera) {
     const far = state.interior ? 600 : gfx.quality.drawDistance
     if (camera.far !== far) { camera.far = far; camera.updateProjectionMatrix() }
