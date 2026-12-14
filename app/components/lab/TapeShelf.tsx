@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from "react"
-import { ChevronLeft, ChevronRight, Pause, Play, Shuffle } from "lucide-react"
+import { ArrowUpRight, ChevronLeft, ChevronRight, Pause, Play, Shuffle } from "lucide-react"
 import { BADCOMPANY_MIXES, getRandomTrackIndex, type Track } from "@/data/audio-library"
 import { useAudio } from "@/app/context/AudioContext"
 
@@ -14,6 +14,8 @@ interface TapeShelfProps {
 const WORLD_TAPES_KEY = "raffi:tapes-found"
 const PAPER = "#eee8d8"
 const INK = "#242424"
+/** BADCOMPANY's own site; its Radio page hosts these same mixes. */
+const BADCO_SITE = "https://www.notgoodcompany.com/"
 const MONO = '"IBM Plex Mono", ui-monospace, monospace'
 const CONDENSED = '"Arial Narrow", "Roboto Condensed", "Helvetica Neue", Arial, sans-serif'
 const NUMERALS = 'Impact, Haettenschweiler, "Arial Narrow Bold", "Arial Black", sans-serif'
@@ -317,12 +319,28 @@ export default function TapeShelf({ active = true, motionPaused = false }: TapeS
       aria-label="Tape Shelf"
       style={{ background: PAPER, color: INK, overflow: "hidden", border: "1px solid #c4beac", borderRadius: 4 }}
     >
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, padding: "12px 16px", borderBottom: "1px solid #c4beac", flexWrap: "wrap" }}>
-        <div style={{ display: "flex", alignItems: "baseline", gap: 9 }}>
-          <span style={{ fontFamily: NUMERALS, fontSize: 24, lineHeight: 1, letterSpacing: 0.4 }}>BADCOMPANY</span>
-          <span style={{ fontSize: 11 }}>Tape archive</span>
+      <div style={{ padding: "12px 16px", borderBottom: "1px solid #c4beac" }}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
+          <div style={{ display: "flex", alignItems: "baseline", gap: 9 }}>
+            <span style={{ fontFamily: NUMERALS, fontSize: 24, lineHeight: 1, letterSpacing: 0.4 }}>BADCOMPANY</span>
+            <span style={{ fontSize: 11 }}>Tape archive</span>
+          </div>
+          <span style={{ fontFamily: MONO, fontSize: 10, color: "#605b4e" }}>{BADCOMPANY_MIXES.length} mixes / select a spine</span>
         </div>
-        <span style={{ fontFamily: MONO, fontSize: 10, color: "#605b4e" }}>{BADCOMPANY_MIXES.length} mixes / select a spine</span>
+        <p style={{ margin: "6px 0 0", fontSize: 11, lineHeight: 1.5, color: "#4d473c" }}>
+          Mixes from BADCO parties and gigs around New York.{" "}
+          <a
+            href={BADCO_SITE}
+            target="_blank"
+            rel="noopener noreferrer"
+            data-badco-link
+            aria-label="notgoodcompany.com, BADCO’s site (opens in a new tab)"
+            className="tape-shelf-link"
+            style={{ display: "inline-flex", alignItems: "center", gap: 2, fontFamily: MONO, fontWeight: 600, color: INK, textDecoration: "underline", textUnderlineOffset: 2, whiteSpace: "nowrap" }}
+          >
+            notgoodcompany.com<ArrowUpRight size={12} aria-hidden="true" />
+          </a>
+        </p>
       </div>
 
       {/* The rack: a wall-mounted wooden shelf under a warm spot. */}
@@ -444,11 +462,13 @@ export default function TapeShelf({ active = true, motionPaused = false }: TapeS
       <style jsx>{`
         .tape-shelf-spine:focus-visible,
         .tape-shelf-control:focus-visible,
+        .tape-shelf-link:focus-visible,
         .tape-shelf-rack:focus-visible {
           outline: 3px solid #1265c6;
           outline-offset: 3px;
         }
         .tape-shelf-control:hover { filter: brightness(1.08); }
+        .tape-shelf-link:hover { color: #1646aa !important; }
         .tape-shelf-control:active { filter: brightness(0.94); transform: translateY(1px); box-shadow: 0 1px 0 rgba(36, 36, 36, 0.35) !important; }
         @media (prefers-reduced-motion: reduce) {
           .tape-shelf-spine { transition: none !important; }
