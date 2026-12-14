@@ -1,7 +1,7 @@
 import * as THREE from "three"
 import { ballStart } from "@/lib/hoops-engine"
 import { ghostHand } from "./ghost-hand"
-import { BADCO_PRINTS, isPrint, detailScale, glassSize, places, roomPixelRatio, tvFraming, rotationDelta, type Lighting, type Place } from "@/lib/room-engine"
+import { BADCO_PRINTS, isPrint, printIds, detailScale, glassSize, places, roomPixelRatio, tvFraming, rotationDelta, type Lighting, type Place } from "@/lib/room-engine"
 import { apartment, bedroomPrints, screen } from "./apartment"
 import { bake, disposeScene, face, group, paint, radial, random, type Point } from "./kit"
 import { recordSleeve, scoreScreen } from "./prints"
@@ -486,9 +486,14 @@ export function createScene(
     frustum.setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
     const spinning = playing && !reduced && frustum.intersectsSphere(boothArea)
     const burning = !reduced && frustum.intersectsSphere(fireArea)
-    // Let the last few seconds of movement play out at a lower cadence.
-    const linger = target === "window" ? 9000 : target === "overview" ? 3000 : 0
-    idleInterval = reduced ? 0 : spinning || burning || target === "marni" ? 30 : now - start < duration + linger ? 80 : 0
+    // Keep bridge traffic moving while someone is at the window. Elsewhere
+    // let the room settle unless an animated object is actually in view.
+    idleInterval = 0
+    if (!reduced) {
+      if (spinning || burning || target === "marni") idleInterval = 30
+      else if (target === "window") idleInterval = 125
+      else if (target === "overview" && now - start < duration + 3000) idleInterval = 80
+    }
     cat.pose(now, reduced || (target !== "marni" && !moving))
     if (burning) {
       fire.update(now)
@@ -503,6 +508,17 @@ export function createScene(
     const density = roomPixelRatio(width, height, devicePixelRatio, moving || shooting)
     if (canvas.width !== Math.floor(width * density) || canvas.height !== Math.floor(height * density)) {
       renderer.setDrawingBufferSize(width, height, density)
+    }
+    // The two gallery shots face the wall head-on. Upgrade a print when its
+    // physical size on screen exceeds the 448px preview, even after a resize.
+    if (!moving && (target === "posters" || target === "badco")) {
+      const pixelsPerMetre = canvas.height / (2 * (camera.position.z - 0.052) * Math.tan(camera.fov * Math.PI / 360))
+      if (target === "posters") {
+        if (pixelsPerMetre * 0.95 > 448) models.details.get("mainstage")?.()
+        if (pixelsPerMetre * 1.04 > 448) models.details.get("spw")?.()
+      } else if (pixelsPerMetre * 0.5 > 448) {
+        for (const id of printIds) models.details.get(id)?.()
+      }
     }
     const gesturing = hand.draw(now, width, height)
     renderer.render(scene, camera)

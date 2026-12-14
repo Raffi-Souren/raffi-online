@@ -3,7 +3,7 @@ const tapeShelf = {
   title: "Tape Shelf",
   date: "2026-10-30",
   caption: "BADCO mixes, filed under play.",
-  description: "Pull a tape from the rack. The mixes are from BADCO parties and gigs around New York; the labels are new.",
+  description: "Pull a tape from the rack. These mixes come from BADCO parties and gigs around New York.",
   medium: "Music",
   notes: [
     "Start with the existing BADCO archive, keeping every original title and artist.",

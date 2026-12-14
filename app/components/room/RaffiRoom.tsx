@@ -586,7 +586,7 @@ export default function RaffiRoom({ desktop, onLeave }: Props) {
       case "door":
         return (
           <>
-            {failed ? <span>Raffi World requires WebGL 2.</span> : <button onClick={() => visit("keys")}>Car keys</button>}
+            {!failed && <button onClick={() => visit("keys")}>Car keys</button>}
             <button className={styles.play} onClick={() => leave("world")}><DoorOpen size={17} /> Enter Raffi World</button>
           </>
         )
