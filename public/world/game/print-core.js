@@ -2,12 +2,20 @@
 export const PRINT_FORMATS = ['poster', 'sleeve', 'shirt']
 export const PRINT_MOTIFS = ['sound-system', 'city-grid', 'park-lines']
 export const PRINT_PALETTES = { 'night-shift': ['#192f4f', '#ee644a'], 'court-side': ['#287665', '#dda82d'], 'after-hours': ['#633983', '#ef7fa1'] }
+/** BADCO orange first, then the ink: the two screens of a victory flyer. */
+export const VICTORY_INKS = ['#e8692f', '#1b2027']
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
 export function normalizePrintDesign(value = {}) {
   return { format: PRINT_FORMATS.includes(value.format) ? value.format : 'poster', motif: PRINT_MOTIFS.includes(value.motif) ? value.motif : 'sound-system', palette: Object.hasOwn(PRINT_PALETTES, value.palette) ? value.palette : 'night-shift', title: String(value.title || 'AFTER HOURS').replace(/[\u0000-\u001f]/g, '').trim().slice(0, 32) || 'AFTER HOURS' }
 }
 export function createPrintJob(design, id) {
   return { id, design: normalizePrintDesign(design), phase: 'register', layer: 0, offset: { x: 9, y: -7 }, layers: [], coverage: Array(48).fill(0), previous: null }
+}
+/** A race win pulled on the same table. It is kept with the race, never in the print collection. */
+export function createVictoryJob(flyer, recordLine, id) {
+  const job = createPrintJob({ format: 'poster', title: 'BEAT TESS' }, id)
+  job.design = { ...job.design, victory: { time: flyer.time, rival: flyer.rival, splits: [...flyer.splits], rivalSplits: [...flyer.rivalSplits], best: flyer.best, recordLine: String(recordLine).slice(0, 58) } }
+  return job
 }
 export function movePrintRegistration(job, x, y) {
   if (job.phase !== 'register') return false

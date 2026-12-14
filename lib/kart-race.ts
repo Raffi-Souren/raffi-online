@@ -980,3 +980,112 @@ export function sprintVerdict(s: SprintState, best: SprintBest | null): SprintVe
   }
   return { headline: "Clean run.", tip: null, sector: null, delta: null, reference: null }
 }
+
+// ------------------------------------------------------------------ city handoff
+// The World asks for a race with a challenge and hears back once per finished
+// race. Both sides check every field; times travel as whole milliseconds, and
+// the sector times always add up to the finish time exactly.
+
+const HANDOFF_ID = /^[a-z0-9][a-z0-9-]{7,63}$/
+const RECORD_ID = /^[a-z0-9][a-z0-9-]{0,79}$/
+
+export interface SprintChallenge {
+  /** A fresh id from the World each time you step up to the cabinet. */
+  id: string
+  /** Walked up and challenged Tess: the countdown starts at once. */
+  start: boolean
+  /** The record on the line, one of Tess's crate, or null once she has none left. */
+  stake: string | null
+  /** What Tess still has, in her order. */
+  crate: string[]
+}
+
+export function validateSprintChallenge(raw: unknown): SprintChallenge | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null
+  const value = raw as Record<string, unknown>
+  if (Object.keys(value).length !== 4 || typeof value.id !== "string" || !HANDOFF_ID.test(value.id)) return null
+  if (typeof value.start !== "boolean" || !Array.isArray(value.crate) || value.crate.length > 8) return null
+  if (value.crate.some((id) => typeof id !== "string" || !RECORD_ID.test(id)) || new Set(value.crate).size !== value.crate.length) return null
+  const crate = value.crate as string[]
+  if (value.stake !== null && (typeof value.stake !== "string" || !crate.includes(value.stake))) return null
+  return { id: value.id, start: value.start, stake: value.stake as string | null, crate: [...crate] }
+}
+
+export interface SprintResult {
+  kind: "borough-sprint"
+  v: 1
+  challenge: string
+  /** Unique per finished race, so the city can refuse a repeat. */
+  race: string
+  stake: string | null
+  won: boolean
+  /** Whole milliseconds. */
+  time: number
+  rival: number
+  /** Sector times in milliseconds, summing exactly to time and rival. */
+  splits: number[]
+  rivalSplits: number[]
+  verdict: string
+  sector: number | null
+  best: boolean
+}
+
+const RESULT_KEYS = ["kind", "v", "challenge", "race", "stake", "won", "time", "rival", "splits", "rivalSplits", "verdict", "sector", "best"]
+
+/** Cumulative splits rounded once, then differenced: the parts add up to the whole. */
+function millisecondSectors(splits: (number | null)[]): number[] | null {
+  if (splits.some((split) => split === null || !Number.isFinite(split))) return null
+  const totals = (splits as number[]).map((split) => Math.round(split * 1000))
+  return totals.map((total, index) => total - (index ? totals[index - 1] : 0))
+}
+
+export function sprintResult(
+  s: SprintState,
+  challenge: SprintChallenge,
+  race: string,
+  stake: string | null,
+  verdict: SprintVerdict,
+  best: boolean,
+): SprintResult | null {
+  if (s.status !== "finished" || s.finishTime === null || s.rival.finishTime === null) return null
+  const splits = millisecondSectors(s.splits)
+  const rivalSplits = millisecondSectors(s.rival.splits)
+  if (!splits || !rivalSplits) return null
+  const result: SprintResult = {
+    kind: "borough-sprint",
+    v: 1,
+    challenge: challenge.id,
+    race,
+    stake,
+    won: sprintPosition(s) === 1,
+    time: splits.reduce((sum, split) => sum + split, 0),
+    rival: rivalSplits.reduce((sum, split) => sum + split, 0),
+    splits,
+    rivalSplits,
+    verdict: verdict.headline,
+    sector: verdict.sector,
+    best,
+  }
+  return validateSprintResult(result, challenge) ? result : null
+}
+
+/** The same rules the city applies before it believes a result. */
+export function validateSprintResult(raw: unknown, challenge: SprintChallenge, track = SPRINT_TRACK): raw is SprintResult {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return false
+  const value = raw as Record<string, unknown>
+  const keys = Object.keys(value)
+  if (keys.length !== RESULT_KEYS.length || RESULT_KEYS.some((key) => !keys.includes(key))) return false
+  if (value.kind !== "borough-sprint" || value.v !== 1 || value.challenge !== challenge.id) return false
+  if (typeof value.race !== "string" || !HANDOFF_ID.test(value.race) || typeof value.won !== "boolean" || typeof value.best !== "boolean") return false
+  if (value.stake !== null && (typeof value.stake !== "string" || !challenge.crate.includes(value.stake))) return false
+  const times = (total: unknown, parts: unknown) =>
+    Number.isSafeInteger(total) && (total as number) >= 15000 && (total as number) <= 600000 &&
+    Array.isArray(parts) && parts.length === track.sectors.length &&
+    parts.every((part) => Number.isSafeInteger(part) && part > 0) &&
+    (parts as number[]).reduce((sum, part) => sum + part, 0) === total
+  if (!times(value.time, value.splits) || !times(value.rival, value.rivalSplits)) return false
+  if (value.won ? (value.time as number) > (value.rival as number) : (value.time as number) < (value.rival as number)) return false
+  if (typeof value.verdict !== "string" || !value.verdict || value.verdict.length > 120 || /[\u0000-\u001f]/.test(value.verdict)) return false
+  if (value.sector !== null && (!Number.isInteger(value.sector) || (value.sector as number) < 0 || (value.sector as number) >= track.sectors.length)) return false
+  return true
+}

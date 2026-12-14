@@ -17,11 +17,14 @@ import {
   sectorDurations,
   sprintGhost,
   sprintPosition,
+  sprintResult,
   sprintVerdict,
   stepRace,
   stepSprint,
   validateSprintBest,
+  validateSprintChallenge,
   validateSprintGhost,
+  validateSprintResult,
   type KartInput,
   type SprintBest,
   type SprintCornerId,
@@ -625,4 +628,50 @@ test("personal bests and ghosts are checked before they are used", () => {
   assert.ok(halfway.distance > 300 && halfway.distance < SPRINT_TRACK.length)
   assert.equal(ghostAt(ghost, ghost.time + 5), null)
   assert.equal(sprintGhost(createSprint()), null)
+})
+
+const challenge = { id: "c-0123456789ab", start: true, stake: "four-tet-insect-near-piha-beach", crate: ["four-tet-insect-near-piha-beach", "habibi-funk-beirut", "mos-def-auditorium-2"] }
+
+test("a challenge from the city is checked field by field", () => {
+  assert.deepEqual(validateSprintChallenge(challenge), challenge)
+  assert.deepEqual(validateSprintChallenge({ ...challenge, stake: null, crate: [] }), { ...challenge, stake: null, crate: [] })
+  assert.equal(validateSprintChallenge({ ...challenge, stake: "grail" }), null)
+  assert.equal(validateSprintChallenge({ ...challenge, id: "x" }), null)
+  assert.equal(validateSprintChallenge({ ...challenge, id: "C-0123456789AB" }), null)
+  assert.equal(validateSprintChallenge({ ...challenge, start: "yes" }), null)
+  assert.equal(validateSprintChallenge({ ...challenge, crate: [challenge.stake, challenge.stake] }), null)
+  assert.equal(validateSprintChallenge({ ...challenge, crate: ["../../etc"] }), null)
+  assert.equal(validateSprintChallenge({ ...challenge, extra: 1 }), null)
+  assert.equal(validateSprintChallenge([challenge]), null)
+  assert.equal(validateSprintChallenge(null), null)
+})
+
+test("a finished race reports whole milliseconds that add up, and nothing before the finish", () => {
+  const { race } = drive(insideAtPier())
+  const verdict = sprintVerdict(race, null)
+  const result = sprintResult(race, challenge, "r-0123456789ab", challenge.stake, verdict, true)!
+  assert.ok(result)
+  assert.equal(result.won, sprintPosition(race) === 1)
+  assert.equal(result.time, result.splits.reduce((sum, split) => sum + split, 0))
+  assert.equal(result.rival, result.rivalSplits.reduce((sum, split) => sum + split, 0))
+  assert.ok(Math.abs(result.time - race.finishTime! * 1000) <= 0.5)
+  assert.ok(Math.abs(result.rival - race.rival.finishTime! * 1000) <= 0.5)
+  assert.equal(result.verdict, verdict.headline)
+  assert.ok(validateSprintResult(JSON.parse(JSON.stringify(result)), challenge))
+
+  const unfinished = createSprint()
+  assert.equal(sprintResult(unfinished, challenge, "r-0123456789ab", null, verdict, false), null)
+
+  // Each of these is refused: wrong challenge, a stake Tess never had, a
+  // claimed win slower than Tess, splits that do not add up, extra fields.
+  assert.equal(validateSprintResult(result, { ...challenge, id: "c-ffffffffffff" }), false)
+  assert.equal(validateSprintResult({ ...result, stake: "grail-mix" }, challenge), false)
+  assert.equal(validateSprintResult({ ...result, won: true, time: result.rival + 1, splits: [...result.splits.slice(0, 3), result.splits[3] + result.rival + 1 - result.time] }, challenge), false)
+  assert.equal(validateSprintResult({ ...result, splits: [...result.splits.slice(0, 3), result.splits[3] + 1] }, challenge), false)
+  assert.equal(validateSprintResult({ ...result, time: result.time + 0.5 }, challenge), false)
+  assert.equal(validateSprintResult({ ...result, verdict: "x".repeat(121) }, challenge), false)
+  assert.equal(validateSprintResult({ ...result, sector: 4 }, challenge), false)
+  assert.equal(validateSprintResult({ ...result, medal: "gold" }, challenge), false)
+  const { best: _best, ...missing } = result
+  assert.equal(validateSprintResult(missing, challenge), false)
 })
