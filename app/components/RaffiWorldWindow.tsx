@@ -2,9 +2,10 @@
 
 import { useCallback, useEffect, useRef, useState } from "react"
 import dynamic from "next/dynamic"
-import { ArrowLeft } from "lucide-react"
+import { ArrowLeft, Gamepad2 } from "lucide-react"
 
 import WindowShell, { useWindowActivity } from "../../components/ui/WindowShell"
+import WorldArcade, { isArcadeId, type ArcadeId } from "./WorldArcade"
 import GameShelfNav from "./GameShelfNav"
 import { useAudio } from "../context/AudioContext"
 import { BADCOMPANY_MIXES } from "@/data/audio-library"
@@ -20,6 +21,7 @@ const CrateQuestGame = dynamic(() => import("./CrateQuestGame"), {
 })
 
 interface RaffiWorldWindowProps {
+  inRoom: boolean
   /** The iframe stays mounted when hidden so reopening preserves the run. */
   isOpen: boolean
   onClose: () => void
@@ -48,7 +50,7 @@ function resolveWorldSrc() {
 // The strip above an immersive World that holds the floating Back and window controls.
 const IMMERSIVE_STRIP = "calc(env(safe-area-inset-top, 0px) + 60px)"
 
-export default function RaffiWorldWindow({ isOpen, onClose, onOpenShelf, cheatRequest, onOpenLab }: RaffiWorldWindowProps) {
+export default function RaffiWorldWindow({ isOpen, onClose, onOpenShelf, cheatRequest, onOpenLab, inRoom }: RaffiWorldWindowProps) {
   // Resolve once: changing iframe src would restart the game.
   const [src] = useState(resolveWorldSrc)
   const [compact, setCompact] = useState(false)
@@ -56,6 +58,7 @@ export default function RaffiWorldWindow({ isOpen, onClose, onOpenShelf, cheatRe
   // game about 250px of height, and its touch buttons ran into each other. There the
   // window fills the screen like the shelf games, with its controls floating above.
   const [immersive, setImmersive] = useState(false)
+  const [arcade, setArcade] = useState<ArcadeId | "menu" | null>(null)
   const [questOpen, setQuestOpen] = useState(false)
   const iframeRef = useRef<HTMLIFrameElement>(null)
   const openLabRef = useRef(onOpenLab)
@@ -68,6 +71,7 @@ export default function RaffiWorldWindow({ isOpen, onClose, onOpenShelf, cheatRe
   // BADCO FM in the World plays real mixes through this shared player. Only a
   // mix the World started is stopped when it tunes away.
   const worldMixRef = useRef<string | null>(null)
+  const carriedIntoRoom = useRef<string | null>(null)
   const worldBaseVolumeRef = useRef<number | null>(null)
   const volumeRef = useRef(volume)
   volumeRef.current = volume
@@ -77,10 +81,10 @@ export default function RaffiWorldWindow({ isOpen, onClose, onOpenShelf, cheatRe
 
   const syncWorldActivity = useCallback(() => {
     iframeRef.current?.contentWindow?.postMessage(
-      { type: "raffi-world:activity", active: isOpen && active },
+      { type: "raffi-world:activity", active: isOpen && active && !arcade },
       window.location.origin,
     )
-  }, [isOpen, active])
+  }, [isOpen, active, arcade])
   useEffect(syncWorldActivity, [syncWorldActivity])
   const syncCheatRequest = useCallback(() => {
     if (!cheatRequest || !isOpen) return
@@ -130,6 +134,16 @@ export default function RaffiWorldWindow({ isOpen, onClose, onOpenShelf, cheatRe
       if (event.data.type === "raffi-world:audio-focus" && event.data.action === "radio") pauseTrack()
       if (event.data.type === "raffi-world:radio-mix" && event.data.action === "play") {
         const playing = currentTrackRef.current
+        // The iframe went idle while the shared player stayed live. On
+        // return, respect a pause or new selection made in the room.
+        if (carriedIntoRoom.current) {
+          if (playing?.id === carriedIntoRoom.current) {
+            worldMixRef.current = playing.id
+            worldBaseVolumeRef.current = volumeRef.current
+          }
+          carriedIntoRoom.current = null
+          return
+        }
         const mix = playing && BADCOMPANY_MIXES.some((entry) => entry.id === playing.id)
           ? playing
           : BADCOMPANY_MIXES[nextMixRef.current++ % BADCOMPANY_MIXES.length]
@@ -140,7 +154,8 @@ export default function RaffiWorldWindow({ isOpen, onClose, onOpenShelf, cheatRe
         iframeRef.current?.contentWindow?.postMessage({ type: "raffi-world:radio-now", title: mix.title.slice(0, 140) }, window.location.origin)
       }
       if (event.data.type === "raffi-world:radio-mix" && event.data.action === "stop") {
-        if (worldMixRef.current && BADCOMPANY_MIXES.some((mix) => mix.id === currentTrackRef.current?.id)) pauseTrack()
+        if (inRoom) carriedIntoRoom.current = worldMixRef.current
+        else if (worldMixRef.current && BADCOMPANY_MIXES.some((mix) => mix.id === currentTrackRef.current?.id)) pauseTrack()
         if (worldBaseVolumeRef.current !== null) setVolume(worldBaseVolumeRef.current)
         worldBaseVolumeRef.current = null
         worldMixRef.current = null
@@ -148,7 +163,10 @@ export default function RaffiWorldWindow({ isOpen, onClose, onOpenShelf, cheatRe
       if (event.data.type === "raffi-world:radio-volume" && typeof event.data.volume === "number" && Number.isFinite(event.data.volume) && event.data.volume >= 0 && event.data.volume <= 1 && worldBaseVolumeRef.current !== null) {
         setVolume(worldBaseVolumeRef.current * event.data.volume)
       }
-      if (event.data.type === "raffi-world:crate-quest" && event.data.action === "open") setQuestOpen(true)
+      if (isOpen && active && !questOpen && !arcade) {
+        if (event.data.type === "raffi-world:arcade" && isArcadeId(event.data.game)) setArcade(event.data.game)
+        if (event.data.type === "raffi-world:crate-quest" && event.data.action === "open") setQuestOpen(true)
+      }
       if (event.data.type === "raffi-world:open-shelf" && event.data.action === "open") openShelfRef.current?.()
       if (event.data.type === "raffi-world:open-lab" && typeof event.data.slug === "string") {
         const post = getLabPost(event.data.slug)
@@ -157,7 +175,7 @@ export default function RaffiWorldWindow({ isOpen, onClose, onOpenShelf, cheatRe
     }
     window.addEventListener("message", receive)
     return () => window.removeEventListener("message", receive)
-  }, [pauseTrack, playTrack, setPlaylist, setVolume])
+  }, [isOpen, active, questOpen, arcade, inRoom, pauseTrack, playTrack, setPlaylist, setVolume])
 
   // A different desktop track takes ownership back, with its original volume.
   useEffect(() => {
@@ -195,10 +213,32 @@ export default function RaffiWorldWindow({ isOpen, onClose, onOpenShelf, cheatRe
     }
   }, [])
 
+  function back() {
+    if (!arcade) return onOpenShelf?.()
+    setArcade(null)
+    requestAnimationFrame(() => iframeRef.current?.focus({ preventScroll: true }))
+  }
+  const backLabel = arcade ? "Back to city" : "Game shelf"
+  const arcadeLink = !questOpen && arcade !== "menu" && (
+    <button
+      type="button"
+      onClick={() => setArcade("menu")}
+      className="game-touch hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-500"
+      style={{
+        display: "inline-flex", alignItems: "center", gap: 6, minHeight: 44, padding: "0 13px",
+        borderRadius: immersive ? 99 : 4, fontWeight: 700, fontSize: 13,
+        background: "#173e42", color: "#f9f2df",
+      }}
+    >
+      <Gamepad2 size={18} /> Arcade
+    </button>
+  )
+
   return (
     <WindowShell
       title="RAFFI WORLD"
-      onClose={onClose}
+      initialFocusRef={iframeRef}
+      onClose={() => { setArcade(null); onClose() }}
       hidden={!isOpen}
       fullBleed
       fill
@@ -208,62 +248,45 @@ export default function RaffiWorldWindow({ isOpen, onClose, onOpenShelf, cheatRe
       closeOnEscape={false}
     >
       {immersive ? (
-        // The window's own controls float top right; Back floats top left. The strip
-        // keeps both clear of the game's minimap and pause button.
-        <div style={{ position: "relative", height: IMMERSIVE_STRIP, flexShrink: 0, background: "#0b1418" }}>
-          {onOpenShelf && (
-            <button
-              type="button"
-              onClick={onOpenShelf}
-              className="game-touch focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-300"
-              style={{
-                position: "absolute",
-                top: "calc(env(safe-area-inset-top, 0px) + 8px)",
-                left: "calc(env(safe-area-inset-left, 0px) + 8px)",
-                display: "inline-flex",
-                alignItems: "center",
-                gap: 6,
-                minHeight: 44,
-                minWidth: 44,
-                padding: "0 14px",
-                borderRadius: 999,
-                border: "1px solid rgba(244, 236, 216, 0.35)",
-                background: "rgba(16, 24, 32, 0.78)",
-                color: "#f4ecd8",
-                fontSize: 13,
-                fontWeight: 700,
-              }}
-            >
-              <ArrowLeft size={16} /> Game shelf
-            </button>
-          )}
-        </div>
+        <nav aria-label="Game navigation" style={{
+          height: IMMERSIVE_STRIP, flexShrink: 0, background: "#0b1418", display: "flex", alignItems: "center",
+          gap: 8, paddingLeft: "calc(env(safe-area-inset-left, 0px) + 8px)", paddingTop: "env(safe-area-inset-top, 0px)",
+        }}>
+          <button type="button" onClick={back}
+            className="game-touch focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-300"
+            style={{ display: "inline-flex", alignItems: "center", gap: 6, minHeight: 44, padding: "0 14px",
+              borderRadius: 999, border: "1px solid #f4ecd859", color: "#f4ecd8", fontSize: 13, fontWeight: 700 }}>
+            <ArrowLeft size={16} /> {backLabel}
+          </button>
+          {arcadeLink}
+        </nav>
       ) : (
-        onOpenShelf && (
-          <GameShelfNav onBack={onOpenShelf} compact={compact}>
-            <span style={{ fontSize: 11, color: "#5d6f7a", paddingRight: 4 }}>Your session stays open</span>
-          </GameShelfNav>
-        )
+        <GameShelfNav onBack={back} backLabel={backLabel} compact={compact}>
+          {!arcade && <span className="hidden sm:inline" style={{ fontSize: 11, color: "#5d6f7a", marginLeft: "auto", paddingRight: 4 }}>Your session stays open</span>}
+          {arcadeLink}
+        </GameShelfNav>
       )}
       <iframe
         ref={iframeRef}
         src={src}
         onLoad={() => { syncWorldActivity(); syncCheatRequest(); syncHostAudio() }}
         title="RAFFI WORLD"
-        tabIndex={questOpen ? -1 : 0}
-        aria-hidden={questOpen ? "true" : undefined}
+        tabIndex={questOpen || arcade ? -1 : 0}
+        aria-hidden={questOpen || arcade ? "true" : undefined}
         allow="autoplay; fullscreen; gamepad; accelerometer; gyroscope"
         style={{
           border: "none",
           display: "block",
-          visibility: questOpen ? "hidden" : "visible",
-          pointerEvents: questOpen ? "none" : "auto",
+          position: arcade ? "absolute" : "relative",
+          visibility: questOpen || arcade ? "hidden" : "visible",
+          pointerEvents: questOpen || arcade ? "none" : "auto",
           flex: "1 1 auto",
           height: "100%",
           minHeight: 0,
           width: "100%",
         }}
       />
+      {arcade && <WorldArcade game={arcade} onPlay={setArcade} />}
       {questOpen && (
         <div
           ref={questRef}

@@ -4,6 +4,7 @@ import type React from "react"
 import { useState, useRef, useEffect, useCallback } from "react"
 import YouTubePlayer from "react-player/youtube"
 import {
+  ArrowUpRight,
   ChevronRight,
   Disc3,
   Maximize2,
@@ -19,6 +20,8 @@ import {
 } from "lucide-react"
 import { useAudio, type Track } from "../context/AudioContext"
 import { BADCOMPANY_MIXES, CURATED_MIXES, FEATURED_RAFS_CRATE } from "@/data/audio-library"
+import { useWindowActivity } from "@/components/ui/WindowShell"
+import { useSpotifyPlaylists } from "@/app/components/useSpotifyPlaylists"
 import IPodGame, { IPOD_GAMES, type IPodGameHandle, type IPodGameId } from "./IPodGames"
 
 interface Video {
@@ -150,6 +153,9 @@ type MenuScreen =
   | "game"
   | "music"
   | "playlists"
+  | "spotify"
+  | "spotifyMonths"
+  | "spotifyPicks"
   | "badcompany"
   | "curatedMixes"
   | "rafscrate"
@@ -168,6 +174,8 @@ interface MenuItem {
   label: string
   action?: () => void
   submenu?: MenuScreen
+  href?: string
+  count?: number
 }
 
 const IPOD_WIDTH = 280
@@ -227,6 +235,10 @@ export default function IPodPlayer() {
     seekTo,
   } = useAudio()
   const [currentScreen, setCurrentScreen] = useState<MenuScreen>("main")
+  const { active, minimized } = useWindowActivity()
+  const browsingSpotify = currentScreen === "spotify" || currentScreen === "spotifyMonths" || currentScreen === "spotifyPicks"
+  const spotify = useSpotifyPlaylists(browsingSpotify && active && !minimized)
+  const collection = currentScreen === "spotifyMonths" ? spotify.months : currentScreen === "spotifyPicks" ? spotify.picks : null
   const [menuStack, setMenuStack] = useState<{ screen: MenuScreen; index: number }[]>([])
   const [selectedIndex, setSelectedIndex] = useState(0)
   const [currentVideoIndex, setCurrentVideoIndex] = useState(0)
@@ -253,7 +265,7 @@ export default function IPodPlayer() {
   const wheelDidRotateRef = useRef(false)
   const wheelPointerIdRef = useRef<number | null>(null)
   const videoPlayerRef = useRef<YouTubePlayer>(null)
-  const selectedItemRef = useRef<HTMLButtonElement>(null)
+  const selectedItemRef = useRef<HTMLButtonElement | HTMLAnchorElement | null>(null)
   const menuListRef = useRef<HTMLDivElement>(null)
   const screenScrollRef = useRef<HTMLDivElement>(null)
   const currentVideo = currentVideoPlaylist[currentVideoIndex]
@@ -324,7 +336,21 @@ export default function IPodPlayer() {
           },
         }))
       case "music":
-        return [{ label: "Playlists", submenu: "playlists" }]
+        return [
+          { label: "Playlists", submenu: "playlists" },
+          { label: "Spotify", submenu: "spotify" },
+        ]
+      case "spotify":
+        return [
+          { label: "Monthly", submenu: "spotifyMonths", count: spotify.months.length },
+          { label: "Raf’s picks", submenu: "spotifyPicks", count: spotify.picks.length },
+          { label: "All public playlists", href: spotify.profile },
+        ]
+      case "spotifyMonths":
+      case "spotifyPicks":
+        return collection?.length
+          ? collection.map(({ name, url }) => ({ label: name, href: url }))
+          : [{ label: "All public playlists", href: spotify.profile }]
       case "playlists":
         return [
           { label: "BadCompany Mixes", submenu: "badcompany" },
@@ -419,7 +445,11 @@ export default function IPodPlayer() {
 
   const activateItem = (index: number) => {
     const item = menuItems[index]
-    if (item?.action) item.action()
+    // The wheel and keyboard follow the same native link as a tap. Browsing
+    // never changes the SoundCloud queue or triggers an outbound navigation.
+    if (item?.href) {
+      if (selectedItemRef.current instanceof HTMLAnchorElement) selectedItemRef.current.click()
+    } else if (item?.action) item.action()
     else if (item?.submenu) navigate(item.submenu, index)
   }
 
@@ -584,6 +614,11 @@ export default function IPodPlayer() {
   }, [currentScreen])
 
   useEffect(() => {
+    // A refreshed shelf can shrink while the iPod is open.
+    if (menuItems.length && selectedIndex >= menuItems.length) {
+      setSelectedIndex(menuItems.length - 1)
+      return
+    }
     const row = selectedItemRef.current
     const list = menuListRef.current
     if (!row || !list) return
@@ -593,7 +628,7 @@ export default function IPodPlayer() {
     const factor = list.clientHeight / listRect.height
     if (rowRect.top < listRect.top) list.scrollTop -= (listRect.top - rowRect.top) * factor
     else if (rowRect.bottom > listRect.bottom) list.scrollTop += (rowRect.bottom - listRect.bottom) * factor
-  }, [currentScreen, selectedIndex])
+  }, [currentScreen, selectedIndex, menuItems.length])
 
   useEffect(() => {
     const wheel = wheelRef.current
@@ -663,6 +698,10 @@ export default function IPodPlayer() {
 
   const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
     if (event.altKey || event.ctrlKey || event.metaKey || event.target instanceof HTMLInputElement) return
+    if (event.repeat && menuItems[selectedIndex]?.href && (event.key === "Enter" || event.key === "ArrowRight")) {
+      event.preventDefault()
+      return
+    }
     if (event.key === "ArrowDown") navigateByWheel(1)
     else if (event.key === "ArrowUp") navigateByWheel(-1)
     else if (gameActive && event.key === "ArrowLeft") navigateByWheel(-1)
@@ -690,6 +729,9 @@ export default function IPodPlayer() {
     game: IPOD_GAMES.find((game) => game.id === activeGame)?.name ?? "Game",
     music: "Music",
     playlists: "Playlists",
+    spotify: "Spotify",
+    spotifyMonths: "Monthly",
+    spotifyPicks: "Raf’s picks",
     badcompany: "BadCompany",
     curatedMixes: "Curated Mixes",
     rafscrate: "RAF's Crate",
@@ -833,6 +875,11 @@ export default function IPodPlayer() {
                   {title}
                 </span>
                 <div style={{ display: "flex", flexShrink: 0, alignItems: "center", gap: 4 }}>
+                  {collection && collection.length > 0 && (
+                    <span style={{ fontSize: 10, fontVariantNumeric: "tabular-nums" }}>
+                      {Math.min(selectedIndex + 1, collection.length)} / {collection.length}
+                    </span>
+                  )}
                   {shuffle && <Shuffle size={12} aria-label="Shuffle on" />}
                   {repeatMode !== "off" &&
                     (repeatMode === "one" ? (
@@ -1191,17 +1238,16 @@ export default function IPodPlayer() {
                   </div>
                 ) : (
                   <div ref={menuListRef} aria-label={title} style={{ overflowY: "auto", height: "100%" }}>
-                    {menuItems.map((item, index) => (
-                      <button
-                        key={`${currentScreen}-${index}`}
-                        ref={selectedIndex === index ? selectedItemRef : null}
-                        data-ipod-row
-                        data-selected={selectedIndex === index}
-                        tabIndex={selectedIndex === index ? 0 : -1}
-                        className={focusClass}
-                        onFocus={() => setSelectedIndex(index)}
-                        onClick={() => activateItem(index)}
-                        style={{
+                    {menuItems.map((item, index) => {
+                      const selected = selectedIndex === index
+                      const row = {
+                        ref: selected ? (node: HTMLButtonElement | HTMLAnchorElement | null) => { selectedItemRef.current = node } : null,
+                        "data-ipod-row": true,
+                        "data-selected": selected,
+                        tabIndex: selected ? 0 : -1,
+                        className: focusClass,
+                        onFocus: () => setSelectedIndex(index),
+                        style: {
                           display: "flex",
                           alignItems: "center",
                           justifyContent: "space-between",
@@ -1209,21 +1255,47 @@ export default function IPodPlayer() {
                           width: "100%",
                           border: 0,
                           textAlign: "left",
-                          padding: "5px 8px",
-                          background: selectedIndex === index ? "linear-gradient(#4a88b7, #316490)" : "transparent",
-                          color: selectedIndex === index ? "white" : "#253026",
+                          padding: currentScreen === "spotify" ? "10px 8px" : "5px 8px",
+                          background: selected ? "linear-gradient(#4a88b7, #316490)" : "transparent",
+                          color: selected ? "white" : "#253026",
                           fontFamily: lcdFont,
                           fontSize: 12,
                           lineHeight: "16px",
                           cursor: "pointer",
-                        }}
-                      >
-                        <span title={item.label} style={ellipsis}>
-                          {item.label}
-                        </span>
-                        {item.submenu && <ChevronRight size={12} style={{ flexShrink: 0 }} />}
-                      </button>
-                    ))}
+                          textDecoration: "none",
+                        } satisfies React.CSSProperties,
+                      }
+                      if (item.href) return (
+                        <a
+                          key={item.href}
+                          {...row}
+                          href={item.href}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          title={`${item.label} — Open on Spotify in a new tab`}
+                          onClick={() => setSelectedIndex(index)}
+                        >
+                          <span style={{ minWidth: 0, overflowWrap: "anywhere" }}>{item.label}</span>
+                          <ArrowUpRight size={14} aria-hidden="true" style={{ flexShrink: 0 }} />
+                        </a>
+                      )
+                      return (
+                        <button key={`${currentScreen}-${index}`} {...row} onClick={() => activateItem(index)}>
+                          <span title={item.label} style={ellipsis}>{item.label}</span>
+                          {item.count !== undefined && (
+                            <span aria-hidden="true" style={{ marginLeft: "auto", opacity: .8, fontSize: 11 }}>
+                              {item.count}
+                            </span>
+                          )}
+                          {item.submenu && <ChevronRight size={12} style={{ flexShrink: 0 }} />}
+                        </button>
+                      )
+                    })}
+                    {currentScreen === "spotify" && (
+                      <p style={{ borderTop: "1px solid #acba9e", padding: "7px 8px", fontSize: 10, color: "#4c5a47" }}>
+                        Playlists open on Spotify in a new tab.
+                      </p>
+                    )}
                   </div>
                 )}
               </div>

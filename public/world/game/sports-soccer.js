@@ -1,34 +1,94 @@
 /** Waterfront 2v2. Direct movement and spatial passing share only the park lifecycle. */
 import * as THREE from 'three'
-import { createSoccerMatch, stepSoccer } from './sports-soccer-core.js'
+import { createSoccerMatch, stepSoccer, passTarget, laneClearance, SOCCER_FIELD } from './sports-soccer-core.js'
 import { createSportsActor } from './sports-actors.js'
+
+function canvasMap(w, h, draw) {
+  const canvas = document.createElement('canvas')
+  canvas.width = w; canvas.height = h
+  draw(canvas.getContext('2d'))
+  const map = new THREE.CanvasTexture(canvas)
+  map.colorSpace = THREE.SRGBColorSpace
+  return map
+}
+
+// The entire pitch, including the worn goalmouths and chalk, in one draw.
+function pitchMap() {
+  return canvasMap(768, 1152, c => {
+    for (let i = 0; i < 12; i++) {
+      c.fillStyle = i % 2 ? '#468263' : '#40785a'
+      c.fillRect(0, 96 * i, 768, 96)
+    }
+    c.translate(384, 576); c.scale(48, 48)
+    c.lineWidth = .075; c.fillStyle = c.strokeStyle = '#ececda'
+    c.strokeRect(-7.96, -11.96, 15.92, 23.92)
+    c.beginPath(); c.moveTo(-8, 0); c.lineTo(8, 0); c.stroke()
+    c.beginPath(); c.arc(0, 0, 2.5, 0, Math.PI * 2); c.stroke()
+    c.beginPath(); c.arc(0, 0, .13, 0, Math.PI * 2); c.fill()
+    for (let i = 0; i < 2; i++) {
+      c.rotate(Math.PI)
+      c.strokeRect(-4.4, 8, 8.8, 3.96)
+      c.strokeRect(-3, 10.55, 6, 1.41)
+      c.beginPath(); c.arc(0, 8.9, .11, 0, Math.PI * 2); c.fill()
+      c.beginPath(); c.arc(0, 8.9, 2.1, Math.PI + .45, 2 * Math.PI - .45); c.stroke()
+      for (const x of [-8, 8]) { c.beginPath(); c.arc(x, 12, .65, 0, Math.PI * 2); c.stroke() }
+      const wear = c.createRadialGradient(0, 11.8, 0, 0, 11.8, 2.7)
+      wear.addColorStop(0, '#b99b6366'); wear.addColorStop(1, '#b99b6300')
+      c.save(); c.scale(1.55, 1); c.fillStyle = wear; c.fillRect(-3, 9, 6, 3); c.restore()
+    }
+    const pixels = c.getImageData(0, 0, 768, 1152)
+    let seed = 235
+    for (let i = 0; i < pixels.data.length; i += 4) {
+      seed = (Math.imul(1664525, seed) + 1013904223) >>> 0
+      const grain = (seed >>> 27) - 16
+      for (let k = i; k < i + 3; k++) pixels.data[k] += grain
+    }
+    c.putImageData(pixels, 0, 0)
+  })
+}
 
 export async function createSoccer({ aspect = 1.6, mode = 'match', finish, playSound }) {
   const scene = new THREE.Scene(); scene.background = new THREE.Color('#b6cbbb'); scene.fog = new THREE.Fog('#b6cbbb', 42, 90)
-  const camera = new THREE.PerspectiveCamera(47, aspect, .1, 100); camera.position.set(0, 22, 24); camera.lookAt(0, 0, -1)
+  const camera = new THREE.PerspectiveCamera(47, aspect, .1, 100)
+  function resize(value) {
+    camera.aspect = value
+    camera.zoom = Math.min(1, value / .93)
+    camera.position.set(0, 22, 24); camera.lookAt(0, 0, 0); camera.updateProjectionMatrix()
+  }
+  resize(aspect)
   const resources = [], material = (color, extra = {}) => { const m = new THREE.MeshStandardMaterial({ color, roughness: .9, ...extra }); resources.push(m); return m }
-  const turf = material('#527a53'), stripe = material('#598259'), white = material('#eeeade'), asphalt = material('#616b67'), fence = material('#465e50'), wood = material('#967759'), blue = material('#74b5e0'), red = material('#e6987d')
+  const pitch = pitchMap(); resources.push(pitch)
+  const turf = material('#ffffff', { map: pitch }), white = material('#eeeade'), asphalt = material('#616b67'), fence = material('#27453f'), wood = material('#a7774b'), blue = material('#62cafa'), red = material('#f68169')
   function box(x, y, z, w, h, d, m) { const g = new THREE.BoxGeometry(w, h, d); resources.push(g); const mesh = new THREE.Mesh(g, m); mesh.position.set(x, y, z); mesh.receiveShadow = true; scene.add(mesh); return mesh }
   box(0, -.17, 0, 26, .3, 35, asphalt); box(0, 0, 0, 16, .035, 24, turf)
-  for (const z of [-9, -3, 3, 9]) box(0, .02, z, 16, .006, 3, stripe)
-  for (const x of [-8, 8]) box(x, .03, 0, .08, .012, 24, white)
-  for (const z of [-12, 0, 12]) box(0, .032, z, 16, .012, .08, white)
-  const circleGeo = new THREE.RingGeometry(2.45, 2.53, 48); resources.push(circleGeo); const circle = new THREE.Mesh(circleGeo, white); circle.rotation.x = -Math.PI / 2; circle.position.y = .04; scene.add(circle)
+  for (const x of [-8.07, 8.07]) {
+    box(x, .18, 0, .14, .36, 24.25, fence)
+    box(x, .37, 0, .15, .055, 24.25, wood)
+  }
   const netLines = []
   for (const end of [-1, 1]) {
     for (const x of [-2.4, 2.4]) { box(x, 1.1, end * 12.1, .12, 2.2, .12, white).castShadow = true; box(x, 2.15, end * 12.7, .07, .07, 1.2, white) }
     box(0, 2.2, end * 12.1, 4.9, .12, .12, white).castShadow = true
     for (let x = -2.4; x <= 2.4; x += .3) netLines.push(x, .05, end * 13.3, x, 2.2, end * 13.3, x, 2.2, end * 13.3, x, 2.2, end * 12.1)
     for (let y = .1; y <= 2.2; y += .3) netLines.push(-2.4, y, end * 13.3, 2.4, y, end * 13.3)
-    for (const x of [-4.4, 4.4]) box(x, .035, end * 10, .07, .01, 4, white)
-    box(0, .035, end * 8, 8.8, .01, .07, white)
+    for (const x of [-2.4, 2.4]) {
+      box(x, 1.1, end * 13.3, .065, 2.2, .065, white)
+      for (let y = .1; y <= 2.2; y += .3) netLines.push(x, y, end * 12.1, x, y, end * 13.3)
+      for (let z = 12.4; z < 13.25; z += .3) netLines.push(x, .05, end * z, x, 2.2, end * z)
+      box(Math.sign(x) * 5.3, .18, end * 12.13, 5.42, .36, .14, fence)
+      box(Math.sign(x) * 5.3, .37, end * 12.13, 5.42, .055, .15, end < 0 ? blue : red)
+    }
+    for (let z = 12.4; z < 13.35; z += .3) netLines.push(-2.4, 2.2, end * z, 2.4, 2.2, end * z)
   }
   const netGeo = new THREE.BufferGeometry(); netGeo.setAttribute('position', new THREE.Float32BufferAttribute(netLines, 3)); resources.push(netGeo)
   const netMat = new THREE.LineBasicMaterial({ color: '#e8e5d5', transparent: true, opacity: .62 }); resources.push(netMat); scene.add(new THREE.LineSegments(netGeo, netMat))
   for (const x of [-9, 9]) {
     for (let z = -14; z <= 14; z += 2) box(x, .65, z, .06, 1.3, .06, fence)
     for (const y of [.35, 1.25]) box(x, y, 0, .045, .045, 28, fence)
-    for (const z of [-4, 5]) { box(x * 1.2, .52, z, .65, .16, 3, wood); box(x * 1.23, .85, z, .12, .7, 3, wood) }
+    for (const z of [-4, 5]) {
+      for (const t of [-1, 1]) box(x * 1.2, .25, z + t * 1.15, .5, .5, .1, fence)
+      box(x * 1.2, .52, z, .65, .16, 3, wood); box(x * 1.23, .85, z, .12, .7, 3, wood)
+    }
   }
   scene.add(new THREE.HemisphereLight('#f4f5e9', '#425f47', 2.15))
   const sun = new THREE.DirectionalLight('#fff5df', 2.2); sun.position.set(-15, 30, 12); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); Object.assign(sun.shadow.camera, { left: -16, right: 16, top: 20, bottom: -20, near: 1, far: 70 }); sun.shadow.normalBias = .025; scene.add(sun)
@@ -42,30 +102,95 @@ export async function createSoccer({ aspect = 1.6, mode = 'match', finish, playS
   const possessionGeo = new THREE.ConeGeometry(.12, .22, 4); resources.push(possessionGeo); const possession = new THREE.Mesh(possessionGeo, white); possession.rotation.z = Math.PI; scene.add(possession)
   const passGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]); resources.push(passGeo)
   const passMat = new THREE.LineDashedMaterial({ color: '#b9ddf0', dashSize: .28, gapSize: .22, transparent: true, opacity: .65 }); resources.push(passMat); const passLine = new THREE.Line(passGeo, passMat); scene.add(passLine)
-  const ballGeo = new THREE.IcosahedronGeometry(.18, 2); resources.push(ballGeo)
+  const shade = canvasMap(64, 64, c => {
+    const g = c.createRadialGradient(32, 32, 0, 32, 32, 32)
+    g.addColorStop(0, '#0a1d1ae0'); g.addColorStop(.55, '#0a1d1a6a'); g.addColorStop(1, '#0a1d1a00')
+    c.fillStyle = g; c.fillRect(0, 0, 64, 64)
+  })
+  const ground = new THREE.PlaneGeometry(1, 1)
+  const shadeMat = new THREE.MeshBasicMaterial({ map: shade, transparent: true, depthWrite: false })
+  const ballShade = shadeMat.clone()
+  resources.push(shade, ground, shadeMat, ballShade)
+  const shadows = [...actors, null].map(actor => {
+    const mesh = new THREE.Mesh(ground, actor ? shadeMat : ballShade)
+    mesh.rotation.x = -Math.PI / 2; scene.add(mesh); return mesh
+  })
+  const ballGeo = new THREE.IcosahedronGeometry(SOCCER_FIELD.radius, 3); resources.push(ballGeo)
   const ballMat = material('#f3ede0', { roughness: .6 }), ball = new THREE.Mesh(ballGeo, ballMat); ball.castShadow = true; scene.add(ball)
   // Dark pentagonal spots keep spin and scale readable without another texture download.
-  const spotGeo = new THREE.CircleGeometry(.06, 5); resources.push(spotGeo); const spotMat = material('#303a36')
-  for (const [x, y, z] of [[0, 1, 0], [0, -1, 0], [1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1]]) { const spot = new THREE.Mesh(spotGeo, spotMat); spot.position.set(x * .18, y * .18, z * .18); spot.lookAt(x, y, z); ball.add(spot) }
+  const panels = [], phi = (1 + Math.sqrt(5)) / 2
+  for (const a of [-1, 1]) for (const b of [-phi, phi]) {
+    for (const v of [[0, a, b], [a, b, 0], [b, 0, a]]) panels.push(new THREE.Vector3(...v).normalize())
+  }
+  const patches = []
+  for (const axis of panels) {
+    const u = new THREE.Vector3().crossVectors(axis, new THREE.Vector3(0, 1, 0)).normalize()
+    const v = new THREE.Vector3().crossVectors(axis, u)
+    const angle = p => Math.atan2(p.dot(v), p.dot(u))
+    const edges = panels.filter(p => axis.dot(p) > .4 && axis.dot(p) < .5).sort((a, b) => angle(a) - angle(b))
+      .map(p => axis.clone().lerp(p, 1 / 3).normalize())
+    edges.forEach((a, i) => {
+      const b = edges[(i + 1) % 5], mid = a.clone().add(b).normalize()
+      const u = axis.clone().add(a).normalize(), v = axis.clone().add(b).normalize()
+      for (const point of [axis, u, v, u, a, mid, mid, b, v, u, mid, v]) patches.push(...point.toArray())
+    })
+  }
+  const patchesGeo = new THREE.BufferGeometry()
+  patchesGeo.setAttribute('position', new THREE.Float32BufferAttribute(patches, 3))
+  patchesGeo.setAttribute('normal', new THREE.Float32BufferAttribute(patches, 3))
+  patchesGeo.scale(.182, .182, .182)
+  resources.push(patchesGeo)
+  ball.add(new THREE.Mesh(patchesGeo, material('#192937')))
+  const spinAxis = new THREE.Vector3()
   const model = createSoccerMatch({ mode }), kickTime = [0, 0, 0, 0]; let finished = false
   return {
     scene, camera,
     update(dt, input) {
       if (finished) return
-      const previousOwner = model.ball.owner
+      const { x: oldX, z: oldZ } = model.ball
       stepSoccer(model, dt, input)
-      for (const event of model.events) { playSound?.(event === 'goal' ? 'sports-whistle' : event === 'shot' || event === 'pass' ? 'tennis-hit' : event === 'received' || event === 'tackle' ? 'ui-blip' : 'tennis-bounce'); if ((event === 'shot' || event === 'pass') && previousOwner !== null) kickTime[previousOwner] = .25 }
+      for (const event of model.events) { playSound?.(event === 'goal' ? 'sports-whistle' : event === 'shot' || event === 'pass' ? 'tennis-hit' : event === 'received' || event === 'tackle' ? 'ui-blip' : 'tennis-bounce'); if (event === 'shot' || event === 'pass') kickTime[model.kicker] = .25 }
       model.actors.forEach((p, i) => { kickTime[i] = Math.max(0, kickTime[i] - dt); actors[i].update(dt, { ...p, state: kickTime[i] > 0 ? 'interact' : p.speed > .2 ? 'run' : 'idle' }); markers[i].position.set(p.x, .045, p.z) })
-      const b = model.ball; ball.position.set(b.x, b.y, b.z); ball.rotation.x += b.vz * dt; ball.rotation.z -= b.vx * dt
+      const b = model.ball
+      ball.position.set(b.x, b.y + .018, b.z)
+      if (model.phase === 'play') {
+        spinAxis.set(b.z - oldZ, 0, oldX - b.x)
+        const travel = spinAxis.length()
+        if (travel > .0001) ball.rotateOnWorldAxis(spinAxis.normalize(), travel / SOCCER_FIELD.radius)
+      }
+      model.actors.forEach((p, i) => shadows[i].position.set(p.x, .028, p.z))
+      const altitude = Math.max(0, b.y - SOCCER_FIELD.radius)
+      shadows[4].position.set(b.x + altitude * .32, .03, b.z - altitude * .22)
+      shadows[4].scale.setScalar(.55 + altitude * .5)
+      ballShade.opacity = 1 / (1 + altitude * 2)
       possession.visible = b.owner !== null
       if (b.owner !== null) { const p = model.actors[b.owner]; possession.position.set(p.x, 2.15, p.z) }
-      passLine.visible = b.owner === 0
-      if (passLine.visible) { const [p, mate] = model.actors; const positions = passGeo.attributes.position; positions.setXYZ(0, p.x, .09, p.z); positions.setXYZ(1, mate.x, .09, mate.z); positions.needsUpdate = true; passLine.computeLineDistances() }
+      passLine.visible = mode !== 'watch' && (b.owner === 0 || b.owner === 1)
+      if (passLine.visible) {
+        const target = passTarget(model, b.owner)
+        passMat.color.set(laneClearance(model, b.owner, target) < .85 ? '#ffc461' : '#c2eeff')
+        const positions = passGeo.attributes.position
+        positions.setXYZ(0, b.x, .09, b.z); positions.setXYZ(1, target.x, .09, target.z)
+        positions.needsUpdate = true; passLine.computeLineDistances(); passGeo.computeBoundingSphere()
+      }
       if (model.phase === 'done') { finished = true; playSound?.('sports-bell'); finish({ won: model.score[0] > model.score[1], scoreFor: model.score[0], scoreAgainst: model.score[1], bestMetric: model.completedPasses, message: model.score[0] > model.score[1] ? 'Nico: “That give-and-go worked. Same team next time?”' : model.score[0] === model.score[1] ? 'Imani: “Even game. We’ll settle it next time.”' : 'Nico: “Good run. We found a few lanes. Another one?”' }) }
     },
-    hud() { const owner = model.ball.owner; return { title: mode === 'watch' ? 'PICKUP SOCCER · WATCHING' : mode === 'practice' ? 'PICKUP SOCCER · PRACTICE' : 'PICKUP SOCCER · 2v2', score: `YOU + NICO ${model.score[0]} — ${model.score[1]} IMANI + MATEO${mode === 'match' ? ` · ${Math.ceil(model.remaining)}s` : ''}`, status: model.status, instruction: 'WASD / stick: move · Space: pass, call or press · Q: shoot · E: sprint · attack the far goal', primaryLabel: owner === 0 ? 'PASS' : owner === 1 ? 'CALL' : 'PRESS', secondaryLabel: 'SHOOT', guardLabel: 'SPRINT' } },
+    hud() {
+      const owner = model.ball.owner, watch = mode === 'watch'
+      const blocked = owner !== null && owner < 2 && laneClearance(model, owner, passTarget(model, owner)) < .85
+      return {
+        title: watch ? 'PICKUP SOCCER · WATCHING' : mode === 'practice' ? 'PICKUP SOCCER · PRACTICE' : 'PICKUP SOCCER · 2v2',
+        score: `YOU + NICO ${model.score[0]} — ${model.score[1]} IMANI + MATEO${mode === 'match' ? ` · ${Math.ceil(model.remaining)}s` : ''}`,
+        status: watch ? owner === null ? 'Ball in play' : owner < 2 ? 'Blue in possession' : 'Red in possession'
+          : blocked && model.phase === 'play' ? 'Amber line · defender in the lane. Move for a clearer pass.' : model.status,
+        instruction: watch ? 'Blue attacks the far goal · Red attacks the near goal'
+          : 'WASD / stick: move · Space: pass, call or press · Q: shoot · E: sprint · attack the far goal',
+        primaryLabel: watch ? '' : owner === 0 || owner === null ? 'PASS' : owner === 1 ? 'CALL' : 'PRESS',
+        secondaryLabel: watch ? '' : 'SHOOT', guardLabel: watch ? '' : 'SPRINT',
+      }
+    },
     snapshot: () => structuredClone(model),
-    resize(value) { camera.aspect = value; camera.updateProjectionMatrix() },
+    resize,
     dispose() { for (const actor of actors) actor.dispose(); for (const resource of resources) resource.dispose(); scene.clear() },
   }
 }

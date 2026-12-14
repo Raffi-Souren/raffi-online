@@ -19,14 +19,14 @@ import {
 
 import { buildGeminiRequest, checkGeminiModel, requestGemini } from "@/lib/raf-os-gemini"
 import { configuredProviders, routingPlan, runRoutedReview } from "@/lib/raf-os-routing"
-import { attachSession, RAF_HEADERS as headers, rafAvailable as availability, rafSessionSecret as sessionSecret } from "@/lib/raf-os-route"
+import { attachSession, RAF_HEADERS as headers, rafDatabaseUrl, rafSessionSecret as sessionSecret } from "@/lib/raf-os-route"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
 export const maxDuration = 60
 
 export async function GET(request: Request) {
-  let available = availability()
+  let available = Boolean(rafDatabaseUrl())
   let providers: ReturnType<typeof configuredProviders> = []
   try {
     dailyBudget()
@@ -67,13 +67,13 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   if (!isSameOrigin(request))
     return NextResponse.json({ error: "Open RAF OS on this site to submit your pitch." }, { status: 403, headers })
-  if (!availability())
+  const databaseUrl = rafDatabaseUrl()
+  if (!databaseUrl)
     return NextResponse.json(
       { error: "RAF OS analysis is temporarily unavailable. Please try again later." },
       { status: 503, headers },
     )
   const secret = sessionSecret()
-  const databaseUrl = process.env.DATABASE_URL!.trim()
   const session = readSession(request.headers.get("cookie"), secret)
   const controller = new AbortController()
   const abort = () => controller.abort()

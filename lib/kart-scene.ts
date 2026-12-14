@@ -1,5 +1,5 @@
 import * as THREE from "three"
-import { CIRCUIT_LENGTH, PICKUPS, type RaceState } from "./kart-race"
+import { CIRCUIT_LENGTH, DRAFT_TIME, DRIFT_READY, inDraftRange, PICKUPS, TOP_SPEED, type RaceState } from "./kart-race"
 
 const controlPoints = [
   [0, 3, 165],
@@ -26,6 +26,7 @@ curve.points.forEach((point) => {
   point.x *= scale
   point.z *= scale
 })
+curve.updateArcLengths()
 
 function trackPosition(distance: number, lane = 0) {
   const fraction = (((distance / CIRCUIT_LENGTH) % 1) + 1) % 1
@@ -92,9 +93,59 @@ export function createKartScene(host: HTMLDivElement) {
   island.position.y = 0.6
   scene.add(island)
 
-  function ribbon(left: number, right: number, elevation: number, color: number, alternating = false) {
+  const textures: THREE.CanvasTexture[] = []
+  function surface(width: number, height: number, draw: (ctx: CanvasRenderingContext2D) => void) {
+    const canvas = document.createElement("canvas")
+    canvas.width = width
+    canvas.height = height
+    draw(canvas.getContext("2d")!)
+    const texture = new THREE.CanvasTexture(canvas)
+    texture.colorSpace = THREE.SRGBColorSpace
+    textures.push(texture)
+    return texture
+  }
+  const asphalt = surface(512, 512, (ctx) => {
+    const rubber = ctx.createLinearGradient(0, 0, 512, 0)
+    for (const [x, shade] of [[0, 170], [0.12, 245], [0.2, 218], [0.31, 239], [0.43, 217], [0.5, 247],
+      [0.57, 217], [0.69, 239], [0.8, 218], [0.88, 245], [1, 170]]) {
+      rubber.addColorStop(x, `rgb(${shade},${shade},${shade})`)
+    }
+    ctx.fillStyle = rubber
+    ctx.fillRect(0, 0, 512, 512)
+    let seed = 731
+    const noise = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+    for (let i = 0; i < 22500; i++) {
+      ctx.fillStyle = noise() > 0.5 ? "#ffffff48" : "#16223422"
+      ctx.fillRect(noise() * 512, noise() * 512, 1 + noise(), 1 + noise() * 2)
+    }
+  })
+  asphalt.wrapT = THREE.RepeatWrapping
+  asphalt.repeat.y = 84
+  asphalt.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy())
+
+  // Broad highlights break up along worn tire tracks as the chase camera
+  // rounds a bend. Static roughness variation keeps it to one asphalt pass.
+  const roadWear = surface(128, 256, (ctx) => {
+    const silk = ctx.createLinearGradient(0, 0, 128, 0)
+    for (let x = 0; x <= 128; x++) {
+      const groove = Math.max(0, Math.cos((x - 4) * Math.PI / 17))
+      const value = Math.floor(241 - groove * 106)
+      silk.addColorStop(x / 128, "rgb(" + [value, value, value].join(",") + ")")
+    }
+    ctx.fillStyle = silk
+    ctx.fillRect(0, 0, 128, 256)
+    for (let i = 0; i < 700; i++) {
+      ctx.fillStyle = i % 2 ? "#61616135" : "#ffffff41"
+      ctx.fillRect((i * 23) % 128, (i ** 2 * 0.187) % 256, 2, 2 + i % 11)
+    }
+  })
+  roadWear.colorSpace = THREE.NoColorSpace
+  roadWear.wrapT = THREE.RepeatWrapping
+  roadWear.repeat.y = 56
+  function ribbon(left: number, right: number, elevation: number, color: number, alternating = false, map: THREE.Texture | null = null) {
     const positions: number[] = []
     const colors: number[] = []
+    const uv: number[] = []
     const indices: number[] = []
     const c = new THREE.Color()
     for (let i = 0; i <= 640; i++) {
@@ -102,6 +153,7 @@ export function createKartScene(host: HTMLDivElement) {
       const p1 = trackPosition(distance, left).point
       const p2 = trackPosition(distance, right).point
       positions.push(p1.x, p1.y + elevation, p1.z, p2.x, p2.y + elevation, p2.z)
+      if (map) uv.push(0, i / 640, 1, i / 640)
       c.set(alternating && Math.floor(i / 4) % 2 ? 0xfff0d4 : color)
       colors.push(c.r, c.g, c.b, c.r, c.g, c.b)
       if (i < 640) indices.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2)
@@ -109,29 +161,32 @@ export function createKartScene(host: HTMLDivElement) {
     const geometry = new THREE.BufferGeometry()
     geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3))
     geometry.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3))
+    if (map) geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2))
     geometry.setIndex(indices)
     geometry.computeVertexNormals()
     const mesh = new THREE.Mesh(
       geometry,
-      new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.95 }),
+      new THREE.MeshStandardMaterial({ map, vertexColors: true, side: THREE.DoubleSide, roughness: 0.95, roughnessMap: map ? roadWear : null }),
     )
     scene.add(mesh)
   }
   ribbon(-11.5, 11.5, -0.15, 0xb8a88d)
-  ribbon(-8, 8, 0, 0x3f4b60)
+  ribbon(-8, 8, 0, 0x45536a, false, asphalt)
+  ribbon(-7.65, -7.49, 0.016, 0xfde7b7)
+  ribbon(7.49, 7.65, 0.016, 0xfde7b7)
   ribbon(-8.6, -7.8, 0.035, 0xee765c, true)
   ribbon(7.8, 8.6, 0.035, 0xee765c, true)
   ribbon(-10.9, -10.65, 0.55, 0xf5d18a)
   ribbon(10.65, 10.9, 0.55, 0xf5d18a)
 
-  const orientOnTrack = (object: THREE.Object3D, distance: number, lane = 0) => {
+  const orientOnTrack = (object: THREE.Object3D, distance: number, lane = 0, followSlope = false) => {
     const sample = trackPosition(distance, lane)
     object.position.copy(sample.point)
-    object.rotation.y = Math.atan2(sample.tangent.x, sample.tangent.z)
+    object.rotation.set(followSlope ? -Math.asin(sample.tangent.y) : 0, Math.atan2(sample.tangent.x, sample.tangent.z), 0, "YXZ")
   }
   for (let i = 0; i < 135; i++) {
     const mark = box(scene, 0xd9dee0, [0.16, 0.018, 3], [0, 0, 0])
-    orientOnTrack(mark, i * 10)
+    orientOnTrack(mark, i * 10, 0, true)
     mark.position.y += 0.025
     if (i % 4 === 0) {
       for (const side of [-1, 1]) {
@@ -144,7 +199,6 @@ export function createKartScene(host: HTMLDivElement) {
     }
   }
 
-  const labelTextures: THREE.CanvasTexture[] = []
   function sign(text: string, bg: string, fg: string, width = 512) {
     const canvas = document.createElement("canvas")
     canvas.width = width
@@ -162,7 +216,7 @@ export function createKartScene(host: HTMLDivElement) {
     ctx.fillText(text, width / 2, 67, width - 34)
     const texture = new THREE.CanvasTexture(canvas)
     texture.colorSpace = THREE.SRGBColorSpace
-    labelTextures.push(texture)
+    textures.push(texture)
     return new THREE.MeshBasicMaterial({ map: texture, side: THREE.DoubleSide })
   }
 
@@ -273,10 +327,51 @@ export function createKartScene(host: HTMLDivElement) {
     scene.add(board)
   }
 
-  const tireGeometry = new THREE.CylinderGeometry(0.48, 0.48, 0.42, 12)
+  const tireGeometry = new THREE.CylinderGeometry(0.48, 0.48, 0.45, 20)
+  // The barrel and two hub faces share one texture and draw call per wheel.
+  const tireUV = tireGeometry.getAttribute("uv")
+  for (let i = 0; i < tireUV.count; i++) {
+    const cap = Math.abs(tireGeometry.getAttribute("normal").getY(i)) > 0.5
+    tireUV.setY(i, (cap ? 0.51 : 0.01) + tireUV.getY(i) * 0.48)
+  }
+  const tire = new THREE.MeshStandardMaterial({ roughness: 0.84, map: surface(256, 512, (ctx) => {
+    ctx.fillStyle = "#192031"
+    ctx.fillRect(0, 0, 256, 512)
+    for (let i = 0; i < 16; i++) {
+      ctx.fillStyle = "#31394a"
+      for (let j = 0; j < 3; j++) ctx.fillRect(i * 16 + (j % 2) * 2, 260 + j * 83, 13, 75)
+    }
+    ctx.translate(128, 128)
+    for (const [r, color] of [[91, "#323e54"], [75, "#dfddcc"], [62, "#37465a"], [27, "#ffba52"]] as const) {
+      ctx.beginPath()
+      ctx.arc(0, 0, r, 0, Math.PI * 2)
+      ctx.fillStyle = color
+      ctx.fill()
+    }
+    ctx.fillStyle = "#dfddcc"
+    for (let i = 0; i < 5; i++) {
+      ctx.fillRect(-7, 23, 14, 44)
+      ctx.rotate(Math.PI * 0.4)
+    }
+  }) })
+  const shadowMaterial = new THREE.MeshBasicMaterial({
+    transparent: true, depthWrite: false, map: surface(128, 128, (ctx) => {
+      const shade = ctx.createRadialGradient(64, 64, 0, 64, 64, 64)
+      shade.addColorStop(0, "#0d1527cc")
+      shade.addColorStop(0.6, "#0d152794")
+      shade.addColorStop(1, "#0d152700")
+      ctx.fillStyle = shade
+      ctx.fillRect(0, 0, 128, 128)
+    }),
+  })
+  const footprint = new THREE.PlaneGeometry(4.2, 5)
+  const brakeLights = new THREE.MeshBasicMaterial({ color: 0xa93031 })
   const helmetGeometry = new THREE.SphereGeometry(0.51, 12, 8)
   function makeKart(color: number, player = false) {
+    const base = new THREE.Group()
     const group = new THREE.Group()
+    base.add(group)
+    const wheels: THREE.Mesh[] = []
     box(group, 0x27334c, [1.9, 0.35, 2.75], [0, 0.46, 0])
     box(group, color, [1.65, 0.4, 2.5], [0, 0.68, 0.05])
     box(group, color, [1.2, 0.32, 1.25], [0, 0.89, 0.65])
@@ -287,10 +382,10 @@ export function createKartScene(host: HTMLDivElement) {
     box(group, 0x364158, [0.12, 0.5, 0.12], [0.7, 1, -1.22])
     for (const x of [-1, 1]) {
       for (const z of [-0.8, 0.85]) {
-        const tire = new THREE.Mesh(tireGeometry, material(0x263146))
-        tire.rotation.z = Math.PI / 2
-        tire.position.set(x, 0.48, z)
-        group.add(tire)
+        const wheel = new THREE.Mesh(tireGeometry, tire)
+        wheel.position.set(x, 0.48, z)
+        wheels.push(wheel)
+        base.add(wheel)
       }
     }
     box(group, player ? 0xe98759 : color, [0.7, 0.65, 0.6], [0, 1.1, -0.22])
@@ -299,29 +394,64 @@ export function createKartScene(host: HTMLDivElement) {
     group.add(helmet)
     box(group, 0x334d64, [0.77, 0.23, 0.24], [0, 1.74, 0.25])
     if (player) {
-      for (const side of [-1, 1])
+      for (const side of [-1, 1]) {
         cylinder(group, 0x296580, 0.22, 0.18, [side * 0.49, 1.75, -0.17]).rotation.z = Math.PI / 2
+        const lamp = new THREE.Mesh(boxGeometry, brakeLights)
+        lamp.position.set(side * 0.58, 0.73, -1.24)
+        lamp.scale.set(0.34, 0.15, 0.14)
+        group.add(lamp)
+      }
     }
-    const shadow = new THREE.Mesh(
-      new THREE.CircleGeometry(1.5, 16),
-      new THREE.MeshBasicMaterial({ color: 0x243b50, transparent: true, opacity: 0.25, depthWrite: false }),
-    )
+    const shadow = new THREE.Mesh(footprint, shadowMaterial)
     shadow.rotation.x = -Math.PI / 2
     shadow.position.y = 0.07
-    group.add(shadow)
-    scene.add(group)
-    return group
+    base.add(shadow)
+    scene.add(base)
+    return { base, group, wheels }
   }
   const player = makeKart(0x4ac6d0, true)
   const rivals = [0xffbc44, 0xba86eb, 0xf36d57, 0x49ba8f, 0xf18bb8].map((color) => makeKart(color))
-  const sparks = new THREE.Group()
+  // The ground arrows sit in the part of a rival's wake the player can use.
+  // Put each on its own road sample so the trail follows the bridge and turns.
+  const arrowGeometry = new THREE.BufferGeometry()
+  arrowGeometry.setAttribute("position", new THREE.Float32BufferAttribute([
+    -0.99, 0, -0.27, 0, 0, 0.45, 0.99, 0, -0.27,
+    -0.99, 0, -0.62, 0, 0, 0.1, 0.99, 0, -0.62,
+  ], 3))
+  arrowGeometry.setIndex([0, 1, 3, 1, 4, 3, 1, 2, 4, 2, 5, 4])
+  const wakes = rivals.map(() => {
+    const paint = new THREE.MeshBasicMaterial({ color: 0x5edbff, transparent: true, depthWrite: false, side: THREE.DoubleSide })
+    const arrows = Array.from({ length: 3 }, () => {
+      const arrow = new THREE.Mesh(arrowGeometry, paint)
+      scene.add(arrow)
+      return arrow
+    })
+    return { paint, arrows }
+  })
+
+  // Scaling from the open end keeps the flame attached to each exhaust.
+  const jets = new THREE.Group()
+  jets.position.set(0, 0.46, -1.37)
+  const flame = new THREE.ConeGeometry(0.22, 1, 8).translate(0, 0.5, 0).rotateX(-Math.PI / 2)
+  const burn = new THREE.MeshBasicMaterial({ color: 0xff9940, transparent: true, opacity: 0.84, depthWrite: false })
+  const core = new THREE.MeshBasicMaterial({ color: 0xfff8db })
   for (const side of [-1, 1]) {
-    const spark = new THREE.Mesh(new THREE.ConeGeometry(0.28, 1.4, 5), new THREE.MeshBasicMaterial({ color: 0xffc15a }))
-    spark.rotation.x = -Math.PI / 2
-    spark.position.set(side * 0.87, 0.4, -1.8)
-    sparks.add(spark)
+    const nozzle = cylinder(player.group, 0x172634, 0.15, 0.25, [side * 0.59, 0.46, -1.29])
+    nozzle.rotation.x = Math.PI / 2
+    const outer = new THREE.Mesh(flame, burn)
+    const inner = new THREE.Mesh(flame, core)
+    outer.position.x = inner.position.x = side * 0.59
+    inner.scale.set(0.62, 0.62, 0.61)
+    jets.add(outer, inner)
   }
-  player.add(sparks)
+  player.group.add(jets)
+  const embers = new THREE.BufferAttribute(new Float32Array(24 * 6), 3).setUsage(THREE.DynamicDrawUsage)
+  const sparks = new THREE.LineSegments(
+    new THREE.BufferGeometry().setAttribute("position", embers),
+    new THREE.LineBasicMaterial({ color: 0xffbd46 }),
+  )
+  sparks.frustumCulled = false
+  player.base.add(sparks)
   const pickupGeometry = new THREE.BoxGeometry(1.9, 1.9, 1.9)
   const pickupMaterial = sign("♫", "#f3b550", "#3d4c68", 128)
   const crates = PICKUPS.map((pickup) => {
@@ -335,7 +465,18 @@ export function createKartScene(host: HTMLDivElement) {
     const point = trackPosition((i / 80) * CIRCUIT_LENGTH).point
     return `${(point.x / scale + 220) / 4.4},${(point.z / scale + 230) / 4.6}`
   }).join(" ")
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)")
   let firstFrame = true
+  let lastSpeed = 0
+  let yaw = 0
+  let front = 0
+  function positionKart(kart: ReturnType<typeof makeKart>, distance: number, lane: number, angle = 0, steering = 0) {
+    orientOnTrack(kart.base, distance, lane, true)
+    kart.base.rotateY(angle)
+    for (const wheel of kart.wheels) {
+      wheel.rotation.set(distance / 0.48, wheel.position.z > 0 ? steering : 0, Math.PI / 2, "YXZ")
+    }
+  }
 
   const resize = () => {
     const { width, height } = host.getBoundingClientRect()
@@ -355,25 +496,73 @@ export function createKartScene(host: HTMLDivElement) {
       return { x: (p.x / scale + 220) / 4.4, y: (p.z / scale + 230) / 4.6 }
     },
     render(race: RaceState, dt: number, steer: number) {
-      orientOnTrack(player, race.distance, race.lane)
-      player.rotation.y -= steer * (race.wasDrifting ? 0.33 : 0.09)
-      player.rotation.z = -steer * Math.min(race.speed / 46, 1) * 0.035
-      rivals.forEach((kart, index) => orientOnTrack(kart, race.rivals[index].distance, race.rivals[index].lane))
+      if (race.status !== "paused") {
+        const turn = race.lateralSpeed / (race.wasDrifting ? 6.4 : 5.2)
+        const acceleration = (race.speed - lastSpeed) / Math.max(dt, 0.001)
+        const grip = Math.min(race.speed / TOP_SPEED, 1)
+        const settle = race.elapsed === 0 ? 1 : 1 - Math.exp(-dt * 14)
+        yaw += (-turn * (race.wasDrifting ? 0.33 : 0.09) - yaw) * settle
+        front += ((race.wasDrifting ? 0.19 : -0.28) * steer - front) * settle
+        const pitch = race.elapsed === 0 ? 0 : THREE.MathUtils.clamp(-acceleration / 700, -0.04, 0.055)
+        player.group.rotation.x += (pitch - player.group.rotation.x) * settle
+        player.group.rotation.z += (-turn * grip * 0.06 - player.group.rotation.z) * settle
+        brakeLights.color.set(acceleration < -25 && race.speed > 0 ? 0xff4835 : 0xa93031)
+        lastSpeed = race.speed
+      }
+      positionKart(player, race.distance, race.lane, yaw, front)
+      rivals.forEach((kart, index) => {
+        const rival = race.rivals[index]
+        positionKart(kart, rival.distance, rival.lane)
+        const { paint, arrows } = wakes[index]
+        const active = race.draftTarget === index
+        const visible = inDraftRange(race, rival) && !race.draftCooldown && !race.boost && !race.wasDrifting
+        paint.color.set(active ? 0x81ffe0 : 0x4ad7ff)
+        paint.opacity = active ? 0.71 + 0.29 * race.draftCharge / DRAFT_TIME : 0.68
+        arrows.forEach((arrow, i) => {
+          const d = rival.distance - 2.5 - i * 1.65
+          arrow.visible = visible && d > race.distance + 1.1
+          if (!arrow.visible) return
+          orientOnTrack(arrow, d, rival.lane, true)
+          arrow.position.y += 0.092
+          const pulse = reduced.matches ? 0 : 0.1 * Math.sin(race.elapsed * 9 + i * 1.8)
+          arrow.scale.setScalar(1 + pulse - i * 0.1)
+        })
+      })
       const lap = Math.floor(race.distance / CIRCUIT_LENGTH)
       crates.forEach((crate, i) => {
         crate.visible = !race.collected.has(`${lap}-${i}`)
         crate.rotation.y = race.elapsed * 1.1 + i
         crate.position.y = trackPosition(PICKUPS[i].distance).point.y + 1.6 + Math.sin(race.elapsed * 3 + i) * 0.22
       })
-      sparks.visible = race.boost > 0 || race.driftCharge > 0.3
-      sparks.scale.z = race.boost > 0 ? 1.7 + Math.sin(race.elapsed * 30) * 0.25 : 0.5
+      jets.visible = race.boost > 0
+      if (jets.visible) {
+        const sling = race.boostSource === "slingshot"
+        burn.color.set(sling ? 0x37f3ff : 0xff8a39)
+        const flicker = reduced.matches ? 0 : Math.sin(race.elapsed * 31) * 0.13
+        jets.scale.z = ((sling ? 2.55 : 2.05) + flicker) * Math.min(1, race.boost * 5)
+      }
+      sparks.visible = race.driftCharge > 0.06
+      if (sparks.visible) {
+        const ready = race.driftCharge >= DRIFT_READY
+        sparks.material.color.set(ready ? 0xffeb77 : 0xff9540)
+        for (let i = 0; i < 24; i++) {
+          const t = ((reduced.matches ? 0 : race.elapsed * (3 + i % 3)) + i * 0.619) % 1
+          const x = (1 + t * (0.28 + (i % 5) * 0.13)) * (i % 2 ? 1 : -1)
+          const y = 0.1 + t * (1 - t) * (0.38 + (i % 7) * 0.22)
+          const z = -1.1 - t * (ready ? 1.9 : 0.98)
+          embers.setXYZ(i * 2, x, y, z)
+          embers.setXYZ(i * 2 + 1, x * 1.04, y + 0.03, z - (ready ? 0.34 : 0.17))
+        }
+        embers.needsUpdate = true
+      }
+      const pace = reduced.matches ? 0 : Math.min(1, race.speed / TOP_SPEED)
       const behind = trackPosition(race.distance - 10, race.lane * 0.75).point
-      behind.y += camera.aspect < 0.8 ? 7.5 : 5.5
-      camera.position.lerp(behind, firstFrame ? 1 : 1 - Math.exp(-dt * 10))
-      const lookAt = trackPosition(race.distance + 16, race.lane * 0.35).point
+      behind.y += (camera.aspect < 0.8 ? 7.5 : 5.5) - 0.65 * pace
+      camera.position.lerp(behind, firstFrame || race.elapsed === 0 ? 1 : 1 - Math.exp(-dt * 10))
+      const lookAt = trackPosition(race.distance + 16 + 5 * pace, race.lane * 0.35).point
       lookAt.y += 1.6
       camera.lookAt(lookAt)
-      const targetFov = race.boost > 0 ? 73 : camera.aspect < 0.8 ? 73 : 62
+      const targetFov = camera.aspect < 0.8 ? 73 : race.boost > 0 && !reduced.matches ? 73 : 62 + 4 * pace
       camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 5)
       camera.updateProjectionMatrix()
       renderer.render(scene, camera)
@@ -392,7 +581,7 @@ export function createKartScene(host: HTMLDivElement) {
       })
       geometries.forEach((geometry) => geometry.dispose())
       sceneMaterials.forEach((m) => m.dispose())
-      labelTextures.forEach((texture) => texture.dispose())
+      textures.forEach((texture) => texture.dispose())
       renderer.dispose()
       renderer.forceContextLoss()
       renderer.domElement.remove()

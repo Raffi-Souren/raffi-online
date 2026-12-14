@@ -2,9 +2,10 @@
 
 import { useState, useEffect } from "react"
 import QuestionBlock from "@/components/easter/QuestionBlock"
-import { ArrowUpRight, CassetteTape, Disc, Gamepad2, House, Minus, User } from "lucide-react"
+import { ArrowUpRight, CassetteTape, Disc, Gamepad2, House, Minus, User, ZoomOut } from "lucide-react"
 
 interface TaskbarProps {
+  onZoomOut: () => void
   showQuestionBlock: boolean
   onStartClick: () => void
   onWindowClick: (windowName: string) => void
@@ -44,6 +45,7 @@ const WINDOW_TITLES: Record<string, string> = {
 }
 
 export default function Taskbar({
+  onZoomOut,
   showQuestionBlock,
   onStartClick,
   onWindowClick,
@@ -376,6 +378,15 @@ export default function Taskbar({
           </div>
         )}
       </div>
+
+      <button type="button" onClick={onZoomOut} title="Zoom Out to Raffi’s room" aria-label="Zoom Out"
+        className="tap-bar hover:brightness-110 focus-visible:outline focus-visible:outline-white"
+        style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 6, flexShrink: 0,
+          minWidth: 34, height: 32, marginLeft: 3, padding: "0 7px", borderRadius: 4, background: "#1661c5",
+          boxShadow: "inset 1px 1px 1px #ffffff75, inset -1px -1px 1px #003988", color: "white", fontSize: 12 }}>
+        <ZoomOut size={17} aria-hidden />
+        <span className="hidden min-[700px]:inline">Zoom Out</span>
+      </button>
 
       {/* The tray's radio opens the tape deck, playing or not. */}
       {onRadioClick && (

@@ -1,6 +1,7 @@
 import { neon, type NeonQueryFunction } from "@neondatabase/serverless"
 import { NextResponse } from "next/server"
 import { PROGRAMME } from "@/data/on-air"
+import { getDatabaseUrl } from "@/lib/database-server"
 import { onAirAt, upNext } from "@/lib/on-air"
 import { parseHeartbeat, visitorKey } from "@/lib/visitors"
 
@@ -18,7 +19,7 @@ type Sql = NeonQueryFunction<false, false>
 let schemaReady: Promise<void> | null = null
 
 function database(): { sql: Sql; secret: string } | null {
-  const url = process.env.DATABASE_URL?.trim()
+  const url = getDatabaseUrl()
   return url ? { sql: neon(url), secret: url } : null
 }
 

@@ -11,7 +11,7 @@ export type { Track }
 export type { RepeatMode }
 
 /** Where a pick came from. "radio" is the live broadcast. */
-export type TrackSource = "radio" | "tape" | "ipod" | "crate" | "world" | "lab" | "welcome" | "lost"
+export type TrackSource = "radio" | "tape" | "ipod" | "crate" | "world" | "lab" | "welcome" | "room" | "lost"
 
 /**
  * The hidden player, as seen from a tap. Safari and iOS only let audio start inside the
@@ -19,6 +19,8 @@ export type TrackSource = "radio" | "tape" | "ipod" | "crate" | "world" | "lab" 
  * waiting for React effects or a network round trip.
  */
 export interface AudioEngine {
+  /** Hold a loaded pick under the needle. The returned release seeks before resuming. */
+  holdPick: (url: string) => ((seconds: number) => void) | undefined
   /** Starts `url` now if it is already loaded in the player. Returns false otherwise. */
   startInGesture: (url: string) => boolean
   /** True when the player itself failed and a retry needs a fresh one. */
@@ -28,6 +30,7 @@ export interface AudioEngine {
 }
 
 interface AudioContextType {
+  holdPick: () => ((seconds: number) => void) | undefined
   /** True while the radio is tuned to the live broadcast rather than a pick. */
   onAir: boolean
   /** Where the current track came from; "radio" on the air. */
@@ -113,6 +116,11 @@ export function AudioProvider({ children }: { children: ReactNode }) {
   const registerEngine = useCallback((engine: AudioEngine | null) => {
     engineRef.current = engine
   }, [])
+
+  const holdPick = () => {
+    if (!currentTrack || onAir || !isPlaying || isLoading || error || needsTap || !duration) return
+    return engineRef.current?.holdPick(currentTrack.url)
+  }
 
   // After a failure, rebuild the player only if it broke; a stream that merely stalled
   // (or was blocked until a tap) just needs this tap to start.
@@ -363,6 +371,7 @@ export function AudioProvider({ children }: { children: ReactNode }) {
   return (
     <AudioContext.Provider
       value={{
+        holdPick,
         onAir,
         source,
         liveStart,

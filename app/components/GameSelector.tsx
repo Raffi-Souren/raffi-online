@@ -5,24 +5,19 @@ import dynamic from "next/dynamic"
 import { ArrowLeft, ExternalLink, Gamepad2, Search, Trophy, Maximize2, Minimize2 } from "lucide-react"
 import WindowShell from "../../components/ui/WindowShell"
 import GameShelfNav from "./GameShelfNav"
+import { ARCADE } from "@/public/world/game/arcade-core"
 import Leaderboard from "./Leaderboard"
+import { SCOREBOARD_IDS, SCOREBOARDS, type ScoreboardId } from "@/lib/scoreboards"
 
 const GAME_COMPONENTS = {
-  overtime: dynamic(() => import("./OvertimeGame")),
-  "borough-gp": dynamic(() => import("./KartGame")),
   snake: dynamic(() => import("./SnakeGame")),
-  parachute: dynamic(() => import("./ParachuteGame")),
   brickbreaker: dynamic(() => import("./Brickbreaker")),
   minesweeper: dynamic(() => import("./MinesweeperGame")),
-  "signal-lost": dynamic(() => import("./SignalLostGame")),
-  dockyard: dynamic(() => import("./DockyardGame")),
-  "block-party-brawl": dynamic(() => import("./BlockPartyBrawl")),
-  "dead-wax": dynamic(() => import("./DeadWaxGame")),
 }
 
 type GameId = keyof typeof GAME_COMPONENTS
 
-type GameCategory = "Originals" | "Handhelds" | "Desktop & arcade" | "On the web"
+type GameCategory = "Desktop" | "On the web"
 
 interface Game {
   id: GameId | "world"
@@ -52,52 +47,25 @@ const GAMES: Game[] = [
     id: "world",
     name: "Raffi World",
     device: "City sandbox",
-    category: "Originals",
-    description: "GTA-inspired city exploration, neighborhood missions, and a hidden record store.",
+    category: "Desktop",
+    description: "Race in Borough Grand Prix, play the Willow Place arcade or meet Jules for waterfront sports.",
     icon: "🌆",
     color: "#bdcedd",
-  },
-  {
-    id: "borough-gp",
-    name: "Borough Grand Prix",
-    device: "Raffi Racing",
-    category: "Originals",
-    description: "Mario Kart-inspired racing along the East River. Three laps, five rivals.",
-    icon: "🏎️",
-    color: "#b7e2e2",
-  },
-  {
-    id: "overtime",
-    name: "Overtime",
-    device: "Rooftop car soccer",
-    category: "Originals",
-    description: "Rocket League-inspired car soccer. Boost, jump, and score above the city.",
-    icon: "⚽",
-    color: "#a7d6df",
   },
   {
     id: "snake",
     name: "Snake",
     device: "Raffi Pocket",
-    category: "Handhelds",
+    category: "Desktop",
     description: "Keep growing. Keep clear of your own tail.",
     icon: "🐍",
     color: "#d0ddb0",
   },
   {
-    id: "parachute",
-    name: "Parachute",
-    device: "Raffi Pocket",
-    category: "Handhelds",
-    description: "Time your jump. Avoid the helicopters. Stick the landing.",
-    icon: "🪂",
-    color: "#d4ddea",
-  },
-  {
     id: "brickbreaker",
     name: "Brick Breaker",
     device: "Raffi Pocket",
-    category: "Handhelds",
+    category: "Desktop",
     description: "BlackBerry-inspired brickbreaking. 34 original boards, capsules, lasers and rockets.",
     icon: "🧱",
     color: "#e8c4b2",
@@ -106,46 +74,10 @@ const GAMES: Game[] = [
     id: "minesweeper",
     name: "Minesweeper",
     device: "Desktop PC",
-    category: "Desktop & arcade",
+    category: "Desktop",
     description: "Read the numbers. Flag the mines.",
     icon: "💣",
     color: "#d0d2d4",
-  },
-  {
-    id: "block-party-brawl",
-    name: "Block Party Brawl",
-    device: "Arcade",
-    category: "Originals",
-    description: "X-Men arcade-inspired street brawling. Clear a Lower East Side block and bring the sound system back.",
-    icon: "🥊",
-    color: "#e8d49a",
-  },
-  {
-    id: "dockyard",
-    name: "Dockyard",
-    device: "Harbor strategy",
-    category: "Originals",
-    description: "Age of Empires-inspired harbor strategy. Salvage, build, and defend your dock.",
-    icon: "⚓",
-    color: "#d9c6a7",
-  },
-  {
-    id: "signal-lost",
-    name: "Signal Lost",
-    device: "Pulse blaster",
-    category: "Originals",
-    description: "Doom-inspired action. Take back an East Side substation from rogue speaker drones.",
-    icon: "📡",
-    color: "#d9bcc7",
-  },
-  {
-    id: "dead-wax",
-    name: "Dead Wax",
-    device: "Raffi Pocket",
-    category: "Originals",
-    description: "Pocket noir in four shades of green. Dive in slow motion through four rainy tracks to win back a stolen test pressing.",
-    icon: "💿",
-    color: "#c9d9a4",
   },
 ]
 
@@ -174,16 +106,8 @@ const WEB_GAMES: WebGame[] = [
 
 // Canvas games need a definite viewport height. Device-shaped games keep their
 // intrinsic height and a top-aligned scroll origin so every control is reachable.
-const VIEWPORT_GAMES = new Set<GameId>([
-  "signal-lost",
-  "dead-wax",
-  "block-party-brawl",
-  "borough-gp",
-  "dockyard",
-  "overtime",
-  "brickbreaker",
-])
-const CATEGORIES = ["All games", "Originals", "Handhelds", "Desktop & arcade", "On the web"] as const
+const CATEGORIES = ["Desktop", "On the web"] as const
+const worldKeywords = "kart soccer boxing tennis " + ARCADE.map(stop => stop.name).join(" ")
 
 function prefersImmersiveGames() {
   return typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches
@@ -211,9 +135,9 @@ const FLOATING_CHROME_INSET = "calc(env(safe-area-inset-top, 0px) + 60px)"
 
 export default function GameSelector({ isOpen, onClose, onOpenWorld }: GameSelectorProps) {
   const [searchTerm, setSearchTerm] = useState("")
-  const [category, setCategory] = useState<(typeof CATEGORIES)[number]>("All games")
+  const [category, setCategory] = useState<(typeof CATEGORIES)[number]>("Desktop")
   const [activeGame, setActiveGame] = useState<GameId | null>(null)
-  const [leaderboardGame, setLeaderboardGame] = useState<GameId | null>(null)
+  const [leaderboardGame, setLeaderboardGame] = useState<ScoreboardId | null>(null)
   const [expanded, setExpanded] = useState(false)
 
   if (!isOpen) return null
@@ -241,7 +165,7 @@ export default function GameSelector({ isOpen, onClose, onOpenWorld }: GameSelec
           <select
             aria-label="Leaderboard game"
             value={leaderboardGame}
-            onChange={(event) => setLeaderboardGame(event.target.value as GameId)}
+            onChange={(event) => setLeaderboardGame(event.target.value as ScoreboardId)}
             style={{
               flex: "1 1 180px",
               minWidth: 0,
@@ -253,9 +177,9 @@ export default function GameSelector({ isOpen, onClose, onOpenWorld }: GameSelec
               borderRadius: 4,
             }}
           >
-            {GAMES.filter((game) => game.id !== "world").map((game) => (
-              <option key={game.id} value={game.id}>
-                {game.name}
+            {SCOREBOARD_IDS.map((id) => (
+              <option key={id} value={id}>
+                {SCOREBOARDS[id].name}
               </option>
             ))}
           </select>
@@ -268,7 +192,7 @@ export default function GameSelector({ isOpen, onClose, onOpenWorld }: GameSelec
   if (activeGame) {
     const game = GAMES.find((candidate) => candidate.id === activeGame)!
     const GameComponent = GAME_COMPONENTS[activeGame]
-    const viewport = VIEWPORT_GAMES.has(activeGame)
+    const viewport = activeGame === "brickbreaker"
     return (
       <WindowShell
         key={`game-${activeGame}`}
@@ -279,15 +203,7 @@ export default function GameSelector({ isOpen, onClose, onOpenWorld }: GameSelec
         fullBleed={viewport}
         compact={viewport}
         immersive={expanded}
-        maxWidth={
-          activeGame === "borough-gp" || activeGame === "overtime"
-            ? "1160px"
-            : activeGame === "brickbreaker"
-              ? "740px"
-              : game.category === "Handhelds"
-                ? "560px"
-                : "1024px"
-        }
+        maxWidth={viewport ? "740px" : activeGame === "snake" ? "560px" : "1024px"}
       >
         {expanded ? (
           <div
@@ -372,8 +288,8 @@ export default function GameSelector({ isOpen, onClose, onOpenWorld }: GameSelec
   const query = searchTerm.trim().toLowerCase()
   const filtered = [...GAMES, ...WEB_GAMES].filter(
     (game) =>
-      (category === "All games" || game.category === category) &&
-      `${game.name} ${game.device} ${game.description}`.toLowerCase().includes(query),
+      game.category === category &&
+      `${game.name} ${game.device} ${game.description} ${game.id === "world" ? worldKeywords : ""}`.toLowerCase().includes(query),
   )
 
   return (
@@ -439,7 +355,7 @@ export default function GameSelector({ isOpen, onClose, onOpenWorld }: GameSelec
               Pick up and play.
             </h2>
             <p style={{ margin: "7px 0 0", fontSize: 13, color: "#63727a" }}>
-              Old favorites. A few experiments. One more round.
+              The arcade is in Raffi World. Parachute is on the iPod.
             </p>
           </div>
         </header>
@@ -638,7 +554,7 @@ export default function GameSelector({ isOpen, onClose, onOpenWorld }: GameSelec
         </div>
         {filtered.length === 0 && (
           <div role="status" style={{ padding: "30px 12px", textAlign: "center", fontSize: 13 }}>
-            No games match. Try another search or choose All games.
+            No games match. Try another search or switch tabs.
           </div>
         )}
       </div>

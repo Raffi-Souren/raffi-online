@@ -30,17 +30,20 @@ async function setup(browser, name, width, height) {
       body: JSON.stringify({ scores: [], game: "overtime", metric: "points", order: "desc", schemaVersion: 3 }),
     }),
   )
-  await p.goto(`${base}/?app=games`)
-  await p.getByRole("button", { name: "Play Overtime", exact: true }).click()
-  await p.getByRole("button", { name: "Kick off", exact: true }).waitFor()
-  return { c, p, game: p.locator('[data-game="overtime"]'), errors }
+  await p.goto(`${base}/?app=world`, { waitUntil: "domcontentloaded" })
+  const world = p.locator('[role="dialog"][data-window-id="world"]')
+  await world.getByRole("button", { name: "Arcade", exact: true }).click()
+  await world.getByRole("button", { name: "Play Overtime", exact: true }).click()
+  const game = world.locator('[data-game="overtime"]')
+  await game.getByRole("button", { name: "Kick off", exact: true }).waitFor()
+  return { c, p, game, world, errors }
 }
 async function run() {
   await fs.mkdir(out, { recursive: true })
   const browser = await chromium.launch({ headless: true })
   const report = []
   try {
-    const { c, p, game, errors } = await setup(browser, "desktop", 1280, 900)
+    const { c, p, game, world, errors } = await setup(browser, "desktop", 1280, 900)
     let savedPosts = []
     await p.route("**/api/scores*", async (route) => {
       if (route.request().method() === "POST") {
@@ -193,9 +196,13 @@ async function run() {
     await p.waitForFunction(() => document.querySelector('[data-game="overtime"]').dataset.hits === "0")
     await p.keyboard.press("Escape")
     await p.getByRole("button", { name: "Resume match" }).waitFor()
-    await p.getByRole("button", { name: "Game shelf", exact: true }).click()
-    await p.getByRole("button", { name: "Play Overtime", exact: true }).waitFor()
-    assert.equal(await p.locator("canvas").count(), 0, "unmount must remove canvas")
+    const pitch = await game.locator("canvas").first().elementHandle()
+    await world.getByRole("button", { name: "Arcade", exact: true }).click()
+    await world.getByRole("button", { name: "Play Overtime", exact: true }).waitFor()
+    await game.waitFor({ state: "detached" })
+    assert.equal(await pitch.evaluate((canvas) => canvas.isConnected), false, "leaving Overtime must remove its canvas")
+    await world.getByRole("button", { name: "Back to city", exact: true }).click()
+    await world.locator('iframe[title="RAFFI WORLD"]').waitFor({ state: "visible" })
     assert.deepEqual(errors, [])
     report.push({
       viewport: "desktop",

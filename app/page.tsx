@@ -13,6 +13,12 @@ import DesktopWelcome from "./components/DesktopWelcome"
 import { WindowActivityProvider } from "../components/ui/WindowShell"
 import { DEFAULT_LAB_SLUG, labSlugFromPath, type LabSlug } from "@/data/lab"
 import type { NotesTab } from "./components/NotesWindow"
+import type { RoomDestination } from "./components/room/RaffiRoom"
+
+const RaffiRoom = dynamic(() => import("./components/room/RaffiRoom"), {
+  ssr: false,
+  loading: () => <span role="status" style={{ position: "fixed", zIndex: 11000, right: 12, bottom: 52, padding: 10, background: "#fff6ce", color: "#473415" }}>Opening Raffi’s room…</span>,
+})
 
 const AboutWindow = dynamic(() => import("./components/AboutWindow"))
 const GameSelector = dynamic(() => import("./components/GameSelector"))
@@ -71,6 +77,13 @@ function clearStudioView(url: URL) {
 }
 
 export default function Home() {
+  const desktop = useRef<HTMLDivElement>(null)
+  const [inRoom, setInRoom] = useState(false)
+  const zoomOut = () => {
+    setShowStartMenu(false)
+    setRadioOpen(false)
+    setInRoom(true)
+  }
   const [showStartMenu, setShowStartMenu] = useState(false)
   const [radioOpen, setRadioOpen] = useState(false)
   // A headline picked on the welcome card, for the News window to bring into view.
@@ -102,6 +115,7 @@ export default function Home() {
   })
   const [labSlug, setLabSlug] = useState<LabSlug>(DEFAULT_LAB_SLUG)
   const [notesTab, setNotesTab] = useState<NotesTab | undefined>(undefined)
+  const [feedbackRequest, setFeedbackRequest] = useState(0)
   const [notesTabRequest, setNotesTabRequest] = useState(0)
   // Keep World and terminal sessions in stable slots, including after closing.
   // A close removes their taskbar entry; a minimize keeps it available to restore.
@@ -124,6 +138,7 @@ export default function Home() {
     if (initialLabSlug) setLabSlug(initialLabSlug)
     if (askedForProjects) window.history.replaceState(window.history.state, "", "/lab/projects")
     const requestedApp = askedForProjects ? "lab" : new URLSearchParams(window.location.search).get("app")
+    if (requestedApp === "room") setInRoom(true)
     const app = requestedApp && WINDOW_SLOTS.some((name) => name === requestedApp) ? requestedApp : initialLabSlug ? "lab" : null
     if (app && WINDOW_SLOTS.some((name) => name === app)) {
       setOpenWindows((previous) => ({ ...previous, ...(initialLabSlug ? { lab: true } : {}), [app]: true }))
@@ -135,6 +150,7 @@ export default function Home() {
     // Deep-linked apps participate in Back/Forward without disturbing other
     // open windows or reloading their sessions.
     const syncDesktopLocation = () => {
+      setInRoom(new URLSearchParams(window.location.search).get("app") === "room")
       const terminalOpen = new URLSearchParams(window.location.search).get("app") === "startup"
       const locationSlug = labSlugFromPath(window.location.pathname)
       const labOpen = Boolean(locationSlug) || new URLSearchParams(window.location.search).get("app") === "lab"
@@ -194,6 +210,7 @@ export default function Home() {
 
   const closeWindow = (windowName: string) => {
     setClosedWindow(windowName)
+    if (windowName === "changelog") setFeedbackRequest(0)
     if (windowName === "news") setNewsFocus(null)
     setOpenWindows((prev) => ({ ...prev, [windowName]: false }))
     setMinimizedWindows((previous) => ({ ...previous, [windowName]: false }))
@@ -365,6 +382,7 @@ export default function Home() {
       case "world":
         return (
           <RaffiWorldWindow
+            inRoom={inRoom}
             isOpen={openWindows.world}
             cheatRequest={worldCheatRequest}
             onClose={() => closeWindow("world")}
@@ -416,18 +434,20 @@ export default function Home() {
         return (
           <ChangelogWindow
             isOpen={openWindows.changelog}
+            feedbackRequest={feedbackRequest}
             onClose={() => closeWindow("changelog")}
             onOpen={(link) => {
+              if (link === "room") return zoomOut()
               if (link === "radio") return setRadioOpen(true)
               if (link === "studio") return openWindow("lab", "architecture-studio")
               if (link === "scores") return openScores()
-              if (link === "talks") return openNotesOn("talks")
+              if (link === "articles" || link === "talks") return openNotesOn(link)
               openWindow(link)
             }}
           />
         )
       case "lab":
-        return <LabWindow isOpen={openWindows.lab} active={activeWindow === "lab" && !showStartMenu && !radioOpen} slug={labSlug} onClose={() => closeWindow("lab")} onSelect={selectLabPost} onOpenWindow={(name) => openWindow(name)} onOpenNotes={() => {
+        return <LabWindow isOpen={openWindows.lab} active={!inRoom && activeWindow === "lab" && !showStartMenu && !radioOpen} slug={labSlug} onClose={() => closeWindow("lab")} onSelect={selectLabPost} onOpenWindow={(name) => openWindow(name)} onOpenNotes={() => {
           setNotesTab("research")
           setNotesTabRequest((request) => request + 1)
           minimizeWindow("lab")
@@ -463,11 +483,29 @@ export default function Home() {
   }
 
   const handleStartMenuToggle = () => {
+    setWindowNotice(null)
     setShowStartMenu(!showStartMenu)
   }
 
+  const leaveRoom = (to: RoomDestination) => {
+    setInRoom(false)
+    const url = new URL(window.location.href)
+    if (url.searchParams.get("app") === "room") {
+      url.searchParams.delete("app")
+      window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash)
+    }
+    if (to === "desktop") return
+    if (to === "scores") return openScores()
+    if (to === "studio") return openWindow("lab", "architecture-studio")
+    if (to === "research" || to === "articles") return openNotesOn(to)
+    if (to === "radio") return setRadioOpen(true)
+    openWindow(to)
+  }
+
   return (
+    <>
     <div
+      ref={desktop}
       className="relative overflow-hidden"
       style={{
         minHeight: "100dvh",
@@ -520,10 +558,11 @@ export default function Home() {
       {/* One radio for every player on the site. */}
       <RadioTuner open={radioOpen} onOpenChange={setRadioOpen} />
 
-      <KonamiBalloon enabled={!showStartMenu && !radioOpen && activeWindow !== "games" && activeWindow !== "world" && activeWindow !== "startup"} />
+      <KonamiBalloon enabled={!inRoom && !showStartMenu && !radioOpen && activeWindow !== "games" && activeWindow !== "world" && activeWindow !== "startup"} />
 
       {/* Taskbar - z-50 */}
       <Taskbar
+        onZoomOut={zoomOut}
         showQuestionBlock={(welcomeDismissed || welcomeCollapsed || blockPeek) && activeWindow === null && !showStartMenu && !radioOpen}
         onStartClick={handleStartMenuToggle}
         onWindowClick={openWindow}
@@ -544,7 +583,12 @@ export default function Home() {
             style={{ position: "fixed", inset: 0, zIndex: 9000, backgroundColor: "transparent" }}
             onClick={() => setShowStartMenu(false)}
           />
-          <StartMenu isOpen={showStartMenu} onClose={() => setShowStartMenu(false)} onOpenWindow={openWindow} onShowWelcome={showWelcome} />
+          <StartMenu isOpen={showStartMenu} onClose={() => setShowStartMenu(false)} onOpenWindow={openWindow} onShowWelcome={showWelcome} onZoomOut={zoomOut}
+            onFeedback={() => {
+              setFeedbackRequest(n => n + 1)
+              openWindow("changelog")
+            }}
+          />
         </>
       )}
 
@@ -557,7 +601,7 @@ export default function Home() {
         return (
           <WindowActivityProvider
             key={windowName}
-            active={!showStartMenu && !radioOpen && activeWindow === windowName}
+            active={!inRoom && !showStartMenu && !radioOpen && activeWindow === windowName}
             minimized={Boolean(minimizedWindows[windowName]) || !openWindows[windowName]}
             windowId={windowName}
             layer={100 + orderIndex * 2}
@@ -569,5 +613,7 @@ export default function Home() {
         )
       })}
     </div>
+    {inRoom && <RaffiRoom desktop={desktop} onLeave={leaveRoom} />}
+    </>
   )
 }

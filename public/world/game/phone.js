@@ -14,7 +14,8 @@ import { state, data, clockText } from '../engine/state.js'
 import { setObjective, setWaypoint } from './hud.js'
 import { openMissions } from './missions.js'
 import { tapesSnapshot } from './tapes.js'
-import { dropGig, gigBoard, startGig } from './gigs.js'
+import { dropGig, gigBoard, gigSnapshot, startGig } from './gigs.js'
+import { ARCADE } from './arcade-core.js'
 import { lifeSnapshot, markTextsRead, noteTapeTip, pay, textThread } from './life.js'
 import { wardrobeSnapshot } from './wardrobe.js'
 import { resolveLook } from '../engine/player-look-core.js'
@@ -29,6 +30,7 @@ const APPS = [
   { id: 'tapes', label: 'Tapes' },
   { id: 'contacts', label: 'Contacts' },
   { id: 'lab', label: 'Lab' },
+  { id: 'arcade', label: 'Arcade' },
   { id: 'map', label: 'Map' },
   { id: 'gigs', label: 'Gigs' },
   { id: 'texts', label: 'Texts' },
@@ -49,7 +51,7 @@ export function initPhone(options) {
   clock = document.getElementById('phone-clock')
   const nav = document.getElementById('phone-tabs')
   if (!root || !panel || !nav) return
-  tabs = APPS.map((app) => {
+  tabs = APPS.filter(app => app.id !== 'arcade' || deps.openArcade).map((app) => {
     const button = document.createElement('button')
     button.type = 'button'
     button.textContent = app.label
@@ -98,7 +100,7 @@ function show(id) {
   }
   panel.replaceChildren()
   panel.dataset.phoneApp = id
-  ;({ radio, tapes, contacts, lab, map, gigs, texts, me, camera, news })[id]()
+  ;({ radio, tapes, contacts, lab, arcade, map, gigs, texts, me, camera, news })[id]()
 }
 
 function heading(text, note) {
@@ -188,6 +190,30 @@ function contacts() {
 function lab() {
   heading('Lab', 'Each room has a sign out on the street too. Opens in the desktop’s Lab window.')
   for (const room of data.world.labFronts || []) row(room.name, `${room.note} · sign on ${room.street}`, () => deps.openLab(room.slug))
+}
+
+function arcade() {
+  const job = state.mission.active || gigSnapshot()
+  const busy = Boolean(job || state.interior)
+  heading('Willow Place Arcade', job ? 'Finish your job to use the arcade.' :
+    state.interior ? 'Step outside to play.' : 'Play now or follow a route to a street cabinet.')
+  const route = (point, label) => {
+    setWaypoint(point, label, 'map')
+    setObjective('GO TO · ' + label.toUpperCase())
+    deps.close()
+  }
+  for (const stop of ARCADE) {
+    const pair = document.createElement('div')
+    pair.className = 'phone-arcade'
+    const play = row(stop.name, stop.description, () => deps.openArcade(stop.id), { disabled: busy })
+    play.style.borderLeftColor = stop.color
+    const pin = row('Route', stop.street, () => route(stop, stop.name), { disabled: busy })
+    pin.setAttribute('aria-label', 'Route to ' + stop.name + ' at ' + stop.street)
+    pair.append(play, pin)
+    panel.append(pair)
+  }
+  row('Route to Jules · Waterfront Pickup', 'Tennis, pickup soccer and friendly boxing at the park.',
+    () => route(data.sports.host.at, 'Waterfront Pickup'), { disabled: busy })
 }
 
 function map() {

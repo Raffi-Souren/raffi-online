@@ -36,6 +36,7 @@ const PICKED_FROM: Record<Exclude<TrackSource, "radio">, string> = {
   lab: "the Tape Shelf",
   welcome: "welcome.txt",
   lost: "a lost page",
+  room: "Raffi’s room",
 }
 
 const tapeFor = (moment: OnAirMoment | null) => RADIO_STATIONS.find((entry) => entry.id === moment?.show.tape)

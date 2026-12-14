@@ -302,12 +302,16 @@ try {
       await page.locator(`[data-window-task="${app === "projects" ? "lab" : app}"]`).waitFor({ timeout: 60_000 })
       if (app === "projects") await page.locator("[data-project-bench]").waitFor({ timeout: 60_000 })
       // The taskbar button shows before the window's own chunk has loaded and rendered.
-      if (app !== "notes") await page.locator(".tap-target").first().waitFor({ timeout: 60_000 })
+      const targets = app === "games"
+        ? page.locator('[role="dialog"][data-window-id="games"]').getByRole("button", { name: /^(Desktop|On the web|Play .+)$/ })
+        : page.locator(".tap-target")
+      if (app !== "notes") await targets.first().waitFor({ timeout: 60_000 })
       await page.waitForTimeout(300)
-      sizes[app] = await page.evaluate(() => [...document.querySelectorAll(".tap-target")].map((el) => {
+      sizes[app] = await targets.evaluateAll(nodes => nodes.map((el) => {
         const box = el.getBoundingClientRect()
-        return { text: (el.textContent || "").trim().slice(0, 24), height: Math.round(box.height), shown: box.width > 0 && box.height > 0 }
+        return { text: (el.getAttribute("aria-label") || el.textContent || "").trim().slice(0, 24), height: Math.round(box.height), shown: box.width > 0 && box.height > 0 }
       }).filter((entry) => entry.shown))
+      if (app === "games") assert.equal(sizes[app].length, 6, "expected two shelf controls and four Desktop games")
       assert.ok(sizes[app].length > 0 || app === "notes", `${app} has no marked targets`)
       for (const entry of sizes[app]) assert.ok(entry.height >= 44, `${app}: "${entry.text}" is ${entry.height}px tall`)
     }

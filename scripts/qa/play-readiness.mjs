@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Play-readiness gate for raffi.computer.
 //
-// For every game (the Games shelf, the "?" block secret level, Raffi World) and every
+// For the Desktop games, the "?" block secret level, Raffi World and its Arcade, on every
 // target screen (phone portrait, phone landscape, small landscape, laptop, desktop) it
 // checks what a first-time player actually needs:
 //   1. the start control is on screen and tappable without scrolling
@@ -57,20 +57,25 @@ const PROFILES = {
 // start: accessible name of the first control a player must press.
 // mustSee: an extra element that has to be fully visible before play (e.g. the far corner of a board).
 // action: the main action button that belongs on the right thumb in landscape.
+// Parachute is an iPod extra. Its screen and wheel are covered in ipod-controls-smoke.mjs.
 const TARGETS = [
   { id: "dig", open: "/?app=crates", start: /^Start$/, action: /^Jump$/, touchProbe: true },
-  { id: "borough-gp", card: "Borough Grand Prix", start: /^Start race$/, action: /^Gas$/ },
-  { id: "overtime", card: "Overtime", start: /^Kick off$/, action: /^Jump$/ },
   { id: "snake", card: "Snake", start: /^Start or pause game$/ },
-  { id: "parachute", card: "Parachute", start: /^Start or pause game$/ },
   { id: "brickbreaker", card: "Brick Breaker", start: /^Start campaign$/, action: /^Launch/ },
   { id: "minesweeper", card: "Minesweeper", start: /^Row 1, column 1/, mustSee: /^Row 10, column 10/ },
-  { id: "block-party-brawl", card: "Block Party Brawl", start: /^Hit the street$/, action: /^Punch$/ },
-  { id: "dockyard", card: "Dockyard", start: /^Open the dock$/ },
-  { id: "signal-lost", card: "Signal Lost", start: /^Enter the substation$/, action: /Fire/ },
-  { id: "dead-wax", card: "Dead Wax", start: /^Start a run$/, action: /^Fire$/ },
+  { id: "borough-gp", arcade: true, card: "Borough Grand Prix", start: /^Start race$/, action: /^Gas$/ },
+  { id: "overtime", arcade: true, card: "Overtime", start: /^Kick off$/, action: /^Jump$/ },
+  { id: "block-party-brawl", arcade: true, card: "Block Party Brawl", start: /^Hit the street$/, action: /^Punch$/ },
+  { id: "dockyard", arcade: true, card: "Dockyard", start: /^Open the dock$/ },
+  { id: "signal-lost", arcade: true, card: "Signal Lost", start: /^Enter the substation$/, action: /Fire/ },
+  { id: "dead-wax", arcade: true, card: "Dead Wax", start: /^Start a run$/, action: /^Fire$/, skipStory: true },
   { id: "world", open: "/?app=world", world: true },
 ].filter((t) => !ONLY || ONLY.includes(t.id))
+
+if (ONLY) {
+  const missing = ONLY.filter(id => !TARGETS.some(target => target.id === id))
+  if (missing.length) throw new Error(`Unknown play targets: ${missing.join(", ")}. For iPod games run scripts/ipod-controls-smoke.mjs.`)
+}
 
 const THIRD_PARTY = /soundcloud|vimeo|youtube|emulatorjs|_vercel\/insights|google|gstatic/i
 
@@ -152,27 +157,31 @@ function overlaps(a, b) {
   return w > 6 && h > 6
 }
 
-async function findStart(page, target) {
-  const qa = page.locator('[role="dialog"][aria-modal="true"] [data-qa="start"]').first()
-  if (await qa.count()) return qa
-  return page.getByRole("button", { name: target.start }).first()
+function findStart(host, target) {
+  return host.locator('[data-qa="start"]').or(host.getByRole("button", { name: target.start })).first()
 }
 
-async function runShelfOrDig(page, cdp, profileName, target, touch, result) {
+async function runGame(page, cdp, profileName, target, touch, result) {
+  const app = target.arcade ? "world" : target.card ? "games" : "crates"
+  const host = page.locator(`[role="dialog"][data-window-id="${app}"]`)
   if (target.card) {
-    await page.goto(`${BASE}/?app=games`, { waitUntil: "networkidle" })
-    await sleep(600)
-    const card = page.getByRole("button", { name: `Play ${target.card}` })
-    await card.scrollIntoViewIfNeeded()
-    await press(page, cdp, touch, await card.boundingBox())
+    await page.goto(`${BASE}/?app=${app}`, { waitUntil: "domcontentloaded" })
+    const activate = async (name) => {
+      const button = host.getByRole("button", { name, exact: true })
+      if (touch) await button.tap()
+      else await button.click()
+    }
+    if (target.arcade) await activate("Arcade")
+    await activate(`Play ${target.card}`)
   } else {
     await page.goto(`${BASE}${target.open}`, { waitUntil: "networkidle" })
   }
+  const start = findStart(host, target)
+  await start.waitFor()
   await sleep(2200)
 
   const vw = page.viewportSize().width
   const vh = page.viewportSize().height
-  const start = await findStart(page, target)
   const startBox = (await start.count()) ? await start.boundingBox() : null
   const startHit = startBox
     ? await start.evaluate((el) => {
@@ -198,8 +207,18 @@ async function runShelfOrDig(page, cdp, profileName, target, touch, result) {
     // Press it even when it is off screen: the remaining checks are about play, not discovery.
     await start.scrollIntoViewIfNeeded().catch(() => {})
     await press(page, cdp, touch, await start.boundingBox())
+    if (target.skipStory) {
+      const skip = host.getByRole("button", { name: "Skip story", exact: true })
+      await skip.waitFor()
+      await press(page, cdp, touch, await skip.boundingBox())
+      await host.locator('[data-game="dead-wax"][data-phase="playing"]').waitFor()
+    }
   }
   await sleep(600)
+  if (target.arcade) {
+    const started = !(await start.isVisible()) && await host.locator("canvas").first().isVisible()
+    result.checks.push({ check: "Arcade game started inside Raffi World", pass: started, detail: started ? "" : "still on start screen or missing game canvas" })
+  }
   await page.screenshot({ path: path.join(OUT, profileName, `${target.id}.png`) })
 
   const snap = await collectControls(page)
@@ -394,7 +413,7 @@ async function main() {
       const result = { profile: profileName, target: target.id, checks: [] }
       try {
         if (target.world) await runWorld(page, cdp, profileName, touch, result)
-        else await runShelfOrDig(page, cdp, profileName, target, touch, result)
+        else await runGame(page, cdp, profileName, target, touch, result)
       } catch (error) {
         result.checks.push({ check: "run completed", pass: false, detail: String(error).slice(0, 200) })
       }
