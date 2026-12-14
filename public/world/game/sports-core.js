@@ -16,6 +16,16 @@ export function recordSportResult(progress,id,result){
   row.played=Math.min(1000000,row.played+1);row.wins=Math.min(row.played,row.wins+(result.won?1:0));row.best=Math.max(row.best,Math.min(1000000,Math.max(0,Math.round(result.bestMetric))));row.medal||=result.won;row.lastWon=result.won
   return {state:next,newMedal}
 }
+// Only a finished match, reported once by the game that is still on court,
+// goes on the record. Practice, watching, a quit, a stale game or a repeat never do.
+export function settleSportResult(progress,session,result){
+  const none={accept:false,record:false,state:progress,newMedal:false}
+  if(!session||!session.opened||session.ended||session.token!==session.generation)return none
+  if(session.mode!=='match'||result?.completed!==true)return {...none,accept:true}
+  const saved=recordSportResult(progress,session.id,result)
+  if(saved.state[session.id]?.played===progress[session.id]?.played)return {...none,accept:true}
+  return {accept:true,record:true,state:saved.state,newMedal:saved.newMedal}
+}
 export function classifySportIntent(raw){
   const {text,guard}=inspectIntentLanguage(raw)
   const ids=SPORT_IDS.filter(id=>new RegExp(id==='soccer'?'\\b(soccer|football|kickabout)\\b':id==='boxing'?'\\b(boxing|box|spar|sparring)\\b':'\\b(tennis|racket|racquet)\\b').test(text))

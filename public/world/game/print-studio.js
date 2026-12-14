@@ -4,8 +4,9 @@ import { state, data, bus } from '../engine/state.js'
 import { resetInput } from '../engine/input.js'
 import { makePed } from '../gen/peds.js'
 import { MeshBuilder } from '../gen/builder.js'
-import { PRINT_FORMATS, PRINT_MOTIFS, PRINT_PALETTES, normalizePrintDesign, createPrintJob, movePrintRegistration, lockPrintRegistration, pullPrintInk, releasePrintPull, finishPrintLayer, printCoverage, printQuality, emptyPrintProgress, recordPrint, validatePrintProgress } from './print-core.js'
+import { PRINT_FORMATS, PRINT_MOTIFS, PRINT_PALETTES, normalizePrintDesign, createPrintJob, createVictoryJob, movePrintRegistration, lockPrintRegistration, pullPrintInk, releasePrintPull, finishPrintLayer, printCoverage, printQuality, emptyPrintProgress, recordPrint, validatePrintProgress } from './print-core.js'
 import { drawPrintArt } from './print-art.js'
+import { pendingVictoryFlyer, hangVictoryFlyer } from './last-record.js'
 
 const HOST = { x: -333, z: -403, radius: 3.5 }
 let deps, root, canvas, instructions, buttons, designForm, title, progress = emptyPrintProgress(), design = normalizePrintDesign(), job = null, opened = false, dragging = null, paper, cursor = 0, status, invitation, displayCanvas, displayTexture
@@ -68,11 +69,29 @@ function draw() {
   }
 }
 function showDesign() {
+  const victory = pendingVictoryFlyer()
+  if (victory) return showVictory(victory)
   release(); job = null; title.textContent = 'NEIGHBORHOOD EDITIONS'; designForm.classList.remove('hidden'); invitation.classList.add('hidden')
   instructions.textContent = progress.printed ? `“I remember your ${progress.last.design.format}. Make another edition, or pull up the one you kept.”` : '“Pick a poster, record sleeve or shirt. Design it, line up two screens, and pull your own ink. A little misregistration has character.”'
   buttons.replaceChildren(button('Set up the first screen', begin)); if (progress.last) buttons.append(button('See my last print', () => { job = { ...structuredClone(progress.last), phase: 'done', layer: 1 }; showResult(false) }))
   status.textContent = 'Choose a format, artwork and two-ink palette. Your headline belongs to this print.'; draw()
 }
+/** A race win waits here: same table, same two screens, BADCO orange and then ink. */
+function showVictory(victory) {
+  release(); job = null; invitation.classList.add('hidden')
+  title.textContent = 'VICTORY FLYER / TWO SCREENS'; designForm.classList.add('hidden')
+  instructions.textContent = '“Tess called ahead. Your time is already on the screens: BADCO orange first, then the ink. Pull it and it goes up on her board.”'
+  status.textContent = `${(victory.time / 1000).toFixed(2)} against Tess’s ${(victory.rival / 1000).toFixed(2)}. ${victory.recordLine}`
+  buttons.replaceChildren(button('Set up the victory flyer', () => { job = createVictoryJob(victory, victory.recordLine, newId()); showStage() }), button('Make something else first', showOwnDesign))
+  paper = drawPrintArt(canvas.getContext('2d'), { format: 'poster', motif: 'sound-system', palette: 'night-shift', title: 'BEAT TESS', victory }, null, null, false)
+}
+function showOwnDesign() {
+  release(); job = null; title.textContent = 'NEIGHBORHOOD EDITIONS'; designForm.classList.remove('hidden'); invitation.classList.add('hidden')
+  instructions.textContent = '“The flyer will keep. Pick a poster, record sleeve or shirt and pull your own ink.”'
+  buttons.replaceChildren(button('Set up the first screen', begin), button('Back to my victory flyer', showDesign))
+  status.textContent = 'Choose a format, artwork and two-ink palette. Your headline belongs to this print.'; draw()
+}
+const newId = () => globalThis.crypto?.randomUUID?.() || `print-${Date.now()}-${Math.random().toString(36).slice(2)}`
 function begin() { job = createPrintJob(design, globalThis.crypto?.randomUUID?.() || `print-${Date.now()}-${Math.random().toString(36).slice(2)}`); designForm.classList.add('hidden'); invitation.classList.add('hidden'); showStage() }
 function showStage() {
   release(); cursor = 0; title.textContent = `SCREEN ${job.layer + 1} / 2`
@@ -83,7 +102,7 @@ function showStage() {
     for (const [label, x, y] of [['←', -1, 0], ['↑', 0, -1], ['↓', 0, 1], ['→', 1, 0]]) nudges.append(button(label, () => { movePrintRegistration(job, job.offset.x + x, job.offset.y + y); draw(); updateStatus() }))
     buttons.append(nudges, button('Clamp screen · add ink', () => { lockPrintRegistration(job); showStage() }))
   } else {
-    const lift = button(job.layer === 0 ? 'Lift screen · second colour' : 'Lift screen · keep my print', () => { if (!finishPrintLayer(job)) return; if (job.phase === 'done') showResult(true); else showStage() }); lift.dataset.printLift = ''; buttons.append(lift)
+    const lift = button(job.layer === 0 ? 'Lift screen · second colour' : job.design.victory ? 'Lift screen · hang my flyer' : 'Lift screen · keep my print', () => { if (!finishPrintLayer(job)) return; if (job.phase === 'done') { if (job.design.victory) showVictoryResult(); else showResult(true) } else showStage() }); lift.dataset.printLift = ''; buttons.append(lift)
   }
   buttons.append(button('Start a different design', showDesign)); draw(); updateStatus(); canvas.focus()
 }
@@ -111,9 +130,26 @@ function showResult(accept) {
   invitation.classList.toggle('hidden', !progress.invited); invitation.textContent = newlyInvited ? 'Mae: “The people making sleeves put together FLIP SIDE. I saved the frequency for you.” KFLP is now available on your city radio.' : 'Mae remembers your print-table visit. The sleeve crew’s FLIP SIDE station is still in your radio.'
   buttons.replaceChildren(button('Save a PNG of my print', download), button('Make another edition', showDesign), button('Back outside', closePrintStudio)); draw()
 }
-function download() { const output = document.createElement('canvas'); output.width = 1200; output.height = 1440; drawPrintArt(output.getContext('2d'), job.design, job.layers); output.toBlob(blob => { if (!blob) return; const url = URL.createObjectURL(blob), a = document.createElement('a'); a.href = url; a.download = `neighborhood-edition-${job.design.format}.png`; a.click(); setTimeout(() => URL.revokeObjectURL(url), 30000) }, 'image/png') }
-export function printStudioContext() { if (!deps || opened || state.mode === 'vehicle' || state.interior || state.mission.active || Math.hypot(state.player.x - HOST.x, state.player.z - HOST.z) > HOST.radius) return null; return { ...HOST, kind: 'print-studio', key: 'E', label: 'PRINT', prompt: 'Make a print with Mae', target: HOST } }
-export function openPrintStudio() { if (!printStudioContext()) return false; opened = true; deps.onOpen(); root.classList.remove('hidden'); showDesign(); root.querySelector('select')?.focus(); return true }
+function showVictoryResult() {
+  release(); designForm.classList.add('hidden'); title.textContent = 'VICTORY FLYER / PULLED BY HAND'
+  const hung = hangVictoryFlyer(job.layers)
+  instructions.textContent = hung ? `“${printQuality(job) >= 90 ? 'Clean. Tess is going to hate how good that looks.' : 'That offset makes it yours.'} I’ll have it up on her board by the Crib Garage before you get there. Bring a can.”` : '“This flyer could not go up on the board. Save the PNG so you keep it.”'
+  status.textContent = hung ? `${printQuality(job)}% print quality. It is on Tess’s board now, ready to tag.` : 'Your other prints are safe.'
+  if (hung && !hung.saved) status.textContent = 'It is up for this session, but browser storage could not save it. Export the PNG to keep a copy.'
+  buttons.replaceChildren(button('Save a PNG of my flyer', download), button('Make another edition', showDesign), button('Back outside', closePrintStudio)); draw()
+}
+function download() { const output = document.createElement('canvas'); output.width = 1200; output.height = 1440; drawPrintArt(output.getContext('2d'), job.design, job.layers); output.toBlob(blob => { if (!blob) return; const url = URL.createObjectURL(blob), a = document.createElement('a'); a.href = url; a.download = job.design.victory ? 'victory-flyer.png' : `neighborhood-edition-${job.design.format}.png`; a.click(); setTimeout(() => URL.revokeObjectURL(url), 30000) }, 'image/png') }
+export function printStudioContext() { if (!deps || opened || state.mode === 'vehicle' || state.interior || state.mission.active || Math.hypot(state.player.x - HOST.x, state.player.z - HOST.z) > HOST.radius) return null; return { ...HOST, kind: 'print-studio', key: 'E', label: 'PRINT', prompt: pendingVictoryFlyer() ? 'Pull your victory flyer with Mae' : 'Make a print with Mae', target: HOST } }
+export function openPrintStudio() {
+  if (!printStudioContext()) return false
+  opened = true
+  deps.onOpen()
+  root.classList.remove('hidden')
+  showDesign()
+  const first = designForm.classList.contains('hidden') ? buttons.querySelector('button') : designForm.querySelector('select')
+  first?.focus()
+  return true
+}
 export function closePrintStudio() { if (!opened) return; opened = false; release(); resetInput(); root.classList.add('hidden'); deps.onClose(); document.getElementById('view')?.focus({ preventScroll: true }) }
 export const isPrintStudioOpen = () => opened
 export function updatePrintStudio(dt) { if (!opened || !dragging?.keyboard || !job || job.phase !== 'pull' || document.hidden) return; cursor = Math.min(1, cursor + dt * .5); pullPrintInk(job, cursor, performance.now() / 1000); draw(); updateStatus(); if (cursor >= 1) release() }

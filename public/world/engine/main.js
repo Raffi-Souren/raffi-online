@@ -75,6 +75,7 @@ import { initCheats, showCheats, hideCheats, cheatsOpen } from '../game/cheats.j
 import { initPhone, showPhone, hidePhone, isPhoneOpen, setPhoneUnread } from '../game/phone.js'
 import { initLabFronts, labFrontContext, labFrontsSnapshot } from '../game/lab-fronts.js'
 import { ARCADE, arcadeContext, arcadeStop } from '../game/arcade-core.js'
+import { initLastRecord, raceCabinetContext, lastRecordContext, openFlyerTag, isFlyerTagOpen, requestRace } from '../game/last-record.js'
 import { initArcade } from '../game/arcade.js'
 import { initNewsstand, newsstandContext, updateNewsstand } from '../game/newsstand.js'
 import { initStorefronts, updateStorefronts, storefrontContext, storefrontsSnapshot } from '../game/storefronts.js'
@@ -584,10 +585,12 @@ function openLabRoom(slug) {
   }
 }
 
-function openArcade(id) {
+/** Stepping up to Tess's cabinet challenges her at once; the phone opens her ready card. */
+function openArcade(id, atCabinet = false) {
   const stop = arcadeStop(id)
   if (!embedded || !hostActive || !stop || state.mission.active) return
   resetInput()
+  if (stop.id === 'borough-gp' && requestRace(atCabinet)) return
   window.parent.postMessage({ type: 'raffi-world:arcade', game: stop.id }, location.origin)
 }
 
@@ -1079,6 +1082,11 @@ async function boot() {
     els.pause?.classList.add('hidden')
     playerCharacter?.playInteraction()
   }, onClose: () => setPaused(false) })
+  if (embedded) initLastRecord({ scene: world.cityRoot, actorScene: gfx.scene, materials, atlas, collision, onOpen: () => {
+    setPaused(true)
+    els.pause?.classList.add('hidden')
+    playerCharacter?.playInteraction()
+  }, onClose: () => setPaused(false) })
   playerCharacter?.refreshGroundSurfaces()
   initSaves({ scene: gfx.scene, materials, atlas, vehicles: world.vehicles, collision, world, onLoad: () => {
     streetCombat?.reset()
@@ -1297,7 +1305,7 @@ function loop(now) {
 
   updateSports()
   updatePrintStudio(dt)
-  if (isSportsOpen() || isPrintStudioOpen()) {
+  if (isSportsOpen() || isPrintStudioOpen() || isFlyerTagOpen()) {
     simulation.reset()
     endInputFrame()
     return
@@ -1339,7 +1347,7 @@ function loop(now) {
 
     // Context priority: dialogue → mission/transit → nearby ride. Touch GAS
     // is a distinct input from keyboard E, so it can never eject the rider.
-    const ctx = contextAction(world.vehicles, [recordShopQuest(), storyContext(), sportsContext(), printStudioContext(), missionContext(), transitAction(), interiorDoorContext(), labFrontContext(), newsstandContext(), storefrontContext(), shopContext(), digContext(), boothContext(), gigContext(), coffeeContext(), streetStoryContext(), arcadeContext(state, embedded)])
+    const ctx = contextAction(world.vehicles, [recordShopQuest(), storyContext(), sportsContext(), printStudioContext(), missionContext(), transitAction(), interiorDoorContext(), labFrontContext(), newsstandContext(), storefrontContext(), shopContext(), digContext(), boothContext(), gigContext(), coffeeContext(), streetStoryContext(), lastRecordContext(), raceCabinetContext(arcadeContext(state, embedded))])
     const controls = player.vehicle?.controls
     const dialogueBlocking = isDialogueBlocking()
     const missionAction = missionActionLabel()
@@ -1413,7 +1421,8 @@ function loop(now) {
         else if (ctx.kind === 'interior-enter') enterInterior(ctx.target)
         else if (ctx.kind === 'interior-exit') exitInterior()
         else if (ctx.kind === 'lab-door') openLabRoom(ctx.target)
-        else if (ctx.kind === 'arcade') openArcade(ctx.target)
+        else if (ctx.kind === 'arcade') openArcade(ctx.target, true)
+        else if (ctx.kind === 'tag-flyer') openFlyerTag()
         else if (ctx.kind === 'newsstand') openPhone('news')
         else if (ctx.kind === 'gig') { const problem = startGig(ctx.target); if (problem) toast(problem, 3) }
         else if (ctx.kind === 'coffee') buyCoffee()

@@ -2,9 +2,18 @@
 const clamp = (n,a,b) => Math.max(a,Math.min(b,n))
 const distance = (a,b) => Math.hypot(a.x-b.x,a.z-b.z)
 const timingWindow = .34
+// The first two exchanges forgive an early guard, while the cue stays the same.
+const forgivingWindow = .55
+// Her body shot leaves her slowest to recover: the longest counter window.
+const bodyOpening = 1.1
 const counterReach = 1.23
 const jabReach = 1.25
 // The same cue drives the ring, coach text, watch demo and scoring.
+// Jules's habit: jab, jab, then the body. The next one is always readable.
+export function boxingHabit(model) {
+  const step = model.turn % 3
+  return { step, next: step === 2 ? 'body' : 'jab', forgiving: model.turn < 2 }
+}
 export function boxingCue(model) {
   const {player:p,opponent:o}=model
   const wind=o.attack&&!o.attack.resolved?o.attack.impactAt-o.attack.elapsed:Infinity
@@ -39,17 +48,18 @@ function impact(model,who){
     // Jules commits to a line once the gloves start moving. A well-timed
     // sidestep can earn the same opening as moving out of reach.
     const across=(other.x-p.x)*Math.cos(p.yaw)-(other.z-p.z)*Math.sin(p.yaw)
+    const opening=attack.kind==='body'?bodyOpening:0
     if(!close||Math.abs(across)>.46){
-      model.defenses++;other.counterUntil=model.time+.82
+      model.defenses++;other.counterUntil=model.time+Math.max(.82,opening)
       model.events.push({type:'evade'});say(model,'Good footwork · step in for a counter.')
       return
     }
     if(other.guarding&&other.stamina>=12){
       other.stamina-=12;model.defenses++
-      const timed=other.guardTime<=timingWindow+1/120
-      if(timed){model.perfectGuards++;other.counterUntil=model.time+.85;other.stamina=Math.min(100,other.stamina+5)}
+      const timed=other.guardTime<=(model.turn<=2?forgivingWindow:timingWindow)+1/120
+      if(timed){model.perfectGuards++;other.counterUntil=model.time+Math.max(.85,opening);other.stamina=Math.min(100,other.stamina+5)}
       model.events.push({type:'guard',timed});say(model,timed?'TIMED GUARD · Q for a clean counter.':'Blocked · reset your guard.')
-    }else{model.score.opponent++;model.events.push({type:'touch',who});say(model,'Jules: “Nice and light. Watch the next wind-up.”')}
+    }else{model.score.opponent++;model.events.push({type:'touch',who,kind:attack.kind});say(model,attack.kind==='body'?'Jules: “Two jabs, then the body. Count them.”':'Jules: “Nice and light. Watch the next wind-up.”',1.2)}
   }else{
     if(!close){model.events.push({type:'miss',who});say(model,'Just out of reach · use your feet.');return}
     const counter=attack.bonus

@@ -4,6 +4,7 @@ import dynamic from "next/dynamic"
 import { useEffect, useRef } from "react"
 import { Anchor, Disc3, Flag, Goal, RadioTower, Speaker, Triangle } from "lucide-react"
 import { ARCADE } from "@/public/world/game/arcade-core"
+import type { SprintChallenge, SprintResult } from "@/lib/kart-race"
 
 const cabinets = {
   "borough-gp": { component: dynamic(() => import("./KartGame")), icon: Flag },
@@ -19,18 +20,28 @@ export function isArcadeId(id: unknown): id is ArcadeId {
   return typeof id === "string" && Object.prototype.hasOwnProperty.call(cabinets, id)
 }
 
-export default function WorldArcade({ game, onPlay }: { game: ArcadeId | "menu"; onPlay: (id: ArcadeId) => void }) {
+interface WorldArcadeProps {
+  game: ArcadeId | "menu"
+  onPlay: (id: ArcadeId) => void
+  /** Tess's challenge from the city, when the race was asked for there. */
+  raceChallenge?: SprintChallenge | null
+  onRaceResult?: (result: SprintResult) => void
+  onExit?: () => void
+}
+
+export default function WorldArcade({ game, onPlay, raceChallenge = null, onRaceResult, onExit }: WorldArcadeProps) {
   const surface = useRef<HTMLDivElement>(null)
   useEffect(() => {
     surface.current?.focus({ preventScroll: true })
   }, [game])
   const Game = game !== "menu" && cabinets[game].component
+  const Kart = cabinets["borough-gp"].component
   return (
     <div ref={surface} key={game} tabIndex={-1} className="game-surface" style={{
       display: "flex", flexDirection: "column", flex: "1 1 auto", minHeight: 0,
       position: "relative", overflowY: "auto", outline: "none", background: "#10171d", color: "#f9f2df",
     }}>
-      {Game ? <Game /> : (
+      {game === "borough-gp" ? <Kart challenge={raceChallenge} onResult={onRaceResult} onExit={onExit} /> : Game ? <Game /> : (
         <section aria-label="Willow Place Arcade" style={{
           flex: 1, display: "grid", alignItems: "center", padding: "clamp(14px, 4vw, 46px)",
           background: "repeating-linear-gradient(0deg, transparent 0 3px, #0a102230 3px 4px),radial-gradient(ellipse at top left, #203443, transparent 68%)",

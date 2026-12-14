@@ -10,6 +10,7 @@ import GameShelfNav from "./GameShelfNav"
 import { useAudio } from "../context/AudioContext"
 import { BADCOMPANY_MIXES } from "@/data/audio-library"
 import { getLabPost, type LabSlug } from "@/data/lab"
+import { validateSprintChallenge, type SprintChallenge, type SprintResult } from "@/lib/kart-race"
 
 const CrateQuestGame = dynamic(() => import("./CrateQuestGame"), {
   ssr: false,
@@ -60,6 +61,12 @@ export default function RaffiWorldWindow({ isOpen, onClose, onOpenShelf, cheatRe
   const [immersive, setImmersive] = useState(false)
   const [arcade, setArcade] = useState<ArcadeId | "menu" | null>(null)
   const [questOpen, setQuestOpen] = useState(false)
+  // Tess's challenge from the city, and the request the arcade menu sent for one.
+  const [raceChallenge, setRaceChallenge] = useState<SprintChallenge | null>(null)
+  const raceRequested = useRef(false)
+  const arcadeRef = useRef(arcade)
+  arcadeRef.current = arcade
+  const sentResults = useRef(new Set<string>())
   const iframeRef = useRef<HTMLIFrameElement>(null)
   const openLabRef = useRef(onOpenLab)
   openLabRef.current = onOpenLab
@@ -163,6 +170,16 @@ export default function RaffiWorldWindow({ isOpen, onClose, onOpenShelf, cheatRe
       if (event.data.type === "raffi-world:radio-volume" && typeof event.data.volume === "number" && Number.isFinite(event.data.volume) && event.data.volume >= 0 && event.data.volume <= 1 && worldBaseVolumeRef.current !== null) {
         setVolume(worldBaseVolumeRef.current * event.data.volume)
       }
+      if (event.data.type === "raffi-world:race-challenge") {
+        const challenge = validateSprintChallenge(event.data.challenge)
+        // From the cabinet or the phone while the city is up, or the answer to the menu's request.
+        const answer = arcadeRef.current === "borough-gp" && raceRequested.current
+        if (challenge && isOpen && active && !questOpen && (!arcadeRef.current || answer)) {
+          raceRequested.current = false
+          setRaceChallenge(challenge)
+          setArcade("borough-gp")
+        }
+      }
       if (isOpen && active && !questOpen && !arcade) {
         if (event.data.type === "raffi-world:arcade" && isArcadeId(event.data.game)) setArcade(event.data.game)
         if (event.data.type === "raffi-world:crate-quest" && event.data.action === "open") setQuestOpen(true)
@@ -216,8 +233,29 @@ export default function RaffiWorldWindow({ isOpen, onClose, onOpenShelf, cheatRe
   function back() {
     if (!arcade) return onOpenShelf?.()
     setArcade(null)
+    setRaceChallenge(null)
+    raceRequested.current = false
     requestAnimationFrame(() => iframeRef.current?.focus({ preventScroll: true }))
   }
+
+  // Borough GP from the arcade menu asks the city for Tess's challenge; with no
+  // answer (a job in progress, an old World) the sprint is practice.
+  const playArcade = useCallback((id: ArcadeId) => {
+    setRaceChallenge(null)
+    raceRequested.current = id === "borough-gp"
+    arcadeRef.current = id
+    if (id === "borough-gp") {
+      iframeRef.current?.contentWindow?.postMessage({ type: "raffi-world:race-request", action: "challenge" }, window.location.origin)
+    }
+    setArcade(id)
+  }, [])
+
+  // A finished race goes back to the city once, typed and already checked.
+  const sendRaceResult = useCallback((result: SprintResult) => {
+    if (sentResults.current.has(result.race)) return
+    sentResults.current.add(result.race)
+    iframeRef.current?.contentWindow?.postMessage({ type: "raffi-world:race-result", result }, window.location.origin)
+  }, [])
   const backLabel = arcade ? "Back to city" : "Game shelf"
   const arcadeLink = !questOpen && arcade !== "menu" && (
     <button
@@ -238,7 +276,7 @@ export default function RaffiWorldWindow({ isOpen, onClose, onOpenShelf, cheatRe
     <WindowShell
       title="RAFFI WORLD"
       initialFocusRef={iframeRef}
-      onClose={() => { setArcade(null); onClose() }}
+      onClose={() => { setArcade(null); setRaceChallenge(null); raceRequested.current = false; onClose() }}
       hidden={!isOpen}
       fullBleed
       fill
@@ -286,7 +324,9 @@ export default function RaffiWorldWindow({ isOpen, onClose, onOpenShelf, cheatRe
           width: "100%",
         }}
       />
-      {arcade && <WorldArcade game={arcade} onPlay={setArcade} />}
+      {arcade && (
+        <WorldArcade game={arcade} onPlay={playArcade} raceChallenge={raceChallenge} onRaceResult={sendRaceResult} onExit={back} />
+      )}
       {questOpen && (
         <div
           ref={questRef}
