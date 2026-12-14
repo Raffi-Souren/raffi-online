@@ -3,8 +3,8 @@
   "title": "WATERFRONT PICKUP",
   "offer": "I’m Jules. We’ve got a court, a pickup field and friendly sparring. Say tennis, soccer or boxing. You can ask how a game works, watch, practice, or leave whenever you want.",
   "sports": {
-    "tennis": { "label": "Tennis", "description": "First to 3 points. Move with WASD or the stick, then time Space / SWING as the ball reaches you. Hold left or right while swinging to place the shot. Q / LOB gives it more height." },
-    "soccer": { "label": "Pickup soccer", "description": "A small pickup game with teammates and opponents. Move into space, pass and shoot. The briefing shows the controls before kickoff." },
-    "boxing": { "label": "Friendly boxing", "description": "A scored sparring session. Use distance, readable punches, guard and dodges. This is friendly practice; leaving never costs anything." }
+    "tennis": { "label": "Tennis", "description": "First to 3 points, and Jules feeds you two to start. Move to the yellow bounce ring and swing with the ball in front of you for a clean drive; a late swing floats and sprays wide. Pull her wide and she plants her outside foot: her reply goes crosscourt and the line opens. Q / LOB gives it more height." },
+    "soccer": { "label": "Pickup soccer", "description": "A 2v2 pickup with Nico. Pass, keep running, and tap PASS again while the ball travels: Nico plays it straight back into your run. Carry it into the box and Mateo drops into goal. He leans the way you look, then dives, so show him one side and shoot the other." },
+    "boxing": { "label": "Friendly boxing", "description": "Friendly scored sparring. Jules throws two jabs, then goes to the body. Her gloves glow on the wind-up and turn green when it is time to guard. A timed guard or a sidestep opens a counter worth two, and her body shot leaves her open longest. Leaving never costs anything." }
   }
 }

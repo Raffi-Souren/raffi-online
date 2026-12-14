@@ -1,6 +1,6 @@
 /** Direct-control waterfront tennis. Shared park host owns input, saves and world restoration. */
 import * as THREE from 'three'
-import { createTennisMatch, stepTennis, tennisLanding, tennisReach } from './sports-tennis-core.js'
+import { createTennisMatch, stepTennis, tennisLanding, tennisReach, tennisRead, tennisShotTarget } from './sports-tennis-core.js'
 import { createSportsActor } from './sports-actors.js'
 
 export async function createTennis({aspect=1.6,mode='match',finish,playSound}){
@@ -124,28 +124,73 @@ export async function createTennis({aspect=1.6,mode='match',finish,playSound}){
     return m
   }
   const landing = marker('#faff9b', .48, .56), bounce = marker('#faffbf', .46, .53)
+  // Jules's tell: the planted outside foot, and the open court it leaves behind.
+  const foot = mesh(new THREE.CircleGeometry(.2, 20), unlit('#ff8a3d', { transparent: true, depthWrite: false }))
+  foot.rotation.x = -Math.PI / 2
+  foot.scale.set(1, 1.7, 1)
+  foot.visible = false
+  const openCourt = mesh(new THREE.PlaneGeometry(2.6, 8.6), unlit('#8dffd2', { transparent: true, opacity: 0, depthWrite: false }))
+  openCourt.rotation.x = -Math.PI / 2
+  openCourt.visible = false
+  // Contact: a bright burst for a clean strike, a small dull puff for a late one.
+  const burst = mesh(new THREE.RingGeometry(.18, .3, 28), unlit('#fffbe0', { transparent: true, depthWrite: false, side: THREE.DoubleSide }))
+  burst.visible = false
+  let burstTime = -1, burstClean = true
   const cue = marker('#7dffda', .57, .65), target = marker('#e6feff', .34, .41)
   let bounceTime = 0
   const trail = Array.from({ length: 7 }, (_, i) => {
     const dot = mesh(new THREE.SphereGeometry(.119 - i * .012, 7, 5),
       unlit('#edf983', { transparent: true, opacity: .7 - i * .09, depthWrite: false }))
+    dot.renderOrder = 1
     dot.visible = false
     return dot
   })
   const history = []
+  const trailColor = new THREE.Color('#edf983')
   function showBall() {
-    const b = model.ball, now = model.time, ready = tennisReach(model)
+    const b = model.ball, now = model.time, ready = tennisReach(model), read = tennisRead(model)
     water.position.x = Math.sin(now * .67) * .38
     ball.visible = shadow.visible = !!b
     cue.visible = !!ready
     if (ready) {
-      cue.material.color.set(ready === 'drive' ? '#fafe3d' : '#77ffe7')
+      cue.material.color.set(ready === 'drive' ? '#fafe3d' : ready === 'late' ? '#ff9f4a' : '#77ffe7')
       cue.position.set(model.player.x, .06, model.player.z)
     }
     const serving = model.phase === 'serve' && model.server === 'player'
     target.visible = (serving || !!ready) && mode !== 'watch'
     target.material.opacity = .76
-    target.position.set(model.aim * (ready === 'drive' ? 3.76 : 3.4), .06, serving ? -5.75 : ready === 'drive' ? -7.36 : -6.6)
+    const aimed = serving ? { x: model.aim * 3.4, z: -5.75 } : tennisShotTarget(model, ready || 'drive', model.aim)
+    target.position.set(aimed.x, .06, aimed.z)
+    target.material.color.set(Math.abs(aimed.x) > 4.1 ? '#ff6b57' : ready === 'late' ? '#ffb15c' : read.open && Math.sign(aimed.x) === read.open ? '#8dffd2' : '#e6feff')
+    const o = model.opponent
+    foot.visible = read.planted !== 0
+    if (foot.visible) {
+      foot.position.set(o.x + read.planted * .24, .058, o.z + .05)
+      foot.material.opacity = .55 + .35 * Math.sin(now * 18) ** 2
+    }
+    openCourt.visible = read.open !== 0 && b?.lastHit === 'opponent'
+    if (openCourt.visible) {
+      openCourt.position.set(read.open * 2.8, .052, -5.6)
+      openCourt.material.opacity = .14 + .1 * Math.sin(now * 6) ** 2
+    }
+    if (model.events.includes('hit') && b) {
+      const late = model.events.includes('late'), clean = model.events.includes('clean')
+      trailColor.set(b.lastHit !== 'player' ? '#edf983' : late ? '#c98a55' : clean ? '#fff7a8' : '#edf983')
+      for (const dot of trail) dot.material.color.copy(trailColor)
+      if (b.lastHit === 'player') {
+        burstTime = now
+        burstClean = !late
+        burst.position.set(b.x, b.y, b.z)
+        burst.material.color.set(late ? '#d28a4e' : clean ? '#fffbe0' : '#d9fff3')
+      }
+    }
+    const burstAge = (now - burstTime) / (burstClean ? .2 : .32)
+    burst.visible = burstTime >= 0 && burstAge < 1
+    if (burst.visible) {
+      burst.lookAt(camera.position)
+      burst.scale.setScalar(burstClean ? .8 + burstAge * 3.2 : .7 + burstAge * 1.1)
+      burst.material.opacity = (burstClean ? 1 : .7) * (1 - burstAge)
+    }
     landing.visible = b?.lastHit === 'opponent' && !b.bounces
     if (landing.visible) {
       const spot = tennisLanding(b)
@@ -186,13 +231,19 @@ export async function createTennis({aspect=1.6,mode='match',finish,playSound}){
   }
   const model=createTennisMatch({target:mode==='match'?3:1000000}),last=[{x:0,z:8.2},{x:0,z:-8}],swing=[0,0];let finished=false
   function inReach(){return !!tennisReach(model)}
-  function watchInput(){const b=model.ball;let x=0;if(b?.lastHit==='opponent'){const t=Math.max(0,(model.player.z-b.z)/b.vz);x=Math.max(-3.8,Math.min(3.8,b.x+b.vx*t))}return {move:{x:Math.abs(x-model.player.x)>.16?Math.sign(x-model.player.x):0,z:Math.abs(8.2-model.player.z)>.2?Math.sign(8.2-model.player.z):0},primaryPressed:model.phase==='serve'&&model.server==='player'||inReach(),pointerAim:{x:0,y:0}}}
+  function watchInput(){const b=model.ball;let x=0;if(b?.lastHit==='opponent'){const t=Math.max(0,(model.player.z-b.z)/b.vz);x=Math.max(-3.8,Math.min(3.8,b.x+b.vx*t))}return {move:{x:Math.abs(x-model.player.x)>.16?Math.sign(x-model.player.x):0,z:Math.abs(8.2-model.player.z)>.2?Math.sign(8.2-model.player.z):0},primaryPressed:model.phase==='serve'&&model.server==='player'||tennisReach(model)==='drive'||tennisReach(model)==='late',pointerAim:{x:tennisRead(model).open||-(Math.sign(model.player.x)||1)*.85,y:0}}}
   return {
     scene,camera,
     update(dt,input){
       if(finished || dt <= 0)return
       stepTennis(model,dt,mode==='watch'?watchInput():input)
-      for(const event of model.events){playSound?.(event==='hit'?'tennis-hit':event==='bounce'?'tennis-bounce':event==='point'?'sports-whistle':'ui-blip');if(event==='hit')swing[model.ball?.lastHit==='opponent'?1:0]=.3}
+      // A clean strike rings bright; a late one is a dull, low thud.
+      const late=model.events.includes('late'),clean=model.events.includes('clean')
+      for(const event of model.events){
+        const sound=event==='hit'?(late?{id:'tennis-hit',rate:.7,bright:.4,gain:.85}:clean?{id:'tennis-hit',rate:1.12,bright:1.5}:'tennis-hit'):event==='bounce'?'tennis-bounce':event==='point'?'sports-whistle':event==='winner'?'ui-confirm':event==='miss'?'ui-blip':null
+        if(sound)playSound?.(sound)
+        if(event==='hit')swing[model.ball?.lastHit==='opponent'?1:0]=.3
+      }
       for (const [i, p] of [model.player, model.opponent].entries()) {
         const dx = p.x - last[i].x, dz = p.z - last[i].z
         const speed = Math.hypot(dx, dz) / dt
@@ -202,13 +253,15 @@ export async function createTennis({aspect=1.6,mode='match',finish,playSound}){
         grips[i].reset()
         people[i].update(dt, { x: p.x, z: p.z, y: .02, yaw: heading, speed, state: speed > .2 ? 'run' : 'idle' })
         grips[i].update(swing[i])
+        // Planted wide, Jules leans out over her outside foot until she recovers.
+        if (i === 1) people[1].group.rotation.z = model.opponent.plant > 0 ? -model.opponent.side * .16 : model.opponent.drag > 0 ? -model.opponent.side * .07 : 0
         swing[i] = Math.max(0, swing[i] - dt)
         last[i] = { x: p.x, z: p.z }
       }
       showBall()
-      if(model.phase==='done'&&!finished){finished=true;playSound?.('sports-bell');finish({won:model.winner==='player',scoreFor:model.score.player,scoreAgainst:model.score.opponent,bestMetric:model.bestRally,message:model.winner==='player'?'Jules: “Good placement. That one is yours.”':'Jules: “Good rallies. Want another go?”'})}
+      if(model.phase==='done'&&!finished){finished=true;playSound?.('sports-bell');finish({completed:true,won:model.winner==='player',scoreFor:model.score.player,scoreAgainst:model.score.opponent,bestMetric:model.bestRally,message:model.winner==='player'?'Jules: “Good placement. That one is yours.”':'Jules: “Good rallies. Want another go?”'})}
     },
-    hud(){const hit = tennisReach(model); return {title:mode==='watch'?'TENNIS · WATCHING':mode==='practice'?'TENNIS · PRACTICE RALLY':'TENNIS · FIRST TO 3',score:`YOU ${model.score.player} — ${model.score.opponent} JULES`,status:hit === 'drive' ? 'SWING NOW · drive' : hit ? 'SWING NOW' : model.status + (model.rally ? ' · Rally ' + model.rally : ''),instruction:'WASD / stick: move · Space / SWING: timing · left/right while swinging: placement · Q / LOB: high return',primaryLabel:model.phase==='serve'&&model.server==='player'?'SERVE':'SWING',secondaryLabel:'LOB',guardLabel:''}},
+    hud(){const hit = tennisReach(model); return {title:mode==='watch'?'TENNIS · WATCHING':mode==='practice'?'TENNIS · PRACTICE RALLY':'TENNIS · FIRST TO 3',score:`YOU ${model.score.player} — ${model.score.opponent} JULES`,status:hit === 'drive' ? 'SWING NOW · clean' : hit === 'late' ? 'LATE · it will float wide' : hit ? 'SWING NOW · stretch' : model.status + (model.rally ? ' · Rally ' + model.rally : ''),instruction:'WASD / stick: move to the bounce · Space / SWING: hit it in front for a clean drive · left/right: placement · Q / LOB: high return',primaryLabel:model.phase==='serve'&&model.server==='player'?'SERVE':'SWING',secondaryLabel:'LOB',guardLabel:''}},
     snapshot(){return structuredClone({...model,inReach:!!inReach(),mode,handGrips:grips.map(grip=>grip.valid)})},
     resize: frameCourt,
     dispose(){sun.shadow.map?.dispose();for(const p of people)p.dispose?.();for(const r of resources)r.dispose?.();scene.clear()},

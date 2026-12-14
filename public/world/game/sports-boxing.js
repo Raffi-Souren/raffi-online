@@ -1,7 +1,7 @@
 /** Friendly direct-control park sparring, rendered with the shared human assets. */
 import * as THREE from 'three'
 import { createSportsActor } from './sports-actors.js'
-import { createBoxingMatch, stepBoxing, boxingCue, boxingAdvice, boxingWatchInput } from './sports-boxing-core.js'
+import { createBoxingMatch, stepBoxing, boxingCue, boxingAdvice, boxingWatchInput, boxingHabit } from './sports-boxing-core.js'
 
 // Character animation supplies footwork; a small two-joint IK overlay keeps
 // actual skinned arms and attached gloves at the visible guard/punch targets.
@@ -167,7 +167,16 @@ export async function createBoxing({aspect=1.6,mode='match',finish=()=>{},playSo
     throw new Error('The park sparring characters could not load.')
   }
   const people=loaded.map(r=>r.value);for(const person of people)scene.add(person.group)
-  const gloves=people.map((person,i)=>makeGloves(person,scene,i===0?blue:gold,resources))
+  // Gloves get their own materials so they can glow without lighting the corner pads.
+  const gloveMaterials=[mat('#1264c9',{roughness:.44}),mat('#ee8d24',{roughness:.44})]
+  const gloves=people.map((person,i)=>makeGloves(person,scene,gloveMaterials[i],resources))
+  const julesBase=new THREE.Color('#ee8d24'),julesDown=new THREE.Color('#8a6a4c'),windGlow=new THREE.Color('#ff6a00'),guardGlow=new THREE.Color('#3dff8a'),black=new THREE.Color('#000000')
+  let playerFlash=0,playerFlashColor='#3dff8a'
+  // Her habit, always on screen: jab, jab, body, with the next one lit.
+  const rhythmMap=texture(384,64,()=>{})
+  const rhythm=new THREE.Sprite(new THREE.SpriteMaterial({map:rhythmMap,depthTest:false,depthWrite:false,transparent:true}))
+  resources.add(rhythm.material);camera.add(rhythm);rhythm.renderOrder=10
+  let rhythmKey=''
   const ringGeometry=new THREE.RingGeometry(.43,.47,32);resources.add(ringGeometry)
   const markers=[blue,gold].map((_,i)=>{const material=new THREE.MeshBasicMaterial({color:i===0?'#81afe0':'#e4bd71',side:THREE.DoubleSide});resources.add(material);const mesh=new THREE.Mesh(ringGeometry,material);mesh.rotation.x=-Math.PI/2;mesh.position.y=.216;scene.add(mesh);return mesh})
   // One reusable card in camera space. Only repaint the texture when a
@@ -215,9 +224,41 @@ export async function createBoxing({aspect=1.6,mode='match',finish=()=>{},playSo
     meter.scale.set(width*progress,width*.019,1)
   }
   let finished=false,disposed=false
+  const glow=(cue,dt)=>{
+    const o=model.opponent,attack=o.attack&&!o.attack.resolved?o.attack:null,julesGlove=gloveMaterials[1]
+    if(attack){
+      const build=Math.min(1,attack.elapsed/attack.impactAt)
+      julesGlove.color.copy(julesBase);julesGlove.emissive.copy(cue.guardNow?guardGlow:windGlow);julesGlove.emissiveIntensity=cue.guardNow?1:.15+.85*build
+    }else if(cue.counter){julesGlove.color.copy(julesDown);julesGlove.emissive.copy(black)}
+    else{julesGlove.color.copy(julesBase);julesGlove.emissive.copy(black)}
+    for(const e of model.events){
+      if(e.type==='guard'&&e.timed){playerFlash=.35;playerFlashColor='#3dff8a'}
+      else if(e.type==='evade'){playerFlash=.35;playerFlashColor='#8fd8ff'}
+      else if(e.type==='touch'&&e.who==='player'&&e.points===2){playerFlash=.4;playerFlashColor='#ffffff'}
+    }
+    playerFlash=Math.max(0,playerFlash-dt)
+    const mine=gloveMaterials[0]
+    mine.emissive.set(playerFlash>0?playerFlashColor:'#000000');mine.emissiveIntensity=playerFlash/.35
+    const habit=boxingHabit(model),key=model.phase+habit.step
+    rhythm.visible=model.phase==='round'
+    if(rhythm.visible&&key!==rhythmKey){
+      rhythmKey=key
+      const c=rhythmMap.image.getContext('2d')
+      c.clearRect(0,0,384,64);c.textAlign='center';c.textBaseline='middle';c.font='900 25px Arial'
+      ;['JAB','JAB','BODY'].forEach((word,i)=>{
+        const lit=i===habit.step,x=64+i*128
+        c.fillStyle=lit?(i===2?'#ffb15c':'#ffd298'):'#11233899';c.beginPath();if(c.roundRect)c.roundRect(x-56,10,112,44,22);else c.rect(x-56,10,112,44);c.fill()
+        c.fillStyle=lit?'#112338':'#c9d6df';c.fillText(word,x,33)
+      })
+      rhythmMap.needsUpdate=true
+    }
+    const half=Math.tan(camera.fov*Math.PI/360),width=Math.min(.3,half*camera.aspect*.8)
+    rhythm.position.set(0,-half+width*.12,-1);rhythm.scale.set(width,width*64/384,1)
+  }
   const pose=dt=>{
     const cue=boxingCue(model)
     feedback(cue)
+    glow(cue,dt)
     for(const[i,fighter]of[model.player,model.opponent].entries()){
       if(dt===0)people[i].group.rotation.y=fighter.yaw
       gloves[i].reset();people[i].update(dt,{x:fighter.x,y:.21,z:fighter.z,yaw:fighter.yaw,speed:fighter.speed,state:fighter.speed>.15?'walk':'idle'});gloves[i].update(fighter,model.time,dt,i*Math.PI)
@@ -240,7 +281,7 @@ export async function createBoxing({aspect=1.6,mode='match',finish=()=>{},playSo
       track(dt);pose(dt)
       if(model.phase==='done'){
         finished=true
-        finish({won:model.winner==='player',scoreFor:model.score.player,scoreAgainst:model.score.opponent,bestMetric:model.defenses+model.counters,message:model.winner==='draw'?'Jules: “Even round. Good work — touch gloves.”':model.winner==='player'?'Jules: “Clean touches and good timing. Your round.”':'Jules: “Good practice. Keep watching the wind-up.”'})
+        finish({completed:true,won:model.winner==='player',scoreFor:model.score.player,scoreAgainst:model.score.opponent,bestMetric:model.defenses+model.counters,message:model.winner==='draw'?'Jules: “Even round. Good work — touch gloves.”':model.winner==='player'?'Jules: “Clean touches and good timing. Your round.”':'Jules: “Good practice. Keep watching the wind-up.”'})
       }
     },
     hud(){return {title:mode==='practice'?'BOXING · FRIENDLY PRACTICE':mode==='watch'?'BOXING · WATCH THE TIMING':'BOXING · FIRST TO 9',score:`YOU ${model.score.player} — ${model.score.opponent} JULES · ${mode==='practice'?'PRACTICE':Math.ceil(model.timeLeft)+'s'} · STAMINA ${Math.round(model.player.stamina)}%`,status:boxingAdvice(model),instruction:'Move with WASD or stick · Space to jab · E to guard · Q to counter after a timed guard or dodge.',primaryLabel:'JAB',secondaryLabel:'COUNTER',guardLabel:'GUARD'}},

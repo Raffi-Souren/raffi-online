@@ -1,6 +1,6 @@
 /** Waterfront 2v2. Direct movement and spatial passing share only the park lifecycle. */
 import * as THREE from 'three'
-import { createSoccerMatch, stepSoccer, passTarget, laneClearance, SOCCER_FIELD } from './sports-soccer-core.js'
+import { createSoccerMatch, stepSoccer, passTarget, laneClearance, keeperRead, oneTwoTarget, KEEPER, SOCCER_FIELD } from './sports-soccer-core.js'
 import { createSportsActor } from './sports-actors.js'
 
 function canvasMap(w, h, draw) {
@@ -102,6 +102,15 @@ export async function createSoccer({ aspect = 1.6, mode = 'match', finish, playS
   const possessionGeo = new THREE.ConeGeometry(.12, .22, 4); resources.push(possessionGeo); const possession = new THREE.Mesh(possessionGeo, white); possession.rotation.z = Math.PI; scene.add(possession)
   const passGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]); resources.push(passGeo)
   const passMat = new THREE.LineDashedMaterial({ color: '#b9ddf0', dashSize: .28, gapSize: .22, transparent: true, opacity: .65 }); resources.push(passMat); const passLine = new THREE.Line(passGeo, passMat); scene.add(passLine)
+  // The keeper's read: a ring that fills while he sizes you up, an arrow on the
+  // line once he commits, and the half of the goal he can no longer reach.
+  const flat = (geometry, color, opacity) => { const m = new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide }); resources.push(geometry, m); const mesh = new THREE.Mesh(geometry, m); mesh.visible = false; scene.add(mesh); return mesh }
+  const readRing = flat(new THREE.RingGeometry(.58, .7, 32, 1, 0, Math.PI * 2), '#ffd35a', .9); readRing.rotation.x = -Math.PI / 2
+  const commitArrow = flat(new THREE.ConeGeometry(.32, .8, 3), '#ff8a3d', .95); commitArrow.rotation.x = -Math.PI / 2
+  const openHalf = flat(new THREE.PlaneGeometry(2.3, 2.1), '#8dffd2', .32)
+  const returnGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]); resources.push(returnGeo)
+  const returnMat = new THREE.LineDashedMaterial({ color: '#8dffd2', dashSize: .22, gapSize: .16, transparent: true, opacity: .8 }); resources.push(returnMat)
+  const returnLine = new THREE.Line(returnGeo, returnMat); returnLine.visible = false; scene.add(returnLine)
   const shade = canvasMap(64, 64, c => {
     const g = c.createRadialGradient(32, 32, 0, 32, 32, 32)
     g.addColorStop(0, '#0a1d1ae0'); g.addColorStop(.55, '#0a1d1a6a'); g.addColorStop(1, '#0a1d1a00')
@@ -149,8 +158,31 @@ export async function createSoccer({ aspect = 1.6, mode = 'match', finish, playS
       if (finished) return
       const { x: oldX, z: oldZ } = model.ball
       stepSoccer(model, dt, input)
-      for (const event of model.events) { playSound?.(event === 'goal' ? 'sports-whistle' : event === 'shot' || event === 'pass' ? 'tennis-hit' : event === 'received' || event === 'tackle' ? 'ui-blip' : 'tennis-bounce'); if (event === 'shot' || event === 'pass') kickTime[model.kicker] = .25 }
-      model.actors.forEach((p, i) => { kickTime[i] = Math.max(0, kickTime[i] - dt); actors[i].update(dt, { ...p, state: kickTime[i] > 0 ? 'interact' : p.speed > .2 ? 'run' : 'idle' }); markers[i].position.set(p.x, .045, p.z) })
+      const sounds = { goal: 'sports-whistle', shot: 'tennis-hit', pass: 'tennis-hit', received: 'ui-blip', tackle: 'ui-blip', call: 'ui-blip', board: 'tennis-bounce', save: 'boxing-guard', dive: { id: 'body-fall', gain: .45 } }
+      for (const event of model.events) { if (sounds[event]) playSound?.(sounds[event]); if (event === 'shot' || event === 'pass') kickTime[model.kicker] = .25 }
+      const read = keeperRead(model)
+      model.actors.forEach((p, i) => {
+        kickTime[i] = Math.max(0, kickTime[i] - dt)
+        actors[i].update(dt, { ...p, y: i === KEEPER.index && read.phase === 'down' ? -.12 : 0, state: kickTime[i] > 0 ? 'interact' : p.speed > .2 ? 'run' : 'idle' })
+        markers[i].position.set(p.x, .045, p.z)
+      })
+      // Mateo leans the way he reads you, then dives and lies there: visible commitment.
+      const keeperTilt = read.phase === 'lean' ? .3 : read.phase === 'dive' ? 1.15 : read.phase === 'down' ? 1.35 : 0
+      const keeperGroup = actors[KEEPER.index].group
+      keeperGroup.rotation.z += (-read.side * keeperTilt - keeperGroup.rotation.z) * (1 - Math.exp(-18 * dt))
+      const g = model.actors[KEEPER.index]
+      readRing.visible = mode !== 'watch' && read.phase === 'set' && read.reading > .05
+      if (readRing.visible) { readRing.position.set(g.x, .05, g.z); readRing.scale.setScalar(1.25 - .25 * read.reading); readRing.material.opacity = .35 + .6 * read.reading }
+      commitArrow.visible = read.open !== 0
+      if (commitArrow.visible) { commitArrow.position.set(read.side * 1.2, .06, -11.2); commitArrow.rotation.z = read.side > 0 ? -Math.PI / 2 : Math.PI / 2 }
+      openHalf.visible = read.open !== 0 && mode !== 'watch'
+      if (openHalf.visible) { openHalf.position.set(read.open * 1.2, 1.08, -12.05); openHalf.material.opacity = .18 + .16 * Math.sin(model.clock * 9) ** 2 }
+      returnLine.visible = mode !== 'watch' && model.oneTwo > 0 && model.ball.owner === null && model.receiver === 1
+      if (returnLine.visible) {
+        const from = model.destination || model.actors[1], to = oneTwoTarget(model), positions = returnGeo.attributes.position
+        positions.setXYZ(0, from.x, .1, from.z); positions.setXYZ(1, to.x, .1, to.z)
+        positions.needsUpdate = true; returnLine.computeLineDistances(); returnGeo.computeBoundingSphere()
+      }
       const b = model.ball
       ball.position.set(b.x, b.y + .018, b.z)
       if (model.phase === 'play') {
@@ -173,19 +205,23 @@ export async function createSoccer({ aspect = 1.6, mode = 'match', finish, playS
         positions.setXYZ(0, b.x, .09, b.z); positions.setXYZ(1, target.x, .09, target.z)
         positions.needsUpdate = true; passLine.computeLineDistances(); passGeo.computeBoundingSphere()
       }
-      if (model.phase === 'done') { finished = true; playSound?.('sports-bell'); finish({ won: model.score[0] > model.score[1], scoreFor: model.score[0], scoreAgainst: model.score[1], bestMetric: model.completedPasses, message: model.score[0] > model.score[1] ? 'Nico: “That give-and-go worked. Same team next time?”' : model.score[0] === model.score[1] ? 'Imani: “Even game. We’ll settle it next time.”' : 'Nico: “Good run. We found a few lanes. Another one?”' }) }
+      if (model.phase === 'done') { finished = true; playSound?.('sports-bell'); finish({ completed: true, won: model.score[0] > model.score[1], scoreFor: model.score[0], scoreAgainst: model.score[1], bestMetric: model.completedPasses, message: model.score[0] > model.score[1] ? 'Nico: “That give-and-go worked. Same team next time?”' : model.score[0] === model.score[1] ? 'Imani: “Even game. We’ll settle it next time.”' : 'Nico: “Good run. We found a few lanes. Another one?”' }) }
     },
     hud() {
       const owner = model.ball.owner, watch = mode === 'watch'
       const blocked = owner !== null && owner < 2 && laneClearance(model, owner, passTarget(model, owner)) < .85
+      const keeper = keeperRead(model), armed = owner === null && model.receiver === 1 && model.lastPasser === 0
       return {
         title: watch ? 'PICKUP SOCCER · WATCHING' : mode === 'practice' ? 'PICKUP SOCCER · PRACTICE' : 'PICKUP SOCCER · 2v2',
         score: `YOU + NICO ${model.score[0]} — ${model.score[1]} IMANI + MATEO${mode === 'match' ? ` · ${Math.ceil(model.remaining)}s` : ''}`,
         status: watch ? owner === null ? 'Ball in play' : owner < 2 ? 'Blue in possession' : 'Red in possession'
-          : blocked && model.phase === 'play' ? 'Amber line · defender in the lane. Move for a clearer pass.' : model.status,
+          : keeper.open && owner === 0 ? 'Mateo committed · shoot the open side.'
+            : keeper.reading > .4 && owner === 0 ? 'Mateo is reading where you look · show him a side.'
+              : armed && !model.oneTwo ? 'Tap PASS again now for a first-time return.'
+                : blocked && model.phase === 'play' ? 'Amber line · defender in the lane. Move for a clearer pass.' : model.status,
         instruction: watch ? 'Blue attacks the far goal · Red attacks the near goal'
-          : 'WASD / stick: move · Space: pass, call or press · Q: shoot · E: sprint · attack the far goal',
-        primaryLabel: watch ? '' : owner === 0 || owner === null ? 'PASS' : owner === 1 ? 'CALL' : 'PRESS',
+          : 'WASD / stick: move · Space: pass, then again for the return · Q: shoot · E: sprint · attack the far goal',
+        primaryLabel: watch ? '' : armed ? 'ONE-TWO' : owner === 0 || owner === null ? 'PASS' : owner === 1 ? 'CALL' : 'PRESS',
         secondaryLabel: watch ? '' : 'SHOOT', guardLabel: watch ? '' : 'SPRINT',
       }
     },
