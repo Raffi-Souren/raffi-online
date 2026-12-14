@@ -31,6 +31,14 @@ export const CHANGE_KINDS: Record<ChangeKind, { mark: string; label: string }> =
 
 export const CHANGELOG: readonly ChangeDay[] = [
   {
+    date: "2026-12-14",
+    changes: [
+      { kind: "new", open: "world", text: "Tess has the last copy of a record at the Crib Garage cabinet outside the brownstone. Race her down the waterfront: drift inside past the bollards or swing wide for the vinyl." },
+      { kind: "new", open: "world", text: "Beat Tess and Mae prints you a two-color victory flyer with your real split. Hang it on the block and tag it. Lose and Tess leaves a rematch card." },
+      { kind: "tweak", open: "world", text: "Jules has habits now. In tennis she plants wide and leaves the line open, Mateo dives the way you look in soccer, and in boxing it’s two jabs, then the body." },
+    ],
+  },
+  {
     date: "2026-12-13",
     changes: [
       { kind: "new", open: "room", text: "Marni’s on the sofa. Pet him, but keep an eye on his tail." },
