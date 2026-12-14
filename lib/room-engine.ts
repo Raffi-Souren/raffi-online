@@ -80,6 +80,13 @@ export function roomPixelRatio(w: number, h: number, dpr: number, moving: boolea
   return Math.min(desired, Math.sqrt((moving ? 3000000 : 6400000) / Math.max(1, w * h)))
 }
 
+// On tall screens the 94° vertical lens limit can leave too little width.
+// Step away along the same sightline, keeping the eye inside the apartment.
+export function detailScale(aspect: number, horizontal: number) {
+  const halfWidth = Math.tan(horizontal * Math.PI / 360)
+  return Math.max(1, halfWidth / (Math.max(0.36, aspect) * Math.tan(47 * Math.PI / 180)))
+}
+
 export function wrap(index: number, length: number) {
   return ((index % length) + length) % length
 }
