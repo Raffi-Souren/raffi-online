@@ -13,7 +13,7 @@ import {
   usageIdentity,
 } from "@/lib/raf-os-server"
 import { configuredProviders, routingPlan, runRoutedReview } from "@/lib/raf-os-routing"
-import { attachSession, RAF_HEADERS as headers, rafAvailable, rafSessionSecret } from "@/lib/raf-os-route"
+import { attachSession, RAF_HEADERS as headers, rafDatabaseUrl, rafSessionSecret } from "@/lib/raf-os-route"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -22,10 +22,10 @@ export const maxDuration = 60
 export async function POST(request: Request) {
   if (!isSameOrigin(request))
     return NextResponse.json({ error: "Open RAF OS on this site to ask it something." }, { status: 403, headers })
-  if (!rafAvailable())
+  const databaseUrl = rafDatabaseUrl()
+  if (!databaseUrl)
     return NextResponse.json({ error: "RAF OS can't answer questions right now. Please try again later." }, { status: 503, headers })
   const secret = rafSessionSecret()
-  const databaseUrl = process.env.DATABASE_URL!.trim()
   const session = readSession(request.headers.get("cookie"), secret)
   const controller = new AbortController()
   const abort = () => controller.abort()

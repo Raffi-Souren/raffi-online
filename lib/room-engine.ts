@@ -1,0 +1,120 @@
+import { newYorkWall } from "./on-air"
+
+export type Lighting = "golden" | "blue" | "midnight"
+
+export function brooklynLight(time: number): Lighting {
+  const { hour } = newYorkWall(time)
+  if (hour >= 7 && hour < 17) return "golden"
+  return hour >= 21 || hour < 5 ? "midnight" : "blue"
+}
+
+export const BADCO_PRINTS = {
+  fabolous: { name: "Fabolous", x: -2.73, y: 2.495 },
+  lillistar: { name: "LilliStar", x: -2.13, y: 2.495 },
+  iceSpice: { name: "Ice Spice", x: -1.53, y: 2.495 },
+  halloween: { name: "Cyberphunk", x: -0.93, y: 2.495 },
+  heatwave: { name: "Heatwave", x: -2.73, y: 1.87 },
+  keed: { name: "Lil Keed", x: -2.13, y: 1.87 },
+  baileFunk: { name: "Baile Funk", x: -1.53, y: 1.87 },
+  collage: { name: "BADCO kids", x: -0.93, y: 1.87 },
+} as const
+export type BadcoPrint = keyof typeof BADCO_PRINTS
+export const printIds = Object.keys(BADCO_PRINTS) as BadcoPrint[]
+export function isPrint(place: string): place is BadcoPrint {
+  return Object.prototype.hasOwnProperty.call(BADCO_PRINTS, place)
+}
+
+export const places = {
+  ...Object.fromEntries(printIds.map(id => [id, BADCO_PRINTS[id].name])) as Record<BadcoPrint, string>,
+  badco: "BADCOMPANY flyers",
+  overview: "Raffi’s room",
+  computer: "XP desktop",
+  decks: "DJ booth",
+  speakers: "JBL L52",
+  crate: "Vinyl crate",
+  radio: "RAF RADIO",
+  tv: "TV",
+  books: "Bookshelf",
+  bench: "Workbench",
+  mini: "Mac mini",
+  posters: "Poster wall",
+  spw: "iLoveRaffi",
+  mainstage: "DJ Sweeterman",
+  fireplace: "Fireplace",
+  couch: "Cream sectional",
+  college: "College corner",
+  hoops: "Room Hoops",
+  bronx: "Home & Home",
+  runaway: "Runaway",
+  rug: "Liliyan rug",
+  marni: "Marni",
+  cap: "NY Cubans",
+  keys: "Car keys",
+  parking: "Parking ticket",
+  window: "Brooklyn Heights",
+  door: "Front door",
+  ipod: "iPod",
+  tickets: "Ticket stubs",
+} as const
+export type Place = keyof typeof places
+
+export type PetResponse = {
+  mood: "purr" | "warning" | "scratch"
+  at: number
+  until: number
+  strokes: number
+}
+
+// Count distinct strokes, never frames or pointer moves. A pause lets him settle.
+export function petMarni(last: PetResponse | undefined, now: number): PetResponse {
+  if (last?.mood === "scratch" && now < last.until) return last
+  const strokes = last && now < last.until ? last.strokes + 1 : 1
+  const mood = strokes >= 4 ? "scratch" : strokes === 3 ? "warning" : "purr"
+  return { mood, at: now, until: now + (mood === "scratch" ? 4200 : 3000), strokes }
+}
+
+// The desktop is live HTML. Give the surrounding geometry enough samples to
+// match it on a Retina display, including when zooming in on small labels.
+export function roomPixelRatio(w: number, h: number, dpr: number, moving: boolean) {
+  const desired = moving ? Math.min(2, dpr) : Math.max(1.5, Math.min(3, dpr * 1.25))
+  return Math.min(desired, Math.sqrt((moving ? 3000000 : 6400000) / Math.max(1, w * h)))
+}
+
+export function wrap(index: number, length: number) {
+  return ((index % length) + length) % length
+}
+
+// Match the glass to the viewport at the near end of the reveal. As the
+// camera moves back, converge on the tube's physical 4:3 proportions.
+export function glassSize(aspect: number, pullback: number) {
+  const t = Math.max(0, Math.min(1, pullback / 0.18))
+  const height = 0.32
+  return { width: height * aspect * (1 - t) + 0.426 * t, height }
+}
+
+// Angles are clockwise on the control's own plane, even in an oblique view.
+export function rotationDelta(from: number, to: number) {
+  return Math.atan2(Math.sin(to - from), Math.cos(to - from))
+}
+
+export function platterSeconds(position: number, radians: number, duration: number) {
+  // One turn at 33⅓ rpm is 1.8 seconds. Stay short of the player's FINISH event.
+  return Math.max(0, Math.min(duration - 0.05, position + radians * 1.8 / (2 * Math.PI)))
+}
+
+export function wheelKey(x: number, y: number) {
+  const r = Math.hypot(x, y)
+  if (r > 1.1) return
+  if (r <= 0.37) return "center"
+  if (Math.abs(x) > Math.abs(y)) return x > 0 ? "next" : "prev"
+  return y > 0 ? "play" : "menu"
+}
+
+// The stationary TV close-up faces the glass square on. The WebGL camera
+// and the interactive film player use the same aperture, even on resize.
+export function tvFraming(width: number, height: number) {
+  const distance = 1.124
+  const glass = Math.min(width * 0.92, height * 0.91, Math.max(268, (height - 136) * 4 / 3))
+  const fov = 360 / Math.PI * Math.atan(0.288 * height / (distance * glass))
+  return { distance, fov, glass }
+}

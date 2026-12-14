@@ -1024,6 +1024,12 @@ body:has(#crib-garage:not([hidden]):not(.hidden)) #side-activities {
 #phone-tabs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; padding: 8px 8px 4px; }
 #phone-tabs button { padding: 0 2px; font-size: 11px; color: #10213d; background: linear-gradient(#fff, #d8d4c4); border: 1px solid #8a8670; border-radius: 4px; }
 #phone-tabs button[aria-pressed="true"] { background: linear-gradient(#ffe7a1, #f2bd45); border-color: #8a5a00; font-weight: 700; }
+#phone-tabs:has([data-phone-app="arcade"]) { display: flex; flex-wrap: wrap; }
+#phone-tabs:has([data-phone-app="arcade"]) button { flex: 1 0 auto; min-width: 40px; }
+.phone-arcade { display: grid; grid-template-columns: minmax(0, 1fr) 31%; gap: 4px; flex-shrink: 0; }
+.phone-arcade .phone-row { justify-content: center; padding: 7px; }
+.phone-arcade .phone-row:first-child { border-left-width: 5px; }
+.phone-arcade .phone-row:last-child { background: #e0edff; }
 #phone-panel { display: flex; flex-direction: column; gap: 6px; padding: 6px 10px 12px; overflow: auto; min-height: 0; max-height: min(52dvh, 420px); }
 #phone-panel h3 { flex-shrink: 0; margin: 4px 0 0; font-size: 14px; }
 #phone-panel p { flex-shrink: 0; margin: 0 0 4px; font-size: 12px; line-height: 1.5; color: #3a4252; }

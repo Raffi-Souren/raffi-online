@@ -7,11 +7,12 @@ interface GameShelfNavProps {
   onBack: () => void
   /** Trim height for short landscape viewports. */
   compact?: boolean
+  backLabel?: string
   children?: ReactNode
 }
 
 /** Consistent "back to the shelf" strip shared by every game window. */
-export default function GameShelfNav({ onBack, compact = false, children }: GameShelfNavProps) {
+export default function GameShelfNav({ onBack, compact = false, backLabel = "Game shelf", children }: GameShelfNavProps) {
   return (
     <nav
       aria-label="Game navigation"
@@ -43,7 +44,7 @@ export default function GameShelfNav({ onBack, compact = false, children }: Game
         }}
         className="hover:bg-white active:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-700"
       >
-        <ArrowLeft size={15} /> Game shelf
+        <ArrowLeft size={15} /> {backLabel}
       </button>
       {children}
     </nav>

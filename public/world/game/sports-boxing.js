@@ -1,7 +1,7 @@
 /** Friendly direct-control park sparring, rendered with the shared human assets. */
 import * as THREE from 'three'
 import { createSportsActor } from './sports-actors.js'
-import { createBoxingMatch, stepBoxing, boxingAdvice, boxingWatchInput } from './sports-boxing-core.js'
+import { createBoxingMatch, stepBoxing, boxingCue, boxingAdvice, boxingWatchInput } from './sports-boxing-core.js'
 
 // Character animation supplies footwork; a small two-joint IK overlay keeps
 // actual skinned arms and attached gloves at the visible guard/punch targets.
@@ -10,49 +10,74 @@ function makeGloves(actor, scene, material, resources) {
   const normalized=name=>name.toLowerCase().replace(/[^a-z]/g,'')
   const find=(side,roles)=>bones.find(b=>roles.some(role=>normalized(b.name).endsWith(role+side)||normalized(b.name)===(side==='l'?'left':'right')+role))
   const arms=['l','r'].map(side=>({upper:find(side,['upperarm','arm']),elbow:find(side,['lowerarm','forearm']),hand:find(side,['hand','wrist'])}))
-  const geometry=new THREE.SphereGeometry(.125,12,8);resources.add(geometry)
-  const gloves=arms.map(()=>{const mesh=new THREE.Mesh(geometry,material);mesh.scale.set(.9,1.08,1.28);mesh.castShadow=true;scene.add(mesh);return mesh})
-  const rest=new Map(arms.flatMap(a=>[a.upper,a.elbow]).filter(Boolean).map(b=>[b,b.quaternion.clone()]))
-  const jointPosition=new THREE.Vector3(),handPosition=new THREE.Vector3(),from=new THREE.Vector3(),to=new THREE.Vector3(),target=new THREE.Vector3()
-  const delta=new THREE.Quaternion(),parentRotation=new THREE.Quaternion(),inverseParent=new THREE.Quaternion(),localDelta=new THREE.Quaternion()
-  const solve=(arm,point)=>{
+  const shell=new THREE.SphereGeometry(1,16,12),band=new THREE.CylinderGeometry(.087,.074,.083,16)
+  const tape=new THREE.MeshStandardMaterial({color:'#fff4d6',roughness:.66})
+  for(const item of [shell,band,tape])resources.add(item)
+  const gloves=arms.map(()=>{
+    const glove=new THREE.Group(),mitt=new THREE.Mesh(shell,material),cuff=new THREE.Mesh(band,tape)
+    mitt.scale.set(.116,.157,.124);mitt.position.y=.091;mitt.castShadow=true
+    cuff.position.y=-.039;glove.add(mitt,cuff);scene.add(glove)
+    return glove
+  })
+  const spine=actor.group.getObjectByName('spine_02')
+  const rest=[spine,...arms.flatMap(a=>[a.upper,a.elbow])].filter(Boolean).map(b=>[b,b.quaternion.clone()])
+  const v=()=>new THREE.Vector3()
+  const shoulder=v(),elbow=v(),wrist=v(),from=v(),to=v(),target=v(),direction=v(),pole=v(),up=v().set(0,1,0)
+  const delta=new THREE.Quaternion(),parentRotation=new THREE.Quaternion(),inverseParent=new THREE.Quaternion()
+  const rotate=(joint,rotation)=>{
+    joint.parent.getWorldQuaternion(parentRotation)
+    inverseParent.copy(parentRotation).invert().multiply(rotation).multiply(parentRotation)
+    joint.quaternion.premultiply(inverseParent)
+    joint.updateWorldMatrix(false,true)
+  }
+  // Resolve the elbow on the downward side of the shoulder-to-wrist line.
+  // One geometric solve avoids elbows flipping as the walk cycle blends.
+  const solve=(arm,point,side)=>{
     if(!arm.upper||!arm.elbow||!arm.hand)return false
-    for(let pass=0;pass<5;pass++)for(const joint of [arm.elbow,arm.upper]){
-      joint.getWorldPosition(jointPosition);arm.hand.getWorldPosition(handPosition)
-      from.copy(handPosition).sub(jointPosition);to.copy(point).sub(jointPosition)
-      if(from.lengthSq()<1e-8||to.lengthSq()<1e-8)continue
-      from.normalize();to.normalize();delta.setFromUnitVectors(from,to)
-      joint.parent.getWorldQuaternion(parentRotation);inverseParent.copy(parentRotation).invert()
-      localDelta.copy(inverseParent).multiply(delta).multiply(parentRotation)
-      joint.quaternion.premultiply(localDelta);joint.updateWorldMatrix(false,true)
-    }
+    arm.upper.getWorldPosition(shoulder);arm.elbow.getWorldPosition(elbow);arm.hand.getWorldPosition(wrist)
+    const a=shoulder.distanceTo(elbow),b=elbow.distanceTo(wrist)
+    const d=THREE.MathUtils.clamp(shoulder.distanceTo(point),Math.abs(a-b)+.001,a+b-.001)
+    direction.subVectors(point,shoulder).normalize()
+    pole.set(side*.36,-1,-.15).applyQuaternion(actor.group.quaternion)
+    pole.addScaledVector(direction,-pole.dot(direction)).normalize()
+    const along=(a*a-b*b+d*d)/(2*d)
+    to.copy(direction).multiplyScalar(along).addScaledVector(pole,Math.sqrt(Math.max(0,a*a-along*along)))
+    rotate(arm.upper,delta.setFromUnitVectors(from.subVectors(elbow,shoulder).normalize(),to.normalize()))
+    arm.elbow.getWorldPosition(elbow);arm.hand.getWorldPosition(wrist)
+    to.copy(shoulder).addScaledVector(direction,d).sub(elbow).normalize()
+    rotate(arm.elbow,delta.setFromUnitVectors(from.subVectors(wrist,elbow).normalize(),to))
     return true
   }
+  let guard=0
   return {
     reset(){for(const[bone,rotation]of rest)bone.quaternion.copy(rotation)},
-    update(fighter){
+    update(fighter,time,dt,beat){
+      for(const[bone,rotation]of rest)rotation.copy(bone.quaternion)
       actor.group.updateMatrixWorld(true)
-      const attack=fighter.attack
-      let extension=0,wind=0
-      if(attack){
-        const remaining=attack.impactAt-attack.elapsed
-        if(remaining>0)wind=THREE.MathUtils.clamp(attack.elapsed/attack.impactAt,0,1)
-        // Extension peaks exactly on the simulation's contact frame.
-        extension=attack.elapsed<attack.impactAt?Math.pow(THREE.MathUtils.clamp((attack.elapsed-(attack.impactAt-.15))/.15,0,1),1.4):Math.max(0,1-(attack.elapsed-attack.impactAt)/.22)
+      const attack=fighter.attack,back=attack&&attack.kind!=='jab'
+      guard+=((fighter.guarding?1:0)-guard)*(1-Math.exp(-25*dt))
+      const bob=Math.sin(time*8.4+beat)
+      const t=attack?attack.elapsed-attack.impactAt:-1
+      const extension=t<0?THREE.MathUtils.smoothstep(t,-.16,0):1-THREE.MathUtils.smoothstep(t,.018,.26)
+      const wind=attack&&t<0?Math.min(1,attack.elapsed/.3)*(1-extension):0
+      if(spine){
+        const lean=.10+.14*guard+.23*extension+.026*bob-.09*wind
+        const turn=(back?1:-1)*(.36*extension-.21*wind)-.09
+        delta.setFromEuler(new THREE.Euler(lean,turn,.045*bob))
+        delta.premultiply(actor.group.quaternion).multiply(parentRotation.copy(actor.group.quaternion).invert())
+        rotate(spine,delta)
       }
       for(const[i,arm]of arms.entries()){
-        const side=i===0?1:-1,lead=attack&&(attack.kind==='counter'||attack.kind==='body'?i===1:i===0)
-        const x=side*(fighter.guarding?.20:.25)*(lead?1-extension*.38:1)
-        const y=fighter.guarding?1.48:lead&&attack.kind==='body'?1.16:1.36
-        const z=(fighter.guarding?.32:.31)+(lead?extension*.54-wind*.06:0)
+        const side=i===0?1:-1,lead=attack&&(back?i===1:i===0)
+        const x=side*(.218-.074*guard-(lead?.13*extension:0))
+        const y=1.335+.027*bob+.15*guard+(lead?(attack.kind==='body'?-.18:.065)*extension:-.025*side)
+        const z=.31+side*.043+(lead?extension*.51-wind*.115:0)
         target.set(x,y,z);actor.group.localToWorld(target)
-        if(solve(arm,target)){
-          arm.hand.getWorldPosition(gloves[i].position);arm.hand.getWorldQuaternion(gloves[i].quaternion)
-          arm.elbow.getWorldPosition(from);from.subVectors(gloves[i].position,from).normalize()
-          // Cover the palm/fingers beyond the wrist joint, not just the cuff.
-          gloves[i].position.addScaledVector(from,.065)
-        }
-        else{gloves[i].position.copy(target);gloves[i].quaternion.copy(actor.group.quaternion)}
+        const glove=gloves[i]
+        if(solve(arm,target,side)){
+          arm.hand.getWorldPosition(glove.position)
+          glove.quaternion.setFromUnitVectors(up,from.subVectors(glove.position,elbow).normalize())
+        }else{glove.position.copy(target);glove.quaternion.copy(actor.group.quaternion)}
       }
     },
     status:arms.map(arm=>Boolean(arm.upper&&arm.elbow&&arm.hand)),
@@ -60,27 +85,79 @@ function makeGloves(actor, scene, material, resources) {
 }
 
 export async function createBoxing({aspect=1.6,mode='match',finish=()=>{},playSound=()=>{}}={}) {
-  const scene=new THREE.Scene();scene.background=new THREE.Color('#c0cfc5');scene.fog=new THREE.Fog('#c0cfc5',24,62)
-  const camera=new THREE.PerspectiveCamera(46,aspect,.1,80)
-  const frameCamera=value=>{const scale=Math.max(1,1.15/value);camera.position.set(3.9*scale,4.3*scale,6.9*scale);camera.lookAt(0,1.0,0);camera.aspect=value;camera.updateProjectionMatrix()}
+  const scene=new THREE.Scene();scene.background=new THREE.Color('#c3dde2');scene.fog=new THREE.Fog('#c3dde2',12,47)
+  const camera=new THREE.PerspectiveCamera(42,aspect,.08,80)
+  const viewYaw=1.08,viewCos=Math.cos(viewYaw),viewSin=Math.sin(viewYaw)
+  const model=createBoxingMatch({mode})
+  const focus=new THREE.Vector3(0,1.12,0)
+  let range=0
+  // Track the pair without orbiting: camera-relative controls never turn.
+  const track=dt=>{
+    const {player:p,opponent:o}=model
+    const blend=dt===0?1:1-Math.exp(-6*dt)
+    focus.x+=((p.x+o.x)/2-focus.x)*blend
+    focus.z+=((p.z+o.z)/2-focus.z)*blend
+    const dx=p.x-o.x,dz=p.z-o.z
+    const spread=Math.abs(viewCos*dx-viewSin*dz),depth=Math.abs(viewSin*dx+viewCos*dz)
+    const size=Math.max(4.8+.48*depth,(spread+1.75)*1.39/camera.aspect+.44*depth)
+    range+= (size-range)*(size>range?1:blend)
+    camera.position.set(focus.x+viewSin*range,focus.y+range*.47,focus.z+viewCos*range)
+    camera.lookAt(focus)
+  }
+  const frameCamera=value=>{camera.aspect=Math.max(.3,value);camera.updateProjectionMatrix();track(0)}
   frameCamera(aspect)
-  const viewYaw=Math.atan2(3.9,6.9),viewCos=Math.cos(viewYaw),viewSin=Math.sin(viewYaw)
   const resources=new Set(),mat=(color,extra={})=>{const m=new THREE.MeshStandardMaterial({color,roughness:.87,...extra});resources.add(m);return m}
-  const canvas=mat('#657f91'),edge=mat('#435b68'),chalk=mat('#e7e2ce'),iron=mat('#40584d'),wood=mat('#8a7352'),grass=mat('#748b67'),blue=mat('#446ca0',{roughness:.6}),gold=mat('#cba454',{roughness:.6})
+  const texture=(w,h,draw)=>{
+    const sheet=document.createElement('canvas');sheet.width=w;sheet.height=h
+    draw(sheet.getContext('2d'))
+    const map=new THREE.CanvasTexture(sheet);map.colorSpace=THREE.SRGBColorSpace
+    resources.add(map);return map
+  }
+  const cloth=texture(1024,1024,c=>{
+    c.fillStyle='#315675';c.fillRect(0,0,1024,1024)
+    c.strokeStyle='#b3c6cd';c.lineWidth=3;c.strokeRect(83,83,858,858)
+    c.strokeStyle='#7892a6';c.lineWidth=1.5;c.strokeRect(92,92,840,840)
+    c.translate(512,512);c.rotate(-viewYaw)
+    for(const r of [167,158,110]){
+      c.beginPath();c.arc(0,0,r,0,2*Math.PI);c.stroke()
+    }
+    c.textAlign='center';c.textBaseline='middle'
+    c.fillStyle='#91afc1';c.font='italic 900 101px Georgia';c.fillText('W',0,7)
+    c.font='bold 22px Arial'
+    for(const [word,sign]of [['WATERFRONT',1],['BOXING CLUB',-1]]){
+      for(let i=0;i<word.length;i++){
+        c.save();c.rotate((i-(word.length-1)/2)*.165*sign)
+        c.fillText(word[i],0,-133*sign);c.restore()
+      }
+    }
+    c.fillStyle='#ddca95'
+    for(const x of [-134,134]){c.beginPath();c.arc(x,0,6,0,2*Math.PI);c.fill()}
+  })
+  const canvas=mat('#ffffff',{map:cloth}),edge=mat('#20334b'),chalk=mat('#f4eace'),iron=mat('#354f55'),wood=mat('#9c6943'),grass=mat('#789368')
+  const blue=mat('#1264c9',{roughness:.44}),gold=mat('#ee8d24',{roughness:.44})
+  const nearRope=mat('#faefdf',{transparent:true,opacity:.22,depthWrite:false})
   const box=(x,y,z,w,h,d,material)=>{const g=new THREE.BoxGeometry(w,h,d);resources.add(g);const mesh=new THREE.Mesh(g,material);mesh.position.set(x,y,z);mesh.castShadow=true;mesh.receiveShadow=true;scene.add(mesh);return mesh}
-  box(0,-.15,0,28,.15,28,grass);box(0,.035,0,7.4,.3,7.4,edge);box(0,.195,0,6.8,.025,6.8,canvas)
-  for(const x of[-2.85,2.85])box(x,.213,0,.028,.006,5.7,chalk)
-  for(const z of[-2.85,2.85])box(0,.213,z,5.7,.006,.028,chalk)
-  box(0,.215,0,.07,.006,1.0,chalk);box(0,.215,0,1.0,.006,.07,chalk)
+  box(0,-.15,0,16,.15,16,grass);box(0,.035,0,7.4,.3,7.4,edge);box(0,.195,0,6.8,.025,6.8,canvas)
+  // East River and the distant waterfront beyond the park fence.
+  box(0,-.38,0,76,.08,76,mat('#6299ac',{roughness:.35}))
+  const skyline=new THREE.InstancedMesh(new THREE.BoxGeometry(),mat('#71899b'),38)
+  resources.add(skyline.geometry);resources.add(skyline)
+  const transform=new THREE.Matrix4()
+  for(let i=0;i<38;i++){
+    const height=2.2+Math.sin(i*74)**4*7
+    transform.makeScale(1.4, height, 1.7).setPosition(-21+(i%3)*1.6,height/2-.4,12-i*1.45)
+    skyline.setMatrixAt(i,transform)
+  }
+  scene.add(skyline)
   for(const x of[-3.35,3.35])for(const z of[-3.35,3.35]){box(x,.98,z,.16,1.56,.16,iron);box(x,1.13,z,.24,.82,.24,z>0?blue:gold)}
   const ropeGeometry=new THREE.CylinderGeometry(.024,.024,6.7,7);resources.add(ropeGeometry)
   for(const y of[.75,1.15,1.55])for(const side of[-1,1]){
-    const horizontal=new THREE.Mesh(ropeGeometry,chalk);horizontal.position.set(0,y,side*3.35);horizontal.rotation.z=Math.PI/2;scene.add(horizontal)
-    const vertical=new THREE.Mesh(ropeGeometry,chalk);vertical.position.set(side*3.35,y,0);vertical.rotation.x=Math.PI/2;scene.add(vertical)
+    const horizontal=new THREE.Mesh(ropeGeometry,side===1?nearRope:chalk);horizontal.position.set(0,y,side*3.35);horizontal.rotation.z=Math.PI/2;scene.add(horizontal)
+    const vertical=new THREE.Mesh(ropeGeometry,side===1?nearRope:chalk);vertical.position.set(side*3.35,y,0);vertical.rotation.x=Math.PI/2;scene.add(vertical)
   }
-  for(const x of[-6,6]){box(x,.48,-2.4,.72,.15,3.0,wood);box(x,.85,-2.75,.72,.63,.1,wood);for(const z of[-3.5,-1.3])box(x,.23,z,.45,.4,.1,iron)}
-  for(let x=-10;x<=10;x+=2)box(x,1.1,-8,.08,2.2,.08,iron)
-  for(const y of[.45,1.8])box(0,y,-8,20,.065,.065,iron)
+  for(const z of[-4,2]){box(-5.7,.48,z,.72,.12,3.0,wood);box(-6,.85,z,.1,.55,3,wood);for(const end of[-1.1,1.1])box(-5.7,.2,z+end,.45,.45,.1,iron)}
+  for(let z=-8;z<=8;z+=2)box(-7.8,.6,z,.07,1.32,.07,iron)
+  for(const y of[.45,1.24])box(-7.8,y,0,.055,.055,16,iron)
   scene.add(new THREE.HemisphereLight('#f1f5e6','#586a56',2.0))
   const sun=new THREE.DirectionalLight('#fff3db',2.2);sun.position.set(-8,15,9);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);Object.assign(sun.shadow.camera,{left:-8,right:8,top:8,bottom:-8,near:1,far:35});sun.shadow.normalBias=.025;scene.add(sun)
   const loaded=await Promise.allSettled([createSportsActor({id:'player'}),createSportsActor({id:'park:jules'})])
@@ -93,34 +170,80 @@ export async function createBoxing({aspect=1.6,mode='match',finish=()=>{},playSo
   const gloves=people.map((person,i)=>makeGloves(person,scene,i===0?blue:gold,resources))
   const ringGeometry=new THREE.RingGeometry(.43,.47,32);resources.add(ringGeometry)
   const markers=[blue,gold].map((_,i)=>{const material=new THREE.MeshBasicMaterial({color:i===0?'#81afe0':'#e4bd71',side:THREE.DoubleSide});resources.add(material);const mesh=new THREE.Mesh(ringGeometry,material);mesh.rotation.x=-Math.PI/2;mesh.position.y=.216;scene.add(mesh);return mesh})
-  const model=createBoxingMatch({mode});let finished=false,disposed=false
+  // One reusable card in camera space. Only repaint the texture when a
+  // message changes; the small timer underneath is scaled geometrically.
+  const cardMap=texture(512,104,()=>{})
+  const card=new THREE.Sprite(new THREE.SpriteMaterial({map:cardMap,depthTest:false,depthWrite:false}))
+  const meter=new THREE.Mesh(new THREE.PlaneGeometry(),new THREE.MeshBasicMaterial({depthTest:false,depthWrite:false,transparent:true}))
+  resources.add(card.material);resources.add(meter.geometry);resources.add(meter.material)
+  scene.add(camera);camera.add(card,meter);card.renderOrder=10;meter.renderOrder=11
+  let previous='',flash='',until=0,flashColor=''
+  const feedback=cue=>{
+    const p=model.player,watch=mode==='watch'
+    for(const e of model.events){
+      if(e.type==='touch'){
+        flash=e.who==='opponent'?'JULES  +1':e.points===2?'COUNTER  +2':'CLEAN TOUCH  +1'
+        flashColor=e.who==='opponent'?'#ffc582':'#a9dbff';until=model.time+.72
+      }else if(e.type==='guard'||e.type==='evade'||e.type==='miss'){
+        flash=e.type==='miss'?'OUT OF REACH':e.type==='evade'?'GOOD FOOTWORK':e.timed?'GREAT TIMING':'BLOCKED'
+        flashColor=e.timed?'#87f7bd':'#ffdf9a';until=model.time+(cue.counter?.18:.55)
+      }
+    }
+    let label='',color='#f4f3eb',progress=0
+    if(model.phase==='ready')label='BLUE   /   YOU'
+    else if(cue.guardNow){
+      label=p.stamina<12?'MOVE AWAY':p.guarding?'GUARD UP':watch?'TIMED GUARD':'GUARD NOW'
+      color='#87f7bd';progress=cue.wind/.34
+    }else if(cue.wind<Infinity){
+      label=model.opponent.attack.kind==='body'?'LOW TOUCH':'JAB COMING';color='#ffd298'
+    }else if(until>model.time){label=flash;color=flashColor}
+    else if(cue.counter&&p.stamina>=26){
+      label=cue.close?'COUNTER NOW':'STEP IN';color='#87f7bd';progress=(p.counterUntil-model.time)/.85
+    }
+    card.visible=!!label;meter.visible=progress>0
+    if(!label)return
+    if(previous!==label+color){
+      const c=cardMap.image.getContext('2d')
+      c.fillStyle='#112338';c.fillRect(0,0,512,104)
+      c.fillStyle=color;c.font='900 53px Arial';c.textAlign='center';c.textBaseline='middle'
+      c.fillText(label,256,53,466);previous=label+color;cardMap.needsUpdate=true
+    }
+    const half=Math.tan(camera.fov*Math.PI/360),width=Math.min(.45,half*camera.aspect*1.22)
+    card.position.set(0,half-width*.155,-1);card.scale.set(width,width*104/512,1)
+    meter.material.color.set(color)
+    meter.position.set((progress-1)*width/2,card.position.y-width*.10,-1)
+    meter.scale.set(width*progress,width*.019,1)
+  }
+  let finished=false,disposed=false
   const pose=dt=>{
+    const cue=boxingCue(model)
+    feedback(cue)
     for(const[i,fighter]of[model.player,model.opponent].entries()){
       if(dt===0)people[i].group.rotation.y=fighter.yaw
-      gloves[i].reset();people[i].update(dt,{x:fighter.x,y:.21,z:fighter.z,yaw:fighter.yaw,speed:fighter.speed,state:fighter.speed>.15?'walk':'idle'});gloves[i].update(fighter)
-      markers[i].position.set(fighter.x,.216,fighter.z)
+      gloves[i].reset();people[i].update(dt,{x:fighter.x,y:.21,z:fighter.z,yaw:fighter.yaw,speed:fighter.speed,state:fighter.speed>.15?'walk':'idle'});gloves[i].update(fighter,model.time,dt,i*Math.PI)
+      markers[i].position.set(fighter.x,.216+i*.001,fighter.z)
       const telegraph=i===1&&fighter.attack&&!fighter.attack.resolved
-      markers[i].material.color.set(telegraph?'#e49743':fighter.guarding?'#b2d8bf':i===0?'#81afe0':'#e4bd71')
-      markers[i].scale.setScalar(telegraph?1+fighter.attack.elapsed/fighter.attack.impactAt*.3:1)
+      markers[i].material.color.set(telegraph?(cue.guardNow?'#76ffac':'#ff942e'):fighter.guarding?'#e7f2ff':i===0?(cue.counter?'#76ffac':'#7bc4ff'):'#ffc267')
+      markers[i].scale.setScalar(telegraph?1+.65*cue.wind/fighter.attack.impactAt:1)
     }
   }
   pose(0)
   return {
     scene,camera,
     update(dt,input={}){
-      if(finished||disposed)return
+      if(finished||disposed||!Number.isFinite(dt)||dt<=0)return
       const movement=input.move||{x:0,z:0}
       const mx=Number.isFinite(movement.x)?movement.x:0,mz=Number.isFinite(movement.z)?movement.z:0
       const directed={...input,move:{x:mx*viewCos+mz*viewSin,z:-mx*viewSin+mz*viewCos}}
       stepBoxing(model,dt,mode==='watch'?boxingWatchInput(model):directed)
       for(const event of model.events){if(event.type==='bell')playSound('sports-bell');else if(event.type==='touch')playSound('boxing-touch');else if(event.type==='guard')playSound('boxing-guard');else if(event.type==='telegraph')playSound('ui-blip')}
-      pose(dt)
+      track(dt);pose(dt)
       if(model.phase==='done'){
         finished=true
         finish({won:model.winner==='player',scoreFor:model.score.player,scoreAgainst:model.score.opponent,bestMetric:model.defenses+model.counters,message:model.winner==='draw'?'Jules: “Even round. Good work — touch gloves.”':model.winner==='player'?'Jules: “Clean touches and good timing. Your round.”':'Jules: “Good practice. Keep watching the wind-up.”'})
       }
     },
-    hud(){return {title:mode==='practice'?'BOXING · FRIENDLY PRACTICE':mode==='watch'?'BOXING · WATCH THE TIMING':'BOXING · FRIENDLY ROUND',score:`YOU ${model.score.player} — ${model.score.opponent} JULES · ${mode==='practice'?'PRACTICE':Math.ceil(model.timeLeft)+'s'} · STAMINA ${Math.round(model.player.stamina)}%`,status:boxingAdvice(model),instruction:'WASD / stick: move · Space: jab · Q: counter · E: guard. A timed guard opens a two-point counter.',primaryLabel:'JAB',secondaryLabel:'COUNTER',guardLabel:'GUARD'}},
+    hud(){return {title:mode==='practice'?'BOXING · FRIENDLY PRACTICE':mode==='watch'?'BOXING · WATCH THE TIMING':'BOXING · FIRST TO 9',score:`YOU ${model.score.player} — ${model.score.opponent} JULES · ${mode==='practice'?'PRACTICE':Math.ceil(model.timeLeft)+'s'} · STAMINA ${Math.round(model.player.stamina)}%`,status:boxingAdvice(model),instruction:'Move with WASD or stick · Space to jab · E to guard · Q to counter after a timed guard or dodge.',primaryLabel:'JAB',secondaryLabel:'COUNTER',guardLabel:'GUARD'}},
     snapshot(){return structuredClone({...model,mode,inputBasis:{right:{x:viewCos,z:-viewSin},forward:{x:-viewSin,z:-viewCos}},riggedGloves:gloves.map(g=>g.status),advice:boxingAdvice(model)})},
     resize(value){frameCamera(value)},
     dispose(){if(disposed)return;disposed=true;for(const person of people)person.dispose();for(const resource of resources)resource.dispose();sun.shadow.map?.dispose();sun.shadow.mapPass?.dispose();scene.clear()},

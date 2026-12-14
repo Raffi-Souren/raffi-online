@@ -7,7 +7,7 @@
 export type ChangeKind = "new" | "mix" | "tweak" | "fix" | "retired"
 
 /** Somewhere on the desktop a line can open. */
-export type ChangeLink = "radio" | "news" | "scores" | "talks" | "studio" | "world" | "games" | "blogroll" | "system" | "replay" | "startup" | "about"
+export type ChangeLink = "articles" | "room" | "radio" | "news" | "scores" | "talks" | "studio" | "world" | "games" | "blogroll" | "system" | "replay" | "startup" | "about"
 
 export interface Change {
   kind: ChangeKind
@@ -30,6 +30,22 @@ export const CHANGE_KINDS: Record<ChangeKind, { mark: string; label: string }> =
 }
 
 export const CHANGELOG: readonly ChangeDay[] = [
+  {
+    date: "2026-12-13",
+    changes: [
+      { kind: "new", open: "room", text: "Marni’s on the sofa. Pet him, but keep an eye on his tail." },
+      { kind: "new", open: "room", text: "Channel 07 has the scores. Turn the TV to 08 for MTV BADCO, starting with Hard Rock New Year’s Eve and winding back to Molly World." },
+      { kind: "mix", open: "room", text: "My monthly Spotify playlists and a few favorites are on the iPod. The Aiwa links straight to the latest month." },
+      { kind: "new", text: "Use Send feedback in Start to report a bug or suggest a feature on GitHub." },
+      { kind: "new", open: "articles", text: "Notes picks up new essays from my Substack each week. The latest one is “Outsourcing thinking.”" },
+      { kind: "tweak", open: "room", text: "Eight BADCOMPANY flyers are up over the IBM. Click one to read the lineup or grab a spray can and tag the wall." },
+      { kind: "new", open: "world", text: "Six arcade cabinets on Willow Place. Catch a slipstream in Borough Grand Prix, or head to the waterfront for soccer, tennis and boxing." },
+      { kind: "tweak", open: "games", text: "Minesweeper, Brick Breaker and Snake stay on the desktop. Find Parachute on the iPod." },
+      { kind: "new", open: "room", text: "There’s a hoop on the wall next to my college posters. Take ten shots and beat your best in Room Hoops." },
+      { kind: "mix", open: "room", text: "Drag either record to scratch it. The iPod on my desk has a working click wheel." },
+      { kind: "new", open: "room", text: "Zoom Out on the taskbar puts the desktop back on my desk in Brooklyn Heights. Flip through my records, look under the decks or take the front door into Raffi World." },
+    ],
+  },
   {
     date: "2026-12-12",
     changes: [
@@ -162,3 +178,17 @@ export function changeDayLabel(date: string) {
   const [year, month, day] = date.split("-").map(Number)
   return new Intl.DateTimeFormat("en-US", { timeZone: "UTC", weekday: "long", month: "long", day: "numeric", year: "numeric" }).format(Date.UTC(year, month - 1, day, 12))
 }
+
+export const issuesUrl = "https://github.com/Raffi-Souren/raffi-online/issues"
+
+// Only send the blank prompts. The visitor reviews and submits on GitHub.
+function issueDraft(title: string, prompts: string[]) {
+  const body = prompts.map(prompt => "### " + prompt + "\n\n").join("\n")
+  return issuesUrl + "/new?" + new URLSearchParams({ title, body })
+}
+
+export const feedbackLinks = [
+  { label: "Report a bug", href: issueDraft("[Bug] ", ["Where did it happen?", "Steps to reproduce", "What did you expect?", "What happened instead?", "Browser and device (optional)"]) },
+  { label: "Suggest a feature", href: issueDraft("[Idea] ", ["What would you like to do?", "Where would this fit?", "How would it help?"]) },
+  { label: "View issues", href: issuesUrl },
+]

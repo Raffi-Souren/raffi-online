@@ -21,9 +21,11 @@ try {
     const page = await context.newPage()
     const errors = []
     page.on("pageerror", (error) => errors.push(error.message))
-    await page.goto(`${base}/?app=games`, { waitUntil: "domcontentloaded" })
-    await page.getByRole("button", { name: /Dead Wax/ }).click()
-    const game = page.locator(SELECTOR)
+    await page.goto(`${base}/?app=world`, { waitUntil: "domcontentloaded" })
+    const world = page.locator('[role="dialog"][data-window-id="world"]')
+    await world.getByRole("button", { name: "Arcade", exact: true }).click()
+    await world.getByRole("button", { name: "Play Dead Wax", exact: true }).click()
+    const game = world.locator(SELECTOR)
     const view = game.locator("canvas")
     await page.getByRole("button", { name: "Start a run", exact: true }).click()
 

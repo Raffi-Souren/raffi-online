@@ -269,6 +269,32 @@ export default function GlobalAudioPlayer() {
   // gesture, so waiting for an effect or a network round trip would need a second tap.
   useEffect(() => {
     registerEngine({
+      holdPick: (url) => {
+        const widget = widgetRef.current
+        if (!widget || readyUrlRef.current !== url || liveStartRef.current || !audibleRef.current) return
+        // A finger on the platter stops the record immediately. Keep the
+        // transport armed so the regular pause fade never races the scratch.
+        try {
+          stopFade(false)
+          clearNudge()
+          widget.pause()
+        } catch {
+          return
+        }
+        return (seconds) => {
+          if (widgetRef.current !== widget || currentUrlRef.current !== url || readyUrlRef.current !== url ||
+              liveStartRef.current || !isPlayingRef.current || brokenRef.current) return
+          try {
+            widget.seekTo(seconds * 1000)
+            widget.play()
+            setCurrentTime(seconds)
+            if (gainRef.current < 1) fadeTo(1, 80)
+          } catch {
+            // If the widget went away, keep the regular retry control usable.
+            pauseTrack()
+          }
+        }
+      },
       startInGesture: (url) => {
         const widget = widgetRef.current
         if (!widget || readyUrlRef.current !== url) return false
@@ -316,7 +342,7 @@ export default function GlobalAudioPlayer() {
       },
     })
     return () => registerEngine(null)
-  }, [registerEngine, clearNudge, playOutsideTap, silenceForStart, applyVolume])
+  }, [registerEngine, clearNudge, playOutsideTap, silenceForStart, applyVolume, fadeTo, stopFade, pauseTrack, setCurrentTime])
 
   // Warm the player once the page settles, so the first "Tune in" starts inside its tap.
   useEffect(() => {

@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { CIRCUIT_LENGTH, PICKUPS, RACE_LAPS, createRace, racePosition, stepRace, type KartInput } from "./kart-race"
+import { CIRCUIT_LENGTH, DRAFT_TIME, PICKUPS, RACE_LAPS, createRace, racePosition, stepRace, type KartInput } from "./kart-race"
 
 const idle: KartInput = { steer: 0, throttle: false, brake: false, drift: false, bend: 0 }
 const gas: KartInput = { ...idle, throttle: true }
@@ -150,6 +150,43 @@ test("braking stops the kart and coasting does not accelerate", () => {
   assert.equal(race.speed, 0)
 })
 
+test("tires settle into a turn, slide across a drift reversal and regain grip on release", () => {
+  for (const rate of [30, 60, 120]) {
+    const race = createRace()
+    race.status = "racing"
+    race.speed = 46
+    advance(race, { ...gas, steer: 1 }, 0.1, rate)
+    assert.ok(race.lateralSpeed > 4 && race.lateralSpeed < 5.2)
+    assert.ok(Math.abs(race.lane - 0.2804) < 0.001)
+    advance(race, { ...gas, steer: -1, drift: true }, 1 / 30, rate)
+    assert.ok(race.lateralSpeed > 0)
+    advance(race, { ...gas, steer: -1, drift: true }, 0.2, rate)
+    assert.ok(race.lateralSpeed < -4)
+    advance(race, gas, 0.4, rate)
+    assert.ok(Math.abs(race.lateralSpeed) < 0.01)
+    race.lane = -10.49
+    race.lateralSpeed = -5
+    stepRace(race, { ...gas, steer: -1 }, 1 / rate)
+    assert.equal(race.lane, -10.5)
+    assert.equal(race.lateralSpeed, 0)
+  }
+})
+
+test("a pickup uses the lane at the instant of crossing, even on slow frames", () => {
+  for (const rate of [20, 120]) {
+    for (const direction of [-1, 1]) {
+      const race = createRace()
+      race.status = "racing"
+      race.speed = 46
+      race.distance = PICKUPS[0].distance - 0.1
+      race.lane = 2 - direction * 0.03
+      race.lateralSpeed = direction * 5.2
+      advance(race, { ...gas, steer: direction }, 0.05, rate)
+      assert.equal(race.pickups, direction > 0 ? 1 : 0)
+    }
+  }
+})
+
 test("a charged drift boosts on release; tapping drift or drifting at rest does not", () => {
   const race = createRace()
   race.status = "racing"
@@ -166,6 +203,68 @@ test("a charged drift boosts on release; tapping drift or drifting at rest does 
   assert.equal(race.driftCharge, 0)
   advance(race, gas, 0.3)
   assert.ok(race.speed > 46)
+})
+
+function behindRival(gap = 12, lane = 0) {
+  const race = createRace()
+  race.status = "racing"
+  race.distance = 155
+  race.speed = 46
+  race.lane = lane
+  Object.assign(race.rivals[4], { distance: race.distance + gap, speed: 46 })
+  return race
+}
+
+test("following a rival earns one automatic slingshot with a cooldown, without warping distance", () => {
+  for (const rate of [30, 60, 120]) {
+    const race = behindRival()
+    advance(race, gas, 0.8, rate)
+    assert.equal(race.draftTarget, 4)
+    assert.ok(Math.abs(race.draftCharge - 0.8) < 1e-8)
+    assert.equal(race.boost, 0)
+    race.status = "paused"
+    const paused = structuredClone(race)
+    advance(race, idle, 3, rate)
+    assert.deepEqual(race, paused)
+    race.status = "racing"
+    const frames = Math.ceil(DRAFT_TIME * rate)
+    for (let i = rate * 0.8; i < frames; i++) stepRace(race, gas, 1 / rate)
+    assert.equal(race.slingshots, 1)
+    assert.equal(race.boostSource, "slingshot")
+    assert.equal(race.draftCharge, 0)
+    assert.ok(Math.abs(race.distance - 155 - 46 * frames / rate) < 1e-7)
+    advance(race, gas, 0.5, rate)
+    assert.ok(race.speed > 55 && race.speed <= 63)
+    advance(race, gas, 0.8, rate)
+    Object.assign(race.rivals[4], { distance: race.distance + 15, lane: race.lane })
+    advance(race, gas, 1.2, rate)
+    assert.ok(race.draftCooldown > 0)
+    assert.equal(race.draftCharge, 0)
+    assert.equal(race.slingshots, 1)
+  }
+})
+
+test("drafting requires a clean line and throttle, and breaks on brake, drift or loss of position", () => {
+  for (const race of [behindRival(-8), behindRival(1), behindRival(24), behindRival(12, 3)]) {
+    advance(race, gas, 0.5)
+    assert.equal(race.draftCharge, 0)
+  }
+  for (const input of [idle, { ...gas, brake: true }, { ...gas, steer: 1, drift: true }]) {
+    const race = behindRival()
+    advance(race, gas, 0.9)
+    assert.ok(race.draftCharge > 0)
+    stepRace(race, input, 1 / 60)
+    assert.equal(race.draftCharge, 0)
+    assert.equal(race.slingshots, 0)
+  }
+  const race = behindRival()
+  advance(race, gas, 0.75)
+  race.lane = 3
+  advance(race, gas, 0.15)
+  assert.ok(race.draftCharge > 0 && race.draftCharge < 0.75)
+  advance(race, gas, 0.5)
+  assert.equal(race.draftCharge, 0)
+  assert.equal(race.slingshots, 0)
 })
 
 test("pickups require passing their lane, cannot be recollected, and respawn next lap", () => {

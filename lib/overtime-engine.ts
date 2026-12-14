@@ -26,6 +26,9 @@ export interface Car {
   steering: number
   accelerator: number
 }
+// Unit quaternion in x, y, z, w order. Pose snapshots share it safely because
+// each fixed step replaces the rotation instead of mutating its components.
+type Rotation = readonly [number, number, number, number]
 export interface Ball {
   x: number
   z: number
@@ -33,7 +36,9 @@ export interface Ball {
   vz: number
   height: number
   vy: number
-  spin: number
+  rotation: Rotation
+  angularX: number
+  angularZ: number
 }
 export interface BoostPad {
   x: number
@@ -43,7 +48,7 @@ export interface BoostPad {
 export interface SoccerPose {
   player: Pick<Car, "x" | "z" | "angle" | "height">
   rival: Pick<Car, "x" | "z" | "angle" | "height">
-  ball: Pick<Ball, "x" | "z" | "height" | "spin">
+  ball: Pick<Ball, "x" | "z" | "height" | "rotation">
 }
 export interface SoccerMatch {
   phase: MatchPhase
@@ -82,11 +87,14 @@ function createCar(x: number, angle: number): Car {
     accelerator: 0,
   }
 }
+function createBall(): Ball {
+  return { x: 0, z: 0, vx: 0, vz: 0, height: BALL_RADIUS, vy: 0, rotation: [0, 0, 0, 1], angularX: 0, angularZ: 0 }
+}
 function kickoff(match: SoccerMatch) {
   match.rallyElapsed = 0
   match.player = createCar(-15, 0)
   match.rival = { ...createCar(15, Math.PI), z: 3 }
-  match.ball = { x: 0, z: 0, vx: 0, vz: 0, height: BALL_RADIUS, vy: 0, spin: 0 }
+  match.ball = createBall()
   match.pads.forEach((pad) => {
     pad.cooldown = 0
   })
@@ -108,7 +116,7 @@ export function createMatch(): SoccerMatch {
     previousPose: null,
     player: createCar(-15, 0),
     rival: { ...createCar(15, Math.PI), z: 3 },
-    ball: { x: 0, z: 0, vx: 0, vz: 0, height: BALL_RADIUS, vy: 0, spin: 0 },
+    ball: createBall(),
     pads: [-1, 1].flatMap((side) => [-12, 0, 12].map((x) => ({ x, z: side * 11, cooldown: 0 }))),
   }
 }
@@ -254,12 +262,43 @@ function scoreGoal(match: SoccerMatch, team: "blue" | "orange") {
   match.player.boosting = false
   match.rival.boosting = false
 }
+function rotation(x: number, y: number, z: number, w: number): Rotation {
+  const norm = Math.hypot(x, y, z, w)
+  return [x / norm, y / norm, z / norm, w / norm]
+}
+
+function rollBall(ball: Ball, kicked: boolean, dt: number) {
+  // At contact, the velocity of the point touching the turf is zero. A lofted
+  // shot keeps its angular velocity until the next kick or landing.
+  if (kicked || ball.height <= BALL_RADIUS) {
+    ball.angularX = ball.vz / BALL_RADIUS
+    ball.angularZ = -ball.vx / BALL_RADIUS
+  }
+  const speed = Math.hypot(ball.angularX, ball.angularZ)
+  if (!speed) return
+  const half = speed * dt * 0.5
+  const s = Math.sin(half) / speed
+  const ax = ball.angularX * s,
+    az = ball.angularZ * s,
+    c = Math.cos(half)
+  const [x, y, z, w] = ball.rotation
+  // Pre-multiply by the world-space roll so a change of direction doesn't
+  // reset the panels or accumulate rotations around the ball's local axes.
+  ball.rotation = rotation(
+    c * x + ax * w - az * y,
+    c * y + az * x - ax * z,
+    c * z + az * w + ax * y,
+    c * w - ax * x - az * z,
+  )
+}
+
 function physics(match: SoccerMatch, input: DriveInput, dt: number) {
   drive(match.player, input, dt)
   drive(match.rival, rivalInput(match), dt)
   bumpCars(match.player, match.rival)
-  if (hitBall(match.player, match.ball)) match.hits++
-  hitBall(match.rival, match.ball)
+  const playerHit = hitBall(match.player, match.ball)
+  if (playerHit) match.hits++
+  const rivalHit = hitBall(match.rival, match.ball)
   const ball = match.ball
   const resistance = Math.exp(-0.23 * dt)
   ball.vx *= resistance
@@ -271,7 +310,7 @@ function physics(match: SoccerMatch, input: DriveInput, dt: number) {
   }
   ball.x += ball.vx * dt
   ball.z += ball.vz * dt
-  ball.spin += (Math.hypot(ball.vx, ball.vz) * dt) / BALL_RADIUS
+  rollBall(ball, playerHit || rivalHit, dt)
   ball.vy -= 17 * dt
   ball.height += ball.vy * dt
   if (ball.height < BALL_RADIUS) {
@@ -311,8 +350,8 @@ function physics(match: SoccerMatch, input: DriveInput, dt: number) {
 
 function snapshotPose(match: SoccerMatch): SoccerPose {
   const car = ({ x, z, angle, height }: Car) => ({ x, z, angle, height })
-  const { x, z, height, spin } = match.ball
-  return { player: car(match.player), rival: car(match.rival), ball: { x, z, height, spin } }
+  const { x, z, height, rotation } = match.ball
+  return { player: car(match.player), rival: car(match.rival), ball: { x, z, height, rotation } }
 }
 
 // Render between completed physics steps. No smoothed values feed back into collisions.
@@ -329,6 +368,10 @@ export function matchPose(match: SoccerMatch): SoccerPose {
     height: lerp(a.height, b.height),
     angle: a.angle + turnAngle(b.angle - a.angle) * alpha,
   })
+  // One 120 Hz step is at most 0.283 radians, so consecutive quaternions
+  // always share a hemisphere. Normalized interpolation takes the short arc.
+  const a = previous.ball.rotation,
+    b = current.ball.rotation
   return {
     player: car(previous.player, current.player),
     rival: car(previous.rival, current.rival),
@@ -336,7 +379,7 @@ export function matchPose(match: SoccerMatch): SoccerPose {
       x: lerp(previous.ball.x, current.ball.x),
       z: lerp(previous.ball.z, current.ball.z),
       height: lerp(previous.ball.height, current.ball.height),
-      spin: lerp(previous.ball.spin, current.ball.spin),
+      rotation: rotation(lerp(a[0], b[0]), lerp(a[1], b[1]), lerp(a[2], b[2]), lerp(a[3], b[3])),
     },
   }
 }

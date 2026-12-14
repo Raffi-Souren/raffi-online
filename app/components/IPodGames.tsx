@@ -1,7 +1,12 @@
 "use client"
 
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react"
+import { createPortal } from "react-dom"
 import { useWindowActivity } from "../../components/ui/WindowShell"
+import { loadGameProgress } from "@/lib/game-utils"
+import { readBest, submitBest } from "@/lib/personal-bests"
+import { SCOREBOARDS } from "@/lib/scoreboards"
+import ScoreEntry from "./ScoreEntry"
 import {
   createParachute,
   queueSnakeTurn,
@@ -36,6 +41,70 @@ const HIGHLIGHT = "#316490"
 const PAPER = "#eaf0db"
 
 const lcdFont = '"Lucida Grande", "Trebuchet MS", sans-serif'
+
+function parachuteBest() {
+  // Carry over the old desktop game's per-level records.
+  const { highScores } = loadGameProgress("parachute")
+  const legacy = Object.values(highScores).reduce((best, score) => Math.max(best, score), 0)
+  return (legacy ? submitBest("parachute", legacy, "high").best : readBest("parachute")) ?? 0
+}
+
+// Keep the form outside the scaled LCD so the nickname field and leaderboard
+// scroll independently of the screen's drag-to-steer gesture.
+function ParachuteScores({ score, level }: { score: number; level: number }) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  const [requested, setRequested] = useState(false)
+  const board = SCOREBOARDS.parachute
+  if (!Number.isSafeInteger(score) || score < 0 || score > board.maxScore) return null
+  return (
+    <>
+      <button
+        type="button"
+        aria-haspopup="dialog"
+        onPointerDown={(event) => event.stopPropagation()}
+        onKeyDown={(event) => {
+          if (event.key === " " || event.key === "Enter") event.stopPropagation()
+        }}
+        onClick={() => {
+          setRequested(true)
+          dialog.current?.showModal()
+        }}
+        style={{
+          pointerEvents: "auto", minHeight: 44, padding: "0 16px", borderRadius: 4,
+          background: HIGHLIGHT, color: "#fff", fontSize: 12, fontWeight: 700,
+        }}
+      >
+        High scores
+      </button>
+      {createPortal(
+        <dialog
+          ref={dialog}
+          aria-label="Parachute high scores"
+          onKeyDown={(event) => event.stopPropagation()}
+          onKeyUp={(event) => event.stopPropagation()}
+          onPointerDown={(event) => event.stopPropagation()}
+          className="backdrop:bg-black/60 max-sm:[&_input]:!text-base"
+          style={{
+            margin: "auto", width: "min(420px, 92vw)", maxHeight: "calc(100dvh - 32px)",
+            overflowY: "auto", overscrollBehavior: "contain", borderRadius: 8, padding: "0 14px 14px",
+            color: INK, background: PAPER, fontSize: 14,
+          }}
+        >
+          <header style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+            <strong>Parachute</strong>
+            <button type="button" style={{ minHeight: 44, color: HIGHLIGHT }} onClick={() => dialog.current?.close()}>
+              Close
+            </button>
+          </header>
+          <p>View the leaderboard or save this score under a public nickname.</p>
+          {level > board.maxLevel && <p>Level {level} appears as level {board.maxLevel} on this leaderboard.</p>}
+          {requested && <ScoreEntry gameName="parachute" score={score} level={Math.min(level, board.maxLevel)} />}
+        </dialog>,
+        document.body,
+      )}
+    </>
+  )
+}
 
 interface Brick {
   x: number
@@ -157,7 +226,7 @@ const IPodGame = forwardRef<IPodGameHandle, IPodGameProps>(function IPodGame({ g
     parachuteRef.current = null
     snakeRef.current = null
     parachuteTargetRef.current = 200
-    setHud((previous) => ({ score: 0, lives: 3, level: 1, best: previous.best }))
+    setHud({ score: 0, lives: 3, level: 1, best: bestRef.current })
   }
 
   const start = () => {
@@ -240,6 +309,7 @@ const IPodGame = forwardRef<IPodGameHandle, IPodGameProps>(function IPodGame({ g
   }, [])
 
   useEffect(() => {
+    bestRef.current = game === "parachute" ? parachuteBest() : 0
     reset()
     setPhaseBoth("ready")
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -260,9 +330,13 @@ const IPodGame = forwardRef<IPodGameHandle, IPodGameProps>(function IPodGame({ g
     let accumulator = 0
     const STEP = 16
 
-    const finish = (score: number) => {
-      bestRef.current = Math.max(bestRef.current, score)
-      setHud((previous) => ({ ...previous, score, best: bestRef.current }))
+    const finish = (score: number, level?: number) => {
+      // Lifting a finger that was steering as the run ended must not restart it.
+      gesture.current = null
+      const stored = game === "parachute" ? submitBest("parachute", score, "high").best : null
+      const best = Math.max(bestRef.current, score, stored ?? 0)
+      bestRef.current = best
+      setHud((previous) => ({ ...previous, score, best, level: level ?? previous.level }))
       setPhaseBoth("over")
     }
 
@@ -358,7 +432,7 @@ const IPodGame = forwardRef<IPodGameHandle, IPodGameProps>(function IPodGame({ g
         missileSpeed: 2.2 + level * 0.3,
         spawnRate: Math.max(900, 2200 - level * 220),
       })
-      if (state.lives <= 0) return finish(state.score)
+      if (state.lives <= 0) return finish(state.score, level)
       setHud((previous) =>
         previous.score === state.score && previous.lives === state.lives && previous.level === level
           ? previous
@@ -459,7 +533,7 @@ const IPodGame = forwardRef<IPodGameHandle, IPodGameProps>(function IPodGame({ g
   const meta = IPOD_GAMES.find((entry) => entry.id === game)!
   const overlay =
     phase === "ready"
-      ? { title: meta.name, body: `${meta.hint}. Tap screen or press center to start.` }
+      ? { title: game === "parachute" && hud.best ? `Parachute · Best ${hud.best}` : meta.name, body: `${meta.hint}. Tap screen or press center to start.` }
       : phase === "paused"
         ? { title: "Paused", body: "Tap screen or press center to resume." }
         : phase === "over"
@@ -547,6 +621,9 @@ const IPodGame = forwardRef<IPodGameHandle, IPodGameProps>(function IPodGame({ g
         >
           <p style={{ fontSize: 13, fontWeight: 700 }}>{overlay.title}</p>
           <p style={{ fontSize: 10, lineHeight: 1.35 }}>{overlay.body}</p>
+          {phase === "over" && game === "parachute" && active && !minimized && (
+            <ParachuteScores score={hud.score} level={hud.level} />
+          )}
         </div>
       )}
     </div>

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react"
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Flag, Pause, Play, RotateCcw, Zap } from "lucide-react"
 import { useWindowActivity } from "../../components/ui/WindowShell"
-import { createRace, currentLap, formatRaceTime, racePosition, stepRace, type RaceStatus } from "../../lib/kart-race"
+import { createRace, currentLap, DRAFT_TIME, DRIFT_READY, formatRaceTime, racePosition, stepRace, type RaceState, type RaceStatus } from "../../lib/kart-race"
 import { createKartScene, trackBend } from "../../lib/kart-scene"
 import ScoreEntry from "./ScoreEntry"
 import GameJoystick from "../../components/ui/GameJoystick"
@@ -38,6 +38,44 @@ const shellButton: CSSProperties = {
   fontWeight: 700,
 }
 
+function raceMeter(race: RaceState) {
+  if (race.wasDrifting) {
+    const ready = race.driftCharge >= DRIFT_READY
+    return {
+      label: ready ? "Release to boost!" : "Hold the drift",
+      name: "Drift charge",
+      progress: Math.min(1, race.driftCharge / DRIFT_READY),
+      color: ready ? "#ffe27a" : "#ff9754",
+    }
+  }
+  if (race.boostSource) {
+    const slingshot = race.boostSource === "slingshot"
+    return {
+      label: slingshot ? "Slingshot! Pass now" : race.boostSource === "drift" ? "Drift boost!" : "Record boost!",
+      name: "Boost remaining",
+      progress: race.boost / race.boostDuration,
+      color: slingshot ? "#65ffda" : "#ffce61",
+    }
+  }
+  const rival = race.rivals[race.draftTarget]
+  if (race.draftCharge > 0) {
+    return {
+      label: rival ? `Drafting ${rival.name}` : "Line up again",
+      name: "Slipstream charge",
+      progress: race.draftCharge / DRAFT_TIME,
+      color: "#68eaff",
+    }
+  }
+  return {
+    label: race.draftCooldown > 0
+      ? `Draft in ${Math.ceil(race.draftCooldown)}s`
+      : race.elapsed < 4 ? "Follow blue arrows" : `${race.pickups} records collected`,
+    name: "Slipstream charge",
+    progress: 0,
+    color: "#fff9e5",
+  }
+}
+
 export default function KartGame() {
   const { active } = useWindowActivity()
   const [landscape, setLandscape] = useState(false)
@@ -70,10 +108,8 @@ export default function KartGame() {
     position: 6,
     speed: 0,
     time: "0:00.00",
-    boost: 0,
-    drift: 0,
+    meter: raceMeter(raceRef.current),
     countdown: 3,
-    pickups: 0,
   })
   const [map, setMap] = useState({ points: "", x: 50, y: 86, rivals: [] as { x: number; y: number }[] })
 
@@ -160,7 +196,8 @@ export default function KartGame() {
         )
         scene.render(race, dt, steer)
       }
-      if (race.status !== previousStatus) {
+      const changedStatus = race.status !== previousStatus
+      if (changedStatus) {
         setStatus(race.status)
         previousStatus = race.status
       }
@@ -178,7 +215,7 @@ export default function KartGame() {
         })
       }
       if (race.status !== "finished") savedFinish = false
-      if (timestamp - previousHud > 80) {
+      if (changedStatus || timestamp - previousHud > 65) {
         previousHud = timestamp
         setHud({
           lap: currentLap(race),
@@ -186,10 +223,8 @@ export default function KartGame() {
           position: racePosition(race),
           speed: Math.round(race.speed * 2.4),
           time: formatRaceTime(race.elapsed),
-          boost: race.boost,
-          drift: race.driftCharge,
+          meter: raceMeter(race),
           countdown: Math.max(1, Math.ceil(race.countdown)),
-          pickups: race.pickups,
         })
         const point = scene.mapPosition(race.distance)
         setMap((previous) => ({
@@ -467,30 +502,28 @@ export default function KartGame() {
             bottom: 12,
             textAlign: "right",
             color: "#fff9e5",
-            textShadow: "0 2px 4px #1c4058",
+            background: "#132f44db",
+            borderRadius: 8,
+            padding: "6px 10px 9px",
+            fontVariantNumeric: "tabular-nums",
+            pointerEvents: "none",
           }}
         >
           <strong style={{ fontSize: 34, fontStyle: "italic", lineHeight: 1 }}>{hud.speed}</strong>
           <span style={{ fontSize: 11 }}> km/h</span>
-          <div style={{ marginTop: 4, fontWeight: 800, fontSize: 12 }}>
-            {hud.boost > 0
-              ? "Boost!"
-              : hud.drift >= 0.65
-                ? "Release drift for boost"
-                : hud.drift > 0
-                  ? "Hold that drift…"
-                  : `${hud.pickups} records collected`}
+          <div style={{ marginTop: 3, fontWeight: 800, fontSize: 12, color: hud.meter.color }}>
+            {hud.meter.label}
           </div>
           <div
             role="meter"
-            aria-label="Drift charge"
+            aria-label={hud.meter.name}
             aria-valuemin={0}
             aria-valuemax={100}
-            aria-valuenow={Math.round((hud.drift / 1.6) * 100)}
+            aria-valuenow={Math.round(hud.meter.progress * 100)}
             style={{
               width: 116,
               height: 6,
-              background: "#23495b80",
+              background: "#ffffff30",
               borderRadius: 3,
               marginTop: 5,
               marginLeft: "auto",
@@ -499,9 +532,9 @@ export default function KartGame() {
           >
             <div
               style={{
-                width: `${Math.min(100, hud.boost > 0 ? 100 : (hud.drift / 1.6) * 100)}%`,
+                width: `${hud.meter.progress * 100}%`,
                 height: "100%",
-                background: hud.boost > 0 ? "#55e4ed" : "#ffc768",
+                background: hud.meter.color,
               }}
             />
           </div>
@@ -522,7 +555,7 @@ export default function KartGame() {
             }}
           >
             <strong style={{ fontSize: 92, lineHeight: 1 }}>{hud.countdown}</strong>
-            <span style={{ fontWeight: 700, marginTop: 12 }}>Hold the gas. Find your line.</span>
+            <span style={{ fontWeight: 700, marginTop: 12 }}>Hold the gas. Follow the blue arrows.</span>
           </div>
         )}
         {overlay && !error && (
@@ -586,7 +619,7 @@ export default function KartGame() {
                     ? "Three laps along the waterfront. Five rivals. A trunk full of records."
                     : status === "paused"
                       ? "Your race is right where you left it."
-                      : `${formatRaceTime(raceRef.current.elapsed)} · ${raceRef.current.pickups} records collected`}
+                      : `${formatRaceTime(raceRef.current.elapsed)} · Records ${raceRef.current.pickups} · Slingshots ${raceRef.current.slingshots}`}
                 </p>
                 {status === "ready" && (
                   <div
@@ -599,18 +632,18 @@ export default function KartGame() {
                       lineHeight: 1.8,
                     }}
                   >
+                    {touch ? <div>Hold Gas and steer with the stick or arrows.</div> : (
+                      <div>
+                        <strong>↑ / W</strong> gas &nbsp; <strong>↓ / S</strong> brake &nbsp; <strong>← → / A D</strong> steer
+                      </div>
+                    )}
+                    <div>Follow a rival’s <strong style={{ color: "#086780" }}>blue arrows</strong> for a second to slingshot past.</div>
                     <div>
-                      <strong>↑ / W</strong> gas &nbsp; <strong>↓ / S</strong> brake &nbsp; <strong>← → / A D</strong>{" "}
-                      steer
-                    </div>
-                    <div>
-                      <strong>Shift + steer</strong> to drift. Release for a boost.
+                      <strong>{touch ? "Drift" : "Shift"} + steer</strong> to drift. Release for a boost.
                     </div>
                     <div>Pick up gold record crates for extra speed.</div>
                     <div style={{ color: "#496071" }}>
-                      {touch
-                        ? "Choose stick or arrows below; pause anytime to switch. Hold Gas and steer; add Drift for a boost."
-                        : "P pauses; R restarts."}
+                      {touch ? "Pause to switch controls." : "P pauses. R restarts."}
                     </div>
                   </div>
                 )}

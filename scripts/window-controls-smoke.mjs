@@ -23,7 +23,7 @@ async function check(name, page, run) {
     console.info(`PASS ${name}`)
   } catch (error) {
     const dom = await page.evaluate(() => {
-      const dialog = document.querySelector('[role="dialog"][data-window-id="games"]')
+      const dialog = document.querySelector('[role="dialog"][aria-modal="true"]')
       const card = dialog?.querySelector('button[aria-label="Play Minesweeper"]')
       const ancestors = []
       for (let element = card ?? dialog; element; element = element.parentElement) {
@@ -38,7 +38,8 @@ async function check(name, page, run) {
           ageMs: performance.now() - window.__windowQaFrames.last,
         },
         minesweeperBounds: card?.getBoundingClientRect().toJSON(),
-        gameTaskState: document.querySelector('[data-window-task="games"]')?.getAttribute("data-window-state"),
+        activeApp: dialog?.dataset.windowId,
+        gameTaskState: document.querySelector(`[data-window-task="${dialog?.dataset.windowId}"]`)?.getAttribute("data-window-state"),
         gameShellModal: dialog?.getAttribute("aria-modal"),
         gameButtonLabels: Array.from(dialog?.querySelectorAll("button") ?? []).map((button) => button.getAttribute("aria-label") ?? button.textContent?.trim()),
         minesweeperCount: dialog?.querySelectorAll('button[aria-label="Play Minesweeper"]').length,
@@ -426,6 +427,37 @@ try {
       assert.equal(await blog.getByRole("textbox", { name: "Search sites", exact: true }).inputValue(), "music")
       await page.screenshot({ path: `${out}/${name}-taskbar-switching.png` })
     })
+    await check(`${name}-game-shelf-and-world-arcade`, page, async () => {
+      const shelf = await open(page, "games")
+      const button = (host, name) => host.getByRole("button", { name, exact: true })
+      const cards = shelf.getByRole("button", { name: /^Play / })
+      for (const title of ["Snake", "Brick Breaker", "Minesweeper", "Raffi World"]) {
+        await button(shelf, `Play ${title}`).waitFor()
+      }
+      assert.equal(await cards.count(), 4, "the desktop shelf should contain only four games")
+      const links = shelf.getByRole("link")
+      assert.equal(await links.count(), 0, "web games must stay off the Desktop tab")
+      await button(shelf, "On the web").click()
+      await links.first().waitFor()
+      assert.equal(await cards.count(), 0, "web games should be links")
+      const games = await links.evaluateAll(nodes => nodes.map(a => ({ host: a.hostname, target: a.target })))
+      assert.deepEqual(games.map(game => game.host).sort(), ["defjamfightforny.fun", "pes6.optijuegos.net"])
+      assert.ok(games.every(game => game.target === "_blank"), "external games must preserve the desktop")
+      await button(shelf, "Desktop").click()
+      await button(shelf, "Play Raffi World").click()
+      const world = shell(page, "world")
+      const city = world.locator('iframe[title="RAFFI WORLD"]')
+      await city.waitFor()
+      const frame = await city.elementHandle()
+      await button(world, "Arcade").click()
+      for (const title of ["Borough Grand Prix", "Overtime", "Signal Lost", "Dockyard", "Dead Wax", "Block Party Brawl"]) {
+        await button(world, `Play ${title}`).waitFor()
+      }
+      assert.equal(await world.getByRole("button", { name: /^Play / }).count(), 6)
+      await button(world, "Back to city").click()
+      await city.waitFor()
+      assert.ok(await city.evaluate((node, old) => node === old, frame), "browsing the Arcade replaced the city")
+    })
     await check(`${name}-game-pause-and-input-isolation`, page, async () => {
       const dialog = await open(page, "games")
       await page.getByRole("button", { name: "Play Brick Breaker", exact: true }).click()
@@ -454,19 +486,20 @@ try {
       await dialog.waitFor({ state: "hidden" })
     })
     await check(`${name}-signal-lost-pause-on-hide`, page, async () => {
-      await open(page, "games")
-      await page.getByRole("button", { name: "Play Signal Lost", exact: true }).click()
-      const game = page.locator('[data-game="signal-lost"]')
+      const world = await open(page, "world")
+      await world.getByRole("button", { name: "Arcade", exact: true }).click()
+      await world.getByRole("button", { name: "Play Signal Lost", exact: true }).click()
+      const game = world.locator('[data-game="signal-lost"]')
       await game.getByRole("button", { name: "Enter the substation", exact: true }).click()
       await page.waitForTimeout(200)
-      await minimize(page, "games")
+      await minimize(page, "world")
       await page.waitForFunction(() => document.querySelector('[data-game="signal-lost"]')?.getAttribute("data-phase") === "paused")
       const pausedHud = await game.textContent()
       await page.keyboard.down("w")
       await page.waitForTimeout(300)
       await page.keyboard.up("w")
       assert.equal(await game.textContent(), pausedHud, "hidden Signal Lost HUD changed")
-      await restore(page, "games")
+      await restore(page, "world")
       assert.equal(await game.getAttribute("data-phase"), "paused")
       await game.getByRole("button", { name: "Resume transmission", exact: true }).click()
       await game.getByRole("button", { name: "Pause Signal Lost", exact: true }).waitFor()

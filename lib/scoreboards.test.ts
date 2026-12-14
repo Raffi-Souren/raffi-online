@@ -1,4 +1,5 @@
 import assert from "node:assert/strict"
+import { readFileSync } from "node:fs"
 import test from "node:test"
 import {
   formatScore,
@@ -6,6 +7,7 @@ import {
   normalizePlayerName,
   parseScoreQuery,
   SCOREBOARD_IDS,
+  SCORE_SCHEMA_VERSION,
   validateScoreSubmission,
 } from "./scoreboards"
 
@@ -17,16 +19,44 @@ const submission = (overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 })
 
-test("all nine games have an explicit ranking direction and valid result contract", () => {
-  assert.equal(SCOREBOARD_IDS.length, 9)
+test("all ten boards have an explicit ranking direction and valid result contract", () => {
+  assert.equal(SCOREBOARD_IDS.length, 10)
   for (const gameName of SCOREBOARD_IDS) {
     const board = getScoreboard(gameName)!
     assert.equal(board.order, ["borough-gp", "dockyard", "minesweeper"].includes(gameName) ? "asc" : "desc")
-    assert.equal(validateScoreSubmission(submission({ gameName, score: 62_345 })).ok, true, gameName)
+    assert.equal(validateScoreSubmission(submission({ gameName, score: board.maxScore })).ok, true, gameName)
   }
   for (const gameName of ["unknown", "__proto__", "toString", "constructor", "Snake", ""]) {
     assert.equal(getScoreboard(gameName), undefined)
     assert.equal(validateScoreSubmission(submission({ gameName })).ok, false)
+  }
+})
+
+test("Room Hoops accepts exactly the totals reachable in ten shots", () => {
+  const gameName = "room-hoops"
+  let totals = new Set([0])
+  for (let shot = 0; shot < 10; shot++) {
+    totals = new Set(Array.from(totals).flatMap((total) => [total, total + 2, total + 3]))
+  }
+  for (let score = -1; score <= 31; score++) {
+    assert.equal(validateScoreSubmission(submission({ gameName, score })).ok, totals.has(score), String(score))
+  }
+  assert.equal(validateScoreSubmission(submission({ gameName, score: 30, level: 2 })).ok, false)
+  assert.equal(parseScoreQuery(new URLSearchParams({ game: gameName })).ok, true)
+  assert.equal(parseScoreQuery(new URLSearchParams({ game: gameName, level: "2" })).ok, false)
+  assert.equal(formatScore(gameName, 30), "30")
+})
+
+test("score migrations accept the registered boards and retain earlier readiness markers", () => {
+  for (const file of ["app/api/scores/route.ts", "scripts/create_game_scores_table.sql", "scripts/add_game_stats_table.sql"]) {
+    const sql = readFileSync(file, "utf8")
+    const marker = "valid_game_name_scoreboards_v" + SCORE_SCHEMA_VERSION
+    assert.ok(sql.includes(`conname = '${marker}' AND convalidated`), file)
+    const constraint = sql.split("ADD CONSTRAINT " + marker)[1]
+    const names = constraint?.match(/CHECK\s*\(game_name IN \(([^)]+)\)/)?.[1]
+    assert.ok(names, file)
+    assert.deepEqual(names.replace(/[\s']/g, "").split(",").sort(), [...SCOREBOARD_IDS].sort(), file)
+    for (const version of [2, 3]) assert.ok(sql.includes("ADD CONSTRAINT valid_game_name_scoreboards_v" + version), file)
   }
 })
 

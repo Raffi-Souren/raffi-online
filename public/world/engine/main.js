@@ -74,6 +74,8 @@ import { initWorldMap, showWorldMap, hideWorldMap, isWorldMapOpen } from '../gam
 import { initCheats, showCheats, hideCheats, cheatsOpen } from '../game/cheats.js'
 import { initPhone, showPhone, hidePhone, isPhoneOpen, setPhoneUnread } from '../game/phone.js'
 import { initLabFronts, labFrontContext, labFrontsSnapshot } from '../game/lab-fronts.js'
+import { ARCADE, arcadeContext, arcadeStop } from '../game/arcade-core.js'
+import { initArcade } from '../game/arcade.js'
 import { initNewsstand, newsstandContext, updateNewsstand } from '../game/newsstand.js'
 import { initStorefronts, updateStorefronts, storefrontContext, storefrontsSnapshot } from '../game/storefronts.js'
 import { initShops, shopContext, openShop, hideShop, isShopOpen, updateShops, shopsSnapshot } from '../game/shops.js'
@@ -108,6 +110,7 @@ import {
 } from '../game/replay.js'
 
 let hostActive = true
+const embedded = window.parent !== window
 let graphicsFailed = false
 let actorBatcher = null
 let playerCharacter = null
@@ -581,6 +584,13 @@ function openLabRoom(slug) {
   }
 }
 
+function openArcade(id) {
+  const stop = arcadeStop(id)
+  if (!embedded || !hostActive || !stop || state.mission.active) return
+  resetInput()
+  window.parent.postMessage({ type: 'raffi-world:arcade', game: stop.id }, location.origin)
+}
+
 function tuneStation(index) {
   const station = data.radio.stations[index]
   if (!station?.unlocked) return
@@ -852,6 +862,7 @@ async function boot() {
   initTapes(gfx.scene)
   initStreetStories({ scene: gfx.scene, materials, atlas, collision, graph: world.graph })
   initLabFronts({ scene: world.cityRoot, collision })
+  if (embedded) initArcade({ scene: world.cityRoot, atlas, materials, collision })
   initNewsstand({ scene: world.cityRoot, collision })
   initStorefronts({ scene: world.cityRoot, collision })
   initShops({ close: () => setPaused(false) })
@@ -970,6 +981,7 @@ async function boot() {
       if (!state.grade.forced) requestGrade(automaticGrade())
     },
     openLab: openLabRoom,
+    openArcade: embedded ? openArcade : null,
     openMap: openWorldMap,
     openCamera: openPhotoMode,
     valet: callValet,
@@ -1111,6 +1123,7 @@ async function boot() {
     tapes: tapesSnapshot,
     streetStories: streetStoriesSnapshot, wardrobe: wardrobeSnapshot, street: streetSnapshot, storefronts: storefrontsSnapshot, shops: shopsSnapshot, upstate: upstateSnapshot, dj: djSnapshot, endSet, carDamage: carDamageSnapshot, crashCar: debugCrashCar, carHits: carHitCount, setTime: setTimeSnapshot, playSetTime: debugPlaySetTime, pressSetTime: debugSetTimePress,
     labFronts: labFrontsSnapshot,
+    arcadeStops: () => embedded ? ARCADE.map(stop => ({ ...stop })) : [],
     life: lifeSnapshot,
     gig: gigSnapshot,
     startGig,
@@ -1326,7 +1339,7 @@ function loop(now) {
 
     // Context priority: dialogue → mission/transit → nearby ride. Touch GAS
     // is a distinct input from keyboard E, so it can never eject the rider.
-    const ctx = contextAction(world.vehicles, [recordShopQuest(), storyContext(), sportsContext(), printStudioContext(), missionContext(), transitAction(), interiorDoorContext(), labFrontContext(), newsstandContext(), storefrontContext(), shopContext(), digContext(), boothContext(), gigContext(), coffeeContext(), streetStoryContext()])
+    const ctx = contextAction(world.vehicles, [recordShopQuest(), storyContext(), sportsContext(), printStudioContext(), missionContext(), transitAction(), interiorDoorContext(), labFrontContext(), newsstandContext(), storefrontContext(), shopContext(), digContext(), boothContext(), gigContext(), coffeeContext(), streetStoryContext(), arcadeContext(state, embedded)])
     const controls = player.vehicle?.controls
     const dialogueBlocking = isDialogueBlocking()
     const missionAction = missionActionLabel()
@@ -1400,6 +1413,7 @@ function loop(now) {
         else if (ctx.kind === 'interior-enter') enterInterior(ctx.target)
         else if (ctx.kind === 'interior-exit') exitInterior()
         else if (ctx.kind === 'lab-door') openLabRoom(ctx.target)
+        else if (ctx.kind === 'arcade') openArcade(ctx.target)
         else if (ctx.kind === 'newsstand') openPhone('news')
         else if (ctx.kind === 'gig') { const problem = startGig(ctx.target); if (problem) toast(problem, 3) }
         else if (ctx.kind === 'coffee') buyCoffee()

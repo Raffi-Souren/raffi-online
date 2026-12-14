@@ -79,6 +79,7 @@ function storageOf(entries: Record<string, string>): Pick<Storage, "length" | "k
 test("personal bests list only real scores, by name", () => {
   const bests = readPersonalBests(storageOf({
     [BEST_PREFIX + "overtime"]: "1200",
+    "raffi-best:room-hoops": "23",
     [BEST_PREFIX + "minesweeper-easy"]: "41",
     [BEST_PREFIX + "block-party-brawl"]: "0",
     [BEST_PREFIX + "<script>"]: "9",
@@ -88,6 +89,7 @@ test("personal bests list only real scores, by name", () => {
   assert.deepEqual(bests, [
     { id: "minesweeper-easy", label: "Minesweeper Easy", value: 41, unit: "s" },
     { id: "overtime", label: "Overtime", value: 1200, unit: "pts" },
+    { id: "room-hoops", label: "Room Hoops", value: 23, unit: "pts" },
   ])
   assert.deepEqual(readPersonalBests(null), [])
   assert.deepEqual(readPersonalBests({ length: 1, key: () => { throw new Error("blocked") }, getItem: () => null }), [])

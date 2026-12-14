@@ -1,16 +1,18 @@
 "use client"
 
 import { useEffect, useRef, type CSSProperties, type MouseEvent } from "react"
-import { X } from "lucide-react"
+import { X, ZoomOut } from "lucide-react"
 
 interface StartMenuProps {
+  onZoomOut: () => void
+  onFeedback: () => void
   isOpen: boolean
   onClose: () => void
   onOpenWindow: (windowName: string) => void
   onShowWelcome?: () => void
 }
 
-export default function StartMenu({ isOpen, onClose, onOpenWindow, onShowWelcome }: StartMenuProps) {
+export default function StartMenu({ isOpen, onClose, onOpenWindow, onShowWelcome, onZoomOut, onFeedback }: StartMenuProps) {
   const firstItemRef = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
@@ -50,6 +52,7 @@ export default function StartMenu({ isOpen, onClose, onOpenWindow, onShowWelcome
     { icon: "🛠️", label: "Projects", description: "In the Lab: things being made", action: () => onOpenWindow("projects") },
     { icon: "⏯️", label: "REPLAY.EXE", description: "Same ending, different path", action: () => onOpenWindow("replay") },
     { icon: "🗒️", label: "CHANGELOG.txt", description: "What’s new on the site", action: () => onOpenWindow("changelog") },
+    { icon: "✉️", label: "Send feedback", description: "Report a bug or suggest a feature on GitHub", action: onFeedback },
     ...(onShowWelcome ? [{ icon: "📄", label: "welcome.txt", description: "Today’s card: the mix and the headlines", action: onShowWelcome }] : []),
   ]
   const hover = {
@@ -119,6 +122,9 @@ export default function StartMenu({ isOpen, onClose, onOpenWindow, onShowWelcome
           >
             Start Menu
           </span>
+          <button type="button" onClick={onZoomOut} style={{ marginLeft: "auto", display: "flex", alignItems: "center", gap: 5, height: 42, color: "white", fontSize: 12 }}>
+            <ZoomOut size={16} aria-hidden /> Zoom Out
+          </button>
           <button
             type="button"
             onClick={onClose}

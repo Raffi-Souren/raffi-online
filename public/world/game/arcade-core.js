@@ -1,0 +1,31 @@
+/** The coordinates mark the walking space in front of each cabinet. */
+export const ARCADE = [
+  { id: 'borough-gp', name: 'Borough Grand Prix', street: 'Crib Garage', x: -459.5, z: -152.4, description: 'Beat five rivals around the East River in three laps.', color: '#61e4ee' },
+  { id: 'overtime', name: 'Overtime', street: 'Willow Place', x: -444, z: -152.4, description: 'Boost past the keeper in a rooftop car soccer match.', color: '#7eacff' },
+  { id: 'block-party-brawl', name: 'Block Party Brawl', street: 'Brownstone Row', x: -432, z: -152.4, description: 'Get the block’s sound system back before the party starts.', color: '#ffbd54' },
+  { id: 'dockyard', name: 'Dockyard', street: 'Willow Place East', x: -418, z: -152.4, description: 'Turn scrap into a working harbor.', color: '#ff9068' },
+  { id: 'signal-lost', name: 'Signal Lost', street: 'Hardware Store', x: -432, z: -141.65, description: 'Take the substation back from the speaker drones.', color: '#ff85c4' },
+  { id: 'dead-wax', name: 'Dead Wax', street: 'Last Slice', x: -446, z: -141.65, description: 'Chase a stolen test pressing through four rainy tracks.', color: '#b6ed70' },
+]
+
+export const arcadeStop = id => ARCADE.find(stop => stop.id === id)
+
+export function arcadeCabinet(stop) {
+  const facing = stop.z < -145 ? 1 : -1
+  return { x: stop.x, z: stop.z - facing * 1.2, facing }
+}
+
+export function arcadeContext(state, embedded) {
+  if (!embedded || state.mode !== 'foot' || state.interior || state.mission.active) return null
+  const { x, z } = state.player
+  if (!Number.isFinite(x) || !Number.isFinite(z)) return null
+  const radius = 2.3
+  for (const stop of ARCADE) {
+    if ((x - stop.x) ** 2 + (z - stop.z) ** 2 > radius ** 2) continue
+    return {
+      kind: 'arcade', key: 'E', label: 'PLAY', prompt: 'PLAY · ' + stop.name.toUpperCase(),
+      x: stop.x, z: stop.z, radius, target: stop.id,
+    }
+  }
+  return null
+}

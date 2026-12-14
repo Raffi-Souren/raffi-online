@@ -1,6 +1,59 @@
 import * as THREE from "three"
 import { BALL_RADIUS, PITCH, matchPose, type SoccerMatch, type Car, type SoccerPose } from "./overtime-engine"
 
+// Truncating the corners of an icosahedron gives twelve pentagons and twenty
+// hexagons. Project their panels back onto the sphere with narrow inset seams.
+function matchBall() {
+  const seed = new THREE.IcosahedronGeometry(1, 0)
+  const vertices = seed.getAttribute("position")
+  const positions: number[] = [],
+    colors: number[] = [],
+    normals: number[] = []
+  const ivory = new THREE.Color("#fff8e5"),
+    navy = new THREE.Color("#132c41"),
+    seam = new THREE.Color("#6c766f")
+  const point = (v: THREE.Vector3, color: THREE.Color, depth = 1) => {
+    positions.push(v.x * BALL_RADIUS * depth, v.y * BALL_RADIUS * depth, v.z * BALL_RADIUS * depth)
+    normals.push(v.x, v.y, v.z)
+    colors.push(color.r, color.g, color.b)
+  }
+  function sector(center: THREE.Vector3, a: THREE.Vector3, b: THREE.Vector3, color: THREE.Color) {
+    let start = a
+    let inner = a.clone().lerp(center, 0.055).normalize()
+    for (let i = 1; i <= 3; i++) {
+      const end = a.clone().lerp(b, i / 3).normalize()
+      const next = end.clone().lerp(center, 0.055).normalize()
+      point(center, color)
+      point(inner, color)
+      point(next, color)
+      point(inner, color)
+      point(start, seam, 0.993)
+      point(end, seam, 0.993)
+      point(inner, color)
+      point(end, seam, 0.993)
+      point(next, color)
+      start = end
+      inner = next
+    }
+  }
+  for (let i = 0; i < vertices.count; i += 3) {
+    const corners = [0, 1, 2].map((j) => new THREE.Vector3().fromBufferAttribute(vertices, i + j).normalize())
+    const center = corners[0].clone().add(corners[1]).add(corners[2]).normalize()
+    const hex = corners.flatMap((a, j) => {
+      const b = corners[(j + 1) % 3]
+      return [a.clone().lerp(b, 1 / 3).normalize(), b.clone().lerp(a, 1 / 3).normalize()]
+    })
+    hex.forEach((a, j) => sector(center, a, hex[(j + 1) % 6], ivory))
+    corners.forEach((v, j) => sector(v, hex[j * 2], hex[(j * 2 + 5) % 6], navy))
+  }
+  seed.dispose()
+  const shape = new THREE.BufferGeometry()
+  shape.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3))
+  shape.setAttribute("normal", new THREE.Float32BufferAttribute(normals, 3))
+  shape.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3))
+  return new THREE.Mesh(shape, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.56 }))
+}
+
 export function createOvertimeScene(host: HTMLElement) {
   const scene = new THREE.Scene()
   scene.background = new THREE.Color("#22354b")
@@ -8,7 +61,7 @@ export function createOvertimeScene(host: HTMLElement) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: "high-performance" })
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.7))
   renderer.shadowMap.enabled = true
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap
+  renderer.shadowMap.type = THREE.PCFShadowMap
   renderer.outputColorSpace = THREE.SRGBColorSpace
   renderer.toneMapping = THREE.ACESFilmicToneMapping
   renderer.toneMappingExposure = 1.3
@@ -63,13 +116,15 @@ export function createOvertimeScene(host: HTMLElement) {
   for (const z of [-16.85, 16.85]) box(scene, [52, 0.04, 0.12], [0, 0.045, z], "#c3ddd2")
   for (const x of [-25.85, 0, 25.85]) box(scene, [0.12, 0.04, 34], [x, 0.045, 0], "#c3ddd2")
   ring(scene, 0, 0, 5, "#b5cfc2")
+  for (const z of [-1, 1]) {
+    box(scene, [53.5, 1.1, 0.45], [0, 0.55, z * 17.4], "#3e5264")
+    box(scene, [52, 0.08, 0.08], [0, 1.15, z * 17.35], "#b7d2df", true)
+  }
   for (const side of [-1, 1]) {
     const color = side < 0 ? "#57d7f3" : "#ffad55"
+    box(scene, [0.15, 0.03, 12], [side * 18.5, 0.045, 0], color)
     for (const z of [-1, 1]) {
-      box(scene, [53.5, 1.1, 0.45], [0, 0.55, z * 17.4], "#3e5264")
-      box(scene, [52, 0.08, 0.08], [0, 1.15, z * 17.35], "#b7d2df", true)
       box(scene, [0.35, 1.05, 11.8], [side * 26.4, 0.53, z * 11.65], color)
-      box(scene, [0.15, 0.03, 12], [side * 18.5, 0.045, 0], color)
       box(scene, [7.4, 0.03, 0.12], [side * 22.2, 0.045, z * 6], color)
     }
     // Goal posts, crossbar and a real recessed net behind the scoring line.
@@ -120,6 +175,31 @@ export function createOvertimeScene(host: HTMLElement) {
       return pad
     }),
   )
+  // The sun casts a directional shadow. A separate soft footprint marks the
+  // landing spot directly below each airborne body, even on the white lines.
+  const falloff = new Uint8Array(64 * 64 * 4)
+  for (let i = 0; i < 64 * 64; i++) {
+    const r = Math.hypot(i % 64 - 31.5, Math.floor(i / 64) - 31.5) / 31.5
+    falloff[i * 4 + 3] = Math.round(255 * Math.max(0, 1 - r * r) ** 2)
+  }
+  const shade = new THREE.DataTexture(falloff, 64, 64)
+  shade.magFilter = shade.minFilter = THREE.LinearFilter
+  shade.needsUpdate = true
+  function footprint(w: number, d: number) {
+    const mesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(w, d),
+      new THREE.MeshBasicMaterial({ map: shade, transparent: true, depthWrite: false }),
+    )
+    mesh.rotation.order = "YXZ"
+    mesh.rotation.x = -Math.PI / 2
+    scene.add(mesh)
+    return (x: number, z: number, height: number, heading = 0) => {
+      mesh.position.set(x, 0.074, z)
+      mesh.rotation.y = -heading
+      mesh.scale.setScalar(1 + height * 0.15)
+      mesh.material.opacity = 0.64 / (1 + height * 0.82)
+    }
+  }
   function buildCar(color: string) {
     const group = new THREE.Group()
     box(group, [2.65, 0.55, 1.65], [0, 0.65, 0], color)
@@ -148,31 +228,15 @@ export function createOvertimeScene(host: HTMLElement) {
     flame.position.set(-2.6, 0.57, 0)
     group.add(flame)
     scene.add(group)
-    return { group, flame }
+    return { group, flame, contact: footprint(4.8, 3.3) }
   }
   const player = buildCar("#57c7ef"),
     rival = buildCar("#f5a05a")
   const playerRing = ring(scene, -15, 0, 1.85, "#7feaff")
-  const ballGeometry = new THREE.IcosahedronGeometry(BALL_RADIUS, 1)
-  const colors: number[] = []
-  const vertices = ballGeometry.getAttribute("position").count
-  for (let i = 0; i < vertices; i++) {
-    const color = new THREE.Color(Math.floor(i / 3) % 5 === 0 ? "#273d52" : "#fff5d9")
-    colors.push(color.r, color.g, color.b)
-  }
-  ballGeometry.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3))
-  const ball = new THREE.Mesh(
-    ballGeometry,
-    new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.12 }),
-  )
+  const ball = matchBall()
   ball.castShadow = true
   scene.add(ball)
-  const ballShadow = new THREE.Mesh(
-    new THREE.CircleGeometry(1.3, 24),
-    new THREE.MeshBasicMaterial({ color: "#081a27", opacity: 0.35, transparent: true, depthWrite: false }),
-  )
-  ballShadow.rotation.x = -Math.PI / 2
-  scene.add(ballShadow)
+  const ballContact = footprint(3.5, 3.5)
   const ballRing = ring(scene, 0, 0, 1.5, "#f2e4b3")
   let width = 1,
     height = 1
@@ -202,6 +266,7 @@ export function createOvertimeScene(host: HTMLElement) {
   function positionCar(view: ReturnType<typeof buildCar>, car: Car, pose: SoccerPose["player"], time: number) {
     view.group.position.set(pose.x, pose.height, pose.z)
     view.group.rotation.y = -pose.angle
+    view.contact(pose.x, pose.z, pose.height, pose.angle)
     view.flame.visible = car.boosting
     view.flame.scale.y = 0.85 + Math.sin(time * 48) * 0.15
   }
@@ -211,10 +276,9 @@ export function createOvertimeScene(host: HTMLElement) {
       positionCar(player, match.player, pose.player, match.elapsed)
       positionCar(rival, match.rival, pose.rival, match.elapsed)
       playerRing.position.set(pose.player.x, 0.075, pose.player.z)
-      ball.position.set(pose.ball.x, pose.ball.height, pose.ball.z)
-      ball.rotation.set(pose.ball.spin * 0.6, 0, -pose.ball.spin * 0.7)
-      ballShadow.position.set(pose.ball.x, 0.065, pose.ball.z)
-      ballShadow.scale.setScalar(1 + (pose.ball.height - BALL_RADIUS) * 0.1)
+      ball.position.set(pose.ball.x, pose.ball.height + 0.03, pose.ball.z)
+      ball.quaternion.set(...pose.ball.rotation)
+      ballContact(pose.ball.x, pose.ball.z, pose.ball.height - BALL_RADIUS)
       ballRing.position.set(pose.ball.x, 0.08, pose.ball.z)
       padMeshes.forEach((pad, index) => {
         pad.visible = match.pads[index].cooldown === 0
@@ -234,6 +298,8 @@ export function createOvertimeScene(host: HTMLElement) {
       })
       geometries.forEach((geometry) => geometry.dispose())
       usedMaterials.forEach((item) => item.dispose())
+      shade.dispose()
+      sun.shadow.dispose()
       renderer.dispose()
       renderer.forceContextLoss()
       renderer.domElement.remove()

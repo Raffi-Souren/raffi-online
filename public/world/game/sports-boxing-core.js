@@ -1,6 +1,17 @@
 /** Friendly scored sparring. Timing, reach and stamina; no damage or injury model. */
 const clamp = (n,a,b) => Math.max(a,Math.min(b,n))
 const distance = (a,b) => Math.hypot(a.x-b.x,a.z-b.z)
+const timingWindow = .34
+const counterReach = 1.23
+const jabReach = 1.25
+// The same cue drives the ring, coach text, watch demo and scoring.
+export function boxingCue(model) {
+  const {player:p,opponent:o}=model
+  const wind=o.attack&&!o.attack.resolved?o.attack.impactAt-o.attack.elapsed:Infinity
+  const counter=p.counterUntil>model.time
+  const close=distance(p,o)<=(counter?counterReach:jabReach)
+  return {wind,close,counter,guardNow:wind<=timingWindow}
+}
 const fighter = (z) => ({x:0,z,yaw:z>0?Math.PI:0,stamina:100,guarding:false,guardTime:0,attack:null,cooldown:0,recovery:0,counterUntil:0,speed:0})
 export function createBoxingMatch({mode='match',duration=55,target=9}={}) {
   return {mode,phase:'ready',phaseTime:1.4,time:0,timeLeft:duration,target,player:fighter(1.5),opponent:fighter(-1.5),score:{player:0,opponent:0},defenses:0,perfectGuards:0,counters:0,turn:0,events:[],status:'Touch gloves. Keep it light.',statusTime:1.4,winner:null}
@@ -11,9 +22,13 @@ function begin(model,who,kind){
   const p=model[who],opponent=who==='opponent'
   const cost=kind==='counter'?26:22
   if(!opponent&&(p.cooldown>0||p.attack||p.guarding))return false
-  if(!opponent&&p.stamina<cost){say(model,'Reset your feet · release guard to recover stamina.');return false}
+  if(!opponent&&p.stamina<cost){say(model,'Low stamina · release guard to recover.');return false}
   if(!opponent)p.stamina-=cost
-  p.attack={kind,elapsed:0,impactAt:opponent?(model.mode==='practice'?1.0:.72):kind==='counter'?.28:.17,duration:opponent?1.02:kind==='counter'?.68:.53,range:kind==='counter'?1.15:1.25,resolved:false,startDistance:distance(model.player,model.opponent)}
+  const impactAt=opponent?(model.mode==='practice'?1.0:kind==='body'?.9:.72):kind==='counter'?.24:.17
+  // Reward the button press inside the window, even if the glove arrives later.
+  const bonus=kind==='counter'&&model.time<=p.counterUntil
+  p.attack={kind,bonus,elapsed:0,impactAt,duration:impactAt+(opponent?.34:.29),range:kind==='counter'?counterReach:jabReach,resolved:false,startDistance:distance(model.player,model.opponent)}
+  if(bonus)p.counterUntil=0
   if(!opponent)p.cooldown=kind==='counter'?.86:.72
   model.events.push({type:opponent?'telegraph':'swing',who,kind})
   return true
@@ -21,16 +36,23 @@ function begin(model,who,kind){
 function impact(model,who){
   const p=model[who],other=who==='player'?model.opponent:model.player,attack=p.attack,close=distance(p,other)<=attack.range
   if(who==='opponent'){
-    if(!close){if(attack.startDistance<2.3){model.defenses++;model.player.counterUntil=model.time+.65;model.events.push({type:'evade'});say(model,'Good distance · step in for a counter.')}return}
+    // Jules commits to a line once the gloves start moving. A well-timed
+    // sidestep can earn the same opening as moving out of reach.
+    const across=(other.x-p.x)*Math.cos(p.yaw)-(other.z-p.z)*Math.sin(p.yaw)
+    if(!close||Math.abs(across)>.46){
+      model.defenses++;other.counterUntil=model.time+.82
+      model.events.push({type:'evade'});say(model,'Good footwork · step in for a counter.')
+      return
+    }
     if(other.guarding&&other.stamina>=12){
       other.stamina-=12;model.defenses++
-      const timed=other.guardTime<=.34
+      const timed=other.guardTime<=timingWindow+1/120
       if(timed){model.perfectGuards++;other.counterUntil=model.time+.85;other.stamina=Math.min(100,other.stamina+5)}
       model.events.push({type:'guard',timed});say(model,timed?'TIMED GUARD · Q for a clean counter.':'Blocked · reset your guard.')
     }else{model.score.opponent++;model.events.push({type:'touch',who});say(model,'Jules: “Nice and light. Watch the next wind-up.”')}
   }else{
     if(!close){model.events.push({type:'miss',who});say(model,'Just out of reach · use your feet.');return}
-    const counter=attack.kind==='counter'&&(model.time<=p.counterUntil||other.recovery>0)
+    const counter=attack.bonus
     if(other.guarding&&!counter){model.events.push({type:'guard',who:'opponent'});say(model,'Jules is covered · wait for the opening.');return}
     const points=counter?2:1
     model.score.player+=points
@@ -53,15 +75,19 @@ function move(p,x,z,speed,dt){
 export function stepBoxing(model,dt,input={}){
   if(model.phase==='done'||!Number.isFinite(dt)||dt<=0)return model
   model.events=[]
-  let primary=!!input.primaryPressed,secondary=!!input.secondaryPressed
+  // A tap just before the gloves return survives a couple of render frames.
+  // Holding either button never repeats it.
+  if(model.phase==='round'&&(input.primaryPressed||input.secondaryPressed)){
+    model.pending={kind:input.secondaryPressed?'counter':'jab',until:model.time+.14}
+  }
   for(let remain=Math.min(dt,.25);remain>1e-7;){
     const h=Math.min(1/120,remain);remain-=h;model.time+=h
     if(model.phase==='ready'){model.phaseTime-=h;if(model.phaseTime<=0){model.phase='round';model.events.push({type:'bell'});say(model,'Move into range. Space: jab · E: guard.')}continue}
     const p=model.player,o=model.opponent
     for(const f of [p,o]){f.cooldown=Math.max(0,f.cooldown-h);f.recovery=Math.max(0,f.recovery-h)}
-    p.guarding=!!input.guardHeld&&!p.attack&&p.stamina>10
+    p.guarding=!!input.guardHeld&&!p.attack&&p.stamina>=12
     p.guardTime=p.guarding?p.guardTime+h:0
-    p.stamina=clamp(p.stamina+(p.guarding?-3.5:p.attack?1:9)*h,0,100)
+    p.stamina=clamp(p.stamina+(input.guardHeld?(p.guarding?-3.5:0):p.attack?1:12)*h,0,100)
     const movement=input.move||{}
     move(p,Number.isFinite(movement.x)?movement.x:0,Number.isFinite(movement.z)?movement.z:0,p.guarding?1.02:p.attack?1.15:p.stamina<18?1.65:2.4,h)
     const gap=distance(p,o)
@@ -74,9 +100,15 @@ export function stepBoxing(model,dt,input={}){
     }else{o.speed=0;o.guarding=false}
     const separation=distance(p,o)
     if(separation<.86){const dx=separation?(p.x-o.x)/separation:0,dz=separation?(p.z-o.z)/separation:1,push=(.86-separation)/2;p.x=clamp(p.x+dx*push,-2.7,2.7);p.z=clamp(p.z+dz*push,-2.7,2.7);o.x=clamp(o.x-dx*push,-2.7,2.7);o.z=clamp(o.z-dz*push,-2.7,2.7)}
-    p.yaw=Math.atan2(o.x-p.x,o.z-p.z);o.yaw=Math.atan2(p.x-o.x,p.z-o.z)
-    if(primary){begin(model,'player','jab');primary=false}
-    if(secondary){begin(model,'player','counter');secondary=false}
+    p.yaw=Math.atan2(o.x-p.x,o.z-p.z)
+    if(!o.attack||o.attack.impactAt-o.attack.elapsed>timingWindow||o.attack.resolved)o.yaw=Math.atan2(p.x-o.x,p.z-o.z)
+    if(model.pending){
+      if(model.pending.until<model.time)model.pending=null
+      else if(!p.guarding&&!p.attack&&p.cooldown<=0){
+        begin(model,'player',model.pending.kind)
+        model.pending=null
+      }
+    }
     stepAttack(model,'player',h);stepAttack(model,'opponent',h)
     model.timeLeft=Math.max(0,model.timeLeft-h);model.statusTime=Math.max(0,model.statusTime-h)
     if(model.mode!=='practice'&&(model.timeLeft<=0||Math.max(model.score.player,model.score.opponent)>=model.target)){finish(model);break}
@@ -86,18 +118,30 @@ export function stepBoxing(model,dt,input={}){
 export function boxingAdvice(model){
   if(model.phase==='done')return 'Good round. Touch gloves.'
   if(model.phase==='ready')return model.status
-  const p=model.player,o=model.opponent
-  if(o.attack&&!o.attack.resolved)return o.attack.kind==='body'?'Jules steps in · E to guard, or move out of range.':'Jab coming · raise E guard as the gloves move.'
-  if(p.counterUntil>model.time)return 'COUNTER WINDOW · release E, step into range, press Q.'
+  const p=model.player,o=model.opponent,{wind,close,counter,guardNow}=boxingCue(model)
+  if(p.stamina<12)return 'Out of breath · release guard and move away.'
+  if(guardNow)return p.guarding?'Guard up · hold until contact.':'Guard now (E) or sidestep.'
+  if(wind<Infinity)return o.attack.kind==='body'?'Jules steps in · watch for the green ring.':'Jab coming · guard when the ring turns green.'
+  if(counter&&p.stamina>=26)return close?'Release guard and counter (Q) for two points.':'Step closer, then counter (Q).'
   if(model.statusTime>0)return model.status
   if(p.stamina<26)return 'Low stamina · take a step back and release guard.'
   if(o.guarding)return 'Jules is covered · move and wait for the opening.'
-  return distance(p,o)>1.25?'Close the gap with your feet.':'In range · jab, then protect your space.'
+  return !close?'Move closer to Jules.':'In range · jab, then protect your space.'
 }
 export function boxingWatchInput(model){
-  const p=model.player,o=model.opponent,gap=distance(p,o),wind=o.attack&&!o.attack.resolved?o.attack.impactAt-o.attack.elapsed:Infinity
-  const guard=wind<.24&&wind>0
-  const counter=p.counterUntil>model.time&&!p.attack
+  const p=model.player,o=model.opponent,gap=distance(p,o),{wind}=boxingCue(model)
+  // Cycle through a block, a sidestep and a counter in the demonstration.
+  // All three play through the same movement and button inputs as a match.
+  const example=model.turn%4
+  const side=example===2&&wind<.32&&wind>0
+  const guard=!side&&wind<(example===1?.55:.24)&&wind>0
+  const counter=example===3&&p.counterUntil>model.time&&!p.attack
   const go=gap>1.07?1:gap<.94?-.7:0
-  return {move:{x:(o.x-p.x)/Math.max(.01,gap)*go,z:(o.z-p.z)/Math.max(.01,gap)*go},guardHeld:guard,secondaryPressed:counter&&!guard,primaryPressed:!guard&&!counter&&!o.attack&&!o.guarding&&p.cooldown<=0&&p.stamina>65}
+  const x=(o.x-p.x)/Math.max(.01,gap),z=(o.z-p.z)/Math.max(.01,gap)
+  return {
+    move:side?{x:z,z:-x}:{x:x*go,z:z*go},
+    guardHeld:guard,
+    secondaryPressed:counter&&!guard&&p.stamina>=26,
+    primaryPressed:example===0&&gap<=jabReach&&!o.attack&&!o.guarding&&p.cooldown<=0&&p.stamina>65,
+  }
 }

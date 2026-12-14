@@ -5,6 +5,7 @@ import { Flag, Hammer, HardHat, Pause, Play, RotateCcw, Shield, Warehouse } from
 import ScoreEntry from "./ScoreEntry"
 import PersonalBestLine from "./PersonalBestLine"
 import { useTouchControls } from "../../components/ui/useTouchControls"
+import { useWindowActivity } from "../../components/ui/WindowShell"
 import {
   buildDockyard,
   createDockyard,
@@ -501,6 +502,7 @@ function drawDockyard(
 }
 
 export default function DockyardGame() {
+  const { active } = useWindowActivity()
   const stateRef = useRef(createDockyard())
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const viewportRef = useRef<HTMLDivElement>(null)
@@ -602,6 +604,20 @@ export default function DockyardGame() {
   }
 
   useEffect(() => {
+    const pauseInactive = () => {
+      gestureRef.current = null
+      pointerRef.current = null
+      if (stateRef.current.phase === "playing") {
+        stateRef.current.phase = "paused"
+        refreshHud()
+      }
+    }
+    // Switching desktop windows or zooming into the room keeps the cabinet
+    // mounted. Pause the run and stop scheduling frames until it returns.
+    if (!active) {
+      pauseInactive()
+      return
+    }
     const canvas = canvasRef.current,
       viewport = viewportRef.current
     const ctx = canvas?.getContext("2d")
@@ -646,14 +662,6 @@ export default function DockyardGame() {
       frame = requestAnimationFrame(animate)
     }
     frame = requestAnimationFrame(animate)
-    const pauseInactive = () => {
-      gestureRef.current = null
-      pointerRef.current = null
-      if (stateRef.current.phase === "playing") {
-        stateRef.current.phase = "paused"
-        refreshHud()
-      }
-    }
     const onVisibility = () => { if (document.hidden) pauseInactive() }
     document.addEventListener("visibilitychange", onVisibility)
     window.addEventListener("blur", pauseInactive)
@@ -663,7 +671,7 @@ export default function DockyardGame() {
       document.removeEventListener("visibilitychange", onVisibility)
       window.removeEventListener("blur", pauseInactive)
     }
-  }, [])
+  }, [active])
 
   const cancelPlacement = () => {
     placementRef.current = null
@@ -787,6 +795,7 @@ export default function DockyardGame() {
     refreshHud()
   }
   const handleKeys = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (!active) return
     if (
       event.target instanceof HTMLElement &&
       (event.target.isContentEditable || event.target.closest("input, textarea, select"))

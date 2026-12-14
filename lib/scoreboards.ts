@@ -1,5 +1,5 @@
 export const MAX_PLAYER_NAME = 24
-export const SCORE_SCHEMA_VERSION = 3
+export const SCORE_SCHEMA_VERSION = 4
 const invisibleCharacters = new RegExp("\\p{C}", "u")
 const nameCharacters = new RegExp("[\\p{L}\\p{N}]", "u")
 
@@ -94,6 +94,14 @@ export const SCOREBOARDS = {
     maxLevel: 5,
     levelLabel: "Sector",
   },
+  "room-hoops": {
+    name: "Room Hoops",
+    metric: "points",
+    order: "desc",
+    label: "High scores",
+    maxScore: 30,
+    maxLevel: 1,
+  },
 } as const satisfies Record<string, Scoreboard>
 
 export type ScoreboardId = keyof typeof SCOREBOARDS
@@ -144,7 +152,9 @@ export function validateScoreSubmission(body: unknown): Validation<ScoreSubmissi
     typeof score !== "number" ||
     !Number.isSafeInteger(score) ||
     score < (board.metric === "milliseconds" ? 1 : 0) ||
-    score > board.maxScore
+    score > board.maxScore ||
+    // Ten shots worth 0, 2 or 3 points can produce every total except one.
+    (gameName === "room-hoops" && score === 1)
   ) {
     return { ok: false, error: "Score is outside this game's valid range." }
   }

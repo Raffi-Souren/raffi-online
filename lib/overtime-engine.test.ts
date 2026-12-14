@@ -157,6 +157,36 @@ test("goals count once, freeze the clock and reset both cars and the ball for ki
   assert.equal(match.phase, "kickoff")
   assert.equal(match.player.x, -15)
   assert.equal(match.ball.x, 0)
+  assert.deepEqual(match.ball.rotation, [0, 0, 0, 1])
+  assert.equal(match.ball.angularZ, 0)
+})
+
+test("a rolling ball turns one radian per radius in the direction of travel", () => {
+  for (const [vx, vz] of [[12, 0], [-12, 0], [0, 12], [8, -6]]) {
+    const match = playing()
+    Object.assign(match.ball, { vx, vz })
+    advance(match, 0.25)
+    const { x, z, rotation } = match.ball
+    const travel = Math.hypot(x, z)
+    const half = travel / (2 * BALL_RADIUS)
+    const expected = [z / travel * Math.sin(half), 0, -x / travel * Math.sin(half), Math.cos(half)]
+    expected.forEach((component, i) => assert.ok(Math.abs(rotation[i] - component) < 1e-10))
+  }
+})
+
+test("a lofted strike keeps its spin through flight and poses interpolate on the unit sphere", () => {
+  const match = playing()
+  Object.assign(match.player, { x: -2, vx: 16 })
+  stepMatch(match, NO_DRIVE, PHYSICS_STEP * 1.5)
+  const { angularZ, rotation } = match.ball
+  assert.ok(angularZ < 0 && match.ball.height > BALL_RADIUS)
+  const midway = matchPose(match).ball.rotation
+  assert.ok(Math.abs(Math.hypot(...midway) - 1) < 1e-12)
+  assert.ok(Math.abs(midway[2] - Math.sin(angularZ * PHYSICS_STEP / 4)) < 1e-12)
+  advance(match, 0.1)
+  assert.equal(match.ball.angularZ, angularZ)
+  assert.notDeepEqual(match.ball.rotation, rotation)
+  assert.ok(Math.abs(Math.hypot(...match.ball.rotation) - 1) < 1e-12)
 })
 
 test("pads refill either driver once, then wait for their cooldown", () => {

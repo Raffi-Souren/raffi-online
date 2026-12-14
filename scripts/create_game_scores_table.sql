@@ -16,13 +16,21 @@ BEGIN
   IF NOT EXISTS (
     SELECT 1 FROM pg_constraint
     WHERE conrelid = 'public.game_scores'::regclass
-      AND conname = 'valid_game_name_scoreboards_v2' AND convalidated
+      AND conname = 'valid_game_name_scoreboards_v4' AND convalidated
   ) THEN
-    ALTER TABLE public.game_scores DROP CONSTRAINT IF EXISTS valid_game_name;
-    ALTER TABLE public.game_scores ADD CONSTRAINT valid_game_name_scoreboards_v2
-      CHECK (game_name IN (
-        'snake', 'brickbreaker', 'parachute', 'block-party-brawl',
-        'borough-gp', 'dockyard', 'minesweeper', 'signal-lost'
+    ALTER TABLE public.game_scores
+      DROP CONSTRAINT IF EXISTS valid_game_name,
+      DROP CONSTRAINT IF EXISTS valid_game_name_scoreboards_v2,
+      DROP CONSTRAINT IF EXISTS valid_game_name_scoreboards_v3,
+      DROP CONSTRAINT IF EXISTS valid_game_name_scoreboards_v4;
+    -- Older deployments check these names on cold start. Keep both markers
+    -- so only the current constraint controls which game names are allowed.
+    ALTER TABLE public.game_scores
+      ADD CONSTRAINT valid_game_name_scoreboards_v2 CHECK (game_name IS NOT NULL),
+      ADD CONSTRAINT valid_game_name_scoreboards_v3 CHECK (game_name IS NOT NULL),
+      ADD CONSTRAINT valid_game_name_scoreboards_v4 CHECK (game_name IN (
+        'snake', 'brickbreaker', 'parachute', 'block-party-brawl', 'borough-gp',
+        'dockyard', 'minesweeper', 'signal-lost', 'overtime', 'room-hoops'
       ));
   END IF;
 END;

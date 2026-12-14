@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server"
+import { getDatabaseUrl } from "./database-server"
 import { readSession } from "./raf-os-server"
 
 /** Shared by the RAF OS routes: review (`/api/raf-os`) and ask (`/api/raf-os/ask`). */
@@ -13,8 +14,8 @@ export function rafSessionSecret() {
   )
 }
 
-export function rafAvailable() {
-  return process.env.RAF_OS_ENABLED !== "false" && Boolean(process.env.DATABASE_URL?.trim()) && Boolean(rafSessionSecret())
+export function rafDatabaseUrl() {
+  return process.env.RAF_OS_ENABLED !== "false" && rafSessionSecret() ? getDatabaseUrl() : null
 }
 
 export function attachSession(response: NextResponse, session: ReturnType<typeof readSession>) {

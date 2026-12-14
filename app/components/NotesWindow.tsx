@@ -1,6 +1,7 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
+import { SUBSTACK_ARTICLES } from "@/lib/substack"
 import { RESEARCH_PAPERS } from "@/data/research-papers"
 import { TALKS, TALKS_URL, talkPlayUrl, talkUrl } from "@/data/talks"
 import WindowShell from "../../components/ui/WindowShell"
@@ -41,42 +42,6 @@ interface Podcast {
 }
 
 const ARTICLES: Article[] = [
-  {
-    version: "Latest",
-    title: "Is AI punk?",
-    url: "https://raf94.substack.com/p/is-ai-punk",
-    platform: "substack",
-  },
-  {
-    version: "v5",
-    title: "From Prompting Agents to Governing Loops & Buying Real Estate",
-    url: "https://raf94.substack.com/p/variables-v5-from-prompting-agents",
-    platform: "substack",
-  },
-  {
-    version: "v4",
-    title: "Closed Gates, Open Weights",
-    url: "https://open.substack.com/pub/raf94/p/variables-v4-closed-gates-open-weights",
-    platform: "substack",
-  },
-  {
-    version: "v3",
-    title: "Messaging, Infrastructure and Purpose",
-    url: "https://raf94.substack.com/p/messaging-infrastructure-and-purpose",
-    platform: "substack",
-  },
-  {
-    version: "v2",
-    title: "Ideas and Execution - Thoughts on IP, Patents, Trademarks",
-    url: "https://raf94.substack.com/p/ideas-and-execution-thoughts-on-ip",
-    platform: "substack",
-  },
-  {
-    version: "v1",
-    title: "Variables - A series bridging academic & professional",
-    url: "https://open.substack.com/pub/raf94/p/variables-a-series-bridging-academic?r=1vmhm5&utm_campaign=post&utm_medium=web",
-    platform: "substack",
-  },
   {
     version: "v12",
     title: "Real or AI? Why Enterprise Needs Provenance-First Verification",
@@ -282,6 +247,24 @@ export default function NotesWindow({ isOpen, onClose, initialTab, tabRequest, o
     if (initialTab) setActiveTab(initialTab)
   }
 
+  const [substack, setSubstack] = useState(SUBSTACK_ARTICLES)
+  useEffect(() => {
+    if (!isOpen || activeTab !== "articles") return
+    const controller = new AbortController()
+    async function loadArticles() {
+      try {
+        const response = await fetch("/api/notes/substack", { signal: controller.signal })
+        if (!response.ok) return
+        const { articles, fetchedAt } = await response.json()
+        if (!controller.signal.aborted && fetchedAt && Array.isArray(articles) && articles.length) setSubstack(articles)
+      } catch {
+        // Keep the current list on a network failure or if Notes has closed.
+      }
+    }
+    void loadArticles()
+    return () => controller.abort()
+  }, [isOpen, activeTab])
+
   if (!isOpen) return null
 
   const upcomingEvents = EVENTS.filter((event) => event.status === "upcoming")
@@ -403,7 +386,7 @@ export default function NotesWindow({ isOpen, onClose, initialTab, tabRequest, o
                   🧡 Substack
                 </div>
                 <div style={{ display: "flex", flexDirection: "column", gap: "0.75rem" }}>
-                  {ARTICLES.filter((a) => a.platform === "substack").map((article) => (
+                  {substack.map((article, index) => (
                     <a
                       key={article.url}
                       href={article.url}
@@ -416,7 +399,7 @@ export default function NotesWindow({ isOpen, onClose, initialTab, tabRequest, o
                         className="notes-article-version"
                         style={{ fontSize: "0.875rem", fontWeight: "bold", color: "#b5440a", backgroundColor: "#FFF0E5", padding: "0.25rem 0.5rem", borderRadius: "0.25rem" }}
                       >
-                        {article.version}
+                        {index === 0 ? "Latest" : article.version}
                       </span>
                       <h4 className="notes-article-title" style={{ fontWeight: "600", color: "#111827", minWidth: 0 }}>
                         {article.title}
@@ -940,6 +923,9 @@ export default function NotesWindow({ isOpen, onClose, initialTab, tabRequest, o
             grid-template-columns: auto minmax(0, 1fr) auto;
             align-items: center;
             gap: 0.75rem;
+          }
+          .notes-article-title {
+            overflow-wrap: anywhere;
           }
           .notes-article-version {
             justify-self: start;

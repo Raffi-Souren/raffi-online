@@ -1,0 +1,132 @@
+import assert from "node:assert/strict"
+import { test } from "node:test"
+
+import { BADCOMPANY_MIXES, FEATURED_RAFS_CRATE, GRAIL_MIX } from "../data/audio-library"
+import { BADCO_FILMS } from "../data/badco-films"
+import { brooklynLight, tvFraming, glassSize, petMarni, platterSeconds, roomPixelRatio, rotationDelta, wheelKey, wrap } from "./room-engine"
+
+test("Marni flicks his tail before scratching and extra taps cannot extend his break", () => {
+  const one = petMarni(undefined, 0)
+  const two = petMarni(one, 400)
+  const three = petMarni(two, 800)
+  const four = petMarni(three, 1200)
+  assert.deepEqual([one, two, three, four].map(p => p.mood), ["purr", "purr", "warning", "scratch"])
+  assert.equal(petMarni(four, four.until - 1), four)
+  assert.deepEqual(petMarni(four, four.until), petMarni(undefined, four.until))
+})
+
+test("spaced out strokes and pausing at Marni’s warning let him relax", () => {
+  const pause = petMarni(petMarni(petMarni(undefined, 0), 1000), 2200)
+  const next = petMarni(pause, pause.until)
+  assert.equal(next.mood, "purr")
+  assert.equal(petMarni(next, next.until + 1).strokes, 1)
+})
+
+test("room detail resolves at Retina density after motion while bounding large buffers", () => {
+  assert.equal(roomPixelRatio(633, 725, 2, false), 2.5)
+  assert.equal(roomPixelRatio(390, 844, 3, false), 3)
+  for (const moving of [true, false]) {
+    const ratio = roomPixelRatio(3840, 2160, 2, moving)
+    assert.ok(3840 * 2160 * ratio ** 2 <= (moving ? 3000000 : 6400000) + 1)
+  }
+})
+
+test("Brooklyn light changes at 5am, 7am, 5pm and 9pm even on DST change days", () => {
+  // These wall-clock hours are all after the switch to EDT in March or EST in November.
+  for (const [month, day, offset] of [
+    [3, 8, 4],
+    [11, 1, 5],
+  ]) {
+    for (const [hour, before, after] of [
+      [5, "midnight", "blue"],
+      [7, "blue", "golden"],
+      [17, "golden", "blue"],
+      [21, "blue", "midnight"],
+    ] as const) {
+      const time = Date.UTC(2026, month - 1, day, hour + offset)
+      assert.equal(brooklynLight(time - 1), before)
+      assert.equal(brooklynLight(time), after)
+    }
+  }
+})
+
+test("the desktop fills the viewport at entry and fits the same CRT after the pullback", () => {
+  for (const aspect of [16 / 9, 375 / 667]) {
+    const entry = { width: 0.32 * aspect, height: 0.32 }
+    const glass = { width: 0.426, height: 0.32 }
+    assert.deepEqual(glassSize(aspect, -0.001), entry)
+    assert.deepEqual(glassSize(aspect, 0), entry)
+    assert.deepEqual(glassSize(aspect, 0.09), { width: (entry.width + glass.width) / 2, height: 0.32 })
+    assert.deepEqual(glassSize(aspect, 0.18), glass)
+    assert.deepEqual(glassSize(aspect, 4), glass)
+  }
+})
+
+test("flipping through the room’s mixes and records wraps both ways without revealing the hidden tape", () => {
+  for (const picks of [BADCOMPANY_MIXES, FEATURED_RAFS_CRATE]) {
+    const n = picks.length
+    assert.ok(n > 1)
+    assert.equal(wrap(-1, n), n - 1)
+    assert.equal(wrap(n, n), 0)
+    for (let i = 0; i < n; i++) {
+      assert.equal(wrap(i - 2 * n, n), i)
+      assert.equal(wrap(i + 2 * n, n), i)
+      assert.notEqual(picks[i].id, GRAIL_MIX.id)
+      assert.notEqual(picks[i].url, GRAIL_MIX.url)
+    }
+  }
+})
+
+test("dragging a record across the angle boundary preserves the short turn in either direction", () => {
+  const edge = Math.PI - 0.08
+  for (const [from, to, expected] of [
+    [0.6, 0.6, 0],
+    [-0.25, 0.5, 0.75],
+    [0.5, -0.25, -0.75],
+    [edge, -edge, 0.16],
+    [-edge, edge, -0.16],
+    [-Math.PI, Math.PI, 0],
+  ]) {
+    assert.ok(Math.abs(rotationDelta(from, to) - expected) < 1e-10, `turn from ${from} to ${to}`)
+  }
+})
+
+test("a 33⅓ rpm platter scrubs 1.8 seconds per turn and stops just short of track end", () => {
+  const turn = 2 * Math.PI
+  assert.ok(Math.abs(platterSeconds(10, turn, 60) - 11.8) < 1e-10)
+  assert.ok(Math.abs(platterSeconds(10, -turn / 4, 60) - 9.55) < 1e-10)
+  assert.equal(platterSeconds(10, 0, 60), 10)
+  assert.equal(platterSeconds(0.3, -turn, 60), 0)
+  assert.equal(platterSeconds(59, turn, 60), 59.95)
+  for (const duration of [0, 0.03, 0.05]) assert.equal(platterSeconds(0, turn, duration), 0)
+})
+
+test("the iPod wheel uses screen coordinates and includes the center and outer rim boundaries", () => {
+  assert.equal(wheelKey(0, 0), "center")
+  assert.equal(wheelKey(-0.37, 0), "center")
+  assert.equal(wheelKey(0, -0.371), "menu")
+  assert.equal(wheelKey(-0.8, 0.2), "prev")
+  assert.equal(wheelKey(0.8, -0.2), "next")
+  assert.equal(wheelKey(0.1, 0.8), "play")
+  assert.equal(wheelKey(0, 1.1), "play")
+  assert.equal(wheelKey(1.101, 0), undefined)
+  assert.equal(wheelKey(-0.85, -0.85), undefined)
+})
+
+test("MTV BADCO runs the verified films from Hard Rock NYE to Molly World and wraps both ways", () => {
+  assert.deepEqual(BADCO_FILMS.map(film => film.id), [
+    "hf3IWIgO7ZU", "7OTI79Qhr1U", "_sjZ29CDky0", "13iyqbTlqY0",
+    "Lyv2X81R1ak", "LGVn5ROH68w", "2rnSR-WNIZA", "zkUy-rky37o",
+  ])
+  assert.equal(BADCO_FILMS[wrap(-1, BADCO_FILMS.length)].title, "Molly World — Vaughn PM")
+  assert.equal(BADCO_FILMS[wrap(BADCO_FILMS.length, BADCO_FILMS.length)].title, "Hard Rock New Year’s Eve")
+})
+
+test("the TV film surface matches the projected glass on phones and laptops", () => {
+  for (const [w, h] of [[390, 844], [320, 568], [568, 320], [844, 390], [1366, 768], [1920, 1080]]) {
+    const { fov, glass, distance } = tvFraming(w, h)
+    const projected = h * 0.576 / (2 * distance * Math.tan(fov * Math.PI / 360))
+    assert.ok(Math.abs(projected - glass) < 0.01)
+    assert.ok(glass < w && glass * 0.75 <= h - 100)
+  }
+})
