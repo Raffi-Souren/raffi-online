@@ -1,5 +1,5 @@
 import * as THREE from "three"
-import { BADCO_PRINTS } from "@/lib/room-engine"
+import { BADCO_PRINTS, printIds, type Place } from "@/lib/room-engine"
 import { box, cylinder, face, grain, group, paint, radial, random, shadow, wire, wood } from "./kit"
 import { buildWindows } from "./windows"
 import { liliyanRug } from "./rug"
@@ -95,13 +95,16 @@ function printShadow(panel: THREE.Group, w: number, h: number) {
   )
 }
 
-// Decode on room entry. The GPU and context recovery only need the print-sized canvas.
+// Each scene owns its own loaders. Only the print being inspected needs its
+// full source. Keep the preview visible until the larger image has decoded.
+type WallArt = { requestFrame: () => void; details: Map<Place, () => void> }
 function wallTexture(
   file: string,
   width: number,
   height: number,
   requestFrame: () => void,
   draw: (c: CanvasRenderingContext2D, image: HTMLImageElement) => void,
+  detail?: { art: WallArt; place: Place },
 ) {
   const map = paint(width, height, (c) => {
     c.fillStyle = "#efdfc1"
@@ -111,22 +114,40 @@ function wallTexture(
   map.addEventListener("dispose", () => {
     disposed = true
   })
-  new THREE.ImageLoader().load("/room/" + file, (image) => {
-    if (disposed) return
-    const c = map.image.getContext("2d")!
-    c.imageSmoothingQuality = "high"
-    draw(c, image)
-    map.needsUpdate = true
-    requestFrame()
-  })
+  const loader = new THREE.ImageLoader()
+  let sharp = false
+  function load(path: string, full: boolean) {
+    loader.load("/room/" + path, (image) => {
+      if (disposed || sharp) return
+      const c = map.image.getContext("2d")!
+      c.imageSmoothingQuality = "high"
+      draw(c, image)
+      sharp = full
+      map.needsUpdate = true
+      requestFrame()
+    }, undefined, () => {
+      if (disposed || !detail || sharp) return
+      if (full) detail.art.details.set(detail.place, upgrade)
+      else detail.art.details.get(detail.place)?.()
+    })
+  }
+  function upgrade() {
+    if (!detail || disposed || !detail.art.details.delete(detail.place)) return
+    load(file, true)
+  }
+  if (detail) {
+    detail.art.details.set(detail.place, upgrade)
+    load("preview/" + file.split("/").pop(), false)
+  } else load(file, true)
   return map
 }
 
-function flyer(file: string, aspect: number, requestFrame: () => void) {
+function flyer(file: string, aspect: number, art: WallArt, place: Place) {
   const edge = window.matchMedia("(max-width: 767px), (pointer: coarse)").matches ? 1024 : 1536
   const width = Math.round(edge * aspect)
-  const art = wallTexture(file, width, edge, requestFrame, (c, image) => c.drawImage(image, 0, 0, width, edge))
-  return flyerPaper(art)
+  return flyerPaper(wallTexture(file, width, edge, art.requestFrame, (c, image) => {
+    c.drawImage(image, 0, 0, width, edge)
+  }, { art, place }))
 }
 
 function flyerPaper(art: THREE.CanvasTexture) {
@@ -141,17 +162,17 @@ function flyerPaper(art: THREE.CanvasTexture) {
   })
 }
 
-function springParty(root: THREE.Group, requestFrame: () => void) {
+function springParty(root: THREE.Group, art: WallArt) {
   const main = group(root, 0.6, 2.035, 0.052, "mainstage")
   framePrint(main, 0.95, 0.95)
-  face(main, 0, 0, 0.005, 0.95, 0.95, flyer("spw-main-stage.jpg", 1, requestFrame))
+  face(main, 0, 0, 0.005, 0.95, 0.95, flyer("spw-main-stage.webp", 1, art, "mainstage"))
   printShadow(main, 0.95, 0.95)
 
   const panel = group(root, 1.46, 2.17, 0.03, "spw")
   const aspect = 1080 / 1847
   const h = 1.04
   const w = h * aspect
-  face(panel, 0, 0, 0, w, h, flyer("spw.jpeg", aspect, requestFrame))
+  face(panel, 0, 0, 0, w, h, flyer("spw.webp", aspect, art, "spw"))
   for (const side of [-1, 1]) {
     box(panel, side * (w / 2 - 0.064), h / 2 - 0.004, 0.001, 0.09, 0.022, 0.001, "#cbaf80")
   }
@@ -160,7 +181,7 @@ function springParty(root: THREE.Group, requestFrame: () => void) {
 
 // The listing photos were taken at an angle. Map the four paper corners
 // to the inner mat, keeping the original files intact and the floor out of frame.
-export function bedroomPrints(wall: THREE.Group, requestFrame: () => void) {
+export function bedroomPrints(wall: THREE.Group, art: WallArt) {
   const lerp = THREE.MathUtils.lerp
   for (const [id, file, x, aspect, corners] of [
     ["bronx", "home-home.webp", -0.978, 900 / 1600, [0.009, 0.072, 0.887, 0.041, 0.072, 0.826, 0.986, 0.79]],
@@ -179,7 +200,7 @@ export function bedroomPrints(wall: THREE.Group, requestFrame: () => void) {
         lerp(lerp(corners[j], corners[j + 2], u), lerp(corners[j + 4], corners[j + 6], u), v)
       uv.setXY(i, sample(0), 1 - sample(1))
     }
-    const picture = new THREE.Mesh(paper, flyer(file, aspect, requestFrame))
+    const picture = new THREE.Mesh(paper, flyer(file, aspect, art, id))
     picture.position.z = 0.005
     panel.add(picture)
   }
@@ -234,30 +255,31 @@ function musicSigns(root: THREE.Group, requestFrame: () => void) {
 
 // Use identical outer frames. The original square and portrait artwork fits
 // inside each mat with its full edges visible, including the fine print.
-function badCompanyGallery(root: THREE.Group, requestFrame: () => void) {
+function badCompanyGallery(root: THREE.Group, art: WallArt) {
   const w = 0.532, h = 0.557, lip = 0.014
   const matW = w - 2 * lip, matH = h - 2 * lip
   const height = window.matchMedia("(max-width: 767px), (pointer: coarse)").matches ? 768 : 1080
   const width = Math.round(height * matW / matH)
-  for (const [id, { x, y }] of Object.entries(BADCO_PRINTS)) {
+  for (const id of printIds) {
+    const { x, y } = BADCO_PRINTS[id]
     const panel = group(root, x, y, 0.052, id)
     box(panel, 0, 0, -0.025, w, h, 0.048, "#211c1a", 0.003)
-    const mat = wallTexture(`badco/${id}.webp`, width, height, requestFrame, (c, image) => {
+    const mat = wallTexture(`badco/${id}.webp`, width, height, art.requestFrame, (c, image) => {
       c.fillStyle = "#f4eada"
       c.fillRect(0, 0, width, height)
       const scale = 0.94 * Math.min(width / image.naturalWidth, height / image.naturalHeight)
       const pw = image.naturalWidth * scale, ph = image.naturalHeight * scale
       c.drawImage(image, (width - pw) / 2, (height - ph) / 2, pw, ph)
-    })
+    }, { art, place: id })
     face(panel, 0, 0, 0, matW, matH, flyerPaper(mat))
     printShadow(panel, w, h)
   }
 }
 
-function wallArt(root: THREE.Group, requestFrame: () => void) {
-  badCompanyGallery(root, requestFrame)
-  musicSigns(root, requestFrame)
-  springParty(root, requestFrame)
+function wallArt(root: THREE.Group, art: WallArt) {
+  badCompanyGallery(root, art)
+  musicSigns(root, art.requestFrame)
+  springParty(root, art)
   boxingGloves(root)
   const scarf = group(root, -1.83, 2.975, 0.05, "tv")
   const knit = paint(1024, 156, (c) => {
@@ -351,11 +373,11 @@ function trim(root: THREE.Group) {
   return buildWindows(left)
 }
 
-export function apartment(root: THREE.Group, requestFrame: () => void) {
+export function apartment(root: THREE.Group, art: WallArt) {
   const setVista = trim(root)
-  brickWall(root, requestFrame)
+  brickWall(root, art.requestFrame)
   parquet(root)
-  wallArt(root, requestFrame)
+  wallArt(root, art)
   buildDesk(group(root, -1.7, 0, 0.64))
   buildBooth(group(root, 0.61, 0, 0.55))
   for (const x of [-1.7, 0.61]) shadow(root, x, 0.004, 0.47, 3.4, 2, 0.9)

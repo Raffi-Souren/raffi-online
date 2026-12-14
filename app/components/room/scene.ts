@@ -1,7 +1,7 @@
 import * as THREE from "three"
 import { ballStart } from "@/lib/hoops-engine"
 import { ghostHand } from "./ghost-hand"
-import { BADCO_PRINTS, isPrint, glassSize, places, roomPixelRatio, tvFraming, rotationDelta, type Lighting, type Place } from "@/lib/room-engine"
+import { BADCO_PRINTS, isPrint, printIds, detailScale, glassSize, places, roomPixelRatio, tvFraming, rotationDelta, type Lighting, type Place } from "@/lib/room-engine"
 import { apartment, bedroomPrints, screen } from "./apartment"
 import { bake, disposeScene, face, group, paint, radial, random, type Point } from "./kit"
 import { recordSleeve, scoreScreen } from "./prints"
@@ -187,8 +187,10 @@ function view(place: Destination, aspect: number, near: number, height: number):
       return portrait
         ? fit([0.022, 1.17, 0.87], [-0.21, 1.115, 0.436], 48, 37)
         : fit([0.61, 1.31, 1.86], [0.61, 1.12, 0.47], 42, 72)
-    case "decks":
-      return fit([0.625, 2.035, 1.6], [0.61, 1.023, 0.66], 40, 56)
+    case "decks": {
+      const scale = detailScale(aspect, 56)
+      return fit([0.61, 1.023 + 1.012 * scale, 0.66 + 0.94 * scale], [0.61, 1.023, 0.66], 40, 56)
+    }
     case "tickets":
       return fit([0.18, 1.177, 1.08], [0.215, 0.913, 0.89], 34, 36)
     case "crate":
@@ -204,7 +206,7 @@ function view(place: Destination, aspect: number, near: number, height: number):
     case "mini":
       return fit([-0.641, 1.073, 0.977], [-0.773, 0.793, 0.708], 36, 31)
     case "posters":
-      return fit([1.4, 2.18, 2.62], [1.4, 2.18, 0], 46, 69)
+      return fit([1.4, 2.18, 2.62 * detailScale(aspect, 62)], [1.4, 2.18, 0], 46, 69)
     case "spw":
       return fit([1.46, 2.17, 1.65], [1.46, 2.17, 0], 48, 25)
     case "mainstage":
@@ -238,7 +240,7 @@ function view(place: Destination, aspect: number, near: number, height: number):
         [SOFA_X + 0.025, MARNI_SEAT[1] + 0.139, 5.5 - MARNI_SEAT[2] - 0.036], 34, 46,
       )
     case "window":
-      return fit([-1.97, 1.62, 2.96], [-3.5, 1.58, 2.43], 55, 49)
+      return fit([-3.28, 1.43, 2.45], [-3.5, 1.45, 2.216], 42, 38)
     case "tv": {
       const { distance, fov } = tvFraming(aspect * height, height)
       return { eye: [2.88 - distance, 1.05, 1.65], aim: [2.88, 1.05, 1.65], fov }
@@ -255,14 +257,15 @@ function view(place: Destination, aspect: number, near: number, height: number):
 }
 
 function furnishings(root: THREE.Group, requestFrame: () => void) {
-  const vista = apartment(root, requestFrame)
+  const art = { requestFrame, details: new Map<Place, () => void>() }
+  const vista = apartment(root, art)
   function backWall(x: number, name: Place) {
     const wall = group(root, x, 0, 5.5, name)
     wall.rotation.y = Math.PI
     return wall
   }
   const court = buildCourt(backWall(COURT_X, "hoops"), requestFrame)
-  bedroomPrints(court.wall, requestFrame)
+  bedroomPrints(court.wall, art)
   const fire = buildFireplace(backWall(2.32, "fireplace"))
   college(backWall(0.37, "college"))
   const sofa = backWall(SOFA_X, "couch")
@@ -282,7 +285,7 @@ function furnishings(root: THREE.Group, requestFrame: () => void) {
   const lamp = root.getObjectByName("deskBulb")!.getWorldPosition(new THREE.Vector3())
   face(root, screen.x, screen.y, screen.z + 0.001, 0.426, 0.32, new THREE.MeshBasicMaterial({ color: 0x537caf })).name = "computer"
   bake(root, [...Object.keys(places), "startStop"])
-  return { vista, scores, sleeve, jacket, door, platters, lamp, fire, court, cat }
+  return { details: art.details, vista, scores, sleeve, jacket, door, platters, lamp, fire, court, cat }
 }
 
 export function createScene(
@@ -366,8 +369,7 @@ export function createScene(
     throw error
   }
   const { vista, scores, sleeve, jacket, door, fire, cat } = models
-  // Dust near the window moves on the camera and turntable ticks. It never
-  // keeps a still, silent tab rendering on its own.
+  // Dust settles after the reveal. The idle room can sleep again.
   const rand = random(1252)
   const dust = new THREE.Points(
     new THREE.BufferGeometry().setFromPoints(
@@ -375,10 +377,12 @@ export function createScene(
     ),
     new THREE.PointsMaterial({ color: 0xffefd2, size: 0.012, map: radial(), transparent: true, depthWrite: false }),
   )
+  const motes = dust.geometry.getAttribute("position")
+  const origins = motes.array.slice()
   scene.add(dust)
   function illuminate(mode: Lighting) {
     light.setMode(mode)
-    vista(mode)
+    vista.illuminate(mode)
     dust.material.opacity = mode === "golden" ? 0.48 : 0.2
     requestFrame()
   }
@@ -388,6 +392,7 @@ export function createScene(
   function move(place: Destination, complete?: () => void) {
     cancel()
     target = place
+    if (place !== "outside") models.details.get(place)?.()
     game.show(place === "hoops")
     from = current
     to = view(place, camera.aspect, near, height)
@@ -417,7 +422,7 @@ export function createScene(
   const frustum = new THREE.Frustum()
   const boothArea = new THREE.Sphere(new THREE.Vector3(0.61, 1, 0.64), 0.65)
   const fireArea = new THREE.Sphere(new THREE.Vector3(2.32, 0.45, 5.24), 0.62)
-  let idleMotion = false, moving = true
+  let idleInterval = 0, moving = true
   function draw(now: number) {
     frame = 0
     if (stopped || document.hidden || !width || !height || renderer.getContext().isContextLost()) return
@@ -470,14 +475,25 @@ export function createScene(
     camera.lookAt(...current.aim)
     camera.updateMatrixWorld()
     if (!reduced) {
-      dust.position.y = Math.sin(now * 0.00052) * 0.09
-      dust.position.x = Math.sin(now * 0.00032) * 0.1
+      vista.tick(now)
+      for (let i = 0; i < motes.count; i++) {
+        const phase = i * 2.4 + now * 0.0006
+        motes.setXY(i, origins[i * 3] + Math.sin(phase) * 0.06, origins[i * 3 + 1] + Math.cos(phase * 0.7) * 0.09)
+      }
+      motes.needsUpdate = true
     }
     projectDesktop(desktop, camera, width, height, near)
     frustum.setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
     const spinning = playing && !reduced && frustum.intersectsSphere(boothArea)
     const burning = !reduced && frustum.intersectsSphere(fireArea)
-    idleMotion = spinning || burning || (!reduced && target === "marni")
+    // Keep bridge traffic moving while someone is at the window. Elsewhere
+    // let the room settle unless an animated object is actually in view.
+    idleInterval = 0
+    if (!reduced) {
+      if (spinning || burning || target === "marni") idleInterval = 30
+      else if (target === "window") idleInterval = 125
+      else if (target === "overview" && now - start < duration + 3000) idleInterval = 80
+    }
     cat.pose(now, reduced || (target !== "marni" && !moving))
     if (burning) {
       fire.update(now)
@@ -493,6 +509,17 @@ export function createScene(
     if (canvas.width !== Math.floor(width * density) || canvas.height !== Math.floor(height * density)) {
       renderer.setDrawingBufferSize(width, height, density)
     }
+    // The two gallery shots face the wall head-on. Upgrade a print when its
+    // physical size on screen exceeds the 448px preview, even after a resize.
+    if (!moving && (target === "posters" || target === "badco")) {
+      const pixelsPerMetre = canvas.height / (2 * (camera.position.z - 0.052) * Math.tan(camera.fov * Math.PI / 360))
+      if (target === "posters") {
+        if (pixelsPerMetre * 0.95 > 448) models.details.get("mainstage")?.()
+        if (pixelsPerMetre * 1.04 > 448) models.details.get("spw")?.()
+      } else if (pixelsPerMetre * 0.5 > 448) {
+        for (const id of printIds) models.details.get(id)?.()
+      }
+    }
     const gesturing = hand.draw(now, width, height)
     renderer.render(scene, camera)
     lastDraw = now
@@ -505,14 +532,14 @@ export function createScene(
       const finish = done
       done = undefined
       finish?.()
-      if (idleMotion && !frame) frame = requestAnimationFrame(spin)
+      if (idleInterval && !frame) frame = requestAnimationFrame(spin)
     }
   }
   // Cap the visible fire, record and Marni close-up at 30 fps when idle.
   function spin(now: number) {
     frame = 0
     if (stopped || document.hidden) return
-    if (now - lastDraw < 30 && idleMotion && start >= 0 && now - flip >= 410) frame = requestAnimationFrame(spin)
+    if (now - lastDraw < idleInterval && start >= 0 && now - flip >= 410) frame = requestAnimationFrame(spin)
     else draw(now)
   }
 

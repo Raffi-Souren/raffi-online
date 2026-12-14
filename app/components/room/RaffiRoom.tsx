@@ -7,6 +7,8 @@ import {
   ChevronLeft,
   ChevronRight,
   DoorOpen,
+  Disc3,
+  Images,
   Flame,
   Heart,
   PawPrint,
@@ -48,15 +50,32 @@ interface Props {
   onLeave: (to: RoomDestination) => void
 }
 
-const tour: Place[] = ["overview", "window", "bench", "mini", "ipod", "parking", "cap", "badco", "posters", "mainstage", "spw", "decks", "speakers", "crate", "books", "radio", "tv", "keys", "door",
+const fullTour: Place[] = ["overview", "window", "bench", "mini", "ipod", "parking", "cap", "badco", "posters", "mainstage", "spw", "decks", "speakers", "crate", "books", "radio", "tv", "keys", "door",
   "fireplace", "couch", "college", "bronx", "hoops", "runaway", "rug", "marni"]
+// Every stop here has a picture, audio controls or a real desktop destination.
+const stillTour: Place[] = ["overview", "window", "bench", "mini", "ipod", "badco", "posters", "mainstage", "spw",
+  "decks", "crate", "books", "radio", "tv", "door"]
 const crate = FEATURED_RAFS_CRATE
+
+function RoomStill({ place }: { place: Place }) {
+  const print = isPrint(place) ? "badco/" + place : place === "mainstage" ? "spw-main-stage" : place === "spw" ? "spw" : null
+  const shot = place === "window" || place === "door" ? place
+    : place === "decks" || place === "tickets" || place === "crate" ? "decks" : "overview"
+  return (
+    <div className={styles.fallback} data-shot={shot}>
+      <span className="sr-only" role="status">3D unavailable. Explore {places[place]} in still view.</span>
+      {print && <div className={styles.print} role="img" aria-label={places[place]}
+        style={{ backgroundImage: `url("/room/${print}.webp")` }} />}
+    </div>
+  )
+}
 
 export default function RaffiRoom({ desktop, onLeave }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const scene = useRef<ReturnType<typeof createScene>>()
   const [ready, setReady] = useState(false)
   const [failed, setFailed] = useState(false)
+  const tour = failed ? stillTour : fullTour
   const [attempt, setAttempt] = useState(0)
   const [leaving, setLeaving] = useState(false)
   const { reducedMotion } = useMotionPreference()
@@ -162,6 +181,7 @@ export default function RaffiRoom({ desktop, onLeave }: Props) {
     if (leaving) return
     if (next === "computer") return leave("desktop")
     if (!ready && !failed) return
+    if (failed && !tour.includes(next) && !isPrint(next) && next !== "tickets") return
     if (next === place && next !== "overview") {
       if (next === "marni") return pet()
       if (next === "decks" || next === "radio") return play()
@@ -169,11 +189,12 @@ export default function RaffiRoom({ desktop, onLeave }: Props) {
       if (next === "speakers") return visit("decks")
       if (next === "keys") return visit("door")
       if (next === "parking") return visit("keys")
+      if (next === "window") return visit("door")
       if (next === "door") return leave("world")
       if (next === "tv") return failed ? leave("scores") : setBadco(channel => !channel)
       if (next === "bench") return leave("studio")
       if (next === "mini") return leave("startup")
-      if (next === "ipod") return key("center")
+      if (next === "ipod") return failed ? leave("ipod") : key("center")
       if (back !== "overview") return visit(back)
       if (next === "books") return leave("research")
       if (next === "posters") return leave("about")
@@ -208,7 +229,11 @@ export default function RaffiRoom({ desktop, onLeave }: Props) {
     let revealed = false
     function lost(event?: Event) {
       event?.preventDefault()
+      el.style.visibility = "hidden"
       setHover(undefined)
+      setPainting(false)
+      setShowScores(false)
+      setPlace("overview")
       setReady(false)
       setLeaving(false)
       setFailed(true)
@@ -296,7 +321,7 @@ export default function RaffiRoom({ desktop, onLeave }: Props) {
       if (!event.repeat || event.key.startsWith("Arrow")) scene.current?.hoopKey(event.key)
       return
     }
-    if (place === "ipod" && event.target === canvas.current) {
+    if (!failed && place === "ipod" && event.target === canvas.current) {
       const mapping: Record<string, PodKey> = {
         ArrowLeft: "prev", ArrowRight: "next", Enter: "center", " ": "play", m: "menu", Backspace: "menu",
       }
@@ -311,7 +336,7 @@ export default function RaffiRoom({ desktop, onLeave }: Props) {
         return
       }
     }
-    if (place === "decks" && (event.key === "ArrowUp" || event.key === "ArrowDown")) {
+    if (!failed && place === "decks" && (event.key === "ArrowUp" || event.key === "ArrowDown")) {
       event.preventDefault()
       scene.current?.nudge(event.shiftKey ? 1 : 0, event.key === "ArrowUp" ? 1 : -1)
       return
@@ -352,10 +377,17 @@ export default function RaffiRoom({ desktop, onLeave }: Props) {
     }
     switch (place) {
       case "overview":
+        if (failed) return (
+          <>
+            <button onClick={() => visit("badco")}><Images size={17} /> Flyers</button>
+            <button onClick={() => visit("decks")}><Disc3 size={17} /> DJ booth</button>
+            <button onClick={() => visit("door")}><DoorOpen size={17} /> Front door</button>
+          </>
+        )
         return (
           <>
             <button onClick={() => visit("fireplace")}><Flame size={17} /> Fireplace</button>
-            {!failed && <button onClick={() => visit("hoops")}><Trophy size={17} /> Hoops</button>}
+            <button onClick={() => visit("hoops")}><Trophy size={17} /> Hoops</button>
             <button onClick={() => visit("door")}><DoorOpen size={17} /> Front door</button>
           </>
         )
@@ -474,7 +506,7 @@ export default function RaffiRoom({ desktop, onLeave }: Props) {
           <>
             <div aria-live="polite" className={styles.title}>
               <strong>{title}</strong>
-              <small>{place === "decks" ? cue || "Drag either record to scratch" : caption}</small>
+              <small>{place === "decks" && !failed ? cue || "Drag either record to scratch" : caption}</small>
             </div>
             {!radio && (
               <button onClick={() => flip(-1)} aria-label={vinyl ? "Previous record" : "Previous set"}>
@@ -496,7 +528,7 @@ export default function RaffiRoom({ desktop, onLeave }: Props) {
                 {pod.latest.name} · Spotify <ArrowUpRight size={15} />
               </a>
             )}
-            {radio && <button onClick={() => { pod.openSpotify(); visit("ipod") }}>Playlists</button>}
+            {radio && !failed && <button onClick={() => { pod.openSpotify(); visit("ipod") }}>Playlists</button>}
             {place === "decks" && (
               <button onClick={() => visit("tickets")} title="Under the left deck" aria-label="Under the left deck">
                 <Ticket size={19} />
@@ -506,7 +538,12 @@ export default function RaffiRoom({ desktop, onLeave }: Props) {
         )
       }
       case "window":
-        return <span>Brooklyn Heights · {newYorkClock(time)}</span>
+        return (
+          <>
+            <span>Brooklyn Heights · {newYorkClock(time)}</span>
+            <button className={styles.play} onClick={() => visit("door")}><DoorOpen size={17} /> Head out to Raffi World</button>
+          </>
+        )
       case "bench":
         return (
           <>
@@ -531,8 +568,8 @@ export default function RaffiRoom({ desktop, onLeave }: Props) {
             <button onClick={() => visit("badco")}>BADCOMPANY</button>
             <button onClick={() => visit("mainstage")}>DJ Sweeterman</button>
             <button onClick={() => visit("spw")}>{GRAIL_MIX.title}</button>
-            <button onClick={() => visit("college")}>College corner</button>
-            <button onClick={() => visit("bronx")}>Childhood prints</button>
+            {!failed && <button onClick={() => visit("college")}>College corner</button>}
+            {!failed && <button onClick={() => visit("bronx")}>Childhood prints</button>}
             {link("about", "My story")}
             {link("projects", "Projects")}
           </>
@@ -549,11 +586,12 @@ export default function RaffiRoom({ desktop, onLeave }: Props) {
       case "door":
         return (
           <>
-            <button onClick={() => visit("keys")}>Car keys</button>
-            {link("world", "Enter Raffi World")}
+            {!failed && <button onClick={() => visit("keys")}>Car keys</button>}
+            <button className={styles.play} onClick={() => leave("world")}><DoorOpen size={17} /> Enter Raffi World</button>
           </>
         )
       case "ipod":
+        if (failed) return link("ipod", "Open desktop iPod")
         return (
           <>
             <span>{pod.hint}</span>
@@ -590,7 +628,8 @@ export default function RaffiRoom({ desktop, onLeave }: Props) {
         key={attempt}
         ref={canvas}
         tabIndex={0}
-        aria-label={place === "hoops" ? "Room Hoops. Aim with arrow keys, then press Space to shoot. Ten shots. Three for a swish, two off the rim or glass." :
+        aria-label={failed ? "Still view. Use Explore or the arrow keys to visit a place." :
+          place === "hoops" ? "Room Hoops. Aim with arrow keys, then press Space to shoot. Ten shots. Three for a swish, two off the rim or glass." :
           place === "marni" ? "Marni on the sectional. Stroke his fur or press Enter to pet him." :
           place === "ipod" ? "iPod. M for menu, arrows to browse or change volume, Enter to select, Space to play or pause." :
           place === "decks" ? "Drag a record to scratch. Up and Down for the left deck, add Shift for the right. Left and Right choose sets. Space toggles play." :
@@ -598,13 +637,7 @@ export default function RaffiRoom({ desktop, onLeave }: Props) {
           "Raffi’s Brooklyn Heights apartment. Drag to look around or use the arrow keys. Enter to interact. Escape to go back."}
         style={{ position: "fixed", inset: 0, width: "100%", height: "100%", outline: "none", touchAction: "none" }}
       />
-      {failed && (
-        <div className={styles.fallback}>
-          <strong>Raffi’s room</strong>
-          <p role="alert">The room couldn’t render. Try again or choose a place from Explore.</p>
-          <button onClick={() => setAttempt((n) => n + 1)}>Retry 3D</button>
-        </div>
-      )}
+      {failed && <RoomStill place={place} />}
       {painting && ready && place === "badco" && <TagWall onClose={() => {
         setPainting(false)
         canvas.current?.focus({ preventScroll: true })
@@ -623,18 +656,22 @@ export default function RaffiRoom({ desktop, onLeave }: Props) {
                 <Pause size={17} />
               </button>
             )}
-            <button
-              onClick={() => {
-                scene.current?.cancel()
-                setEffects(!effects)
-              }}
-              aria-label="Room sound effects"
-              title="Room sound effects and vinyl scratches"
-              aria-pressed={effects}
-            >
-              {effects ? <Volume2 size={17} /> : <VolumeX size={17} />}
-              {place === "decks" && <span className="hidden sm:inline">Scratch FX {effects ? "on" : "off"}</span>}
-            </button>
+            {failed ? (
+              <button className={styles.retry} onClick={() => setAttempt((n) => n + 1)}>Retry 3D</button>
+            ) : (
+              <button
+                onClick={() => {
+                  scene.current?.cancel()
+                  setEffects(!effects)
+                }}
+                aria-label="Room sound effects"
+                title="Room sound effects and vinyl scratches"
+                aria-pressed={effects}
+              >
+                {effects ? <Volume2 size={17} /> : <VolumeX size={17} />}
+                {place === "decks" && <span className="hidden sm:inline">Scratch FX {effects ? "on" : "off"}</span>}
+              </button>
+            )}
             {!failed && (
               <RoomLighting value={mode} current={light} clock={newYorkClock(time) + " NY"} onSelect={setMode} reducedMotion={reducedMotion} />
             )}
@@ -643,7 +680,7 @@ export default function RaffiRoom({ desktop, onLeave }: Props) {
             tvReady && <RoomTV badco={badco} tune={setBadco} news={() => leave("scores")} pauseMusic={audio.pauseTrack} />
           ) : (
             <footer className={styles.bottom} data-home={home}>
-              {home && <span>{hover ? places[hover] : failed ? "Choose a place" : "Drag to look around"}</span>}
+              {home && <span>{hover ? places[hover] : failed ? "Still view · Choose a place" : "Drag to look around"}</span>}
               {actions()}
             </footer>
           )}

@@ -29,7 +29,7 @@ function backboard(hoop: THREE.Group, chrome: THREE.Material, requestFrame?: () 
   })
   // Keep the supplied artwork, but use our own physical rim, hardware and net.
   // Tracing the edge of each crest excludes the photographed metalwork.
-  new THREE.ImageLoader().load("/room/knicks.png", (image) => {
+  new THREE.ImageLoader().load("/room/knicks.webp", (image) => {
     const c = enamel.image.getContext("2d")!
     c.save()
     c.translate(512, 288)
