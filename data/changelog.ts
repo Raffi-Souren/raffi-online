@@ -31,6 +31,12 @@ export const CHANGE_KINDS: Record<ChangeKind, { mark: string; label: string }> =
 
 export const CHANGELOG: readonly ChangeDay[] = [
   {
+    date: "2026-12-13",
+    changes: [
+      { kind: "tweak", text: "The Tape Shelf in the Lab links to BADCO, where its mixes come from: parties and gigs around New York." },
+    ],
+  },
+  {
     date: "2026-12-12",
     changes: [
       { kind: "fix", text: "On phones, taskbar buttons stay put when the question block appears. Tap the same spot twice to minimize and restore a window." },
