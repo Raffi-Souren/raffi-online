@@ -69,6 +69,28 @@ test('the hung flyer prints the real result in two inks and carries its paint', 
   assert.deepEqual(PAPER, { x: 66, y: 52, w: 468, h: 610 })
 })
 
+test('a later loss pins the card over the tagged flyer until the next win', () => {
+  const won = applyRaceResult(emptyLastRecord(), win()).memory
+  const hung = hangFlyer(won, layers()).memory
+  const tagged = tagFlyer(hung, [{ c: 3, s: 2, p: [100, 100, 400, 700] }]).memory
+  const lost = [10520, 13020, 4310, 4250]
+  const loss = win({ race: 'r-1123456789ab', stake: tagged.stake, won: false, time: sum(lost), splits: lost, verdict: 'Lost 0.4s at the pier.', best: false })
+  const memory = applyRaceResult(tagged, loss).memory
+  const { ctx, calls, texts } = recorder()
+  assert.equal(drawBoardArt(ctx, memory, nozzle), 'rematch')
+  assert.ok(texts().includes('BEAT'))
+  assert.ok(texts().includes(loss.verdict))
+  const lastSpray = calls.findLastIndex(([name, image]) => name === 'drawImage' && image?.stamp)
+  assert.ok(lastSpray >= 0)
+  assert.ok(calls.findIndex(([name, text]) => name === 'fillText' && text === 'Rematch?') > lastSpray)
+
+  const again = applyRaceResult(memory, win({ race: 'r-2123456789ab', stake: memory.stake })).memory
+  assert.deepEqual(again.hung, tagged.hung)
+  const board = recorder()
+  assert.equal(drawBoardArt(board.ctx, again, nozzle), 'flyer')
+  assert.ok(!board.texts().includes('Rematch?'))
+})
+
 test('the victory job at Mae’s draws the same flyer while you pull it, and its PNG export too', () => {
   const memory = applyRaceResult(emptyLastRecord(), win({ stake: null })).memory
   const job = createVictoryJob(memory.flyer, recordLine(memory.flyer), 'v-1')

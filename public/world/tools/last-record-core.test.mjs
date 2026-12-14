@@ -3,9 +3,9 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import * as THREE from 'three'
 import {
-  LAST_RECORD_KEY, RACE_RESULT, TESS_CRATE, FLYER_BOARD, TAG_SPOT, TESS_SPOT, RACE_STOP, TAG_POINT_LIMIT,
+  LAST_RECORD_KEY, RACE_RESULT, TESS_CRATE, FLYER_BOARD, TAG_SPOT, TESS_SPOT, RACE_STOP, TAG_POINT_LIMIT, TAG_STROKE_LIMIT, canStartTagStroke,
   emptyLastRecord, validateLastRecord, loadLastRecord, storeLastRecord, createChallenge, raceChallengePrompt,
-  checkRaceResult, applyRaceResult, flyerGain, hangFlyer, tagFlyer, chooseStake,
+  checkRaceResult, applyRaceResult, raceSessionNews, flyerGain, hangFlyer, tagFlyer, chooseStake,
 } from '../game/last-record-core.js'
 import { SAVE_SLOTS, SAVE_PREFIX, SAVE_VERSION, validateSaveRecord } from '../game/save-core.js'
 import { arcadeContext } from '../game/arcade-core.js'
@@ -119,6 +119,29 @@ test('a loss pins a rematch card and keeps the stake; the next win clears it', (
   assert.equal(memory.wins, 1)
 })
 
+test('a queued flyer survives a loss without announcing the old win again', () => {
+  const win = result()
+  const won = applyRaceResult(emptyLastRecord(), win)
+  const first = { outcome: won.outcome, result: win }
+  assert.ok(raceSessionNews(won.memory, [first]).includes(TESS_CRATE[0].title))
+  const lost = [10520, 13020, 4310, 4250]
+  const loss = result({ stake: won.memory.stake, won: false, time: sum(lost), splits: lost, verdict: 'Lost 0.4s at the pier.', best: false })
+  const after = applyRaceResult(won.memory, loss)
+  const last = { outcome: after.outcome, result: loss }
+  const storage = new MemoryStorage()
+  assert.ok(storeLastRecord(storage, after.memory))
+  const saved = loadLastRecord(storage)
+  assert.deepEqual(saved.flyer, won.memory.flyer)
+  assert.equal(saved.rematch.race, loss.race)
+  for (const session of [[last], [first, last]]) {
+    const news = raceSessionNews(saved, session)
+    assert.ok(news.includes(loss.verdict))
+    assert.match(news, /Rematch\?.*Mae/)
+    assert.doesNotMatch(news, /You beat Tess/)
+  }
+  assert.equal(raceSessionNews(saved, []), null)
+})
+
 test('three wins empty the crate; after that a win is for the time and a new flyer only', () => {
   let memory = emptyLastRecord()
   const pending = pendingFor(memory)
@@ -156,6 +179,27 @@ test('pulling the flyer hangs it; tags stay inside a fixed paint budget', () => 
   assert.ok(JSON.stringify(tagFlyer(memory, [{ c: 0, s: 2, p: Array.from({ length: TAG_POINT_LIMIT * 2 }, () => 999) }]).memory).length < 24000)
 })
 
+test('the tag editor stops accepting strokes while the entire drawing still fits in storage', () => {
+  const win = applyRaceResult(emptyLastRecord(), result()).memory
+  const hung = hangFlyer(win, layers()).memory
+  const taps = []
+  for (let i = 0; i < TAG_STROKE_LIMIT + 1; i++) {
+    if (canStartTagStroke(taps)) taps.push({ c: 0, s: 1, p: [i, 500] })
+  }
+  assert.equal(taps.length, TAG_STROKE_LIMIT)
+  assert.equal(canStartTagStroke(taps), false)
+  assert.equal(canStartTagStroke(taps.slice(1)), true)
+  const full = [{ c: 0, s: 1, p: Array(TAG_POINT_LIMIT * 2).fill(1000) }]
+  assert.equal(canStartTagStroke(full), false)
+  for (const strokes of [taps, full]) {
+    const storage = new MemoryStorage()
+    const tagged = tagFlyer(hung, strokes)
+    assert.ok(tagged.tagged)
+    assert.ok(storeLastRecord(storage, tagged.memory))
+    assert.deepEqual(loadLastRecord(storage).hung.tags, strokes)
+  }
+})
+
 test('race memory lives in its own key: damaged or edited copies start the block over', () => {
   const storage = new MemoryStorage()
   assert.deepEqual(loadLastRecord(storage), emptyLastRecord())
@@ -182,6 +226,7 @@ test('race memory lives in its own key: damaged or edited copies start the block
   storage.setItem(LAST_RECORD_KEY, 'x'.repeat(30000))
   assert.deepEqual(loadLastRecord(storage), emptyLastRecord())
   assert.equal(loadLastRecord({ getItem() { throw new Error('blocked') } }).crate.length, 3)
+  assert.equal(storeLastRecord(null, memory), false)
   assert.equal(storeLastRecord({ setItem() { throw new Error('full') } }, memory), false)
 })
 

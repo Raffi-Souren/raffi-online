@@ -24,7 +24,7 @@ export const RACE_SECTORS = ['the pier', 'the bridge', 'Old Fulton', 'the shop c
 export const TAG_CANS = ['#fff6dc', '#101017', '#ff394b', '#ffcb37', '#40efbb', '#4076ff', '#c794ff']
 export const TAG_CAPS = [10, 24, 52]
 export const TAG_POINT_LIMIT = 1400
-const TAG_STROKE_LIMIT = 160
+export const TAG_STROKE_LIMIT = 160
 const APPLIED_LIMIT = 24
 const HANDOFF_ID = /^[a-z0-9][a-z0-9-]{7,63}$/
 const RESULT_KEYS = ['kind', 'v', 'challenge', 'race', 'stake', 'won', 'time', 'rival', 'splits', 'rivalSplits', 'verdict', 'sector', 'best']
@@ -67,6 +67,8 @@ export function validTagStroke(stroke) {
 }
 
 export const tagPointCount = tags => tags.reduce((sum, stroke) => sum + stroke.p.length / 2, 0)
+
+export const canStartTagStroke = tags => tags.length < TAG_STROKE_LIMIT && tagPointCount(tags) < TAG_POINT_LIMIT
 
 function validTags(tags) {
   return Array.isArray(tags) && tags.length <= TAG_STROKE_LIMIT && tags.every(validTagStroke) && tagPointCount(tags) <= TAG_POINT_LIMIT
@@ -113,7 +115,8 @@ export function storeLastRecord(storage, memory) {
   try {
     const text = JSON.stringify(memory)
     if (text.length > 24000 || !validateLastRecord(memory)) return false
-    storage?.setItem(LAST_RECORD_KEY, text)
+    if (!storage) return false
+    storage.setItem(LAST_RECORD_KEY, text)
     return true
   } catch { return false }
 }
@@ -181,6 +184,19 @@ export function flyerGain(flyer) {
 }
 
 export const seconds = ms => (ms / 1000).toFixed(2)
+
+/** A flyer can wait at Mae's through several losses. Announce the latest race first. */
+export function raceSessionNews(memory, session) {
+  const last = session.at(-1)
+  if (!last) return null
+  if (last.outcome === 'lost') {
+    const reminder = memory.flyer ? ' Mae still has your victory flyer.' : ''
+    return `Tess pinned a card on her board. “${last.result.verdict} Rematch?”${reminder}`
+  }
+  const won = session.filter(entry => entry.outcome === 'record').map(entry => recordById(entry.result.stake)?.title).filter(Boolean)
+  const lead = won.length ? `You took ${won.join(' and ')} off Tess.` : `You beat Tess by ${seconds(last.result.rival - last.result.time)}s.`
+  return `${lead} Mae can pull your victory flyer at her print table.`
+}
 
 /** Pulling the flyer at Mae's hangs it on the block, ready for paint. */
 export function hangFlyer(memory, layers) {

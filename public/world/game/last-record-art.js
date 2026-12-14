@@ -100,14 +100,15 @@ function drawRematchCard(c, rematch) {
   c.restore()
 }
 
-/** The whole board: your pulled flyer and its paint once you won, otherwise Tess's poster and any card. */
+/** Tess pins her card on top of whatever is on the board, including your paint. */
 export function drawBoardArt(c, memory, nozzle) {
   if (memory.hung) {
     drawPrintArt(c, victoryDesign(memory.hung), memory.hung.layers)
     drawTags(c, PAPER, memory.hung.tags, nozzle)
-    return 'flyer'
+  } else drawTessPoster(c, memory)
+  if (memory.rematch) {
+    drawRematchCard(c, memory.rematch)
+    return 'rematch'
   }
-  drawTessPoster(c, memory)
-  if (memory.rematch) drawRematchCard(c, memory.rematch)
-  return memory.rematch ? 'rematch' : 'poster'
+  return memory.hung ? 'flyer' : 'poster'
 }

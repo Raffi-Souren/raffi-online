@@ -11,9 +11,9 @@ import { toast, setWaypoint, getWaypoint } from './hud.js'
 import { drawPrintArt } from './print-art.js'
 import { PAPER, recordLine, victoryDesign, paintNozzle, sprayStroke, drawTags, drawBoardArt } from './last-record-art.js'
 import {
-  RACE_CHALLENGE, RACE_REQUEST, RACE_STOP, FLYER_BOARD, TAG_SPOT, TESS_SPOT, TAG_CANS, TAG_POINT_LIMIT,
-  recordById, loadLastRecord, storeLastRecord, createChallenge, raceChallengePrompt, checkRaceResult,
-  applyRaceResult, seconds, hangFlyer, tagFlyer, tagPointCount,
+  RACE_CHALLENGE, RACE_REQUEST, RACE_STOP, FLYER_BOARD, TAG_SPOT, TESS_SPOT, TAG_CANS, TAG_POINT_LIMIT, TAG_STROKE_LIMIT, canStartTagStroke,
+  loadLastRecord, storeLastRecord, createChallenge, raceChallengePrompt, checkRaceResult,
+  applyRaceResult, raceSessionNews, hangFlyer, tagFlyer, tagPointCount,
 } from './last-record-core.js'
 
 const MAE = { x: -333, z: -403 }
@@ -24,7 +24,11 @@ const seen = new Set()
 const session = []
 const nonce = () => (globalThis.crypto?.randomUUID?.() || `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`).toLowerCase()
 const storage = () => { try { return window.localStorage } catch { return null } }
-const save = () => { if (!storeLastRecord(storage(), memory)) deps?.onStorageProblem?.() }
+let saved = true
+function save() {
+  saved = storeLastRecord(storage(), memory)
+  return saved
+}
 
 const stamps = new Map()
 const nozzle = color => {
@@ -77,7 +81,7 @@ function buildTess() {
 
 /** Steps up to the cabinet (start) or asks from the phone or the arcade menu (no start). */
 export function requestRace(start) {
-  if (!deps || window.parent === window) return false
+  if (!deps || state.mission.active || window.parent === window) return false
   const challenge = createChallenge(memory, start, nonce())
   if (!challenge) return false
   pending = challenge
@@ -87,17 +91,11 @@ export function requestRace(start) {
 }
 
 function newsForSession() {
-  const won = session.filter(entry => entry.outcome === 'record').map(entry => recordById(entry.result.stake)?.title).filter(Boolean)
-  const last = session.at(-1)
+  const news = raceSessionNews(memory, session)
   session.length = 0
-  if (!last) return
-  if (memory.flyer) {
-    const lead = won.length ? `You took ${won.join(' and ')} off Tess.` : `You beat Tess by ${seconds(memory.flyer.rival - memory.flyer.time)}s.`
-    toast(`${lead} Mae can pull your victory flyer at her print table.`, 6)
-    if (!state.mission.active && (!getWaypoint() || getWaypoint().label?.startsWith('MAE'))) setWaypoint(MAE, 'MAE · VICTORY FLYER')
-  } else if (last.outcome === 'lost') {
-    toast(`Tess pinned a card on her board: “${last.result.verdict} Rematch?”`, 6)
-  }
+  if (!news) return
+  toast(saved ? news : news + ' Browser storage is unavailable. This result lasts for this session only.', 6)
+  if (memory.flyer && !state.mission.active && (!getWaypoint() || getWaypoint().label?.startsWith('MAE'))) setWaypoint(MAE, 'MAE · VICTORY FLYER')
 }
 
 function receive(event) {
@@ -154,7 +152,7 @@ export function hangVictoryFlyer(layers) {
   save()
   drawBoard()
   if (!state.mission.active && (!getWaypoint() || getWaypoint().label?.startsWith('MAE'))) setWaypoint({ x: TAG_SPOT.x, z: TAG_SPOT.z }, 'YOUR FLYER · CRIB GARAGE')
-  return true
+  return { saved }
 }
 
 export const lastRecordSnapshot = () => ({ memory: structuredClone(memory), pending: pending ? structuredClone(pending) : null, tagOpen: opened })
@@ -225,7 +223,8 @@ function syncTools() {
   root.querySelectorAll('.tag-cans button').forEach((b, i) => b.setAttribute('aria-pressed', String(i === can)))
   hand.innerHTML = HAND(TAG_CANS[can])
   const left = Math.max(0, 1 - tagPointCount(strokes) / TAG_POINT_LIMIT)
-  meter.textContent = left > 0 ? `Paint left ${Math.round(left * 100)}%` : 'Out of paint. Undo to keep going.'
+  meter.textContent = strokes.length >= TAG_STROKE_LIMIT ? 'Last stroke. Undo to start another.'
+    : left > 0 ? `Paint left ${Math.ceil(left * 100)}%` : 'Out of paint. Undo to keep going.'
   undoButton.disabled = clearButton.disabled = !strokes.length
 }
 
@@ -237,7 +236,7 @@ function redraw() {
 }
 
 function begin(source) {
-  if (tagPointCount(strokes) >= TAG_POINT_LIMIT) return
+  if (!canStartTagStroke(strokes)) return
   painting = source
   strokes.push({ c: can, s: cap, p: [] })
   syncTools()
@@ -260,7 +259,7 @@ function moveAim(x, y) {
   if (tagPointCount(strokes) >= TAG_POINT_LIMIT) { painting = null; syncTools(); return }
   stroke.p.push(x, y)
   sprayStroke(canvas.getContext('2d'), { x: 0, y: 0, w: canvas.width, h: canvas.height }, stroke, stroke.p.length / 2 - 1, nozzle)
-  if (stroke.p.length % 20 === 0) syncTools()
+  if (stroke.p.length % 20 === 0 || tagPointCount(strokes) >= TAG_POINT_LIMIT) syncTools()
 }
 
 export function openFlyerTag() {
@@ -283,7 +282,11 @@ export function closeFlyerTag() {
   opened = false
   painting = null
   const kept = tagFlyer(memory, strokes.filter(stroke => stroke.p.length >= 2))
-  if (kept.tagged) { memory = kept.memory; save(); drawBoard() }
+  if (kept.tagged) {
+    memory = kept.memory
+    if (!save()) toast('Browser storage is unavailable. Your paint lasts for this session only.', 6)
+    drawBoard()
+  }
   if (getWaypoint()?.label === 'YOUR FLYER · CRIB GARAGE') setWaypoint(null)
   root.classList.add('hidden')
   resetInput()

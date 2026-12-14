@@ -135,12 +135,21 @@ function showVictoryResult() {
   const hung = hangVictoryFlyer(job.layers)
   instructions.textContent = hung ? `“${printQuality(job) >= 90 ? 'Clean. Tess is going to hate how good that looks.' : 'That offset makes it yours.'} I’ll have it up on her board by the Crib Garage before you get there. Bring a can.”` : '“This flyer could not go up on the board. Save the PNG so you keep it.”'
   status.textContent = hung ? `${printQuality(job)}% print quality. It is on Tess’s board now, ready to tag.` : 'Your other prints are safe.'
-  if (deps.saveStatus?.().lastError) status.textContent = 'It is up for this session, but browser storage could not save it. Export the PNG to keep a copy.'
+  if (hung && !hung.saved) status.textContent = 'It is up for this session, but browser storage could not save it. Export the PNG to keep a copy.'
   buttons.replaceChildren(button('Save a PNG of my flyer', download), button('Make another edition', showDesign), button('Back outside', closePrintStudio)); draw()
 }
 function download() { const output = document.createElement('canvas'); output.width = 1200; output.height = 1440; drawPrintArt(output.getContext('2d'), job.design, job.layers); output.toBlob(blob => { if (!blob) return; const url = URL.createObjectURL(blob), a = document.createElement('a'); a.href = url; a.download = job.design.victory ? 'victory-flyer.png' : `neighborhood-edition-${job.design.format}.png`; a.click(); setTimeout(() => URL.revokeObjectURL(url), 30000) }, 'image/png') }
 export function printStudioContext() { if (!deps || opened || state.mode === 'vehicle' || state.interior || state.mission.active || Math.hypot(state.player.x - HOST.x, state.player.z - HOST.z) > HOST.radius) return null; return { ...HOST, kind: 'print-studio', key: 'E', label: 'PRINT', prompt: pendingVictoryFlyer() ? 'Pull your victory flyer with Mae' : 'Make a print with Mae', target: HOST } }
-export function openPrintStudio() { if (!printStudioContext()) return false; opened = true; deps.onOpen(); root.classList.remove('hidden'); showDesign(); root.querySelector('select')?.focus(); return true }
+export function openPrintStudio() {
+  if (!printStudioContext()) return false
+  opened = true
+  deps.onOpen()
+  root.classList.remove('hidden')
+  showDesign()
+  const first = designForm.classList.contains('hidden') ? buttons.querySelector('button') : designForm.querySelector('select')
+  first?.focus()
+  return true
+}
 export function closePrintStudio() { if (!opened) return; opened = false; release(); resetInput(); root.classList.add('hidden'); deps.onClose(); document.getElementById('view')?.focus({ preventScroll: true }) }
 export const isPrintStudioOpen = () => opened
 export function updatePrintStudio(dt) { if (!opened || !dragging?.keyboard || !job || job.phase !== 'pull' || document.hidden) return; cursor = Math.min(1, cursor + dt * .5); pullPrintInk(job, cursor, performance.now() / 1000); draw(); updateStatus(); if (cursor >= 1) release() }
