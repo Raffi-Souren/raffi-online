@@ -276,3 +276,707 @@ export function stepRace(race: RaceState, input: KartInput, delta: number): void
   }
   if (race.distance >= CIRCUIT_LENGTH * RACE_LAPS) race.status = "finished"
 }
+
+// ------------------------------------------------------------------ sprint
+// Race for the Last Record: one point-to-point run along the waterfront
+// against one rival. The step is fixed at 240 Hz, so 30, 60 and 120 Hz
+// displays drive exactly the same race. Progress along the centre line
+// depends on the lane through a bend: the inside of a corner is genuinely
+// shorter than the outside, and the tighter the bend, the more it matters.
+
+export const SPRINT_STEP = 1 / 240
+export const SPRINT_COUNTDOWN = 1.2
+export const SPRINT_EDGE = 7.6
+export const SPRINT_RIVAL_TOP = 46.8
+const SPRINT_BOOST_TOP = 63
+const SPRINT_DRIFT_TOP = 43.5
+const SPRINT_SLIDE = 0.05
+const SPRINT_GRIP_RECOVERY = 0.3
+const SPRINT_DRAFT_COOLDOWN = 4
+const SPRINT_DRAFT_HOLD = 2.4
+const GHOST_RATE = 15
+
+export type SprintCornerId = "pier" | "bridge" | "fulton-in" | "fulton-out" | "shop"
+export type SprintLine = "inside" | "middle" | "wide"
+
+export interface SprintCorner {
+  id: SprintCornerId
+  start: number
+  end: number
+  apex: number
+  /** Signed: above zero the road bends right, so the inside is at a positive lane. */
+  curvature: number
+  /** How far toward the inside you can go before the bollards or kerb. */
+  insideEdge: number
+}
+
+export interface SprintSector {
+  id: "pier" | "bridge" | "fulton" | "shop"
+  name: string
+  end: number
+}
+
+export interface SprintPad {
+  id: string
+  distance: number
+  lane: number
+  /** Seconds of boost: a full crate at the pier, a few loose 45s at Old Fulton. */
+  boost: number
+}
+
+export interface SprintTrack {
+  id: string
+  length: number
+  segments: { start: number; length: number; curvature: number }[]
+  corners: SprintCorner[]
+  sectors: SprintSector[]
+  pads: SprintPad[]
+}
+
+const PIECES: ({ length: number } | { corner: SprintCornerId; radius: number; degrees: number; turn: 1 | -1; insideEdge: number })[] = [
+  { length: 190 },
+  { corner: "pier", radius: 22, degrees: 165, turn: -1, insideEdge: 6.4 },
+  { length: 140 },
+  { corner: "bridge", radius: 95, degrees: 70, turn: 1, insideEdge: SPRINT_EDGE },
+  { length: 480 },
+  { corner: "fulton-in", radius: 30, degrees: 60, turn: -1, insideEdge: 6.6 },
+  { length: 25 },
+  { corner: "fulton-out", radius: 30, degrees: 60, turn: 1, insideEdge: 6.6 },
+  { length: 190 },
+  { corner: "shop", radius: 40, degrees: 90, turn: -1, insideEdge: 6.8 },
+  { length: 140 },
+]
+
+function buildSprintTrack(): SprintTrack {
+  const segments: SprintTrack["segments"] = []
+  const corners: SprintCorner[] = []
+  let start = 0
+  for (const piece of PIECES) {
+    if ("corner" in piece) {
+      const length = piece.radius * piece.degrees * Math.PI / 180
+      const curvature = piece.turn / piece.radius
+      segments.push({ start, length, curvature })
+      corners.push({ id: piece.corner, start, end: start + length, apex: start + length / 2, curvature, insideEdge: piece.insideEdge })
+      start += length
+    } else {
+      segments.push({ start, length: piece.length, curvature: 0 })
+      start += piece.length
+    }
+  }
+  const corner = (id: SprintCornerId) => corners.find((entry) => entry.id === id)!
+  const pier = corner("pier"), fultonOut = corner("fulton-out")
+  return {
+    id: "waterfront-1",
+    length: start,
+    segments,
+    corners,
+    sectors: [
+      { id: "pier", name: "the pier", end: pier.end + 140 },
+      { id: "bridge", name: "the bridge", end: corner("bridge").end + 480 },
+      { id: "fulton", name: "Old Fulton", end: fultonOut.end + 80 },
+      { id: "shop", name: "the shop corner", end: start },
+    ],
+    // Each stack sits on the outside of its bend: the long way round pays.
+    pads: [
+      { id: "pier-vinyl", distance: pier.apex, lane: -Math.sign(pier.curvature) * 5.6, boost: 2.2 },
+      { id: "fulton-vinyl", distance: fultonOut.apex, lane: -Math.sign(fultonOut.curvature) * 5.6, boost: 1.2 },
+    ],
+  }
+}
+
+export const SPRINT_TRACK = buildSprintTrack()
+
+export function sprintCurvature(distance: number, track = SPRINT_TRACK): number {
+  for (const segment of track.segments) {
+    if (distance < segment.start + segment.length) return distance < segment.start ? 0 : segment.curvature
+  }
+  return 0
+}
+
+export function sprintCornerAt(distance: number, track = SPRINT_TRACK): SprintCorner | null {
+  return track.corners.find((corner) => distance >= corner.start && distance < corner.end) ?? null
+}
+
+export function sprintSectorAt(distance: number, track = SPRINT_TRACK): number {
+  const index = track.sectors.findIndex((sector) => distance < sector.end)
+  return index === -1 ? track.sectors.length - 1 : index
+}
+
+/** Where the lane sits relative to this bend: toward its inside or swung wide. */
+export function classifyLine(corner: SprintCorner, lane: number): SprintLine {
+  const inside = Math.sign(corner.curvature) * lane
+  return inside > 3 ? "inside" : inside < -3 ? "wide" : "middle"
+}
+
+export interface SprintRival {
+  name: string
+  color: number
+  distance: number
+  lane: number
+  speed: number
+  boost: number
+  braking: boolean
+  vinyl: string[]
+  splits: (number | null)[]
+  finishTime: number | null
+}
+
+export interface SprintSectorStats {
+  scrapes: number
+  vinyl: number
+  driftBoosts: number
+  /** Drifts let go before they were charged: no boost. */
+  fizzles: number
+  slingshots: number
+  /** Tows that charged and then faded because you never swung out. */
+  towsLost: number
+  brakeTime: number
+}
+
+export interface SprintState {
+  mode: "sprint"
+  track: SprintTrack
+  status: RaceStatus
+  countdown: number
+  accumulator: number
+  distance: number
+  lane: number
+  lateralSpeed: number
+  speed: number
+  elapsed: number
+  grip: number
+  boost: number
+  boostDuration: number
+  boostSource: BoostSource | null
+  driftCharge: number
+  wasDrifting: boolean
+  draftCharge: number
+  draftReady: boolean
+  draftHold: number
+  draftCooldown: number
+  inWake: boolean
+  slingshots: number
+  scrapes: number
+  scrapeCooldown: number
+  lastScrape: number
+  contact: number
+  vinyl: string[]
+  splits: (number | null)[]
+  lines: Partial<Record<SprintCornerId, SprintLine>>
+  cornerScrapes: Partial<Record<SprintCornerId, number>>
+  cleanExits: SprintCornerId[]
+  lastCleanExit: number
+  passes: number
+  closePasses: number
+  lastPass: number
+  sectorStats: SprintSectorStats[]
+  finishTime: number | null
+  rival: SprintRival
+  ghost: number[]
+  ghostClock: number
+  /** What happened during the last call to stepSprint, for sound and screen effects. */
+  events: string[]
+}
+
+export function createSprint(track = SPRINT_TRACK): SprintState {
+  return {
+    mode: "sprint",
+    track,
+    status: "ready",
+    countdown: SPRINT_COUNTDOWN,
+    accumulator: 0,
+    distance: 0,
+    lane: -2.6,
+    lateralSpeed: 0,
+    speed: 0,
+    elapsed: 0,
+    grip: 1,
+    boost: 0,
+    boostDuration: 0,
+    boostSource: null,
+    driftCharge: 0,
+    wasDrifting: false,
+    draftCharge: 0,
+    draftReady: false,
+    draftHold: 0,
+    draftCooldown: 0,
+    inWake: false,
+    slingshots: 0,
+    scrapes: 0,
+    scrapeCooldown: 0,
+    lastScrape: -Infinity,
+    contact: 0,
+    vinyl: [],
+    splits: track.sectors.map(() => null),
+    lines: {},
+    cornerScrapes: {},
+    cleanExits: [],
+    lastCleanExit: -Infinity,
+    passes: 0,
+    closePasses: 0,
+    lastPass: -Infinity,
+    sectorStats: track.sectors.map(() => ({ scrapes: 0, vinyl: 0, driftBoosts: 0, fizzles: 0, slingshots: 0, towsLost: 0, brakeTime: 0 })),
+    finishTime: null,
+    rival: {
+      name: "Tess",
+      color: 0xe8692f,
+      distance: 0,
+      lane: 2.6,
+      speed: 0,
+      boost: 0,
+      braking: false,
+      vinyl: [],
+      splits: track.sectors.map(() => null),
+      finishTime: null,
+    },
+    ghost: [0, -2.6],
+    ghostClock: 0,
+    events: [],
+  }
+}
+
+/** Tess's habits, by where she is on the road. The same every race, so they can be learned. */
+export function rivalPlan(distance: number, track = SPRINT_TRACK): { lane: number; speed: number } {
+  const corner = (id: SprintCornerId) => track.corners.find((entry) => entry.id === id)!
+  const pier = corner("pier"), bridge = corner("bridge"), fultonIn = corner("fulton-in")
+  const fultonOut = corner("fulton-out"), shop = corner("shop")
+  // She cannot pass up a stack of vinyl: wide at the pier and the second half of Old Fulton.
+  if (distance < pier.start - 70) return { lane: 2.6, speed: SPRINT_RIVAL_TOP }
+  if (distance < pier.apex + 6) return { lane: 5.6, speed: SPRINT_RIVAL_TOP }
+  if (distance < pier.end + 40) return { lane: 0.5, speed: SPRINT_RIVAL_TOP }
+  if (distance < bridge.end) return { lane: 2, speed: SPRINT_RIVAL_TOP }
+  if (distance < fultonIn.start - 45) return { lane: 0.4 * Math.sin(distance / 60), speed: SPRINT_RIVAL_TOP }
+  // Hugs the left through Old Fulton so she can sweep the second stack.
+  if (distance < fultonOut.apex + 6) return { lane: -5.6, speed: SPRINT_RIVAL_TOP }
+  if (distance < shop.start - 78) return { lane: 0, speed: SPRINT_RIVAL_TOP }
+  // Her tell: brake lights well before the shop corner, every time.
+  if (distance < shop.apex) return { lane: 1.2, speed: 40 }
+  return { lane: 0, speed: SPRINT_RIVAL_TOP }
+}
+
+function sprintBoost(s: SprintState, source: BoostSource, seconds: number) {
+  if (s.boost >= seconds) return
+  s.boost = s.boostDuration = seconds
+  s.boostSource = source
+}
+
+function crossing(before: number, after: number, mark: number) {
+  return before < mark && after >= mark ? (mark - before) / (after - before) : null
+}
+
+function laneAt(beforeLane: number, afterLane: number, fraction: number) {
+  return beforeLane + (afterLane - beforeLane) * fraction
+}
+
+function sprintScrape(s: SprintState, side: 1 | -1, edge: number) {
+  s.lane = side * (edge - 0.2)
+  s.lateralSpeed = -side * 1.6
+  s.grip = 0
+  // Brushing the rail breaks a drift: no boost comes from a slide that hit something.
+  s.driftCharge = 0
+  s.wasDrifting = false
+  if (s.scrapeCooldown > 0) return
+  s.speed *= 0.86
+  s.scrapes++
+  s.scrapeCooldown = 0.3
+  s.lastScrape = s.elapsed
+  const corner = sprintCornerAt(s.distance, s.track)
+  if (corner) s.cornerScrapes[corner.id] = (s.cornerScrapes[corner.id] ?? 0) + 1
+  s.sectorStats[sprintSectorAt(s.distance, s.track)].scrapes++
+  s.events.push("scrape")
+}
+
+function stepRival(s: SprintState, h: number) {
+  const rival = s.rival, track = s.track
+  if (rival.finishTime !== null) return
+  const plan = rivalPlan(rival.distance, track)
+  let target = plan.lane
+  // She holds her lane rather than steer into you when you are alongside,
+  // even if that costs her the line she wanted. You can learn to block her.
+  const gap = s.distance - rival.distance
+  const across = (s.lane - rival.lane) * (target - s.lane) > 0
+  if (Math.abs(gap) < 3.4 && (across || Math.abs(s.lane - target) < 2.2) && Math.abs(s.lane - rival.lane) >= 1.6) {
+    target = rival.lane
+  }
+  rival.lane += Math.max(-4.6 * h, Math.min(4.6 * h, target - rival.lane))
+  rival.boost = Math.max(0, rival.boost - h)
+  const limit = rival.boost > 0 ? SPRINT_BOOST_TOP : plan.speed
+  // Brake lights stay on through her whole slow zone: the tell is meant to be read.
+  rival.braking = plan.speed < SPRINT_RIVAL_TOP && rival.boost <= 0
+  rival.speed = rival.speed > limit ? Math.max(limit, rival.speed - (rival.boost > 0 ? 17 : 30) * h) : Math.min(limit, rival.speed + 24 * h)
+  const before = rival.distance, laneBefore = rival.lane
+  const curvature = sprintCurvature(rival.distance, track)
+  rival.distance += rival.speed * h / (1 - curvature * rival.lane)
+  for (const pad of track.pads) {
+    const fraction = crossing(before, rival.distance, pad.distance)
+    if (fraction === null || rival.vinyl.includes(pad.id)) continue
+    if (Math.abs(laneAt(laneBefore, rival.lane, fraction) - pad.lane) < 1.6) {
+      rival.vinyl.push(pad.id)
+      rival.boost = Math.max(rival.boost, pad.boost)
+    }
+  }
+  const elapsed = s.elapsed - h
+  track.sectors.forEach((sector, index) => {
+    const fraction = crossing(before, rival.distance, sector.end)
+    if (fraction !== null && rival.splits[index] === null) rival.splits[index] = elapsed + h * fraction
+  })
+  if (rival.distance >= track.length) {
+    rival.finishTime = rival.splits[rival.splits.length - 1]
+    rival.distance = track.length
+    rival.speed = Math.min(rival.speed, 30)
+  }
+}
+
+function sprintFrame(s: SprintState, input: KartInput, h: number) {
+  const track = s.track
+  s.elapsed += h
+  s.boost = Math.max(0, s.boost - h)
+  if (!s.boost) s.boostSource = null
+  s.scrapeCooldown = Math.max(0, s.scrapeCooldown - h)
+  s.draftCooldown = Math.max(0, s.draftCooldown - h)
+  const steering = Math.max(-1, Math.min(1, input.steer))
+  const sector = sprintSectorAt(s.distance, track)
+
+  const drifting = input.drift && Math.abs(steering) > 0.15 && s.speed > 19
+  if (drifting) {
+    s.driftCharge = Math.min(1.6, s.driftCharge + h)
+  } else if (s.wasDrifting) {
+    if (s.driftCharge >= DRIFT_READY) {
+      sprintBoost(s, "drift", 0.8 + s.driftCharge * 0.8)
+      s.sectorStats[sector].driftBoosts++
+      s.events.push("drift-boost")
+    } else if (s.driftCharge >= 0.2) {
+      s.sectorStats[sector].fizzles++
+      s.events.push("drift-fizzle")
+    }
+    s.driftCharge = 0
+  }
+  s.wasDrifting = drifting
+  s.grip = drifting ? 0 : Math.min(1, s.grip + h / SPRINT_GRIP_RECOVERY)
+
+  const limit = s.boost > 0 ? SPRINT_BOOST_TOP : drifting ? SPRINT_DRIFT_TOP : TOP_SPEED
+  if (input.brake) s.sectorStats[sector].brakeTime += h
+  const acceleration = input.brake ? -40 : input.throttle ? 24 : -10
+  if (s.speed > limit) s.speed = Math.max(limit, s.speed - h * (input.brake ? 40 : 17))
+  else s.speed = Math.max(0, Math.min(limit, s.speed + acceleration * h))
+
+  // Steering asks for a sideways speed; the bend pushes the kart toward its
+  // outside, harder on a tighter line. A drift has more bite but answers more
+  // loosely, and grip comes back over a third of a second after the release.
+  const curvature = sprintCurvature(s.distance, track)
+  const effective = curvature / (1 - curvature * s.lane)
+  const authority = (drifting ? 7 : 5.6) * Math.min(1, s.speed / 15)
+  const slide = -effective * s.speed * s.speed * SPRINT_SLIDE
+  const target = steering * authority + slide
+  const response = 0.13 - 0.07 * s.grip
+  const difference = s.lateralSpeed - target
+  const change = difference * (1 - Math.exp(-h / response))
+  const laneBefore = s.lane
+  if (s.speed === 0) s.lateralSpeed = 0
+  else {
+    s.lane += target * h + change * response
+    s.lateralSpeed -= change
+  }
+  const corner = sprintCornerAt(s.distance, track)
+  const insideSide = corner ? Math.sign(corner.curvature) : 0
+  const rightEdge = insideSide > 0 ? corner!.insideEdge : SPRINT_EDGE
+  const leftEdge = insideSide < 0 ? corner!.insideEdge : SPRINT_EDGE
+  if (s.lane > rightEdge) sprintScrape(s, 1, rightEdge)
+  else if (s.lane < -leftEdge) sprintScrape(s, -1, leftEdge)
+
+  const before = s.distance
+  const forward = Math.sqrt(Math.max(0, s.speed * s.speed - s.lateralSpeed * s.lateralSpeed))
+  s.distance += forward * h / (1 - curvature * s.lane)
+  const after = s.distance
+
+  for (const pad of track.pads) {
+    const fraction = crossing(before, after, pad.distance)
+    if (fraction === null || s.vinyl.includes(pad.id)) continue
+    if (Math.abs(laneAt(laneBefore, s.lane, fraction) - pad.lane) < 1.6) {
+      s.vinyl.push(pad.id)
+      sprintBoost(s, "record", pad.boost)
+      s.sectorStats[sector].vinyl++
+      s.events.push("vinyl")
+    }
+  }
+  for (const entry of track.corners) {
+    const apex = crossing(before, after, entry.apex)
+    if (apex !== null) s.lines[entry.id] = classifyLine(entry, laneAt(laneBefore, s.lane, apex))
+    // A clean exit: a committed line through a deciding bend without touching
+    // anything. Tight and fast, or wide over the vinyl; the middle earns nothing.
+    // It is only a flash on screen; the time is in the line itself.
+    if (entry.id !== "bridge" && entry.id !== "fulton-in" && crossing(before, after, entry.end + 12) !== null) {
+      const touched = s.cornerScrapes[entry.id] || (entry.id === "fulton-out" && s.cornerScrapes["fulton-in"])
+      const pad = track.pads.find((candidate) => candidate.distance >= entry.start && candidate.distance <= entry.end)
+      const tight = s.lines[entry.id] === "inside" && (s.boostSource === "drift" || s.speed >= TOP_SPEED * 0.97)
+      const vinyl = pad !== undefined && s.lines[entry.id] === "wide" && s.vinyl.includes(pad.id)
+      if (!touched && (tight || vinyl)) {
+        s.cleanExits.push(entry.id)
+        s.lastCleanExit = s.elapsed
+        s.events.push("clean-exit")
+      }
+    }
+  }
+  const elapsedBefore = s.elapsed - h
+  track.sectors.forEach((entry, index) => {
+    const fraction = crossing(before, after, entry.end)
+    if (fraction !== null && s.splits[index] === null) {
+      s.splits[index] = elapsedBefore + h * fraction
+      s.events.push("split")
+    }
+  })
+
+  const rival = s.rival
+  const gapBefore = rival.distance - before
+  stepRival(s, h)
+  const gap = rival.distance - s.distance
+  if (gapBefore > 0 && gap <= 0 && rival.finishTime === null) {
+    s.passes++
+    if (Math.abs(rival.lane - s.lane) < 2.6) s.closePasses++
+    s.lastPass = s.elapsed
+    s.events.push("pass")
+  } else if (gapBefore <= 0 && gap > 0) {
+    s.events.push("passed")
+  }
+  if (Math.abs(gap) < 2.4 && Math.abs(rival.lane - s.lane) < 1.7 && rival.finishTime === null) {
+    s.speed = Math.max(0, s.speed - 14 * h)
+    rival.speed = Math.max(0, rival.speed - 14 * h)
+    s.lane += (s.lane > rival.lane ? 1 : -1) * h * 2
+    if (s.contact <= 0) s.events.push("bump")
+    s.contact = 0.4
+  } else s.contact = Math.max(0, s.contact - h)
+
+  // Slipstream: sit in Tess's wake to charge, then swing out to fire it.
+  const throttling = input.throttle && !input.brake
+  const inWake = throttling && !drifting && s.speed >= 20 && !s.boost && !s.draftCooldown &&
+    gap >= 3 && gap <= 20 && Math.abs(rival.lane - s.lane) <= 1.4 && rival.finishTime === null
+  s.inWake = inWake
+  if (s.draftReady) {
+    s.draftHold += h
+    if (Math.abs(rival.lane - s.lane) >= 1.9 && gap > -1 && gap < 22 && throttling) {
+      sprintBoost(s, "slingshot", 1.3)
+      s.slingshots++
+      s.sectorStats[sector].slingshots++
+      s.draftReady = false
+      s.draftCharge = 0
+      s.draftCooldown = SPRINT_DRAFT_COOLDOWN
+      s.events.push("slingshot")
+    } else if (s.draftHold >= SPRINT_DRAFT_HOLD || gap > 24 || gap < -2 || input.brake || !input.throttle) {
+      // Sitting in the wake does not pass anyone: the charge fades unless you swing out.
+      s.draftReady = false
+      s.draftCharge = 0
+      s.sectorStats[sector].towsLost++
+      s.events.push("draft-lost")
+    }
+  } else if (inWake) {
+    s.draftCharge += h
+    if (s.draftCharge + 1e-9 >= DRAFT_TIME) {
+      s.draftReady = true
+      s.draftHold = 0
+      s.events.push("draft-ready")
+    }
+  } else {
+    s.draftCharge = throttling && !s.boost ? Math.max(0, s.draftCharge - h * 1.8) : 0
+  }
+
+  s.ghostClock += h
+  if (s.ghostClock + 1e-9 >= 1 / GHOST_RATE) {
+    s.ghostClock -= 1 / GHOST_RATE
+    s.ghost.push(Math.min(track.length, Math.round(s.distance * 10) / 10), Math.round(s.lane * 100) / 100)
+  }
+
+  if (s.distance >= track.length) {
+    s.finishTime = s.splits[s.splits.length - 1]
+    s.distance = track.length
+    s.status = "finished"
+    s.events.push("finish")
+    // Tess keeps driving her own line to the shop door: her time is measured, not guessed.
+    for (let i = 0; i < 30 / SPRINT_STEP && rival.finishTime === null; i++) {
+      s.elapsed += SPRINT_STEP
+      stepRival(s, SPRINT_STEP)
+    }
+    s.elapsed = s.finishTime ?? s.elapsed
+  }
+}
+
+/** Advances the sprint in fixed steps; the remainder waits for the next frame. */
+export function stepSprint(s: SprintState, input: KartInput, delta: number): void {
+  s.events = []
+  if (!Number.isFinite(delta) || delta <= 0) return
+  if (s.status !== "countdown" && s.status !== "racing") return
+  s.accumulator = Math.min(s.accumulator + Math.min(delta, 0.1), 0.1)
+  while (s.accumulator + 1e-9 >= SPRINT_STEP) {
+    s.accumulator -= SPRINT_STEP
+    if (s.status === "countdown") {
+      s.countdown -= SPRINT_STEP
+      if (s.countdown <= 1e-9) {
+        s.countdown = 0
+        s.status = "racing"
+        s.events.push("go")
+      }
+      continue
+    }
+    if (s.status !== "racing") break
+    sprintFrame(s, input, SPRINT_STEP)
+  }
+}
+
+export function sprintPosition(s: SprintState): 1 | 2 {
+  if (s.finishTime !== null) return s.rival.finishTime === null || s.finishTime <= s.rival.finishTime ? 1 : 2
+  return s.rival.distance > s.distance ? 2 : 1
+}
+
+/** Seconds behind Tess (positive) or ahead of her (negative), from where she is now. */
+export function sprintGap(s: SprintState): number {
+  const gap = s.rival.distance - s.distance
+  return gap / Math.max(20, gap > 0 ? s.speed : s.rival.speed)
+}
+
+export function sectorDurations(splits: (number | null)[]): number[] | null {
+  if (splits.some((split) => split === null)) return null
+  return (splits as number[]).map((split, index) => split - (index ? (splits[index - 1] as number) : 0))
+}
+
+export interface SprintBest {
+  v: 1
+  track: string
+  time: number
+  splits: number[]
+}
+
+export function validateSprintBest(raw: unknown, track = SPRINT_TRACK): SprintBest | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null
+  const value = raw as Record<string, unknown>
+  const splits = value.splits
+  if (value.v !== 1 || value.track !== track.id || typeof value.time !== "number" || !Number.isFinite(value.time)) return null
+  if (value.time < 15 || value.time > 600 || !Array.isArray(splits) || splits.length !== track.sectors.length) return null
+  if (splits.some((split) => typeof split !== "number" || !Number.isFinite(split) || split <= 0)) return null
+  const total = (splits as number[]).reduce((sum, split) => sum + split, 0)
+  if (Math.abs(total - value.time) > 0.01) return null
+  return { v: 1, track: track.id, time: value.time, splits: [...(splits as number[])] }
+}
+
+export interface SprintGhost {
+  v: 1
+  track: string
+  time: number
+  rate: number
+  samples: number[]
+}
+
+export function sprintGhost(s: SprintState): SprintGhost | null {
+  if (s.finishTime === null) return null
+  return { v: 1, track: s.track.id, time: s.finishTime, rate: GHOST_RATE, samples: [...s.ghost, s.track.length, Math.round(s.lane * 100) / 100] }
+}
+
+/** Ghost samples are checked before they are drawn; a damaged one is ignored. */
+export function validateSprintGhost(raw: unknown, track = SPRINT_TRACK): SprintGhost | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null
+  const value = raw as Record<string, unknown>
+  const samples = value.samples
+  if (value.v !== 1 || value.track !== track.id || value.rate !== GHOST_RATE) return null
+  if (typeof value.time !== "number" || !Number.isFinite(value.time) || value.time < 15 || value.time > 600) return null
+  if (!Array.isArray(samples) || samples.length < 4 || samples.length % 2 || samples.length > 2 * (GHOST_RATE * 600 + 2)) return null
+  let previous = -1
+  for (let i = 0; i < samples.length; i += 2) {
+    const distance = samples[i], lane = samples[i + 1]
+    if (typeof distance !== "number" || typeof lane !== "number" || !Number.isFinite(distance) || !Number.isFinite(lane)) return null
+    if (distance < previous - 1e-6 || distance > track.length + 1e-6 || Math.abs(lane) > 10) return null
+    previous = distance
+  }
+  return { v: 1, track: track.id, time: value.time, rate: GHOST_RATE, samples: [...(samples as number[])] }
+}
+
+export function ghostAt(ghost: SprintGhost, elapsed: number): { distance: number; lane: number } | null {
+  const count = ghost.samples.length / 2
+  const position = Math.max(0, elapsed) * ghost.rate
+  const index = Math.floor(position)
+  if (index >= count - 1) return null
+  const t = position - index
+  const i = index * 2
+  return {
+    distance: ghost.samples[i] + (ghost.samples[i + 2] - ghost.samples[i]) * t,
+    lane: ghost.samples[i + 1] + (ghost.samples[i + 3] - ghost.samples[i + 1]) * t,
+  }
+}
+
+export interface SprintVerdict {
+  /** One line built only from splits this race measured. */
+  headline: string
+  tip: string | null
+  sector: number | null
+  delta: number | null
+  reference: "rival" | "best" | null
+}
+
+const seconds = (value: number) => `${Math.abs(value).toFixed(1)}s`
+
+function sectorTip(s: SprintState, index: number): string | null {
+  const stats = s.sectorStats[index]
+  const id = s.track.sectors[index].id
+  if (id === "pier") {
+    if (s.cornerScrapes.pier) return "You clipped the bollards. Start the drift a beat later and hold it off the posts."
+    if (s.lines.pier === "wide" && !s.vinyl.includes("pier-vinyl")) return "You went wide but missed the vinyl. Follow Tess’s line right over the stack."
+    if (s.lines.pier === "inside" && stats.fizzles && !stats.driftBoosts) return "You let go of the drift too soon. Hold it until the pier opens up."
+    if (s.lines.pier === "inside" && !stats.driftBoosts) return "Good inside line. Drift through it and release on the exit for a boost."
+    if (s.lines.pier === "middle") return "Commit at the pier: drift inside past the bollards, or swing wide over the vinyl."
+    if (s.lines.pier === "wide") return "You matched Tess on the vinyl. The inside drift is shorter, if you can hold it off the bollards."
+    return "Release the drift a touch later, as the pier opens up."
+  }
+  if (id === "bridge") {
+    if (stats.towsLost && !stats.slingshots) return "The tow faded. Swing out while Tess’s light is white."
+    if (!stats.slingshots) return "Sit in Tess’s wake until the light goes white, then swing out to pass."
+    return "Swing out sooner after the wake goes white."
+  }
+  if (id === "fulton") {
+    if (s.cornerScrapes["fulton-in"] || s.cornerScrapes["fulton-out"]) return "You touched the kerb at Old Fulton. Straighten the chicane, don’t cut it."
+    if (!s.vinyl.includes("fulton-vinyl")) return "The second vinyl stack sits wide on the left at Old Fulton."
+    return null
+  }
+  if (stats.brakeTime > 0.4) return "Tess brakes early for the shop corner. You don’t have to: stay on the gas and go inside."
+  return "Tess’s brake lights come on early at the shop corner. Dive inside when they do."
+}
+
+/** The one actionable line on the result card. Nothing here is estimated. */
+export function sprintVerdict(s: SprintState, best: SprintBest | null): SprintVerdict {
+  const mine = sectorDurations(s.splits)
+  const theirs = sectorDurations(s.rival.splits)
+  if (!mine || s.finishTime === null) return { headline: "No time recorded.", tip: null, sector: null, delta: null, reference: null }
+  const won = sprintPosition(s) === 1
+  // Name the first place real time went, not just the biggest: falling behind
+  // at the pier is what keeps you out of Tess's wake on the bridge.
+  const worst = (reference: number[], meaningful: number) => {
+    let index = 0
+    for (let i = 1; i < mine.length; i++) if (mine[i] - reference[i] > mine[index] - reference[index]) index = i
+    const first = mine.findIndex((value, i) => value - reference[i] >= meaningful)
+    if (first !== -1) index = first
+    return { index, delta: mine[index] - reference[index] }
+  }
+  const bestGain = (reference: number[]) => {
+    let index = 0
+    for (let i = 1; i < mine.length; i++) if (reference[i] - mine[i] > reference[index] - mine[index]) index = i
+    return { index, delta: reference[index] - mine[index] }
+  }
+  if (!won && theirs) {
+    const { index, delta } = worst(theirs, 0.25)
+    if (delta >= 0.05) {
+      return { headline: `Lost ${seconds(delta)} at ${s.track.sectors[index].name}.`, tip: sectorTip(s, index), sector: index, delta, reference: "rival" }
+    }
+    return { headline: `Tess by ${seconds((s.rival.finishTime ?? s.finishTime) - s.finishTime)}.`, tip: sectorTip(s, 3), sector: null, delta: null, reference: "rival" }
+  }
+  if (best && s.finishTime > best.time) {
+    const { index, delta } = worst(best.splits, 0.15)
+    if (delta >= 0.05) {
+      return { headline: `Lost ${seconds(delta)} at ${s.track.sectors[index].name} to your best.`, tip: sectorTip(s, index), sector: index, delta, reference: "best" }
+    }
+  }
+  if (best && s.finishTime < best.time) {
+    const { index, delta } = bestGain(best.splits)
+    if (delta >= 0.05) return { headline: `New best. Gained ${seconds(delta)} at ${s.track.sectors[index].name}.`, tip: null, sector: index, delta, reference: "best" }
+  }
+  if (theirs) {
+    const { index, delta } = bestGain(theirs)
+    if (delta >= 0.05) return { headline: `Gained ${seconds(delta)} on Tess at ${s.track.sectors[index].name}.`, tip: null, sector: index, delta, reference: "rival" }
+  }
+  return { headline: "Clean run.", tip: null, sector: null, delta: null, reference: null }
+}
