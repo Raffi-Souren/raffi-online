@@ -33,9 +33,12 @@ export const CHANGELOG: readonly ChangeDay[] = [
   {
     date: "2026-12-14",
     changes: [
-      { kind: "new", open: "world", text: "Tess has the last copy of a record at the Crib Garage cabinet outside the brownstone. Race her down the waterfront: drift inside past the bollards or swing wide for the vinyl." },
+      { kind: "tweak", text: "The Tape Shelf in the Lab links to BADCO for more mixes from parties and gigs around New York." },
+      { kind: "new", open: "world", text: "Tess has the last copy of a record at the Crib Garage cabinet outside the brownstone. Race her down the waterfront. Drift inside past the bollards or swing wide for the vinyl." },
       { kind: "new", open: "world", text: "Beat Tess and Mae prints you a two-color victory flyer with your real split. Hang it on the block and tag it. Lose and Tess leaves a rematch card." },
       { kind: "tweak", open: "world", text: "Jules has habits now. In tennis she plants wide and leaves the line open, Mateo dives the way you look in soccer, and in boxing it’s two jabs, then the body." },
+      { kind: "tweak", open: "room", text: "Look out the window for traffic on the Brooklyn Bridge, then take the front door to Raffi World." },
+      { kind: "fix", open: "room", text: "The booth and poster wall fit narrow phones. If 3D is unavailable, you can still browse the flyers and play a set." },
     ],
   },
   {

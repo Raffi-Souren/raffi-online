@@ -1,9 +1,10 @@
 import assert from "node:assert/strict"
+import { statSync } from "node:fs"
 import { test } from "node:test"
 
 import { BADCOMPANY_MIXES, FEATURED_RAFS_CRATE, GRAIL_MIX } from "../data/audio-library"
 import { BADCO_FILMS } from "../data/badco-films"
-import { brooklynLight, tvFraming, glassSize, petMarni, platterSeconds, roomPixelRatio, rotationDelta, wheelKey, wrap } from "./room-engine"
+import { detailScale, printIds, brooklynLight, tvFraming, glassSize, petMarni, platterSeconds, roomPixelRatio, rotationDelta, wheelKey, wrap } from "./room-engine"
 
 test("Marni flicks his tail before scratching and extra taps cannot extend his break", () => {
   const one = petMarni(undefined, 0)
@@ -28,6 +29,35 @@ test("room detail resolves at Retina density after motion while bounding large b
   for (const moving of [true, false]) {
     const ratio = roomPixelRatio(3840, 2160, 2, moving)
     assert.ok(3840 * 2160 * ratio ** 2 <= (moving ? 3000000 : 6400000) + 1)
+  }
+})
+
+test("the nearest deck corners and poster frames clear the portrait lens limit", () => {
+  for (const aspect of [320 / 740, 375 / 812, 390 / 844, 393 / 852, 430 / 932, 9 / 16]) {
+    const lens = aspect * Math.tan(47 * Math.PI / 180)
+    // Half-width of the view at the front edge of the decks and the artwork.
+    const depth = Math.hypot(1.012, 0.94) * detailScale(aspect, 56) - 0.14
+    assert.ok(depth * lens > 0.625 * 1.04)
+    assert.ok((2.62 * detailScale(aspect, 62) - 0.06) * lens > 1.394 * 1.04)
+  }
+  for (const aspect of [4 / 3, 16 / 10, 16 / 9]) {
+    assert.equal(detailScale(aspect, 56), 1)
+    assert.equal(detailScale(aspect, 62), 1)
+  }
+})
+
+test("room prints have small first views, detailed originals and a complete still tour", () => {
+  const prints = [...printIds, "spw", "spw-main-stage", "home-home", "runaway"]
+  let bytes = 0
+  for (const name of prints) {
+    const dir = printIds.some(id => id === name) ? "badco/" : ""
+    const size = statSync("public/room/preview/" + name + ".webp").size
+    assert.ok(size > 0 && size < statSync("public/room/" + dir + name + ".webp").size)
+    bytes += size
+  }
+  assert.ok(bytes < 400000, "12 print previews should fit within 400 kB")
+  for (const shot of ["overview", "decks", "window", "door", "overview-phone", "decks-phone", "window-phone"]) {
+    assert.ok(statSync("public/room/still/" + shot + ".webp").size > 0)
   }
 })
 

@@ -1,5 +1,5 @@
 import * as THREE from "three"
-import { box, cylinder, face, grain, group, paint, random, shadow, wire, type Point } from "./kit"
+import { box, cylinder, face, grain, group, paint, radial, random, shadow, wire, type Point } from "./kit"
 
 import type { Lighting as Light } from "@/lib/room-engine"
 type Canvas = CanvasRenderingContext2D
@@ -144,6 +144,38 @@ function apartments(c: Canvas, mode: Light) {
     }
 }
 
+// Follow the bridge deck on the skyline cylinder. One point per car keeps
+// the two lanes moving without repainting the 3072px panorama every frame.
+function bridgeTraffic(parent: THREE.Group) {
+  const rand = random(218)
+  const lights = Array.from({ length: 28 }, (_, i) => ({
+    start: rand(), direction: i % 2 ? 1 : -1,
+  }))
+  const geometry = new THREE.BufferGeometry()
+  const positions = new THREE.BufferAttribute(new Float32Array(lights.length * 3), 3)
+  geometry.setAttribute("position", positions)
+  geometry.setAttribute("color", new THREE.Float32BufferAttribute(
+    lights.flatMap(({ direction }) => direction > 0 ? [1, 0.87, 0.55] : [1, 0.09, 0.015]), 3,
+  ))
+  const material = new THREE.PointsMaterial({
+    map: radial(), size: 0.16, transparent: true, depthWrite: false, vertexColors: true,
+  })
+  const lamps = new THREE.Points(geometry, material)
+  parent.add(lamps)
+  function tick(time: number) {
+    for (let i = 0; i < lights.length; i++) {
+      const car = lights[i]
+      const progress = (car.start + time / 57000) % 1
+      const pixel = 2372 + car.direction * (progress - 0.5) * 950
+      const angle = Math.PI * (1.5 - pixel / 3072)
+      positions.setXYZ(i, 17.96 * Math.sin(angle), 2.49 + 0.023 * car.direction, 17.96 * Math.cos(angle))
+    }
+    positions.needsUpdate = true
+  }
+  tick(0)
+  return { tick, material }
+}
+
 function brooklyn(parent: THREE.Group) {
   const exterior = group(parent)
   exterior.userData.outside = true
@@ -215,12 +247,15 @@ function brooklyn(parent: THREE.Group) {
       cylinder(tank, 0, 2.78, 0, 0.8, 0.5, metal, 24, 0.04)
     }
   }
+  const traffic = bridgeTraffic(exterior)
   let current: Light | undefined
-  return (mode: Light) => {
+  function illuminate(mode: Light) {
     if (mode === current) return
     updates.forEach((update) => update(mode))
+    traffic.material.opacity = mode === "golden" ? 0.45 : 0.95
     current = mode
   }
+  return { illuminate, tick: traffic.tick }
 }
 
 function pothos(sill: THREE.Group) {
