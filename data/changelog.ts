@@ -51,7 +51,7 @@ export const CHANGELOG: readonly ChangeDay[] = [
     date: "2026-12-13",
     changes: [
       { kind: "new", open: "room", text: "Marni’s on the sofa. Pet him, but keep an eye on his tail." },
-      { kind: "new", open: "room", text: "Channel 07 has the scores. Turn the TV to 08 for MTV BADCO, starting with Hard Rock New Year’s Eve and winding back to Molly World." },
+      { kind: "new", open: "room", text: "Channel 07 has the scores. Turn the TV to 08 for MTV BADCO, starting with Hard Rock New Year’s Eve and winding back to the Williamsburg Hotel rooftop." },
       { kind: "mix", open: "room", text: "My monthly Spotify playlists and a few favorites are on the iPod. The Aiwa links straight to the latest month." },
       { kind: "new", text: "Use Send feedback in Start to report a bug or suggest a feature on GitHub." },
       { kind: "new", open: "articles", text: "Notes picks up new essays from my Substack each week. The latest one is “Outsourcing thinking.”" },
