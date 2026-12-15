@@ -1,0 +1,57 @@
+{
+  "method": "World document and its resources, including the newly imported keeper stylesheet, art modules and control code. Direct entry and the room’s ?entry=window path use the same document body. The query affects routing only and its bytes belong to the HTTP request. The previous PR’s state uses the original production response ledger, deferred Performance maps and nine measured module deltas. All original file hashes checked against b3d02e3. Changes use local Brotli quality 3 compression, measured per file. This estimate covers the World document, static imports, styles, data and initial assets. HTTP headers, the desktop shell, deferred population, field caches and live services are outside scope. Files are unique paths. A visitor receives one set of assets according to tier.",
+  "summary": {
+    "performance": {
+      "before": {
+        "files": 174,
+        "raw": 6510858,
+        "estimatedBody": 2865273
+      },
+      "after": {
+        "files": 184,
+        "raw": 6599458,
+        "estimatedBody": 2899914
+      },
+      "deltaEstimated": 34641
+    },
+    "balanced": {
+      "before": {
+        "files": 176,
+        "raw": 8895920,
+        "estimatedBody": 5239429
+      },
+      "after": {
+        "files": 186,
+        "raw": 8984520,
+        "estimatedBody": 5274070
+      },
+      "deltaEstimated": 34641
+    },
+    "high": {
+      "before": {
+        "files": 176,
+        "raw": 8895920,
+        "estimatedBody": 5239429
+      },
+      "after": {
+        "files": 186,
+        "raw": 8984520,
+        "estimatedBody": 5274070
+      },
+      "deltaEstimated": 34641
+    },
+    "ultra": {
+      "before": {
+        "files": 176,
+        "raw": 8895920,
+        "estimatedBody": 5239429
+      },
+      "after": {
+        "files": 186,
+        "raw": 8984520,
+        "estimatedBody": 5274070
+      },
+      "deltaEstimated": 34641
+    }
+  }
+}

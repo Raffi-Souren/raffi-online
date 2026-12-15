@@ -1,5 +1,7 @@
 # Raffi World · review desk
 
+**[Phase 1 · See Blue Loft in the game](../blue-loft/)** · [PR #104](https://github.com/Raffi-Souren/raffi-online/pull/104)
+
 **[Fixes in PR #102](https://github.com/Raffi-Souren/raffi-online/pull/102)** · [Blue Loft proposal and tier comparison](Blue-Loft.md) · [One-page plan](Raffi-World-Plan.pdf) · [Illustrated audit](Raffi-World-Fieldbook.pdf) · [Download the evidence](evidence.zip)
 
 The PDFs record the original Phase 0 proposal and findings. This page records what changed in [the fixes branch](https://github.com/Raffi-Souren/raffi-online/commit/bca76cf9a5c7d534b1aae653680134bab43d668e) relative to [main at 40b7c50](https://github.com/Raffi-Souren/raffi-online/commit/40b7c50fc1ad1eadd3acab8c604041c7342e1ca0). The review branch holds evidence only and should stay out of the application merge.

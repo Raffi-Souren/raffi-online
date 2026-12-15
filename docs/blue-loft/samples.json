@@ -1,0 +1,993 @@
+{
+  "baseline": "b3d02e36d4c6cf99a85c473713296ad8d648c1c1",
+  "method": "Paired fixed camera views of Willow Place at noon and roof height at dusk. Game renderer, stationary crowd, loaded player at street level, player hidden on the roof. No HUD, movement or live gameplay. All tiers start from Balanced before stepping through Performance to Ultra. The first view at each tier is followed by five street or three roof samples at 34 ms intervals. The final warm image is saved. Time covers the renderer through gl.finish, before image readback. Total draws include shadow and post-processing passes. Triangle budget uses visible scene geometry. Software WebGL uses Node, ANGLE, Mesa llvmpipe and a canvas adapter. These are diagnostic samples on a shared CPU. Hardware performance and physical phone feel are outside this test.",
+  "samples": [
+    {
+      "dim": "desktop",
+      "view": "street",
+      "tier": "performance",
+      "grade": "haze",
+      "seed": "port-vantage-v1",
+      "camera": {
+        "eye": [
+          -472.5,
+          2.12,
+          -148.4
+        ],
+        "lookAt": [
+          -472.5,
+          4.72,
+          -170
+        ],
+        "near": 0.12,
+        "far": 180,
+        "verticalFovDeg": 60,
+        "aspect": 1.6
+      },
+      "playerAt": [
+        -474.45,
+        0,
+        -153.95,
+        3.14159
+      ],
+      "sceneTime": 10.170000000000003,
+      "before": {
+        "file": "frames/before-desktop-street-haze-performance.jpg",
+        "jpegSha256": "3f7988bba45686154406b96b42b2e94c177069d1e2b612c373ca6f15a1b64822",
+        "rgbaSha256": "3b41662f675e52b06162b53f8fed3343a2375e2003249c4c12f830105187451f",
+        "gpu": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1)",
+        "nativeRenderSize": [
+          916,
+          572
+        ],
+        "maxDraws": 56,
+        "maxVisibleTris": 96719,
+        "maxShadowDraws": 0,
+        "warmMedianMs": 98,
+        "warmMaxMs": 103
+      },
+      "after": {
+        "file": "frames/after-desktop-street-haze-performance.jpg",
+        "jpegSha256": "eda6fdf541c6e2f3abb0db1c1c2115a6e3c03d5633e2b9f872225f721c634306",
+        "rgbaSha256": "007b38556443ebb3a282035897dcb97d248d65879f8ba60f4b51204afd32300c",
+        "gpu": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1)",
+        "nativeRenderSize": [
+          916,
+          572
+        ],
+        "maxDraws": 63,
+        "maxVisibleTris": 100977,
+        "maxShadowDraws": 0,
+        "warmMedianMs": 188,
+        "warmMaxMs": 210
+      }
+    },
+    {
+      "dim": "desktop",
+      "view": "street",
+      "tier": "balanced",
+      "grade": "haze",
+      "seed": "port-vantage-v1",
+      "camera": {
+        "eye": [
+          -472.5,
+          2.12,
+          -148.4
+        ],
+        "lookAt": [
+          -472.5,
+          4.72,
+          -170
+        ],
+        "near": 0.12,
+        "far": 260,
+        "verticalFovDeg": 60,
+        "aspect": 1.6
+      },
+      "playerAt": [
+        -474.45,
+        0,
+        -153.95,
+        3.14159
+      ],
+      "sceneTime": 10.170000000000003,
+      "before": {
+        "file": "frames/before-desktop-street-haze-balanced.jpg",
+        "jpegSha256": "e9bf44f8589f85cf8a802055850327c0fad2e583976579afae5399f380e6f5dc",
+        "rgbaSha256": "52e9646a39e29482fffac1cc5983e025478dbd14fd565f76d2fdb8fc25400c56",
+        "gpu": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1)",
+        "nativeRenderSize": [
+          1280,
+          800
+        ],
+        "maxDraws": 133,
+        "maxVisibleTris": 104188,
+        "maxShadowDraws": 55,
+        "warmMedianMs": 459,
+        "warmMaxMs": 619
+      },
+      "after": {
+        "file": "frames/after-desktop-street-haze-balanced.jpg",
+        "jpegSha256": "ff685fa7db7e4b383c12271b43aac9df0209ffec6e2f23d5e014e8c2fed1f785",
+        "rgbaSha256": "bf5de67123e4ef83e227e77ef35994078ff2dc7427046f3476c6a8e67b768ef0",
+        "gpu": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1)",
+        "nativeRenderSize": [
+          1280,
+          800
+        ],
+        "maxDraws": 145,
+        "maxVisibleTris": 108446,
+        "maxShadowDraws": 60,
+        "warmMedianMs": 660,
+        "warmMaxMs": 737
+      }
+    },
+    {
+      "dim": "desktop",
+      "view": "street",
+      "tier": "high",
+      "grade": "haze",
+      "seed": "port-vantage-v1",
+      "camera": {
+        "eye": [
+          -472.5,
+          2.12,
+          -148.4
+        ],
+        "lookAt": [
+          -472.5,
+          4.72,
+          -170
+        ],
+        "near": 0.12,
+        "far": 500,
+        "verticalFovDeg": 60,
+        "aspect": 1.6
+      },
+      "playerAt": [
+        -474.45,
+        0,
+        -153.95,
+        3.14159
+      ],
+      "sceneTime": 10.170000000000003,
+      "before": {
+        "file": "frames/before-desktop-street-haze-high.jpg",
+        "jpegSha256": "a4b897e20edff7e0c9d76d54f5f823a597039b048d9a9ce9b13286552675558c",
+        "rgbaSha256": "271c6e1a53217503a1b8b78370a60e2d8b3dac5efe9e6ed4305bb22f314d9d75",
+        "gpu": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1)",
+        "nativeRenderSize": [
+          1280,
+          800
+        ],
+        "maxDraws": 255,
+        "maxVisibleTris": 107838,
+        "maxShadowDraws": 155,
+        "warmMedianMs": 1113,
+        "warmMaxMs": 1190
+      },
+      "after": {
+        "file": "frames/after-desktop-street-haze-high.jpg",
+        "jpegSha256": "c9d893652f51d565d51344e2886599daaf61d7d26c55366f8bf01d08631bf94c",
+        "rgbaSha256": "c9c4c5c9d1c875603e9b46242e87873874dd70846f506f394359c5b753a74e0c",
+        "gpu": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1)",
+        "nativeRenderSize": [
+          1280,
+          800
+        ],
+        "maxDraws": 270,
+        "maxVisibleTris": 112096,
+        "maxShadowDraws": 163,
+        "warmMedianMs": 1599,
+        "warmMaxMs": 2205
+      }
+    },
+    {
+      "dim": "desktop",
+      "view": "street",
+      "tier": "ultra",
+      "grade": "haze",
+      "seed": "port-vantage-v1",
+      "camera": {
+        "eye": [
+          -472.5,
+          2.12,
+          -148.4
+        ],
+        "lookAt": [
+          -472.5,
+          4.72,
+          -170
+        ],
+        "near": 0.12,
+        "far": 620,
+        "verticalFovDeg": 60,
+        "aspect": 1.6
+      },
+      "playerAt": [
+        -474.45,
+        0,
+        -153.95,
+        3.14159
+      ],
+      "sceneTime": 10.170000000000003,
+      "before": {
+        "file": "frames/before-desktop-street-haze-ultra.jpg",
+        "jpegSha256": "d1910b437f49a17ae032f48c81be7ed0b7cc6adf866c3aec4215e7264ec7aa6a",
+        "rgbaSha256": "eaf3e17660503df2a399b61659a25b7e39338ac7bfb82d10a3fc6975b80b962e",
+        "gpu": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1)",
+        "nativeRenderSize": [
+          1280,
+          800
+        ],
+        "maxDraws": 262,
+        "maxVisibleTris": 111682,
+        "maxShadowDraws": 158,
+        "warmMedianMs": 1167,
+        "warmMaxMs": 1290
+      },
+      "after": {
+        "file": "frames/after-desktop-street-haze-ultra.jpg",
+        "jpegSha256": "d3d3721e4e0173ecc6c3ab98a93da189d77bb78bd7ca13aac71ee75a6d2977ca",
+        "rgbaSha256": "549b31eed4ca349a78572083eff25641b10c03b12a6dceefc3c8eb3ec1970cd1",
+        "gpu": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1)",
+        "nativeRenderSize": [
+          1280,
+          800
+        ],
+        "maxDraws": 277,
+        "maxVisibleTris": 115940,
+        "maxShadowDraws": 166,
+        "warmMedianMs": 1674,
+        "warmMaxMs": 1806
+      }
+    },
+    {
+      "dim": "desktop",
+      "view": "roof",
+      "tier": "performance",
+      "grade": "dusk",
+      "seed": "port-vantage-v1",
+      "camera": {
+        "eye": [
+          -478.45,
+          10.35,
+          -174.5
+        ],
+        "lookAt": [
+          -476,
+          10,
+          -183
+        ],
+        "near": 0.12,
+        "far": 180,
+        "verticalFovDeg": 58,
+        "aspect": 1.6
+      },
+      "sceneTime": 10.102000000000002,
+      "before": {
+        "file": "frames/before-desktop-roof-dusk-performance.jpg",
+        "jpegSha256": "209e03722097617b1dbe6e0c01e11a91b74ec4710cc67a2779b685a0baf4836f",
+        "rgbaSha256": "cc8e41c88e1fd4ac3fb80c44a40b9d75a86edf40e911b7481a5969d22887c951",
+        "gpu": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1)",
+        "nativeRenderSize": [
+          916,
+          572
+        ],
+        "maxDraws": 48,
+        "maxVisibleTris": 77928,
+        "maxShadowDraws": 0,
+        "warmMedianMs": 243,
+        "warmMaxMs": 337
+      },
+      "after": {
+        "file": "frames/after-desktop-roof-dusk-performance.jpg",
+        "jpegSha256": "da6568021d9693d28c1a3a53d282dbf04e3ea6cf33ecb6397e3d6151c2b88c41",
+        "rgbaSha256": "2865340e3db9ca727622085b0f084ecb2b6532cbfbade1740d8c559d52b034d1",
+        "gpu": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1)",
+        "nativeRenderSize": [
+          916,
+          572
+        ],
+        "maxDraws": 54,
+        "maxVisibleTris": 82184,
+        "maxShadowDraws": 0,
+        "warmMedianMs": 128,
+        "warmMaxMs": 173
+      }
+    },
+    {
+      "dim": "desktop",
+      "view": "roof",
+      "tier": "balanced",
+      "grade": "dusk",
+      "seed": "port-vantage-v1",
+      "camera": {
+        "eye": [
+          -478.45,
+          10.35,
+          -174.5
+        ],
+        "lookAt": [
+          -476,
+          10,
+          -183
+        ],
+        "near": 0.12,
+        "far": 260,
+        "verticalFovDeg": 58,
+        "aspect": 1.6
+      },
+      "sceneTime": 10.102000000000002,
+      "before": {
+        "file": "frames/before-desktop-roof-dusk-balanced.jpg",
+        "jpegSha256": "3f187f670ce2d489dcfaf3d224bc6d0fb6f82179fd6173ce5c63edc35d5702ee",
+        "rgbaSha256": "9dce951fd1251e2dd56976802be045a1040f36e16c6c0c660ed9a923bdbade8e",
+        "gpu": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1)",
+        "nativeRenderSize": [
+          1280,
+          800
+        ],
+        "maxDraws": 121,
+        "maxVisibleTris": 85733,
+        "maxShadowDraws": 48,
+        "warmMedianMs": 426,
+        "warmMaxMs": 435
+      },
+      "after": {
+        "file": "frames/after-desktop-roof-dusk-balanced.jpg",
+        "jpegSha256": "ff41adeefad8c0b45afff56ea37a226abf3cbcc3d348b456a7ebbcfb42b11a72",
+        "rgbaSha256": "474e94db58da42e2ed97bce6f0a18012e7a7fd609bd7b31d97a2acdc3ac45aaa",
+        "gpu": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1)",
+        "nativeRenderSize": [
+          1280,
+          800
+        ],
+        "maxDraws": 132,
+        "maxVisibleTris": 89989,
+        "maxShadowDraws": 53,
+        "warmMedianMs": 682,
+        "warmMaxMs": 692
+      }
+    },
+    {
+      "dim": "desktop",
+      "view": "roof",
+      "tier": "high",
+      "grade": "dusk",
+      "seed": "port-vantage-v1",
+      "camera": {
+        "eye": [
+          -478.45,
+          10.35,
+          -174.5
+        ],
+        "lookAt": [
+          -476,
+          10,
+          -183
+        ],
+        "near": 0.12,
+        "far": 500,
+        "verticalFovDeg": 58,
+        "aspect": 1.6
+      },
+      "sceneTime": 10.102000000000002,
+      "before": {
+        "file": "frames/before-desktop-roof-dusk-high.jpg",
+        "jpegSha256": "2128ebb7497f4a1e5cf0f876e2da94bb5637e88d6032afa793b78b95c7606219",
+        "rgbaSha256": "e382a3ec4969f17b242ca04c14e34ed4e088bd2faac0961f06a220c438c08ca4",
+        "gpu": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1)",
+        "nativeRenderSize": [
+          1280,
+          800
+        ],
+        "maxDraws": 235,
+        "maxVisibleTris": 94017,
+        "maxShadowDraws": 132,
+        "warmMedianMs": 1366,
+        "warmMaxMs": 1369
+      },
+      "after": {
+        "file": "frames/after-desktop-roof-dusk-high.jpg",
+        "jpegSha256": "2c7246c060871f6c4f1393f2f96a082fb2170f46fb33db867d332537d956fc4a",
+        "rgbaSha256": "9d3d9a917e77efb5b11dcd4a318f1cde18bec5a22be37df74bae1403e9358f42",
+        "gpu": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1)",
+        "nativeRenderSize": [
+          1280,
+          800
+        ],
+        "maxDraws": 246,
+        "maxVisibleTris": 98273,
+        "maxShadowDraws": 137,
+        "warmMedianMs": 1498,
+        "warmMaxMs": 1828
+      }
+    },
+    {
+      "dim": "desktop",
+      "view": "roof",
+      "tier": "ultra",
+      "grade": "dusk",
+      "seed": "port-vantage-v1",
+      "camera": {
+        "eye": [
+          -478.45,
+          10.35,
+          -174.5
+        ],
+        "lookAt": [
+          -476,
+          10,
+          -183
+        ],
+        "near": 0.12,
+        "far": 620,
+        "verticalFovDeg": 58,
+        "aspect": 1.6
+      },
+      "sceneTime": 10.102000000000002,
+      "before": {
+        "file": "frames/before-desktop-roof-dusk-ultra.jpg",
+        "jpegSha256": "4c1dc3e8a9a5b6e3cb842f24762d3e59661197e0acebd85aaaf822a452c806ae",
+        "rgbaSha256": "4675e80f6fcd6b89e79d1036dbac25ebe043099f70b0dec77b8a796c12ff163b",
+        "gpu": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1)",
+        "nativeRenderSize": [
+          1280,
+          800
+        ],
+        "maxDraws": 238,
+        "maxVisibleTris": 95208,
+        "maxShadowDraws": 129,
+        "warmMedianMs": 1211,
+        "warmMaxMs": 1218
+      },
+      "after": {
+        "file": "frames/after-desktop-roof-dusk-ultra.jpg",
+        "jpegSha256": "b2acef54f389326b4ca4e02c28c8c64128dcad3816e8334de5d462057c22c7e1",
+        "rgbaSha256": "df12f073272d7f62be71dab6efef0a1c357f4a0a4cb08678928ceec7ae7cd04f",
+        "gpu": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1)",
+        "nativeRenderSize": [
+          1280,
+          800
+        ],
+        "maxDraws": 249,
+        "maxVisibleTris": 99464,
+        "maxShadowDraws": 134,
+        "warmMedianMs": 1993,
+        "warmMaxMs": 2819
+      }
+    },
+    {
+      "dim": "phone",
+      "view": "street",
+      "tier": "performance",
+      "grade": "haze",
+      "seed": "port-vantage-v1",
+      "camera": {
+        "eye": [
+          -473,
+          2.12,
+          -148.4
+        ],
+        "lookAt": [
+          -473,
+          4.72,
+          -170
+        ],
+        "near": 0.12,
+        "far": 180,
+        "verticalFovDeg": 60,
+        "aspect": 0.46208530805687204
+      },
+      "playerAt": [
+        -473.65,
+        0,
+        -153.95,
+        3.14159
+      ],
+      "sceneTime": 10.170000000000003,
+      "before": {
+        "file": "frames/before-phone-street-haze-performance.jpg",
+        "jpegSha256": "9c4375ac4317109543d163d819e2113d3723453f7f1a9a00c24f5e4f36206113",
+        "rgbaSha256": "3fe30a7b7a424230144b155518dfb42bca6d071d239d6fe77549fc74fb81fc70",
+        "gpu": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1)",
+        "nativeRenderSize": [
+          390,
+          844
+        ],
+        "maxDraws": 36,
+        "maxVisibleTris": 66048,
+        "maxShadowDraws": 0,
+        "warmMedianMs": 45,
+        "warmMaxMs": 55
+      },
+      "after": {
+        "file": "frames/after-phone-street-haze-performance.jpg",
+        "jpegSha256": "ff45ef857369668fa6f441abf1fcfa20cebb8c633450b5d0521cff113c4255ad",
+        "rgbaSha256": "5a6298b85e548406a1d26515c77e7198bf852dea1f5ff28f58ae36c86d4e26c5",
+        "gpu": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1)",
+        "nativeRenderSize": [
+          390,
+          844
+        ],
+        "maxDraws": 43,
+        "maxVisibleTris": 70306,
+        "maxShadowDraws": 0,
+        "warmMedianMs": 56,
+        "warmMaxMs": 124
+      }
+    },
+    {
+      "dim": "phone",
+      "view": "street",
+      "tier": "balanced",
+      "grade": "haze",
+      "seed": "port-vantage-v1",
+      "camera": {
+        "eye": [
+          -473,
+          2.12,
+          -148.4
+        ],
+        "lookAt": [
+          -473,
+          4.72,
+          -170
+        ],
+        "near": 0.12,
+        "far": 260,
+        "verticalFovDeg": 60,
+        "aspect": 0.46208530805687204
+      },
+      "playerAt": [
+        -473.65,
+        0,
+        -153.95,
+        3.14159
+      ],
+      "sceneTime": 10.170000000000003,
+      "before": {
+        "file": "frames/before-phone-street-haze-balanced.jpg",
+        "jpegSha256": "f8eb9193c0a017e8a60d789e5c0c70a49dc0fd747f965ccb2d09430416c96a30",
+        "rgbaSha256": "2dc0fa4d15d520bbd63649aec4cf4d8b5a9254115ff97ee72576bd2b30a532f7",
+        "gpu": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1)",
+        "nativeRenderSize": [
+          390,
+          844
+        ],
+        "maxDraws": 105,
+        "maxVisibleTris": 73371,
+        "maxShadowDraws": 55,
+        "warmMedianMs": 130,
+        "warmMaxMs": 175
+      },
+      "after": {
+        "file": "frames/after-phone-street-haze-balanced.jpg",
+        "jpegSha256": "59ad4c3075d16f5403dc4872a82bcdbd9911ceca01059e3c4d419afb80b34448",
+        "rgbaSha256": "b53b65d9ff76b0bc17192b89b98e34e20b79a1e710fb6b19796c12f1da920531",
+        "gpu": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1)",
+        "nativeRenderSize": [
+          390,
+          844
+        ],
+        "maxDraws": 117,
+        "maxVisibleTris": 77629,
+        "maxShadowDraws": 60,
+        "warmMedianMs": 183,
+        "warmMaxMs": 233
+      }
+    },
+    {
+      "dim": "phone",
+      "view": "street",
+      "tier": "high",
+      "grade": "haze",
+      "seed": "port-vantage-v1",
+      "camera": {
+        "eye": [
+          -473,
+          2.12,
+          -148.4
+        ],
+        "lookAt": [
+          -473,
+          4.72,
+          -170
+        ],
+        "near": 0.12,
+        "far": 500,
+        "verticalFovDeg": 60,
+        "aspect": 0.46208530805687204
+      },
+      "playerAt": [
+        -473.65,
+        0,
+        -153.95,
+        3.14159
+      ],
+      "sceneTime": 10.170000000000003,
+      "before": {
+        "file": "frames/before-phone-street-haze-high.jpg",
+        "jpegSha256": "cc4025545c5facc6726dd66c97c5b67e817a5a270fa138ff5fe2b474b105d82f",
+        "rgbaSha256": "66ac61d1b9560727952fc783215b2d19753c3068bc8c6ffc9171f440a20648df",
+        "gpu": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1)",
+        "nativeRenderSize": [
+          390,
+          844
+        ],
+        "maxDraws": 157,
+        "maxVisibleTris": 74735,
+        "maxShadowDraws": 93,
+        "warmMedianMs": 175,
+        "warmMaxMs": 188
+      },
+      "after": {
+        "file": "frames/after-phone-street-haze-high.jpg",
+        "jpegSha256": "38b1279590034a9f29a62fabb7c58805396bfcc4deeb5a284b02afacea78e9e9",
+        "rgbaSha256": "8ffc346cf95a7a45f5cd4f927fdbb25b3055ba443fa7faa0d953dbfd7b80d632",
+        "gpu": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1)",
+        "nativeRenderSize": [
+          390,
+          844
+        ],
+        "maxDraws": 172,
+        "maxVisibleTris": 78993,
+        "maxShadowDraws": 101,
+        "warmMedianMs": 380,
+        "warmMaxMs": 431
+      }
+    },
+    {
+      "dim": "phone",
+      "view": "street",
+      "tier": "ultra",
+      "grade": "haze",
+      "seed": "port-vantage-v1",
+      "camera": {
+        "eye": [
+          -473,
+          2.12,
+          -148.4
+        ],
+        "lookAt": [
+          -473,
+          4.72,
+          -170
+        ],
+        "near": 0.12,
+        "far": 620,
+        "verticalFovDeg": 60,
+        "aspect": 0.46208530805687204
+      },
+      "playerAt": [
+        -473.65,
+        0,
+        -153.95,
+        3.14159
+      ],
+      "sceneTime": 10.170000000000003,
+      "before": {
+        "file": "frames/before-phone-street-haze-ultra.jpg",
+        "jpegSha256": "0d332fcbee6f46d27a93754ef3a4e0f9e3bf5c6a6d3f090cb6bebe3938bdefe8",
+        "rgbaSha256": "2376c00a73fd78fb303b6ac029b552bdfccdb747ea8fc981c72fd25334c95c61",
+        "gpu": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1)",
+        "nativeRenderSize": [
+          390,
+          844
+        ],
+        "maxDraws": 164,
+        "maxVisibleTris": 78579,
+        "maxShadowDraws": 96,
+        "warmMedianMs": 210,
+        "warmMaxMs": 237
+      },
+      "after": {
+        "file": "frames/after-phone-street-haze-ultra.jpg",
+        "jpegSha256": "ca6fcebc4af2728d9214eb83f5b6d2392869301fd0fedd0adad5649d49cda269",
+        "rgbaSha256": "2082a423eeba87d2f06fd327437903df6e4234fdc3d303f3999c28d5e79c09dc",
+        "gpu": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1)",
+        "nativeRenderSize": [
+          390,
+          844
+        ],
+        "maxDraws": 179,
+        "maxVisibleTris": 82837,
+        "maxShadowDraws": 104,
+        "warmMedianMs": 275,
+        "warmMaxMs": 291
+      }
+    },
+    {
+      "dim": "phone",
+      "view": "roof",
+      "tier": "performance",
+      "grade": "dusk",
+      "seed": "port-vantage-v1",
+      "camera": {
+        "eye": [
+          -478.2,
+          10.3,
+          -173.6
+        ],
+        "lookAt": [
+          -476.9,
+          10,
+          -183
+        ],
+        "near": 0.12,
+        "far": 180,
+        "verticalFovDeg": 58,
+        "aspect": 0.46208530805687204
+      },
+      "sceneTime": 10.102000000000002,
+      "before": {
+        "file": "frames/before-phone-roof-dusk-performance.jpg",
+        "jpegSha256": "72cf97e901acab0963df8ca3ee383735591fbc3ccf984e0d365b35e1489de70d",
+        "rgbaSha256": "669a3c3f294e03c76a1c4814248f9e00b25ddc83477b0ff5b940622878f91e18",
+        "gpu": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1)",
+        "nativeRenderSize": [
+          390,
+          844
+        ],
+        "maxDraws": 31,
+        "maxVisibleTris": 52489,
+        "maxShadowDraws": 0,
+        "warmMedianMs": 67,
+        "warmMaxMs": 107
+      },
+      "after": {
+        "file": "frames/after-phone-roof-dusk-performance.jpg",
+        "jpegSha256": "3dbbf7f948c89eea952b1772a1db4940b3f0d2f3bbf26b9f410d67b469993e67",
+        "rgbaSha256": "97699787932676a5801b4c12ec024ac720ee6420499b6bb5c67fab8b68f5f521",
+        "gpu": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1)",
+        "nativeRenderSize": [
+          390,
+          844
+        ],
+        "maxDraws": 37,
+        "maxVisibleTris": 56745,
+        "maxShadowDraws": 0,
+        "warmMedianMs": 37,
+        "warmMaxMs": 61
+      }
+    },
+    {
+      "dim": "phone",
+      "view": "roof",
+      "tier": "balanced",
+      "grade": "dusk",
+      "seed": "port-vantage-v1",
+      "camera": {
+        "eye": [
+          -478.2,
+          10.3,
+          -173.6
+        ],
+        "lookAt": [
+          -476.9,
+          10,
+          -183
+        ],
+        "near": 0.12,
+        "far": 260,
+        "verticalFovDeg": 58,
+        "aspect": 0.46208530805687204
+      },
+      "sceneTime": 10.102000000000002,
+      "before": {
+        "file": "frames/before-phone-roof-dusk-balanced.jpg",
+        "jpegSha256": "78cf9b4ce35856477d83299945c941f6540c45841c7c943f1b60ff631e15519d",
+        "rgbaSha256": "a3b7f214ab475e259f64367f86a2d6c701211a6eac8a544993baa023edc85c10",
+        "gpu": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1)",
+        "nativeRenderSize": [
+          390,
+          844
+        ],
+        "maxDraws": 91,
+        "maxVisibleTris": 54049,
+        "maxShadowDraws": 48,
+        "warmMedianMs": 166,
+        "warmMaxMs": 215
+      },
+      "after": {
+        "file": "frames/after-phone-roof-dusk-balanced.jpg",
+        "jpegSha256": "0f7b07eb5004870095360c8202c5b9d613218a00925e516305ac6efa5f93a4ec",
+        "rgbaSha256": "c5526fadf1d91a74cd80b0852637136dbc92e48b82ccee349dce4e5c9bc7e7c5",
+        "gpu": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1)",
+        "nativeRenderSize": [
+          390,
+          844
+        ],
+        "maxDraws": 102,
+        "maxVisibleTris": 58305,
+        "maxShadowDraws": 53,
+        "warmMedianMs": 157,
+        "warmMaxMs": 163
+      }
+    },
+    {
+      "dim": "phone",
+      "view": "roof",
+      "tier": "high",
+      "grade": "dusk",
+      "seed": "port-vantage-v1",
+      "camera": {
+        "eye": [
+          -478.2,
+          10.3,
+          -173.6
+        ],
+        "lookAt": [
+          -476.9,
+          10,
+          -183
+        ],
+        "near": 0.12,
+        "far": 500,
+        "verticalFovDeg": 58,
+        "aspect": 0.46208530805687204
+      },
+      "sceneTime": 10.102000000000002,
+      "before": {
+        "file": "frames/before-phone-roof-dusk-high.jpg",
+        "jpegSha256": "8c48b74e7ddeaf0ca85f35a5b3dc38fcd3237de50bcdd5754b9a393457e84fa1",
+        "rgbaSha256": "e16b7a319148696ee4d6ba0721921111c3dde7dee98ae5c3a0642280285dc005",
+        "gpu": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1)",
+        "nativeRenderSize": [
+          390,
+          844
+        ],
+        "maxDraws": 141,
+        "maxVisibleTris": 59252,
+        "maxShadowDraws": 80,
+        "warmMedianMs": 273,
+        "warmMaxMs": 296
+      },
+      "after": {
+        "file": "frames/after-phone-roof-dusk-high.jpg",
+        "jpegSha256": "4ad95f70d621f6e429dff73e8e596e9e55ab7f4cd23d35f64e301cc1e649ea75",
+        "rgbaSha256": "7b1640e75a855dd2e826ae4e937e03d84ce8d69a98590b7b571ac935baab5a81",
+        "gpu": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1)",
+        "nativeRenderSize": [
+          390,
+          844
+        ],
+        "maxDraws": 152,
+        "maxVisibleTris": 63508,
+        "maxShadowDraws": 85,
+        "warmMedianMs": 196,
+        "warmMaxMs": 204
+      }
+    },
+    {
+      "dim": "phone",
+      "view": "roof",
+      "tier": "ultra",
+      "grade": "dusk",
+      "seed": "port-vantage-v1",
+      "camera": {
+        "eye": [
+          -478.2,
+          10.3,
+          -173.6
+        ],
+        "lookAt": [
+          -476.9,
+          10,
+          -183
+        ],
+        "near": 0.12,
+        "far": 620,
+        "verticalFovDeg": 58,
+        "aspect": 0.46208530805687204
+      },
+      "sceneTime": 10.102000000000002,
+      "before": {
+        "file": "frames/before-phone-roof-dusk-ultra.jpg",
+        "jpegSha256": "3a90ebbc0c499d030655dda8c715eb56f684047be93a92e8bb032344b6c98b14",
+        "rgbaSha256": "cd0bf7fdbde1b144759136bfd063744029d72336c2921691d1073598c0005edb",
+        "gpu": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1)",
+        "nativeRenderSize": [
+          390,
+          844
+        ],
+        "maxDraws": 139,
+        "maxVisibleTris": 59252,
+        "maxShadowDraws": 78,
+        "warmMedianMs": 273,
+        "warmMaxMs": 275
+      },
+      "after": {
+        "file": "frames/after-phone-roof-dusk-ultra.jpg",
+        "jpegSha256": "965cc5a9a5cb22703505b325b9e5b3bfdaeaae4a3189d0717113c2984b476efc",
+        "rgbaSha256": "d16d7623f4c3a1affc9ef331d15be364f4e50c6f521a0cca1e24ec5afb9e09d5",
+        "gpu": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1)",
+        "nativeRenderSize": [
+          390,
+          844
+        ],
+        "maxDraws": 150,
+        "maxVisibleTris": 63508,
+        "maxShadowDraws": 83,
+        "warmMedianMs": 253,
+        "warmMaxMs": 255
+      }
+    }
+  ],
+  "additionalViews": [
+    {
+      "file": "keeper.jpg",
+      "camera": {
+        "eye": [
+          -479.55,
+          10.17,
+          -175.33
+        ],
+        "lookAt": [
+          -477.72,
+          9.47,
+          -180.63
+        ],
+        "near": 0.12,
+        "far": 500,
+        "verticalFovDeg": 43,
+        "aspect": 1.6
+      },
+      "grade": "dusk",
+      "tier": "high",
+      "playerAt": [
+        -479.14,
+        8.25,
+        -179.55,
+        1.8
+      ],
+      "sha256": "f3d02f9640fce2933fbac8aa8ae61218219fb1549fb336ad90caf298ad4920fe"
+    },
+    {
+      "file": "garden.jpg",
+      "camera": {
+        "eye": [
+          -467,
+          10.85,
+          -169.5
+        ],
+        "lookAt": [
+          -475,
+          10.6,
+          -183
+        ],
+        "near": 0.12,
+        "far": 500,
+        "verticalFovDeg": 53,
+        "aspect": 1.6
+      },
+      "grade": "haze",
+      "tier": "high",
+      "playerAt": null,
+      "sha256": "867884ac70d79bfe0539f248917d7ab7d6473ce74decd36ceffd40cf33aa29cf"
+    },
+    {
+      "file": "mural.jpg",
+      "camera": {
+        "eye": [
+          -474.7,
+          7.91,
+          -162.9
+        ],
+        "lookAt": [
+          -485.45,
+          4.55,
+          -165.52
+        ],
+        "near": 0.12,
+        "far": 260,
+        "verticalFovDeg": 51,
+        "aspect": 1.6
+      },
+      "grade": "dusk",
+      "tier": "balanced",
+      "sha256": "f99e66e588a99086994601513f5294697cad3fde0f02d2bfe4bc3ea475216a24"
+    }
+  ]
+}
