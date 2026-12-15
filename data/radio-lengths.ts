@@ -239,8 +239,6 @@ export const SOUND_SECONDS: Readonly<Record<string, number>> = {
   "https://soundcloud.com/user988416882/mac-miller-x-mf-doom-happy-doomsday-kd-mix": 191,
   "https://soundcloud.com/user988416882/playboi-carti-gunna-ysl-x-crush-on-you-kd-mix": 183,
   "https://soundcloud.com/user988416882/tay-k-pain-1993-kd-remix": 139,
-  "https://soundcloud.com/vaughnpm/molly-world": 248,
-  "https://soundcloud.com/vaughnpm/smash": 157,
   "https://soundcloud.com/voidstryker/tie-that-binds-vs-rmx": 262,
   "https://soundcloud.com/what-is-this-link-anyway/ovo-sound-radio-episode-19": 6619,
   "https://soundcloud.com/wileoutmusic/teriyaki-funk-150-wile-out": 126,

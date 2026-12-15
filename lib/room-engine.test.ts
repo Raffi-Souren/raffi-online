@@ -4,7 +4,8 @@ import { test } from "node:test"
 
 import { BADCOMPANY_MIXES, FEATURED_RAFS_CRATE, GRAIL_MIX } from "../data/audio-library"
 import { BADCO_FILMS } from "../data/badco-films"
-import { detailScale, printIds, brooklynLight, tvFraming, glassSize, petMarni, platterSeconds, roomPan, roomPixelRatio, rotationDelta, wheelKey, wrap } from "./room-engine"
+import { ANGST_VIDEOS } from "../data/teenage-angst"
+import { detailScale, printIds, brooklynLight, tvFraming, glassSize, petMarni, platterSeconds, roomPan, roomPixelRatio, rotationDelta, stepChannel, wheelKey, wrap } from "./room-engine"
 
 test("Marni flicks his tail before scratching and extra taps cannot extend his break", () => {
   const one = petMarni(undefined, 0)
@@ -179,13 +180,32 @@ test("the iPod wheel uses screen coordinates and includes the center and outer r
   assert.equal(wheelKey(-0.85, -0.85), undefined)
 })
 
-test("MTV BADCO runs the verified films from Hard Rock NYE to Molly World and wraps both ways", () => {
+test("MTV BADCO runs the verified films from Hard Rock NYE to the Williamsburg rooftop and wraps both ways", () => {
   assert.deepEqual(BADCO_FILMS.map(film => film.id), [
-    "hf3IWIgO7ZU", "7OTI79Qhr1U", "_sjZ29CDky0", "13iyqbTlqY0",
-    "Lyv2X81R1ak", "LGVn5ROH68w", "2rnSR-WNIZA", "zkUy-rky37o",
+    "hf3IWIgO7ZU", "_sjZ29CDky0", "13iyqbTlqY0",
+    "LGVn5ROH68w", "2rnSR-WNIZA",
   ])
-  assert.equal(BADCO_FILMS[wrap(-1, BADCO_FILMS.length)].title, "Molly World — Vaughn PM")
+  assert.equal(BADCO_FILMS[wrap(-1, BADCO_FILMS.length)].title, "Williamsburg Hotel Rooftop · 9/29")
   assert.equal(BADCO_FILMS[wrap(BADCO_FILMS.length, BADCO_FILMS.length)].title, "Hard Rock New Year’s Eve")
+})
+
+test("the TV dial runs Scores, MTV BADCO and MTV Teenage Angst and wraps both ways", () => {
+  assert.equal(stepChannel("scores", 1), "badco")
+  assert.equal(stepChannel("badco", 1), "angst")
+  assert.equal(stepChannel("angst", 1), "scores")
+  assert.equal(stepChannel("scores", -1), "angst")
+  assert.equal(stepChannel("angst", -1), "badco")
+})
+
+test("MTV Teenage Angst opens on I'm Just a Kid and lists each YouTube video once", () => {
+  assert.deepEqual([ANGST_VIDEOS[0].artist, ANGST_VIDEOS[0].title], ["Simple Plan", "I’m Just a Kid"])
+  const ids: string[] = ANGST_VIDEOS.map(video => video.id)
+  assert.equal(new Set(ids).size, ids.length)
+  for (const video of ANGST_VIDEOS) {
+    assert.match(video.id, /^[\w-]{11}$/, `${video.title} needs an 11-character YouTube id`)
+    assert.ok(video.artist && video.title)
+  }
+  for (const film of BADCO_FILMS) assert.ok(!ids.includes(film.id), `${film.title} belongs on MTV BADCO only`)
 })
 
 test("the TV film surface matches the projected glass on phones and laptops", () => {
