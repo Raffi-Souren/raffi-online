@@ -993,12 +993,6 @@ export const SOUNDCLOUD_TRACKS: Track[] = [
     url: "https://soundcloud.com/beldina/ily-1",
   },
   {
-    id: "molly-world",
-    title: "Molly World",
-    artist: "VAUGHN PM",
-    url: "https://soundcloud.com/vaughnpm/molly-world",
-  },
-  {
     id: "5-bearbrick",
     title: "Bearbrick",
     artist: "Pi'erre Bourne",
@@ -1021,12 +1015,6 @@ export const SOUNDCLOUD_TRACKS: Track[] = [
     title: "Act 1: Eternal Sunshine (The Pledge) by Jay Electronica",
     artist: "Erykah-She lLL- Badu",
     url: "https://soundcloud.com/erykah-she-ill-badu/act-1-eternal-sunshine-the-pledgeby-jay-electronica",
-  },
-  {
-    id: "smash",
-    title: "Smash",
-    artist: "VAUGHN PM",
-    url: "https://soundcloud.com/vaughnpm/smash",
   },
   {
     id: "lil-wayne-kobe-bryant",
