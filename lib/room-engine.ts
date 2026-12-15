@@ -91,6 +91,15 @@ export function wrap(index: number, length: number) {
   return ((index % length) + length) % length
 }
 
+/** The TV's channels in dial order: 07 Scores, 08 MTV BADCO, 09 MTV Teenage Angst. */
+export const TV_CHANNELS = ["scores", "badco", "angst"] as const
+export type TVChannel = (typeof TV_CHANNELS)[number]
+
+/** Channel up (+1) or down (-1), wrapping past either end of the dial. */
+export function stepChannel(channel: TVChannel, step: number): TVChannel {
+  return TV_CHANNELS[wrap(TV_CHANNELS.indexOf(channel) + step, TV_CHANNELS.length)]
+}
+
 // Match the glass to the viewport at the near end of the reveal. As the
 // camera moves back, converge on the tube's physical 4:3 proportions.
 export function glassSize(aspect: number, pullback: number) {

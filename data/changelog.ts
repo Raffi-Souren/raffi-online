@@ -33,9 +33,10 @@ export const CHANGELOG: readonly ChangeDay[] = [
   {
     date: "2026-12-15",
     changes: [
-      { kind: "new", open: "world", text: "Find the Blue Loft behind Crib Garage. Take the stairs, climb the fire escape or jump from the garden roof, then ask Hagop how to call his pigeons." },
-      { kind: "fix", open: "world", text: "Waterfront Line recognizes your board, tricks pay on clean landings, and passengers wait in the car you picked them up in. Performance loads fewer textures and the higher settings draw fewer shadows." },
+      { kind: "new", open: "room", text: "The room TV has a third channel. Turn to 09 for MTV Teenage Angst: music videos from I’m Just a Kid to Holiday." },
       { kind: "fix", open: "room", text: "Swipe all the way around the room in either direction, past the fireplace and the Ronaldinho jersey." },
+      { kind: "fix", open: "world", text: "Waterfront Line recognizes your board, tricks pay on clean landings, and passengers wait in the car you picked them up in. Performance loads fewer textures and the higher settings draw fewer shadows." },
+      { kind: "new", open: "world", text: "Find the Blue Loft behind Crib Garage. Take the stairs, climb the fire escape or jump from the garden roof, then ask Hagop how to call his pigeons." },
     ],
   },
   {
@@ -53,7 +54,7 @@ export const CHANGELOG: readonly ChangeDay[] = [
     date: "2026-12-13",
     changes: [
       { kind: "new", open: "room", text: "Marni’s on the sofa. Pet him, but keep an eye on his tail." },
-      { kind: "new", open: "room", text: "Channel 07 has the scores. Turn the TV to 08 for MTV BADCO, starting with Hard Rock New Year’s Eve and winding back to Molly World." },
+      { kind: "new", open: "room", text: "Channel 07 has the scores. Turn the TV to 08 for MTV BADCO, starting with Hard Rock New Year’s Eve and winding back to the Williamsburg Hotel rooftop." },
       { kind: "mix", open: "room", text: "My monthly Spotify playlists and a few favorites are on the iPod. The Aiwa links straight to the latest month." },
       { kind: "new", text: "Use Send feedback in Start to report a bug or suggest a feature on GitHub." },
       { kind: "new", open: "articles", text: "Notes picks up new essays from my Substack each week. The latest one is “Outsourcing thinking.”" },

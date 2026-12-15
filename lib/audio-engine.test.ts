@@ -173,8 +173,8 @@ const VERIFIED_REPLACEMENT_URLS = [
   ["she-notice", "https://soundcloud.com/youngthugworld/she-notice"],
 ] as const
 
-test("the canonical crate contains 212 tracks after unavailable entries are retired", () => {
-  assert.equal(RAFS_CRATE.length, 212)
+test("the canonical crate contains 210 tracks after unavailable entries are retired and the curation is trimmed", () => {
+  assert.equal(RAFS_CRATE.length, 210)
 })
 
 test("retired unavailable track ids cannot return through canonical or curated lists", () => {
@@ -211,7 +211,7 @@ test("canonical artists are display names rather than raw SoundCloud handles", (
 test("canonical track ids and urls remain unchanged", () => {
   const identity = JSON.stringify(RAFS_CRATE.map(({ id, url }) => [id, url]))
   const digest = createHash("sha256").update(identity).digest("hex")
-  assert.equal(digest, "bf9f95dc144abda25b4dd6e17791c30597be9f8b3496d3b6065f5949a9c57c2c")
+  assert.equal(digest, "06bc0d6288a8fbea12245403bf409f66c95ad8f545b44f3e01ed86be98a47fc7")
 })
 
 test("crate tracks keep the audio-library dependency type-only at runtime", () => {

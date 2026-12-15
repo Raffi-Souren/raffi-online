@@ -24,7 +24,7 @@ import {
 import { useMotionPreference } from "@/app/context/MotionContext"
 import { useAudio } from "@/app/context/AudioContext"
 import { BADCOMPANY_MIXES, FEATURED_RAFS_CRATE, GRAIL_MIX } from "@/data/audio-library"
-import { isPrint, petMarni, printIds, brooklynLight, places, platterSeconds, wrap, type Lighting, type PetResponse, type Place } from "@/lib/room-engine"
+import { isPrint, petMarni, printIds, brooklynLight, places, platterSeconds, stepChannel, wrap, type Lighting, type TVChannel, type PetResponse, type Place } from "@/lib/room-engine"
 import { clockNow } from "@/lib/radio-clock"
 import { newYorkClock } from "@/lib/on-air"
 import { useOnAirNow } from "../radio/presence"
@@ -84,7 +84,7 @@ export default function RaffiRoom({ desktop, onLeave }: Props) {
   const grail = useGrail()
   const [round, setRound] = useState<Round>()
   const [reaction, setReaction] = useState<PetResponse>()
-  const [badco, setBadco] = useState(false)
+  const [channel, setChannel] = useState<TVChannel>("scores")
   const [tvReady, setTVReady] = useState(false)
   const [showScores, setShowScores] = useState(false)
   const [painting, setPainting] = useState(false)
@@ -192,7 +192,7 @@ export default function RaffiRoom({ desktop, onLeave }: Props) {
       if (next === "parking") return visit("keys")
       if (next === "window") return visit("door")
       if (next === "door") return leave("world")
-      if (next === "tv") return failed ? leave("scores") : setBadco(channel => !channel)
+      if (next === "tv") return failed ? leave("scores") : setChannel(tv => stepChannel(tv, 1))
       if (next === "bench") return leave("studio")
       if (next === "mini") return leave("startup")
       if (next === "ipod") return failed ? leave("ipod") : key("center")
@@ -202,7 +202,7 @@ export default function RaffiRoom({ desktop, onLeave }: Props) {
     }
     fromWindow.current = next === "door" && place === "window"
     setPlace(next)
-    setBadco(false)
+    setChannel("scores")
     setTVReady(false)
     if (!failed) scene.current?.move(next, next === "tv" ? () => setTVReady(true) : undefined)
     canvas.current?.focus({ preventScroll: true })
@@ -314,7 +314,7 @@ export default function RaffiRoom({ desktop, onLeave }: Props) {
     }
     if (place === "tv" && !failed && (event.key === "ArrowUp" || event.key === "ArrowDown")) {
       event.preventDefault()
-      if (!event.repeat) setBadco(channel => !channel)
+      if (!event.repeat) setChannel(tv => stepChannel(tv, event.key === "ArrowUp" ? 1 : -1))
       return
     }
     if (place === "hoops" && event.target === canvas.current &&
@@ -635,7 +635,7 @@ export default function RaffiRoom({ desktop, onLeave }: Props) {
           place === "marni" ? "Marni on the sectional. Stroke his fur or press Enter to pet him." :
           place === "ipod" ? "iPod. M for menu, arrows to browse or change volume, Enter to select, Space to play or pause." :
           place === "decks" ? "Drag a record to scratch. Up and Down for the left deck, add Shift for the right. Left and Right choose sets. Space toggles play." :
-          place === "tv" ? "TV. Press up or down to switch between Scores and MTV BADCO." :
+          place === "tv" ? "TV. Press up or down to change channels: Scores, MTV BADCO and MTV Teenage Angst." :
           "Raffi’s Brooklyn Heights apartment. Drag to look around or use the arrow keys. Enter to interact. Escape to go back."}
         style={{ position: "fixed", inset: 0, width: "100%", height: "100%", outline: "none", touchAction: "none" }}
       />
@@ -679,7 +679,7 @@ export default function RaffiRoom({ desktop, onLeave }: Props) {
             )}
           </header>
           {place === "tv" && !failed ? (
-            tvReady && <RoomTV badco={badco} tune={setBadco} news={() => leave("scores")} pauseMusic={audio.pauseTrack} />
+            tvReady && <RoomTV channel={channel} tune={setChannel} news={() => leave("scores")} pauseMusic={audio.pauseTrack} />
           ) : (
             <footer className={styles.bottom} data-home={home}>
               {home && <span>{hover ? places[hover] : failed ? "Still view · Choose a place" : "Drag to look around"}</span>}
