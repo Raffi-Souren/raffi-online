@@ -16,6 +16,20 @@ The same tests were run against both source trees. Each link opens the test outp
 
 The original save format and all IDs stay intact. Restoring an active mission from an old checkpoint still starts at its briefing. The extra car identity belongs to the active run only.
 
+## Browser checks
+
+These runs used the local production build at [b3d02e3](https://github.com/Raffi-Souren/raffi-online/commit/b3d02e36d4c6cf99a85c473713296ad8d648c1c1). That commit changes only the campaign check. Two fixed sleeps let the test try to advance a reward before the game had displayed it. The test now requires the reward to appear and uses the normal keyboard or touch input to read it. Every original assertion remains.
+
+| Script | Environment | Result | Evidence |
+| --- | --- | --- | --- |
+| `test:world:missions` | Desktop Chromium, 1280 × 720 | Eight missions through Blackout, zero browser errors | [Report](browser/campaign-desktop.json) · [End screen](browser/finish-desktop.png) |
+| `test:world:missions` | Headless Chromium, touch emulation at 390 × 844 | Eight missions through Blackout, zero browser errors | [Report](browser/campaign-phone.json) · [End screen](browser/finish-phone.png) |
+| `test:world:crime` | Headless Chromium, 1280 × 720 | Three checks, zero browser errors | [Report](browser/crime-desktop.json) |
+
+The campaign uses actual game controls for mission starts and scripted movement between checkpoints. It checks the normal passenger trip. The wrong-car and walk-away cases are covered by the regression tests above. The desktop campaign stalled on one attempt while loading Cold Boot. Two system Chromium runs of the street test timed out before the arrest label. The passing run used Playwright’s matching headless shell and the original timeouts.
+
+These are software WebGL runs with debug overlays. The [release gate](https://github.com/Raffi-Souren/raffi-online/actions/runs/49638842685) runs the other nine World scripts. No physical iPhone or hardware frame-rate claim is made.
+
 ## What changed on screen
 
 | Night at Willow Place | Draws before → after | Shadow draws | Visible triangles, both | Warm ms before → after | Estimated cold MB before → after |

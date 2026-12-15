@@ -1,0 +1,51 @@
+{
+  "checks": [
+    "A car at speed goes through a street pedestrian: they are thrown and fall, and it costs Heat",
+    "Stopped beside a patrol: arrested, out of the car, the job is off, Heat gone, a fine if you had cash",
+    "Four big crashes wreck a car: it smokes, shows the damage, and goes nowhere"
+  ],
+  "errors": [],
+  "runOver": {
+    "knockdown": true,
+    "thrown": "car",
+    "carX": 68.53844195051741,
+    "speed": 41.162440317510644,
+    "hits": 1,
+    "tier": 2,
+    "heat": 21
+  },
+  "patrol": {
+    "label": "Patrol car",
+    "paint": [
+      "#ECEEF1",
+      "#16181D"
+    ],
+    "bar": [
+      "#FF2B3A",
+      "#2E6BFF"
+    ]
+  },
+  "arrest": {
+    "mode": "foot",
+    "tier": 0,
+    "heat": 0,
+    "mission": null,
+    "cash": 0,
+    "toast": "RELEASED · WATCH YOURSELF",
+    "cashBefore": 0
+  },
+  "damageStages": [
+    "dented",
+    "smoking",
+    "burning",
+    "wrecked",
+    "wrecked"
+  ],
+  "smoke": {
+    "damage": 1,
+    "stage": "wrecked",
+    "smoking": 9,
+    "health": 0,
+    "bar": true
+  }
+}
