@@ -1,0 +1,276 @@
+TAP version 13
+# Subtest: a kickflip pays board XP and the Waterfront Line bonus once, on landing
+not ok 1 - a kickflip pays board XP and the Waterfront Line bonus once, on landing
+  ---
+  duration_ms: 45.115899
+  type: 'test'
+  location: 'public/world/tools/skate-rewards.test.mjs:60:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly deep-equal:
+    + actual - expected
+
+      [
+    +   4,
+    +   1
+    -   0,
+    -   0
+      ]
+
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+    0: 0
+    1: 0
+  actual:
+    0: 4
+    1: 1
+  operator: 'deepStrictEqual'
+  stack: |-
+    TestContext.<anonymous> (file://public/world/tools/skate-rewards.test.mjs:65:10)
+    Test.runInAsyncScope (node:async_hooks:227:14)
+    Test.run (node:internal/test_runner/test:1402:25)
+    Test.start (node:internal/test_runner/test:1262:17)
+    startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17)
+  ...
+# Subtest: a wall stopping the board mid-flip earns neither XP nor a bonus
+not ok 2 - a wall stopping the board mid-flip earns neither XP nor a bonus
+  ---
+  duration_ms: 9.727651
+  type: 'test'
+  location: 'public/world/tools/skate-rewards.test.mjs:72:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly deep-equal:
+    + actual - expected
+
+      [
+    +   4,
+    +   1
+    -   0,
+    -   0
+      ]
+
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+    0: 0
+    1: 0
+  actual:
+    0: 4
+    1: 1
+  operator: 'deepStrictEqual'
+  stack: |-
+    TestContext.<anonymous> (file://public/world/tools/skate-rewards.test.mjs:78:10)
+    Test.runInAsyncScope (node:async_hooks:227:14)
+    Test.run (node:internal/test_runner/test:1402:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+    Test.postRun (node:internal/test_runner/test:1542:19)
+    Test.run (node:internal/test_runner/test:1467:12)
+    async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+  ...
+# Subtest: teleporting during the flip discards the attempt
+not ok 3 - teleporting during the flip discards the attempt
+  ---
+  duration_ms: 1.513056
+  type: 'test'
+  location: 'public/world/tools/skate-rewards.test.mjs:81:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly deep-equal:
+    + actual - expected
+
+      [
+    +   4,
+    +   1
+    -   0,
+    -   0
+      ]
+
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+    0: 0
+    1: 0
+  actual:
+    0: 4
+    1: 1
+  operator: 'deepStrictEqual'
+  stack: |-
+    TestContext.<anonymous> (file://public/world/tools/skate-rewards.test.mjs:86:10)
+    Test.runInAsyncScope (node:async_hooks:227:14)
+    Test.run (node:internal/test_runner/test:1402:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+    Test.postRun (node:internal/test_runner/test:1542:19)
+    Test.run (node:internal/test_runner/test:1467:12)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: a long enough slide can still fail on balance or speed
+not ok 4 - a long enough slide can still fail on balance or speed
+  ---
+  duration_ms: 5.339907
+  type: 'test'
+  location: 'public/world/tools/skate-rewards.test.mjs:93:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+
+    125 !== 0
+
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 0
+  actual: 125
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file://public/world/tools/skate-rewards.test.mjs:99:12)
+    Test.runInAsyncScope (node:async_hooks:227:14)
+    Test.run (node:internal/test_runner/test:1402:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+    Test.postRun (node:internal/test_runner/test:1542:19)
+    Test.run (node:internal/test_runner/test:1467:12)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: losing balance on the waterfront flatbar earns no clean grind credit
+not ok 5 - losing balance on the waterfront flatbar earns no clean grind credit
+  ---
+  duration_ms: 4.818484
+  type: 'test'
+  location: 'public/world/tools/skate-rewards.test.mjs:111:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+
+    225 !== 0
+
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 0
+  actual: 225
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file://public/world/tools/skate-rewards.test.mjs:117:10)
+    Test.runInAsyncScope (node:async_hooks:227:14)
+    Test.run (node:internal/test_runner/test:1402:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+    Test.postRun (node:internal/test_runner/test:1542:19)
+    Test.run (node:internal/test_runner/test:1467:12)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: a clean rail pays for the slide and its entry flip once on exit (hop off)
+not ok 6 - a clean rail pays for the slide and its entry flip once on exit (hop off)
+  ---
+  duration_ms: 1.911646
+  type: 'test'
+  location: 'public/world/tools/skate-rewards.test.mjs:123:3'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly deep-equal:
+    + actual - expected
+
+      [
+    +   4,
+    +   1
+    -   0,
+    -   0
+      ]
+
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+    0: 0
+    1: 0
+  actual:
+    0: 4
+    1: 1
+  operator: 'deepStrictEqual'
+  stack: |-
+    TestContext.<anonymous> (file://public/world/tools/skate-rewards.test.mjs:128:12)
+    Test.runInAsyncScope (node:async_hooks:227:14)
+    Test.run (node:internal/test_runner/test:1402:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+    Test.postRun (node:internal/test_runner/test:1542:19)
+    Test.run (node:internal/test_runner/test:1467:12)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: a clean rail pays for the slide and its entry flip once on exit (ride to the end)
+not ok 7 - a clean rail pays for the slide and its entry flip once on exit (ride to the end)
+  ---
+  duration_ms: 1.410883
+  type: 'test'
+  location: 'public/world/tools/skate-rewards.test.mjs:123:3'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly deep-equal:
+    + actual - expected
+
+      [
+    +   4,
+    +   1
+    -   0,
+    -   0
+      ]
+
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+    0: 0
+    1: 0
+  actual:
+    0: 4
+    1: 1
+  operator: 'deepStrictEqual'
+  stack: |-
+    TestContext.<anonymous> (file://public/world/tools/skate-rewards.test.mjs:128:12)
+    Test.runInAsyncScope (node:async_hooks:227:14)
+    Test.run (node:internal/test_runner/test:1402:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+    Test.postRun (node:internal/test_runner/test:1542:19)
+    Test.run (node:internal/test_runner/test:1467:12)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: leaving a rail before two metres earns no points or bonus
+not ok 8 - leaving a rail before two metres earns no points or bonus
+  ---
+  duration_ms: 1.844252
+  type: 'test'
+  location: 'public/world/tools/skate-rewards.test.mjs:137:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly deep-equal:
+    + actual - expected
+
+      [
+    +   4,
+    +   1
+    -   0,
+    -   0
+      ]
+
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+    0: 0
+    1: 0
+  actual:
+    0: 4
+    1: 1
+  operator: 'deepStrictEqual'
+  stack: |-
+    TestContext.<anonymous> (file://public/world/tools/skate-rewards.test.mjs:144:10)
+    Test.runInAsyncScope (node:async_hooks:227:14)
+    Test.run (node:internal/test_runner/test:1402:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+    Test.postRun (node:internal/test_runner/test:1542:19)
+    Test.run (node:internal/test_runner/test:1467:12)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+1..8
+# tests 8
+# suites 0
+# pass 0
+# fail 8
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 503.268199

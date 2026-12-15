@@ -1,0 +1,35 @@
+file,title,tier,grade,renderWidth,renderHeight,drawCalls,visibleDrawCalls,shadowDrawCalls,postDrawCalls,visibleTriangles,shadowTriangles,triangles,warm_ms_median,warm_ms_1,warm_ms_2,warm_ms_3,gl_error
+desktop-heights-haze-balanced.jpg,Willow Place toward the subway,balanced,haze,1280,800,160,87,64,9,98242,101048,199308,,,,,0
+desktop-heights-dusk-balanced.jpg,Willow Place toward the subway,balanced,dusk,1280,800,160,87,64,9,98301,101048,199367,,,,,0
+desktop-heights-night-balanced.jpg,Willow Place toward the subway,balanced,night,1280,800,160,87,64,9,98343,101048,199409,,,,,0
+desktop-downtown-haze-balanced.jpg,Fulton Street toward Vantage Avenue,balanced,haze,1280,800,85,62,14,9,19310,6599,25927,,,,,0
+desktop-downtown-dusk-balanced.jpg,Fulton Street toward Vantage Avenue,balanced,dusk,1280,800,88,62,17,9,19400,8196,27614,,,,,0
+desktop-downtown-night-balanced.jpg,Fulton Street toward Vantage Avenue,balanced,night,1280,800,87,62,16,9,19410,7430,26858,,,,,0
+desktop-strip-haze-balanced.jpg,Union Street toward the club,balanced,haze,1280,800,95,69,17,9,44219,25390,69627,,,,,0
+desktop-strip-dusk-balanced.jpg,Union Street toward the club,balanced,dusk,1280,800,101,69,23,9,44281,34226,78525,,,,,0
+desktop-strip-night-balanced.jpg,Union Street toward the club,balanced,night,1280,800,97,69,19,9,44319,28695,73032,,,,,0
+desktop-yards-haze-balanced.jpg,Van Brunt Street toward the gantry cranes,balanced,haze,1280,800,59,36,14,9,6953,2999,9970,,,,,0
+desktop-yards-dusk-balanced.jpg,Van Brunt Street toward the gantry cranes,balanced,dusk,1280,800,61,36,16,9,6953,3693,10664,,,,,0
+desktop-yards-night-balanced.jpg,Van Brunt Street toward the gantry cranes,balanced,night,1280,800,59,36,14,9,6953,2999,9970,,,,,0
+desktop-bowl-haze-balanced.jpg,Clinton Street toward the stadium,balanced,haze,1280,800,75,46,20,9,7821,3812,11651,,,,,0
+desktop-bowl-dusk-balanced.jpg,Clinton Street toward the stadium,balanced,dusk,1280,800,76,46,21,9,7825,5169,13012,,,,,0
+desktop-bowl-night-balanced.jpg,Clinton Street toward the stadium,balanced,night,1280,800,75,46,20,9,7825,4925,12768,,,,,0
+phone-heights-haze-balanced.jpg,Willow Place toward the subway,balanced,haze,390,844,130,62,59,9,75145,91397,166560,,,,,0
+phone-heights-dusk-balanced.jpg,Willow Place toward the subway,balanced,dusk,390,844,130,62,59,9,75173,91397,166588,,,,,0
+phone-heights-night-balanced.jpg,Willow Place toward the subway,balanced,night,390,844,130,62,59,9,75197,91397,166612,,,,,0
+phone-downtown-haze-balanced.jpg,Fulton Street toward Vantage Avenue,balanced,haze,390,844,58,35,14,9,12494,6599,19111,,,,,0
+phone-downtown-dusk-balanced.jpg,Fulton Street toward Vantage Avenue,balanced,dusk,390,844,61,35,17,9,12546,8196,20760,,,,,0
+phone-downtown-night-balanced.jpg,Fulton Street toward Vantage Avenue,balanced,night,390,844,60,35,16,9,12552,7430,20000,,,,,0
+phone-strip-haze-balanced.jpg,Union Street toward the club,balanced,haze,390,844,70,44,17,9,31639,25390,57047,,,,,0
+phone-strip-dusk-balanced.jpg,Union Street toward the club,balanced,dusk,390,844,76,44,23,9,31674,34226,65918,,,,,0
+phone-strip-night-balanced.jpg,Union Street toward the club,balanced,night,390,844,72,44,19,9,31696,28695,60409,,,,,0
+phone-yards-haze-balanced.jpg,Van Brunt Street toward the gantry cranes,balanced,haze,390,844,40,18,13,9,2190,1799,4007,,,,,0
+phone-yards-dusk-balanced.jpg,Van Brunt Street toward the gantry cranes,balanced,dusk,390,844,42,18,15,9,2190,2493,4701,,,,,0
+phone-yards-night-balanced.jpg,Van Brunt Street toward the gantry cranes,balanced,night,390,844,40,18,13,9,2190,1799,4007,,,,,0
+phone-bowl-haze-balanced.jpg,Clinton Street toward the stadium,balanced,haze,390,844,57,28,20,9,3743,3812,7573,,,,,0
+phone-bowl-dusk-balanced.jpg,Clinton Street toward the stadium,balanced,dusk,390,844,58,28,21,9,3743,5169,8930,,,,,0
+phone-bowl-night-balanced.jpg,Clinton Street toward the stadium,balanced,night,390,844,57,28,20,9,3743,4925,8686,,,,,0
+tiers-spawn-night-performance.jpg,"Willow Place, spawn chase camera",performance,night,960,540,89,87,0,2,71513,0,71517,224.18,394.85,193.17,224.18,0
+tiers-spawn-night-balanced.jpg,"Willow Place, spawn chase camera",balanced,night,960,540,185,109,67,9,98017,117229,215264,1835.86,1835.86,2651.29,1245.47,0
+tiers-spawn-night-high.jpg,"Willow Place, spawn chase camera",high,night,960,540,509,178,320,11,114986,439264,554272,6569.03,6890.19,6569.03,4944.33,0
+tiers-spawn-night-ultra.jpg,"Willow Place, spawn chase camera",ultra,night,960,540,513,181,321,11,118174,440222,558418,5473.09,5473.09,5257.61,5817.15,0

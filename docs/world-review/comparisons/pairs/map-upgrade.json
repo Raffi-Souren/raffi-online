@@ -1,0 +1,282 @@
+{
+  "baseline": "40b7c50fc1ad1eadd3acab8c604041c7342e1ca0",
+  "method": "390 × 844 software WebGL. Start on Performance, switch to Balanced, then return to Performance, Balanced and High. The first Balanced frame is drawn immediately, before any character or map upgrade can complete. Subsequent frames allow ordinary local asset reads to finish. The harness never manually loads the deferred maps. Check requests inside the local image adapter and inspect live GPU sampler inputs in the renderer. Hash pre-JPEG RGBA pixels for comparisons. The fault run simulates a failed first read of the normal map after boot. Each result lists layer width in pixels and cumulative requests in albedo, normal, roughness order. 1 means a single-pixel fallback. No HTTP latency, browser or real phone measured.",
+  "rows": {
+    "before": [
+      {
+        "step": "performance-initial",
+        "dimensions": [
+          1024,
+          512,
+          512
+        ],
+        "requests": [
+          1,
+          1,
+          1
+        ],
+        "glError": 0,
+        "rgbaSha256": "d910f1d739db53a5d95814802ca22d625a339b695bdb740fbc0675d2a423c3e0"
+      },
+      {
+        "step": "balanced-on-switch",
+        "dimensions": [
+          1024,
+          512,
+          512
+        ],
+        "requests": [
+          1,
+          1,
+          1
+        ],
+        "glError": 0,
+        "rgbaSha256": "9a50f4f7e69c087a40da8f545a293bd4db0426d8823095054d90beea449b949b"
+      },
+      {
+        "step": "balanced",
+        "dimensions": [
+          1024,
+          512,
+          512
+        ],
+        "requests": [
+          1,
+          1,
+          1
+        ],
+        "glError": 0,
+        "rgbaSha256": "48ee4d0882f9b7a5af634f13a7c9e59517a02d22425ec66cd3b10226637aa83b"
+      },
+      {
+        "step": "performance-return",
+        "dimensions": [
+          1024,
+          512,
+          512
+        ],
+        "requests": [
+          1,
+          1,
+          1
+        ],
+        "glError": 0,
+        "rgbaSha256": "9c0a01009031c2394516204f1fe0065a403e381a561d325af73b081290a57e05"
+      },
+      {
+        "step": "balanced-return",
+        "dimensions": [
+          1024,
+          512,
+          512
+        ],
+        "requests": [
+          1,
+          1,
+          1
+        ],
+        "glError": 0,
+        "rgbaSha256": "d5689b664852c6494217586cc288d84bb0ab2f5dba35e7cf39274c793d48e6c7"
+      },
+      {
+        "step": "high",
+        "dimensions": [
+          1024,
+          512,
+          512
+        ],
+        "requests": [
+          1,
+          1,
+          1
+        ],
+        "glError": 0,
+        "rgbaSha256": "0e5593531cdaadb2b44de3b830912f1c4598c6b71dca74f48d852c2aa30685b2"
+      }
+    ],
+    "after": [
+      {
+        "step": "performance-initial",
+        "dimensions": [
+          1024,
+          1,
+          1
+        ],
+        "requests": [
+          1,
+          0,
+          0
+        ],
+        "glError": 0,
+        "rgbaSha256": "d910f1d739db53a5d95814802ca22d625a339b695bdb740fbc0675d2a423c3e0"
+      },
+      {
+        "step": "balanced-on-switch",
+        "dimensions": [
+          1024,
+          1,
+          1
+        ],
+        "requests": [
+          1,
+          1,
+          1
+        ],
+        "glError": 0,
+        "rgbaSha256": "2cbf67154febefa73fa7f2a952bc28b90eff7df79759a39c0001d9e0568b5ef6"
+      },
+      {
+        "step": "balanced",
+        "dimensions": [
+          1024,
+          512,
+          512
+        ],
+        "requests": [
+          1,
+          1,
+          1
+        ],
+        "glError": 0,
+        "rgbaSha256": "48ee4d0882f9b7a5af634f13a7c9e59517a02d22425ec66cd3b10226637aa83b"
+      },
+      {
+        "step": "performance-return",
+        "dimensions": [
+          1024,
+          512,
+          512
+        ],
+        "requests": [
+          1,
+          1,
+          1
+        ],
+        "glError": 0,
+        "rgbaSha256": "9c0a01009031c2394516204f1fe0065a403e381a561d325af73b081290a57e05"
+      },
+      {
+        "step": "balanced-return",
+        "dimensions": [
+          1024,
+          512,
+          512
+        ],
+        "requests": [
+          1,
+          1,
+          1
+        ],
+        "glError": 0,
+        "rgbaSha256": "d5689b664852c6494217586cc288d84bb0ab2f5dba35e7cf39274c793d48e6c7"
+      },
+      {
+        "step": "high",
+        "dimensions": [
+          1024,
+          512,
+          512
+        ],
+        "requests": [
+          1,
+          1,
+          1
+        ],
+        "glError": 0,
+        "rgbaSha256": "0e5593531cdaadb2b44de3b830912f1c4598c6b71dca74f48d852c2aa30685b2"
+      }
+    ],
+    "afterFault": [
+      {
+        "step": "performance-initial",
+        "dimensions": [
+          1024,
+          1,
+          1
+        ],
+        "requests": [
+          1,
+          0,
+          0
+        ],
+        "glError": 0,
+        "rgbaSha256": "d910f1d739db53a5d95814802ca22d625a339b695bdb740fbc0675d2a423c3e0"
+      },
+      {
+        "step": "balanced-on-switch",
+        "dimensions": [
+          1024,
+          1,
+          1
+        ],
+        "requests": [
+          1,
+          1,
+          1
+        ],
+        "glError": 0,
+        "rgbaSha256": "2cbf67154febefa73fa7f2a952bc28b90eff7df79759a39c0001d9e0568b5ef6"
+      },
+      {
+        "step": "balanced",
+        "dimensions": [
+          1024,
+          1,
+          512
+        ],
+        "requests": [
+          1,
+          1,
+          1
+        ],
+        "glError": 0,
+        "rgbaSha256": "28c76cf63f57d62aefd1d65eed5215debf828a449520259124ddbaec81f02930"
+      },
+      {
+        "step": "performance-return",
+        "dimensions": [
+          1024,
+          1,
+          512
+        ],
+        "requests": [
+          1,
+          1,
+          1
+        ],
+        "glError": 0,
+        "rgbaSha256": "9c0a01009031c2394516204f1fe0065a403e381a561d325af73b081290a57e05"
+      },
+      {
+        "step": "balanced-return",
+        "dimensions": [
+          1024,
+          512,
+          512
+        ],
+        "requests": [
+          1,
+          2,
+          1
+        ],
+        "glError": 0,
+        "rgbaSha256": "d5689b664852c6494217586cc288d84bb0ab2f5dba35e7cf39274c793d48e6c7"
+      },
+      {
+        "step": "high",
+        "dimensions": [
+          1024,
+          512,
+          512
+        ],
+        "requests": [
+          1,
+          2,
+          1
+        ],
+        "glError": 0,
+        "rgbaSha256": "0e5593531cdaadb2b44de3b830912f1c4598c6b71dca74f48d852c2aa30685b2"
+      }
+    ]
+  }
+}

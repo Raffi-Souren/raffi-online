@@ -1,0 +1,603 @@
+{
+  "baseline": "40b7c50fc1ad1eadd3acab8c604041c7342e1ca0",
+  "scope": "Willow Place, still chase camera at the default spawn. Desktop 960 × 540 and phone 390 × 844 at DPR 1. The original game renderer and scene run outside the browser with ANGLE, Mesa llvmpipe, canvas and loader shims. The harness waits for visible actor assets, advances the animation mixer 100 ms and then holds actor poses. This means one more fully loaded actor than the Phase 0 Performance snapshot. No HUD, moving play, actual device frame rate, network or startup timing. Both groups enter Balanced before stepping through all four tiers at night and High at midday. Performance boot transfer is measured separately.",
+  "method": "First draw after a grade or tier change, then four synchronous renders 34 simulation milliseconds apart. Timing is wall time including gl.finish, excluding image readback. Shared CPU resources, compilation and warm shader caches make cross-run wall time noisy. The saved JPEG comes from the last warm frame. Total draws include the visible, shadow and post passes. The triangle budget applies to visible triangles. Phone Balanced uses the existing 20 Hz shadow schedule.",
+  "frames": [
+    {
+      "viewport": "desktop",
+      "heading": "Performance   /   Night",
+      "camera": {
+        "eye": [
+          -450.46190356274235,
+          2.8152761999726703,
+          -156.56343944301776
+        ],
+        "lookAt": [
+          -450.46190356274235,
+          0.7652366875258787,
+          -146.77582798784613
+        ],
+        "near": 0.12,
+        "far": 180,
+        "verticalFovDeg": 58,
+        "aspect": 1.7777777777777777
+      },
+      "Before": {
+        "source": "desktop-spawn-night-performance.jpg",
+        "sha256": "1b394e49dd4ce0384ceecc63b43fd9dc17dcbe1d86dd1ebbb71aa6af1d18ffbb",
+        "glError": 0,
+        "firstCalls": 90,
+        "firstShadowCalls": 0,
+        "firstVisibleTriangles": 72004,
+        "avgCalls": 90,
+        "avgShadowCalls": 0,
+        "initialMaps": [],
+        "activeActors": 3,
+        "actorProxies": 0,
+        "medianWarmSoftwareMs": 653
+      },
+      "After": {
+        "source": "desktop-spawn-night-performance.jpg",
+        "sha256": "1b394e49dd4ce0384ceecc63b43fd9dc17dcbe1d86dd1ebbb71aa6af1d18ffbb",
+        "glError": 0,
+        "firstCalls": 90,
+        "firstShadowCalls": 0,
+        "firstVisibleTriangles": 72004,
+        "avgCalls": 90,
+        "avgShadowCalls": 0,
+        "initialMaps": [],
+        "activeActors": 3,
+        "actorProxies": 0,
+        "medianWarmSoftwareMs": 716
+      },
+      "jpegComparison": {
+        "changedPct": 0,
+        "changedPixels": 0,
+        "meanAbsoluteChannelError": 0,
+        "maxChannelError": 0
+      }
+    },
+    {
+      "viewport": "desktop",
+      "heading": "Balanced   /   Night",
+      "camera": {
+        "eye": [
+          -450.46190356274235,
+          2.8152761999726703,
+          -156.56343944301776
+        ],
+        "lookAt": [
+          -450.46190356274235,
+          0.7652366875258787,
+          -146.77582798784613
+        ],
+        "near": 0.12,
+        "far": 260,
+        "verticalFovDeg": 58,
+        "aspect": 1.7777777777777777
+      },
+      "Before": {
+        "source": "desktop-spawn-night-balanced.jpg",
+        "sha256": "3a9b90cb9e9d1f58e96871cdcc2ed145590650be36a5412bbecf3245adfdf959",
+        "glError": 0,
+        "firstCalls": 185,
+        "firstShadowCalls": 67,
+        "firstVisibleTriangles": 98017,
+        "avgCalls": 185,
+        "avgShadowCalls": 67,
+        "initialMaps": [
+          2048
+        ],
+        "activeActors": 3,
+        "actorProxies": 0,
+        "medianWarmSoftwareMs": 2003
+      },
+      "After": {
+        "source": "desktop-spawn-night-balanced.jpg",
+        "sha256": "3a9b90cb9e9d1f58e96871cdcc2ed145590650be36a5412bbecf3245adfdf959",
+        "glError": 0,
+        "firstCalls": 185,
+        "firstShadowCalls": 67,
+        "firstVisibleTriangles": 98017,
+        "avgCalls": 185,
+        "avgShadowCalls": 67,
+        "initialMaps": [
+          2048
+        ],
+        "activeActors": 3,
+        "actorProxies": 0,
+        "medianWarmSoftwareMs": 988
+      },
+      "jpegComparison": {
+        "changedPct": 0,
+        "changedPixels": 0,
+        "meanAbsoluteChannelError": 0,
+        "maxChannelError": 0
+      }
+    },
+    {
+      "viewport": "desktop",
+      "heading": "High   /   Night",
+      "camera": {
+        "eye": [
+          -450.46190356274235,
+          2.8152761999726703,
+          -156.56343944301776
+        ],
+        "lookAt": [
+          -450.46190356274235,
+          0.7652366875258787,
+          -146.77582798784613
+        ],
+        "near": 0.12,
+        "far": 500,
+        "verticalFovDeg": 58,
+        "aspect": 1.7777777777777777
+      },
+      "Before": {
+        "source": "desktop-spawn-night-high.jpg",
+        "sha256": "c3e128bb6deefb9de7ebc7941dacc052835c79aeabb2194030320c9532fcc740",
+        "glError": 0,
+        "firstCalls": 509,
+        "firstShadowCalls": 320,
+        "firstVisibleTriangles": 114986,
+        "avgCalls": 509,
+        "avgShadowCalls": 320,
+        "initialMaps": [
+          1024,
+          1024,
+          1024
+        ],
+        "activeActors": 3,
+        "actorProxies": 0,
+        "medianWarmSoftwareMs": 4412
+      },
+      "After": {
+        "source": "desktop-spawn-night-high.jpg",
+        "sha256": "c3e128bb6deefb9de7ebc7941dacc052835c79aeabb2194030320c9532fcc740",
+        "glError": 0,
+        "firstCalls": 423,
+        "firstShadowCalls": 234,
+        "firstVisibleTriangles": 114986,
+        "avgCalls": 423,
+        "avgShadowCalls": 234,
+        "initialMaps": [
+          1024,
+          1024,
+          1024
+        ],
+        "activeActors": 3,
+        "actorProxies": 0,
+        "medianWarmSoftwareMs": 3903
+      },
+      "jpegComparison": {
+        "changedPct": 0,
+        "changedPixels": 0,
+        "meanAbsoluteChannelError": 0,
+        "maxChannelError": 0
+      }
+    },
+    {
+      "viewport": "desktop",
+      "heading": "Ultra   /   Night",
+      "camera": {
+        "eye": [
+          -450.46190356274235,
+          2.8152761999726703,
+          -156.56343944301776
+        ],
+        "lookAt": [
+          -450.46190356274235,
+          0.7652366875258787,
+          -146.77582798784613
+        ],
+        "near": 0.12,
+        "far": 620,
+        "verticalFovDeg": 58,
+        "aspect": 1.7777777777777777
+      },
+      "Before": {
+        "source": "desktop-spawn-night-ultra.jpg",
+        "sha256": "ce2fef67cae1e1dcb62357e95caa6bf2a60b8c07b6ab6337bfbb2eb5127105d4",
+        "glError": 0,
+        "firstCalls": 513,
+        "firstShadowCalls": 321,
+        "firstVisibleTriangles": 118174,
+        "avgCalls": 513,
+        "avgShadowCalls": 321,
+        "initialMaps": [
+          2048,
+          2048,
+          2048
+        ],
+        "activeActors": 3,
+        "actorProxies": 0,
+        "medianWarmSoftwareMs": 3924
+      },
+      "After": {
+        "source": "desktop-spawn-night-ultra.jpg",
+        "sha256": "ce2fef67cae1e1dcb62357e95caa6bf2a60b8c07b6ab6337bfbb2eb5127105d4",
+        "glError": 0,
+        "firstCalls": 427,
+        "firstShadowCalls": 235,
+        "firstVisibleTriangles": 118174,
+        "avgCalls": 427,
+        "avgShadowCalls": 235,
+        "initialMaps": [
+          2048,
+          2048,
+          2048
+        ],
+        "activeActors": 3,
+        "actorProxies": 0,
+        "medianWarmSoftwareMs": 1679
+      },
+      "jpegComparison": {
+        "changedPct": 0,
+        "changedPixels": 0,
+        "meanAbsoluteChannelError": 0,
+        "maxChannelError": 0
+      }
+    },
+    {
+      "viewport": "desktop",
+      "heading": "High   /   Noon",
+      "camera": {
+        "eye": [
+          -450.46190356274235,
+          2.8152761999726703,
+          -156.56343944301776
+        ],
+        "lookAt": [
+          -450.46190356274235,
+          0.7652366875258787,
+          -146.77582798784613
+        ],
+        "near": 0.12,
+        "far": 500,
+        "verticalFovDeg": 58,
+        "aspect": 1.7777777777777777
+      },
+      "Before": {
+        "source": "desktop-day-haze-high.jpg",
+        "sha256": "aac336d72906ecb93189594c8f7d2e0a953dd6afcf2c977ea07f25542a12a875",
+        "glError": 0,
+        "firstCalls": 515,
+        "firstShadowCalls": 323,
+        "firstVisibleTriangles": 118048,
+        "avgCalls": 515,
+        "avgShadowCalls": 323,
+        "initialMaps": [
+          1024,
+          1024,
+          1024
+        ],
+        "activeActors": 3,
+        "actorProxies": 0,
+        "medianWarmSoftwareMs": 5648
+      },
+      "After": {
+        "source": "desktop-day-haze-high.jpg",
+        "sha256": "aac336d72906ecb93189594c8f7d2e0a953dd6afcf2c977ea07f25542a12a875",
+        "glError": 0,
+        "firstCalls": 489,
+        "firstShadowCalls": 297,
+        "firstVisibleTriangles": 118048,
+        "avgCalls": 489,
+        "avgShadowCalls": 297,
+        "initialMaps": [
+          1024,
+          1024,
+          1024
+        ],
+        "activeActors": 3,
+        "actorProxies": 0,
+        "medianWarmSoftwareMs": 1121
+      },
+      "jpegComparison": {
+        "changedPct": 0,
+        "changedPixels": 0,
+        "meanAbsoluteChannelError": 0,
+        "maxChannelError": 0
+      }
+    },
+    {
+      "viewport": "phone",
+      "heading": "Performance   /   Night",
+      "camera": {
+        "eye": [
+          -450.46190356274235,
+          2.8152761999726703,
+          -156.56343944301776
+        ],
+        "lookAt": [
+          -450.46190356274235,
+          0.7652366875258787,
+          -146.77582798784613
+        ],
+        "near": 0.12,
+        "far": 180,
+        "verticalFovDeg": 68,
+        "aspect": 0.46208530805687204
+      },
+      "Before": {
+        "source": "phone-spawn-night-performance.jpg",
+        "sha256": "7915785b24ad45dd367c64672b4a2d79a6fab953a201cbaed449c7642d09f932",
+        "glError": 0,
+        "firstCalls": 44,
+        "firstShadowCalls": 0,
+        "firstVisibleTriangles": 56771,
+        "avgCalls": 44,
+        "avgShadowCalls": 0,
+        "initialMaps": [],
+        "activeActors": 2,
+        "actorProxies": 0,
+        "medianWarmSoftwareMs": 400
+      },
+      "After": {
+        "source": "phone-spawn-night-performance.jpg",
+        "sha256": "7915785b24ad45dd367c64672b4a2d79a6fab953a201cbaed449c7642d09f932",
+        "glError": 0,
+        "firstCalls": 44,
+        "firstShadowCalls": 0,
+        "firstVisibleTriangles": 56771,
+        "avgCalls": 44,
+        "avgShadowCalls": 0,
+        "initialMaps": [],
+        "activeActors": 2,
+        "actorProxies": 0,
+        "medianWarmSoftwareMs": 63
+      },
+      "jpegComparison": {
+        "changedPct": 0,
+        "changedPixels": 0,
+        "meanAbsoluteChannelError": 0,
+        "maxChannelError": 0
+      }
+    },
+    {
+      "viewport": "phone",
+      "heading": "Balanced   /   Night",
+      "camera": {
+        "eye": [
+          -450.46190356274235,
+          2.8152761999726703,
+          -156.56343944301776
+        ],
+        "lookAt": [
+          -450.46190356274235,
+          0.7652366875258787,
+          -146.77582798784613
+        ],
+        "near": 0.12,
+        "far": 260,
+        "verticalFovDeg": 68,
+        "aspect": 0.46208530805687204
+      },
+      "Before": {
+        "source": "phone-spawn-night-balanced.jpg",
+        "sha256": "768a5fb84b128e55a44a313f3230a48eaba8874ffc19efeab938232223d3b93f",
+        "glError": 0,
+        "firstCalls": 125,
+        "firstShadowCalls": 62,
+        "firstVisibleTriangles": 74270,
+        "avgCalls": 94,
+        "avgShadowCalls": 31,
+        "initialMaps": [
+          2048
+        ],
+        "activeActors": 2,
+        "actorProxies": 0,
+        "medianWarmSoftwareMs": 1242
+      },
+      "After": {
+        "source": "phone-spawn-night-balanced.jpg",
+        "sha256": "768a5fb84b128e55a44a313f3230a48eaba8874ffc19efeab938232223d3b93f",
+        "glError": 0,
+        "firstCalls": 125,
+        "firstShadowCalls": 62,
+        "firstVisibleTriangles": 74270,
+        "avgCalls": 94,
+        "avgShadowCalls": 31,
+        "initialMaps": [
+          2048
+        ],
+        "activeActors": 2,
+        "actorProxies": 0,
+        "medianWarmSoftwareMs": 233
+      },
+      "jpegComparison": {
+        "changedPct": 0,
+        "changedPixels": 0,
+        "meanAbsoluteChannelError": 0,
+        "maxChannelError": 0
+      }
+    },
+    {
+      "viewport": "phone",
+      "heading": "High   /   Night",
+      "camera": {
+        "eye": [
+          -450.46190356274235,
+          2.8152761999726703,
+          -156.56343944301776
+        ],
+        "lookAt": [
+          -450.46190356274235,
+          0.7652366875258787,
+          -146.77582798784613
+        ],
+        "near": 0.12,
+        "far": 500,
+        "verticalFovDeg": 68,
+        "aspect": 0.46208530805687204
+      },
+      "Before": {
+        "source": "phone-spawn-night-high.jpg",
+        "sha256": "6012386a316462a9bd360464d12e11e537845e11c985ff0f3b8d3669eb188441",
+        "glError": 0,
+        "firstCalls": 332,
+        "firstShadowCalls": 244,
+        "firstVisibleTriangles": 75400,
+        "avgCalls": 332,
+        "avgShadowCalls": 244,
+        "initialMaps": [
+          1024,
+          1024,
+          1024
+        ],
+        "activeActors": 2,
+        "actorProxies": 0,
+        "medianWarmSoftwareMs": 1278
+      },
+      "After": {
+        "source": "phone-spawn-night-high.jpg",
+        "sha256": "6012386a316462a9bd360464d12e11e537845e11c985ff0f3b8d3669eb188441",
+        "glError": 0,
+        "firstCalls": 260,
+        "firstShadowCalls": 172,
+        "firstVisibleTriangles": 75400,
+        "avgCalls": 260,
+        "avgShadowCalls": 172,
+        "initialMaps": [
+          1024,
+          1024,
+          1024
+        ],
+        "activeActors": 2,
+        "actorProxies": 0,
+        "medianWarmSoftwareMs": 248
+      },
+      "jpegComparison": {
+        "changedPct": 0,
+        "changedPixels": 0,
+        "meanAbsoluteChannelError": 0,
+        "maxChannelError": 0
+      }
+    },
+    {
+      "viewport": "phone",
+      "heading": "Ultra   /   Night",
+      "camera": {
+        "eye": [
+          -450.46190356274235,
+          2.8152761999726703,
+          -156.56343944301776
+        ],
+        "lookAt": [
+          -450.46190356274235,
+          0.7652366875258787,
+          -146.77582798784613
+        ],
+        "near": 0.12,
+        "far": 620,
+        "verticalFovDeg": 68,
+        "aspect": 0.46208530805687204
+      },
+      "Before": {
+        "source": "phone-spawn-night-ultra.jpg",
+        "sha256": "05e2a83cff9058d55e532c222c563933da0d92bc3c83f16f954a0769249d06b9",
+        "glError": 0,
+        "firstCalls": 331,
+        "firstShadowCalls": 243,
+        "firstVisibleTriangles": 75400,
+        "avgCalls": 331,
+        "avgShadowCalls": 243,
+        "initialMaps": [
+          2048,
+          2048,
+          2048
+        ],
+        "activeActors": 2,
+        "actorProxies": 0,
+        "medianWarmSoftwareMs": 1421
+      },
+      "After": {
+        "source": "phone-spawn-night-ultra.jpg",
+        "sha256": "05e2a83cff9058d55e532c222c563933da0d92bc3c83f16f954a0769249d06b9",
+        "glError": 0,
+        "firstCalls": 260,
+        "firstShadowCalls": 172,
+        "firstVisibleTriangles": 75400,
+        "avgCalls": 260,
+        "avgShadowCalls": 172,
+        "initialMaps": [
+          2048,
+          2048,
+          2048
+        ],
+        "activeActors": 2,
+        "actorProxies": 0,
+        "medianWarmSoftwareMs": 342
+      },
+      "jpegComparison": {
+        "changedPct": 0,
+        "changedPixels": 0,
+        "meanAbsoluteChannelError": 0,
+        "maxChannelError": 0
+      }
+    },
+    {
+      "viewport": "phone",
+      "heading": "High   /   Noon",
+      "camera": {
+        "eye": [
+          -450.46190356274235,
+          2.8152761999726703,
+          -156.56343944301776
+        ],
+        "lookAt": [
+          -450.46190356274235,
+          0.7652366875258787,
+          -146.77582798784613
+        ],
+        "near": 0.12,
+        "far": 500,
+        "verticalFovDeg": 68,
+        "aspect": 0.46208530805687204
+      },
+      "Before": {
+        "source": "phone-day-haze-high.jpg",
+        "sha256": "dc9e1444b4d20f3a0c70b06f04860b21027830afb106014928ebf4d33f363d66",
+        "glError": 0,
+        "firstCalls": 331,
+        "firstShadowCalls": 243,
+        "firstVisibleTriangles": 75386,
+        "avgCalls": 331,
+        "avgShadowCalls": 243,
+        "initialMaps": [
+          1024,
+          1024,
+          1024
+        ],
+        "activeActors": 2,
+        "actorProxies": 0,
+        "medianWarmSoftwareMs": 1734
+      },
+      "After": {
+        "source": "phone-day-haze-high.jpg",
+        "sha256": "dc9e1444b4d20f3a0c70b06f04860b21027830afb106014928ebf4d33f363d66",
+        "glError": 0,
+        "firstCalls": 319,
+        "firstShadowCalls": 231,
+        "firstVisibleTriangles": 75386,
+        "avgCalls": 319,
+        "avgShadowCalls": 231,
+        "initialMaps": [
+          1024,
+          1024,
+          1024
+        ],
+        "activeActors": 2,
+        "actorProxies": 0,
+        "medianWarmSoftwareMs": 250
+      },
+      "jpegComparison": {
+        "changedPct": 0,
+        "changedPixels": 0,
+        "meanAbsoluteChannelError": 0,
+        "maxChannelError": 0
+      }
+    }
+  ]
+}

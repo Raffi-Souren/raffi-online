@@ -1,0 +1,382 @@
+{
+  "source": "Raffi World signed-depth caster culling, High tier. Software WebGL2 via ANGLE / llvmpipe, 480 x 270.",
+  "method": "Matched fixed poses sampled through one running scene. Rendered once with the shipped Three.js light frustum test alone and once with the additional signed-depth filter. All three maps redrawn for each capture. Byte comparisons and SHA-256 use raw RGBA returned by gl.readPixels. Camera sweep poses are synthetic and do not measure live gameplay, frame pacing or real GPU performance.",
+  "seed": "port-vantage-v1",
+  "pairs": [
+    {
+      "label": "spawn chase",
+      "grade": "night",
+      "fov": 58,
+      "eye": [
+        -450.4619,
+        2.8153,
+        -156.5634
+      ],
+      "forward": [
+        0,
+        -0.205,
+        0.9788
+      ],
+      "depthTravel": -0.2078,
+      "base": {
+        "drawCalls": 513,
+        "shadowDrawCalls": 321,
+        "shadowTriangles": 440222,
+        "visibleTriangles": 118174,
+        "hash": "e9d068e96277f32bcc2202f1af534bfc624f8c8844a20e05ea63fa55c569a467"
+      },
+      "filtered": {
+        "drawCalls": 427,
+        "shadowDrawCalls": 235,
+        "shadowTriangles": 305988,
+        "visibleTriangles": 118174,
+        "hash": "e9d068e96277f32bcc2202f1af534bfc624f8c8844a20e05ea63fa55c569a467"
+      },
+      "changedPixels": 0,
+      "maxChannelDelta": 0
+    },
+    {
+      "label": "drive east 1",
+      "grade": "haze",
+      "fov": 58,
+      "eye": [
+        -479,
+        2.2,
+        -145
+      ],
+      "forward": [
+        0.9998,
+        0.0178,
+        0
+      ],
+      "depthTravel": -0.3166,
+      "base": {
+        "drawCalls": 622,
+        "shadowDrawCalls": 322,
+        "shadowTriangles": 435336,
+        "visibleTriangles": 227164,
+        "hash": "0b1614735472d9bc6785f45090982aacbb83cc5ee7389981cbd7a68acfd11ea3"
+      },
+      "filtered": {
+        "drawCalls": 541,
+        "shadowDrawCalls": 241,
+        "shadowTriangles": 342280,
+        "visibleTriangles": 227164,
+        "hash": "0b1614735472d9bc6785f45090982aacbb83cc5ee7389981cbd7a68acfd11ea3"
+      },
+      "changedPixels": 0,
+      "maxChannelDelta": 0
+    },
+    {
+      "label": "drive east 2",
+      "grade": "haze",
+      "fov": 60,
+      "eye": [
+        -466,
+        2.2,
+        -145
+      ],
+      "forward": [
+        0.9995,
+        0.02,
+        0.025
+      ],
+      "depthTravel": -0.3107,
+      "base": {
+        "drawCalls": 644,
+        "shadowDrawCalls": 346,
+        "shadowTriangles": 453569,
+        "visibleTriangles": 212215,
+        "hash": "238ae7d8274c48bd7a19c84d0c3fea9172e88fbb679249efff5685840c2dcdc3"
+      },
+      "filtered": {
+        "drawCalls": 552,
+        "shadowDrawCalls": 254,
+        "shadowTriangles": 336546,
+        "visibleTriangles": 212215,
+        "hash": "238ae7d8274c48bd7a19c84d0c3fea9172e88fbb679249efff5685840c2dcdc3"
+      },
+      "changedPixels": 0,
+      "maxChannelDelta": 0
+    },
+    {
+      "label": "drive east 3",
+      "grade": "haze",
+      "fov": 63,
+      "eye": [
+        -451,
+        2.2,
+        -145
+      ],
+      "forward": [
+        0.9956,
+        0.0241,
+        -0.0905
+      ],
+      "depthTravel": -0.3491,
+      "base": {
+        "drawCalls": 663,
+        "shadowDrawCalls": 384,
+        "shadowTriangles": 512262,
+        "visibleTriangles": 224035,
+        "hash": "5898ec9cd7beb82c7fe52df50493ff10d95020e0c5dc802381d0be4d204e18de"
+      },
+      "filtered": {
+        "drawCalls": 543,
+        "shadowDrawCalls": 264,
+        "shadowTriangles": 366755,
+        "visibleTriangles": 224035,
+        "hash": "5898ec9cd7beb82c7fe52df50493ff10d95020e0c5dc802381d0be4d204e18de"
+      },
+      "changedPixels": 0,
+      "maxChannelDelta": 0
+    },
+    {
+      "label": "drive east 4",
+      "grade": "haze",
+      "fov": 64,
+      "eye": [
+        -438,
+        2.2,
+        -145
+      ],
+      "forward": [
+        0.9959,
+        -0.0091,
+        -0.0905
+      ],
+      "depthTravel": -0.3193,
+      "base": {
+        "drawCalls": 626,
+        "shadowDrawCalls": 362,
+        "shadowTriangles": 454353,
+        "visibleTriangles": 197265,
+        "hash": "6e63517ba81c149eed51d73692fe959475559edaccafca1e2edd0e4dc50f60d2"
+      },
+      "filtered": {
+        "drawCalls": 502,
+        "shadowDrawCalls": 238,
+        "shadowTriangles": 299367,
+        "visibleTriangles": 197265,
+        "hash": "6e63517ba81c149eed51d73692fe959475559edaccafca1e2edd0e4dc50f60d2"
+      },
+      "changedPixels": 0,
+      "maxChannelDelta": 0
+    },
+    {
+      "label": "drive west",
+      "grade": "haze",
+      "fov": 62,
+      "eye": [
+        -438,
+        2.2,
+        -145
+      ],
+      "forward": [
+        -0.9995,
+        0.0205,
+        0.0256
+      ],
+      "depthTravel": 0.2899,
+      "base": {
+        "drawCalls": 364,
+        "shadowDrawCalls": 260,
+        "shadowTriangles": 400837,
+        "visibleTriangles": 113225,
+        "hash": "364083a01562d708afb1af4e7cf6bfbe1d9a7d3ed59b3c4a00d7c30756a10afa"
+      },
+      "filtered": {
+        "drawCalls": 356,
+        "shadowDrawCalls": 252,
+        "shadowTriangles": 396944,
+        "visibleTriangles": 113225,
+        "hash": "364083a01562d708afb1af4e7cf6bfbe1d9a7d3ed59b3c4a00d7c30756a10afa"
+      },
+      "changedPixels": 0,
+      "maxChannelDelta": 0
+    },
+    {
+      "label": "eye level",
+      "grade": "dusk",
+      "fov": 68,
+      "eye": [
+        -440,
+        1.8,
+        -148
+      ],
+      "forward": [
+        -0.9933,
+        0.0353,
+        0.1104
+      ],
+      "depthTravel": 0.4669,
+      "base": {
+        "drawCalls": 409,
+        "shadowDrawCalls": 304,
+        "shadowTriangles": 430980,
+        "visibleTriangles": 106187,
+        "hash": "f8fcdcf5e637136b02e50af65a6a11c1520b0f09bc2b07c15b9f01e04b5fa2fe"
+      },
+      "filtered": {
+        "drawCalls": 397,
+        "shadowDrawCalls": 292,
+        "shadowTriangles": 427173,
+        "visibleTriangles": 106187,
+        "hash": "f8fcdcf5e637136b02e50af65a6a11c1520b0f09bc2b07c15b9f01e04b5fa2fe"
+      },
+      "changedPixels": 0,
+      "maxChannelDelta": 0
+    },
+    {
+      "label": "toward light",
+      "grade": "dusk",
+      "fov": 58,
+      "eye": [
+        -440,
+        2.3,
+        -145
+      ],
+      "forward": [
+        0.6953,
+        0.1823,
+        -0.6953
+      ],
+      "depthTravel": -0.7592,
+      "base": {
+        "drawCalls": 516,
+        "shadowDrawCalls": 340,
+        "shadowTriangles": 451004,
+        "visibleTriangles": 151516,
+        "hash": "91b3ec5dc22853950b2b031dc569aac51912ca76e3e00719a0beed194c989158"
+      },
+      "filtered": {
+        "drawCalls": 368,
+        "shadowDrawCalls": 192,
+        "shadowTriangles": 304960,
+        "visibleTriangles": 151516,
+        "hash": "91b3ec5dc22853950b2b031dc569aac51912ca76e3e00719a0beed194c989158"
+      },
+      "changedPixels": 0,
+      "maxChannelDelta": 0
+    },
+    {
+      "label": "away from light",
+      "grade": "dusk",
+      "fov": 58,
+      "eye": [
+        -440,
+        2.3,
+        -145
+      ],
+      "forward": [
+        -0.7069,
+        -0.0248,
+        0.7069
+      ],
+      "depthTravel": 0.647,
+      "base": {
+        "drawCalls": 390,
+        "shadowDrawCalls": 290,
+        "shadowTriangles": 391600,
+        "visibleTriangles": 78537,
+        "hash": "a34db3cce56b5121be4a2b035c63a632ac26712fd0dd7c66e773038648cdf74f"
+      },
+      "filtered": {
+        "drawCalls": 371,
+        "shadowDrawCalls": 271,
+        "shadowTriangles": 388578,
+        "visibleTriangles": 78537,
+        "hash": "a34db3cce56b5121be4a2b035c63a632ac26712fd0dd7c66e773038648cdf74f"
+      },
+      "changedPixels": 0,
+      "maxChannelDelta": 0
+    },
+    {
+      "label": "elevated far view",
+      "grade": "night",
+      "fov": 60,
+      "eye": [
+        -469,
+        24,
+        -173
+      ],
+      "forward": [
+        0.8001,
+        -0.2228,
+        0.557
+      ],
+      "depthTravel": 0.2525,
+      "base": {
+        "drawCalls": 606,
+        "shadowDrawCalls": 321,
+        "shadowTriangles": 412671,
+        "visibleTriangles": 184395,
+        "hash": "8cf80708f9a72a591c02d608c20107a14fba5263e301fa0b951e4ec5f7b2d5bc"
+      },
+      "filtered": {
+        "drawCalls": 556,
+        "shadowDrawCalls": 271,
+        "shadowTriangles": 369098,
+        "visibleTriangles": 184395,
+        "hash": "8cf80708f9a72a591c02d608c20107a14fba5263e301fa0b951e4ec5f7b2d5bc"
+      },
+      "changedPixels": 0,
+      "maxChannelDelta": 0
+    },
+    {
+      "label": "down from above",
+      "grade": "haze",
+      "fov": 60,
+      "eye": [
+        -334,
+        65,
+        -396
+      ],
+      "forward": [
+        0.2883,
+        -0.6362,
+        0.7157
+      ],
+      "depthTravel": 0.7093,
+      "base": {
+        "drawCalls": 486,
+        "shadowDrawCalls": 228,
+        "shadowTriangles": 276468,
+        "visibleTriangles": 180987,
+        "hash": "f485894a290c27e9e9718c8f80ced28d22c6533278082fdf666eac24972d03f9"
+      },
+      "filtered": {
+        "drawCalls": 443,
+        "shadowDrawCalls": 185,
+        "shadowTriangles": 231742,
+        "visibleTriangles": 180987,
+        "hash": "f485894a290c27e9e9718c8f80ced28d22c6533278082fdf666eac24972d03f9"
+      },
+      "changedPixels": 0,
+      "maxChannelDelta": 0
+    }
+  ],
+  "totals": {
+    "drawCalls": {
+      "base": 5839,
+      "filtered": 5056,
+      "reductionPercent": 13.4
+    },
+    "shadowDrawCalls": {
+      "base": 3478,
+      "filtered": 2695,
+      "reductionPercent": 22.5
+    },
+    "shadowTriangles": {
+      "base": 4659302,
+      "filtered": 3769431,
+      "reductionPercent": 19.1
+    },
+    "visibleTriangles": {
+      "base": 1793700,
+      "filtered": 1793700,
+      "reductionPercent": 0
+    }
+  },
+  "glErrors": 0
+}

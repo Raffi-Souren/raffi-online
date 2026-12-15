@@ -1,0 +1,466 @@
+{
+  "revision": "40b7c50fc1ad1eadd3acab8c604041c7342e1ca0",
+  "district": "heights",
+  "method": "Generated concept art sits alongside four stills from the bundled World generator, Three.js renderer, light grades, materials and post pipeline. Free cameras, no player or HUD, frozen scene. Renderer hosted in Node with ANGLE, Mesa llvmpipe, @napi-rs/canvas and compatibility shims. Counts reflect these views only. No browser, moving route or device timing. The camera pose and lens stay fixed within each set. Tier-specific far clips remain enabled.",
+  "views": [
+    {
+      "sheet": "night-wash.jpg",
+      "title": "A light on the corner",
+      "grade": "Night",
+      "framing": "The exact game camera that supplied the art reference. The mockup reinterprets the facade and paving.",
+      "conceptSource": "Generated artwork produced for Phase 0 only",
+      "frames": [
+        {
+          "tier": "performance",
+          "source": "landscapes-corner-night-performance.jpg",
+          "sourceSHA256": "d92be4c2d1b524c6aa141d66892488fab111dfc052eeb0f482b6d7b6b79d38bc",
+          "camera": {
+            "eye": [
+              -418,
+              2.5,
+              -126
+            ],
+            "lookAt": [
+              -390,
+              3,
+              -113
+            ],
+            "near": 0.12,
+            "far": 180,
+            "verticalFovDeg": 57,
+            "aspect": 1.7777777777777777
+          },
+          "stats": {
+            "drawCalls": 62,
+            "triangles": 49964,
+            "fps": 0,
+            "visibleDrawCalls": 60,
+            "visibleTriangles": 49960,
+            "shadowDrawCalls": 0,
+            "shadowTriangles": 0,
+            "postDrawCalls": 2,
+            "renderWidth": 960,
+            "renderHeight": 540,
+            "quality": "performance"
+          },
+          "antialiasing": "FXAA",
+          "glError": 0
+        },
+        {
+          "tier": "balanced",
+          "source": "landscapes-corner-night-balanced.jpg",
+          "sourceSHA256": "af98681a7f7a892249340c17280024364b81e4b70f7c475cb3e3a3aa3be358e5",
+          "camera": {
+            "eye": [
+              -418,
+              2.5,
+              -126
+            ],
+            "lookAt": [
+              -390,
+              3,
+              -113
+            ],
+            "near": 0.12,
+            "far": 260,
+            "verticalFovDeg": 57,
+            "aspect": 1.7777777777777777
+          },
+          "stats": {
+            "drawCalls": 134,
+            "triangles": 115849,
+            "fps": 0,
+            "visibleDrawCalls": 98,
+            "visibleTriangles": 53333,
+            "shadowDrawCalls": 27,
+            "shadowTriangles": 62498,
+            "postDrawCalls": 9,
+            "renderWidth": 960,
+            "renderHeight": 540,
+            "quality": "balanced"
+          },
+          "antialiasing": "FXAA",
+          "glError": 0
+        },
+        {
+          "tier": "high",
+          "source": "landscapes-corner-night-high.jpg",
+          "sourceSHA256": "5674c25340e323f9b6a0af834140bb6a2eabb6c52c9c3b32908b9075d7b15459",
+          "camera": {
+            "eye": [
+              -418,
+              2.5,
+              -126
+            ],
+            "lookAt": [
+              -390,
+              3,
+              -113
+            ],
+            "near": 0.12,
+            "far": 500,
+            "verticalFovDeg": 57,
+            "aspect": 1.7777777777777777
+          },
+          "stats": {
+            "drawCalls": 508,
+            "triangles": 450245,
+            "fps": 0,
+            "visibleDrawCalls": 223,
+            "visibleTriangles": 119234,
+            "shadowDrawCalls": 274,
+            "shadowTriangles": 330989,
+            "postDrawCalls": 11,
+            "renderWidth": 960,
+            "renderHeight": 540,
+            "quality": "high"
+          },
+          "antialiasing": "4x MSAA",
+          "glError": 0
+        },
+        {
+          "tier": "ultra",
+          "source": "landscapes-corner-night-ultra.jpg",
+          "sourceSHA256": "1f3bd5a933b921a7108a1df2f3a7530adea3a6754edd7cc89f440e012b833eb1",
+          "camera": {
+            "eye": [
+              -418,
+              2.5,
+              -126
+            ],
+            "lookAt": [
+              -390,
+              3,
+              -113
+            ],
+            "near": 0.12,
+            "far": 620,
+            "verticalFovDeg": 57,
+            "aspect": 1.7777777777777777
+          },
+          "stats": {
+            "drawCalls": 570,
+            "triangles": 510688,
+            "fps": 0,
+            "visibleDrawCalls": 280,
+            "visibleTriangles": 164403,
+            "shadowDrawCalls": 279,
+            "shadowTriangles": 346263,
+            "postDrawCalls": 11,
+            "renderWidth": 960,
+            "renderHeight": 540,
+            "quality": "ultra"
+          },
+          "antialiasing": "4x MSAA",
+          "glError": 0
+        }
+      ]
+    },
+    {
+      "sheet": "promenade.jpg",
+      "title": "The promenade at sunset",
+      "grade": "Dusk",
+      "framing": "A comparison from the closest existing viewpoint behind the promenade railing. The suspension tower geometry and nearby waterline in the mockup do not exist.",
+      "conceptSource": "Generated artwork produced for Phase 0 only",
+      "frames": [
+        {
+          "tier": "performance",
+          "source": "landscapes-bridge3-dusk-performance.jpg",
+          "sourceSHA256": "83c8803a0ca47f01ee0b9fb6606046848789a3f893b01b42c7699578bc02b3ba",
+          "camera": {
+            "eye": [
+              -375,
+              2.15,
+              -436.6
+            ],
+            "lookAt": [
+              -441,
+              9,
+              -550
+            ],
+            "near": 0.12,
+            "far": 180,
+            "verticalFovDeg": 57,
+            "aspect": 1.7777777777777777
+          },
+          "stats": {
+            "drawCalls": 18,
+            "triangles": 3119,
+            "fps": 0,
+            "visibleDrawCalls": 16,
+            "visibleTriangles": 3115,
+            "shadowDrawCalls": 0,
+            "shadowTriangles": 0,
+            "postDrawCalls": 2,
+            "renderWidth": 960,
+            "renderHeight": 540,
+            "quality": "performance"
+          },
+          "antialiasing": "FXAA",
+          "glError": 0
+        },
+        {
+          "tier": "balanced",
+          "source": "landscapes-bridge3-dusk-balanced.jpg",
+          "sourceSHA256": "bf2703c589312898f70d2cdf304db0c794cf573c5d459b91f5deb393a674eb13",
+          "camera": {
+            "eye": [
+              -375,
+              2.15,
+              -436.6
+            ],
+            "lookAt": [
+              -441,
+              9,
+              -550
+            ],
+            "near": 0.12,
+            "far": 260,
+            "verticalFovDeg": 57,
+            "aspect": 1.7777777777777777
+          },
+          "stats": {
+            "drawCalls": 41,
+            "triangles": 17524,
+            "fps": 0,
+            "visibleDrawCalls": 21,
+            "visibleTriangles": 3155,
+            "shadowDrawCalls": 11,
+            "shadowTriangles": 14351,
+            "postDrawCalls": 9,
+            "renderWidth": 960,
+            "renderHeight": 540,
+            "quality": "balanced"
+          },
+          "antialiasing": "FXAA",
+          "glError": 0
+        },
+        {
+          "tier": "high",
+          "source": "landscapes-bridge3-dusk-high.jpg",
+          "sourceSHA256": "4cc6677fc76eb86e29715b0c1fcc6b246c2aeb592f39190efb0be0add2421fb8",
+          "camera": {
+            "eye": [
+              -375,
+              2.15,
+              -436.6
+            ],
+            "lookAt": [
+              -441,
+              9,
+              -550
+            ],
+            "near": 0.12,
+            "far": 500,
+            "verticalFovDeg": 57,
+            "aspect": 1.7777777777777777
+          },
+          "stats": {
+            "drawCalls": 114,
+            "triangles": 90509,
+            "fps": 0,
+            "visibleDrawCalls": 23,
+            "visibleTriangles": 3159,
+            "shadowDrawCalls": 80,
+            "shadowTriangles": 87328,
+            "postDrawCalls": 11,
+            "renderWidth": 960,
+            "renderHeight": 540,
+            "quality": "high"
+          },
+          "antialiasing": "4x MSAA",
+          "glError": 0
+        },
+        {
+          "tier": "ultra",
+          "source": "landscapes-bridge3-dusk-ultra.jpg",
+          "sourceSHA256": "31c83869a6a5aa59333bd086eebaee78390ca7e769ba6cacdb7eca143258332e",
+          "camera": {
+            "eye": [
+              -375,
+              2.15,
+              -436.6
+            ],
+            "lookAt": [
+              -441,
+              9,
+              -550
+            ],
+            "near": 0.12,
+            "far": 620,
+            "verticalFovDeg": 57,
+            "aspect": 1.7777777777777777
+          },
+          "stats": {
+            "drawCalls": 113,
+            "triangles": 90319,
+            "fps": 0,
+            "visibleDrawCalls": 23,
+            "visibleTriangles": 3159,
+            "shadowDrawCalls": 79,
+            "shadowTriangles": 87138,
+            "postDrawCalls": 11,
+            "renderWidth": 960,
+            "renderHeight": 540,
+            "quality": "ultra"
+          },
+          "antialiasing": "4x MSAA",
+          "glError": 0
+        }
+      ]
+    },
+    {
+      "sheet": "rooftop.jpg",
+      "title": "The Blue Loft",
+      "grade": "Dusk",
+      "framing": "A free camera above the opposite roof. There is no current rooftop player route, so the framing is approximate. Current dusk lighting serves as the closest available warm grade.",
+      "conceptSource": "Generated artwork produced for Phase 0 only",
+      "frames": [
+        {
+          "tier": "performance",
+          "source": "portrait-loft2-dusk-performance.jpg",
+          "sourceSHA256": "5d213b21c15ae003c787525b767ca1a15a5ca1b02b57c9a46cf284642312ff6b",
+          "camera": {
+            "eye": [
+              -448.5,
+              19.2,
+              -137
+            ],
+            "lookAt": [
+              -458,
+              13.4,
+              -164
+            ],
+            "near": 0.12,
+            "far": 180,
+            "verticalFovDeg": 63,
+            "aspect": 0.46208530805687204
+          },
+          "stats": {
+            "drawCalls": 36,
+            "triangles": 64642,
+            "fps": 0,
+            "visibleDrawCalls": 34,
+            "visibleTriangles": 64638,
+            "shadowDrawCalls": 0,
+            "shadowTriangles": 0,
+            "postDrawCalls": 2,
+            "renderWidth": 390,
+            "renderHeight": 844,
+            "quality": "performance"
+          },
+          "antialiasing": "FXAA",
+          "glError": 0
+        },
+        {
+          "tier": "balanced",
+          "source": "portrait-loft2-dusk-balanced.jpg",
+          "sourceSHA256": "288af56d0daaf186f061a3d1f96ab2daa3c9d51479468e3328d00ea40c6202b3",
+          "camera": {
+            "eye": [
+              -448.5,
+              19.2,
+              -137
+            ],
+            "lookAt": [
+              -458,
+              13.4,
+              -164
+            ],
+            "near": 0.12,
+            "far": 260,
+            "verticalFovDeg": 63,
+            "aspect": 0.46208530805687204
+          },
+          "stats": {
+            "drawCalls": 108,
+            "triangles": 149525,
+            "fps": 0,
+            "visibleDrawCalls": 42,
+            "visibleTriangles": 66835,
+            "shadowDrawCalls": 57,
+            "shadowTriangles": 82672,
+            "postDrawCalls": 9,
+            "renderWidth": 390,
+            "renderHeight": 844,
+            "quality": "balanced"
+          },
+          "antialiasing": "FXAA",
+          "glError": 0
+        },
+        {
+          "tier": "high",
+          "source": "portrait-loft2-dusk-high.jpg",
+          "sourceSHA256": "ab84ec11221dc423871bdc135d33dd7770886c0fbe699683d5e5e31ded2090c2",
+          "camera": {
+            "eye": [
+              -448.5,
+              19.2,
+              -137
+            ],
+            "lookAt": [
+              -458,
+              13.4,
+              -164
+            ],
+            "near": 0.12,
+            "far": 500,
+            "verticalFovDeg": 63,
+            "aspect": 0.46208530805687204
+          },
+          "stats": {
+            "drawCalls": 261,
+            "triangles": 378319,
+            "fps": 0,
+            "visibleDrawCalls": 50,
+            "visibleTriangles": 68279,
+            "shadowDrawCalls": 199,
+            "shadowTriangles": 310016,
+            "postDrawCalls": 12,
+            "renderWidth": 390,
+            "renderHeight": 844,
+            "quality": "high"
+          },
+          "antialiasing": "FXAA",
+          "glError": 0
+        },
+        {
+          "tier": "ultra",
+          "source": "portrait-loft2-dusk-ultra.jpg",
+          "sourceSHA256": "043b3905cea9d548dd41071087210d3a429e054a39eab492c546f7c54f0a4a0a",
+          "camera": {
+            "eye": [
+              -448.5,
+              19.2,
+              -137
+            ],
+            "lookAt": [
+              -458,
+              13.4,
+              -164
+            ],
+            "near": 0.12,
+            "far": 620,
+            "verticalFovDeg": 63,
+            "aspect": 0.46208530805687204
+          },
+          "stats": {
+            "drawCalls": 261,
+            "triangles": 383835,
+            "fps": 0,
+            "visibleDrawCalls": 52,
+            "visibleTriangles": 71153,
+            "shadowDrawCalls": 197,
+            "shadowTriangles": 312658,
+            "postDrawCalls": 12,
+            "renderWidth": 390,
+            "renderHeight": 844,
+            "quality": "ultra"
+          },
+          "antialiasing": "FXAA",
+          "glError": 0
+        }
+      ]
+    }
+  ]
+}

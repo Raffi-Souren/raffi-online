@@ -1,0 +1,212 @@
+TAP version 13
+# Subtest: Waterfront Line counts the delivered board at the gate and keeps the run alive
+not ok 1 - Waterfront Line counts the delivered board at the gate and keeps the run alive
+  ---
+  duration_ms: 8.726698
+  type: 'test'
+  location: 'public/world/tools/waterfront-line.test.mjs:44:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    the first gate must count while mounted
+
+    0 !== 1
+
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 1
+  actual: 0
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file://public/world/tools/waterfront-line.test.mjs:49:10)
+    Test.runInAsyncScope (node:async_hooks:227:14)
+    Test.run (node:internal/test_runner/test:1402:25)
+    async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+  ...
+# Subtest: starting the gig on a board keeps it, and actually leaving it still cancels the run
+not ok 2 - starting the gig on a board keeps it, and actually leaving it still cancels the run
+  ---
+  duration_ms: 2.407534
+  type: 'test'
+  location: 'public/world/tools/waterfront-line.test.mjs:56:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    already riding, no second delivery
+
+    ... Skipped lines
+    {
+      '$comment': 'Crib mobility option. The rider stays visible and the board uses the same arcade step as cars with a smaller collision circle.',
+      archetypeId: 'skateboard',
+      cameraHeight: 52,
+      collisionRadius: 0.45,
+      colors: [
+        [
+          '#FF3D8A',
+          '#FFE347'
+        ],
+        [
+          '#39E6FF',
+          '#B14BFF'
+        ],
+        [
+          '#3DFF9E',
+          '#FF8A3A'
+        ]
+      ],
+      controls: {
+        action: 'KICK',
+        cam: 'CARVE',
+        enter: 'RIDE',
+        second: 'FLIP'
+      },
+      handling: {
+        accel: 8.4,
+        brake: 11,
+        coastFriction: 1.35,
+        drag: 0.24,
+        grip: 12,
+        handbrakeGrip: 5,
+        mass: 85,
+        reverse: 3.5,
+        steerFalloff: 0.34,
+        steerRate: 4.4,
+        steerSpeed: 1.1,
+        topSpeed: 12.5
+      },
+      kind: 'skateboard',
+      label: 'Skateboard',
+      mapRadius: 125,
+      mountLine: 'ride-board',
+      occupied: true,
+      riderHeight: 0.105,
+      riderVisible: true,
+      silhouette: {
+        deckHeight: 0.102,
+        length: 0.82,
+        wheelRadius: 0.03,
+    ...}
+
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+    $comment: 'Crib mobility option. The rider stays visible and the board uses the same arcade step as cars with a smaller collision circle.'
+    label: 'Skateboard'
+    kind: 'skateboard'
+    weight: 0
+    spawnable: false
+    riderVisible: true
+    riderHeight: 0.105
+    cameraHeight: 52
+    mapRadius: 125
+    collisionRadius: 0.45
+    mountLine: 'ride-board'
+    controls:
+      enter: 'RIDE'
+      action: 'KICK'
+      second: 'FLIP'
+      cam: 'CARVE'
+    silhouette:
+      length: 0.82
+      width: 0.218
+      deckHeight: 0.102
+      wheelRadius: 0.03
+      wheelbase: 0.47
+    handling:
+      accel: 8.4
+      topSpeed: 12.5
+      reverse: 3.5
+      grip: 12
+      handbrakeGrip: 5
+      steerRate: 4.4
+      steerFalloff: 0.34
+      steerSpeed: 1.1
+      brake: 11
+      mass: 85
+      drag: 0.24
+      coastFriction: 1.35
+    colors:
+      0:
+        0: '#FF3D8A'
+        1: '#FFE347'
+      1:
+        0: '#39E6FF'
+        1: '#B14BFF'
+      2:
+        0: '#3DFF9E'
+        1: '#FF8A3A'
+    archetypeId: 'skateboard'
+    x: -331
+    z: -404
+    yaw: 0
+    occupied: true
+  actual:
+    $comment: 'Crib mobility option. The rider stays visible and the board uses the same arcade step as cars with a smaller collision circle.'
+    label: 'Skateboard'
+    kind: 'skateboard'
+    weight: 0
+    spawnable: false
+    riderVisible: true
+    riderHeight: 0.105
+    cameraHeight: 52
+    mapRadius: 125
+    collisionRadius: 0.45
+    mountLine: 'ride-board'
+    controls:
+      enter: 'RIDE'
+      action: 'KICK'
+      second: 'FLIP'
+      cam: 'CARVE'
+    silhouette:
+      length: 0.82
+      width: 0.218
+      deckHeight: 0.102
+      wheelRadius: 0.03
+      wheelbase: 0.47
+    handling:
+      accel: 8.4
+      topSpeed: 12.5
+      reverse: 3.5
+      grip: 12
+      handbrakeGrip: 5
+      steerRate: 4.4
+      steerFalloff: 0.34
+      steerSpeed: 1.1
+      brake: 11
+      mass: 85
+      drag: 0.24
+      coastFriction: 1.35
+    colors:
+      0:
+        0: '#FF3D8A'
+        1: '#FFE347'
+      1:
+        0: '#39E6FF'
+        1: '#B14BFF'
+      2:
+        0: '#3DFF9E'
+        1: '#FF8A3A'
+    archetypeId: 'skateboard'
+    x: -331
+    z: -404
+    yaw: 0
+    occupied: false
+    speed: 0
+    lateral: 0
+    angularVel: 0
+    wheel: 0
+    stuckFrames: 0
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file://public/world/tools/waterfront-line.test.mjs:59:10)
+    Test.runInAsyncScope (node:async_hooks:227:14)
+    Test.run (node:internal/test_runner/test:1402:25)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+1..2
+# tests 2
+# suites 0
+# pass 0
+# fail 2
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 410.964821

@@ -1,0 +1,166 @@
+TAP version 13
+# Subtest: DEAL CLOCK timer waits for the briefing to finish
+ok 1 - DEAL CLOCK timer waits for the briefing to finish
+  ---
+  duration_ms: 54.45633
+  type: 'test'
+  ...
+# Subtest: DEAL CLOCK ignores lobby radius while on foot
+ok 2 - DEAL CLOCK ignores lobby radius while on foot
+  ---
+  duration_ms: 1.276151
+  type: 'test'
+  ...
+# Subtest: DEAL CLOCK uses the authored lobby radius boundary
+ok 3 - DEAL CLOCK uses the authored lobby radius boundary
+  ---
+  duration_ms: 0.47601
+  type: 'test'
+  ...
+# Subtest: DEAL CLOCK counts each lobby only once
+ok 4 - DEAL CLOCK counts each lobby only once
+  ---
+  duration_ms: 8.964217
+  type: 'test'
+  ...
+# Subtest: DEAL CLOCK completes after four unique vehicle stops
+ok 5 - DEAL CLOCK completes after four unique vehicle stops
+  ---
+  duration_ms: 0.564689
+  type: 'test'
+  ...
+# Subtest: DEAL CLOCK times out at its authored limit and remains retryable
+ok 6 - DEAL CLOCK times out at its authored limit and remains retryable
+  ---
+  duration_ms: 7.020637
+  type: 'test'
+  ...
+# Subtest: unordered routes choose the nearest incomplete stop
+ok 7 - unordered routes choose the nearest incomplete stop
+  ---
+  duration_ms: 1.147273
+  type: 'test'
+  ...
+# Subtest: DEAL CLOCK runs its stops in order, a lap of the block from where the loaner points
+ok 8 - DEAL CLOCK runs its stops in order, a lap of the block from where the loaner points
+  ---
+  duration_ms: 0.30984
+  type: 'test'
+  ...
+# Subtest: mission clock formatting is stable at minute boundaries
+ok 9 - mission clock formatting is stable at minute boundaries
+  ---
+  duration_ms: 0.540417
+  type: 'test'
+  ...
+# Subtest: CRATE DIG ignores the store until every record is collected
+ok 10 - CRATE DIG ignores the store until every record is collected
+  ---
+  duration_ms: 8.712329
+  type: 'test'
+  ...
+# Subtest: CRATE DIG collects each record once and then requires the store return
+ok 11 - CRATE DIG collects each record once and then requires the store return
+  ---
+  duration_ms: 0.938006
+  type: 'test'
+  ...
+# Subtest: CRATE DIG: the clock on screen is the deadline, and it runs out at zero, not a second before
+ok 12 - CRATE DIG: the clock on screen is the deadline, and it runs out at zero, not a second before
+  ---
+  duration_ms: 0.81176
+  type: 'test'
+  ...
+# Subtest: every mission that shows a clock fails when it hits zero; SET TIME shows none, because the music is its clock
+ok 13 - every mission that shows a clock fails when it hits zero; SET TIME shows none, because the music is its clock
+  ---
+  duration_ms: 12.609749
+  type: 'test'
+  ...
+# Subtest: YARD RUN is a supported ordered vehicle route with a hard timer
+ok 14 - YARD RUN is a supported ordered vehicle route with a hard timer
+  ---
+  duration_ms: 0.515697
+  type: 'test'
+  ...
+# Subtest: SET TIME waits on the decks: no clock, no failure, until the set itself ends
+ok 15 - SET TIME waits on the decks: no clock, no failure, until the set itself ends
+  ---
+  duration_ms: 0.269621
+  type: 'test'
+  ...
+# Subtest: SET TIME clears when the room was held, and keeps the set for the result
+ok 16 - SET TIME clears when the room was held, and keeps the set for the result
+  ---
+  duration_ms: 10.025829
+  type: 'test'
+  ...
+# Subtest: SET TIME fails with the room's line when it empties, its own when you walk off, and retries fresh
+ok 17 - SET TIME fails with the room's line when it empties, its own when you walk off, and retries fresh
+  ---
+  duration_ms: 1.551715
+  type: 'test'
+  ...
+# Subtest: COLD BOOT shuffles a data-driven sensor grid and respawns on a trip
+ok 18 - COLD BOOT shuffles a data-driven sensor grid and respawns on a trip
+  ---
+  duration_ms: 39.789544
+  type: 'test'
+  ...
+# Subtest: ESCORT boards in-vehicle, tickets speed, and fails at the compliance cap
+ok 19 - ESCORT boards in-vehicle, tickets speed, and fails at the compliance cap
+  ---
+  duration_ms: 0.603473
+  type: 'test'
+  ...
+# Subtest: ESCORT keeps the passenger in their original car until that car reaches the drop-off
+ok 20 - ESCORT keeps the passenger in their original car until that car reaches the drop-off
+  ---
+  duration_ms: 0.647517
+  type: 'test'
+  ...
+# Subtest: ESCORT requires a passenger seat and recovers a removed ride at the pickup
+ok 21 - ESCORT requires a passenger seat and recovers a removed ride at the pickup
+  ---
+  duration_ms: 0.357749
+  type: 'test'
+  ...
+# Subtest: SHOOTOUT is best-of-five to three with an honest-tell keeper
+ok 22 - SHOOTOUT is best-of-five to three with an honest-tell keeper
+  ---
+  duration_ms: 0.832421
+  type: 'test'
+  ...
+# Subtest: BLACKOUT applies the city-dark effect then needs the route and an evade
+ok 23 - BLACKOUT applies the city-dark effect then needs the route and an evade
+  ---
+  duration_ms: 0.676236
+  type: 'test'
+  ...
+# Subtest: BLACKOUT arms compliance before accepting a zero-compliance evade
+ok 24 - BLACKOUT arms compliance before accepting a zero-compliance evade
+  ---
+  duration_ms: 0.625048
+  type: 'test'
+  ...
+# Subtest: campaign prerequisites block both branch shortcuts to the finale
+ok 25 - campaign prerequisites block both branch shortcuts to the finale
+  ---
+  duration_ms: 0.608944
+  type: 'test'
+  ...
+# Subtest: objective copy uses authored templates
+ok 26 - objective copy uses authored templates
+  ---
+  duration_ms: 4.393828
+  type: 'test'
+  ...
+1..26
+# tests 26
+# suites 0
+# pass 26
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 360.883805

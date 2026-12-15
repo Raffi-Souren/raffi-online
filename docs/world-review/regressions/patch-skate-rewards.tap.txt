@@ -1,0 +1,58 @@
+TAP version 13
+# Subtest: a kickflip pays board XP and the Waterfront Line bonus once, on landing
+ok 1 - a kickflip pays board XP and the Waterfront Line bonus once, on landing
+  ---
+  duration_ms: 18.249958
+  type: 'test'
+  ...
+# Subtest: a wall stopping the board mid-flip earns neither XP nor a bonus
+ok 2 - a wall stopping the board mid-flip earns neither XP nor a bonus
+  ---
+  duration_ms: 47.635912
+  type: 'test'
+  ...
+# Subtest: teleporting during the flip discards the attempt
+ok 3 - teleporting during the flip discards the attempt
+  ---
+  duration_ms: 2.970449
+  type: 'test'
+  ...
+# Subtest: a long enough slide can still fail on balance or speed
+ok 4 - a long enough slide can still fail on balance or speed
+  ---
+  duration_ms: 0.945739
+  type: 'test'
+  ...
+# Subtest: losing balance on the waterfront flatbar earns no clean grind credit
+ok 5 - losing balance on the waterfront flatbar earns no clean grind credit
+  ---
+  duration_ms: 1.895502
+  type: 'test'
+  ...
+# Subtest: a clean rail pays for the slide and its entry flip once on exit (hop off)
+ok 6 - a clean rail pays for the slide and its entry flip once on exit (hop off)
+  ---
+  duration_ms: 17.508313
+  type: 'test'
+  ...
+# Subtest: a clean rail pays for the slide and its entry flip once on exit (ride to the end)
+ok 7 - a clean rail pays for the slide and its entry flip once on exit (ride to the end)
+  ---
+  duration_ms: 7.34656
+  type: 'test'
+  ...
+# Subtest: leaving a rail before two metres earns no points or bonus
+ok 8 - leaving a rail before two metres earns no points or bonus
+  ---
+  duration_ms: 8.25267
+  type: 'test'
+  ...
+1..8
+# tests 8
+# suites 0
+# pass 8
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 499.203444

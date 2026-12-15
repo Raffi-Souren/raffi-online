@@ -1,0 +1,82 @@
+TAP version 13
+# Subtest: GPUs are recognised from what WebGL reports
+ok 1 - GPUs are recognised from what WebGL reports
+  ---
+  duration_ms: 10.223384
+  type: 'test'
+  ...
+# Subtest: auto starts high on strong desktops and light on phones and software
+ok 2 - auto starts high on strong desktops and light on phones and software
+  ---
+  duration_ms: 2.11766
+  type: 'test'
+  ...
+# Subtest: a ceiling learned on an earlier visit holds, and nonsense is ignored
+ok 3 - a ceiling learned on an earlier visit holds, and nonsense is ignored
+  ---
+  duration_ms: 0.248231
+  type: 'test'
+  ...
+# Subtest: stable frame pacing restores full resolution and leaves the next visit alone
+ok 4 - stable frame pacing restores full resolution and leaves the next visit alone
+  ---
+  duration_ms: 19.076526
+  type: 'test'
+  ...
+# Subtest: a 30 Hz cap survives frame jitter, alternating intervals and occasional hitches
+ok 5 - a 30 Hz cap survives frame jitter, alternating intervals and occasional hitches
+  ---
+  duration_ms: 60.415777
+  type: 'test'
+  ...
+# Subtest: a 30 fps average with frequent dropped frames is not steady pacing
+ok 6 - a 30 fps average with frequent dropped frames is not steady pacing
+  ---
+  duration_ms: 1.812554
+  type: 'test'
+  ...
+# Subtest: only a measurable response to resolution can lower the next visit’s ceiling
+ok 7 - only a measurable response to resolution can lower the next visit’s ceiling
+  ---
+  duration_ms: 0.588399
+  type: 'test'
+  ...
+# Subtest: severe slowdowns lower resolution then tier but avoid persisting an unresponsive result
+ok 8 - severe slowdowns lower resolution then tier but avoid persisting an unresponsive result
+  ---
+  duration_ms: 2.257212
+  type: 'test'
+  ...
+# Subtest: steady fast frames raise the resolution, then try one tier up
+ok 9 - steady fast frames raise the resolution, then try one tier up
+  ---
+  duration_ms: 3.932169
+  type: 'test'
+  ...
+# Subtest: a tier tried that cannot hold goes back at once and is never tried again
+ok 10 - a tier tried that cannot hold goes back at once and is never tried again
+  ---
+  duration_ms: 8.299168
+  type: 'test'
+  ...
+# Subtest: 120 Hz displays count as fast; one long frame does not trigger a change
+ok 11 - 120 Hz displays count as fast; one long frame does not trigger a change
+  ---
+  duration_ms: 1.222333
+  type: 'test'
+  ...
+# Subtest: cascade culling preserves off-screen casters that can shadow the slice
+ok 12 - cascade culling preserves off-screen casters that can shadow the slice
+  ---
+  duration_ms: 0.206157
+  type: 'test'
+  ...
+1..12
+# tests 12
+# suites 0
+# pass 12
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 221.874586

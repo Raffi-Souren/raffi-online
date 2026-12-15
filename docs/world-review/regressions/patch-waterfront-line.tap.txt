@@ -1,0 +1,22 @@
+TAP version 13
+# Subtest: Waterfront Line counts the delivered board at the gate and keeps the run alive
+ok 1 - Waterfront Line counts the delivered board at the gate and keeps the run alive
+  ---
+  duration_ms: 30.727955
+  type: 'test'
+  ...
+# Subtest: starting the gig on a board keeps it, and actually leaving it still cancels the run
+ok 2 - starting the gig on a board keeps it, and actually leaving it still cancels the run
+  ---
+  duration_ms: 46.391748
+  type: 'test'
+  ...
+1..2
+# tests 2
+# suites 0
+# pass 2
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 580.670071
