@@ -22,12 +22,22 @@ export function catchGrind(ride,trick,rails=[]){
   }
   return null
 }
+
+function lostGrind(grind) {
+  return Math.abs(grind.balance) > 1 || grind.speed < 1.2
+}
+
+/** A deliberate hop-off and a full rail use the same landing rule. */
+export function grindPoints(grind) {
+  return grind.distance >= 2 && !lostGrind(grind) ? Math.floor(grind.distance) * 25 : 0
+}
+
 export function stepGrind(grind,dt,steer=0,brake=0){
   if(!Number.isFinite(dt)||dt<=0)return {done:false}
   const p=railProjection(grind.rail,grind.rail.x1,grind.rail.z1)
   grind.time+=dt;grind.speed=Math.max(0,grind.speed-(.5+brake*8)*dt)
   const step=grind.speed*dt;grind.along+=step*grind.direction;grind.distance+=step
   grind.balance=clamp(grind.balance+(steer*.9+Math.sin(grind.time*2.8)*.17)*dt,-1.2,1.2)
-  const done=grind.along<=0||grind.along>=p.length||Math.abs(grind.balance)>1||grind.speed<1.2
-  return {done,x:grind.rail.x1+p.tx*clamp(grind.along,0,p.length),z:grind.rail.z1+p.tz*clamp(grind.along,0,p.length),yaw:Math.atan2(p.tx*grind.direction,p.tz*grind.direction),height:grind.rail.height-.055,points:done&&grind.distance>=2?Math.floor(grind.distance)*25:0}
+  const done=grind.along<=0||grind.along>=p.length||lostGrind(grind)
+  return {done,x:grind.rail.x1+p.tx*clamp(grind.along,0,p.length),z:grind.rail.z1+p.tz*clamp(grind.along,0,p.length),yaw:Math.atan2(p.tx*grind.direction,p.tz*grind.direction),height:grind.rail.height-.055,points:done?grindPoints(grind):0}
 }

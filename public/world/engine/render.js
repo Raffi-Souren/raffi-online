@@ -11,7 +11,7 @@ import { applyUrbanSurfaceShader } from './urban-assets.js'
 import { createFoliageMaterial, addFoliageMotion, updateFoliageCell, foliageTime, foliageWind } from '../gen/foliage.js'
 import { addPropWobble } from './prop-wobble.js'
 import { data, state, device, query, lerp, clamp, makeRng } from './state.js'
-import { TIERS, classifyGpu, startPlan, applyLearnedCeiling, readLearnedCeiling, createGovernor, stepGovernor } from './quality-core.js'
+import { TIERS, canShadowCascade, classifyGpu, startPlan, applyLearnedCeiling, readLearnedCeiling, createGovernor, stepGovernor } from './quality-core.js'
 
 export const gfx = {
   renderer: null, scene: null, rt: null, post: null,
@@ -328,6 +328,7 @@ function createVertexLitMaterial(base, role, surfaces = null) {
 function applyMaterialTier() {
   if (!gfx.materialSets) return
   const next = gfx.quality.tier === 'performance' ? gfx.materialSets.low : gfx.materialSets.physical
+  if (next === gfx.materialSets.physical) void gfx.ensureSurfaceDetail?.()
   for (const key of ['opaque', 'actor', 'water', 'foliage']) gfx.materials[key] = next[key]
   gfx.scene.traverse((object) => {
     const role = object.material?.userData?.worldRole
@@ -368,6 +369,7 @@ function createWaterMaterial() {
 /** Shared physical materials retain original geometry, vertex AO and atlas. */
 export function initMaterials(atlasTexture, channels = {}) {
   gfx.atlas = atlasTexture
+  gfx.ensureSurfaceDetail = channels.urbanSurfaces?.ensureDetail
   localLightSources = channels.lightSources || atlasTexture.userData.lightSources || []
   windowLights = channels.windowLights || []
   lightSelection = createLightSelector()
@@ -724,6 +726,30 @@ function removeCascades() {
   lastShadowTime = -Infinity
 }
 
+// Each directional shadow camera sees a much larger volume than its slice
+// of the picture. Keep Three's light-space test, then reject only rigid
+// casters whose shadows cannot reach the slice, even from off screen.
+function restrictCascadeCasters(cascades, index) {
+  const frustum = cascades.lights[index].shadow.getFrustum()
+  const intersects = frustum.intersectsObject.bind(frustum)
+  const sphere = new THREE.Sphere()
+  frustum.intersectsObject = object => {
+    if (!intersects(object)) return false
+    const bounds = object.boundingSphere || object.geometry?.boundingSphere
+    if (!bounds || object.isSkinnedMesh || object.isInstancedMesh || object.customDepthMaterial ||
+        object.morphTargetInfluences || object.userData.actorBatch || object.userData.foliage) return true
+
+    const camera = cascades.camera
+    sphere.copy(bounds).applyMatrix4(object.matrixWorld).applyMatrix4(camera.matrixWorldInverse)
+    const view = camera.matrixWorldInverse.elements
+    // Depth increases along camera -Z. The shadow travels away from the sun.
+    const travel = view[2] * sunDirection.x + view[6] * sunDirection.y + view[10] * sunDirection.z
+    const span = Math.min(camera.far, cascades.maxFar) - camera.near
+    return canShadowCascade(-sphere.center.z, sphere.radius, travel, span,
+      cascades.breaks[index - 1] || 0, cascades.breaks[index])
+  }
+}
+
 function updateCascades(camera) {
   const enabled = gfx.quality.csm && camera.isPerspectiveCamera && !state.interior
   if (!enabled) { removeCascades(); return false }
@@ -741,6 +767,7 @@ function updateCascades(camera) {
     csmGeneration++
     csm.updateFrustums()
     csm.lights.forEach((light, index) => {
+      restrictCascadeCasters(csm, index)
       light.shadow.normalBias = 0.018 + index * 0.012
       // Far cascades cover more ground per texel, so they need less radius for the same softness.
       light.shadow.radius = gfx.quality.shadowRadius / (1 + index * 0.5)

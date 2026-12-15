@@ -306,12 +306,17 @@ export function updateMissions(dt) {
     x: state.player.x,
     z: state.player.z,
     mode: state.mode,
+    vehicleKind: player.vehicle?.kind,
+    vehicleId: player.vehicle?.mesh.id,
     speed: player.vehicle?.speed || state.player.speed || 0,
     compliance: state.compliance.tier,
     bpm: state.radio.bpm || 120,
     kick: kickQueued,
     aim: aimLane,
     set: setOutcome,
+  }
+  if (run.escortCar && run.escortCar.id !== actor.vehicleId) {
+    actor.escortCarRemoved = !deps.vehicles.some(ride => ride.mesh.id === run.escortCar.id)
   }
   kickQueued = false
   setOutcome = null
@@ -358,9 +363,13 @@ function handleEvent(event) {
       updateSensorTiles()
       break
     case 'escort-board':
-      boardPassenger()
       pointToNextStop()
       toast('PASSENGER ABOARD')
+      break
+    case 'escort-return':
+    case 'escort-resume':
+    case 'escort-pickup':
+      pointToNextStop()
       break
     case 'escort-speed':
       if (event.line) queueDialogue(event.line, { duration: 2.0 })
@@ -407,7 +416,7 @@ function pointToNextStop() {
   const label = next.kind === 'collect'
     ? (run.mission.name + ' · RECORD ' + (run.collectedIndexes.length + 1))
     : next.kind === 'escort'
-      ? (run.escortBoarded ? 'DROP OFF' : 'PICK UP')
+      ? (run.escortWaiting ? 'YOUR CAR' : run.escortBoarded ? 'DROP OFF' : 'PICK UP')
       : (run.mission.name + ' · STOP ' + (run.completedPointIndexes.length + 1))
   setWaypoint(next.point, label)
   updateObjectiveLine()
@@ -589,25 +598,21 @@ function spawnEscortPassenger(current) {
   mesh.userData.npcId = 'mission:' + current.id + ':escort-passenger'
   mesh.position.set(current.escort.from.x, 0, current.escort.from.z)
   deps.scene.add(mesh)
-  passenger = { mesh, boarded: false }
-}
-
-function boardPassenger() {
-  if (!passenger) return
-  passenger.boarded = true
+  passenger = mesh
 }
 
 function updatePassenger() {
   if (!passenger) return
-  if (passenger.boarded && player.vehicle) {
-    passenger.mesh.position.set(player.vehicle.x + 0.7, 0.2, player.vehicle.z)
-    passenger.mesh.rotation.y = player.vehicle.yaw
-    passenger.mesh.visible = true
+  if (!run.escortBoarded) {
+    passenger.position.set(run.escort.from.x, 0, run.escort.from.z)
+  } else if (!run.escortWaiting && player.vehicle) {
+    passenger.position.set(player.vehicle.x + 0.7, 0.2, player.vehicle.z)
+    passenger.rotation.y = player.vehicle.yaw
   }
 }
 
 function clearPassenger() {
-  if (passenger?.mesh) passenger.mesh.parent?.remove(passenger.mesh)
+  passenger?.removeFromParent()
   passenger = null
 }
 

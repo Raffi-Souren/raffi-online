@@ -12,7 +12,7 @@ import { movementBasis, getCameraMode } from '../engine/camera.js'
 import { resolveCircle, slideCircle, clampToBounds, stepVehicle } from '../engine/physics.js'
 import { actorCollisionBodies } from '../engine/actor-collisions.js'
 import { makePed, animatePed } from '../gen/peds.js'
-import { kickflipPose, catchGrind, stepGrind } from './skate-core.js'
+import { kickflipPose, catchGrind, stepGrind, grindPoints } from './skate-core.js'
 import { makeVehicle, animateVehicle } from '../gen/vehicles.js'
 import { createLocomotion, movementTuning, stepLocomotion, withinCoyote } from './locomotion-core.js'
 import { canBump, planBump } from './bump-core.js'
@@ -207,7 +207,7 @@ export function enterVehicle(v) {
 export function tryKickflip() {
   const v = player.vehicle
   if (!v || v.kind !== 'skateboard') return false
-  if (player.grind) { finishGrind(); return true }
+  if (player.grind) { finishGrind(grindPoints(player.grind)); return true }
   // Coyote time: a pop just after rolling off the end of a rail still lands the
   // trick, even though the landing from the rail has begun.
   const offRail = player.skateLanding && withinCoyote(player.grindLeftAt, state.time, movementTuning(data.movement).coyoteMs)
@@ -228,7 +228,6 @@ export function tryKickflip() {
     (v.handling?.topSpeed || 12) * 1.15
   )
   bus.emit('toast', 'KICKFLIP…')
-  bus.emit('kickflip')
   return true
 }
 
@@ -482,7 +481,7 @@ function updateDriving(dt, input, world, beatPhase = 0) {
     v.mesh.position.set(v.x,v.y,v.z);v.mesh.rotation.set(0,v.yaw,0,'YXZ')
     Object.assign(state.player,{x:v.x,y:v.y,z:v.z,yaw:v.yaw,speed:v.speed,vx:Math.sin(v.yaw)*v.speed,vz:Math.cos(v.yaw)*v.speed})
     syncRiderVisual(v);syncMarker(v.x,v.y,v.z,1)
-    if(ride.done)finishGrind()
+    if (ride.done) finishGrind(ride.points)
     return
   }
   const inputMag = Math.hypot(input.move.x, input.move.y)
@@ -548,6 +547,7 @@ function updateDriving(dt, input, world, beatPhase = 0) {
         player.trickChain = state.time - player.lastLanding < 3 ? Math.min(5, player.trickChain + 1) : 1
         player.lastLanding = state.time
         player.trickScore += 100 * player.trickChain
+        bus.emit('kickflip')
         bus.emit('toast', `KICKFLIP LANDED · +${100 * player.trickChain} · CHAIN ${player.trickChain} · ${player.trickScore} PTS`)
       } else { player.trickChain = 0; bus.emit('toast', 'ROUGH LANDING · GET SOME SPEED') }
       player.trick = null
@@ -654,13 +654,24 @@ export function carHitCount() {
   return carHits
 }
 
-function finishGrind(){
-  const g=player.grind,v=player.vehicle;if(!g||!v)return
-  const points=g.distance>=2?Math.floor(g.distance)*25:0
-  player.trickScore+=points
-  bus.emit('toast',points?`CLEAN GRIND · +${points} · ${player.trickScore} PTS`:'ROLL OUT · LINE IT UP AGAIN')
-  player.skateLanding={height:v.y,time:0};player.grind=null;player.grindLeftAt=state.time
-  v.x+=Math.sin(v.yaw)*.7;v.z+=Math.cos(v.yaw)*.7
+function finishGrind(points) {
+  const v = player.vehicle
+  if (!player.grind || !v) return
+  // A flip into a rail replaces the flat landing. Confirm its XP and gig
+  // bonus only once the rider exits the slide under control.
+  if (points) {
+    player.trickScore += points
+    bus.emit('kickflip')
+    bus.emit('toast', `CLEAN GRIND · +${points} · ${player.trickScore} PTS`)
+  } else {
+    player.trickChain = 0
+    bus.emit('toast', 'ROLL OUT · LINE IT UP AGAIN')
+  }
+  player.skateLanding = { height: v.y, time: 0 }
+  player.grind = null
+  player.grindLeftAt = state.time
+  v.x += Math.sin(v.yaw) * 0.7
+  v.z += Math.cos(v.yaw) * 0.7
 }
 
 function syncRiderVisual(v, hop = 0, flip = 0) {

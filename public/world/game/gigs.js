@@ -29,7 +29,8 @@ const gigs = () => data.life?.gigs || []
 const byId = (id) => gigs().find((entry) => entry.id === id) || null
 const open = (entry) => gigUnlocked(entry, lifeLevels().hustle)
 const clockText = (seconds) => `${Math.floor(Math.max(0, seconds) / 60)}:${String(Math.floor(Math.max(0, seconds) % 60)).padStart(2, '0')}`
-const rideOf = () => (state.mode !== 'vehicle' ? null : state.player.vehicle?.kind || 'car')
+// enterVehicle stores the archetype ID on state.player. Gates compare ride kinds.
+const rideOf = () => (state.mode !== 'vehicle' ? null : data.vehicles.archetypes[state.player.vehicle]?.kind || 'car')
 
 export function initGigs(options) {
   deps = options

@@ -833,7 +833,7 @@ async function boot() {
 
   setBoot(0.4, 'painting atlas…')
   const atlas = buildAtlas(data.blocks, data.dialogue, state.seed + ':atlas')
-  await Promise.all([prepareUrbanSurfaces(atlas), prepareHeroVehicle(atlas)])
+  await Promise.all([prepareUrbanSurfaces(atlas, getQuality().tier), prepareHeroVehicle(atlas)])
   world.atlas = atlas
   const materials = initMaterials(atlas.texture, atlas)
 
