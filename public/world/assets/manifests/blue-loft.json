@@ -35,6 +35,12 @@
       "art": "Windbreaker geometry",
       "bytes": 4740,
       "sha256": "7df5fe6a000459238c6fe8220a25e94d88380d1b0a11ede33ef7fa517f61dc32"
+    },
+    {
+      "path": "gen/promenade-bridge.js",
+      "art": "Paired stone arches, suspension cables and hangers as seen from the promenade",
+      "bytes": 3156,
+      "sha256": "04791e95c7e410246bb593b9805c173966e4dd53d4b09b9170139f6897e0a0a0"
     }
   ]
 }

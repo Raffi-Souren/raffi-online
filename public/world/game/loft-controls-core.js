@@ -7,8 +7,10 @@ export function windowArrival(world, query, slots) {
   const walk = world.landmarks.find(place => place.id === 'promenade')
   const bridge = world.landmarks.find(place => place.id === 'bridge')
   if (!walk || !bridge) return null
-  const x = bridge.keepout.maxX - 5, z = walk.keepout.minZ + 5
-  return { x, z, yaw: Math.atan2(bridge.at.x - x, bridge.at.z - z) }
+  // Stand just east of the approach. Aim between the first pier and the
+  // centre of the span so the near arches clear the phone's minimap.
+  const x = bridge.keepout.maxX + 22, z = walk.keepout.minZ + 6
+  return { x, z, yaw: Math.atan2(bridge.at.x - x, bridge.at.z + 17 - z) }
 }
 
 // Street interactions are two-dimensional. Never board a car, open a shop

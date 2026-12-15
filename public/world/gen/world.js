@@ -14,6 +14,7 @@ import { layoutLots, findOpenSpots } from './blocks.js'
 import { buildDistrictBuildings } from './buildings.js'
 import { emitProp, placeStreetFurniture, placeRoofProps } from './props.js'
 import { buildBrownstoneRow, buildBrooklynBlock, buildMusicVenue } from './brooklyn.js'
+import { buildPromenadeBridge } from './promenade-bridge.js'
 import { buildFoliage } from './foliage.js'
 import { RESIDENTIAL_LOTS, buildResidentialLot } from './residential.js'
 
@@ -283,45 +284,9 @@ export function buildLandmarks(set, atlas, propsData, world, districtId) {
         break
       }
 
-      case 'suspension-bridge': {
-        const span = lm.span
-        const deckY = lm.deckY
-        const startZ = lm.keepout.maxZ
-        const endZ = lm.keepout.minZ
-        const len = startZ - endZ
-        set.opaque.box({
-          x: lm.at.x, y: deckY, z: (startZ + endZ) / 2, w: 22, h: 1.2, d: len,
-          color: '#8e8b82', rect: atlas.uv('road'), faces: ['up', 'down', 'east', 'west'],
-        })
-        for (const tz of [startZ - len * 0.25, startZ - len * 0.7]) {
-          for (const sx of [-1, 1]) {
-            set.opaque.box({
-              x: lm.at.x + sx * 11, y: deckY + 22, z: tz, w: 3, h: 46, d: 3,
-              color: '#7a4a3a', rect: white,
-            })
-          }
-        }
-        // Cable sag, approximated with straight segments — correct for the era.
-        for (const sx of [-1, 1]) {
-          const segs = 10
-          for (let i = 0; i < segs; i++) {
-            const t0 = i / segs
-            const t1 = (i + 1) / segs
-            const z0 = startZ - len * t0
-            const z1 = startZ - len * t1
-            const sag = (t) => 18 * Math.abs(Math.sin(t * Math.PI))
-            const y0 = deckY + 40 - sag(t0)
-            const y1 = deckY + 40 - sag(t1)
-            set.opaque.box({
-              x: lm.at.x + sx * 11, y: (y0 + y1) / 2, z: (z0 + z1) / 2,
-              w: 0.4, h: Math.max(0.4, Math.abs(y1 - y0) + 0.4), d: Math.abs(z1 - z0),
-              color: '#5a5e62', rect: white,
-            })
-          }
-        }
-        void span
+      case 'suspension-bridge':
+        buildPromenadeBridge(set.opaque, atlas, lm)
         break
-      }
 
       case 'gantry-cranes': {
         for (let i = 0; i < (lm.count || 3); i++) {

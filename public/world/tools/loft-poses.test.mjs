@@ -6,6 +6,7 @@ import { predictTouchdown, traversalFrame, traversalPose } from '../engine/loft-
 import { createLoftPose } from '../game/loft-poses.js'
 import { LOFT, loftColliders } from '../game/loft-layout-core.js'
 import { JUMP } from '../game/locomotion-core.js'
+import { windowArrival } from '../game/loft-controls-core.js'
 
 globalThis.location = { search: '' }
 globalThis.matchMedia = () => ({ matches: false })
@@ -77,6 +78,37 @@ for (const [name, aspect] of [['phone', 390 / 844], ['desktop', 1280 / 800]]) {
     }
   })
 }
+
+test('the first window view frames both arches and yields to the player exactly once', () => {
+  const arrival = windowArrival(data.world, { fromWindow: true }, [])
+  const bridge = data.world.landmarks.find(p => p.id === 'bridge')
+  const { minZ, maxZ } = bridge.keepout
+  for (const aspect of [374 / 682, 1280 / 800]) {
+    for (const motion of ['walk', 'look', 'reduced']) {
+      const p = Object.assign(state.player, arrival, { y: 0, speed: 0, traversal: { phase: 'ground' } })
+      initCamera(aspect)
+      setCameraMode('chase')
+      cam.aimY = null
+      cam.bridgeView = 1
+      const still = { x: 0, z: 0 }
+      const tick = (velocity = still) => updateCamera(1 / 60, p, velocity, aspect, world)
+      tick()
+      cam.camera.updateMatrixWorld(true)
+      const pier = maxZ + (minZ - maxZ) / 4
+      for (const dx of [-11, 0, 11]) {
+        const cap = new THREE.Vector3(bridge.at.x + dx, bridge.deckY + 45, pier).project(cam.camera)
+        assert.ok(Math.abs(cap.x) < 1 && cap.y > 0 && cap.y < 1, JSON.stringify({ aspect, cap }))
+      }
+      assert.ok(new THREE.Vector3(p.x, 0, p.z).project(cam.camera).y > -1)
+      if (motion === 'look') orbitView(12, 8)
+      if (motion === 'reduced') setReducedMotion(true)
+      tick(motion === 'look' ? still : { x: 1, z: 0 })
+      if (motion === 'reduced') assert.equal(cam.bridgeView, 0)
+      for (let i = 0; i < 45; i++) tick()
+      assert.equal(cam.bridgeView, 0)
+    }
+  }
+})
 
 test('phone keeps both cuffs visible when drifting sideways and reveals the approaching street', () => {
   const aspect = 390 / 844

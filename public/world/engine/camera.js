@@ -38,6 +38,7 @@ export const cam = {
   currentYaw: 0,
   /** Chase/free pitch (radians, look-down positive in our setup). */
   pitch: 0.42,
+  bridgeView: 0,
   desiredPitch: 0.42,
   pinch: 1,
   distance: 320,
@@ -70,6 +71,7 @@ function springStep(value, velocity, target, omega, dt) {
 }
 
 export function initCamera(aspect) {
+  cam.bridgeView = 0
   const c = data.world.camera
   cam.ortho = new THREE.OrthographicCamera(-1, 1, 1, -1, c.near, c.far)
   cam.persp = new THREE.PerspectiveCamera(58, aspect, 0.12, 1400)
@@ -233,6 +235,14 @@ export function updateCamera(dt, focus, velocity, aspect, collisionWorld = null)
   const persp = mode.kind === 'persp'
   cam.orbitHold = Math.max(0, cam.orbitHold - dt)
   const traversing = !mounted && focus.traversal && focus.traversal.phase !== 'ground'
+  // Hold the window composition until the visitor takes control. Once
+  // released it never recentres on the bridge, even when Raf stops walking.
+  if (cam.bridgeView) {
+    if (mounted || state.interior || mode.id !== 'chase') cam.bridgeView = 0
+    else if (cam.bridgeView < 1 || traversing || cam.manualFootLook || cam.orbitHold || Math.hypot(velocity.x, velocity.z) > 0.1) {
+      cam.bridgeView = cam.reducedMotion ? 0 : Math.max(0, cam.bridgeView - dt * 2.5)
+    }
+  }
   const frame = mode.id === 'chase' && !mounted && !state.interior && !cam.reducedMotion && !cam.manualFootLook && !cam.orbitHold
     ? traversalFrame(focus, velocity, cam.currentYaw, aspect) : null
   const footDistance = (c.footDistance ?? 6.2) + (frame?.pullback ?? 0)
@@ -412,10 +422,11 @@ function updatePerspRig(dt, sx, sy, focus, collisionWorld) {
   // Shoulder-height focus makes the street and horizon visible. The collision
   // sweep pulls the lens in before a wall can cover the player.
   boomOrigin.set(focus.x, (focus.y || 0) + (mounted ? 1.7 : 1.5), focus.z)
-  const horizontal = Math.cos(cam.pitch) * distance
+  const pitch = cam.pitch * (1 - cam.bridgeView) + 0.06 * cam.bridgeView
+  const horizontal = Math.cos(pitch) * distance
   boomEnd.set(
     cam.target.x + Math.sin(cam.currentYaw) * horizontal + (mounted ? 0 : Math.cos(cam.currentYaw) * 0.5),
-    cam.target.y + Math.sin(cam.pitch) * distance,
+    cam.target.y + Math.sin(pitch) * distance,
     cam.target.z + Math.cos(cam.currentYaw) * horizontal - (mounted ? 0 : Math.sin(cam.currentYaw) * 0.5),
   )
   let fraction = 1
@@ -438,7 +449,7 @@ function updatePerspRig(dt, sx, sy, focus, collisionWorld) {
   const look = boomLookPoint(cam.persp.position, cam.currentYaw, horizontal, cam.boomDistance / distance)
   cam.persp.position.x += sx * 0.06
   cam.persp.position.y += sy * 0.06
-  cam.persp.lookAt(look.x, cam.target.y + 0.2, look.z)
+  cam.persp.lookAt(look.x, cam.target.y + 0.2 + 1.43 * cam.bridgeView, look.z)
   cam.camera = cam.persp
 }
 

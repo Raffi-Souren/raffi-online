@@ -12,6 +12,8 @@ globalThis.screen = { width: 1280, height: 720 }
 const { layoutLots, lotClearsRoads, lotHalfExtents } = await import('../gen/blocks.js')
 const { buildRoadGraph } = await import('../gen/roads.js')
 const { CollisionWorld } = await import('../engine/physics.js')
+const { MeshBuilder } = await import('../gen/builder.js')
+const { buildPromenadeBridge } = await import('../gen/promenade-bridge.js')
 const { buildBlueLoft, buildFlock } = await import('../gen/blue-loft.js')
 const json = name => JSON.parse(fs.readFileSync(new URL('../data/' + name + '.json', import.meta.url)))
 const world = json('world')
@@ -20,6 +22,7 @@ test('the Blue Loft art manifest matches the procedural sources', () => {
   assert.equal(manifest.license, 'CC0-1.0')
   assert.deepEqual(manifest.sources.map(s => s.path).sort(), [
     'game/loft-keeper.js', 'game/loft-layout-core.js', 'game/loft-poses.js', 'gen/blue-loft.js', 'gen/loft-mural.js',
+    'gen/promenade-bridge.js',
   ])
   for (const source of manifest.sources) {
     const contents = fs.readFileSync(new URL('../' + source.path, import.meta.url))
@@ -88,6 +91,21 @@ function fixture() {
   const birds = root.getObjectByName('willow-landing:flock').geometry.getAttribute('position')
   return { root, hash, loft, birds, atlas, materials }
 }
+
+test('both bridge towers reach the water and share the district mesh within 1,200 triangles', () => {
+  const { atlas } = fixture()
+  const b = new MeshBuilder({}, atlas)
+  const bridge = world.landmarks.find(l => l.id === 'bridge')
+  buildPromenadeBridge(b, atlas, bridge)
+  assert.ok(b.idx.length / 3 <= 1200)
+  assert.ok([...b.pos, ...b.uvs, ...b.normals].every(Number.isFinite))
+  const { maxZ, minZ } = bridge.keepout
+  for (const fraction of [0.25, 0.7]) {
+    const z = maxZ + (minZ - maxZ) * fraction
+    const column = b.pos.filter((_, i) => i % 3 === 1 && Math.abs(b.pos[i + 1] - z) < 6)
+    assert.ok(Math.min(...column) < 0 && Math.max(...column) > bridge.deckY + 40)
+  }
+})
 
 test('the block stays local and shares one physical mesh across all the buildings and stairs', () => {
   const { root, hash, loft } = fixture()

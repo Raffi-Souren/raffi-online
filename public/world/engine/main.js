@@ -1104,6 +1104,7 @@ async function boot() {
   playerCharacter?.refreshGroundSurfaces()
   const slots = initSaves({ scene: gfx.scene, materials, atlas, vehicles: world.vehicles, collision, world, onLoad: () => {
     endArrivalFlight()
+    cam.bridgeView = 0
     world.flockUntil = 0
     if (isKeeperOpen()) closeKeeper()
     streetCombat?.reset()
@@ -1130,6 +1131,7 @@ async function boot() {
     teleportPlayer(world.promenade.x, world.promenade.z, arrival.yaw)
     cam.target.set(world.promenade.x, data.world.camera.footFocusHeight ?? 1.45, world.promenade.z)
     setCameraMode('chase')
+    cam.bridgeView = 1
   }
   initDebug({ root: els.debugRoot, readout: els.debugReadout, buttons: els.debugButtons }, collision)
 
@@ -1313,8 +1315,8 @@ function updateLoftScene(tier) {
     if (t > 7 || tier === 'performance' || cam.reducedMotion || state.interior) endArrivalFlight()
     else {
       const { mesh, animate } = world.flight
-      mesh.position.set(world.promenade.x - t * 2, 4 + 0.4 * t, world.promenade.z - 26 + 6 * t)
-      mesh.rotation.y = -0.32
+      mesh.position.set(world.promenade.x - 8 - t * 1.9, 7 + 0.4 * t, world.promenade.z - 21 + 3.8 * t)
+      mesh.rotation.y = -0.46
       animate(t)
     }
   }
