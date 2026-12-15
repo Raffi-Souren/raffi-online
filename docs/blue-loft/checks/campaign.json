@@ -1,0 +1,419 @@
+{
+  "platform": "phone",
+  "missions": [
+    {
+      "id": "deal-clock",
+      "offered": "deal-clock",
+      "active": "deal-clock",
+      "status": "active",
+      "elapsed": 0.2333333333333333,
+      "completedPoints": [],
+      "collected": [],
+      "completedKinds": [],
+      "set": null,
+      "setOpen": false,
+      "escortBoarded": false,
+      "shootout": null,
+      "interior": null,
+      "unlocked": [
+        "deal-clock"
+      ],
+      "completed": [],
+      "available": [
+        "deal-clock"
+      ],
+      "stats": {
+        "drawCalls": 40,
+        "triangles": 21209,
+        "fps": 2,
+        "visibleDrawCalls": 38,
+        "visibleTriangles": 21205,
+        "shadowDrawCalls": 0,
+        "shadowTriangles": 0,
+        "postDrawCalls": 2,
+        "renderWidth": 390,
+        "renderHeight": 844,
+        "quality": "performance",
+        "frameMs": 833.2999999999993,
+        "simulation": {
+          "steps": 8,
+          "alpha": 0.9960000000000383,
+          "droppedSeconds": 9.916166666666673
+        }
+      }
+    },
+    {
+      "id": "crate-dig",
+      "offered": "crate-dig",
+      "active": "crate-dig",
+      "status": "active",
+      "elapsed": 0.26666666666666666,
+      "completedPoints": [],
+      "collected": [],
+      "completedKinds": [],
+      "set": null,
+      "setOpen": false,
+      "escortBoarded": false,
+      "shootout": null,
+      "interior": null,
+      "unlocked": [
+        "deal-clock",
+        "crate-dig"
+      ],
+      "completed": [
+        "deal-clock"
+      ],
+      "available": [
+        "crate-dig"
+      ],
+      "stats": {
+        "drawCalls": 48,
+        "triangles": 51088,
+        "fps": 3,
+        "visibleDrawCalls": 46,
+        "visibleTriangles": 51084,
+        "shadowDrawCalls": 0,
+        "shadowTriangles": 0,
+        "postDrawCalls": 2,
+        "renderWidth": 273,
+        "renderHeight": 591,
+        "quality": "performance",
+        "frameMs": 316.6000000000058,
+        "simulation": {
+          "steps": 8,
+          "alpha": 0.9840000000001279,
+          "droppedSeconds": 85.41153333333334
+        }
+      }
+    },
+    {
+      "id": "set-time",
+      "offered": "set-time",
+      "active": "set-time",
+      "status": "active",
+      "elapsed": 0,
+      "completedPoints": [],
+      "collected": [],
+      "completedKinds": [],
+      "set": null,
+      "setOpen": true,
+      "escortBoarded": false,
+      "shootout": null,
+      "interior": "club-floor",
+      "unlocked": [
+        "deal-clock",
+        "crate-dig",
+        "set-time"
+      ],
+      "completed": [
+        "deal-clock",
+        "crate-dig"
+      ],
+      "available": [
+        "set-time"
+      ],
+      "stats": {
+        "drawCalls": 46,
+        "triangles": 33956,
+        "fps": 2,
+        "visibleDrawCalls": 44,
+        "visibleTriangles": 33952,
+        "shadowDrawCalls": 0,
+        "shadowTriangles": 0,
+        "postDrawCalls": 2,
+        "renderWidth": 273,
+        "renderHeight": 591,
+        "quality": "performance",
+        "frameMs": 533.2999999999884,
+        "simulation": {
+          "steps": 8,
+          "alpha": 0.9839999999984292,
+          "droppedSeconds": 100.06073333333339
+        }
+      }
+    },
+    {
+      "id": "cold-boot",
+      "offered": "cold-boot",
+      "active": "cold-boot",
+      "status": "active",
+      "elapsed": 0.26666666666666666,
+      "completedPoints": [],
+      "collected": [],
+      "completedKinds": [],
+      "set": null,
+      "setOpen": false,
+      "escortBoarded": false,
+      "shootout": null,
+      "interior": "mainframe",
+      "unlocked": [
+        "deal-clock",
+        "crate-dig",
+        "set-time",
+        "cold-boot"
+      ],
+      "completed": [
+        "deal-clock",
+        "crate-dig",
+        "set-time"
+      ],
+      "available": [
+        "cold-boot"
+      ],
+      "stats": {
+        "drawCalls": 11,
+        "triangles": 7930,
+        "fps": 2,
+        "visibleDrawCalls": 9,
+        "visibleTriangles": 7926,
+        "shadowDrawCalls": 0,
+        "shadowTriangles": 0,
+        "postDrawCalls": 2,
+        "renderWidth": 273,
+        "renderHeight": 591,
+        "quality": "performance",
+        "frameMs": 516.6000000000058,
+        "simulation": {
+          "steps": 8,
+          "alpha": 0.9979999999993336,
+          "droppedSeconds": 131.4927333333334
+        }
+      }
+    },
+    {
+      "id": "yard-run",
+      "offered": "yard-run",
+      "active": "yard-run",
+      "status": "active",
+      "elapsed": 0.26666666666666666,
+      "completedPoints": [],
+      "collected": [],
+      "completedKinds": [],
+      "set": null,
+      "setOpen": false,
+      "escortBoarded": false,
+      "shootout": null,
+      "interior": null,
+      "unlocked": [
+        "deal-clock",
+        "crate-dig",
+        "set-time",
+        "cold-boot",
+        "shootout",
+        "yard-run"
+      ],
+      "completed": [
+        "deal-clock",
+        "crate-dig",
+        "set-time",
+        "cold-boot"
+      ],
+      "available": [
+        "shootout",
+        "yard-run"
+      ],
+      "stats": {
+        "drawCalls": 36,
+        "triangles": 17291,
+        "fps": 3,
+        "visibleDrawCalls": 34,
+        "visibleTriangles": 17287,
+        "shadowDrawCalls": 0,
+        "shadowTriangles": 0,
+        "postDrawCalls": 2,
+        "renderWidth": 273,
+        "renderHeight": 591,
+        "quality": "performance",
+        "frameMs": 233.39999999999418,
+        "simulation": {
+          "steps": 8,
+          "alpha": 0.9879999999976727,
+          "droppedSeconds": 139.32573333333337
+        }
+      }
+    },
+    {
+      "id": "shootout",
+      "offered": "shootout",
+      "active": "shootout",
+      "status": "active",
+      "elapsed": 0.24999999999999997,
+      "completedPoints": [],
+      "collected": [],
+      "completedKinds": [],
+      "set": null,
+      "setOpen": false,
+      "escortBoarded": false,
+      "shootout": {
+        "scored": 0,
+        "dive": 1,
+        "phase": "aim"
+      },
+      "interior": "pitch",
+      "unlocked": [
+        "deal-clock",
+        "crate-dig",
+        "set-time",
+        "cold-boot",
+        "shootout",
+        "yard-run",
+        "escort"
+      ],
+      "completed": [
+        "deal-clock",
+        "crate-dig",
+        "set-time",
+        "cold-boot",
+        "yard-run"
+      ],
+      "available": [
+        "shootout"
+      ],
+      "stats": {
+        "drawCalls": 8,
+        "triangles": 7860,
+        "fps": 6,
+        "visibleDrawCalls": 6,
+        "visibleTriangles": 7856,
+        "shadowDrawCalls": 0,
+        "shadowTriangles": 0,
+        "postDrawCalls": 2,
+        "renderWidth": 273,
+        "renderHeight": 591,
+        "quality": "performance",
+        "frameMs": 200,
+        "simulation": {
+          "steps": 8,
+          "alpha": 0.9879999999959908,
+          "droppedSeconds": 147.97510000000008
+        }
+      }
+    },
+    {
+      "id": "escort",
+      "offered": "escort",
+      "active": "escort",
+      "status": "active",
+      "elapsed": 0.35,
+      "completedPoints": [],
+      "collected": [],
+      "completedKinds": [],
+      "set": null,
+      "setOpen": false,
+      "escortBoarded": false,
+      "shootout": null,
+      "interior": null,
+      "unlocked": [
+        "deal-clock",
+        "crate-dig",
+        "set-time",
+        "cold-boot",
+        "shootout",
+        "yard-run",
+        "escort"
+      ],
+      "completed": [
+        "deal-clock",
+        "crate-dig",
+        "set-time",
+        "cold-boot",
+        "yard-run",
+        "shootout"
+      ],
+      "available": [
+        "escort"
+      ],
+      "stats": {
+        "drawCalls": 28,
+        "triangles": 13957,
+        "fps": 4,
+        "visibleDrawCalls": 26,
+        "visibleTriangles": 13953,
+        "shadowDrawCalls": 0,
+        "shadowTriangles": 0,
+        "postDrawCalls": 2,
+        "renderWidth": 273,
+        "renderHeight": 591,
+        "quality": "performance",
+        "frameMs": 283.29999999998836,
+        "simulation": {
+          "steps": 8,
+          "alpha": 0.987999999996054,
+          "droppedSeconds": 153.64126666666667
+        }
+      }
+    },
+    {
+      "id": "blackout",
+      "offered": "blackout",
+      "active": "blackout",
+      "status": "active",
+      "elapsed": 0.26666666666666666,
+      "completedPoints": [],
+      "collected": [],
+      "completedKinds": [
+        "custom:blackoutCity"
+      ],
+      "set": null,
+      "setOpen": false,
+      "escortBoarded": false,
+      "shootout": null,
+      "interior": null,
+      "unlocked": [
+        "deal-clock",
+        "crate-dig",
+        "set-time",
+        "cold-boot",
+        "shootout",
+        "yard-run",
+        "escort",
+        "blackout"
+      ],
+      "completed": [
+        "deal-clock",
+        "crate-dig",
+        "set-time",
+        "cold-boot",
+        "yard-run",
+        "shootout",
+        "escort"
+      ],
+      "available": [
+        "blackout"
+      ],
+      "stats": {
+        "drawCalls": 35,
+        "triangles": 32438,
+        "fps": 2,
+        "visibleDrawCalls": 33,
+        "visibleTriangles": 32434,
+        "shadowDrawCalls": 0,
+        "shadowTriangles": 0,
+        "postDrawCalls": 2,
+        "renderWidth": 273,
+        "renderHeight": 591,
+        "quality": "performance",
+        "frameMs": 649.8999999999942,
+        "simulation": {
+          "steps": 8,
+          "alpha": 0.9859999999954364,
+          "droppedSeconds": 165.22393333333343
+        }
+      }
+    }
+  ],
+  "checks": [
+    "DEAL CLOCK fourth stop completes; reward call accepts normal E/touch; CRATE DIG unlocks and the mounted car drives again"
+  ],
+  "errors": [],
+  "completed": [
+    "deal-clock",
+    "crate-dig",
+    "set-time",
+    "cold-boot",
+    "yard-run",
+    "shootout",
+    "escort",
+    "blackout"
+  ]
+}

@@ -8,11 +8,11 @@
         "estimatedBody": 2865273
       },
       "after": {
-        "files": 184,
-        "raw": 6599458,
-        "estimatedBody": 2899914
+        "files": 185,
+        "raw": 6603326,
+        "estimatedBody": 2901697
       },
-      "deltaEstimated": 34641
+      "deltaEstimated": 36424
     },
     "balanced": {
       "before": {
@@ -21,11 +21,11 @@
         "estimatedBody": 5239429
       },
       "after": {
-        "files": 186,
-        "raw": 8984520,
-        "estimatedBody": 5274070
+        "files": 187,
+        "raw": 8988388,
+        "estimatedBody": 5275853
       },
-      "deltaEstimated": 34641
+      "deltaEstimated": 36424
     },
     "high": {
       "before": {
@@ -34,11 +34,11 @@
         "estimatedBody": 5239429
       },
       "after": {
-        "files": 186,
-        "raw": 8984520,
-        "estimatedBody": 5274070
+        "files": 187,
+        "raw": 8988388,
+        "estimatedBody": 5275853
       },
-      "deltaEstimated": 34641
+      "deltaEstimated": 36424
     },
     "ultra": {
       "before": {
@@ -47,11 +47,11 @@
         "estimatedBody": 5239429
       },
       "after": {
-        "files": 186,
-        "raw": 8984520,
-        "estimatedBody": 5274070
+        "files": 187,
+        "raw": 8988388,
+        "estimatedBody": 5275853
       },
-      "deltaEstimated": 34641
+      "deltaEstimated": 36424
     }
   }
 }

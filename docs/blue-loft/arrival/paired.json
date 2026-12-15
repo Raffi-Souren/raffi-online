@@ -1,0 +1,166 @@
+{
+  "arrival/phone-before.jpg": {
+    "revision": "b3d02e36d4c6cf99a85c473713296ad8d648c1c1",
+    "sha256": "6a3a01f7c8d9bb0789332ed1c8785053ffc33afa9e0e9dd4e65c7ab97a09d71b",
+    "viewport": {
+      "width": 374,
+      "height": 682,
+      "dpr": 1
+    },
+    "camera": {
+      "eye": [
+        -360.04131542472936,
+        1.8217768401725565,
+        -418.2166331507372
+      ],
+      "lookAt": [
+        -363.59038403974046,
+        3.08,
+        -423.28673117218165
+      ],
+      "near": 0.12,
+      "far": 180,
+      "verticalFovDeg": 68,
+      "aspect": 0.5483870967741935
+    },
+    "tier": "performance",
+    "sceneTime": 10,
+    "grade": "haze",
+    "stats": {
+      "drawCalls": 23,
+      "triangles": 12445,
+      "fps": 0,
+      "visibleDrawCalls": 21,
+      "visibleTriangles": 12441,
+      "shadowDrawCalls": 0,
+      "shadowTriangles": 0,
+      "postDrawCalls": 2,
+      "renderWidth": 374,
+      "renderHeight": 682,
+      "quality": "performance"
+    }
+  },
+  "arrival/phone-after.jpg": {
+    "revision": "bd48394ac3363c2e9235bfc7817cfb5cfd2096e7",
+    "sha256": "4f46964ffc7013a30847b79d49dd5fe535b760b3ddca72155fb63444d979b6a1",
+    "viewport": {
+      "width": 374,
+      "height": 682,
+      "dpr": 1
+    },
+    "camera": {
+      "eye": [
+        -360.04131542472936,
+        1.8217768401725565,
+        -418.2166331507372
+      ],
+      "lookAt": [
+        -363.59038403974046,
+        3.08,
+        -423.28673117218165
+      ],
+      "near": 0.12,
+      "far": 180,
+      "verticalFovDeg": 68,
+      "aspect": 0.5483870967741935
+    },
+    "tier": "performance",
+    "sceneTime": 10,
+    "grade": "haze",
+    "stats": {
+      "drawCalls": 23,
+      "triangles": 13267,
+      "fps": 0,
+      "visibleDrawCalls": 21,
+      "visibleTriangles": 13263,
+      "shadowDrawCalls": 0,
+      "shadowTriangles": 0,
+      "postDrawCalls": 2,
+      "renderWidth": 374,
+      "renderHeight": 682,
+      "quality": "performance"
+    }
+  },
+  "arrival/desktop-before.jpg": {
+    "revision": "b3d02e36d4c6cf99a85c473713296ad8d648c1c1",
+    "sha256": "dcc2df3c5961aa2ad0174f58a48c723df28925df91f5dfd169395e545b5df9ee",
+    "viewport": {
+      "width": 1280,
+      "height": 800,
+      "dpr": 1
+    },
+    "camera": {
+      "eye": [
+        -360.04131542472936,
+        1.8217768401725565,
+        -418.2166331507372
+      ],
+      "lookAt": [
+        -363.59038403974046,
+        3.08,
+        -423.28673117218165
+      ],
+      "near": 0.12,
+      "far": 260,
+      "verticalFovDeg": 58,
+      "aspect": 1.6
+    },
+    "tier": "balanced",
+    "sceneTime": 10,
+    "grade": "haze",
+    "stats": {
+      "drawCalls": 51,
+      "triangles": 48275,
+      "fps": 0,
+      "visibleDrawCalls": 29,
+      "visibleTriangles": 22497,
+      "shadowDrawCalls": 13,
+      "shadowTriangles": 25760,
+      "postDrawCalls": 9,
+      "renderWidth": 1280,
+      "renderHeight": 800,
+      "quality": "balanced"
+    }
+  },
+  "arrival/desktop-after.jpg": {
+    "revision": "bd48394ac3363c2e9235bfc7817cfb5cfd2096e7",
+    "sha256": "2f08f17f6f8e2215f85a1b702ab6ca724d2864bd5ddcf77e36187c00a14c59fb",
+    "viewport": {
+      "width": 1280,
+      "height": 800,
+      "dpr": 1
+    },
+    "camera": {
+      "eye": [
+        -360.04131542472936,
+        1.8217768401725565,
+        -418.2166331507372
+      ],
+      "lookAt": [
+        -363.59038403974046,
+        3.08,
+        -423.28673117218165
+      ],
+      "near": 0.12,
+      "far": 260,
+      "verticalFovDeg": 58,
+      "aspect": 1.6
+    },
+    "tier": "balanced",
+    "sceneTime": 10,
+    "grade": "haze",
+    "stats": {
+      "drawCalls": 51,
+      "triangles": 49489,
+      "fps": 0,
+      "visibleDrawCalls": 29,
+      "visibleTriangles": 23393,
+      "shadowDrawCalls": 13,
+      "shadowTriangles": 26078,
+      "postDrawCalls": 9,
+      "renderWidth": 1280,
+      "renderHeight": 800,
+      "quality": "balanced"
+    }
+  }
+}

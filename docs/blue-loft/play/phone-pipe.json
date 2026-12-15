@@ -1,0 +1,573 @@
+{
+  "route": "pipe",
+  "viewport": {
+    "width": 390,
+    "height": 844
+  },
+  "browser": "151.0.7922.34",
+  "input": "Chromium touch emulation",
+  "rendering": "SwiftShader software WebGL",
+  "hour": 18,
+  "camera": "Chase",
+  "video": "phone-pipe.webm",
+  "checkpoints": [
+    {
+      "label": "Willow Place",
+      "elapsed": 9.271,
+      "frame": 2,
+      "frameMs": 166.6999999999989,
+      "seconds": 0.13333333333333333,
+      "tier": "performance",
+      "visible": true,
+      "x": -450,
+      "y": 0,
+      "z": -151,
+      "speed": 0,
+      "phase": "ground",
+      "surface": null,
+      "route": null,
+      "keeper": {
+        "called": false,
+        "found": [],
+        "open": false,
+        "stage": "closed",
+        "route": null,
+        "near": null
+      },
+      "yaw": 3.141592653589793,
+      "pitch": 0.24,
+      "basis": {
+        "fx": 0,
+        "fz": 1,
+        "rx": -1,
+        "rz": 0
+      }
+    },
+    {
+      "label": "at the beam",
+      "elapsed": 86.27,
+      "frame": 150,
+      "frameMs": 1683.300000000003,
+      "seconds": 18.483333333333565,
+      "tier": "performance",
+      "visible": true,
+      "x": -466.50268767029297,
+      "y": 2.5,
+      "z": -161.21,
+      "speed": 0.004173530426214711,
+      "phase": "ground",
+      "surface": "scaffold",
+      "route": "pipe",
+      "keeper": {
+        "called": false,
+        "found": [],
+        "open": false,
+        "stage": "closed",
+        "route": "pipe",
+        "near": null
+      },
+      "yaw": 0.0015926535897933247,
+      "pitch": 0.3414998931884765,
+      "basis": {
+        "fx": -0.0015926529164861215,
+        "fz": -0.9999987317275397,
+        "rx": 0.9999987317275397,
+        "rz": -0.0015926529164861215
+      }
+    },
+    {
+      "label": "under the beam and at the pipe",
+      "elapsed": 97.676,
+      "frame": 167,
+      "frameMs": 150,
+      "seconds": 20.71666666666677,
+      "tier": "performance",
+      "visible": true,
+      "x": -466.50939687624856,
+      "y": 2.5,
+      "z": -163.55,
+      "speed": 0.004158274755354796,
+      "phase": "ground",
+      "surface": "scaffold",
+      "route": "pipe",
+      "keeper": {
+        "called": false,
+        "found": [],
+        "open": false,
+        "stage": "closed",
+        "route": "pipe",
+        "near": null
+      },
+      "yaw": 0.0015926535897933247,
+      "pitch": 0.3414998931884765,
+      "basis": {
+        "fx": -0.0015926529164861215,
+        "fz": -0.9999987317275397,
+        "rx": 0.9999987317275397,
+        "rz": -0.0015926529164861215
+      }
+    },
+    {
+      "label": "pipe landing",
+      "elapsed": 120.582,
+      "frame": 197,
+      "frameMs": 550,
+      "seconds": 24.683333333333213,
+      "tier": "performance",
+      "visible": true,
+      "x": -466.5047354880055,
+      "y": 8.25,
+      "z": -167.97332956233728,
+      "speed": 0,
+      "phase": "ground",
+      "surface": "garden",
+      "route": "pipe",
+      "keeper": {
+        "called": false,
+        "found": [],
+        "open": false,
+        "stage": "closed",
+        "route": "pipe",
+        "near": null
+      },
+      "yaw": 0.0015926535897933247,
+      "pitch": 0.3414998931884765,
+      "basis": {
+        "fx": -0.0015926529164861215,
+        "fz": -0.9999987317275397,
+        "rx": 0.9999987317275397,
+        "rz": -0.0015926529164861215
+      }
+    },
+    {
+      "label": "tomatoes at dusk",
+      "elapsed": 130.393,
+      "frame": 215,
+      "frameMs": 399.8999999999942,
+      "seconds": 26.816666666666425,
+      "tier": "performance",
+      "visible": true,
+      "x": -464.3480715565793,
+      "y": 8.25,
+      "z": -167.9767643837941,
+      "speed": 0,
+      "phase": "ground",
+      "surface": "garden",
+      "route": "pipe",
+      "keeper": {
+        "called": false,
+        "found": [
+          "garden"
+        ],
+        "open": true,
+        "stage": "read",
+        "route": "pipe",
+        "near": null
+      },
+      "yaw": 0.0015926535897933247,
+      "pitch": 0.3414998931884765,
+      "basis": {
+        "fx": -0.0015926529164861213,
+        "fz": -0.9999987317275397,
+        "rx": 0.9999987317275397,
+        "rz": -0.0015926529164861213
+      }
+    },
+    {
+      "label": "crossed the gap",
+      "elapsed": 160.755,
+      "frame": 341,
+      "frameMs": 883.2999999999884,
+      "seconds": 34.04999999999935,
+      "tier": "performance",
+      "visible": true,
+      "x": -469.1861465825381,
+      "y": 8.25,
+      "z": -177.96999705760845,
+      "speed": 0,
+      "phase": "ground",
+      "surface": "loft",
+      "route": "pipe",
+      "keeper": {
+        "called": false,
+        "found": [
+          "garden"
+        ],
+        "open": false,
+        "stage": "closed",
+        "route": "pipe",
+        "near": null
+      },
+      "yaw": 0.0015926535897933247,
+      "pitch": 0.3414998931884765,
+      "basis": {
+        "fx": -0.0015926529164861213,
+        "fz": -0.9999987317275397,
+        "rx": 0.9999987317275397,
+        "rz": -0.0015926529164861213
+      }
+    },
+    {
+      "label": "painted feather",
+      "elapsed": 180.279,
+      "frame": 389,
+      "frameMs": 150,
+      "seconds": 39.93333333333235,
+      "tier": "performance",
+      "visible": true,
+      "x": -466.0142047548921,
+      "y": 8.25,
+      "z": -185.12505793458007,
+      "speed": 0,
+      "phase": "ground",
+      "surface": "loft",
+      "route": "pipe",
+      "keeper": {
+        "called": false,
+        "found": [
+          "garden",
+          "feather"
+        ],
+        "open": true,
+        "stage": "read",
+        "route": "pipe",
+        "near": null
+      },
+      "yaw": 0.0015926535897933247,
+      "pitch": 0.3414998931884765,
+      "basis": {
+        "fx": -0.001592652916497474,
+        "fz": -0.9999987317275396,
+        "rx": 0.9999987317275396,
+        "rz": -0.001592652916497474
+      }
+    },
+    {
+      "label": "conversation",
+      "elapsed": 215.382,
+      "frame": 526,
+      "frameMs": 400,
+      "seconds": 49.299999999998484,
+      "tier": "performance",
+      "visible": true,
+      "x": -476.76460318164163,
+      "y": 8.25,
+      "z": -178.5645946273807,
+      "speed": 0,
+      "phase": "ground",
+      "surface": "loft",
+      "route": "pipe",
+      "keeper": {
+        "called": false,
+        "found": [
+          "garden",
+          "feather"
+        ],
+        "open": true,
+        "stage": "greet",
+        "route": "pipe",
+        "near": null
+      },
+      "yaw": 0.0015926535897933247,
+      "pitch": 0.3414998931884765,
+      "basis": {
+        "fx": -0.0015926529164834087,
+        "fz": -0.9999987317275396,
+        "rx": 0.9999987317275396,
+        "rz": -0.0015926529164834087
+      }
+    },
+    {
+      "label": "pigeon call",
+      "elapsed": 219.162,
+      "frame": 659,
+      "frameMs": 50,
+      "seconds": 49.299999999998484,
+      "tier": "performance",
+      "visible": true,
+      "x": -476.76460318164163,
+      "y": 8.25,
+      "z": -178.5645946273807,
+      "speed": 0,
+      "phase": "ground",
+      "surface": "loft",
+      "route": "pipe",
+      "keeper": {
+        "called": true,
+        "found": [
+          "garden",
+          "feather"
+        ],
+        "open": true,
+        "stage": "won",
+        "route": "pipe",
+        "near": null
+      },
+      "yaw": 0.0015926535897933247,
+      "pitch": 0.3414998931884765,
+      "basis": {
+        "fx": -0.0015926529164834087,
+        "fz": -0.9999987317275396,
+        "rx": 0.9999987317275396,
+        "rz": -0.0015926529164834087
+      }
+    },
+    {
+      "label": "all three finds",
+      "elapsed": 235.119,
+      "frame": 773,
+      "frameMs": 449.8999999999942,
+      "seconds": 53.23333333333159,
+      "tier": "performance",
+      "visible": true,
+      "x": -480.1311640861074,
+      "y": 8.25,
+      "z": -176.4025634556255,
+      "speed": 0,
+      "phase": "ground",
+      "surface": "loft",
+      "route": "pipe",
+      "keeper": {
+        "called": true,
+        "found": [
+          "garden",
+          "feather",
+          "note"
+        ],
+        "open": true,
+        "stage": "read",
+        "route": "pipe",
+        "near": null
+      },
+      "yaw": 0.0015926535897933247,
+      "pitch": 0.3414998931884765,
+      "basis": {
+        "fx": -0.0015926529164871843,
+        "fz": -0.9999987317275397,
+        "rx": 0.9999987317275397,
+        "rz": -0.0015926529164871843
+      }
+    },
+    {
+      "label": "saved on the roof",
+      "elapsed": 236.784,
+      "frame": 828,
+      "frameMs": 33.29999999998836,
+      "seconds": 53.28333333333159,
+      "tier": "performance",
+      "visible": true,
+      "x": -480.1311640861074,
+      "y": 8.25,
+      "z": -176.4025634556255,
+      "speed": 0,
+      "phase": "ground",
+      "surface": "loft",
+      "route": "pipe",
+      "keeper": {
+        "called": true,
+        "found": [
+          "garden",
+          "feather",
+          "note"
+        ],
+        "open": false,
+        "stage": "closed",
+        "route": "pipe",
+        "near": "note"
+      },
+      "yaw": 0.0015926535897933247,
+      "pitch": 0.3414998931884765,
+      "basis": {
+        "fx": -0.0015926529164859197,
+        "fz": -0.9999987317275397,
+        "rx": 0.9999987317275397,
+        "rz": -0.0015926529164859197
+      }
+    },
+    {
+      "label": "continued after reload",
+      "elapsed": 256.851,
+      "frame": 5,
+      "frameMs": 16.69999999999891,
+      "seconds": 54.166666666664874,
+      "tier": "performance",
+      "visible": true,
+      "x": -480.1311640861074,
+      "y": 8.25,
+      "z": -176.4025634556255,
+      "speed": 0,
+      "phase": "ground",
+      "surface": "loft",
+      "route": "pipe",
+      "keeper": {
+        "called": true,
+        "found": [
+          "garden",
+          "feather",
+          "note"
+        ],
+        "open": false,
+        "stage": "closed",
+        "route": "pipe",
+        "near": "note"
+      },
+      "yaw": 3.1422440088485493,
+      "pitch": 0.4,
+      "basis": {
+        "fx": 0.000488736077798637,
+        "fz": 0.999999880568516,
+        "rx": -0.999999880568516,
+        "rz": 0.000488736077798637
+      }
+    }
+  ],
+  "errors": [],
+  "motion": [
+    {
+      "frame": 2,
+      "time": 0.13333333333333333,
+      "x": -450,
+      "y": 0,
+      "z": -151,
+      "phase": "ground",
+      "surface": null
+    },
+    {
+      "frame": 140,
+      "time": 17.150000000000308,
+      "x": -466.5,
+      "y": 0.466666074806185,
+      "z": -159.1,
+      "phase": "climb",
+      "surface": null
+    },
+    {
+      "frame": 142,
+      "time": 17.41666666666696,
+      "x": -466.5,
+      "y": 0.95,
+      "z": -159.1,
+      "phase": "grab",
+      "surface": null
+    },
+    {
+      "frame": 143,
+      "time": 17.550000000000285,
+      "x": -466.5,
+      "y": 1.7035788255929187,
+      "z": -159.1,
+      "phase": "pull",
+      "surface": null
+    },
+    {
+      "frame": 146,
+      "time": 17.950000000000262,
+      "x": -466.5003716190139,
+      "y": 2.5,
+      "z": -160.68333303740314,
+      "phase": "ground",
+      "surface": "scaffold"
+    },
+    {
+      "frame": 158,
+      "time": 19.51666666666684,
+      "x": -466.5041400116331,
+      "y": 2.5,
+      "z": -161.3299999937003,
+      "phase": "slide",
+      "surface": "scaffold"
+    },
+    {
+      "frame": 161,
+      "time": 19.916666666666817,
+      "x": -466.505906461219,
+      "y": 2.5,
+      "z": -162.39999885872737,
+      "phase": "ground",
+      "surface": "scaffold"
+    },
+    {
+      "frame": 175,
+      "time": 21.783333333333378,
+      "x": -466.5,
+      "y": 2.9666660748061853,
+      "z": -163.4,
+      "phase": "climb",
+      "surface": null
+    },
+    {
+      "frame": 184,
+      "time": 22.949999999999978,
+      "x": -466.5,
+      "y": 6.7,
+      "z": -163.4,
+      "phase": "grab",
+      "surface": null
+    },
+    {
+      "frame": 185,
+      "time": 23.083333333333304,
+      "x": -466.5,
+      "y": 7.241687406635308,
+      "z": -163.4,
+      "phase": "pull",
+      "surface": null
+    },
+    {
+      "frame": 188,
+      "time": 23.48333333333328,
+      "x": -466.50022297140833,
+      "y": 8.25,
+      "z": -165.1399998224419,
+      "phase": "ground",
+      "surface": "garden"
+    },
+    {
+      "frame": 322,
+      "time": 31.616666666666152,
+      "x": -469.1786611138298,
+      "y": 8.36375,
+      "z": -172.00574270775655,
+      "phase": "air",
+      "surface": null
+    },
+    {
+      "frame": 328,
+      "time": 32.41666666666611,
+      "x": -469.1822286563631,
+      "y": 7.803750000000003,
+      "z": -174.24573986682685,
+      "phase": "drift",
+      "surface": null
+    },
+    {
+      "frame": 329,
+      "time": 32.549999999999436,
+      "x": -469.18245162777146,
+      "y": 7.681250000000002,
+      "z": -174.38573968926875,
+      "phase": "grab",
+      "surface": null
+    },
+    {
+      "frame": 330,
+      "time": 32.68333333333276,
+      "x": -469.18245162777146,
+      "y": 7.916220102309228,
+      "z": -174.38573968926875,
+      "phase": "pull",
+      "surface": null
+    },
+    {
+      "frame": 334,
+      "time": 33.11666666666607,
+      "x": -469.18282324678535,
+      "y": 8.25,
+      "z": -175.88333303740316,
+      "phase": "ground",
+      "surface": "loft"
+    }
+  ],
+  "passed": true,
+  "elapsedSeconds": 265.23
+}

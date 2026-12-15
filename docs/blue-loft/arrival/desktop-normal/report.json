@@ -1,0 +1,83 @@
+{
+  "reducedMotion": false,
+  "url": "http://127.0.0.1:3132/?tier=performance&hour=14",
+  "device": "desktop-normal",
+  "viewport": {
+    "width": 1280,
+    "height": 800
+  },
+  "browser": "151.0.7922.34",
+  "graphics": "SwiftShader",
+  "checks": [
+    "Zoom Out → Explore → Brooklyn Heights → Front door → active World frame with entry=window",
+    "first · live 3D promenade facing the bridge, Blue Loft stairs pin, Hagop intro and canvas focus",
+    "first · keyboard K without refocusing leaves ground and lands",
+    "Real WebGL context loss blocks gameplay and focuses Reload the game",
+    "retry · live 3D promenade facing the bridge, Blue Loft stairs pin, Hagop intro and canvas focus",
+    "retry · keyboard K without refocusing leaves ground and lands"
+  ],
+  "errors": [],
+  "roomMode": "3D",
+  "first": {
+    "url": "http://127.0.0.1:3132/world/index.html?entry=window&hour=14&tier=performance",
+    "frame": 2,
+    "draws": 33,
+    "tier": "performance",
+    "live": true,
+    "focused": true,
+    "debug": false,
+    "paused": false,
+    "x": -364,
+    "y": 0,
+    "z": -423,
+    "district": "heights",
+    "camera": "chase",
+    "inPromenade": true,
+    "facingBridge": 0.9962048242889202,
+    "waypoint": {
+      "x": -478,
+      "z": -156,
+      "label": "Blue Loft",
+      "source": "map"
+    },
+    "stairs": {
+      "x": -478,
+      "z": -156,
+      "yaw": 3.141592653589793
+    },
+    "pin": "Blue Loft",
+    "objective": "BLUE LOFT · BEHIND CRIB GARAGE"
+  },
+  "retry": {
+    "url": "http://127.0.0.1:3132/world/index.html?entry=window&hour=14&tier=performance",
+    "frame": 2,
+    "draws": 33,
+    "tier": "performance",
+    "live": true,
+    "focused": true,
+    "debug": false,
+    "paused": false,
+    "x": -364,
+    "y": 0,
+    "z": -423,
+    "district": "heights",
+    "camera": "chase",
+    "inPromenade": true,
+    "facingBridge": 0.9962048242889202,
+    "waypoint": {
+      "x": -478,
+      "z": -156,
+      "label": "Blue Loft",
+      "source": "map"
+    },
+    "stairs": {
+      "x": -478,
+      "z": -156,
+      "yaw": 3.141592653589793
+    },
+    "pin": "Blue Loft",
+    "objective": "BLUE LOFT · BEHIND CRIB GARAGE"
+  },
+  "recovery": "Recovered through Reload the game and Step outside",
+  "ok": true
+}

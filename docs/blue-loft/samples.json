@@ -56,10 +56,10 @@
           572
         ],
         "maxDraws": 63,
-        "maxVisibleTris": 100977,
+        "maxVisibleTris": 100993,
         "maxShadowDraws": 0,
-        "warmMedianMs": 188,
-        "warmMaxMs": 210
+        "warmMedianMs": 123,
+        "warmMaxMs": 141
       }
     },
     {
@@ -116,10 +116,10 @@
           800
         ],
         "maxDraws": 145,
-        "maxVisibleTris": 108446,
+        "maxVisibleTris": 108764,
         "maxShadowDraws": 60,
-        "warmMedianMs": 660,
-        "warmMaxMs": 737
+        "warmMedianMs": 579,
+        "warmMaxMs": 611
       }
     },
     {
@@ -176,10 +176,10 @@
           800
         ],
         "maxDraws": 270,
-        "maxVisibleTris": 112096,
+        "maxVisibleTris": 112992,
         "maxShadowDraws": 163,
-        "warmMedianMs": 1599,
-        "warmMaxMs": 2205
+        "warmMedianMs": 1462,
+        "warmMaxMs": 1510
       }
     },
     {
@@ -236,10 +236,10 @@
           800
         ],
         "maxDraws": 277,
-        "maxVisibleTris": 115940,
+        "maxVisibleTris": 116836,
         "maxShadowDraws": 166,
-        "warmMedianMs": 1674,
-        "warmMaxMs": 1806
+        "warmMedianMs": 1576,
+        "warmMaxMs": 1657
       }
     },
     {
@@ -290,10 +290,10 @@
           572
         ],
         "maxDraws": 54,
-        "maxVisibleTris": 82184,
+        "maxVisibleTris": 82200,
         "maxShadowDraws": 0,
-        "warmMedianMs": 128,
-        "warmMaxMs": 173
+        "warmMedianMs": 101,
+        "warmMaxMs": 107
       }
     },
     {
@@ -336,18 +336,18 @@
       },
       "after": {
         "file": "frames/after-desktop-roof-dusk-balanced.jpg",
-        "jpegSha256": "ff41adeefad8c0b45afff56ea37a226abf3cbcc3d348b456a7ebbcfb42b11a72",
-        "rgbaSha256": "474e94db58da42e2ed97bce6f0a18012e7a7fd609bd7b31d97a2acdc3ac45aaa",
+        "jpegSha256": "e8eb488100356fc6b6a8ed347f74cdb3e0820e135c61fe31dd12b41fdd6f9786",
+        "rgbaSha256": "a848159db675d49c2d3c038f1bedda7fd43a58fdb19b1b87bac59cc815420c82",
         "gpu": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1)",
         "nativeRenderSize": [
           1280,
           800
         ],
         "maxDraws": 132,
-        "maxVisibleTris": 89989,
+        "maxVisibleTris": 90307,
         "maxShadowDraws": 53,
-        "warmMedianMs": 682,
-        "warmMaxMs": 692
+        "warmMedianMs": 474,
+        "warmMaxMs": 482
       }
     },
     {
@@ -390,18 +390,18 @@
       },
       "after": {
         "file": "frames/after-desktop-roof-dusk-high.jpg",
-        "jpegSha256": "2c7246c060871f6c4f1393f2f96a082fb2170f46fb33db867d332537d956fc4a",
-        "rgbaSha256": "9d3d9a917e77efb5b11dcd4a318f1cde18bec5a22be37df74bae1403e9358f42",
+        "jpegSha256": "323ec73302805909b418eea09736f65006ae9f5b1886cf4456d2b847b7d4f1dd",
+        "rgbaSha256": "f6a3e473f5a7cc35a25b7b3a0216d75527c391aad182d87f9ce30eac2666bc97",
         "gpu": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1)",
         "nativeRenderSize": [
           1280,
           800
         ],
         "maxDraws": 246,
-        "maxVisibleTris": 98273,
+        "maxVisibleTris": 99169,
         "maxShadowDraws": 137,
-        "warmMedianMs": 1498,
-        "warmMaxMs": 1828
+        "warmMedianMs": 1408,
+        "warmMaxMs": 1479
       }
     },
     {
@@ -444,18 +444,18 @@
       },
       "after": {
         "file": "frames/after-desktop-roof-dusk-ultra.jpg",
-        "jpegSha256": "b2acef54f389326b4ca4e02c28c8c64128dcad3816e8334de5d462057c22c7e1",
-        "rgbaSha256": "df12f073272d7f62be71dab6efef0a1c357f4a0a4cb08678928ceec7ae7cd04f",
+        "jpegSha256": "13a4388f1c117e5f674ff52ed22ba7f33dce7c04d0af48a60472e0c0a0c48ff9",
+        "rgbaSha256": "44512213508bb0636c7424772d469566f34ca2f630b7ed0b3b51640730ee4c88",
         "gpu": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1)",
         "nativeRenderSize": [
           1280,
           800
         ],
         "maxDraws": 249,
-        "maxVisibleTris": 99464,
+        "maxVisibleTris": 100360,
         "maxShadowDraws": 134,
-        "warmMedianMs": 1993,
-        "warmMaxMs": 2819
+        "warmMedianMs": 1516,
+        "warmMaxMs": 1578
       }
     },
     {
@@ -512,10 +512,10 @@
           844
         ],
         "maxDraws": 43,
-        "maxVisibleTris": 70306,
+        "maxVisibleTris": 70322,
         "maxShadowDraws": 0,
         "warmMedianMs": 56,
-        "warmMaxMs": 124
+        "warmMaxMs": 66
       }
     },
     {
@@ -572,10 +572,10 @@
           844
         ],
         "maxDraws": 117,
-        "maxVisibleTris": 77629,
+        "maxVisibleTris": 77947,
         "maxShadowDraws": 60,
-        "warmMedianMs": 183,
-        "warmMaxMs": 233
+        "warmMedianMs": 207,
+        "warmMaxMs": 249
       }
     },
     {
@@ -632,10 +632,10 @@
           844
         ],
         "maxDraws": 172,
-        "maxVisibleTris": 78993,
+        "maxVisibleTris": 79889,
         "maxShadowDraws": 101,
-        "warmMedianMs": 380,
-        "warmMaxMs": 431
+        "warmMedianMs": 254,
+        "warmMaxMs": 261
       }
     },
     {
@@ -692,10 +692,10 @@
           844
         ],
         "maxDraws": 179,
-        "maxVisibleTris": 82837,
+        "maxVisibleTris": 83733,
         "maxShadowDraws": 104,
-        "warmMedianMs": 275,
-        "warmMaxMs": 291
+        "warmMedianMs": 288,
+        "warmMaxMs": 288
       }
     },
     {
@@ -746,10 +746,10 @@
           844
         ],
         "maxDraws": 37,
-        "maxVisibleTris": 56745,
+        "maxVisibleTris": 56761,
         "maxShadowDraws": 0,
-        "warmMedianMs": 37,
-        "warmMaxMs": 61
+        "warmMedianMs": 38,
+        "warmMaxMs": 46
       }
     },
     {
@@ -792,18 +792,18 @@
       },
       "after": {
         "file": "frames/after-phone-roof-dusk-balanced.jpg",
-        "jpegSha256": "0f7b07eb5004870095360c8202c5b9d613218a00925e516305ac6efa5f93a4ec",
-        "rgbaSha256": "c5526fadf1d91a74cd80b0852637136dbc92e48b82ccee349dce4e5c9bc7e7c5",
+        "jpegSha256": "7cf3baf8cb7cfd82d04ca81eed5a71a8a97d3c5f0dd25cdcd7a8cb63c3523118",
+        "rgbaSha256": "8438680fa6c92bf0466a2f416162b90f0d1fdbaa1eabd295bc354591547cf6ab",
         "gpu": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1)",
         "nativeRenderSize": [
           390,
           844
         ],
         "maxDraws": 102,
-        "maxVisibleTris": 58305,
+        "maxVisibleTris": 58623,
         "maxShadowDraws": 53,
-        "warmMedianMs": 157,
-        "warmMaxMs": 163
+        "warmMedianMs": 156,
+        "warmMaxMs": 195
       }
     },
     {
@@ -846,18 +846,18 @@
       },
       "after": {
         "file": "frames/after-phone-roof-dusk-high.jpg",
-        "jpegSha256": "4ad95f70d621f6e429dff73e8e596e9e55ab7f4cd23d35f64e301cc1e649ea75",
-        "rgbaSha256": "7b1640e75a855dd2e826ae4e937e03d84ce8d69a98590b7b571ac935baab5a81",
+        "jpegSha256": "980f340843ee89eb3185145e3f52824d30970a94594b7191ffaeb93eb51f2aae",
+        "rgbaSha256": "b07ed9370ebe1360cf90ec88468b2ec8c572978326cd53583eb197d3b70043b5",
         "gpu": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1)",
         "nativeRenderSize": [
           390,
           844
         ],
         "maxDraws": 152,
-        "maxVisibleTris": 63508,
+        "maxVisibleTris": 64404,
         "maxShadowDraws": 85,
-        "warmMedianMs": 196,
-        "warmMaxMs": 204
+        "warmMedianMs": 208,
+        "warmMaxMs": 215
       }
     },
     {
@@ -900,18 +900,18 @@
       },
       "after": {
         "file": "frames/after-phone-roof-dusk-ultra.jpg",
-        "jpegSha256": "965cc5a9a5cb22703505b325b9e5b3bfdaeaae4a3189d0717113c2984b476efc",
-        "rgbaSha256": "d16d7623f4c3a1affc9ef331d15be364f4e50c6f521a0cca1e24ec5afb9e09d5",
+        "jpegSha256": "f90eca01f1f5adc41037d1fd4267b1e736dcfdeb321d850ccb69b472d49211b3",
+        "rgbaSha256": "ca823a70adf9bf0513aa86aee21a8e718abbb6e40d93f657e676a0a617a6e8cd",
         "gpu": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1)",
         "nativeRenderSize": [
           390,
           844
         ],
         "maxDraws": 150,
-        "maxVisibleTris": 63508,
+        "maxVisibleTris": 64404,
         "maxShadowDraws": 83,
-        "warmMedianMs": 253,
-        "warmMaxMs": 255
+        "warmMedianMs": 255,
+        "warmMaxMs": 256
       }
     }
   ],
@@ -942,7 +942,7 @@
         -179.55,
         1.8
       ],
-      "sha256": "f3d02f9640fce2933fbac8aa8ae61218219fb1549fb336ad90caf298ad4920fe"
+      "sha256": "b2990b37ee2ecbeb4d8ae194382794999ab5e8c56dd1c87b305886dae034228d"
     },
     {
       "file": "garden.jpg",

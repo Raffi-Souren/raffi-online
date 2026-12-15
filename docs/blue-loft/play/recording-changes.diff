@@ -1,0 +1,15 @@
+--- a/public/world/tools/loft-play-smoke.mjs
++++ b/public/world/tools/loft-play-smoke.mjs
+@@ -219,0 +220 @@
++  await page.waitForTimeout(1500)
+@@ -226,0 +228,4 @@
++  // Leave the resumed street visible. A software compositor can still be
++  // displaying the loading card when the first simulation tick is ready.
++  await page.waitForFunction(frame => window.__loftTour.state.frame >= frame + 14, loaded.frame)
++  await page.waitForTimeout(2000)
+@@ -235,0 +241,5 @@
++  // Pause halfway down Willow Place for a look at the club mural.
++  if (!mobile) {
++    await walk('x', -461.5)
++    await mark('along Willow Place')
++  }
