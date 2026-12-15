@@ -4,6 +4,7 @@ import test from 'node:test'
 
 import {
   compilePursuitRoster,
+  canReachForArrest,
   complianceTuning,
   createContactTracker,
   stepContactTracker,
@@ -12,6 +13,7 @@ import {
   rosterSummary,
   groundUnitNear,
 } from '../game/pursuit-core.js'
+import { LOFT } from '../game/loft-layout-core.js'
 
 const npcs = JSON.parse(fs.readFileSync(new URL('../data/npcs.json', import.meta.url), 'utf8'))
 const fixture = {
@@ -76,6 +78,18 @@ const fixture = {
     spawnDistance: { min: 55, max: 110 },
   },
 }
+
+test('street patrols can reach a normal jump but cannot hold contact through an elevated floor', () => {
+  for (const tier of [2, 3]) {
+    const patrol = compilePursuitRoster(fixture, tier).find(slot => slot.canCatch)
+    assert.equal(canReachForArrest(patrol, 0, 0), true)
+    assert.equal(canReachForArrest(patrol, 0, 1.17), true)
+    for (const { y } of LOFT.surfaces) assert.equal(canReachForArrest(patrol, 0, y), false)
+    assert.equal(canReachForArrest(patrol, LOFT.keeper.y, LOFT.keeper.y), true)
+  }
+  const drone = compilePursuitRoster(fixture, 1)[0]
+  assert.equal(canReachForArrest(drone, drone.hoverY, drone.hoverY), false)
+})
 
 test('tier-to-pursuer compilation from an independent fixture', () => {
   const t1 = compilePursuitRoster(fixture, 1)

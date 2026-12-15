@@ -431,6 +431,40 @@ button:focus-visible { outline: 3px solid var(--paper); outline-offset: 4px; }
   pointer-events: auto;
 }
 #btn-exit { color: var(--pink); border-color: var(--pink); }
+/* Two thumb columns. SLIDE trades places with INTERACT. The running,
+   jumping and camera buttons stay put through a change in context. */
+#touch.on-foot #btn-jump { grid-area: 1 / 1; color: #b2e5ff; border-color: #83caff; }
+#touch.on-foot #btn-slide { grid-area: 1 / 2; }
+#touch.on-foot #btn-action { grid-row: 1; }
+@media (min-width: 601px) and (min-height: 541px) {
+  #touch.on-foot #btn-slide { width: 96px; height: 96px; }
+}
+#touch.on-foot #btn-second { grid-area: 2 / 2; }
+#touch.on-foot #btn-punch { grid-area: 2 / 1; }
+#touch.on-foot #btn-radio { grid-area: 3 / 1; }
+#touch.on-foot #btn-cam { grid-area: 3 / 2; }
+#loft-grip {
+  position: absolute;
+  top: 31%;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 5px 10px;
+  background: rgb(16 24 34 / 86%);
+  border-radius: 3px;
+  font: 700 11px Tahoma, sans-serif;
+  letter-spacing: .09em;
+  color: #e8f6ff;
+  pointer-events: none;
+}
+#grip-left { margin-left: 7px; width: 76px; vertical-align: middle; }
+#grip-left::-webkit-meter-bar { background: #344456; border: 0; }
+#grip-left::-webkit-meter-optimum-value { background: #96dbff; }
+@media (max-height: 540px) and (orientation: landscape) {
+  #hud #touch.on-foot #btn-slide, #hud #touch.on-foot #btn-action { grid-area: 1 / 3; }
+  #hud #touch.on-foot #btn-second { grid-area: 1 / 2; }
+  #touch.on-foot #btn-radio { grid-area: 2 / 2; }
+  #touch.on-foot #btn-cam { grid-area: 2 / 3; }
+}
 .tbtn.hint { animation: action-hint 0.8s steps(2) infinite; }
 @keyframes action-hint {
   50% { color: #111827; background: var(--amber); box-shadow: 0 0 0 5px rgba(255, 194, 58, 0.25); }
@@ -1297,6 +1331,14 @@ body.photo-mode #hud, body.photo-mode #side-activities { visibility: hidden; }
   will-change: transform;
 }
 #ride-cue.show { opacity: 1; }
+/* On a narrow phone the offscreen car arrow crosses the opening lines.
+   Let Jules finish and the movement tip clear before pointing at the car. */
+@media (max-width: 700px) {
+  #subtitle.show ~ #ride-cue, #toast.show ~ #ride-cue { opacity: 0; }
+}
+@media (max-width: 700px) and (orientation: portrait) {
+  #hud:has(#subtitle.caption.show) #toast { top: calc(308px + var(--safe-t)); }
+}
 .ride-cue-tag {
   padding: 5px 10px;
   color: #111827;

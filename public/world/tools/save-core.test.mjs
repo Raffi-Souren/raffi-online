@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import test from 'node:test'
 import { SAVE_SLOTS, SAVE_VERSION, validateSaveRecord, saveSummary } from '../game/save-core.js'
+import { LOFT } from '../game/loft-layout-core.js'
 
 const catalog = Object.fromEntries(['world', 'missions', 'vehicles', 'radio', 'conversations'].map((name) =>
   [name, JSON.parse(fs.readFileSync(new URL(`../data/${name}.json`, import.meta.url), 'utf8'))]))
@@ -21,6 +22,27 @@ test('a save round-trips three manual slots and the separate autosave without en
   assert.deepEqual(validateSaveRecord(JSON.stringify(first.save), catalog), first)
   assert.deepEqual(first.save.unlocked, ['deal-clock'])
   assert.equal(saveSummary(first.save, catalog).location, catalog.world.districts.find((district) => district.id === 'heights').name)
+})
+
+test('loft saves keep only valid standing surfaces and never trust a stored altitude', () => {
+  for (const { id, x, z } of LOFT.surfaces) {
+    const player = { x, z, yaw: 0, loftSurface: id, loftRoute: 'escape' }
+    const parsed = validateSaveRecord({ ...record(), player: { ...player, y: 1000, phase: 'climb' } }, catalog)
+    assert.deepEqual(parsed.save.player, player)
+    assert.deepEqual(validateSaveRecord(JSON.stringify(parsed.save), catalog), parsed)
+  }
+})
+
+test('street saves, rides and mission briefings cannot place the player on an unrelated roof', () => {
+  const street = record().player
+  const roof = { x: LOFT.keeper.x, z: LOFT.keeper.z, yaw: 0 }
+  const parse = (point, other = {}) => validateSaveRecord({
+    ...record(), ...other, player: { ...point, loftSurface: 'loft', loftRoute: '__proto__' },
+  }, catalog).save.player
+  assert.deepEqual(parse(street), validateSaveRecord(record(), catalog).save.player)
+  assert.deepEqual(parse(roof), { ...roof, loftSurface: 'loft' })
+  assert.deepEqual(parse(roof, { activeMission: 'deal-clock' }), roof)
+  assert.deepEqual(parse(roof, { vehicle: { archetype: 'compact' } }), roof)
 })
 
 test('damaged, oversized and future save formats fail before a game can mutate', () => {

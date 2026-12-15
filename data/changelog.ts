@@ -33,6 +33,7 @@ export const CHANGELOG: readonly ChangeDay[] = [
   {
     date: "2026-12-15",
     changes: [
+      { kind: "new", open: "world", text: "Find the Blue Loft behind Crib Garage. Take the stairs, climb the fire escape or jump from the garden roof, then ask Hagop how to call his pigeons." },
       { kind: "fix", open: "world", text: "Waterfront Line recognizes your board, tricks pay on clean landings, and passengers wait in the car you picked them up in. Performance loads fewer textures and the higher settings draw fewer shadows." },
       { kind: "fix", open: "room", text: "Swipe all the way around the room in either direction, past the fireplace and the Ronaldinho jersey." },
     ],

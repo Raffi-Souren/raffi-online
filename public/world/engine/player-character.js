@@ -2,6 +2,8 @@
 import * as THREE from 'three'
 import { clone } from '../vendor/utils/SkeletonUtils.js'
 import { createBoardPose } from './humanoid-pose.js'
+import { createLoftPose } from '../game/loft-poses.js'
+import { traversalPose } from './loft-poses-core.js'
 import { loadPopulationTemplate } from './population.js'
 import { HUMAN_GAIT, gaitPhaseRate, gaitWeights } from '../game/locomotion-core.js'
 import { bus, data } from './state.js'
@@ -46,7 +48,7 @@ function createRig(template, low, look) {
     const action = actions.get(name)
     if (action) { action.setLoop(THREE.LoopOnce, 1); action.clampWhenFinished = true }
   }
-  return { model, dressed, boardPose: createBoardPose(model), ownedMaterials, ownedSkeletons, meshCount, triangleCount, mixer, actions, spine: model.getObjectByName('spine_03') || model.getObjectByName('spine_02') }
+  return { model, dressed, boardPose: createBoardPose(model), loftPose: createLoftPose(model), ownedMaterials, ownedSkeletons, meshCount, triangleCount, mixer, actions, spine: model.getObjectByName('spine_03') || model.getObjectByName('spine_02') }
 }
 
 /** Await during the real loading screen; a failed asset load remains observable. */
@@ -55,7 +57,7 @@ export async function createPlayerCharacter(player, { tier = 'medium', surfaceRo
   let low = tier === 'low' || tier === 'performance'
   const template = await loadCharacterTemplate(low)
   let currentLook = look
-  let { model, dressed, boardPose, ownedMaterials, ownedSkeletons, meshCount, triangleCount, mixer, actions, spine } = createRig(template, low, currentLook)
+  let { model, dressed, boardPose, loftPose, ownedMaterials, ownedSkeletons, meshCount, triangleCount, mixer, actions, spine } = createRig(template, low, currentLook)
   const visual = new THREE.Group()
   visual.name = 'player-character'
   visual.userData.authoredCharacter = true
@@ -231,10 +233,11 @@ export async function createPlayerCharacter(player, { tier = 'medium', surfaceRo
       next.model.scale.copy(model.scale)
       visual.add(next.model); visual.remove(model)
       mixer.stopAllAction(); mixer.uncacheRoot(model)
+      loftPose.dispose()
       dressed.dispose()
       for (const material of ownedMaterials) material.dispose()
       for (const skeleton of ownedSkeletons) skeleton.dispose()
-      ;({ model, dressed, boardPose, ownedMaterials, ownedSkeletons, meshCount, triangleCount, mixer, actions, spine } = next)
+      ;({ model, dressed, boardPose, loftPose, ownedMaterials, ownedSkeletons, meshCount, triangleCount, mixer, actions, spine } = next)
       spineRest = null
       low = nextLow
       Object.assign(stats, { lod: low ? 'low' : 'standard', meshes: meshCount, triangles: triangleCount })
@@ -257,6 +260,7 @@ export async function createPlayerCharacter(player, { tier = 'medium', surfaceRo
       if (!Number.isFinite(dt) || dt <= 0) return
       const p = state.player
       const vehicle = state.mode === 'vehicle' ? player.vehicle : null
+      const move = state.mode === 'foot' && !state.interior ? p.traversal : null
       const car = vehicle && !vehicle.riderVisible
       const skating = vehicle?.kind === 'skateboard'
       model.rotation.y = skating ? Math.PI / 2 : 0
@@ -284,7 +288,9 @@ export async function createPlayerCharacter(player, { tier = 'medium', surfaceRo
         if (skating) target.y += .022 + Math.max(0, (player.skatePose?.riderHop || 0) - (player.skatePose?.boardHop || 0))
         rotation.copy(player.group.quaternion)
       } else {
-        const height = surfaceOffset(p, state.interior)
+        // Once above street level the controller already owns the floor. A
+        // ray near a ledge must never lift the hanging actor onto the roof.
+        const height = move && (!move.grounded || move.surface) ? 0 : surfaceOffset(p, state.interior)
         groundOffset += (height - groundOffset) * (1 - Math.exp(-18 * dt))
         stats.groundOffset = groundOffset
         target.set(p.x, (p.y || 0) + groundOffset, p.z)
@@ -303,10 +309,11 @@ export async function createPlayerCharacter(player, { tier = 'medium', surfaceRo
       visual.visible = true
       interactionTime = Math.max(0, interactionTime - dt)
       const walking = !transition && interactionTime === 0 && !car && !vehicle
+      const pose = walking && traversalPose(move, p.y)
       if (!transition && interactionTime === 0) {
         if (car) select('drive')
         else if (vehicle) select('idle')
-        else updateGait(Math.abs(p.speed || 0), dt)
+        else updateGait(Math.abs(p.speed || 0) * (pose ? 1 - (pose.plant ?? 1) : 1), dt)
       }
       // Take last frame's layers off before the clip steps: three.js rewrites a
       // bone only when its animated value changes, and the board idle holds the
@@ -315,9 +322,14 @@ export async function createPlayerCharacter(player, { tier = 'medium', surfaceRo
       if (spine && spineRest) spine.quaternion.copy(spineRest)
       spineRest = null
       boardPose.restore()
+      loftPose.restore()
       mixer.update(dt)
-      if (walking) detectFootfalls(Math.abs(p.speed || 0), dt, state.time || 0)
+      if (walking && !pose) detectFootfalls(Math.abs(p.speed || 0), dt, state.time || 0)
       else feet = null
+      if (pose) {
+        loftPose.update(pose, move.phase === 'drift')
+        stats.animation = move.phase === 'ground' ? 'land' : move.phase
+      }
       if (skating) boardPose.update(player.skatePose || {}, Math.abs(p.speed || 0), state.time || 0)
       // Small upper-body anticipation makes stationary turns legible while
       // respecting the authored lower-body locomotion and collision heading.
@@ -333,6 +345,7 @@ export async function createPlayerCharacter(player, { tier = 'medium', surfaceRo
       mixer.stopAllAction()
       mixer.uncacheRoot(model)
       visual.removeFromParent()
+      loftPose.dispose()
       dressed.dispose()
       for (const material of ownedMaterials) material.dispose()
       for (const skeleton of ownedSkeletons) skeleton.dispose()

@@ -15,6 +15,8 @@ import { makePed, animatePed } from '../gen/peds.js'
 import { kickflipPose, catchGrind, stepGrind, grindPoints } from './skate-core.js'
 import { makeVehicle, animateVehicle } from '../gen/vehicles.js'
 import { createLocomotion, movementTuning, stepLocomotion, withinCoyote } from './locomotion-core.js'
+import { LOFT } from './loft-layout-core.js'
+import { createTraversal, finishTraversal, nearLoft, prepareTraversal, standingSurface, traversalCollision } from './traversal-core.js'
 import { canBump, planBump } from './bump-core.js'
 import { bumpReaction, startScrap, temperament } from './scrap-core.js'
 import { KNOCKDOWN, shouldKnockDown, startKnockdown, knockdownEnds } from './knockdown-core.js'
@@ -54,6 +56,7 @@ export const player = {
   steerBias: 0,
   /** On-foot momentum, facing and posture (game/locomotion-core.js). */
   loco: createLocomotion(0),
+  traversal: createTraversal(),
   /** Seconds left of a bump stagger (reduced stride). */
   stagger: 0,
   /** Whether the last step slid along a wall (a brush slows the stride a touch). */
@@ -70,7 +73,14 @@ const KICKFLIP = {
   minSpeed: 1.2,
 }
 
+function resetTraversal(disarm = false) {
+  const traversal = createTraversal()
+  traversal.disarm = disarm
+  state.player.traversal = player.traversal = traversal
+}
+
 export function initPlayer(scene, materials, atlas) {
+  resetTraversal()
   player.blockedTime = 0
   const ped = makePed(
     data.npcs,
@@ -187,6 +197,7 @@ export function findNearbyVehicle(vehicles, x, z) {
 
 export function enterVehicle(v) {
   if (!v) return false
+  resetTraversal(true)
   player.blockedTime = 0
   v.occupied = true
   player.vehicle = v
@@ -280,6 +291,7 @@ export function exitVehicle(collisionWorld = null) {
   player.vehicle = null
   player.skatePose = null
   state.mode = 'foot'
+  resetTraversal(true)
   state.player.vehicle = null
   state.player.mountCameraHeight = null
   state.player.mountMapRadius = null
@@ -293,6 +305,7 @@ export function teleportPlayer(x, z, yaw = state.player.yaw) {
   // Reload/fast travel cancels transient air states before releasing ownership.
   player.trick = player.grind = player.skateLanding = player.skatePose = null
   if (player.vehicle) exitVehicle()
+  resetTraversal(true)
   player.blockedTime = 0
   const p = state.player
   p.x = x
@@ -302,8 +315,22 @@ export function teleportPlayer(x, z, yaw = state.player.yaw) {
   p.vx = 0
   p.vz = 0
   p.speed = 0
+  player.loco = createLocomotion(yaw)
   player.group.visible = true
   syncPlayerVisual()
+}
+
+export function restoreLoftSurface(surfaceId, x, z, yaw, route) {
+  const surface = standingSurface(LOFT, surfaceId, x, z)
+  if (!surface || !Number.isFinite(yaw)) return false
+  teleportPlayer(x, z, yaw)
+  state.player.y = surface.y
+  const s = player.traversal
+  s.surface = surfaceId
+  s.groundY = surface.y
+  s.route = surface.route || (['stairs', 'escape', 'pipe'].includes(route) ? route : null)
+  syncPlayerVisual()
+  return true
 }
 
 /**
@@ -375,9 +402,21 @@ function updateWalking(dt, input, world, beatPhase) {
   p.vz = loco.vz
 
   const startX = p.x, startZ = p.z
+  const traversal = player.traversal
+  if (!input.jump || input.jumpPressed) traversal.disarm = false
+  const enabled = !state.interior && !rooted && !traversal.disarm
+  const layout = nearLoft(LOFT, p) ? LOFT : null
+  const command = {
+    x: wantX, z: wantZ, jump: enabled && input.jump,
+    jumpPressed: enabled && input.jumpPressed, slide: enabled && (input.slide || input.slidePressed),
+  }
+  p.yaw = loco.yaw
+  prepareTraversal(traversal, p, command, dt, layout)
+  loco.yaw = p.yaw
   const approachX = p.vx, approachZ = p.vz
   const bodies = actorCollisionBodies(player.group.parent?.children, p.x, p.z, player.group, 12, p.y)
-  const res = slideCircle(world, p.x, p.z, p.vx * dt, p.vz * dt, PLAYER_RADIUS, bodies)
+  const solids = traversalCollision(world, layout, p, traversal, bodies)
+  const res = slideCircle(solids, p.x, p.z, p.vx * dt, p.vz * dt, PLAYER_RADIUS, bodies)
   let wall = false
   for (const contact of res.touched) {
     // Keep only the velocity that runs along each surface.
@@ -395,14 +434,13 @@ function updateWalking(dt, input, world, beatPhase) {
   const bounded = clampToBounds(res.x, res.z, data.world.bounds, 6)
   p.x = bounded.x
   p.z = bounded.z
-  p.y = res.y
+  finishTraversal(traversal, p, command, dt, layout, res.y, tuning)
 
   p.speed = dt > 0 ? Math.hypot(p.x - startX, p.z - startZ) / dt : 0
   player.blockedTime = mag > 0.1 && res.hit && p.speed < 0.25
     ? player.blockedTime + dt
     : 0
   // Facing turns on the core's spring; it never snaps to a new heading.
-  p.yaw = loco.yaw
   p.lean = loco.lean
   p.pitch = loco.pitch
   p.stride = loco.stride
@@ -465,7 +503,8 @@ export function settlePlayerContacts(world) {
   if (state.mode !== 'foot' || !player.group) return
   const p = state.player
   const bodies = actorCollisionBodies(player.group.parent?.children, p.x, p.z, player.group, 12, p.y)
-  const resolved = resolveCircle(world, p.x, p.z, PLAYER_RADIUS, 4, bodies)
+  const solids = traversalCollision(world, nearLoft(LOFT, p) ? LOFT : null, p, player.traversal, bodies)
+  const resolved = resolveCircle(solids, p.x, p.z, PLAYER_RADIUS, 4, bodies)
   const bounded = clampToBounds(resolved.x, resolved.z, data.world.bounds, 6)
   p.x = bounded.x
   p.z = bounded.z

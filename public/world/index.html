@@ -7,6 +7,7 @@
 <title>RAFFI WORLD — After hours</title>
 <link rel="icon" href="./icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="./style.css">
+<link rel="stylesheet" href="./game/loft-keeper.css">
 <script type="importmap">
 {
   "imports": {
@@ -72,12 +73,15 @@
     </div>
 
     <!-- Touch controls -->
+    <div id="loft-grip" class="hidden"><label for="grip-left">GRIP</label><meter id="grip-left" min="0" max="1" low="0.24" high="0.5" optimum="1" value="1"></meter></div>
     <div id="touch" class="hidden">
       <button id="btn-pause" class="tbtn pause-btn" aria-label="Pause game">PAUSE</button>
       <button id="btn-phone" class="tbtn pause-btn" aria-label="Open Raf’s phone">PHONE</button>
       <div id="stick-zone"><div id="stick-base"><div id="stick-knob"></div></div></div>
       <div id="buttons">
         <button id="btn-action" class="tbtn primary">ENTER</button>
+        <button id="btn-slide" class="tbtn hidden">SLIDE</button>
+        <button id="btn-jump" class="tbtn hidden" aria-label="Jump, hold to climb or slow a fall">JUMP</button>
         <button id="btn-second" class="tbtn">RUN</button>
         <button id="btn-punch" class="tbtn small" aria-label="Punch (J)">PUNCH</button>
         <button id="btn-handbrake" class="tbtn small hidden" aria-label="Hold handbrake">DRIFT</button>
@@ -201,6 +205,8 @@
         <div class="pc-grid">
           <span class="pc-key">ARROWS / WASD</span><span class="pc-what">move · steer (goes where you press)</span>
           <span class="pc-key">SHIFT / ↑ ↑</span><span class="pc-what">run · hold the second forward press</span>
+          <span class="pc-key">K / SPACE</span><span class="pc-what">jump · hold to climb or open your windbreaker on a long fall. Use K near an interaction.</span>
+          <span class="pc-key">Z</span><span class="pc-what">slide under a low rail · try the blue stairs behind Crib Garage</span>
           <span class="pc-key">J</span><span class="pc-what">punch · people react and Heat rises</span>
           <span class="pc-key">F / FLIP</span><span class="pc-what">kickflip · pop onto a rail · hop off a grind</span>
           <span class="pc-key">E / ENTER</span><span class="pc-what">talk · enter / exit ride</span>
@@ -212,9 +218,9 @@
           <span class="pc-key">SCROLL</span><span class="pc-what">camera distance</span>
           <span class="pc-key">TAB / ESC</span><span class="pc-what">pause</span>
           <span class="pc-key">P · M</span><span class="pc-what">phone · map</span>
-          <span class="pc-key">GAMEPAD</span><span class="pc-what">left stick move · right stick look · RT/LT gas/brake · A talk/enter · B run · X punch · Y radio · RB drift · LB camera · Start pause · Select phone</span>
+          <span class="pc-key">GAMEPAD</span><span class="pc-what">left stick move · right stick look · RT/LT gas/brake · A talk/enter · B run · X punch · Y radio · RB jump or drift · LT slide · LB camera · Start pause · Select phone</span>
         </div>
-        <div class="pc-touch">TOUCH — left thumb: stick to move / steer · right: GAS, BRAKE, RADIO, CAM</div>
+        <div class="pc-touch">TOUCH · Steer with your left thumb. Hold JUMP to climb or slow a fall. Tap SLIDE under a low rail.</div>
       </div>
       <div class="pause-foot">C cycles street, overhead, isometric and chase views. Minimize the game window to keep your session open.</div>
     </div>

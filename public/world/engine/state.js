@@ -124,6 +124,7 @@ export const bus = {
 const params = new URLSearchParams(location.search)
 
 export const query = {
+  fromWindow: params.get('entry') === 'window',
   debug: params.get('debug') === '1',
   seed: params.get('seed') || null,
   to: sanitizeName(params.get('to')),

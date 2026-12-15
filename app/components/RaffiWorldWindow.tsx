@@ -23,6 +23,7 @@ const CrateQuestGame = dynamic(() => import("./CrateQuestGame"), {
 
 interface RaffiWorldWindowProps {
   inRoom: boolean
+  fromWindow?: boolean
   /** The iframe stays mounted when hidden so reopening preserves the run. */
   isOpen: boolean
   onClose: () => void
@@ -36,10 +37,11 @@ interface RaffiWorldWindowProps {
 const WORLD_SRC = "/world/index.html"
 const FORWARDED_WORLD_PARAMS = ["debug", "auto", "seed", "to", "grade", "district", "hour", "lowfi", "quality", "tier"]
 
-function resolveWorldSrc() {
+function resolveWorldSrc(fromWindow: boolean) {
   if (typeof window === "undefined") return WORLD_SRC
   const incoming = new URLSearchParams(window.location.search)
   const forwarded = new URLSearchParams()
+  if (fromWindow) forwarded.set("entry", "window")
   for (const key of FORWARDED_WORLD_PARAMS) {
     const value = incoming.get(key)
     if (value !== null) forwarded.set(key, value)
@@ -51,9 +53,9 @@ function resolveWorldSrc() {
 // The strip above an immersive World that holds the floating Back and window controls.
 const IMMERSIVE_STRIP = "calc(env(safe-area-inset-top, 0px) + 60px)"
 
-export default function RaffiWorldWindow({ isOpen, onClose, onOpenShelf, cheatRequest, onOpenLab, inRoom }: RaffiWorldWindowProps) {
+export default function RaffiWorldWindow({ isOpen, onClose, onOpenShelf, cheatRequest, onOpenLab, inRoom, fromWindow = false }: RaffiWorldWindowProps) {
   // Resolve once: changing iframe src would restart the game.
-  const [src] = useState(resolveWorldSrc)
+  const [src] = useState(() => resolveWorldSrc(fromWindow))
   const [compact, setCompact] = useState(false)
   // A phone held sideways: the window's title bar, shelf bar and the taskbar left the
   // game about 250px of height, and its touch buttons ran into each other. There the

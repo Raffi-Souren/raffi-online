@@ -1,0 +1,40 @@
+{
+  "name": "Blue Loft and the Willow Place Homing Club",
+  "version": 1,
+  "author": "Raffi World project",
+  "provenance": "Original procedural artwork drawn and modelled in source for this block. No downloaded assets. Existing shared textures, typefaces and character rigs retain their own provenance.",
+  "license": "CC0-1.0",
+  "scope": "Only the new original artwork listed below. Hashes identify the generating files, including unrelated game logic which remains under repository terms.",
+  "sources": [
+    {
+      "path": "game/loft-layout-core.js",
+      "art": "Willow Place routes and rooftop placements",
+      "bytes": 2627,
+      "sha256": "3a2ec19e8584fa7cb1666fdbad834065b5ba17448b80c95210a782950eaa7328"
+    },
+    {
+      "path": "gen/blue-loft.js",
+      "art": "Courtyard, loft, flock, garden and water tank geometry",
+      "bytes": 20666,
+      "sha256": "c4a1e238569b1e692432e41295df14c473bae01e43a83004f19e851d1dea153e"
+    },
+    {
+      "path": "gen/loft-mural.js",
+      "art": "Homing Club bird illustration and lettering",
+      "bytes": 2823,
+      "sha256": "3f1e68cc3b3de5f046de9beeb8e9dbe8597194684c6868577a9d585dd669ff0a"
+    },
+    {
+      "path": "game/loft-keeper.js",
+      "art": "Keeper, folded note, painted feather and tomato models",
+      "bytes": 17606,
+      "sha256": "9c8816f841756e76171b03d85c4db7ba82205b180b1ade9ee8aaba5e1c8c4efb"
+    },
+    {
+      "path": "game/loft-poses.js",
+      "art": "Windbreaker geometry",
+      "bytes": 4740,
+      "sha256": "7df5fe6a000459238c6fe8220a25e94d88380d1b0a11ede33ef7fa517f61dc32"
+    }
+  ]
+}

@@ -13,6 +13,9 @@
 import * as THREE from 'three'
 import { data, state, damp, clamp, lerp } from './state.js'
 import { boomLookPoint, cameraBoomFraction } from './camera-obstruction.js'
+import { traversalFrame } from './loft-poses-core.js'
+import { LOFT } from '../game/loft-layout-core.js'
+import { nearLoft } from '../game/traversal-core.js'
 
 const DEG = Math.PI / 180
 
@@ -229,7 +232,14 @@ export function updateCamera(dt, focus, velocity, aspect, collisionWorld = null)
   const mounted = state.mode === 'vehicle'
   const persp = mode.kind === 'persp'
   cam.orbitHold = Math.max(0, cam.orbitHold - dt)
-  cam.chaseDistance = damp(cam.chaseDistance, (mounted ? (state.player.vehicle === 'skateboard' ? 7.2 + Math.min(1.6, Math.abs(state.player.speed || 0) * .08) : 13 + Math.min(4, Math.abs(state.player.speed || 0) * 0.12)) : c.footDistance ?? 6.2) * cam.pinch, 4, dt)
+  const traversing = !mounted && focus.traversal && focus.traversal.phase !== 'ground'
+  const frame = mode.id === 'chase' && !mounted && !state.interior && !cam.reducedMotion && !cam.manualFootLook && !cam.orbitHold
+    ? traversalFrame(focus, velocity, cam.currentYaw, aspect) : null
+  const footDistance = (c.footDistance ?? 6.2) + (frame?.pullback ?? 0)
+  const distance = mounted
+    ? (state.player.vehicle === 'skateboard' ? 7.2 + Math.min(1.6, Math.abs(state.player.speed || 0) * .08) : 13 + Math.min(4, Math.abs(state.player.speed || 0) * 0.12))
+    : footDistance
+  cam.chaseDistance = damp(cam.chaseDistance, distance * cam.pinch, frame && traversing ? 8 : 4, dt)
 
   // Ortho zoom target (foot vs vehicle).
   const wantHeight = mounted
@@ -241,8 +251,8 @@ export function updateCamera(dt, focus, velocity, aspect, collisionWorld = null)
   // car and parked the ride under the bottom of the frame ("behind the screen").
   let laScale = mounted ? c.lookAheadVehicle : c.lookAheadFoot
   if (persp) laScale = mounted ? 0.07 : 0.12
-  const ax = clamp(velocity.x * laScale, -c.lookAheadMax, c.lookAheadMax)
-  const az = clamp(velocity.z * laScale, -c.lookAheadMax, c.lookAheadMax)
+  const ax = clamp(velocity.x * laScale + (frame?.x ?? 0), -c.lookAheadMax, c.lookAheadMax)
+  const az = clamp(velocity.z * laScale + (frame?.z ?? 0), -c.lookAheadMax, c.lookAheadMax)
 
   // Chase: stay behind the actor. Free: Q/X orbit on foot; while driving it
   // drifts back behind the car once you stop looking around.
@@ -263,14 +273,14 @@ export function updateCamera(dt, focus, velocity, aspect, collisionWorld = null)
       // constant meaning — holding a direction walks in a straight line instead
       // of curving, and the camera eases behind again the moment you pause.
       const moving = (state.player.speed || 0) > 0.1
-      if (!moving && !cam.manualFootLook) {
+      if (!moving && !traversing && !cam.manualFootLook) {
         const behind = (state.player.yaw || 0) + Math.PI
         let dy = behind - cam.desiredYaw
         while (dy > Math.PI) dy -= Math.PI * 2
         while (dy < -Math.PI) dy += Math.PI * 2
         cam.desiredYaw += dy * (1 - Math.exp(-4 * dt))
       }
-      if (!cam.manualFootLook) cam.desiredPitch = c.footPitch ?? 0.24
+      if (!cam.manualFootLook) cam.desiredPitch = (c.footPitch ?? 0.24) + (frame?.pitch ?? 0)
     }
   } else if (mode.id === 'free') {
     // Keep free cam from going flat on the road when riding.
@@ -304,7 +314,7 @@ export function updateCamera(dt, focus, velocity, aspect, collisionWorld = null)
     ? Math.max(c.followLerp, mounted ? 16 : 12)
     : (persp ? Math.max(c.followLerp, 10) : c.followLerp)
   // Aim the follow point slightly *above* the deck/roof so look-at isn't floor-level.
-  const aimLift = persp ? (mounted ? 1.4 : c.footFocusHeight ?? 1.45) : 0
+  const aimLift = persp ? (mounted ? 1.4 : (c.footFocusHeight ?? 1.45) + (frame?.lift ?? 0)) : 0
   // Teleports, saves and fast travel snap the target directly; start fresh there.
   if (cam.target.x !== cam.lastTargetX || cam.target.z !== cam.lastTargetZ) {
     cam.followVelocityX = cam.followVelocityZ = 0
@@ -324,7 +334,7 @@ export function updateCamera(dt, focus, velocity, aspect, collisionWorld = null)
   cam.aimY = damp(cam.aimY ?? cam.target.y, focusY + aimLift, follow, dt)
   // A small head bob locked to footfalls: two dips per stride, scaled by gait.
   const speed = Math.abs(state.player.speed || 0)
-  const bobAllowed = persp && !mounted && !cam.reducedMotion && cam.feelIntensity > 0 && speed > 0.3
+  const bobAllowed = persp && !mounted && !traversing && !cam.reducedMotion && cam.feelIntensity > 0 && speed > 0.3
   const bob = data.movement?.headBob || { walk: 0.012, run: 0.025 }
   const amplitude = (bob.walk + (bob.run - bob.walk) * (state.player.runBlend || 0)) * cam.feelIntensity
   // Stopping eases the bob out; reduced motion or zero intensity removes it at once.
@@ -411,6 +421,11 @@ function updatePerspRig(dt, sx, sy, focus, collisionWorld) {
   let fraction = 1
   if (collisionWorld) {
     collisionWorld.query((boomOrigin.x + boomEnd.x) / 2, (boomOrigin.z + boomEnd.z) / 2, distance / 2 + 2, boomCandidates)
+    // Rooftop solids do not occupy street lanes. Sweep the same shapes the
+    // walker uses up here so the coop or tank can't swallow the lens.
+    if (!mounted && nearLoft(LOFT, focus)) {
+      for (const item of LOFT.obstacles) if (item.kind === 'solid') boomCandidates.push(item)
+    }
     fraction = cameraBoomFraction(boomOrigin, boomEnd, boomCandidates)
   }
   const safeDistance = Math.max(0.2, distance * fraction - (fraction < 1 ? 0.12 : 0))
