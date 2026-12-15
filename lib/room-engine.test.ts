@@ -182,7 +182,7 @@ test("the iPod wheel uses screen coordinates and includes the center and outer r
 test("MTV BADCO runs the verified films from Hard Rock NYE to the Williamsburg rooftop and wraps both ways", () => {
   assert.deepEqual(BADCO_FILMS.map(film => film.id), [
     "hf3IWIgO7ZU", "_sjZ29CDky0", "13iyqbTlqY0",
-    "Lyv2X81R1ak", "LGVn5ROH68w", "2rnSR-WNIZA",
+    "LGVn5ROH68w", "2rnSR-WNIZA",
   ])
   assert.equal(BADCO_FILMS[wrap(-1, BADCO_FILMS.length)].title, "Williamsburg Hotel Rooftop · 9/29")
   assert.equal(BADCO_FILMS[wrap(BADCO_FILMS.length, BADCO_FILMS.length)].title, "Hard Rock New Year’s Eve")
