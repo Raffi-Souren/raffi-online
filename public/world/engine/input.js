@@ -84,11 +84,26 @@ let triggerSlide = false
 
 let padHeld = new Set()
 
-/** Reads the first standard gamepad and turns its buttons into presses and releases. */
-function pollPad() {
+function currentPad() {
   let pads = null
   try { pads = typeof navigator !== 'undefined' && navigator.getGamepads ? navigator.getGamepads() : null } catch { pads = null }
-  const pad = readPad(firstPad(pads))
+  return readPad(firstPad(pads))
+}
+
+/** Share held buttons across the dialog boundary so opening and closing
+ * presses fire once. Keep all gameplay effects, including zoom, suspended. */
+export function pollDialogPad() {
+  const previous = padHeld
+  padHeld = currentPad().held
+  for (const name of ['second', 'pause', 'action', 'punch']) {
+    if (padHeld.has(name) && !previous.has(name)) return name
+  }
+  return null
+}
+
+/** Reads the first standard gamepad and turns its buttons into presses and releases. */
+function pollPad() {
+  const pad = currentPad()
   for (const name of pad.held) {
     if (padHeld.has(name)) continue
     // The D-pad's zoom steps the camera out, and wraps back in.

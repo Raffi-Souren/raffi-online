@@ -2,7 +2,7 @@
 import * as THREE from 'three'
 import { state, data, bus } from '../engine/state.js'
 import { cam } from '../engine/camera.js'
-import { resetInput } from '../engine/input.js'
+import { pollDialogPad, resetInput } from '../engine/input.js'
 import { MeshBuilder } from '../gen/builder.js'
 import { earn } from './life.js'
 import { LOFT_SPOTS } from './loft-layout-core.js'
@@ -192,6 +192,12 @@ function remember(next) {
 export function updateLoftKeeper(dt, route = null) {
   if (!options) return
   approach = route
+  if (isKeeperOpen()) {
+    const button = pollDialogPad()
+    if (button === 'second' || button === 'pause') closeKeeper()
+    else if (button === 'action') primary.click()
+    else if (button === 'punch' && !hint.hidden) hint.click()
+  }
   const { x, z } = LOFT_SPOTS.keeper
   const dx = state.player.x - x, dz = state.player.z - z
   const visible = !state.interior && dx * dx + dz * dz <= 32 * 32

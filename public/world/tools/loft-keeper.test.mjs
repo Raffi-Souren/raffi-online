@@ -114,3 +114,63 @@ test('the keeper, hand and roof finds stay within three meshes near the loft and
   updateLoftKeeper(1 / 60)
   assert.ok(scene.children.every(mesh => !mesh.visible))
 })
+
+test('a pad can talk, ask for clues and leave without repeating A or sending actions to the street', async t => {
+  class Element extends EventTarget {
+    dataset = {}
+    querySelector() { return new Element() }
+    setAttribute() {}
+    focus() {}
+    click() { this.dispatchEvent(new Event('click')) }
+    showModal() { this.open = true }
+    close() { this.open = false }
+  }
+  globalThis.location = { search: '' }
+  globalThis.window = Object.assign(new EventTarget(), { devicePixelRatio: 1 })
+  globalThis.document = Object.assign(new EventTarget(), { body: { append() {} }, createElement: () => new Element() })
+  globalThis.matchMedia = () => ({ matches: false })
+  const pad = { buttons: [] }
+  const press = (...indices) => { pad.buttons = Array.from({ length: 16 }, (_, i) => +indices.includes(i)) }
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'navigator')
+  Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { getGamepads: () => [pad] } })
+  t.after(() => {
+    if (previous) Object.defineProperty(globalThis, 'navigator', previous)
+    else delete globalThis.navigator
+  })
+  const { readFileSync } = await import('node:fs')
+  const { Scene, MeshBasicMaterial } = await import('three')
+  const { state, data } = await import('../engine/state.js')
+  const { updateInput, consume, input } = await import('../engine/input.js')
+  const { LOFT_SPOTS } = await import('../game/loft-layout-core.js')
+  const { initLoftKeeper, updateLoftKeeper, talkToKeeper, loftSnapshot } = await import('../game/loft-keeper.js')
+  data.blocks = JSON.parse(readFileSync(new URL('../data/blocks.json', import.meta.url), 'utf8'))
+  initLoftKeeper({
+    scene: new Scene(), materials: { actor: new MeshBasicMaterial() },
+    atlas: { uv: key => key, uvAt: (_, u, v) => [u, v] },
+  })
+  Object.assign(state.player, LOFT_SPOTS.keeper)
+  const frame = (...buttons) => {
+    press(...buttons)
+    updateLoftKeeper(1 / 60)
+    return loftSnapshot().stage
+  }
+  for (const leave of [1, 9]) { // B and Start
+    press(0)
+    updateInput('foot')
+    assert.ok(consume('action'))
+    assert.ok(talkToKeeper('keeper'))
+    assert.equal(frame(0), 'greet', 'the opening A must be released')
+    assert.equal(frame(2), 'hint')
+    assert.equal(frame(0), 'greet')
+    assert.equal(frame(0), 'greet')
+    assert.equal(frame(3, 12, 13), 'greet')
+    assert.equal(input.pinch, 1)
+    assert.equal(input.pressed.size, 0)
+    assert.equal(frame(0), 'demo')
+    assert.equal(frame(2), 'demo', 'X cannot open a hidden hint')
+    assert.equal(frame(leave), 'closed')
+    updateInput('foot')
+    assert.equal(input.pressed.size, 0)
+    assert.equal(input.run, false)
+  }
+})
