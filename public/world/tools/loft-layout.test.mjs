@@ -100,6 +100,10 @@ test('both bridge towers reach the water and share the district mesh within 1,20
   assert.ok(b.idx.length / 3 <= 1200)
   assert.ok([...b.pos, ...b.uvs, ...b.normals].every(Number.isFinite))
   const { maxZ, minZ } = bridge.keepout
+  const footings = b.pos.filter((_, i) => i % 3 === 2 && b.pos[i - 1] < 0)
+  assert.ok(Math.min(...footings) < minZ + 1)
+  assert.ok(Math.max(...footings) > maxZ - 14)
+  assert.ok(Math.max(...footings) < world.landmarks.find(l => l.id === 'promenade').keepout.minZ)
   for (const fraction of [0.25, 0.7]) {
     const z = maxZ + (minZ - maxZ) * fraction
     const column = b.pos.filter((_, i) => i % 3 === 1 && Math.abs(b.pos[i + 1] - z) < 6)

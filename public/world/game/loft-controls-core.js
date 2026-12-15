@@ -9,7 +9,7 @@ export function windowArrival(world, query, slots) {
   if (!walk || !bridge) return null
   // Stand just east of the approach. Aim between the first pier and the
   // centre of the span so the near arches clear the phone's minimap.
-  const x = bridge.keepout.maxX + 22, z = walk.keepout.minZ + 6
+  const x = bridge.keepout.maxX + 6, z = walk.at.z + 2
   return { x, z, yaw: Math.atan2(bridge.at.x - x, bridge.at.z + 17 - z) }
 }
 

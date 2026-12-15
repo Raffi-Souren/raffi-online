@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { loftHint, onUpperLevel, windowArrival } from '../game/loft-controls-core.js'
 import { LOFT } from '../game/loft-layout-core.js'
+import { parkColliders } from '../game/park-core.js'
 
 test('only a new window departure starts at the bridge railing', () => {
   const world = JSON.parse(readFileSync(new URL('../data/world.json', import.meta.url)))
@@ -15,6 +16,12 @@ test('only a new window departure starts at the bridge railing', () => {
   assert.ok(arrival.x > rail.minX && arrival.x < rail.maxX)
   assert.ok(arrival.z > rail.minZ && arrival.z < rail.maxZ)
   assert.ok(Math.cos(arrival.yaw) < 0 && Math.sin(arrival.yaw) < 0)
+  // The previous landing could see the river but spawned inside the
+  // tennis fence. A straight walk inland must clear the net and gates.
+  for (const c of parkColliders()) {
+    if (c.z + (c.hz ?? c.r) < arrival.z || c.z - (c.hz ?? c.r) > rail.maxZ) continue
+    assert.ok(Math.abs(arrival.x - c.x) > (c.hx ?? c.r) + 0.55, c.tag)
+  }
 })
 
 test('rooftop and airborne actions stay separate from street contexts', () => {
