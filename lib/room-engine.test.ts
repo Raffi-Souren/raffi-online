@@ -4,7 +4,7 @@ import { test } from "node:test"
 
 import { BADCOMPANY_MIXES, FEATURED_RAFS_CRATE, GRAIL_MIX } from "../data/audio-library"
 import { BADCO_FILMS } from "../data/badco-films"
-import { detailScale, printIds, brooklynLight, tvFraming, glassSize, petMarni, platterSeconds, roomPixelRatio, rotationDelta, wheelKey, wrap } from "./room-engine"
+import { detailScale, printIds, brooklynLight, tvFraming, glassSize, petMarni, platterSeconds, roomPan, roomPixelRatio, rotationDelta, wheelKey, wrap } from "./room-engine"
 
 test("Marni flicks his tail before scratching and extra taps cannot extend his break", () => {
   const one = petMarni(undefined, 0)
@@ -104,6 +104,42 @@ test("flipping through the room’s mixes and records wraps both ways without re
       assert.notEqual(picks[i].id, GRAIL_MIX.id)
       assert.notEqual(picks[i].url, GRAIL_MIX.url)
     }
+  }
+})
+
+test("room swipes cross the back wall and keep turning after lifting the finger in either direction", () => {
+  for (const width of [320, 390, 1366]) {
+    const homeYaw = width < 768 ? Math.atan2(-2.61, 3.32) : Math.atan2(-1.25, 3.92)
+    for (const direction of [-1, 1]) {
+      const start = direction * (Math.PI - 0.01)
+      const dx = -direction * Math.max(width, 440) / 4
+      const first = roomPan(start, dx, width, homeYaw)
+      const next = roomPan(first.yaw, dx, width, homeYaw)
+      const continuous = roomPan(start, 2 * dx, width, homeYaw)
+      assert.ok(Math.abs(rotationDelta(start, first.yaw) - direction * 2.55 / 4) < 1e-10)
+      assert.ok(Math.abs(rotationDelta(first.yaw, next.yaw) - direction * 2.55 / 4) < 1e-10)
+      assert.ok(Math.abs(next.lateral - continuous.lateral) < 1e-10)
+      assert.ok(Math.abs(next.depth - continuous.depth) < 1e-10)
+    }
+  }
+})
+
+test("the camera stays continuous at the jersey and fireplace and comes home after a full turn", () => {
+  const homeYaw = Math.atan2(-2.61, 3.32)
+  const before = roomPan(Math.PI - 0.0001, 0, 390, homeYaw)
+  const after = roomPan(-Math.PI + 0.0001, 0, 390, homeYaw)
+  assert.ok(Math.abs(before.lateral - after.lateral) < 0.001)
+  assert.equal(before.depth, after.depth)
+  for (const direction of [-1, 1]) {
+    let yaw = homeYaw
+    for (let i = 0; i < 8; i++) {
+      const shot = roomPan(yaw, direction * Math.PI / 4 * 440 / 2.55, 390, homeYaw)
+      assert.ok(shot.lateral >= 0 && shot.lateral <= 1 && shot.depth >= 0 && shot.depth <= 1)
+      yaw = shot.yaw
+    }
+    const home = roomPan(yaw, 0, 390, homeYaw)
+    assert.ok(Math.abs(yaw - homeYaw) < 1e-10)
+    assert.ok(home.lateral < 1e-10 && home.depth < 1e-10)
   }
 })
 
