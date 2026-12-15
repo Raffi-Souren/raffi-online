@@ -104,6 +104,21 @@ export function rotationDelta(from: number, to: number) {
   return Math.atan2(Math.sin(to - from), Math.cos(to - from))
 }
 
+// The overview moves the eye away from the wall we're facing. Follow one
+// continuous path across the back wall, where the yaw wraps from π to −π.
+export function roomPan(startYaw: number, dx: number, width: number, homeYaw: number) {
+  const yaw = rotationDelta(0, startYaw - (dx / Math.max(width, 440)) * 2.55)
+  const left = -1.58, right = 1.74
+  const ratio = yaw < homeYaw ? (homeYaw - yaw) / (homeYaw - left) : (yaw - homeYaw) / (right - homeYaw)
+  let lateral = Math.max(0, yaw / right)
+  if (yaw > right || yaw < left) {
+    const angle = yaw < left ? yaw + 2 * Math.PI : yaw
+    const t = (angle - right) / (2 * Math.PI + left - right)
+    lateral = 1 - t * t * (3 - 2 * t)
+  }
+  return { yaw, lateral, depth: Math.min(1, ratio * ratio) }
+}
+
 export function platterSeconds(position: number, radians: number, duration: number) {
   // One turn at 33⅓ rpm is 1.8 seconds. Stay short of the player's FINISH event.
   return Math.max(0, Math.min(duration - 0.05, position + radians * 1.8 / (2 * Math.PI)))

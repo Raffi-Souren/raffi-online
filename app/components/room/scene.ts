@@ -1,7 +1,7 @@
 import * as THREE from "three"
 import { ballStart } from "@/lib/hoops-engine"
 import { ghostHand } from "./ghost-hand"
-import { BADCO_PRINTS, isPrint, printIds, detailScale, glassSize, places, roomPixelRatio, tvFraming, rotationDelta, type Lighting, type Place } from "@/lib/room-engine"
+import { BADCO_PRINTS, isPrint, printIds, detailScale, glassSize, places, roomPan, roomPixelRatio, tvFraming, rotationDelta, type Lighting, type Place } from "@/lib/room-engine"
 import { apartment, bedroomPrints, screen } from "./apartment"
 import { bake, disposeScene, face, group, paint, radial, random, type Point } from "./kit"
 import { recordSleeve, scoreScreen } from "./prints"
@@ -563,7 +563,9 @@ export function createScene(
     const instrument = (target === "decks" || target === "ipod") && gear.begin(pointerRay(event), target === "ipod", event.timeStamp)
     if (instrument) canvas.style.cursor = "grabbing"
     const pet = target === "marni" && pick(event) === "marni"
-    drag = { x: event.clientX, y: event.clientY, id: event.pointerId, shot: current, moved: false, instrument, pet }
+    // A second swipe can start before the last move reaches the screen.
+    const shot = target === "overview" && duration === 0 ? to : current
+    drag = { x: event.clientX, y: event.clientY, id: event.pointerId, shot, moved: false, instrument, pet }
     if (target === "hoops") grip(event.clientX)
     if (pet) {
       canvas.style.cursor = "none"
@@ -600,24 +602,18 @@ export function createScene(
     canvas.style.cursor = "grabbing"
     if (target !== "overview") return
     const { eye, aim } = drag.shot
-    const turn = Math.atan2(aim[0] - eye[0], eye[2] - aim[2])
-    const yaw = THREE.MathUtils.clamp(turn - (dx / Math.max(width, 440)) * 2.55, -Math.PI, Math.PI)
+    const home = view("overview", camera.aspect, near, height)
+    const { yaw, lateral, depth } = roomPan(yawOf(drag.shot), dx, width, yawOf(home))
     const pitch = THREE.MathUtils.clamp(
       ((aim[1] - eye[1]) * 4) / Math.hypot(aim[0] - eye[0], aim[2] - eye[2]) + (dy / height) * 4,
       -2.8,
       1.7,
     )
-    const z = lerpEye(yaw)
-    const x = THREE.MathUtils.lerp(view("overview", camera.aspect, near, height).eye[0], -0.39, Math.min(Math.max(yaw, 0) / 1.74, 1))
+    const x = THREE.MathUtils.lerp(home.eye[0], -0.39, lateral)
+    const z = THREE.MathUtils.lerp(home.eye[2], 2.68, depth)
     to = { eye: [x, eye[1], z], aim: [x + 4 * Math.sin(yaw), eye[1] + pitch, z - 4 * Math.cos(yaw)], fov: drag.shot.fov }
     duration = 0
     requestFrame()
-  }
-  function lerpEye(yaw: number) {
-    const home = view("overview", camera.aspect, near, height)
-    const turn = Math.atan2(home.aim[0] - home.eye[0], home.eye[2] - home.aim[2])
-    const ratio = yaw < turn ? (turn - yaw) / (turn + 1.58) : (yaw - turn) / (1.74 - turn)
-    return THREE.MathUtils.lerp(home.eye[2], 2.68, Math.min(1, ratio * ratio))
   }
   function cancel() {
     drag = undefined
