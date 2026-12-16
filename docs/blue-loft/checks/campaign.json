@@ -6,7 +6,7 @@
       "offered": "deal-clock",
       "active": "deal-clock",
       "status": "active",
-      "elapsed": 0.2333333333333333,
+      "elapsed": 0.06666666666666667,
       "completedPoints": [],
       "collected": [],
       "completedKinds": [],
@@ -23,22 +23,22 @@
         "deal-clock"
       ],
       "stats": {
-        "drawCalls": 40,
-        "triangles": 21209,
+        "drawCalls": 39,
+        "triangles": 19975,
         "fps": 2,
-        "visibleDrawCalls": 38,
-        "visibleTriangles": 21205,
+        "visibleDrawCalls": 37,
+        "visibleTriangles": 19971,
         "shadowDrawCalls": 0,
         "shadowTriangles": 0,
         "postDrawCalls": 2,
         "renderWidth": 390,
         "renderHeight": 844,
         "quality": "performance",
-        "frameMs": 833.2999999999993,
+        "frameMs": 49.899999999999636,
         "simulation": {
-          "steps": 8,
-          "alpha": 0.9960000000000383,
-          "droppedSeconds": 9.916166666666673
+          "steps": 2,
+          "alpha": 0.997999999999974,
+          "droppedSeconds": 7.7829000000000015
         }
       }
     },
@@ -69,7 +69,7 @@
       "stats": {
         "drawCalls": 48,
         "triangles": 51088,
-        "fps": 3,
+        "fps": 5,
         "visibleDrawCalls": 46,
         "visibleTriangles": 51084,
         "shadowDrawCalls": 0,
@@ -78,11 +78,11 @@
         "renderWidth": 273,
         "renderHeight": 591,
         "quality": "performance",
-        "frameMs": 316.6000000000058,
+        "frameMs": 266.59999999999127,
         "simulation": {
           "steps": 8,
-          "alpha": 0.9840000000001279,
-          "droppedSeconds": 85.41153333333334
+          "alpha": 0.01799999999881355,
+          "droppedSeconds": 76.97796666666666
         }
       }
     },
@@ -114,21 +114,21 @@
       ],
       "stats": {
         "drawCalls": 46,
-        "triangles": 33956,
-        "fps": 2,
+        "triangles": 33954,
+        "fps": 5,
         "visibleDrawCalls": 44,
-        "visibleTriangles": 33952,
+        "visibleTriangles": 33950,
         "shadowDrawCalls": 0,
         "shadowTriangles": 0,
         "postDrawCalls": 2,
         "renderWidth": 273,
         "renderHeight": 591,
         "quality": "performance",
-        "frameMs": 533.2999999999884,
+        "frameMs": 266.6000000000058,
         "simulation": {
-          "steps": 8,
-          "alpha": 0.9839999999984292,
-          "droppedSeconds": 100.06073333333339
+          "steps": 3,
+          "alpha": 0.011999999998504457,
+          "droppedSeconds": 86.66083333333333
         }
       }
     },
@@ -172,11 +172,11 @@
         "renderWidth": 273,
         "renderHeight": 591,
         "quality": "performance",
-        "frameMs": 516.6000000000058,
+        "frameMs": 250,
         "simulation": {
           "steps": 8,
-          "alpha": 0.9979999999993336,
-          "droppedSeconds": 131.4927333333334
+          "alpha": 2.2898349882893854e-14,
+          "droppedSeconds": 104.31009999999998
         }
       }
     },
@@ -215,7 +215,7 @@
       "stats": {
         "drawCalls": 36,
         "triangles": 17291,
-        "fps": 3,
+        "fps": 4,
         "visibleDrawCalls": 34,
         "visibleTriangles": 17287,
         "shadowDrawCalls": 0,
@@ -224,11 +224,11 @@
         "renderWidth": 273,
         "renderHeight": 591,
         "quality": "performance",
-        "frameMs": 233.39999999999418,
+        "frameMs": 366.6000000000058,
         "simulation": {
           "steps": 8,
-          "alpha": 0.9879999999976727,
-          "droppedSeconds": 139.32573333333337
+          "alpha": 0.9960000000021999,
+          "droppedSeconds": 114.84276666666658
         }
       }
     },
@@ -237,7 +237,7 @@
       "offered": "shootout",
       "active": "shootout",
       "status": "active",
-      "elapsed": 0.24999999999999997,
+      "elapsed": 0.26666666666666666,
       "completedPoints": [],
       "collected": [],
       "completedKinds": [],
@@ -272,7 +272,7 @@
       "stats": {
         "drawCalls": 8,
         "triangles": 7860,
-        "fps": 6,
+        "fps": 4,
         "visibleDrawCalls": 6,
         "visibleTriangles": 7856,
         "shadowDrawCalls": 0,
@@ -281,11 +281,11 @@
         "renderWidth": 273,
         "renderHeight": 591,
         "quality": "performance",
-        "frameMs": 200,
+        "frameMs": 183.29999999998836,
         "simulation": {
           "steps": 8,
-          "alpha": 0.9879999999959908,
-          "droppedSeconds": 147.97510000000008
+          "alpha": 0.9960000000040035,
+          "droppedSeconds": 121.72569999999988
         }
       }
     },
@@ -294,7 +294,7 @@
       "offered": "escort",
       "active": "escort",
       "status": "active",
-      "elapsed": 0.35,
+      "elapsed": 0.3833333333333333,
       "completedPoints": [],
       "collected": [],
       "completedKinds": [],
@@ -326,7 +326,7 @@
       "stats": {
         "drawCalls": 28,
         "triangles": 13957,
-        "fps": 4,
+        "fps": 11,
         "visibleDrawCalls": 26,
         "visibleTriangles": 13953,
         "shadowDrawCalls": 0,
@@ -335,11 +335,11 @@
         "renderWidth": 273,
         "renderHeight": 591,
         "quality": "performance",
-        "frameMs": 283.29999999998836,
+        "frameMs": 216.69999999998254,
         "simulation": {
           "steps": 8,
-          "alpha": 0.987999999996054,
-          "droppedSeconds": 153.64126666666667
+          "alpha": 0.9880000000047637,
+          "droppedSeconds": 125.05879999999982
         }
       }
     },
@@ -393,11 +393,11 @@
         "renderWidth": 273,
         "renderHeight": 591,
         "quality": "performance",
-        "frameMs": 649.8999999999942,
+        "frameMs": 533.3999999999942,
         "simulation": {
           "steps": 8,
-          "alpha": 0.9859999999954364,
-          "droppedSeconds": 165.22393333333343
+          "alpha": 0.9860000000041445,
+          "droppedSeconds": 131.9249999999999
         }
       }
     }

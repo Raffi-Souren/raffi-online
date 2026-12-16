@@ -57,6 +57,26 @@ async function visitWindow() {
   if (normal) {
     await room.locator('canvas').waitFor()
     await page.waitForFunction(() => document.querySelector('canvas[aria-label*="Brooklyn Heights apartment"]')?.width >= innerWidth)
+    await button(room, 'Explore').waitFor({ state: 'visible' })
+    assert.equal(await button(room, 'Explore').isEnabled(), true)
+    // Check that the renderer finished a real overview frame. Explore can
+    // become visible while the software GPU still has pending commands.
+    await room.locator('canvas[aria-label*="Brooklyn Heights apartment"]').evaluate(canvas => {
+      const gl = canvas.getContext('webgl2')
+      if (!gl || gl.isContextLost() || !gl.drawingBufferWidth) throw new Error('No live room WebGL context')
+      window.__readyFence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
+      gl.flush()
+    })
+    await page.waitForFunction(() => {
+      const gl = document.querySelector('canvas[aria-label*="Brooklyn Heights apartment"]').getContext('webgl2')
+      const status = gl.clientWaitSync(window.__readyFence, 0, 0)
+      if (status === gl.WAIT_FAILED || gl.isContextLost()) throw new Error('Lost room GPU during reveal')
+      if (status === gl.TIMEOUT_EXPIRED) return false
+      gl.deleteSync(window.__readyFence)
+      delete window.__readyFence
+      return true
+    })
+    passed('The normal motion room overview is interactive with a completed GPU frame')
     await capture('zoom-out')
   }
   await select(button(room, 'Explore'))

@@ -9,6 +9,7 @@
   "browser": "151.0.7922.34",
   "graphics": "SwiftShader",
   "checks": [
+    "The normal motion room overview is interactive with a completed GPU frame",
     "Zoom Out → Explore → Brooklyn Heights → Front door → active World frame with entry=window",
     "first · live 3D promenade facing the bridge, Blue Loft stairs pin, Hagop intro and canvas focus",
     "first · keyboard K without refocusing leaves ground and lands",

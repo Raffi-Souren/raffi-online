@@ -1,6 +1,6 @@
 # Willow Place · Blue Loft
 
-**[Phase 1 in PR #104](https://github.com/Raffi-Souren/raffi-online/pull/104)** · [Latest changes at `3856720`](https://github.com/Raffi-Souren/raffi-online/commit/3856720e868d46cb0c3b3698922e2a8c4d0e5899) · [Earlier fixes](../world-review/) · [Original plan](../world-review/Blue-Loft.md)
+**[Phase 1 in PR #104](https://github.com/Raffi-Souren/raffi-online/pull/104)** · [Latest changes at `279de65`](https://github.com/Raffi-Souren/raffi-online/commit/279de6577fb3709c205f6eff8ace561a8dc04cf0) · [Earlier fixes](../world-review/) · [Original plan](../world-review/Blue-Loft.md)
 
 Turn behind Crib Garage in Brooklyn Heights and follow the blue arrows. Pick the stairs, the fire escape or the scaffold. Hagop has a different greeting for each route. If you miss the jump between roofs, the striped awning gives you another shot. Face the ledge and hold Jump to climb back up.
 
@@ -62,7 +62,7 @@ These frames show the actual game interface on the Performance tier. Each run st
 | Keyboard · 1280 × 800 · reduced motion | [Arrive](arrival/desktop/first-promenade.png) | [Waterfront](arrival/desktop/promenade-after-intro.png) | [Recovery](arrival/desktop/context-lost.png) | [Back in play](arrival/desktop/retry-promenade.png) | [Report](arrival/desktop/report.json) |
 | Keyboard · 1280 × 800 · normal motion | [Arrive](arrival/desktop-normal/first-promenade.png) | [Waterfront](arrival/desktop-normal/promenade-after-intro.png) | [Recovery](arrival/desktop-normal/context-lost.png) | [Back in play](arrival/desktop-normal/retry-promenade.png) | [Report](arrival/desktop-normal/report.json) |
 
-On the software renderer, an earlier desktop test timed out selecting Explore during the room transition. The normal-motion run above waits for the 3D canvas and [captures the room](arrival/desktop-normal/zoom-out.png) before selecting Explore. Both desktop runs use the promenade build at `bd48394`. The phone run uses `3856720`. The controller update changes input handling in the dialog and leaves the views untouched.
+The three arrival reports use the final build at `279de65`, which includes the room TV changes from #105. The normal-motion desktop test initially timed out while capturing the room. The test now checks that Explore is enabled and waits for WebGL to finish drawing a frame before it [captures the room](arrival/desktop-normal/zoom-out.png). The 30-second screenshot timeout and all original checks remain. This test observes the renderer and changes no game code.
 
 ## Same cameras, same light
 
@@ -114,9 +114,9 @@ Both the ordinary start and the room’s `?entry=window` path use the same World
 
 ## Checks and reproduction
 
-[PR #104 verification](https://github.com/Raffi-Souren/raffi-online/actions/runs/49668461590) lists the results for the release gate. Locally, 977 tests passed with none skipped. Lint and the production build passed. The extra [phone campaign](checks/campaign.json) and [desktop crime](checks/crime.json) runs completed eight missions and three checks respectively, without browser errors. Controller input was simulated. A answered, X opened a visible clue and B or Start exited. Holding a button across the dialog boundary never repeated the action in the test.
+[PR #104 verification](https://github.com/Raffi-Souren/raffi-online/actions/runs/49674336240) passed at `279de65` with 979 tests, none skipped, clean lint, a production build and nine World checks. The Balanced camera test recorded 182 samples, with peaks of 166 draws and 144,602 visible triangles. The local gameplay build before the TV update had 977 passing tests. The files under `public/world` are identical in both builds. The extra [phone campaign](checks/campaign.json) and [desktop crime](checks/crime.json) runs completed eight missions and three checks respectively, without browser errors. [PR #102 verification](https://github.com/Raffi-Souren/raffi-online/actions/runs/49674334210) passed at `f1e8744` with 932 tests and none skipped. Its [campaign](checks/fix-campaign.json) and [street crime](checks/fix-crime.json) checks passed separately. Controller input was simulated. A answered, X opened a visible clue and B or Start exited. Holding a button across the dialog boundary never repeated the action in the test.
 
-To repeat the supplemental checks, use the production build at `3856720`. Place [the scaffold script](checks/pipe-touch.mjs) and [the room script](checks/room-window-smoke.mjs) beside `public/world/tools/loft-play-smoke.mjs` so they can import the same dependencies. Only import paths were adjusted for this location. Start the local site on port 3000. With Playwright Chromium installed, run the scripts from the repository root.
+To repeat the supplemental checks, use the production build at `279de65`. Place [the scaffold script](checks/pipe-touch.mjs) and [the room script](checks/room-window-smoke.mjs) beside `public/world/tools/loft-play-smoke.mjs` so they can import the same dependencies. The scripts use imports relative to this location. Start the local site on port 3000. With Playwright Chromium installed, run the scripts from the repository root.
 
 ```sh
 RAFFI_LOFT_MOBILE=1 node public/world/tools/pipe-touch.mjs
