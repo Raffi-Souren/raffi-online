@@ -539,9 +539,11 @@ depending on which way it faced, cars that turned like cursors, traffic that
 spent most of its time waiting, pursuit cars that never moved, and street
 lights standing in junctions. This pass fixes the driving.
 
-**Controls.** Every view steers a ride relative to the ride: W gas, S brake
-then reverse, A/D steer, D turns the nose right and, backing up, swings the
-tail right. Classic, Street 3D and Bird's Eye used to aim at a screen
+**Controls.** Every view steers relative to the ride. W gives gas and A/D
+steer. D turns the nose right and, backing up, swings the tail right.
+In a car, hold S or BRAKE to stop and stay put, even on a grade. Release
+and press again to reverse. A first press from rest also selects reverse.
+Classic, Street 3D and Bird's Eye used to aim at a screen
 direction while W/S stayed gas and brake. Street 3D drifts back behind the
 car a moment after the last manual look. Driving reads keys and stick
 square, so W+D is full gas and full lock; a small thumb nudge steers gently.
@@ -551,11 +553,14 @@ Boards and scooters still push off with any stick direction.
 wheels (so a parked car cannot rotate, and the tightest turn is about 4.6 m)
 and lateral grip caps cornering at about 1.2 g for a sedan and 1.6 g for the
 sports cars, beyond which the car pushes wide and the tyres squeal. Each
-archetype has a wheelbase (0.6 of its length; a bus turns like a bus).
-Steering eases to lock in about 0.2 s and recentres faster. The handbrake
-scrubs speed and lets the tail come round. Reverse is a gentle gear capped at
-15–27 km/h. Boards keep their nimble turn-rate model. The chase camera trails
-a touch through turns.
+archetype has its own wheelbase, steering rate and mass. The steering
+rack eases into lock and softens small thumb movements. Power and braking
+share grip with cornering. Braking loads the front tyres, acceleration
+settles the rear and uneven ground can unload a wheel. Off-centre bumper
+hits turn the struck end away while a shallow scrape retains most of the
+speed along the wall. The handbrake scrubs speed and lets the tail come
+round. Reverse is a gentle gear capped at 15–27 km/h. Boards keep their
+nimble turn-rate model. The chase camera trails a touch through turns.
 
 **Traffic.** Junctions grant movements, not whole intersections: movements
 whose paths never come within two half-cars of each other go together, so

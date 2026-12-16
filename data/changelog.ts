@@ -33,6 +33,9 @@ export const CHANGELOG: readonly ChangeDay[] = [
   {
     date: "2026-12-16",
     changes: [
+      { kind: "new", text: "Hicks Hook times your run to the water and back. Start from East River on your phone or the Crib Garage. Each car keeps its best time.", open: "world" },
+      { kind: "tweak", text: "Cars lean into the road and settle under braking. The chase camera looks into bends. Release the brake and press again to reverse.", open: "world" },
+      { kind: "fix", text: "Henry Street steps have solid sides, tennis taps line up with the court and you can finish a Night School brief after signing.", open: "world" },
       { kind: "fix", text: "The record shop starts Crate Dig when the mission is ready. Come back after the sixth record to dig through the back room.", open: "world" },
       { kind: "new", text: "Collect eight Night School study cards around the desktop and in Brooklyn. NOTES keeps the lectures, interviews and DJ sets you find.", open: "lectures" },
       { kind: "fix", text: "Jules moved the skateboard start down the plaza so you can reach Mae’s print table without starting a race.", open: "world" },

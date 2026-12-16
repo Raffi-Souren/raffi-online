@@ -158,6 +158,14 @@ function river() {
   heading('East River', job ? 'Finish the job first.' :
     state.interior ? 'Step outside first.' : 'Look for the orange sun on the promenade, west of the courts.')
   row('Board the boat', 'Take a ride or cast a line. Come back to this spot.', deps.boardRiver, { disabled: busy })
+  if (deps.hicks) {
+    const ready = deps.hicks.available()
+    row(deps.hicks.active() ? 'Retry Hicks Hook' : 'Run Hicks Hook', ready ?
+      'Take your car or the Grand Tourer to Hicks. Loop the amber island and race back.' : 'Start from street level in free roam with no Heat.', () => {
+        deps.close()
+        deps.hicks.start()
+      }, { disabled: !ready })
+  }
   row('Route to the landing', 'Brooklyn Heights Promenade', () => {
     setWaypoint(riverLanding(data.world), 'East River Landing', 'map')
     setObjective('EAST RIVER · BOARD AT THE SIGN')

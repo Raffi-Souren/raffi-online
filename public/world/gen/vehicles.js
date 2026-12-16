@@ -9,6 +9,7 @@
 import * as THREE from 'three'
 import { hexToRgb, makeRng } from '../engine/state.js'
 import { attachHeroVehicle, updateHeroVehicle } from '../engine/hero-vehicle.js'
+import { createSuspension, stepSuspension } from '../engine/suspension-core.js'
 import { MeshBuilder } from './builder.js'
 import { makeSkateboard } from './skateboard.js'
 import { buildStreetVehicle } from './vehicle-kit.js'
@@ -49,7 +50,7 @@ function paintRange(attribute, range, hex, strength = 1) {
   }
 }
 
-function deformWheel(attribute, base, wheel, spin, steer, normals, baseNormals) {
+function deformWheel(attribute, base, wheel, spin, steer, normals, baseNormals, travel = 0) {
   const { x: px, y: py, z: pz } = wheel.pivot
   const cosX = Math.cos(spin)
   const sinX = Math.sin(spin)
@@ -72,7 +73,7 @@ function deformWheel(attribute, base, wheel, spin, steer, normals, baseNormals) 
     x = steeredX
     z = steeredZ
 
-    attribute.setXYZ(i, px + x, py + y, pz + z)
+    attribute.setXYZ(i, px + x, py + y + travel, pz + z)
     if (normals && baseNormals) {
       const nx = baseNormals[o], ny = baseNormals[o + 1], nz = baseNormals[o + 2]
       const sy = ny * cosX - nz * sinX, sz = ny * sinX + nz * cosX
@@ -222,16 +223,43 @@ export function makeVehicle(vehData, archetypeId, seed, material, atlas, lightin
   mesh.userData = {
     archetype: archetypeId, handling: arch.handling, length, width,
     paint: [paintA, paintB], wheelRadius: S.wheelRadius, wheelSpin: 0,
+    suspension: createSuspension(archetypeId, S, length, near.apron), bodyMatrix: new THREE.Matrix4(),
+    instanceBody: [0, 0, 0, 0],
     ...near, strobeOn: true,
     vehicleLods: [near, far], vehicleLodDistance: 36, vehicleLodHysteresis: 5,
   }
   delete mesh.userData.geometry
-  attachHeroVehicle(mesh, atlas)
+  attachHeroVehicle(mesh, atlas, S)
   return mesh
 }
 
+// One transform for the authored car, unbatched fallback, lights, occupants
+// and wipers. The GPU reconstructs this same rotation about axle height.
+const tilt = new THREE.Euler()
+function poseBody(ud, s) {
+  const m = ud.bodyMatrix.makeRotationFromEuler(tilt.set(s.pitch, 0, s.roll, 'YXZ'))
+  const e = m.elements, r = s.radius
+  m.setPosition(-r * e[4], s.heave + r * (1 - e[5]), -r * e[6])
+  ud.instanceBody[0] = Math.sin(s.pitch)
+  ud.instanceBody[1] = Math.sin(s.roll)
+  ud.instanceBody[2] = s.heave
+  ud.instanceBody[3] = s.split
+}
+
+const point = new THREE.Vector3()
+function deformShell(ud, position, normal) {
+  for (let i = 0; i < ud.wheels[0].start; i++) {
+    point.fromArray(ud.basePositions, i * 3).applyMatrix4(ud.bodyMatrix)
+    position.setXYZ(i, point.x, point.y, point.z)
+    if (normal) {
+      point.fromArray(ud.baseNormals, i * 3).transformDirection(ud.bodyMatrix)
+      normal.setXYZ(i, point.x, point.y, point.z)
+    }
+  }
+}
+
 /** Per-frame cosmetics without splitting the vehicle into extra draw calls. */
-export function animateVehicle(veh, dt, speed, steer, braking) {
+export function animateVehicle(veh, dt, speed, steer, braking, ride) {
   const ud = veh.userData
   const position = veh.geometry?.getAttribute('position')
   const color = veh.geometry?.getAttribute('color')
@@ -239,15 +267,19 @@ export function animateVehicle(veh, dt, speed, steer, braking) {
   if (!position || !color) return
 
   ud.wheelSpin += (speed / (ud.wheelRadius || 0.34)) * dt
-  ud.instancePose = [ud.wheelSpin, steer * 0.5, braking ? 1 : 0.35,
+  const s = ud.suspension
+  if (s) poseBody(ud, stepSuspension(s, dt, speed, steer, ride))
+  ud.instancePose = [ud.wheelSpin, s?.steer ?? steer * 0.5, braking ? 1 : 0.35,
     ud.strobe && Math.sin(performance.now() * 0.001 * Math.PI * 2 * 5.5) <= 0 ? 0.02 : 1]
-  if (updateHeroVehicle(veh, dt, speed, steer, braking)) return
+  if (updateHeroVehicle(veh, braking)) return
   if (ud.actorBatched) {
     ud.strobeOn = ud.instancePose[3] === 1
     return
   }
-  for (const wheel of ud.wheels) {
-    deformWheel(position, ud.basePositions, wheel, ud.wheelSpin, wheel.front ? steer * 0.5 : 0, normal, ud.baseNormals)
+  if (s) deformShell(ud, position, normal)
+  for (const [i, wheel] of ud.wheels.entries()) {
+    const angle = ud.instancePose[1] + Math.sign(wheel.pivot.x) * (s?.split ?? 0)
+    deformWheel(position, ud.basePositions, wheel, ud.wheelSpin, wheel.front ? angle : 0, normal, ud.baseNormals, s?.travel[i])
   }
   position.needsUpdate = true
   if (normal) normal.needsUpdate = true

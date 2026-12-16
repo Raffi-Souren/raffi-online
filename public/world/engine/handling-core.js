@@ -1,0 +1,144 @@
+/** Car dynamics in metres and seconds. Positive steering turns the nose towards local +X. */
+const clamp = (n, min, max) => Math.max(min, Math.min(max, n))
+const gravity = 9.81
+
+/** Bicycle geometry at the rack, before the pedals use up any cornering grip. */
+export function carYawTarget(h, speed, wheel, handbrake = false) {
+  const abs = Math.abs(speed)
+  const angle = wheel * (h.maxSteer ?? .55) / (1 + abs / (h.steerFadeSpeed ?? 18))
+  const kinematic = speed * Math.tan(angle) / (h.wheelbase ?? 2.7)
+  const wanted = handbrake && abs > 4 ? kinematic * 1.5 : kinematic
+  const limit = (h.lateralGrip ?? h.grip * 1.3) * (handbrake ? 1.6 : 1) / Math.max(abs, .5)
+  return {
+    angle, limit,
+    yaw: clamp(wanted, -limit, limit),
+    push: Math.max(0, Math.abs(wanted) / limit - 1),
+  }
+}
+
+/**
+ * Advance the free car before sweeping its hull. The city and the four
+ * supports are still queried only once per simulation tick. Substeps keep
+ * short steering inputs, tyre slip and braking repeatable at 30/60/120 Hz.
+ */
+export function integrateCar(v, h, ctl, dt) {
+  let { speed, yaw, angularVel, lateral } = v
+  let wheel = v.wheel || 0, pressure = v.brakePressure || 0
+  let dx = 0, dz = 0, slip = 0, steeringAngle = 0
+  const brake = clamp(ctl.brake, 0, 1)
+  const gas = brake ? 0 : clamp(ctl.throttle, 0, 1)
+  const handbrake = !!ctl.handbrake
+  // The player's first squeeze holds a stop. Release and press again for
+  // reverse. Scripted drivers use a continuous signed pedal to back out.
+  const brakeHold = !!(ctl.serviceBrake && brake && (v.brakeHold || speed > .01))
+  const steering = clamp(ctl.steer, -1, 1)
+  const target = steering * (.72 + .28 * steering * steering)
+  const rackRate = h.steerIn ?? (h.steerRate ?? 2.5) * 2
+  const inertia = clamp(Math.sqrt((h.mass ?? 1400) / 1400), .85, 1.8)
+  const base = h.wheelbase ?? 2.7
+  const cgHeight = .54 * inertia
+  // Opposite corners of a flat or tilted plane have equal height sums.
+  // A kerb across one diagonal can exceed the two hubs' .17 m extension.
+  // Unload at most one tyre. Use terrain samples, never animated offsets.
+  const tires = v.tireSupport
+  const twist = tires ? Math.abs(tires[0] + tires[3] - tires[1] - tires[2]) : 0
+  const contact = 1 - clamp((twist - .34) * .4, 0, .25)
+  const grip = (h.lateralGrip ?? h.grip * 1.3) * contact
+  const slope = gravity * Math.sin(v.groundPitch || 0)
+  const steps = clamp(Math.ceil(dt * 120), 1, 6)
+  const delta = dt / steps
+
+  for (let i = 0; i < steps; i++) {
+    const outward = Math.abs(target) > Math.abs(wheel) && target * wheel >= 0
+    const rate = outward ? rackRate : (h.steerOut ?? 8)
+    wheel += clamp(target - wheel, -rate * delta, rate * delta)
+    const turn = carYawTarget(h, speed, wheel, handbrake)
+    steeringAngle = turn.angle
+
+    // Service brake pressure builds over a short pedal stroke. Never let
+    // that stroke cross zero on a slope or while the throttle is also held.
+    const stopping = brakeHold || (brake > 0 && speed > 0)
+    const backing = brake > 0 && !stopping
+    const changingGear = gas > 0 && speed < 0
+    pressure = stopping ? Math.min(brake, pressure + delta * 10 / inertia) : 0
+    let drive = gas * Math.min(h.accel, Math.max(0, h.topSpeed - speed) * 2.5)
+    if (stopping) drive = -pressure * h.brake * .84
+    else if (changingGear) drive = gas * h.brake * .84
+    else if (backing) {
+      const pull = Math.min(h.accel * (h.reversePower ?? .95), h.reverseAccel ?? 4.5)
+      drive = -brake * pull * Math.sqrt(clamp(1 + speed / Math.max(.5, h.reverse), 0, 1))
+    }
+    if (handbrake && delta > 0) {
+      // Locking the rear axle cuts drive. The parking brake also holds a
+      // stopped car instead of adding and removing a tiny reverse speed.
+      if (!stopping && !changingGear) drive *= .3
+      const drag = h.handbrakeDecel ?? 5
+      drive -= clamp(speed / delta + drive, -drag, drag)
+    }
+
+    // Share one tyre budget. On power the driven wheels give up some
+    // thrust to hold the line. Under braking stopping distance wins.
+    const corner = Math.abs(turn.yaw / turn.limit)
+    const reserve = stopping || changingGear ? .36 : .68
+    const maxDrive = grip * Math.sqrt(1 - reserve * corner * corner)
+    drive = clamp(drive, -maxDrive, maxDrive)
+    const cornerGrip = Math.sqrt(Math.max(0, 1 - (drive / grip) ** 2))
+    const yawLimit = turn.limit * contact * cornerGrip
+    const desiredYaw = clamp(turn.yaw, -yawLimit, yawLimit)
+
+    const downhill = !handbrake && (Math.abs(speed) > .12 || gas || brake) ? slope : 0
+    const oldSpeed = speed
+    speed += (drive + downhill - speed * h.drag * .12) * delta
+    if (!gas && !brake) {
+      const coast = (h.coastFriction ?? 3.4) * delta
+      speed -= clamp(speed, -coast, coast)
+    }
+    // Hill hold keeps a weak motor from rolling into the opposite gear
+    // when a grade would overcome its pull from a standing start.
+    if (stopping && (speed <= 0 || oldSpeed === 0)) speed = 0
+    if ((backing || changingGear) && speed > 0) speed = 0
+    if (gas && oldSpeed >= 0 && speed < 0) speed = 0
+    if (speed < -h.reverse) speed += (-h.reverse - speed) * Math.min(1, delta * 4)
+
+    // Fraction of weight shifted from front to rear (a*h / g*wheelbase).
+    // Braking loads the front tyres and lightens the tail. Throttle plants
+    // the rear and softens turn-in. A long, heavy chassis responds slower.
+    const transfer = clamp(drive * cgHeight / (gravity * base), -.3, .3)
+    const response = (h.yawResponse ?? 10 / inertia) * (1 - transfer)
+    angularVel += (desiredYaw - angularVel) * Math.min(1, delta * response)
+    const maxSpin = Math.abs(speed) * Math.tan(h.maxSteer ?? .55) / base * (handbrake ? 1.5 : 1)
+    angularVel = clamp(angularVel, -maxSpin, maxSpin)
+    yaw += angularVel * delta
+
+    const rearGrip = (handbrake ? h.handbrakeGrip : h.grip) * contact * (1 + transfer)
+    // Turn the velocity vector into the new body frame before damping.
+    // A sliding tail spends forward momentum instead of creating energy.
+    // Reverse couples less yaw into slip to keep parking controllable.
+    const angle = angularVel * delta * (speed < 0 ? .4 : 1)
+    const sin = Math.sin(angle), cos = Math.cos(angle)
+    const forward = speed * cos + lateral * sin
+    lateral = lateral * cos - speed * sin
+    speed = forward
+    lateral *= Math.exp(-rearGrip * delta)
+    slip = Math.min(1, Math.max(Math.abs(lateral) / 6, turn.push * .5, corner - contact * cornerGrip))
+    const fx = Math.sin(yaw), fz = Math.cos(yaw)
+    dx += (fx * speed + fz * lateral) * delta
+    dz += (fz * speed - fx * lateral) * delta
+  }
+  return { dx, dz, speed, lateral, yaw, angularVel, wheel, steeringAngle, brakePressure: pressure, brakeHold, slip }
+}
+
+/** A scrape dissipates tangent speed and an off-centre strike turns the
+ * contacted end away. The normal velocity is removed by the hull solver. */
+export function bumperResponse(h, hit, closing, side, face, angularVel) {
+  const other = hit.struckMass
+  const share = other > 0 ? other / (other + (h.mass ?? 1400)) : 1
+  // On a shallow approach the wide centre hull can touch first. Project
+  // that contact along the car, fading torque to zero for a flat side hit.
+  const lever = hit.bumper ?? clamp(face * 3, -1, 1)
+  const kick = lever * side * closing * share / (h.wheelbase ?? 2.7)
+  return {
+    retained: 1 - Math.min(.22, closing * .012 * share),
+    spin: angularVel + clamp(kick * .42, -.9, .9),
+  }
+}

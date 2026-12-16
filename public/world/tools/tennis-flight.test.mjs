@@ -42,6 +42,22 @@ test('an early stroke has a brief contact window but cannot return an untouched 
   assert.equal(s.returns, 0)
 })
 
+test('screen scaling applies only to a fresh tap and never widens the serve or amplifies the stick', () => {
+  for (const lob of [false, true]) {
+    const s = createTennisMatch()
+    const pointerAim = { x: -.18 }
+    stepTennis(s, 1 / 60, { pointerAim }, 3)
+    assert.equal(s.aim, -.54)
+    stepTennis(s, 1 / 60, { pointerAim }, 7)
+    assert.equal(s.aim, -.54, 'a resize cannot move an existing choice')
+    stepTennis(s, 1 / 60, { pointerAim, guardHeld: true, move: { x: .6 } }, 7)
+    assert.equal(s.aim, .6)
+    stepTennis(s, 1 / 60, { pointerAim: { x: -.98 }, primaryPressed: !lob, secondaryPressed: lob }, 7)
+    assert.equal(s.aim, -1)
+    assert.ok(Math.abs(tennisLanding(s.ball).x + 3.4) < 1e-6)
+  }
+})
+
 test('the projected bounce agrees with flight and rebound loses pace', () => {
   const s = createTennisMatch()
   swingTennis(s, { aim: .65 })

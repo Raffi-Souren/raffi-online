@@ -202,6 +202,8 @@ export function enterVehicle(v) {
   resetTraversal(true)
   player.blockedTime = 0
   v.occupied = true
+  v.brakeHold = false
+  v.brakePressure = 0
   player.vehicle = v
   state.mode = 'vehicle'
   state.player.vehicle = v.archetypeId
@@ -289,6 +291,12 @@ export function exitVehicle(collisionWorld = null) {
   v.lateral = 0
   v.angularVel = 0
   v.wheel = 0
+  v.brakeHold = false
+  v.brakePressure = 0
+  v.steeringAngle = 0
+  v.longitudinalAccel = 0
+  v.lateralAccel = 0
+  if (v.mesh?.userData?.suspension) animateVehicle(v.mesh, 0, 0, 0, false, v)
   v.stuckFrames = 0
   player.vehicle = null
   player.skatePose = null
@@ -551,6 +559,7 @@ function updateDriving(dt, input, world, beatPhase = 0) {
       ? Math.max(input.throttle, 0.55)
       : Math.max(input.throttle, aimThrottle),
     brake: tricking ? 0 : input.brake,
+    serviceBrake: !microRide,
     steer: tricking ? steer * 0.35 : steer,
     handbrake: tricking ? false : input.handbrake,
   }
@@ -622,7 +631,7 @@ function updateDriving(dt, input, world, beatPhase = 0) {
   v.mesh.rotation.z = flip
   if (!player.trick) {
     // The wheels on screen follow the steering rack, not the raw key.
-    animateVehicle(v.mesh, dt, v.speed, Number.isFinite(v.wheel) ? v.wheel : steer, ctl.brake > 0.05)
+    animateVehicle(v.mesh, dt, v.speed, Number.isFinite(v.wheel) ? v.wheel : steer, ctl.brake > 0.05, v)
     v.mesh.rotation.z = car ? v.groundRoll || 0 : 0
   }
 

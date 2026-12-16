@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { state } from '../engine/state.js'
-import { INKS, LESSONS, MAX_POINTS, lessonProgress, muralContext, readEdition, wallSites } from './school-core.js'
+import { INKS, LESSONS, MAX_POINTS, lessonHint, lessonProgress, muralContext, readEdition, wallDraft, wallSites } from './school-core.js'
 import { getOutputVolume } from '../engine/audio.js'
 import { drawWall, drawStudy, spray } from './school-art.js'
 
@@ -131,6 +131,12 @@ export function initNightSchool(world, scene, collision, callbacks) {
     dialog.close()
     callbacks.resume()
   }
+  function revise() {
+    draft = wallDraft(wall.piece, { revise: true })
+    end()
+    cursor = null
+    show('paint')
+  }
   function show(what) {
     stopStudy()
     phase = what
@@ -173,8 +179,8 @@ export function initNightSchool(world, scene, collision, callbacks) {
       if (phase === 'show') {
         get('#ns-title').textContent = lesson.names[wall.piece.name] + ' / ' + wall.piece.issue
         get('#ns-copy').textContent = wall.site.short + ' · ' + (!wall.stored ? 'Session only. Storage is full or blocked. ' : 'Saved on this device. ') +
-          (!next ? 'You earned all three credits. Print the full set.' : credit ? 'Credit earned. Map the next class.' : 'Free paint. Try the brief for course credit.')
-        task.textContent = !credit ? 'Earn credit to unlock a lecture in NOTES.' :
+          (!next ? 'You earned all three credits. Print the full set.' : credit ? 'Credit earned. Map the next class.' : 'Finish the brief to unlock a lecture in NOTES.')
+        task.textContent = !credit ? lessonHint(index, lessonProgress(index, wall.piece.strokes)) :
           wall.stored || embedded ? 'Lecture unlocked' : 'Credit in this tab only'
       } else task.textContent = lesson.task
       if (credit && (wall.stored || embedded)) {
@@ -182,13 +188,12 @@ export function initNightSchool(world, scene, collision, callbacks) {
         task.append(' · ', lectures)
       }
       if (phase === 'show' && wall.piece) button(footer, next ? 'Print PNG' : 'Print set', proof)
+      if (phase === 'show' && !credit) button(footer, 'Finish brief', revise)
       if (phase === 'show' && credit && next) button(footer, 'Map ' + next.site.short, () => { close(); callbacks.route(next.site) })
-      if (phase === 'class' && wall.piece && !draft.strokes.length) button(footer, 'View print', () => show('show'))
-      if (phase === 'class' && wall.piece && !draft.strokes.length) button(footer, 'Edit', () => {
-        draft.strokes = structuredClone(wall.piece.strokes)
-        draft.name = wall.piece.name
-        show('paint')
-      })
+      if (phase === 'class' && wall.piece && !draft.strokes.length) {
+        button(footer, 'View print', () => show('show'))
+        button(footer, 'Edit', revise)
+      }
       button(footer, phase === 'show' ? 'Back to street' : draft.strokes.length ? 'Continue' : 'Spray paint', () => phase === 'show' ? close() : show('paint'), true).focus()
     }
   }
@@ -236,7 +241,8 @@ export function initNightSchool(world, scene, collision, callbacks) {
   }
   function refresh() {
     ctx.drawImage(layer,0,0)
-    const { marks, passed, technique, count } = lessonProgress(index, draft.strokes)
+    const progress = lessonProgress(index, draft.strokes)
+    const { marks, passed, count } = progress
     lesson.path.forEach(([x,y],i) => {
       if (marks[i]) return
       ctx.beginPath()
@@ -250,12 +256,10 @@ export function initNightSchool(world, scene, collision, callbacks) {
       ctx.lineWidth = 2
       ctx.strokeRect(cursor[0]-11,cursor[1]-11,22,22)
     }
-    const left = marks.filter(m => !m).length
     get('#ns-sign').disabled = !count
     get('#ns-task').textContent = count >= MAX_POINTS || draft.strokes.length >= 240 ? 'Out of paint. Undo or sign this edition.' :
       passed ? (wall.credit ? 'Credit earned. Sign to update your wall.' : 'Sign for credit and a lecture in NOTES.') :
-        left ? 'Drag to spray · ' + left + ' marks left · ' + lesson.task :
-          !technique && index === 1 ? 'Add another ink for credit.' : 'Try a second cap size for credit.'
+        (count ? '' : 'Drag to spray · ') + lessonHint(index, progress)
   }
   function tools() {
     for (const [id,n] of [['inks',ink],['caps',cap]]) {
@@ -344,7 +348,7 @@ export function initNightSchool(world, scene, collision, callbacks) {
       callbacks.pause()
       wall = walls[index]
       lesson = LESSONS[index]
-      draft = { name: 0, issue: Math.min(999999,(wall.piece?.issue || 0) + 1), strokes: [] }
+      draft = wallDraft(wall.piece)
       end()
       cursor = null
       dialog.showModal()

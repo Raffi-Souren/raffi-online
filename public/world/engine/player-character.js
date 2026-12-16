@@ -91,6 +91,7 @@ export async function createPlayerCharacter(player, { tier = 'medium', surfaceRo
   const target = new THREE.Vector3()
   const scaleTarget = new THREE.Vector3()
   const rotation = new THREE.Quaternion()
+  const cabinTilt = new THREE.Quaternion()
   const turn = new THREE.Euler(0, 0, 0, 'YXZ')
   // Ground the rendered shoes on raised pavement without changing the proven
   // collision controller. Spatial filtering keeps this occasional ray local.
@@ -318,7 +319,10 @@ export async function createPlayerCharacter(player, { tier = 'medium', surfaceRo
         // transform so the driver stays in the cab through turns and ramps.
         rotation.copy(vehicle.mesh.quaternion)
         target.set(seat.x, seat.y - 1.209 * seatedScale, seat.z + .245 * seatedScale)
-          .applyQuaternion(rotation).add(vehicle.mesh.position)
+        const body = vehicle.mesh.userData.bodyMatrix
+        if (body) target.applyMatrix4(body)
+        target.applyQuaternion(rotation).add(vehicle.mesh.position)
+        if (body) rotation.multiply(cabinTilt.setFromRotationMatrix(body))
       } else if (car) {
         const width = vehicle.mesh.userData.width || 1.8
         const length = vehicle.mesh.userData.length || 4.1

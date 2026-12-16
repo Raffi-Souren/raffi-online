@@ -218,7 +218,18 @@ export async function createTennis({ aspect = 1.6, mode = 'match', seed, finish,
   scene.background = new THREE.Color('#cae3e1')
   scene.fog = new THREE.Fog('#bed9dc', 28, 72)
   const camera = new THREE.PerspectiveCamera(40, aspect, .1, 110)
-  const frameCourt = value => frameTennisCourt(camera, value)
+  const model = createTennisMatch({ mode, seed, target: mode === 'match' ? 3 : 1000000 })
+  const serving = () => model.phase === 'serve' && model.server === 'player'
+  // The host reports horizontal taps across the whole viewport. Project the
+  // two legal aim ranges once per resize, leaving stretch and late drift intact.
+  let serveScale, driveScale
+  function frameCourt(value) {
+    frameTennisCourt(camera, value)
+    camera.updateMatrixWorld()
+    const scale = ({ x, z }) => 1 / new THREE.Vector3(x, .06, z).project(camera).x
+    serveScale = scale(tennisShotTarget(model, 'serve', 1))
+    driveScale = scale(tennisShotTarget(model, 'drive', 1))
+  }
   frameCourt(aspect)
   const resources = []
   const water = buildTennisCourt(scene, resources)
@@ -319,6 +330,7 @@ export async function createTennis({ aspect = 1.6, mode = 'match', seed, finish,
   burst.visible = false
   let burstTime = -1, burstClean = true
   const cue = marker('#7dffda', .57, .65), target = marker('#e6feff', .34, .41)
+  target.name = 'tennis aim'
   let bounceTime = 0
   const trail = Array.from({ length: 7 }, (_, i) => {
     const dot = mesh(new THREE.SphereGeometry(.119 - i * .012, 7, 5),
@@ -338,10 +350,10 @@ export async function createTennis({ aspect = 1.6, mode = 'match', seed, finish,
       cue.material.color.set(ready === 'drive' ? '#fafe3d' : ready === 'late' ? '#ff9f4a' : '#77ffe7')
       cue.position.set(model.player.x, .06, model.player.z)
     }
-    const serving = model.phase === 'serve' && model.server === 'player'
-    target.visible = mode !== 'watch' && (serving || !!ready || !!model.pending || (model.player.set && b?.lastHit === 'opponent'))
+    const placing = (model.player.set || model.heldAim != null) && b?.lastHit === 'opponent'
+    target.visible = mode !== 'watch' && (serving() || !!ready || !!model.pending || placing)
     target.material.opacity = .76
-    const aimed = serving ? { x: model.aim * 3.4, z: -5.75 } : tennisShotTarget(model, ready || 'drive', model.pending?.aim ?? model.aim, model.pending?.lob)
+    const aimed = tennisShotTarget(model, serving() ? 'serve' : ready || 'drive', model.pending?.aim ?? model.aim, model.pending?.lob)
     target.position.set(aimed.x, .06, aimed.z)
     target.material.color.set(Math.abs(aimed.x) > 4.1 ? '#ff6b57' : ready === 'late' ? '#ffb15c' : read.open && Math.sign(aimed.x) === read.open ? '#8dffd2' : '#e6feff')
     const o = model.opponent
@@ -417,7 +429,6 @@ export async function createTennis({ aspect = 1.6, mode = 'match', seed, finish,
     bounce.material.opacity = Math.max(0, 1 - age)
     bounce.scale.setScalar(.5 + age * 1.5)
   }
-  const model = createTennisMatch({ mode, seed, target: mode === 'match' ? 3 : 1000000 })
   let finished = false
   function watchInput() {
     const { ball, player } = model
@@ -432,7 +443,7 @@ export async function createTennis({ aspect = 1.6, mode = 'match', seed, finish,
         x: Math.abs(x - player.x) > .16 ? Math.sign(x - player.x) : 0,
         z: Math.abs(8.2 - player.z) > .2 ? Math.sign(8.2 - player.z) : 0,
       },
-      primaryPressed: (model.phase === 'serve' && model.server === 'player') || hit === 'drive' || hit === 'late',
+      primaryPressed: serving() || hit === 'drive' || hit === 'late',
       pointerAim: { x: tennisRead(model).open || -(Math.sign(player.x) || 1) * .85, y: 0 },
     }
   }
@@ -440,7 +451,8 @@ export async function createTennis({ aspect = 1.6, mode = 'match', seed, finish,
     scene,camera,
     update(dt,input){
       if(finished || dt <= 0)return
-      stepTennis(model,dt,mode==='watch'?watchInput():input)
+      if (mode === 'watch') stepTennis(model, dt, watchInput())
+      else stepTennis(model, dt, input, serving() ? serveScale : driveScale)
       // A clean strike rings bright; a late one is a dull, low thud.
       const late=model.events.includes('late'),clean=model.events.includes('clean')
       for(const event of model.events){
@@ -471,8 +483,8 @@ export async function createTennis({ aspect = 1.6, mode = 'match', seed, finish,
         score: `YOU ${model.score.player} — ${model.score.opponent} JULES`,
         status,
         instruction: mode === 'watch' ? 'Watch Jules plant her outside foot. The other side opens up.'
-          : 'WASD / stick to footprints · Hold E / SET + left or right to aim · Space / SWING · Q / LOB',
-        primaryLabel: model.phase === 'serve' && model.server === 'player' ? 'SERVE' : 'SWING',
+          : 'WASD / stick to footprints · Tap court or hold E / SET + aim · Space / SWING · Q / LOB',
+        primaryLabel: serving() ? 'SERVE' : 'SWING',
         secondaryLabel: 'LOB', guardLabel: 'SET',
       }
     },

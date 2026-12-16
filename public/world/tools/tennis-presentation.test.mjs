@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { Vector3 } from 'three'
+import { tennisLanding } from '../game/sports-tennis-core.js'
 
 // Exercise the shipped rigs, animations and scene graph in Node. No WebGL,
 // image decoding or canvas pixels are needed to inspect the world transforms.
@@ -43,6 +44,35 @@ test('both sidelines fit on desktop and phone, with the net centered and the nea
   }
   game.dispose()
   assert.equal(game.scene.children.length, 0)
+})
+
+test('a court tap places the serve and previews the next drive under the pointer after resize', async () => {
+  const game = await createTennis({ mode: 'practice' })
+  const tap = (x, z) => {
+    const p = new Vector3(x, .06, z).project(game.camera)
+    return { pointerAim: { x: p.x, y: -p.y } }
+  }
+  for (const ratio of [16 / 9, 390 / 844, 844 / 390, 320 / 568]) {
+    game.resize(ratio)
+    game.camera.updateMatrixWorld()
+    for (const x of [-2.8, 2.8]) {
+      game.update(1 / 60, tap(x, -5.75))
+      const placed = game.snapshot().aim * 3.4
+      assert.ok(Math.abs(placed - x) < 1e-6, `at aspect ${ratio}, tap at ${x} m aimed at ${placed} m`)
+    }
+  }
+  const serve = tap(-1.8, -5.75)
+  game.update(1 / 60, { ...serve, primaryPressed: true })
+  assert.ok(Math.abs(tennisLanding(game.snapshot().ball).x + 1.8) < 1e-6)
+  for (let i = 0; i < 150 && game.snapshot().ball?.lastHit === 'player'; i++) game.update(1 / 60, serve)
+  assert.equal(game.snapshot().ball?.lastHit, 'opponent')
+  assert.equal(game.snapshot().aim, 0, 'the serve tap is spent')
+  game.update(1 / 60, tap(3.1, -7.36))
+  assert.equal(game.snapshot().inReach, false)
+  const marker = game.scene.getObjectByName('tennis aim')
+  assert.equal(marker.visible, true)
+  assert.ok(Math.abs(marker.position.x - 3.1) < 1e-6)
+  game.dispose()
 })
 
 for (const hz of [30, 60, 120]) {

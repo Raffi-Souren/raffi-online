@@ -119,6 +119,7 @@ function carsInRain() {
     }
   }
 
+  const cabinTilt = new THREE.Quaternion()
   function blades(car, angle, alpha) {
     const { windshield, heroVehicle } = car.userData
     const glass = heroVehicle ? tourerGlass : windshield
@@ -128,8 +129,10 @@ function carsInRain() {
     const rise = (top.y - base.y) / height, rake = (top.z - base.z) / height
     const radius = Math.min((base.x - left.x) * .36, height * .78)
     const c = Math.cos(angle), s = Math.sin(angle)
-    // The authored body can roll and pitch independently of its wheels.
-    const body = heroVehicle?.bodies[0] || car
+    const body = heroVehicle?.bodies[0]
+    body?.updateMatrix()
+    const bodyMatrix = body?.matrix || car.userData.bodyMatrix
+    if (bodyMatrix) cabinTilt.setFromRotationMatrix(bodyMatrix)
     for (const pivot of [-0.72, 0.08]) {
       for (const blade of [false, true]) {
         const d = radius * (blade ? .63 : .28)
@@ -139,10 +142,10 @@ function carsInRain() {
         centre.set(pivot * base.x + c * d, base.y + rise * along - rake * lift, base.z + rake * along + rise * lift)
         a.set(c, s * rise, s * rake).multiplyScalar(radius * (blade ? .37 : .28))
         b.set(-s * w, c * w * rise, c * w * rake)
-        if (body !== car) {
-          centre.applyQuaternion(body.quaternion)
-          a.applyQuaternion(body.quaternion)
-          b.applyQuaternion(body.quaternion)
+        if (bodyMatrix) {
+          centre.applyMatrix4(bodyMatrix)
+          a.applyQuaternion(cabinTilt)
+          b.applyQuaternion(cabinTilt)
         }
         centre.applyQuaternion(car.quaternion).add(car.position)
         a.applyQuaternion(car.quaternion)

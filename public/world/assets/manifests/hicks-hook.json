@@ -1,0 +1,34 @@
+{
+  "name": "Hicks waterfront",
+  "version": 1,
+  "author": "Raffi World project",
+  "provenance": "Original procedural markings and asphalt shading. No new third-party assets.",
+  "license": "CC0-1.0",
+  "scope": "New artwork only. Hashes cover complete generating files. Existing code and materials retain their original terms.",
+  "sources": [
+    {
+      "path": "game/hicks.js",
+      "art": "Hicks Hook timing stripes, fork and painted island",
+      "bytes": 7351,
+      "sha256": "c2b5e2396ad286309c04092d0c1042c1df44bda9317c20261f6703d38db047cf"
+    },
+    {
+      "path": "gen/shoreline.js",
+      "art": "Hicks lane markings",
+      "bytes": 12295,
+      "sha256": "b5901280694e0070a0c482f3c4e373cc234b75765197003b2c24e749f08e2b91"
+    },
+    {
+      "path": "gen/roads.js",
+      "art": "Avenue lane paint",
+      "bytes": 14354,
+      "sha256": "5ae4ef817620c28a7e0383904ea13e4a9d6b4ffba68c352079c635ed1f2be54f"
+    },
+    {
+      "path": "engine/render.js",
+      "art": "Road aggregate, wheel tracks and worn asphalt",
+      "bytes": 53200,
+      "sha256": "42fc61a8c46b3d902671bfed12b8a32eb964d5b6b5a0eba5fb3e9689a94afdb2"
+    }
+  ]
+}

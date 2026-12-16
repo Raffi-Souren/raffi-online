@@ -63,6 +63,7 @@ export function createTrafficCabins(scene, atlas, capacity) {
           drivers.setColorAt(drivers.count, paint.set(tones[ride.driverLook]))
         }
         transform.updateMatrix()
+        if (car.userData.bodyMatrix) transform.matrix.premultiply(car.userData.bodyMatrix)
         const batch = ride.automatic ? pilots : drivers
         batch.setMatrixAt(batch.count++, transform.matrix.premultiply(car.matrixWorld))
       }

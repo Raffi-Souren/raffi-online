@@ -206,3 +206,67 @@ test('quays and signs stay in local opaque cells, with no geometry in the global
   }
   assert.ok(triangles > 0 && triangles <= 1600, String(triangles))
 })
+
+const { stepVehicle } = await import('../engine/physics.js')
+const { makeVehicle } = await import('../gen/vehicles.js')
+const { hicksCourse, startHook, stepHook, brakeForHook } = await import('../game/hicks-core.js')
+const { createFixedClock } = await import('../engine/fixed-step.js')
+const vehicles = JSON.parse(fs.readFileSync(new URL('../data/vehicles.json', import.meta.url)))
+const course = hicksCourse(hicksTurnaround(world), world.roadGraph.laneWidth)
+const limit = n => Math.max(-1, Math.min(n, 1))
+
+// A driver following waypoints, never warping the car or changing the grip.
+function drive(id, side, hz, pace = 8) {
+  const h = vehicles.archetypes[id].handling
+  const mesh = makeVehicle(vehicles, id, 'hicks', new THREE.MeshStandardMaterial(), atlas, {})
+  const car = { kind: 'car', mesh, handling: h, yaw: 0, x: course.x, z: course.grid, speed: 0, angularVel: 0, lateral: 0 }
+  const radius = 10, path = []
+  const leg = [[0, -81], [1, -51], [2, -31], [3.4, -17], [radius - 1, -8]]
+  path.push(...leg)
+  for (let i = 0; i <= 16; i++) path.push([radius * Math.cos(Math.PI * i / 16), radius * Math.sin(Math.PI * i / 16)])
+  path.push(...leg.slice().reverse().map(([x, z]) => [-x, z]), [0, -96])
+  const run = startHook(course), clock = createFixedClock()
+  let next = 0, frames = 0, brakeAt
+  function tick(dt) {
+    const x = car.x - course.x, z = car.z - course.z
+    const ahead = () => Math.hypot(path[next][0] * side - x, path[next][1] - z)
+    while (next + 1 < path.length && ahead() < 5) next++
+    const bearing = Math.atan2(path[next][0] * side - x, path[next][1] - z)
+    const spin = Math.sin(bearing - car.yaw)
+    const steer = limit(spin * 3.1 - car.angularVel * .16)
+    if (next < 5 && !brakeAt && brakeForHook(course, car)) brakeAt = z
+    const goal = next < 5 && !brakeAt ? 22 : (next >= 24 ? 26 : pace)
+    const throttle = Math.max(0, limit((goal - car.speed) * 1.3))
+    const brake = Math.max(0, limit((car.speed - goal) * .95))
+    stepVehicle(car, h, { throttle, brake, steer, serviceBrake: true }, dt, collision)
+    stepHook(run, car, dt)
+    if (run.stage === 'finish' || run.stage === 'miss') return false
+  }
+  while (frames++ < 36 * hz && run.stage !== 'finish' && run.stage !== 'miss') clock.advance(1 / hz, tick)
+  return run
+}
+
+test('every car can drive Hicks both ways through the real city with no strikes or cut corners', () => {
+  for (const [id, spec] of Object.entries(vehicles.archetypes)) {
+    if (spec.kind && spec.kind !== 'car') continue
+    for (const side of [-1, 1]) {
+      const run = drive(id, side, 60)
+      assert.equal(run.stage, 'finish', id + ': ' + run.reason)
+      assert.equal(run.side, side)
+      assert.ok(run.split < run.elapsed && run.personalBest)
+    }
+  }
+})
+
+test('Hicks rewards carrying speed, punishes overdriving, and times on simulation ticks', () => {
+  const times = [24, 30, 60, 120].map(hz => drive('grand-tourer', 1, hz, 11))
+  for (const t of times) {
+    assert.equal(t.stage, 'finish')
+    assert.equal(t.elapsed, times[0].elapsed)
+    assert.equal(t.split, times[0].split)
+  }
+  assert.ok(drive('grand-tourer', 1, 60, 8).elapsed > times[0].elapsed + 1)
+  const late = drive('box-truck', 1, 60, 14)
+  assert.equal(late.stage, 'miss')
+  assert.equal(late.personalBest, false)
+})

@@ -27,8 +27,8 @@
     {
       "path": "engine/render.js",
       "art": "Rippled reflection and darkened asphalt shaders",
-      "bytes": 50269,
-      "sha256": "47b3c22862ff678099e0110e7dae9b1fe477924e87a1f14eedd77fc81d6bb4aa"
+      "bytes": 53200,
+      "sha256": "42fc61a8c46b3d902671bfed12b8a32eb964d5b6b5a0eba5fb3e9689a94afdb2"
     },
     {
       "path": "engine/puddles.js",
@@ -51,8 +51,8 @@
     {
       "path": "engine/rain.js",
       "art": "Falling rain, tire mist, and moving blades",
-      "bytes": 9355,
-      "sha256": "b364f3895ef391ac94bcecfe059ecb988be3bc3594675777987b64594a0dc018"
+      "bytes": 9448,
+      "sha256": "eb7113119c0676817a8dcb82f0c0687545eadac4adce140834c993ef0c485281"
     },
     {
       "path": "gen/street-details-core.js",

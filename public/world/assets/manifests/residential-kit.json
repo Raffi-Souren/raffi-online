@@ -17,8 +17,8 @@
     },
     {
       "path": "gen/atlas.js",
-      "bytes": 28122,
-      "sha256": "5c9618b60c7649058f05052e2c7bae36f84fbc926d59e5bcabfa1b27af848bf5"
+      "bytes": 28121,
+      "sha256": "c3851c025dc6670a250202db22f44b445deedcc530634410d061a928ae5e2176"
     },
     {
       "path": "data/world.json",

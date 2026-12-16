@@ -9,23 +9,23 @@
   "sources": [
     {
       "path": "gen/vehicle-kit.js",
-      "bytes": 25397,
-      "sha256": "ef25cb888e7c5dc985dc6853def75b3ef1a1c77fa3fd405c7c22561d72d8e08c"
+      "bytes": 27423,
+      "sha256": "4473ac0cce46fc51200c64011662952304db43ef807619dcd34115c2ea84bf58"
     },
     {
       "path": "gen/vehicles.js",
-      "bytes": 10475,
-      "sha256": "5af92b7df6cd779ba73a01fce337a69aba8e789f5384a8be446228d088549f83"
+      "bytes": 11905,
+      "sha256": "d392ae07405d1b0d2454731fd6279f0f6c111b83fdf63ac0edcbe7cc52284517"
     },
     {
       "path": "gen/atlas.js",
-      "bytes": 28122,
-      "sha256": "5c9618b60c7649058f05052e2c7bae36f84fbc926d59e5bcabfa1b27af848bf5"
+      "bytes": 28121,
+      "sha256": "c3851c025dc6670a250202db22f44b445deedcc530634410d061a928ae5e2176"
     },
     {
       "path": "engine/actor-batching.js",
-      "bytes": 16034,
-      "sha256": "aea03fc001ee2f354fdf3486ab7ab93ba251aea7bcc9db0ce17cdf72a09048e0"
+      "bytes": 17303,
+      "sha256": "88f214d1030a021f64095fe24e144903fe705d94b98be889d6f58ba736b71cb6"
     },
     {
       "path": "engine/audio-core.js",
@@ -34,8 +34,8 @@
     },
     {
       "path": "data/vehicles.json",
-      "bytes": 29238,
-      "sha256": "6bf68a4466b5e0eaa8dfb8ba3aa36e6e931a1c5b6a2d0316298417f71574e4bf"
+      "bytes": 29294,
+      "sha256": "9ad3bc887f96237ff33915a8a07528aa88b8d71e972ad3414162a8fca2e1c23b"
     },
     {
       "path": "data/traffic.json",

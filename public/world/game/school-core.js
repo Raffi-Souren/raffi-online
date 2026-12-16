@@ -31,7 +31,7 @@ export function readEdition(raw) {
   try {
     const item = JSON.parse(raw)
     if (!item || !Number.isSafeInteger(item.issue) || item.issue < 1 || item.issue > 999999 ||
-        ![0, 1, 2].includes(item.name) || !Array.isArray(item.strokes) || item.strokes.length > 240) return null
+        ![0, 1, 2].includes(item.name) || !Array.isArray(item.strokes) || !item.strokes.length || item.strokes.length > 240) return null
     let count = 0
     for (const { ink, cap, points } of item.strokes) {
       if (!INKS[ink] || !CAPS[cap] || !Number.isInteger(ink) || !Number.isInteger(cap) ||
@@ -41,6 +41,15 @@ export function readEdition(raw) {
     }
     return item
   } catch { return null }
+}
+
+// Undo and painting must never change the signed print before the next signature.
+export function wallDraft(piece, { revise = false } = {}) {
+  return {
+    name: revise && piece ? piece.name : 0,
+    issue: Math.min(999999, (piece?.issue || 0) + 1),
+    strokes: revise && piece ? structuredClone(piece.strokes) : [],
+  }
 }
 
 export function lessonProgress(index, strokes) {
@@ -59,6 +68,13 @@ export function lessonProgress(index, strokes) {
   }
   const technique = index === 1 ? inks.size >= 2 : index === 2 ? caps.size >= 2 : true
   return { marks, count, passed: technique && marks.every(Boolean), technique }
+}
+
+export function lessonHint(index, { marks, technique }) {
+  const left = marks.filter(mark => !mark).length
+  if (left) return left + (left === 1 ? ' mark left' : ' marks left') + ' · ' + LESSONS[index].task
+  if (technique) return ''
+  return index === 1 ? 'Add another ink for credit.' : 'Try a second cap size for credit.'
 }
 
 export function wallSites(world) {

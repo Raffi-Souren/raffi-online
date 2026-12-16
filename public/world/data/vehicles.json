@@ -642,6 +642,8 @@
         "topSpeed": 19,
         "reverse": 4,
         "wheelbase": 6.3,
+        "maxSteer": 0.78,
+        "steerFadeSpeed": 30,
         "grip": 6.0,
         "handbrakeGrip": 3.6,
         "steerRate": 1.3,
