@@ -62,7 +62,7 @@ export default function RaffiWorldWindow({ isOpen, onClose, onOpenShelf, cheatRe
   // window fills the screen like the shelf games, with its controls floating above.
   const [immersive, setImmersive] = useState(false)
   const [arcade, setArcade] = useState<ArcadeId | "menu" | null>(null)
-  const [entry, setEntry] = useState<{ tier: string; cabinet?: ArcadeId }>({ tier: "performance" })
+  const [entry, setEntry] = useState<{ tier: string; cabinet?: ArcadeId }>({ tier: "auto" })
   const [questOpen, setQuestOpen] = useState(false)
   // Tess's challenge from the city, and the request the arcade menu sent for one.
   const [raceChallenge, setRaceChallenge] = useState<SprintChallenge | null>(null)
@@ -75,7 +75,7 @@ export default function RaffiWorldWindow({ isOpen, onClose, onOpenShelf, cheatRe
     const tier = iframeRef.current?.contentDocument?.querySelector<HTMLCanvasElement>("canvas[data-world-tier]")?.dataset.worldTier
     const current = arcadeRef.current
     const requested = new URLSearchParams(location.search).get("tier")
-    setEntry({ tier: tier || requested || "performance", cabinet: isArcadeId(current) ? current : undefined })
+    setEntry({ tier: tier || requested || "auto", cabinet: isArcadeId(current) ? current : undefined })
     raceRequested.current = false
     setRaceChallenge(null)
     setArcade("menu")

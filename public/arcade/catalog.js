@@ -20,7 +20,7 @@ export const catalog = {
   projects: ARCADE.map(({ id, name, color, description }) => {
     const [controls, crown, profile] = hardware[id]
     return { id, title: name, color, swatch: color, description, kind: 'game', local: true,
-      clip: id === 'borough-gp' ? '/arcade/screens/borough-gp.mp4' : undefined,
+      clip: '/arcade/screens/' + id + '.mp4',
       controls, crown, profile, poster: '/arcade/screens/' + id + '.webp' }
   }),
 }

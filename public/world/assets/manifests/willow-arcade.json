@@ -23,8 +23,8 @@
       "author": "Playable Portfolio at 3b870e0e798f6abee550a0c4e09019917151d820",
       "license": "MIT",
       "notes": "Room construction and materials adapted for Willow Place. See arcade/kit/LICENSE.txt",
-      "bytes": 25857,
-      "sha256": "17278839b87f5e390fa1d77cbbb3c881ceb7b9a9dbc0a4d76cc0e5bdfe4d502e"
+      "bytes": 28067,
+      "sha256": "2ba4a11229d97a5dd6f59c058d4e8c452134883ba6a51650cbef48ce4c127359"
     },
     {
       "path": "arcade/kit/design.js",
@@ -39,8 +39,8 @@
       "author": "Playable Portfolio at 3b870e0e798f6abee550a0c4e09019917151d820",
       "license": "MIT",
       "notes": "Room construction and materials adapted for Willow Place. See arcade/kit/LICENSE.txt",
-      "bytes": 9034,
-      "sha256": "e637aff218a160f29e3820c758ac2874b94558fd4ca4899e9e317df68e6f3796"
+      "bytes": 12132,
+      "sha256": "bf4e59afc1dca048d666322634dfbad2a0ba69f41fbf5d9938992da6407c8b18"
     },
     {
       "path": "arcade/kit/geometry.js",
@@ -63,16 +63,16 @@
       "author": "Playable Portfolio at 3b870e0e798f6abee550a0c4e09019917151d820",
       "license": "MIT",
       "notes": "Room construction and materials adapted for Willow Place. See arcade/kit/LICENSE.txt",
-      "bytes": 4835,
-      "sha256": "c09f0053838626027732e1110042c478405dc47771bcf5ed580f302f0293cea3"
+      "bytes": 5287,
+      "sha256": "82360659b1fdfc4dcd430891896e8e466d99139fd23c08f3c1e7213c122d260b"
     },
     {
       "path": "arcade/kit/plan.js",
       "author": "Playable Portfolio at 3b870e0e798f6abee550a0c4e09019917151d820",
       "license": "MIT",
       "notes": "Room construction and materials adapted for Willow Place. See arcade/kit/LICENSE.txt",
-      "bytes": 50804,
-      "sha256": "b13a31fa3a42feb68dbd505699f02d77ca5734983ebb50bf17a0969b62373b41"
+      "bytes": 51252,
+      "sha256": "b249ea4227a33fca121745a2d407fa3dd6f96ea9262a5ac2323131938729e25f"
     },
     {
       "path": "arcade/kit/shop.js",
@@ -87,8 +87,16 @@
       "author": "Playable Portfolio at 3b870e0e798f6abee550a0c4e09019917151d820",
       "license": "MIT",
       "notes": "Room construction and materials adapted for Willow Place. See arcade/kit/LICENSE.txt",
-      "bytes": 23012,
-      "sha256": "4c58b95e2d2b4a1388fa07b1d7447fef1f0c2b54634188693a72b34d5f178d92"
+      "bytes": 26372,
+      "sha256": "2923a7625131732e3f57617d355abaa843fb02d54de87dc7189e0e272a4cbeda"
+    },
+    {
+      "path": "arcade/screens/block-party-brawl.mp4",
+      "author": "Original Willow Place artwork",
+      "license": "MIT",
+      "notes": "Silent 5 s preview of block-party-brawl gameplay, sampled at 20 Hz with the game renderer.",
+      "bytes": 323107,
+      "sha256": "cd1804bfd569082c19ed26e62abbb5d65d9b10f893d63206ebfdab1450066e0b"
     },
     {
       "path": "arcade/screens/block-party-brawl.webp",
@@ -102,7 +110,7 @@
       "path": "arcade/screens/borough-gp.mp4",
       "author": "Original Willow Place artwork",
       "license": "MIT",
-      "notes": "Silent 5 s preview of a 60 Hz Borough GP simulation, sampled at 20 Hz with the game renderer.",
+      "notes": "Silent 5 s preview of borough-gp gameplay, sampled at 20 Hz with the game renderer.",
       "bytes": 432622,
       "sha256": "214fd70db0843a99afc93b9b25501d66cdcb9fe370ecd9a7d10acb426042f911"
     },
@@ -115,12 +123,28 @@
       "sha256": "f920c5eb8f786065cf1533ba7ce89b03d926ec86c20b06618b487b1a0f370fd0"
     },
     {
+      "path": "arcade/screens/dead-wax.mp4",
+      "author": "Original Willow Place artwork",
+      "license": "MIT",
+      "notes": "Silent 5 s preview of dead-wax gameplay, sampled at 20 Hz with the game renderer.",
+      "bytes": 144354,
+      "sha256": "9bae1f2b710ab2b76277d5856c524932c4b8e2229c341ba1488b3188c52a2d51"
+    },
+    {
       "path": "arcade/screens/dead-wax.webp",
       "author": "Original Willow Place artwork",
       "license": "MIT",
       "notes": "Staged view from the Raffi World game dead-wax with its own game artwork. Rendered from project source at f46c7ed.",
       "bytes": 14236,
       "sha256": "fef3ab7720569b1fc1e08a116b874b7f4c5d68d7bc6bf04c08338758933609f8"
+    },
+    {
+      "path": "arcade/screens/dockyard.mp4",
+      "author": "Original Willow Place artwork",
+      "license": "MIT",
+      "notes": "Silent 5 s preview of dockyard gameplay, sampled at 20 Hz with the game renderer.",
+      "bytes": 163014,
+      "sha256": "3deea66bfffd2afee0ad4eb645589cb3962be39e01799f92bd74372567039f9c"
     },
     {
       "path": "arcade/screens/dockyard.webp",
@@ -131,12 +155,28 @@
       "sha256": "f4335ae3cb96cb8a6c1df0ef14850cf7b38c9b59f9f842ca1e4217859141c7a8"
     },
     {
+      "path": "arcade/screens/overtime.mp4",
+      "author": "Original Willow Place artwork",
+      "license": "MIT",
+      "notes": "Silent 5 s preview of overtime gameplay, sampled at 20 Hz with the game renderer.",
+      "bytes": 419917,
+      "sha256": "d9dc9a945ff5ef4f28da0bacf3653bacf470093120393e26cd2097b485975e75"
+    },
+    {
       "path": "arcade/screens/overtime.webp",
       "author": "Original Willow Place artwork",
       "license": "MIT",
       "notes": "Staged view from the Raffi World game overtime with its own game artwork. Rendered from project source at f46c7ed.",
       "bytes": 28182,
       "sha256": "4ff233a646797f99ab7f6fcb64b5396e07a99caff261837423ac3d5a0b0146f0"
+    },
+    {
+      "path": "arcade/screens/signal-lost.mp4",
+      "author": "Original Willow Place artwork",
+      "license": "MIT",
+      "notes": "Silent 5 s preview of signal-lost gameplay, sampled at 20 Hz with the game renderer.",
+      "bytes": 391750,
+      "sha256": "1b0cec2c3cb6e0d7a35734a2304d2bb1d57c8f90b8a67eba4bd2ffb88847760d"
     },
     {
       "path": "arcade/screens/signal-lost.webp",

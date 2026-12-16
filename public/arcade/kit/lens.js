@@ -4,6 +4,7 @@ window.roomLens = function (T, renderer, scene, eye, compact, quality) {
   if (!quality.atmosphere) {
     // Preserve the baked light, with no extra scene pass or post targets.
     renderer.toneMapping = T.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.24;
     return { floors: [], dimensions: new T.Vector2(), reflections: null,
       resize() {}, draw() { renderer.render(scene, eye); } };
   }
@@ -25,8 +26,7 @@ window.roomLens = function (T, renderer, scene, eye, compact, quality) {
     depthMap: { value: film.depthTexture },
     nearFar: { value: new T.Vector2(eye.near, eye.far) },
     pixels: { value: dimensions },
-    focus: { value: 3.2 },
-    gain: { value: hdr ? 1 : 1.23 },
+    gain: { value: hdr ? 1.09 : 1.28 },
   };
   const grade = new T.ShaderMaterial({
     uniforms,
@@ -37,7 +37,7 @@ window.roomLens = function (T, renderer, scene, eye, compact, quality) {
     fragmentShader: `varying vec2 screen;
     uniform sampler2D photo,depthMap;
     uniform vec2 pixels,nearFar;
-    uniform float focus,gain;
+    uniform float gain;
     float rangeAt(vec2 p){
       return nearFar.x/(1.0-texture2D(depthMap,p).r*(1.0-nearFar.x/nearFar.y));
     }
@@ -46,16 +46,33 @@ window.roomLens = function (T, renderer, scene, eye, compact, quality) {
     }
     vec3 halation(vec2 uv,float level){
       vec3 l=textureLod(photo,uv,level).rgb;
-      return l*smoothstep(.077,.91,max(l.g,max(l.r,l.b)));
+      return l*smoothstep(.082,.83,max(l.g,max(l.r,l.b)));
+    }
+    // The offscreen colour buffer has no browser MSAA. Blend across a
+    // diagonal edge along its tangent, leaving straight CRT lettering sharp.
+    float luma(vec3 c){
+      float l=dot(c,vec3(.2126,.7152,.0722));
+      return l/(l+.19);
+    }
+    vec3 resolveEdge(vec2 uv,vec2 pixel){
+      vec3 center=texture2D(photo,uv).rgb;
+      float n=luma(texture2D(photo,uv+vec2(0.,pixel.y)).rgb);
+      float s=luma(texture2D(photo,uv-vec2(0.,pixel.y)).rgb);
+      float e=luma(texture2D(photo,uv+vec2(pixel.x,0.)).rgb);
+      float w=luma(texture2D(photo,uv-vec2(pixel.x,0.)).rgb);
+      vec2 tangent=vec2(n-s,w-e);
+      float amount=smoothstep(.08,.42,min(abs(tangent.x),abs(tangent.y)));
+      if(amount<.001)return center;
+      vec2 offset=pixel*tangent*(.83*inversesqrt(dot(tangent,tangent)));
+      vec3 pair=.5*(textureLod(photo,uv+offset,0.).rgb+textureLod(photo,uv-offset,0.).rgb);
+      return mix(center,pair,.63*amount);
     }
     void main(){
      vec2 uv=screen, aspect=1./pixels, edge=uv-.5;
      float vignette=dot(edge,edge), z=rangeAt(uv);
      float noise=grain(gl_FragCoord.xy);
-     float diameter=0.;
-     float blur=smoothstep(.2,1.7,diameter);
-     vec3 c=texture2D(photo,uv).rgb;
-     vec3 tint=vec3(0.);float count=0.,shade=0.;
+     vec3 c=resolveEdge(uv,aspect);
+     float shade=0.;
      vec2 spoke=vec2(cos(noise*6.28),sin(noise*6.28));
      float size=clamp(17./z,2.5,18.)*pixels.y/900.;
      for(int i=0;i<${compact ? 6 : 12};++i){
@@ -64,35 +81,28 @@ window.roomLens = function (T, renderer, scene, eye, compact, quality) {
        vec2 off=spoke*aspect;
        float delta=z-rangeAt(uv+off*size*k);
        shade+=smoothstep(.003,.038,delta)*(1.-smoothstep(.058,.26,delta));
-       if(blur>0.){
-         vec2 tap=uv+off*sqrt(k)*diameter;
-         float keep=1.-smoothstep(.10,.48,z-rangeAt(tap));
-         tint+=textureLod(photo,tap,clamp(log2(diameter)-.67,0.,2.3)).rgb*keep;
-         count+=keep;
-       }
      }
-     if(count>0.)c=mix(c,tint/count,blur*.91);
-     c*=1.-min(.52,shade*${compact ? '.105' : '.053'});
-     vec2 fr=edge*aspect*vignette*3.8;
-     c.rb=mix(c.rb,vec2(texture2D(photo,uv+fr).r,texture2D(photo,uv-fr).b),.47-.4*blur);
+     c*=1.-min(.48,shade*${compact ? '.109' : '.055'});
      float f=log2(pixels.y/900.);
-     vec3 flare=halation(uv,2.75+f)*.131+halation(uv,4.5+f)*.193+
-        halation(uv,6.1+f)*.241+halation(uv,7.32+f)*.307;
-     c=(c+flare*vec3(.59,.565,.58))*gain*(1.034-vignette*.866);
-     // Warm shoulder, cool blacks and a small non-temporal grain.
-     c=max(vec3(.0),c*vec3(.92,1.003,1.09)*1.044);
+     vec3 flare=halation(uv,2.75+f)*.125+halation(uv,4.5+f)*.184+
+        halation(uv,6.1+f)*.194+halation(uv,7.32+f)*.241;
+     c=(c+flare*vec3(.65,.568,.49))*gain*(1.035-vignette*.622);
+     // Protect contrast on the tubes while lifting detail in the woodwork.
+     c=max(vec3(.0),c*vec3(1.03,1.0,.967));
+     c+=.26*c/(1.+c*15.);
      c=clamp(c*(2.51*c+.03)/(c*(2.43*c+.59)+.14),0.,1.);
-     c=mix(c,vec3(dot(c,vec3(.22,.65,.13))),.109);
-     c+=vec3(.0026,.0041,.0071);
+     c=mix(c,vec3(dot(c,vec3(.22,.65,.13))),.082);
+     c+=vec3(.0028,.0034,.0059);
      gl_FragColor=vec4(c,1.);
      #include <colorspace_fragment>
-     gl_FragColor.rgb+=(noise-.5)*.016;
+     gl_FragColor.rgb+=(noise-.5)*.009;
     }`,
   });
   const quad = new T.Mesh(new T.PlaneGeometry(2, 2), grade);
   quad.frustumCulled = false;
   const floors = [];
   return {
+    atmosphere: true,
     floors,
     dimensions,
     reflections: quality.reflections ? floor.texture : null,
@@ -104,7 +114,7 @@ window.roomLens = function (T, renderer, scene, eye, compact, quality) {
       floor.setSize(Math.ceil(w * scale), Math.ceil(h * scale));
       reflection.copy(eye);
     },
-    draw(mirror, focus) {
+    draw(mirror) {
       if (quality.reflections && mirror) {
         reflection.position.copy(eye.position);
         reflection.position.y = 0.002 - eye.position.y;
@@ -117,7 +127,6 @@ window.roomLens = function (T, renderer, scene, eye, compact, quality) {
       renderer.setRenderTarget(film);
       renderer.render(scene, eye);
       renderer.setRenderTarget(null);
-      uniforms.focus.value = focus;
       renderer.render(quad, eye);
     },
   };

@@ -138,3 +138,14 @@
   .special strong { display: block; font-size: 13px; }
   .special span { display: none; }
 }
+
+.room :is(.top, .strip, .nav) { transition: opacity .25s; }
+.room[data-zoom="true"] :is(.top, .strip, .nav) {
+  opacity: 0;
+  pointer-events: none;
+  visibility: hidden;
+  transition: opacity .25s, visibility 0s .25s;
+}
+@media (prefers-reduced-motion: reduce) {
+  .room[data-zoom] :is(.top, .strip, .nav) { transition: none; }
+}

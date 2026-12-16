@@ -27,6 +27,7 @@ export default function ArcadeFloor({ active, entry, onPlay }: FloorProps) {
   const [attempt, setAttempt] = useState(0)
   const [selected, setSelected] = useState<ArcadeId | "bar">(entry.cabinet ?? "borough-gp")
   const [directory, setDirectory] = useState(false)
+  const [zooming, setZooming] = useState(false)
   const [pick, setPick] = useState(0)
   const [explored, setExplored] = useState(!!entry.cabinet)
   const onFloor = active && !directory
@@ -39,7 +40,11 @@ export default function ArcadeFloor({ active, entry, onPlay }: FloorProps) {
       if (e.origin !== location.origin || !frame.current || e.source !== frame.current.contentWindow ||
           e.data?.type !== "willow:room") return
       const { action, value } = e.data
-      if (action === "fallback") setStatus("fallback")
+      if (action === "zoom") setZooming(value === true)
+      if (action === "fallback") {
+        setZooming(false)
+        setStatus("fallback")
+      }
       if (action === "ready") setStatus("ready")
       if (action === "select" && (value === "bar" || isArcadeId(value))) {
         setSelected(value)
@@ -63,13 +68,20 @@ export default function ArcadeFloor({ active, entry, onPlay }: FloorProps) {
   }, [post, onFloor, status])
 
   const list = directory || status === "fallback"
+  function play(id: ArcadeId) {
+    if (status !== "ready") return onPlay(id)
+    setDirectory(false)
+    post("active", true)
+    post("play", id)
+    frame.current?.focus()
+  }
   const atBar = selected === "bar"
   const current = ARCADE.find(game => game.id === selected)
   const special = ARCADE[pick]
   const query = new URLSearchParams({ tier: entry.tier })
   if (entry.cabinet) query.set("cabinet", entry.cabinet)
   return (
-    <section className={styles.room} aria-label="Willow Place Arcade Bar"
+    <section className={styles.room} data-zoom={zooming} aria-label="Willow Place Arcade Bar"
       onKeyDown={e => {
         if (directory && e.key === "Escape") {
           e.stopPropagation()
@@ -109,7 +121,7 @@ export default function ArcadeFloor({ active, entry, onPlay }: FloorProps) {
               <div className={styles.selector}>
                 <button aria-label="Previous cabinet" onClick={() => post("previous")}><ArrowLeft /></button>
                 <button className={styles.start} style={{ background: current?.color }}
-                  onClick={() => { if (current && isArcadeId(current.id)) onPlay(current.id) }}>
+                  onClick={() => { if (current && isArcadeId(current.id)) play(current.id) }}>
                   <span>Start · {current?.name}</span>
                 </button>
                 <button aria-label="Next cabinet" onClick={() => post("next")}><ArrowRight /></button>
@@ -132,7 +144,7 @@ export default function ArcadeFloor({ active, entry, onPlay }: FloorProps) {
           if (!isArcadeId(id)) return null
           const Symbol = symbols[id]
           return <button key={id} title={name} aria-label={`Play ${name}`} aria-current={selected === id ? "true" : undefined}
-            onClick={() => onPlay(id)} style={{ color }}>
+            onClick={() => play(id)} style={{ color }}>
             {list ? <img alt="" width={96} height={72} src={`/arcade/screens/${id}.webp`} /> : <Symbol aria-hidden="true" />}
             <span>{name}{list && <small>{description}</small>}</span>
           </button>

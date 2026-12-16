@@ -7,13 +7,36 @@ globalThis.hitsWillowBar = function ({ origin, direction }, extra) {
   return t > 0 && Math.abs(x) <= 2.06 && y > .05 && y < 2.98;
 };
 
+// The desktop and the CRT share a 1.76 s push. Approach through the
+// aisle, square up to the curved glass early, then travel down its normal.
+globalThis.willowShot = function (spot, aspect, fov) {
+  // Carry the lens beyond the top of the steering wheel before handoff.
+  const focus = Math.min(.125, Math.min(.223, .318 / aspect) / Math.tan(fov * Math.PI / 360));
+  const d = .322 + (.0415 + focus) * Math.cos(.064);
+  return { x: spot.x + d * Math.sin(spot.angle), z: spot.z + d * Math.cos(spot.angle),
+    y: 1.334 + (.0415 + focus) * Math.sin(.064), pitch: -.064, yaw: spot.angle, focus };
+};
+
+globalThis.willowMove = function (from, to, u, throughGlass = false) {
+  const t = u * u * (3 - 2 * u);
+  const align = throughGlass ? 1 - (1 - t) ** 2 : t;
+  const turn = to.yaw - from.yaw;
+  const yaw = from.yaw + Math.atan2(Math.sin(turn), Math.cos(turn)) * align;
+  const c = Math.cos(to.yaw), s = Math.sin(to.yaw);
+  const side = ((from.x - to.x) * c - (from.z - to.z) * s) * (1 - align);
+  const back = ((from.x - to.x) * s + (from.z - to.z) * c) * (1 - t);
+  return { x: to.x + side * c + back * s, z: to.z - side * s + back * c,
+    y: from.y + (to.y - from.y) * align, pitch: from.pitch + (to.pitch - from.pitch) * align,
+    focus: from.focus + (to.focus - from.focus) * t, yaw };
+};
+
 globalThis.makeStage = function (canvas, catalog, api) {
   'use strict';
   const T = RoomEngine,
     { projects: items } = catalog,
     clamp = T.MathUtils.clamp;
   const compact = matchMedia('(pointer:coarse)').matches || Math.min(screen.width, screen.height) < 650;
-  const renderer = new T.WebGLRenderer({ canvas, alpha: false, powerPreference: 'high-performance' });
+  const renderer = new T.WebGLRenderer({ canvas, alpha: false, antialias: true, powerPreference: 'high-performance' });
   const scene = new T.Scene(),
     eye = new T.PerspectiveCamera(54, 1, 0.047, 35);
   const { quality } = api;
@@ -51,7 +74,7 @@ globalThis.makeStage = function (canvas, catalog, api) {
         }
       }),
   );
-  const { stock, cabinet, print } = finishes(T, textures, lens, art, catalog.title);
+  const { stock, cabinet, print } = finishes(T, textures, lens, art, catalog.title, locations, items.length, depth);
   const templates = new Map(),
     units = new Map(),
     groups = new Map(),
@@ -411,8 +434,55 @@ globalThis.makeStage = function (canvas, catalog, api) {
       focus: r - 0.27,
     };
   }
+  let trip = null;
+  function interrupt() {
+    if (!trip) return;
+    trip = null;
+    api.zoom?.(false);
+    Object.assign(target, cam);
+  }
+  function play(i) {
+    if (!spots[i] || trip?.play != null) return;
+    if (reduced) return api.launch(i);
+    if (selected !== i || !focused || atEntrance || selectedByBar) seek(i);
+    const via = view(i);
+    const walk = Math.hypot(cam.x - via.x, cam.z - via.z) > .45 || Math.cos(cam.yaw - via.yaw) < .93;
+    trip = { start: performance.now(), from: { ...cam }, via: walk ? via : null, play: i };
+    api.zoom?.(true);
+    keys.clear();
+    drag = null;
+  }
+  function reveal(i) {
+    if (i >= 0) seek(i);
+    if (!reduced) {
+      trip = { start: performance.now(), back: i, from: { ...target, z: target.z + .77, y: 1.54 } };
+      if (i >= 0) api.zoom?.(true);
+    }
+    dirty = true;
+  }
+  function advance(now) {
+    const { start, via, play, back, from } = trip;
+    const elapsed = Math.max(0, now - start);
+    const walking = via ? 850 : 0;
+    if (elapsed < walking && !reduced) {
+      Object.assign(cam, willowMove(from, via, elapsed / walking));
+      return;
+    }
+    const u = reduced ? 1 : clamp((elapsed - walking) / (back === -1 ? 850 : 1760), 0, 1);
+    const glass = i => willowShot(spots[i], eye.aspect, eye.fov);
+    const pose = play != null ? willowMove(via || from, glass(play), u, true)
+      : back >= 0 ? willowMove(view(back), glass(back), 1 - u, true)
+        : willowMove(from, target, u);
+    Object.assign(cam, pose);
+    if (u < 1) return;
+    trip = null;
+    Object.assign(target, cam);
+    if (play == null) api.zoom?.(false);
+    else return play;
+  }
   function seek(i) {
     if (!spots[i]) return;
+    interrupt();
     selectedByBar = false;
     api.select(i);
     atEntrance = false;
@@ -424,6 +494,7 @@ globalThis.makeStage = function (canvas, catalog, api) {
     target.yaw = nearestAngle(target.yaw, cam.yaw);
   }
   function home() {
+    interrupt();
     atEntrance = true;
     focused = true;
     selected = 0;
@@ -438,6 +509,7 @@ globalThis.makeStage = function (canvas, catalog, api) {
     target.yaw = nearestAngle(target.yaw, cam.yaw || 0);
   }
   function bar() {
+    interrupt();
     atEntrance = false;
     focused = true;
     stop();
@@ -449,9 +521,8 @@ globalThis.makeStage = function (canvas, catalog, api) {
   function resize() {
     const ratio = innerWidth / innerHeight;
     const scale = Math.min(
-      Math.max(devicePixelRatio, compact ? 1 : 1.18),
-      compact ? 2 : 1.6,
-      Math.sqrt((compact || !quality.atmosphere ? 960 * 540 : 1920000) / (innerWidth * innerHeight)),
+      Math.max(devicePixelRatio * 1.25, 1.5), 3,
+      Math.sqrt((quality.lens ? 6400000 : quality.atmosphere ? 3000000 : 960 * 540) / (innerWidth * innerHeight)),
     );
     const w = Math.round(innerWidth * scale),
       h = Math.round(innerHeight * scale);
@@ -461,7 +532,7 @@ globalThis.makeStage = function (canvas, catalog, api) {
     if (ratio < 0.94) eye.fov = clamp((2 * Math.atan(0.503 / ratio) * 180) / Math.PI, 65, 98);
     eye.updateProjectionMatrix();
     lens.resize(w, h);
-    if (atEntrance) {
+    if (atEntrance && !trip) {
       home();
       Object.assign(cam, target);
     }
@@ -492,6 +563,8 @@ globalThis.makeStage = function (canvas, catalog, api) {
   addEventListener('keydown', (e) => {
     if (!running || e.ctrlKey || e.metaKey || e.altKey) return;
     if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown'].includes(e.code)) {
+      if (trip?.play != null) return;
+      interrupt();
       keys.add(e.code);
       focused = atEntrance = false;
       e.preventDefault();
@@ -504,9 +577,10 @@ globalThis.makeStage = function (canvas, catalog, api) {
   addEventListener('keyup', (e) => keys.delete(e.code));
   addEventListener('blur', () => keys.clear());
   canvas.addEventListener('pointerdown', (e) => {
-    if (!running || !e.isPrimary) return;
+    if (!running || !e.isPrimary || trip?.play != null) return;
+    interrupt();
     canvas.focus({ preventScroll: true });
-    drag = { x: e.clientX, y: e.clientY, yaw: target.yaw, pitch: target.pitch, t: performance.now() };
+    drag = { x: e.clientX, y: e.clientY, yaw: target.yaw, pitch: target.pitch, cabinet: focused && !selectedByBar && !atEntrance, t: performance.now() };
     canvas.setPointerCapture(e.pointerId);
   });
   canvas.addEventListener('pointermove', (e) => {
@@ -515,8 +589,8 @@ globalThis.makeStage = function (canvas, catalog, api) {
       dy = e.clientY - drag.y;
     if (Math.abs(dx) + Math.abs(dy) < 5) return;
     atEntrance = focused = false;
-    target.yaw = drag.yaw + dx * 0.004;
-    target.pitch = clamp(drag.pitch + dy * 0.003, -0.883, 0.78);
+    target.yaw = drag.yaw + dx * 3.2 / innerWidth;
+    target.pitch = clamp(drag.pitch + dy * 2.1 / innerHeight, -0.883, 0.78);
   });
   canvas.addEventListener('pointercancel', () => (drag = null));
   canvas.addEventListener('pointerup', (e) => {
@@ -526,7 +600,7 @@ globalThis.makeStage = function (canvas, catalog, api) {
     const dx = e.clientX - d.x,
       dy = e.clientY - d.y;
     if (
-      e.pointerType === 'touch' &&
+      d.cabinet && e.pointerType === 'touch' &&
       Math.abs(dx) > 55 &&
       Math.abs(dx) > Math.abs(dy) * 1.5 &&
       performance.now() - d.t < 450
@@ -551,7 +625,7 @@ globalThis.makeStage = function (canvas, catalog, api) {
     }
     for (const [i, u] of units)
       if (hit.object.parent === u.group) {
-        if (i === selected && focused && !atEntrance && !selectedByBar) api.launch(i);
+        if (i === selected && focused && !atEntrance && !selectedByBar) play(i);
         else seek(i);
         break;
       }
@@ -595,8 +669,9 @@ globalThis.makeStage = function (canvas, catalog, api) {
       const bound = target.z > 1.45 ? 1.376 : 0.803;
       target.x = clamp(target.x + step * (side * c - forward * s), -bound, bound);
     }
-    let moved = false;
-    for (const k of ['x', 'y', 'z', 'pitch', 'yaw', 'focus']) {
+    let moved = !!trip;
+    const launch = trip ? advance(now) : undefined;
+    if (!moved) for (const k of ['x', 'y', 'z', 'pitch', 'yaw', 'focus']) {
       const delta = target[k] - cam[k];
       if (delta === 0) continue;
       cam[k] += reduced || Math.abs(delta) < 0.0001 ? delta : delta * (1 - Math.exp(-dt * 11));
@@ -609,12 +684,13 @@ globalThis.makeStage = function (canvas, catalog, api) {
       eye.rotation.set(cam.pitch, cam.yaw, 0, 'YXZ');
       if (!focused) nearest(now);
     }
-    if (!selectedByBar && !atEntrance && focused && quality.atmosphere && now - marked > 310 && !reduced && units.get(selected)?.p.clip) preview(units.get(selected));
+    if (launch == null && !selectedByBar && !atEntrance && focused && quality.atmosphere && now - marked > 310 && !reduced && units.get(selected)?.p.clip) preview(units.get(selected));
     if (!moved && !dirty && !reflected && (!playing || playing.media.video.requestVideoFrameCallback))
       return;
     try {
       if (probe) capture();
       lens.draw(reflected || moved || (!!playing && frame % 6 === 0), cam.focus);
+      if (typeof launch === 'number') api.launch(launch);
       if (!frame) api.ready();
       dirty = reflected = false;
       frame++;
@@ -624,7 +700,7 @@ globalThis.makeStage = function (canvas, catalog, api) {
     }
   }
   return {
-    seek, home, bar,
+    seek, home, bar, play, reveal,
     update(active, reduce) {
       reduced = reduce;
       if (!active || reduced) stop();

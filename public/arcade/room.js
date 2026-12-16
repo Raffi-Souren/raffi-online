@@ -2,7 +2,7 @@
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from './kit/RoundedBoxGeometry.js'
 import { mergeGeometries } from '../world/vendor/utils/BufferGeometryUtils.js'
-import { cinematicQuality } from '../world/engine/quality-core.js'
+import { cinematicQuality, startPlan, classifyGpu } from '../world/engine/quality-core.js'
 import { catalog } from './catalog.js'
 
 const surfaces = [
@@ -55,10 +55,11 @@ window.addEventListener('message', e => {
   if (!stage || !enabled || failed) return
   if (action === 'home') stage.home()
   else if (action === 'bar') stage.bar()
-  else if (action === 'seek') {
+  else if (action === 'seek' || action === 'play') {
     const i = projects.findIndex(p => p.id === value)
     if (i < 0) return
-    stage.seek(i)
+    if (action === 'play') stage.play(i)
+    else stage.seek(i)
   } else if (action === 'next' || action === 'previous') shift(action === 'next' ? 1 : -1)
   else return
   focusRoom()
@@ -66,7 +67,7 @@ window.addEventListener('message', e => {
 
 window.addEventListener('keydown', e => {
   if (!stage || !enabled || failed || e.altKey || e.ctrlKey || e.metaKey || e.repeat) return
-  if (e.key === 'Enter' || e.code === 'KeyE') launch(selected)
+  if (e.key === 'Enter' || e.code === 'KeyE') stage.play(selected)
   else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') shift(e.key === 'ArrowLeft' ? -1 : 1)
   else if (e.code === 'KeyB') stage.bar()
   else return
@@ -81,13 +82,21 @@ try {
     // A shared link should open the real game host, with its save and return path.
     location.replace('/?app=world&arcade=1')
   } else {
+    let tier = params.get('tier')
+    if (tier === 'auto') {
+      const gl = canvas.getContext('webgl2', { alpha: false, antialias: true, powerPreference: 'high-performance' })
+      const debug = gl?.getExtension('WEBGL_debug_renderer_info')
+      const gpu = debug ? gl.getParameter(debug.UNMASKED_RENDERER_WEBGL) : ''
+      tier = startPlan(classifyGpu(gpu, { mobile: matchMedia('(pointer: coarse)').matches })).tier
+    }
     stage = window.makeStage(canvas, catalog, {
       files: Object.fromEntries(surfaces.map(id => [id, './surfaces/' + id + '.webp'])),
-      quality: cinematicQuality(params.get('tier')),
+      quality: cinematicQuality(tier),
+      zoom: moving => tell('zoom', moving),
       select, launch, shift, flat,
       ready() {
         const last = projects.findIndex(p => p.id === params.get('cabinet'))
-        if (last >= 0) stage.seek(last)
+        stage.reveal(last)
         tell('ready')
       },
     })

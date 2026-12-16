@@ -953,7 +953,7 @@ globalThis.nightPlan = function (T) {
       const y = 1.154 + row * 0.392;
       for (let bay = 0; bay < 4; bay++) {
         const x = (bay - 1.5) * 0.65;
-        panel('glow', row ? 0x9e4522 : 0xb8581c, x, y + 0.175, -4.42, 0.616, 0.351);
+        litPrint('cubby', x, y + 0.175, -4.42, 0.616, 0.351);
         panel('litEdge', 0xffb05e, x, y + 0.015, -4.27, 0.613, 0.019);
         panel('glow', 0xff923a, x, y + 0.346, -4.16, 0.613, 0.007);
         for (let i = 0; i < 5; i++) {
@@ -972,6 +972,14 @@ globalThis.nightPlan = function (T) {
         }
       }
     }
+    // Ground the free-standing props on the worn oak top. One transparent
+    // batch catches the TV, zines, dispenser, coasters, lamp and register.
+    const contact = (x, z, w, d) => panel('contact', white, x, 0.977, z, w, d, -H);
+    contact(-1.388, -3.576, 0.98, 0.86);
+    contact(-0.665, -3.444, 0.61, 0.61);
+    contact(0, -3.42, 1.03, 0.604);
+    contact(0.709, -3.356, 0.42, 0.42);
+    contact(1.361, -3.428, 0.96, 0.61);
     // Brass swan necks, porcelain handles, color-coded levers and drip tray.
     const brass = 0xf3b863;
     local(0, 0.976, -3.52, 0, () => {
@@ -996,6 +1004,7 @@ globalThis.nightPlan = function (T) {
     // Two egg creams on coasters. The front highlight catches the sign.
     for (const x of [-0.982, 0.481]) {
       const z = x < 0 ? -3.235 : -3.3;
+      contact(x, z, 0.242, 0.242);
       drum('paper', ivory, x, 0.979, z, 0.075, 0.006);
       drum('metal', steel, x, 0.992, z, 0.039, 0.021);
       drum('glow', x < 0 ? 0xba6531 : 0xe19333, x, 1.064, z, 0.053, 0.131, 0, 0.039, 14);
@@ -1082,7 +1091,7 @@ globalThis.nightPlan = function (T) {
     }
     drum('metal', gold, 0.709, 1.006, -3.356, 0.107, 0.04);
     bar('metal', gold, [0.709, 1, -3.356], [0.709, 1.542, -3.356], 0.015);
-    drum('glow', 0xffb354, 0.709, 1.54, -3.356, 0.121, 0.205, 0, 0.204, 32);
+    drum('lamp:shade', white, 0.709, 1.54, -3.356, 0.121, 0.205, 0, 0.204, 32);
     lamp(-1, -3.128);
     lamp(1, -3.128);
   }
