@@ -4,7 +4,7 @@
  * flat city chunks. Test their full box against both volumes. An off-camera
  * box can still cast a shadow anywhere along a ray away from the sun.
  */
-import { Frustum, Matrix4 } from 'three'
+import { Box3, Frustum, Matrix4, Vector3 } from 'three'
 
 export const CSM_FAR = 230
 const SHADOW_PAD = 4
@@ -29,6 +29,53 @@ export function cityFrustum(camera) {
     frustum.setFromProjectionMatrix(viewProjection.multiplyMatrices(projection, view))
   }
   return frustum
+}
+
+// The district builder emits one shop, railing or street fixture at a time.
+// Keep those contiguous index runs together until their footprint exceeds
+// 12 metres. Test the full bounds, including any large triangle crossing a
+// boundary, so a corner in view keeps the whole run.
+export function createChunkVisibility(geometry) {
+  const { index, attributes: { position } } = geometry
+  const source = index.array.slice()
+  const point = new Vector3(), triangle = new Box3(), runs = []
+  let start = 0, box = new Box3()
+  function finish(end) {
+    runs.push({ box: box.expandByScalar(.03), indices: source.subarray(start, end), visible: true })
+    start = end
+    box = new Box3()
+  }
+  for (let i = 0; i < source.length; i += 3) {
+    triangle.makeEmpty()
+    for (let k = i; k < i + 3; k++) triangle.expandByPoint(point.fromBufferAttribute(position, source[k]))
+    if (i > start && (Math.max(box.max.x, triangle.max.x) - Math.min(box.min.x, triangle.min.x) > 12 ||
+      Math.max(box.max.z, triangle.max.z) - Math.min(box.min.z, triangle.min.z) > 12)) finish(i)
+    box.union(triangle)
+  }
+  finish(source.length)
+
+  // No extra draws. Only upload a new index order when a section enters
+  // or leaves the view. Both halves retain their original winding and
+  // ordering. Raycasts and shadows still have every triangle.
+  return view => {
+    let count = 0, changed = false
+    for (const run of runs) {
+      const visible = view.intersectsBox(run.box)
+      if (visible !== run.visible) changed = true
+      run.visible = visible
+      if (visible) count += run.indices.length
+    }
+    if (changed) {
+      let front = 0, back = count
+      for (const run of runs) {
+        index.array.set(run.indices, run.visible ? front : back)
+        if (run.visible) front += run.indices.length
+        else back += run.indices.length
+      }
+      index.needsUpdate = true
+    }
+    return count
+  }
 }
 
 /**

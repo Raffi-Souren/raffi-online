@@ -137,7 +137,8 @@ function steadyInterval(governor) {
  */
 export function stepGovernor(governor, frameMs, now, tuning = GOVERNOR) {
   if (!(frameMs > 0) || frameMs > 1000) return null
-  const delta = Math.min(frameMs, tuning.frameCap) - governor.average
+  const credited = Math.min(frameMs, tuning.frameCap)
+  const delta = credited - governor.average
   governor.average += delta * tuning.alpha
   governor.recent[governor.samples % PACE_FRAMES] = frameMs
   if (++governor.samples < tuning.warmup) return null
@@ -149,8 +150,8 @@ export function stepGovernor(governor, frameMs, now, tuning = GOVERNOR) {
     if (pace !== null && Math.abs(pace - governor.pacedMs) < 2) return null
     governor.pacedMs = null
   }
-  governor.fastFor = governor.average < tuning.fastMs ? governor.fastFor + frameMs / 1000 : 0
-  governor.slowFor = governor.average > tuning.slowMs ? governor.slowFor + frameMs / 1000 : 0
+  governor.fastFor = governor.average < tuning.fastMs ? governor.fastFor + credited / 1000 : 0
+  governor.slowFor = governor.average > tuning.slowMs ? governor.slowFor + credited / 1000 : 0
   const slow = governor.slowFor >= tuning.slowHold
   // A tier that was being tried and could not hold goes back, and becomes the limit.
   if (governor.probe && slow && now - governor.probe.at <= tuning.probeWindow) {

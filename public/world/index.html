@@ -62,7 +62,7 @@
       <span id="interaction-label">INTERACT</span>
     </div>
 
-    <button type="button" id="game-question" aria-label="Raf’s cheat sheet and radio">?</button>
+    <button type="button" id="game-question" aria-label="Controls, Raf’s cheat sheet and radio" title="Controls, cheats and radio (?)" aria-haspopup="dialog" aria-controls="cheat-menu">?</button>
     <div id="play-tools"><button type="button" id="desktop-camera">Change view <kbd>C</kbd></button><button type="button" id="desktop-phone">Phone <kbd>P</kbd></button><button type="button" id="desktop-pause">Pause <kbd>Esc</kbd></button></div>
     <div id="toast"></div>
     <div id="subtitle" role="status" aria-live="polite">
@@ -190,7 +190,7 @@
       <p class="pause-location">Take your time.</p>
       <button data-pause="resume">Back to the block</button>
       <button data-pause="map">City map</button>
-      <button data-pause="cheats">Raf’s cheat sheet</button>
+      <button data-pause="cheats">Controls &amp; Raf’s cheat sheet</button>
       <button data-pause="saves">Save / Load</button>
       <button data-pause="rewind" disabled>Rewind unavailable</button>
       <button data-pause="grade">Time of day: Auto</button>
@@ -201,26 +201,33 @@
       <label class="sound-volume" for="sound-volume"><span>Volume <output id="sound-volume-value" for="sound-volume">100%</output></span><input id="sound-volume" type="range" min="0" max="100" step="5" value="100" aria-label="Game volume"></label>
       <p id="quality-description" class="pause-foot">Graphics adjust to keep the city responsive.</p>
       <div class="pause-controls">
-        <h3>CONTROLS</h3>
+        <h3>On foot</h3>
         <div class="pc-grid">
-          <span class="pc-key">ARROWS / WASD</span><span class="pc-what">move · steer (goes where you press)</span>
-          <span class="pc-key">SHIFT / ↑ ↑</span><span class="pc-what">run · hold the second forward press</span>
-          <span class="pc-key">K / SPACE</span><span class="pc-what">jump · hold to climb or open your windbreaker on a long fall. Use K near an interaction.</span>
-          <span class="pc-key">Z</span><span class="pc-what">slide under a low rail · try the blue stairs behind Crib Garage</span>
-          <span class="pc-key">J</span><span class="pc-what">punch · people react and Heat rises</span>
-          <span class="pc-key">F / FLIP</span><span class="pc-what">kickflip · pop onto a rail · hop off a grind</span>
-          <span class="pc-key">E / ENTER</span><span class="pc-what">talk · enter / exit ride</span>
-          <span class="pc-key">SPACE</span><span class="pc-what">handbrake · hop off board</span>
-          <span class="pc-key">F</span><span class="pc-what">brake · kickflip on board</span>
-          <span class="pc-key">R</span><span class="pc-what">radio</span>
-          <span class="pc-key">C</span><span class="pc-what">camera mode</span>
-          <span class="pc-key">DRAG / Q / X</span><span class="pc-what">look around</span>
-          <span class="pc-key">SCROLL</span><span class="pc-what">camera distance</span>
-          <span class="pc-key">TAB / ESC</span><span class="pc-what">pause</span>
-          <span class="pc-key">P · M</span><span class="pc-what">phone · map</span>
-          <span class="pc-key">GAMEPAD</span><span class="pc-what">left stick move · right stick look · RT/LT gas/brake · A talk/enter · B run · X punch · Y radio · RB jump or drift · LT slide · LB camera · Start pause · Select phone</span>
+          <span class="pc-key">WASD / arrows</span><span class="pc-what">Walk in any direction.</span>
+          <span class="pc-key">Shift</span><span class="pc-what">Hold while moving to sprint. Or double-tap W or ↑ and hold the second press. Walk to recover stamina.</span>
+          <span class="pc-key">K / Space</span><span class="pc-what">Jump outside. Hold to climb or slow a long fall. Use K near an interaction.</span>
+          <span class="pc-key">Z</span><span class="pc-what">Slide under a low rail. Try the blue stairs behind Crib Garage.</span>
+          <span class="pc-key">E / Enter</span><span class="pc-what">Talk, shop or get in and out of a ride.</span>
+          <span class="pc-key">J</span><span class="pc-what">Punch. People react and Heat rises.</span>
         </div>
-        <div class="pc-touch">TOUCH · Steer with your left thumb. Hold JUMP to climb or slow a fall. Tap SLIDE under a low rail.</div>
+        <h3>Driving &amp; skating</h3>
+        <div class="pc-grid">
+          <span class="pc-key">W / S</span><span class="pc-what">Accelerate or brake. Hold S to reverse.</span>
+          <span class="pc-key">A / D</span><span class="pc-what">Steer left or right. Arrow keys work too.</span>
+          <span class="pc-key">Space</span><span class="pc-what">Hold the handbrake in a car. Hop off a board or scooter.</span>
+          <span class="pc-key">F</span><span class="pc-what">Brake in a car. On a moving board, kickflip onto a rail, steer to balance, then press F again to hop off.</span>
+        </div>
+        <h3>Camera &amp; city</h3>
+        <div class="pc-grid">
+          <span class="pc-key">C</span><span class="pc-what">Switch camera views.</span>
+          <span class="pc-key">Drag / Q / X</span><span class="pc-what">Look around. Scroll to zoom.</span>
+          <span class="pc-key">P · M · R</span><span class="pc-what">Phone · map · radio</span>
+          <span class="pc-key">Tab / Esc</span><span class="pc-what">Pause. Press ? for this sheet.</span>
+        </div>
+        <h3>Touch</h3>
+        <div class="pc-what">Move with your left thumb and hold RUN to sprint. Hold JUMP to climb or slow a fall. Tap SLIDE under a rail. Drag to look, pinch to zoom. Open PHONE for the map. Use GAS, BRAKE and DRIFT in a car, FLIP on a board and EXIT to get off.</div>
+        <h3>Gamepad</h3>
+        <div class="pc-what">Left stick to move or steer, right stick to look. Hold B to sprint. A to interact, X to punch, RB to jump or climb, LT to slide. RT and LT for gas and brake, RB to drift, B to flip on a board. LB for camera, Y for radio, Select for phone, D-pad ↑ for map and Start to pause.</div>
       </div>
       <div class="pause-foot">C cycles street, overhead, isometric and chase views. Minimize the game window to keep your session open.</div>
     </div>
@@ -241,11 +248,16 @@
   </div>
   <div id="cheat-menu" class="hidden" role="dialog" aria-modal="true" aria-labelledby="cheat-title">
     <section class="cheat-panel">
-      <div class="map-heading"><div><h2 id="cheat-title">Raf’s cheat sheet</h2><p>From the yellow box. With love.</p></div><button id="cheat-close" type="button">Back to the block</button></div>
+      <div class="map-heading"><h2 id="cheat-title">Raf’s cheat sheet</h2><button id="cheat-close" type="button">Back to the block</button></div>
+      <div class="cheat-help">
+        <p><strong>Sprint</strong> · Hold <kbd>Shift</kbd> while moving.<br>Hold <kbd>RUN</kbd> on touch or <kbd>B</kbd> on a gamepad.</p>
+        <button id="cheat-controls-toggle" type="button" aria-controls="cheat-controls" aria-expanded="false">All controls</button>
+      </div>
+      <div id="cheat-controls" hidden></div>
       <p id="cheat-result" role="status" aria-live="polite"></p>
-      <div id="cheat-actions"></div>
       <form id="cheat-form"><label for="cheat-code">Got a code?</label><div><input id="cheat-code" name="code" autocomplete="off" autocapitalize="characters" maxlength="24" placeholder="WHIP"/><button type="submit">Use code</button></div></form>
       <h3>Radio</h3><div id="cheat-stations"></div>
+      <h3>Shortcuts</h3><div id="cheat-actions"></div>
     </section>
   </div>
 

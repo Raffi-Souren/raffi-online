@@ -684,28 +684,24 @@ button:focus-visible { outline: 3px solid var(--paper); outline-offset: 4px; }
   margin-top: 14px;
   padding-top: 12px;
   border-top: 1px solid #2a3550;
+  font-size: 13px;
+  line-height: 1.5;
 }
 .pause-controls h3 {
   margin: 0 0 8px;
   font-size: 11px;
-  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
   color: var(--amber);
 }
+.pause-controls h3:not(:first-child) { margin-top: 16px; }
 .pc-grid {
   display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 4px 12px;
-  font-size: 10px;
-  line-height: 1.5;
+  grid-template-columns: minmax(0, 7.5em) minmax(0, 1fr);
+  gap: 6px 12px;
 }
-.pc-key { color: #9fe8ff; letter-spacing: 0.08em; white-space: nowrap; }
-.pc-what { color: #b8c0d4; }
-.pc-touch {
-  margin-top: 8px;
-  font-size: 9px;
-  color: #788298;
-  line-height: 1.5;
-}
+.pc-key { color: #9fe8ff; font-weight: 600; }
+.pc-what { color: #c7d2dc; }
 .pause-foot { margin-top: 12px; font-size: 10px; color: #a5b4c3; line-height: 1.5; }
 
 @media (max-height: 620px) {
@@ -921,6 +917,37 @@ button:focus-visible { outline: 3px solid var(--paper); outline-offset: 4px; }
 .cheat-panel button:hover, .cheat-panel button:focus-visible { background: #334956; border-color: #eacb83; }
 .cheat-panel button:disabled { opacity: .4; cursor: default; }
 #cheat-result, #shop-result { min-height: 24px; color: #f0ce85; }
+#cheat-menu {
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  padding: max(12px, var(--safe-t)) max(12px, var(--safe-r)) max(12px, var(--safe-b)) max(12px, var(--safe-l));
+}
+#cheat-menu .cheat-panel {
+  min-width: 0;
+  max-height: 100%;
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+}
+#cheat-menu .map-heading { align-items: center; gap: 10px; }
+#cheat-title { margin: 0; }
+.cheat-help {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 14px;
+  padding: 10px 12px;
+  border-left: 3px solid var(--amber);
+  background: #1a2b39;
+}
+.cheat-help p { margin: 0; color: #e2e9e8; }
+.cheat-help strong, .cheat-help kbd { color: #ffda80; font: inherit; font-weight: 700; }
+#cheat-controls-toggle { flex-shrink: 0; border-color: var(--amber); }
+#cheat-controls-toggle::after { content: ' +'; }
+#cheat-controls-toggle[aria-expanded="true"]::after { content: ' −'; }
+#cheat-controls .pause-controls { padding: 0 0 14px; border: 0; border-bottom: 1px solid #35444d; }
+#cheat-controls h3 { font-size: 12px; margin-bottom: 6px; }
+#cheat-result { margin: 10px 0; }
 .shop-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .shop-grid button { display: grid; gap: 4px; text-align: left; padding: 12px 14px; }
 .shop-grid strong { font-size: 14px; color: #f2eee4; }
@@ -932,8 +959,8 @@ button:focus-visible { outline: 3px solid var(--paper); outline-offset: 4px; }
 #cheat-actions strong { font-size: 15px; color: #f2eee4; }
 #cheat-actions span { grid-column: 1 / -1; color: #becbd0; font-size: 12px; line-height: 1.5; }
 #cheat-actions kbd { color: #f4c75b; font-size: 10px; align-self: center; }
-#cheat-form { margin-top: 22px; }
-#cheat-form label { display: block; margin-bottom: 8px; font-size: 13px; }
+#cheat-form { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 10px; }
+#cheat-form label { font-size: 13px; }
 #cheat-form > div { display: flex; gap: 8px; }
 #cheat-code { min-width: 0; flex: 1; background: #09141c; color: #fff; padding: 12px; border: 1px solid #617078; border-radius: 6px; font-size: 16px; }
 #cheat-stations { display: flex; flex-wrap: wrap; gap: 7px; }
@@ -944,10 +971,21 @@ button:focus-visible { outline: 3px solid var(--paper); outline-offset: 4px; }
 #boot-continue { min-height: 48px; margin: 20px 10px 0 0; padding: 12px 20px; border: 1px solid #ead69e; border-radius: 5px; background: #e6cf94; color: #11232a; font: 600 14px inherit; cursor: pointer; }
 @media (max-width: 520px) {
   .cheat-panel { padding: 16px; max-height: calc(100dvh - 32px); }
+  #cheat-title { font-size: 20px; }
+  #cheat-close { max-width: 110px; padding: 6px 10px; }
+  .cheat-help { flex-direction: column; align-items: stretch; }
+  .pc-grid { grid-template-columns: minmax(0, 5.4em) minmax(0, 1fr); gap: 8px; }
+  #cheat-form { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  #cheat-stations { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #cheat-stations button { padding: 7px; font-size: 12px; }
   #cheat-actions button { padding: 12px; grid-template-columns: 1fr; }
   #cheat-actions kbd { grid-row: 2; }
   .cheat-panel .map-heading { align-items: flex-start; }
   #game-question { top: 93px; right: 12px; }
+}
+@media (max-height: 420px) {
+  #cheat-menu .cheat-panel { padding: 12px 16px; }
+  .cheat-help { margin-top: 8px; padding: 8px 10px; }
 }
 /* Touch actions share a row below Heat; neither button covers the other. */
 #hud:has(#touch:not(.hidden)) #game-question {

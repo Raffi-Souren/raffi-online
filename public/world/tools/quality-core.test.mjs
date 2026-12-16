@@ -187,6 +187,18 @@ test('120 Hz displays count as fast; one long frame does not trigger a change', 
   for (const bad of [0, -5, NaN, 5000]) assert.equal(stepGovernor(steady, bad, 100), null)
 })
 
+test('a single near-second pause cannot count as a sustained slowdown', () => {
+  for (const hitch of [970, 990, 1000, 1001]) {
+    const governor = createGovernor({ tier: 'high', ceiling: 'high' })
+    const clock = { now: 0 }
+    run(governor, 16.7, 4, clock)
+    clock.now += hitch / 1000
+    assert.equal(stepGovernor(governor, hitch, clock.now), null)
+    assert.deepEqual(run(governor, 16.7, 2, clock), [])
+    assert.equal(governor.scale, 1)
+  }
+})
+
 test('cascade culling preserves off-screen casters that can shadow the slice', () => {
   const included = (depth, direction, radius = 1) => canShadowCascade(depth, radius, direction, 200, 0.25, 0.5)
   assert.equal(included(10, -1), false)
