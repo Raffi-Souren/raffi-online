@@ -5,6 +5,18 @@ import { boomLookPoint, cameraBoomFraction } from '../engine/camera-obstruction.
 const origin = { x: 0, y: 1.5, z: 0 }
 const end = { x: 0, y: 4, z: -10 }
 
+test('driving past a lamppost keeps the chase distance without clipping the wall behind it', () => {
+  const post = { type: 'circle', tag: 'streetlight-heritage', x: 0, z: -3, r: .3 }
+  const wall = { type: 'box', x: 0, z: -8, hx: 7, hz: 1, height: 9 }
+  const drive = items => cameraBoomFraction(origin, end, items, .32, true)
+  assert.equal(drive([post]), 1)
+  assert.equal(drive([post, wall]), drive([wall]))
+  assert.ok(drive([wall]) < 1)
+  assert.ok(cameraBoomFraction(origin, end, [post]) < .3)
+  assert.ok(drive([{ ...post, tag: 'street-tree' }]) < .3)
+  assert.ok(drive([{ ...post, r: 1 }]) < .3)
+})
+
 test('camera stops in front of a building and includes lens clearance', () => {
   const wall = { type: 'box', x: 0, z: -6, hx: 10, hz: 1, height: 20 }
   assert.ok(Math.abs(cameraBoomFraction(origin, end, [wall]) - 0.468) < 1e-8)

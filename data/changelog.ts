@@ -31,6 +31,12 @@ export const CHANGE_KINDS: Record<ChangeKind, { mark: string; label: string }> =
 
 export const CHANGELOG: readonly ChangeDay[] = [
   {
+    date: "2026-12-16",
+    changes: [
+      { kind: "fix", text: "The chase camera clears lamp posts, headlights dim near walls and the yellow question mark shows how to sprint.", open: "world" },
+    ],
+  },
+  {
     date: "2026-12-15",
     changes: [
       { kind: "new", open: "room", text: "The room TV has a third channel. Turn to 09 for MTV Teenage Angst: music videos from I’m Just a Kid to Holiday." },

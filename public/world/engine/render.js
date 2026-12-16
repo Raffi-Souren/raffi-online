@@ -17,8 +17,10 @@ import { cam } from './camera.js'
 import { cityGrade, blueHour, outdoorLight, districtLook } from './atmosphere-core.js'
 import { createRiverSky, riverTexture, RIVER } from './river-sky.js'
 import { createRain } from './rain.js'
+import { applyVehicleContact, shadowDue, updateDriverLight } from './vehicle-contact.js'
 import { createStreetDetails } from '../gen/street-details.js'
-import { CSM_FAR, cascadeBoxVisible } from './city-visibility-core.js'
+import { CSM_FAR, cascadeBoxVisible, cityFrustum, createChunkVisibility, staticChunkBox } from './city-visibility-core.js'
+import { feelState } from '../game/feel.js'
 import { PUDDLES } from './puddles.js'
 
 export const gfx = {
@@ -338,14 +340,20 @@ function createVertexLitMaterial(base, role, surfaces = null) {
     `)
     shader.fragmentShader = 'varying vec3 vVertexLight;\n' + shader.fragmentShader
     shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= vVertexLight;')
-    if (surfaces) {
-      shader.vertexShader = 'varying vec3 vSurfaceWorld;\n' + shader.vertexShader
-      shader.vertexShader = shader.vertexShader.replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvSurfaceWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;')
-      shader.fragmentShader = 'varying vec3 vSurfaceWorld;\n' + shader.fragmentShader
+    if (role === 'city') {
+      const surface = 'varying vec3 vSurfaceWorld;\nvarying float vSurfaceUp;\n'
+      shader.vertexShader = surface + shader.vertexShader
+      shader.vertexShader = shader.vertexShader.replace('#include <worldpos_vertex>', `
+        #include <worldpos_vertex>
+        vSurfaceWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;
+        vSurfaceUp = lowNormal.y;
+      `)
+      shader.fragmentShader = surface + shader.fragmentShader
       applyUrbanSurfaceShader(shader, surfaces)
+      applyVehicleContact(shader)
     }
   }
-  material.customProgramCacheKey = () => 'world-vertex-fallback-v1:' + !!surfaces
+  material.customProgramCacheKey = () => 'world-vertex-fallback-v2:' + role + ':' + !!surfaces
   return material
 }
 
@@ -462,8 +470,9 @@ export function initMaterials(atlasTexture, channels = {}) {
       }
     `)
     applyUrbanSurfaceShader(shader, channels.urbanSurfaces)
+    applyVehicleContact(shader)
   }
-  city.customProgramCacheKey = () => 'world-wet-ground-v2:' + !!channels.urbanSurfaces
+  city.customProgramCacheKey = () => 'world-wet-ground-v3:' + !!channels.urbanSurfaces
   gfx.materials.actor.onBeforeCompile = (shader) => {
     shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>', `
       #include <emissivemap_fragment>
@@ -751,11 +760,31 @@ function updateLighting(camera) {
     }
     if (!object.isMesh || trackedMeshes.has(object)) return
     const beforeRender = object.onBeforeRender
+    // Restrict only the main colour pass of dense, opaque city meshes.
+    // The shadow pass needs off-screen casters and runs before this hook.
+    const dense = object.userData.opaqueChunk && object.userData.chunkKey !== 'spill' &&
+      object.material?.userData?.worldRole === 'opaque' && object.geometry.index?.count >= 3000
+    let visibleIndices, clipped = false
+    if (dense) {
+      object.geometry.index.setUsage(THREE.DynamicDrawUsage)
+      const afterRender = object.onAfterRender
+      object.onAfterRender = function (...args) {
+        if (clipped) { object.geometry.setDrawRange(0, Infinity); clipped = false }
+        afterRender?.call(this, ...args)
+      }
+    }
     object.onBeforeRender = function (renderer, scene, view, ...args) {
       if (!shadowSubmission && view === currentRenderCamera && renderer.getRenderTarget() === gfx.rt) {
         shadowSubmission = { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles }
       }
       beforeRender?.call(this, renderer, scene, view, ...args)
+      if (dense && view === currentRenderCamera && view.isPerspectiveCamera &&
+          !feelState.wobbles.length && !object.material.wireframe && staticChunkBox(object) &&
+          object.geometry.drawRange.start === 0 && object.geometry.drawRange.count === Infinity) {
+        visibleIndices ??= createChunkVisibility(object.geometry)
+        object.geometry.setDrawRange(0, visibleIndices(cityFrustum(view)))
+        clipped = true
+      }
     }
     if (object.material?.userData?.worldRole === 'opaque' || object.material?.userData?.worldRole === 'actor') {
       object.castShadow = true
@@ -775,7 +804,7 @@ function updateLighting(camera) {
   const enable = gfx.quality.shadowSize > 0 && !state.interior && !usingCSM
   sun.visible = !usingCSM
   if (sun.castShadow !== enable) { sun.castShadow = enable; lastShadowTime = -Infinity }
-  if (enable && state.time - lastShadowTime >= (device.mobile ? 1 / 20 : 1 / 30)) {
+  if (enable && shadowDue(state.time, lastShadowTime, device.mobile ? 20 : 30)) {
     sun.shadow.needsUpdate = true
     gfx.renderer.shadowMap.needsUpdate = true
     lastShadowTime = state.time
@@ -813,16 +842,13 @@ function updateLocalLights() {
     light.distance = source.distance || 28
   }
   const vehicle = data.vehicles.archetypes[state.player.vehicle]
-  const mounted = state.mode === 'vehicle' && vehicle && !vehicle.riderVisible
+  const mounted = state.mode === 'vehicle' && vehicle && !vehicle.riderVisible && !options.interior
   headlight.visible = active > 0
-  headlight.intensity = active && mounted && !state.interior ? 210 * localLightMix : 0
-  if (mounted) {
-    const yaw = state.player.yaw
-    const length = vehicle.silhouette?.length || 4.6
-    const y = state.player.y + 0.85
-    headlight.position.set(state.player.x + Math.sin(yaw) * length * 0.5, y, state.player.z + Math.cos(yaw) * length * 0.5)
-    headlight.target.position.set(state.player.x + Math.sin(yaw) * 30, state.player.y - 0.3, state.player.z + Math.cos(yaw) * 30)
-  }
+  const ride = mounted && options.vehicles?.find(v => v.occupied && v.archetypeId === state.player.vehicle)
+  const power = active && mounted ? 210 * localLightMix : 0
+  const gain = updateDriverLight(headlight, state.player, mounted && vehicle.silhouette, ride?.mesh,
+    sunDirection, !gfx.quality.shadowSize, power > 0 ? gfx.city?.collision : null, state.time)
+  headlight.intensity = power * gain
 }
 
 function removeCascades() {
@@ -920,7 +946,7 @@ function updateCascades(camera) {
   csm.lightDirection.copy(sunDirection).negate()
   camera.updateMatrixWorld(true)
   csm.update()
-  const refresh = state.time - lastShadowTime >= 1 / 30
+  const refresh = shadowDue(state.time, lastShadowTime, 30)
   for (const light of csm.lights) {
     light.color.copy(gfx.lighting.sun.color)
     light.intensity = gfx.lighting.sun.intensity

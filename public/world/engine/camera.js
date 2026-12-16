@@ -437,7 +437,8 @@ function updatePerspRig(dt, sx, sy, focus, collisionWorld) {
     if (!mounted && nearLoft(LOFT, focus)) {
       for (const item of LOFT.obstacles) if (item.kind === 'solid') boomCandidates.push(item)
     }
-    fraction = cameraBoomFraction(boomOrigin, boomEnd, boomCandidates)
+    const driving = mounted && !['skateboard', 'scooter'].includes(state.player.vehicle)
+    fraction = cameraBoomFraction(boomOrigin, boomEnd, boomCandidates, .32, driving)
   }
   const safeDistance = Math.max(0.2, distance * fraction - (fraction < 1 ? 0.12 : 0))
   // Snap inward for safety, ease outward to avoid pumping along doorways.

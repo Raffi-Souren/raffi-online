@@ -154,6 +154,7 @@ window.addEventListener('message', (event) => {
     return
   }
   if (!value || typeof value !== 'object' || Array.isArray(value) || Object.keys(value).length !== 2 || value.type !== 'raffi-world:activity' || typeof value.active !== 'boolean') return
+  if (hostActive !== value.active) resetFrameClock()
   hostActive = value.active
   setAudioActive(hostActive && !document.hidden && (!state.paused || state.storyPlayingMusic || state.sportsPlayingSound))
   // A hidden iframe may stop receiving animation frames entirely.
@@ -1344,6 +1345,14 @@ let hourCheck = 0
 let frameElapsed = 0
 let frameCount = 0
 
+function resetFrameClock() {
+  last = performance.now()
+  frameElapsed = frameCount = 0
+  simulation.reset()
+  previousPlayer = null
+  renderPoses.reset()
+}
+
 function endArrivalFlight() {
   if (!world.flight) return
   world.flight.mesh.removeFromParent()
@@ -1748,6 +1757,7 @@ document.getElementById('graphics-shelf')?.addEventListener('click', () => {
 })
 document.getElementById('graphics-retry')?.addEventListener('click', () => location.reload())
 document.addEventListener('visibilitychange', () => {
+  resetFrameClock()
   setAudioActive(!document.hidden && hostActive && (!state.paused || state.storyPlayingMusic || state.sportsPlayingSound))
   syncHostedMix()
 })

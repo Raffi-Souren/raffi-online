@@ -2,10 +2,16 @@
  * A small lens radius keeps the near plane outside walls as the view rotates.
  * The result is a segment fraction, independent of Three or frame rate.
  */
-export function cameraBoomFraction(origin, end, colliders, padding = 0.32) {
+export function cameraBoomFraction(origin, end, colliders, padding = 0.32, driving = false) {
   let nearest = 1
   for (const c of colliders) {
     if (c.type === 'ramp') continue
+    // A thin post passes through the chase view in a few frames. Pulling
+    // the camera right up to the roof for that instant looks like a flash.
+    // Keep full clearance for walls, trees, broad pylons and the foot camera.
+    if (driving && c.type === 'circle' && c.r <= .4 &&
+        (c.tag?.startsWith('streetlight-') || c.tag === 'traffic-light' ||
+        c.tag === 'neon-pole' || c.tag === 'crosswalk-signal')) continue
     const height = c.height ?? (c.type === 'circle' ? 3 : 4)
     const bottom = c.y ?? 0
     if (Math.min(origin.y, end.y) > bottom + height + padding) continue
