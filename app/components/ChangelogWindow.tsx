@@ -25,6 +25,7 @@ const OPEN_LABEL: Record<ChangeLink, string> = {
   news: "Open the news",
   scores: "Open the scores",
   talks: "Open the talks",
+  lectures: "Open Night School in Notes",
   studio: "Open the Architecture Studio",
   world: "Open Raffi World",
   games: "Open the games",

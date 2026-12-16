@@ -66,6 +66,16 @@ export function initNightSchool(world, scene, collision, callbacks) {
     </div>`
   document.body.append(dialog)
   const get = selector => dialog.querySelector(selector)
+  const embedded = window.parent !== window
+  const lectures = document.createElement('a')
+  lectures.textContent = 'NOTES → Lectures'
+  lectures.href = '/?app=notes&tab=lectures'
+  lectures.target = '_blank'
+  lectures.rel = 'noopener noreferrer'
+  if (embedded) lectures.onclick = event => {
+    event.preventDefault()
+    window.parent.postMessage({ type: 'raffi-world:open-lectures', id: wall.site.id }, location.origin)
+  }
   const view = get('canvas'), ctx = view.getContext('2d')
   const layer = document.createElement('canvas')
   layer.width = view.width
@@ -159,12 +169,18 @@ export function initNightSchool(world, scene, collision, callbacks) {
       } else ctx.drawImage(wall.canvas, 0, 0)
       const next = nextWall()
       const credit = wall.credit
+      const task = get('#ns-task')
       if (phase === 'show') {
         get('#ns-title').textContent = lesson.names[wall.piece.name] + ' / ' + wall.piece.issue
-        get('#ns-copy').textContent = (!wall.stored ? 'Session only. Storage is full or blocked. ' : 'On the wall. Saved on this device. ') +
-          (!next ? 'You earned all three credits. Print the full set.' : credit ? 'Credit earned. Take the next class on the block.' : 'Free paint. Try the brief for course credit.')
+        get('#ns-copy').textContent = wall.site.short + ' · ' + (!wall.stored ? 'Session only. Storage is full or blocked. ' : 'Saved on this device. ') +
+          (!next ? 'You earned all three credits. Print the full set.' : credit ? 'Credit earned. Map the next class.' : 'Free paint. Try the brief for course credit.')
+        task.textContent = !credit ? 'Earn credit to unlock a lecture in NOTES.' :
+          wall.stored || embedded ? 'Lecture unlocked' : 'Credit in this tab only'
+      } else task.textContent = lesson.task
+      if (credit && (wall.stored || embedded)) {
+        lectures.href = '/?app=notes&tab=lectures&card=' + encodeURIComponent(wall.site.id)
+        task.append(' · ', lectures)
       }
-      get('#ns-task').textContent = phase === 'show' ? wall.site.name : lesson.task
       if (phase === 'show' && wall.piece) button(footer, next ? 'Print PNG' : 'Print set', proof)
       if (phase === 'show' && credit && next) button(footer, 'Map ' + next.site.short, () => { close(); callbacks.route(next.site) })
       if (phase === 'class' && wall.piece && !draft.strokes.length) button(footer, 'View print', () => show('show'))
@@ -183,6 +199,8 @@ export function initNightSchool(world, scene, collision, callbacks) {
     wall.piece = draft
     wall.stored = true
     try { localStorage.setItem(archiveKey(wall.site), JSON.stringify(draft)) } catch { wall.stored = false }
+    // Let the desktop honour this credit for the session even when the save failed.
+    if (wall.credit && embedded) window.parent.postMessage({ type: 'raffi-world:lecture', id: wall.site.id }, location.origin)
     drawWall(wall.canvas.getContext('2d'), lesson, index, draft)
     wall.texture.needsUpdate = true
     show('show')
@@ -235,7 +253,7 @@ export function initNightSchool(world, scene, collision, callbacks) {
     const left = marks.filter(m => !m).length
     get('#ns-sign').disabled = !count
     get('#ns-task').textContent = count >= MAX_POINTS || draft.strokes.length >= 240 ? 'Out of paint. Undo or sign this edition.' :
-      passed ? 'Credit ready. Sign your piece to put it on the street.' :
+      passed ? (wall.credit ? 'Credit earned. Sign to update your wall.' : 'Sign for credit and a lecture in NOTES.') :
         left ? 'Drag to spray · ' + left + ' marks left · ' + lesson.task :
           !technique && index === 1 ? 'Add another ink for credit.' : 'Try a second cap size for credit.'
   }

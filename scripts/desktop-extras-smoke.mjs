@@ -292,6 +292,29 @@ try {
     await unlocked.context.close()
   }
 
+  // A study card opens NOTES in place and survives a fresh page. A direct
+  // link to somebody else's mural must never award credit on this device.
+  {
+    const { context, page } = await open({ viewport: { width: 320, height: 568 } })
+    const shelf = page.getByRole("region", { name: "Night School study cards" })
+    await page.goto(`${base}/?app=notes&tab=lectures&card=rail-wall`)
+    await shelf.getByText("0 of 8 cards · 0 picks").waitFor()
+    assert.equal(await shelf.getByRole("link").count(), 0)
+    await page.screenshot({ path: `${out}/lectures-locked.png` })
+    await shelf.getByRole("button", { name: /Open Blogroll/ }).click()
+    await page.getByRole("button", { name: /Collect study card/ }).click()
+    await shelf.getByText("1 of 8 cards · 2 picks").waitFor()
+    await shelf.getByRole("link", { name: /The Codes/ }).waitFor()
+    assert.equal(await shelf.locator("iframe").count(), 0, "no unsolicited video requests")
+    await page.reload()
+    await shelf.getByRole("link", { name: /Naomi Campbell/ }).waitFor()
+    assert.equal(await shelf.getByRole("link").count(), 2)
+    assert.ok(await shelf.evaluate(node => node.scrollWidth <= node.clientWidth + 1), "lecture shelf fits narrow phones")
+    await page.screenshot({ path: `${out}/lectures-collected.png` })
+    await context.close()
+    check("night school card from Blogroll, reload and narrow layout")
+  }
+
   // ------------------------------------------------------ phone targets
   {
     const { context, page } = await open({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 })

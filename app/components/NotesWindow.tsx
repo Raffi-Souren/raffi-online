@@ -4,6 +4,8 @@ import { useEffect, useState } from "react"
 import { SUBSTACK_ARTICLES } from "@/lib/substack"
 import { RESEARCH_PAPERS } from "@/data/research-papers"
 import { TALKS, TALKS_URL, talkPlayUrl, talkUrl } from "@/data/talks"
+import type { LectureSession } from "@/data/lectures"
+import LectureShelf from "./LectureShelf"
 import WindowShell from "../../components/ui/WindowShell"
 
 interface Article {
@@ -223,10 +225,11 @@ interface NotesWindowProps {
   initialTab?: NotesTab
   tabRequest?: number
   onOpenLabResearch?: () => void
+  onVisit: (session: LectureSession) => void
 }
 
-export type NotesTab = "articles" | "research" | "talks"
-const NOTES_TABS: readonly NotesTab[] = ["articles", "research", "talks"]
+export type NotesTab = "articles" | "research" | "talks" | "lectures"
+const NOTES_TABS: readonly NotesTab[] = ["articles", "research", "talks", "lectures"]
 // Events and Podcasts were tabs of their own before they joined Talks.
 const OLD_TABS: Record<string, NotesTab> = { events: "talks", podcasts: "talks" }
 
@@ -237,7 +240,7 @@ function notesTabFromLocation(): NotesTab {
   return NOTES_TABS.find((name) => name === tab) ?? (tab ? OLD_TABS[tab] : undefined) ?? "articles"
 }
 
-export default function NotesWindow({ isOpen, onClose, initialTab, tabRequest, onOpenLabResearch }: NotesWindowProps) {
+export default function NotesWindow({ isOpen, onClose, initialTab, tabRequest, onOpenLabResearch, onVisit }: NotesWindowProps) {
   const [activeTab, setActiveTab] = useState<NotesTab>(() => initialTab ?? notesTabFromLocation())
   // A new request from a Lab doorway picks its tab in the same render, so the
   // window never shows the previous tab first.
@@ -294,7 +297,6 @@ export default function NotesWindow({ isOpen, onClose, initialTab, tabRequest, o
   }
 
   const tabButtonStyle = (isActive: boolean) => ({
-    flex: "1 1 96px",
     minHeight: 44,
     padding: "0.5rem 0.75rem",
     fontSize: "0.875rem",
@@ -329,17 +331,17 @@ export default function NotesWindow({ isOpen, onClose, initialTab, tabRequest, o
         className="text-black"
       >
         {/* Header */}
-        <div style={{ textAlign: "center" }}>
+        {activeTab !== "lectures" && <div style={{ textAlign: "center" }}>
           <h1 style={{ fontSize: "1.5rem", fontWeight: "bold", color: "#111827", marginBottom: "0.5rem" }}>
             MY ARTICLES, RESEARCH & TALKS
           </h1>
           <p style={{ color: "#6b7280", fontSize: "0.875rem" }}>
             Collection of writings, research, and speaking engagements
           </p>
-        </div>
+        </div>}
 
         {/* Tab Buttons */}
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 4, borderBottom: "1px solid #b9c7d9" }}>
+        <div className="notes-tabs" style={{ display: "grid", gap: 4, borderBottom: "1px solid #b9c7d9" }}>
           <button
             aria-pressed={activeTab === "articles"}
             className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
@@ -364,9 +366,19 @@ export default function NotesWindow({ isOpen, onClose, initialTab, tabRequest, o
           >
             🎤 Talks
           </button>
+          <button
+            aria-pressed={activeTab === "lectures"}
+            className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
+            onClick={() => setActiveTab("lectures")}
+            style={tabButtonStyle(activeTab === "lectures")}
+          >
+            🎧 Lectures
+          </button>
         </div>
 
         {/* Tab Content */}
+        {activeTab === "lectures" && <LectureShelf key={tabRequest} onVisit={onVisit} />}
+        {activeTab !== "lectures" &&
         <div style={{ display: "flex", flexDirection: "column", gap: "2rem", backgroundColor: "#f9fafb", borderRadius: 6, padding: "clamp(0.75rem, 3vw, 1.5rem)" }}>
           {activeTab === "articles" && (
             <div style={{ display: "flex", flexDirection: "column", gap: "1.5rem" }}>
@@ -916,8 +928,12 @@ export default function NotesWindow({ isOpen, onClose, initialTab, tabRequest, o
               )}
             </div>
           )}
-        </div>
+        </div>}
         <style jsx>{`
+          .notes-tabs { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+          @media (max-width: 540px) {
+            .notes-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+          }
           .notes-article-card {
             display: grid;
             grid-template-columns: auto minmax(0, 1fr) auto;

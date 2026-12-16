@@ -13,6 +13,8 @@ test('court fence segments are physical and all three entrances remain genuinely
   for(const e of PARK_ENTRANCES){const crossed=moveCircle(solids,e.x,e.z+3,0,-6,.45);assert.equal(crossed.hit,false,JSON.stringify(e));assert.ok(Math.abs(crossed.z-(e.z-3))<.01)}
   assert.equal(resolveCircle(solids,-310,-408,.45).hit,false,'Jules can be approached inside the main entrance')
   assert.equal(resolveCircle(solids,-333,-403,.45).hit,false,'printing conversation stays accessible')
+  const line = read('life').gigs.find(gig => gig.id === 'skate-line')
+  assert.equal(resolveCircle(solids,line.start.x,line.start.z,1.6).hit,false,'the full skateboard ring sits on open pavement')
 })
 test('fixed named park activities stay clear of existing city geometry and each other for two minutes',()=>{
   assert.equal(PARK_LOCALS.length,3);assert.equal(new Set(PARK_LOCALS.map(p=>p.id)).size,3);assert.equal(new Set(PARK_LOCALS.map(p=>p.appearanceId)).size,3)

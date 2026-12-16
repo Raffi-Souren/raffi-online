@@ -19,6 +19,14 @@ test('crate discovery uses the authored shop arrival and does not replace active
   assert.equal(crateQuestContext(playerState(), null, false, false), null)
 })
 
+test('the shop yields its shared marker to Crate Dig and returns after the mission', () => {
+  const shop = (available) => crateQuestContext(playerState(), point, false, false, available)
+  assert.equal(shop(['deal-clock']).kind, 'crate-quest')
+  assert.equal(shop(['crate-dig']), null)
+  assert.equal(shop(['set-time']).kind, 'crate-quest')
+  assert.equal(crateQuestContext(playerState(), point, false, true, ['set-time']), null)
+})
+
 test('only the same-origin parent may return from the currently open quest', () => {
   const parent = {}
   const origin = 'https://raffi.computer'

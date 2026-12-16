@@ -13,7 +13,7 @@ import { PAPER, recordLine, victoryDesign, paintNozzle, sprayStroke, drawTags, d
 import {
   RACE_CHALLENGE, RACE_REQUEST, RACE_STOP, FLYER_BOARD, TAG_SPOT, TESS_SPOT, TAG_CANS, TAG_POINT_LIMIT, TAG_STROKE_LIMIT, canStartTagStroke,
   loadLastRecord, storeLastRecord, createChallenge, raceChallengePrompt, checkRaceResult,
-  applyRaceResult, raceSessionNews, hangFlyer, tagFlyer, tagPointCount,
+  applyRaceResult, raceSessionNews, hangFlyer, tagFlyer, tagPointCount, tagPaintPercent,
 } from './last-record-core.js'
 
 const MAE = { x: -333, z: -403 }
@@ -222,10 +222,14 @@ function syncTools() {
   root.querySelectorAll('.tag-caps button').forEach((b, i) => b.setAttribute('aria-pressed', String(i === cap)))
   root.querySelectorAll('.tag-cans button').forEach((b, i) => b.setAttribute('aria-pressed', String(i === can)))
   hand.innerHTML = HAND(TAG_CANS[can])
-  const left = Math.max(0, 1 - tagPointCount(strokes) / TAG_POINT_LIMIT)
-  meter.textContent = strokes.length >= TAG_STROKE_LIMIT ? 'Last stroke. Undo to start another.'
-    : left > 0 ? `Paint left ${Math.ceil(left * 100)}%` : 'Out of paint. Undo to keep going.'
+  syncMeter(tagPointCount(strokes))
   undoButton.disabled = clearButton.disabled = !strokes.length
+}
+
+function syncMeter(points) {
+  const left = tagPaintPercent(points)
+  meter.textContent = strokes.length >= TAG_STROKE_LIMIT ? 'Last stroke. Undo to start another.'
+    : left > 0 ? `Paint left ${left}%` : 'Out of paint. Undo to keep going.'
 }
 
 function redraw() {
@@ -256,10 +260,11 @@ function moveAim(x, y) {
   const n = stroke.p.length
   // Spaced points keep a long stroke within the paint budget.
   if (n && Math.hypot(stroke.p[n - 2] - x, stroke.p[n - 1] - y) < 6) return
-  if (tagPointCount(strokes) >= TAG_POINT_LIMIT) { painting = null; syncTools(); return }
+  const used = tagPointCount(strokes)
+  if (used >= TAG_POINT_LIMIT) { painting = null; return }
   stroke.p.push(x, y)
   sprayStroke(canvas.getContext('2d'), { x: 0, y: 0, w: canvas.width, h: canvas.height }, stroke, stroke.p.length / 2 - 1, nozzle)
-  if (stroke.p.length % 20 === 0 || tagPointCount(strokes) >= TAG_POINT_LIMIT) syncTools()
+  if (tagPaintPercent(used) !== tagPaintPercent(used + 1)) syncMeter(used + 1)
 }
 
 export function openFlyerTag() {

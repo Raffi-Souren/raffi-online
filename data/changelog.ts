@@ -7,7 +7,7 @@
 export type ChangeKind = "new" | "mix" | "tweak" | "fix" | "retired"
 
 /** Somewhere on the desktop a line can open. */
-export type ChangeLink = "articles" | "room" | "radio" | "news" | "scores" | "talks" | "studio" | "world" | "games" | "blogroll" | "system" | "replay" | "startup" | "about"
+export type ChangeLink = "articles" | "room" | "radio" | "news" | "scores" | "talks" | "lectures" | "studio" | "world" | "games" | "blogroll" | "system" | "replay" | "startup" | "about"
 
 export interface Change {
   kind: ChangeKind
@@ -33,6 +33,9 @@ export const CHANGELOG: readonly ChangeDay[] = [
   {
     date: "2026-12-16",
     changes: [
+      { kind: "fix", text: "The record shop starts Crate Dig when the mission is ready. Come back after the sixth record to dig through the back room.", open: "world" },
+      { kind: "new", text: "Collect eight Night School study cards around the desktop and in Brooklyn. NOTES keeps the lectures, interviews and DJ sets you find.", open: "lectures" },
+      { kind: "fix", text: "Jules moved the skateboard start down the plaza so you can reach Mae’s print table without starting a race.", open: "world" },
       { kind: "new", text: "Night School meets on three Brooklyn walls. Take a field lesson, spray your piece and bring home a print.", open: "world" },
       { kind: "new", text: "Virgil Abloh’s FREE GAME is on the Blogroll.", open: "blogroll" },
       { kind: "fix", text: "The chase camera clears lamp posts, headlights dim near walls and the yellow question mark shows how to sprint.", open: "world" },

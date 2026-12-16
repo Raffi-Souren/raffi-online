@@ -5,6 +5,7 @@ import dynamic from "next/dynamic"
 import { ArrowLeft, ExternalLink, Gamepad2, Search, Trophy, Maximize2, Minimize2 } from "lucide-react"
 import WindowShell from "../../components/ui/WindowShell"
 import GameShelfNav from "./GameShelfNav"
+import { unlockLecture } from "@/lib/lectures"
 import { ARCADE } from "@/public/world/game/arcade-core"
 import Leaderboard from "./Leaderboard"
 import { SCOREBOARD_IDS, SCOREBOARDS, type ScoreboardId } from "@/lib/scoreboards"
@@ -539,6 +540,7 @@ export default function GameSelector({ isOpen, onClose, onOpenWorld }: GameSelec
                     if (onOpenWorld) onOpenWorld()
                     else window.location.assign("/?app=world")
                   } else {
+                    unlockLecture("games")
                     setExpanded(prefersImmersiveGames())
                     setActiveGame(game.id)
                   }

@@ -9,6 +9,8 @@ import DesktopContextMenu from "../components/ui/DesktopContextMenu"
 import KonamiBalloon from "../components/easter/KonamiBalloon"
 import Taskbar from "./components/Taskbar"
 import RadioTuner from "./components/RadioTuner"
+import { LECTURE_EVENT, isWall } from "@/lib/lectures"
+import type { LectureId } from "@/data/lectures"
 import DesktopWelcome from "./components/DesktopWelcome"
 import { WindowActivityProvider } from "../components/ui/WindowShell"
 import { DEFAULT_LAB_SLUG, labSlugFromPath, type LabSlug } from "@/data/lab"
@@ -45,7 +47,7 @@ const DESKTOP_SHORTCUTS = [
   { action: "games", icon: "🎮", label: "GAMES", description: "Pick up and play" },
   { action: "lab", icon: "🧪", label: "LAB", description: "Projects, experiments & papers" },
   { action: "blogroll", icon: "🌐", label: "BLOGROLL", description: "Sites and people worth a visit" },
-  { action: "notes", icon: "📝", label: "NOTES", description: "Writing, research & talks" },
+  { action: "notes", icon: "📝", label: "NOTES", description: "Writing, research, talks & lectures" },
   { action: "startup", icon: "💡", label: "RAF OS", description: "Terminal: ask, pitch review" },
 ] as const
 
@@ -121,6 +123,7 @@ export default function Home() {
   // A close removes their taskbar entry; a minimize keeps it available to restore.
   const [worldLaunched, setWorldLaunched] = useState(false)
   const [worldFromWindow, setWorldFromWindow] = useState(false)
+  const [firstWall, setFirstWall] = useState<LectureId>()
   const [worldCheatRequest, setWorldCheatRequest] = useState<{ id: number; code: string | null } | null>(null)
   // Closing the terminal ends its request, while its mounted session survives.
   // Minimizing only hides the shell, so a running request can still finish.
@@ -373,9 +376,13 @@ export default function Home() {
           openWindow("world")
         }} />
       case "blogroll":
-        return <BlogrollWindow isOpen={openWindows.blogroll} onClose={() => closeWindow("blogroll")} />
+        return <BlogrollWindow isOpen={openWindows.blogroll} onClose={() => closeWindow("blogroll")} onOpenLectures={() => openNotesOn("lectures")} />
       case "notes":
-        return <NotesWindow isOpen={openWindows.notes} onClose={() => closeWindow("notes")} initialTab={notesTab} tabRequest={notesTabRequest} onOpenLabResearch={() => {
+        return <NotesWindow isOpen={openWindows.notes} onClose={() => closeWindow("notes")} initialTab={notesTab} tabRequest={notesTabRequest}
+          onVisit={({ app, id }) => {
+            if (!worldLaunched && app === "world" && isWall(id)) setFirstWall(id)
+            openWindow(app, app === "lab" ? "architecture-studio" : undefined)
+          }} onOpenLabResearch={() => {
           openWindow("lab", "research")
         }} />
       case "ipod":
@@ -383,12 +390,14 @@ export default function Home() {
       case "world":
         return (
           <RaffiWorldWindow
+            firstWall={firstWall}
             fromWindow={worldFromWindow}
             inRoom={inRoom}
             isOpen={openWindows.world}
             cheatRequest={worldCheatRequest}
             onClose={() => closeWindow("world")}
             onOpenLab={(slug) => openWindow("lab", slug)}
+            onOpenLectures={() => openNotesOn("lectures")}
             onOpenShelf={() => {
               minimizeWindow("world")
               openWindow("games")
@@ -443,7 +452,7 @@ export default function Home() {
               if (link === "radio") return setRadioOpen(true)
               if (link === "studio") return openWindow("lab", "architecture-studio")
               if (link === "scores") return openScores()
-              if (link === "articles" || link === "talks") return openNotesOn(link)
+              if (link === "articles" || link === "talks" || link === "lectures") return openNotesOn(link)
               openWindow(link)
             }}
           />
@@ -560,6 +569,7 @@ export default function Home() {
 
       {/* One radio for every player on the site. */}
       <RadioTuner open={radioOpen} onOpenChange={setRadioOpen} />
+      <LectureNotice />
 
       <KonamiBalloon enabled={!inRoom && !showStartMenu && !radioOpen && activeWindow !== "games" && activeWindow !== "world" && activeWindow !== "startup"} />
 
@@ -619,4 +629,26 @@ export default function Home() {
     {inRoom && <RaffiRoom desktop={desktop} onLeave={leaveRoom} />}
     </>
   )
+}
+
+// A first find should never take focus from the game or intercept a tap.
+function LectureNotice() {
+  const [show, setShow] = useState(false)
+  useEffect(() => {
+    let timer: number
+    const found = (event: Event) => {
+      if (!(event instanceof CustomEvent) || !event.detail?.announce) return
+      setShow(true)
+      window.clearTimeout(timer)
+      timer = window.setTimeout(() => setShow(false), 4200)
+    }
+    window.addEventListener(LECTURE_EVENT, found)
+    return () => {
+      window.removeEventListener(LECTURE_EVENT, found)
+      window.clearTimeout(timer)
+    }
+  }, [])
+  return show ? <div role="status" style={{ position: "fixed", right: 10, bottom: "calc(54px + env(safe-area-inset-bottom))", maxWidth: "calc(100vw - 20px)", zIndex: 10100, pointerEvents: "none", border: "1px solid #896e21", borderRadius: 5, padding: "8px 12px", background: "#fff2b8", color: "#10285a", fontSize: 13 }}>
+    <strong>Study card collected</strong> · NOTES → Lectures
+  </div> : null
 }
