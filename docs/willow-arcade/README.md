@@ -1,12 +1,28 @@
 # Willow Place Arcade Bar
 
-[Open the arcade](https://v0-raffisourenkhatchado-git-149e82-raffi-notgoodcompas-projects.vercel.app/?app=world&arcade=1) · [High graphics](https://v0-raffisourenkhatchado-git-149e82-raffi-notgoodcompas-projects.vercel.app/?app=world&arcade=1&tier=high) · [Blogroll](https://v0-raffisourenkhatchado-git-149e82-raffi-notgoodcompas-projects.vercel.app/?app=blogroll) · [PR #107](https://github.com/Raffi-Souren/raffi-online/pull/107) · [Checks](https://github.com/Raffi-Souren/raffi-online/actions/runs/49714320295)
+[Open the arcade](https://v0-raffisourenkhatchado-git-149e82-raffi-notgoodcompas-projects.vercel.app/?app=world&arcade=1) · [High graphics](https://v0-raffisourenkhatchado-git-149e82-raffi-notgoodcompas-projects.vercel.app/?app=world&arcade=1&tier=high) · [Blogroll](https://v0-raffisourenkhatchado-git-149e82-raffi-notgoodcompas-projects.vercel.app/?app=blogroll) · [PR #107](https://github.com/Raffi-Souren/raffi-online/pull/107) · [Checks](https://github.com/Raffi-Souren/raffi-online/actions/runs/49719414153)
 
-Six machines, free play, and an egg cream on the chalkboard. Look for the neon door between the washing machines and the corner on Willow Place. The World phone has directions under **Arcade**. The preview may require a Vercel login. The images below open without one.
+Six machines, free play, and an egg cream on the chalkboard. Look for the neon door between the washing machines and the corner on Willow Place. The World phone has directions under **Arcade**. Vercel redirects anonymous visitors to its sign-in page. The images below open without one.
 
-![The aisle reflecting the lights on High](browser/desktop-high.png)
+![Willow Place lit up on High](zoom/entrance.jpg)
 
-### A lap through the bar
+### Through the glass
+
+[Watch a cabinet launch](zoom/borough-gp.mp4) · [Desktop comparison](zoom/desktop-high.jpg) · [Phone comparison](zoom/phone-high.jpg) · [Phone on Performance](zoom/phone-performance.jpg) · [The numbers](zoom/metrics.md)
+
+The second pass in [3a65f1f](https://github.com/Raffi-Souren/raffi-online/commit/3a65f1f394b04f7d2cac4020d41c297e1adc6806) lights the floor under the machines, sharpens the lettering, and adds a working screen to each cabinet. Each silent five-second loop was recorded from its own game. One plays at a time on Balanced or higher, with a still for reduced motion, data saver or Performance. The film shows the actual room camera at 20 frames per second on a fixed clock, up to the handoff to the game.
+
+The approach squares up to the tube, slips past the wheel, and fills the view in 1.76 seconds. Starting across the room adds an 850 ms approach through the aisle. Return through the same machine. Reduced motion skips the ride. A finger drag turns continuously in the aisle. At a machine, a quick horizontal swipe moves to the adjacent game.
+
+The original game picker had no 3D draw cost. The [paired measurements](zoom/metrics.csv) compare the first walkable version against the revision on the same cameras. Opening the bar now adds 2,970,783 compressed body bytes on the local production server, before a preview clip. The five new clips are lazy. The World front door still adds 2,148 bytes. Both Performance views stay under 250 calls and 150,000 triangles. High and Ultra trade more triangles and a reflection pass for detail. The larger render targets cost more on software graphics, especially at 3× phone density. The captures used shared CPU time and cannot establish real-device speed.
+
+The production integration smoke passed at both sizes. It launched two games, returned to the same city instance, forced graphics loss and recovered through Retry. Two earlier runs hit timeouts during concurrent software renders. The same test passed in isolation.
+
+<img src="zoom/phone-aisle.png" alt="Entrance in the phone browser" width="30%"> <img src="zoom/phone-cabinet.png" alt="Overtime with the new marquee" width="30%"> <img src="zoom/phone-bar.png" alt="Illuminated backbar on the phone" width="30%">
+
+[Desktop entrance](zoom/desktop-aisle.png) · [At the machine](zoom/desktop-cabinet.png) · [House pick](zoom/desktop-bar.png) · [Lost graphics](zoom/phone-recovery.png) · [Blogroll credits](zoom/phone-blogroll.png)
+
+### First walkable version · cae9f90
 
 Tap the floor to walk or use WASD. Drag to look around. Tap a machine once to step up, then tap again to play. The arrows also let you move between cabinets. Try **Bar → Another pick → Show me** to find Overtime. The games take over the full World window. **Arcade** returns to the last cabinet. **Back to city** resumes the same city iframe.
 
@@ -36,11 +52,11 @@ The menu images come from 279de65. Its menu code is identical at f46c7ed. The op
 
 [See all six machines on High](room/desktop-high.jpg) · [Phone views](room/phone-high.jpg) · [Five-second Borough GP preview](https://raw.githubusercontent.com/Raffi-Souren/raffi-online/cae9f90ef36e6c946b1367537230100d61fdf557/public/arcade/screens/borough-gp.mp4)
 
-Each screen uses a staged frame from the corresponding game. Borough GP also has a silent preview of a simulated pass on the bridge. It loads when that cabinet is in focus on Balanced or above, with motion allowed and data saver off.
+In the first version each screen used a staged frame. Borough GP also had a silent preview of a simulated pass on the bridge.
 
-### Inside the room
+### Inside the first walkable room
 
-The earlier menu rendered no 3D scene. Entering the new room requests 2.967 MB of room files. The optional clip adds 0.433 MB. These counts exclude shared World modules, the React host, fonts, headers and the games themselves. The city pauses and the room code loads separately.
+The first walkable version requested 2.967 MB of room files. Its optional clip added 0.433 MB. These counts exclude shared World modules, the React host, fonts, headers and the games themselves. The city pauses and the room code loads separately.
 
 View | Tier | Internal pixels | Peak main draws | Peak main triangles | Peak total draws | Median ms | Slowest ms
 --- | --- | ---: | ---: | ---: | ---: | ---: | ---:
@@ -78,6 +94,6 @@ Phone | Ultra | 77 | 276 | 53,912 | 382 → 379 | 5.2936 → 5.2958
 
 ### Credits and limits
 
-[The Arcade](https://arcade.dude.work/) inspired the walk through the machines. [Vibe2Vibe](https://www.vibe2vibe.it/) inspired the zoom out into Raffi's room. Both appear in Blogroll → Inspiration. The bar uses the MIT [Playable Portfolio renderer and light bake](https://github.com/TheDudeCommits/playable-portfolio/tree/3b870e0e798f6abee550a0c4e09019917151d820), local CC0 materials, original Brooklyn screen prints and a hand-built soda counter. [Source and hash inventory](https://github.com/Raffi-Souren/raffi-online/blob/cae9f90ef36e6c946b1367537230100d61fdf557/public/world/assets/manifests/willow-arcade.json)
+[The Arcade](https://arcade.dude.work/) inspired the walk through the machines. [Vibe2Vibe](https://www.vibe2vibe.it/) inspired the zoom out into Raffi's room. Both appear in Blogroll → Inspiration. The bar uses the MIT [Playable Portfolio renderer and light bake](https://github.com/TheDudeCommits/playable-portfolio/tree/3b870e0e798f6abee550a0c4e09019917151d820), local CC0 materials, original Brooklyn screen prints and a hand-built soda counter. [Source and hash inventory](https://github.com/Raffi-Souren/raffi-online/blob/3a65f1f394b04f7d2cac4020d41c297e1adc6806/public/world/assets/manifests/willow-arcade.json)
 
 A physical iPhone, native Safari touch, heat and hardware GPU speed remain unverified. Software frame timings cannot predict live frame rates. The room grids precede an input-only fix that kept taps on the ceiling and posters from activating the bar.

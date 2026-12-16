@@ -1,0 +1,840 @@
+{
+  "revision": "3a65f1f394b04f7d2cac4020d41c297e1adc6806",
+  "viewport": {
+    "width": 1280,
+    "height": 800,
+    "dpr": 1
+  },
+  "loft": true,
+  "keeper": true,
+  "run": "desktop-after",
+  "platform": "linux",
+  "node": "v24.22.3",
+  "startedAt": "2026-12-16T04:42:47.261Z",
+  "frames": [
+    {
+      "file": "desktop-after-boarding-dusk-performance.jpg",
+      "rgbaHash": "6d7c24b059bc2ddaaa54e1f03b9ddd63a50a1bd6f54c33349c0251d028746495",
+      "hour": 18,
+      "district": "heights",
+      "title": "Brooklyn Heights • Promenade",
+      "grade": "dusk",
+      "tier": "performance",
+      "seed": "port-vantage-v1",
+      "sceneTime": 10.102000000000002,
+      "camera": {
+        "eye": [
+          -370.5,
+          2.9237562838482343,
+          -430.6277045559174
+        ],
+        "lookAt": [
+          -370.5,
+          2.716827366359176,
+          -431.6060605356644
+        ],
+        "near": 0.12,
+        "far": 180,
+        "verticalFovDeg": 58,
+        "aspect": 1.6
+      },
+      "stats": {
+        "drawCalls": 24,
+        "triangles": 10205,
+        "fps": 0,
+        "visibleDrawCalls": 22,
+        "visibleTriangles": 10201,
+        "shadowDrawCalls": 0,
+        "shadowTriangles": 0,
+        "postDrawCalls": 2,
+        "renderWidth": 916,
+        "renderHeight": 572,
+        "quality": "performance"
+      },
+      "rendererInfo": {
+        "frame": 22,
+        "calls": 24,
+        "triangles": 10205,
+        "points": 0,
+        "lines": 0
+      },
+      "quality": {
+        "preset": "performance",
+        "tier": "performance",
+        "renderTier": "low",
+        "hdr": true,
+        "maxPixels": 524288,
+        "drawDistance": 180,
+        "pixelRatio": 1,
+        "samples": 0,
+        "antialias": true,
+        "shadowSize": 0,
+        "cascadeShadowSize": 0,
+        "shadowExtent": 84,
+        "shadowRadius": 2.5,
+        "bloom": false,
+        "bloomLevels": 5,
+        "ao": false,
+        "aoScale": 0.5,
+        "csm": false,
+        "localLights": 0,
+        "scale": 1,
+        "backend": "webgl2",
+        "gpu": "software",
+        "gpuRenderer": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1)",
+        "ceiling": null,
+        "activeShadowMaps": []
+      },
+      "antialiasing": "FXAA",
+      "actorStats": {
+        "ready": true,
+        "enabled": true,
+        "active": 0,
+        "near": 0,
+        "far": 0,
+        "proxies": 0,
+        "slots": 22,
+        "triangles": 0,
+        "draws": 0,
+        "bones": 0,
+        "mixerUpdates": 0,
+        "groundQueries": 0,
+        "groundCandidates": 0,
+        "sources": [],
+        "error": null
+      },
+      "playerAt": [
+        -371,
+        0,
+        -436.65,
+        3.141592653589793
+      ],
+      "playerStats": {
+        "look": "tee|white|stone|trainers|none|wire-gold|natural|trim",
+        "ready": true,
+        "lod": "low",
+        "meshes": 3,
+        "triangles": 5797,
+        "animation": "idle",
+        "clips": [
+          "dance",
+          "drive",
+          "idle",
+          "talk",
+          "interact",
+          "run",
+          "jab",
+          "enter",
+          "exit",
+          "sit",
+          "sprint",
+          "purposeful",
+          "walk"
+        ],
+        "groundQueries": 1,
+        "groundCandidates": 5,
+        "groundOffset": 0.2999993061483409
+      },
+      "setupMs": 3896.169547999998,
+      "renderWaitMs": 5382.529671999997,
+      "initialMaps": [],
+      "warmFrames": [
+        {
+          "time": 10.034,
+          "elapsedMs": 623.5453249999991,
+          "maps": [],
+          "stats": {
+            "drawCalls": 24,
+            "triangles": 10205,
+            "fps": 0,
+            "visibleDrawCalls": 22,
+            "visibleTriangles": 10201,
+            "shadowDrawCalls": 0,
+            "shadowTriangles": 0,
+            "postDrawCalls": 2,
+            "renderWidth": 916,
+            "renderHeight": 572,
+            "quality": "performance"
+          }
+        },
+        {
+          "time": 10.068000000000001,
+          "elapsedMs": 693.6397980000038,
+          "maps": [],
+          "stats": {
+            "drawCalls": 24,
+            "triangles": 10205,
+            "fps": 0,
+            "visibleDrawCalls": 22,
+            "visibleTriangles": 10201,
+            "shadowDrawCalls": 0,
+            "shadowTriangles": 0,
+            "postDrawCalls": 2,
+            "renderWidth": 916,
+            "renderHeight": 572,
+            "quality": "performance"
+          }
+        },
+        {
+          "time": 10.102000000000002,
+          "elapsedMs": 1164.7190399999963,
+          "maps": [],
+          "stats": {
+            "drawCalls": 24,
+            "triangles": 10205,
+            "fps": 0,
+            "visibleDrawCalls": 22,
+            "visibleTriangles": 10201,
+            "shadowDrawCalls": 0,
+            "shadowTriangles": 0,
+            "postDrawCalls": 2,
+            "renderWidth": 916,
+            "renderHeight": 572,
+            "quality": "performance"
+          }
+        }
+      ],
+      "warmRenderWaitMs": [
+        623.5453249999991,
+        693.6397980000038,
+        1164.7190399999963
+      ],
+      "elapsedToCaptureMs": 11771.237994999996,
+      "glError": 0,
+      "readbackMs": 11.994451999999,
+      "encodeAndSaveMs": 438.80677000000287,
+      "cumulativeWallMs": 53914.788403
+    },
+    {
+      "file": "desktop-after-boarding-dusk-balanced.jpg",
+      "rgbaHash": "108535a9a323ffd271e225e31064a1755b9e2f6f7cff40467de15005245209ca",
+      "hour": 18,
+      "district": "heights",
+      "title": "Brooklyn Heights • Promenade",
+      "grade": "dusk",
+      "tier": "balanced",
+      "seed": "port-vantage-v1",
+      "sceneTime": 10.102000000000002,
+      "camera": {
+        "eye": [
+          -370.5,
+          2.9237562838482343,
+          -430.6277045559174
+        ],
+        "lookAt": [
+          -370.5,
+          2.716827366359176,
+          -431.6060605356644
+        ],
+        "near": 0.12,
+        "far": 260,
+        "verticalFovDeg": 58,
+        "aspect": 1.6
+      },
+      "stats": {
+        "drawCalls": 62,
+        "triangles": 49777,
+        "fps": 0,
+        "visibleDrawCalls": 22,
+        "visibleTriangles": 16050,
+        "shadowDrawCalls": 31,
+        "shadowTriangles": 33709,
+        "postDrawCalls": 9,
+        "renderWidth": 1280,
+        "renderHeight": 800,
+        "quality": "balanced"
+      },
+      "rendererInfo": {
+        "frame": 60,
+        "calls": 62,
+        "triangles": 49777,
+        "points": 0,
+        "lines": 0
+      },
+      "quality": {
+        "preset": "balanced",
+        "tier": "balanced",
+        "renderTier": "medium",
+        "hdr": true,
+        "maxPixels": 2073600,
+        "drawDistance": 260,
+        "pixelRatio": 1,
+        "samples": 0,
+        "antialias": true,
+        "shadowSize": 2048,
+        "cascadeShadowSize": 0,
+        "shadowExtent": 42,
+        "shadowRadius": 2,
+        "bloom": true,
+        "bloomLevels": 4,
+        "ao": false,
+        "aoScale": 0.5,
+        "csm": false,
+        "localLights": 4,
+        "scale": 1,
+        "backend": "webgl2",
+        "gpu": "software",
+        "gpuRenderer": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1)",
+        "ceiling": null,
+        "activeShadowMaps": [
+          2048
+        ]
+      },
+      "antialiasing": "FXAA",
+      "actorStats": {
+        "ready": true,
+        "enabled": true,
+        "active": 0,
+        "near": 0,
+        "far": 0,
+        "proxies": 0,
+        "slots": 22,
+        "triangles": 0,
+        "draws": 0,
+        "bones": 0,
+        "mixerUpdates": 0,
+        "groundQueries": 0,
+        "groundCandidates": 0,
+        "sources": [],
+        "error": null
+      },
+      "playerAt": [
+        -371,
+        0,
+        -436.65,
+        3.141592653589793
+      ],
+      "playerStats": {
+        "look": "tee|white|stone|trainers|none|wire-gold|natural|trim",
+        "ready": true,
+        "lod": "standard",
+        "meshes": 3,
+        "triangles": 11997,
+        "animation": "idle",
+        "clips": [
+          "dance",
+          "drive",
+          "idle",
+          "talk",
+          "interact",
+          "run",
+          "jab",
+          "enter",
+          "exit",
+          "sit",
+          "sprint",
+          "purposeful",
+          "walk"
+        ],
+        "groundQueries": 1,
+        "groundCandidates": 5,
+        "groundOffset": 0.30000001191926856
+      },
+      "setupMs": 3334.3565059999964,
+      "renderWaitMs": 3818.7834870000006,
+      "initialMaps": [
+        2048
+      ],
+      "warmFrames": [
+        {
+          "time": 10.034,
+          "elapsedMs": 2518.2320519999994,
+          "maps": [
+            2048
+          ],
+          "stats": {
+            "drawCalls": 62,
+            "triangles": 49777,
+            "fps": 0,
+            "visibleDrawCalls": 22,
+            "visibleTriangles": 16050,
+            "shadowDrawCalls": 31,
+            "shadowTriangles": 33709,
+            "postDrawCalls": 9,
+            "renderWidth": 1280,
+            "renderHeight": 800,
+            "quality": "balanced"
+          }
+        },
+        {
+          "time": 10.068000000000001,
+          "elapsedMs": 2570.6298779999997,
+          "maps": [
+            2048
+          ],
+          "stats": {
+            "drawCalls": 62,
+            "triangles": 49777,
+            "fps": 0,
+            "visibleDrawCalls": 22,
+            "visibleTriangles": 16050,
+            "shadowDrawCalls": 31,
+            "shadowTriangles": 33709,
+            "postDrawCalls": 9,
+            "renderWidth": 1280,
+            "renderHeight": 800,
+            "quality": "balanced"
+          }
+        },
+        {
+          "time": 10.102000000000002,
+          "elapsedMs": 3092.023979999998,
+          "maps": [
+            2048
+          ],
+          "stats": {
+            "drawCalls": 62,
+            "triangles": 49777,
+            "fps": 0,
+            "visibleDrawCalls": 22,
+            "visibleTriangles": 16050,
+            "shadowDrawCalls": 31,
+            "shadowTriangles": 33709,
+            "postDrawCalls": 9,
+            "renderWidth": 1280,
+            "renderHeight": 800,
+            "quality": "balanced"
+          }
+        }
+      ],
+      "warmRenderWaitMs": [
+        2518.2320519999994,
+        2570.6298779999997,
+        3092.023979999998
+      ],
+      "elapsedToCaptureMs": 15341.118147000001,
+      "glError": 0,
+      "readbackMs": 1.8019679999997607,
+      "encodeAndSaveMs": 320.4472160000005,
+      "cumulativeWallMs": 69579.150011
+    },
+    {
+      "file": "desktop-after-boarding-dusk-high.jpg",
+      "rgbaHash": "9cb5b7954a04f404be2bfce89a002b8643eca431cd8953c18b8a88aae908bdb9",
+      "hour": 18,
+      "district": "heights",
+      "title": "Brooklyn Heights • Promenade",
+      "grade": "dusk",
+      "tier": "high",
+      "seed": "port-vantage-v1",
+      "sceneTime": 10.102000000000002,
+      "camera": {
+        "eye": [
+          -370.5,
+          2.9237562838482343,
+          -430.6277045559174
+        ],
+        "lookAt": [
+          -370.5,
+          2.716827366359176,
+          -431.6060605356644
+        ],
+        "near": 0.12,
+        "far": 500,
+        "verticalFovDeg": 58,
+        "aspect": 1.6
+      },
+      "stats": {
+        "drawCalls": 64,
+        "triangles": 58696,
+        "fps": 0,
+        "visibleDrawCalls": 22,
+        "visibleTriangles": 16122,
+        "shadowDrawCalls": 31,
+        "shadowTriangles": 42552,
+        "postDrawCalls": 11,
+        "renderWidth": 1280,
+        "renderHeight": 800,
+        "quality": "high"
+      },
+      "rendererInfo": {
+        "frame": 102,
+        "calls": 64,
+        "triangles": 58696,
+        "points": 0,
+        "lines": 0
+      },
+      "quality": {
+        "preset": "high",
+        "tier": "high",
+        "renderTier": "high",
+        "hdr": true,
+        "maxPixels": 2073600,
+        "drawDistance": 500,
+        "pixelRatio": 1.5,
+        "samples": 4,
+        "antialias": false,
+        "shadowSize": 2048,
+        "cascadeShadowSize": 1024,
+        "shadowExtent": 84,
+        "shadowRadius": 2.5,
+        "bloom": true,
+        "bloomLevels": 5,
+        "ao": true,
+        "aoScale": 0.5,
+        "csm": true,
+        "localLights": 6,
+        "scale": 1,
+        "backend": "webgl2",
+        "gpu": "software",
+        "gpuRenderer": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1)",
+        "ceiling": null,
+        "activeShadowMaps": [
+          1024,
+          1024,
+          1024
+        ]
+      },
+      "antialiasing": "4x MSAA",
+      "actorStats": {
+        "ready": true,
+        "enabled": true,
+        "active": 0,
+        "near": 0,
+        "far": 0,
+        "proxies": 0,
+        "slots": 22,
+        "triangles": 0,
+        "draws": 0,
+        "bones": 0,
+        "mixerUpdates": 0,
+        "groundQueries": 0,
+        "groundCandidates": 0,
+        "sources": [],
+        "error": null
+      },
+      "playerAt": [
+        -371,
+        0,
+        -436.65,
+        3.141592653589793
+      ],
+      "playerStats": {
+        "look": "tee|white|stone|trainers|none|wire-gold|natural|trim",
+        "ready": true,
+        "lod": "standard",
+        "meshes": 3,
+        "triangles": 11997,
+        "animation": "idle",
+        "clips": [
+          "dance",
+          "drive",
+          "idle",
+          "talk",
+          "interact",
+          "run",
+          "jab",
+          "enter",
+          "exit",
+          "sit",
+          "sprint",
+          "purposeful",
+          "walk"
+        ],
+        "groundQueries": 1,
+        "groundCandidates": 5,
+        "groundOffset": 0.30000001192092896
+      },
+      "setupMs": 89.35910000000149,
+      "renderWaitMs": 9383.399312000009,
+      "initialMaps": [
+        1024,
+        1024,
+        1024
+      ],
+      "warmFrames": [
+        {
+          "time": 10.034,
+          "elapsedMs": 3537.7771210000064,
+          "maps": [
+            1024,
+            1024,
+            1024
+          ],
+          "stats": {
+            "drawCalls": 64,
+            "triangles": 58696,
+            "fps": 0,
+            "visibleDrawCalls": 22,
+            "visibleTriangles": 16122,
+            "shadowDrawCalls": 31,
+            "shadowTriangles": 42552,
+            "postDrawCalls": 11,
+            "renderWidth": 1280,
+            "renderHeight": 800,
+            "quality": "high"
+          }
+        },
+        {
+          "time": 10.068000000000001,
+          "elapsedMs": 3198.7574310000055,
+          "maps": [
+            1024,
+            1024,
+            1024
+          ],
+          "stats": {
+            "drawCalls": 64,
+            "triangles": 58696,
+            "fps": 0,
+            "visibleDrawCalls": 22,
+            "visibleTriangles": 16122,
+            "shadowDrawCalls": 31,
+            "shadowTriangles": 42552,
+            "postDrawCalls": 11,
+            "renderWidth": 1280,
+            "renderHeight": 800,
+            "quality": "high"
+          }
+        },
+        {
+          "time": 10.102000000000002,
+          "elapsedMs": 1865.6210290000017,
+          "maps": [
+            1024,
+            1024,
+            1024
+          ],
+          "stats": {
+            "drawCalls": 64,
+            "triangles": 58696,
+            "fps": 0,
+            "visibleDrawCalls": 22,
+            "visibleTriangles": 16122,
+            "shadowDrawCalls": 31,
+            "shadowTriangles": 42552,
+            "postDrawCalls": 11,
+            "renderWidth": 1280,
+            "renderHeight": 800,
+            "quality": "high"
+          }
+        }
+      ],
+      "warmRenderWaitMs": [
+        3537.7771210000064,
+        3198.7574310000055,
+        1865.6210290000017
+      ],
+      "elapsedToCaptureMs": 18127.394893999997,
+      "glError": 0,
+      "readbackMs": 1.5656849999941187,
+      "encodeAndSaveMs": 272.0550490000023,
+      "cumulativeWallMs": 87991.925665
+    },
+    {
+      "file": "desktop-after-boarding-dusk-ultra.jpg",
+      "rgbaHash": "7b2e2061aaddf2e691831d395e3e301588c97193e0b07dedc692be0719f6adc1",
+      "hour": 18,
+      "district": "heights",
+      "title": "Brooklyn Heights • Promenade",
+      "grade": "dusk",
+      "tier": "ultra",
+      "seed": "port-vantage-v1",
+      "sceneTime": 10.102000000000002,
+      "camera": {
+        "eye": [
+          -370.5,
+          2.9237562838482343,
+          -430.6277045559174
+        ],
+        "lookAt": [
+          -370.5,
+          2.716827366359176,
+          -431.6060605356644
+        ],
+        "near": 0.12,
+        "far": 620,
+        "verticalFovDeg": 58,
+        "aspect": 1.6
+      },
+      "stats": {
+        "drawCalls": 64,
+        "triangles": 58736,
+        "fps": 0,
+        "visibleDrawCalls": 22,
+        "visibleTriangles": 16162,
+        "shadowDrawCalls": 31,
+        "shadowTriangles": 42552,
+        "postDrawCalls": 11,
+        "renderWidth": 1280,
+        "renderHeight": 800,
+        "quality": "ultra"
+      },
+      "rendererInfo": {
+        "frame": 150,
+        "calls": 64,
+        "triangles": 58736,
+        "points": 0,
+        "lines": 0
+      },
+      "quality": {
+        "preset": "ultra",
+        "tier": "ultra",
+        "renderTier": "ultra",
+        "hdr": true,
+        "maxPixels": 3686400,
+        "drawDistance": 620,
+        "pixelRatio": 2,
+        "samples": 4,
+        "antialias": false,
+        "shadowSize": 2048,
+        "cascadeShadowSize": 2048,
+        "shadowExtent": 84,
+        "shadowRadius": 3,
+        "bloom": true,
+        "bloomLevels": 5,
+        "ao": true,
+        "aoScale": 1,
+        "csm": true,
+        "localLights": 6,
+        "scale": 1,
+        "backend": "webgl2",
+        "gpu": "software",
+        "gpuRenderer": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1)",
+        "ceiling": null,
+        "activeShadowMaps": [
+          2048,
+          2048,
+          2048
+        ]
+      },
+      "antialiasing": "4x MSAA",
+      "actorStats": {
+        "ready": true,
+        "enabled": true,
+        "active": 0,
+        "near": 0,
+        "far": 0,
+        "proxies": 0,
+        "slots": 22,
+        "triangles": 0,
+        "draws": 0,
+        "bones": 0,
+        "mixerUpdates": 0,
+        "groundQueries": 0,
+        "groundCandidates": 0,
+        "sources": [],
+        "error": null
+      },
+      "playerAt": [
+        -371,
+        0,
+        -436.65,
+        3.141592653589793
+      ],
+      "playerStats": {
+        "look": "tee|white|stone|trainers|none|wire-gold|natural|trim",
+        "ready": true,
+        "lod": "standard",
+        "meshes": 3,
+        "triangles": 11997,
+        "animation": "idle",
+        "clips": [
+          "dance",
+          "drive",
+          "idle",
+          "talk",
+          "interact",
+          "run",
+          "jab",
+          "enter",
+          "exit",
+          "sit",
+          "sprint",
+          "purposeful",
+          "walk"
+        ],
+        "groundQueries": 1,
+        "groundCandidates": 5,
+        "groundOffset": 0.30000001192092896
+      },
+      "setupMs": 253.9106230000034,
+      "renderWaitMs": 2069.7845490000036,
+      "initialMaps": [
+        2048,
+        2048,
+        2048
+      ],
+      "warmFrames": [
+        {
+          "time": 10.034,
+          "elapsedMs": 2187.211062000002,
+          "maps": [
+            2048,
+            2048,
+            2048
+          ],
+          "stats": {
+            "drawCalls": 64,
+            "triangles": 58736,
+            "fps": 0,
+            "visibleDrawCalls": 22,
+            "visibleTriangles": 16162,
+            "shadowDrawCalls": 31,
+            "shadowTriangles": 42552,
+            "postDrawCalls": 11,
+            "renderWidth": 1280,
+            "renderHeight": 800,
+            "quality": "ultra"
+          }
+        },
+        {
+          "time": 10.068000000000001,
+          "elapsedMs": 2395.383686000001,
+          "maps": [
+            2048,
+            2048,
+            2048
+          ],
+          "stats": {
+            "drawCalls": 64,
+            "triangles": 58736,
+            "fps": 0,
+            "visibleDrawCalls": 22,
+            "visibleTriangles": 16162,
+            "shadowDrawCalls": 31,
+            "shadowTriangles": 42552,
+            "postDrawCalls": 11,
+            "renderWidth": 1280,
+            "renderHeight": 800,
+            "quality": "ultra"
+          }
+        },
+        {
+          "time": 10.102000000000002,
+          "elapsedMs": 5139.746939999997,
+          "maps": [
+            2048,
+            2048,
+            2048
+          ],
+          "stats": {
+            "drawCalls": 64,
+            "triangles": 58736,
+            "fps": 0,
+            "visibleDrawCalls": 22,
+            "visibleTriangles": 16162,
+            "shadowDrawCalls": 31,
+            "shadowTriangles": 42552,
+            "postDrawCalls": 11,
+            "renderWidth": 1280,
+            "renderHeight": 800,
+            "quality": "ultra"
+          }
+        }
+      ],
+      "warmRenderWaitMs": [
+        2187.211062000002,
+        2395.383686000001,
+        5139.746939999997
+      ],
+      "elapsedToCaptureMs": 12059.718898000006,
+      "glError": 0,
+      "readbackMs": 2.352879000012763,
+      "encodeAndSaveMs": 80.24473799999396,
+      "cumulativeWallMs": 100195.286952
+    }
+  ],
+  "elapsedMs": 100196.220231,
+  "complete": true
+}

@@ -1,0 +1,566 @@
+{
+  "method": "Matched 18:00 Brooklyn Heights boarding views at DPR 1 using the World renderer in ANGLE on Mesa llvmpipe. The camera, player, tier, seed and time are fixed for each pair. Visible counts cover the main scene. Totals include shadow and post passes on the initial render. Timing is the median of three warmed renderFrame calls, including gl.finish and excluding image readback. Tier settings are selected manually in sequence. Shared CPU load makes these software timings unsuitable for judging device frame rate. The harness omits the browser HUD and active gameplay.",
+  "source": "Before uses the cinematic-city tree at 3a65f1f394b0. After uses the east-river working tree with the boarding sign and a closer Performance skyline anchored at water level. Raw manifests record base commit IDs.",
+  "pairs": [
+    {
+      "viewport": "desktop",
+      "width": 1280,
+      "height": 800,
+      "tier": "performance",
+      "camera": {
+        "eye": [
+          -370.5,
+          2.9237562838482343,
+          -430.6277045559174
+        ],
+        "lookAt": [
+          -370.5,
+          2.716827366359176,
+          -431.6060605356644
+        ],
+        "near": 0.12,
+        "far": 180,
+        "verticalFovDeg": 58,
+        "aspect": 1.6
+      },
+      "player": [
+        -371,
+        0,
+        -436.65,
+        3.141592653589793
+      ],
+      "hour": 18,
+      "seed": "port-vantage-v1",
+      "internal": [
+        916,
+        572
+      ],
+      "gpu": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1)",
+      "sceneTime": 10.102000000000002,
+      "before": {
+        "file": "desktop-before-boarding-dusk-performance.jpg",
+        "sha256": "de0eefb8683bd7e62bf9c8e29902a7efac172e1663c2a9cc9d02d7d76036935f",
+        "draws": 26,
+        "triangles": 10197,
+        "visibleDraws": 24,
+        "visibleTriangles": 10193,
+        "shadowDraws": 0,
+        "shadowTriangles": 0,
+        "postDraws": 2,
+        "medianWarmMs": 789.86,
+        "warmSamplesMs": [
+          789.86,
+          906.35,
+          705.82
+        ]
+      },
+      "after": {
+        "file": "desktop-after-boarding-dusk-performance.jpg",
+        "sha256": "c6f60fbdaf11e4f049bf8d8bf7cc46e0df037566323512c0f862db4c335bc72f",
+        "draws": 24,
+        "triangles": 10205,
+        "visibleDraws": 22,
+        "visibleTriangles": 10201,
+        "shadowDraws": 0,
+        "shadowTriangles": 0,
+        "postDraws": 2,
+        "medianWarmMs": 693.64,
+        "warmSamplesMs": [
+          623.55,
+          693.64,
+          1164.72
+        ]
+      }
+    },
+    {
+      "viewport": "desktop",
+      "width": 1280,
+      "height": 800,
+      "tier": "balanced",
+      "camera": {
+        "eye": [
+          -370.5,
+          2.9237562838482343,
+          -430.6277045559174
+        ],
+        "lookAt": [
+          -370.5,
+          2.716827366359176,
+          -431.6060605356644
+        ],
+        "near": 0.12,
+        "far": 260,
+        "verticalFovDeg": 58,
+        "aspect": 1.6
+      },
+      "player": [
+        -371,
+        0,
+        -436.65,
+        3.141592653589793
+      ],
+      "hour": 18,
+      "seed": "port-vantage-v1",
+      "internal": [
+        1280,
+        800
+      ],
+      "gpu": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1)",
+      "sceneTime": 10.102000000000002,
+      "before": {
+        "file": "desktop-before-boarding-dusk-balanced.jpg",
+        "sha256": "1f8f1c754760b9ffc7e459e3968265ce5bc158375b1b914a5225ec9db632e3d8",
+        "draws": 61,
+        "triangles": 49840,
+        "visibleDraws": 21,
+        "visibleTriangles": 16028,
+        "shadowDraws": 31,
+        "shadowTriangles": 33794,
+        "postDraws": 9,
+        "medianWarmMs": 2402.22,
+        "warmSamplesMs": [
+          3895.35,
+          1935.3,
+          2402.22
+        ]
+      },
+      "after": {
+        "file": "desktop-after-boarding-dusk-balanced.jpg",
+        "sha256": "92fe291469a18183aad767e7b57701c74fdea1206c499ce4d454805d30595393",
+        "draws": 62,
+        "triangles": 49777,
+        "visibleDraws": 22,
+        "visibleTriangles": 16050,
+        "shadowDraws": 31,
+        "shadowTriangles": 33709,
+        "postDraws": 9,
+        "medianWarmMs": 2570.63,
+        "warmSamplesMs": [
+          2518.23,
+          2570.63,
+          3092.02
+        ]
+      }
+    },
+    {
+      "viewport": "desktop",
+      "width": 1280,
+      "height": 800,
+      "tier": "high",
+      "camera": {
+        "eye": [
+          -370.5,
+          2.9237562838482343,
+          -430.6277045559174
+        ],
+        "lookAt": [
+          -370.5,
+          2.716827366359176,
+          -431.6060605356644
+        ],
+        "near": 0.12,
+        "far": 500,
+        "verticalFovDeg": 58,
+        "aspect": 1.6
+      },
+      "player": [
+        -371,
+        0,
+        -436.65,
+        3.141592653589793
+      ],
+      "hour": 18,
+      "seed": "port-vantage-v1",
+      "internal": [
+        1280,
+        800
+      ],
+      "gpu": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1)",
+      "sceneTime": 10.102000000000002,
+      "before": {
+        "file": "desktop-before-boarding-dusk-high.jpg",
+        "sha256": "6aab45c39fb2358fc1dfb0834523313b8e7b9a5ab475d7ba66580101e7514dc2",
+        "draws": 63,
+        "triangles": 58634,
+        "visibleDraws": 21,
+        "visibleTriangles": 16100,
+        "shadowDraws": 31,
+        "shadowTriangles": 42512,
+        "postDraws": 11,
+        "medianWarmMs": 5000.96,
+        "warmSamplesMs": [
+          5000.96,
+          4465.07,
+          5523.38
+        ]
+      },
+      "after": {
+        "file": "desktop-after-boarding-dusk-high.jpg",
+        "sha256": "33fda44763873164233d7a8bc7a0145d2b3b2576968c0c63484e1c78545b1768",
+        "draws": 64,
+        "triangles": 58696,
+        "visibleDraws": 22,
+        "visibleTriangles": 16122,
+        "shadowDraws": 31,
+        "shadowTriangles": 42552,
+        "postDraws": 11,
+        "medianWarmMs": 3198.76,
+        "warmSamplesMs": [
+          3537.78,
+          3198.76,
+          1865.62
+        ]
+      }
+    },
+    {
+      "viewport": "desktop",
+      "width": 1280,
+      "height": 800,
+      "tier": "ultra",
+      "camera": {
+        "eye": [
+          -370.5,
+          2.9237562838482343,
+          -430.6277045559174
+        ],
+        "lookAt": [
+          -370.5,
+          2.716827366359176,
+          -431.6060605356644
+        ],
+        "near": 0.12,
+        "far": 620,
+        "verticalFovDeg": 58,
+        "aspect": 1.6
+      },
+      "player": [
+        -371,
+        0,
+        -436.65,
+        3.141592653589793
+      ],
+      "hour": 18,
+      "seed": "port-vantage-v1",
+      "internal": [
+        1280,
+        800
+      ],
+      "gpu": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1)",
+      "sceneTime": 10.102000000000002,
+      "before": {
+        "file": "desktop-before-boarding-dusk-ultra.jpg",
+        "sha256": "38d5327217653cc8f0434fb2570cf4b815f9e3b3295a5f5f3b2bce13e3081764",
+        "draws": 63,
+        "triangles": 58674,
+        "visibleDraws": 21,
+        "visibleTriangles": 16140,
+        "shadowDraws": 31,
+        "shadowTriangles": 42512,
+        "postDraws": 11,
+        "medianWarmMs": 5126.61,
+        "warmSamplesMs": [
+          5126.61,
+          5713.69,
+          4189.85
+        ]
+      },
+      "after": {
+        "file": "desktop-after-boarding-dusk-ultra.jpg",
+        "sha256": "0a6439e0675d082721d862e3d14c48b8068031ea244d8f684ae936af27986ab1",
+        "draws": 64,
+        "triangles": 58736,
+        "visibleDraws": 22,
+        "visibleTriangles": 16162,
+        "shadowDraws": 31,
+        "shadowTriangles": 42552,
+        "postDraws": 11,
+        "medianWarmMs": 2395.38,
+        "warmSamplesMs": [
+          2187.21,
+          2395.38,
+          5139.75
+        ]
+      }
+    },
+    {
+      "viewport": "phone",
+      "width": 390,
+      "height": 844,
+      "tier": "performance",
+      "camera": {
+        "eye": [
+          -370.5,
+          2.9237562838482343,
+          -430.6277045559174
+        ],
+        "lookAt": [
+          -370.5,
+          2.716827366359176,
+          -431.6060605356644
+        ],
+        "near": 0.12,
+        "far": 180,
+        "verticalFovDeg": 68,
+        "aspect": 0.46208530805687204
+      },
+      "player": [
+        -371,
+        0,
+        -436.65,
+        3.141592653589793
+      ],
+      "hour": 18,
+      "seed": "port-vantage-v1",
+      "internal": [
+        390,
+        844
+      ],
+      "gpu": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1)",
+      "sceneTime": 10.102000000000002,
+      "before": {
+        "file": "phone-before-boarding-dusk-performance.jpg",
+        "sha256": "680ab1ebe847e5b1ed22943101736e41eaf54c3ae05c05c8c4ed4c9ae3d15737",
+        "draws": 23,
+        "triangles": 9782,
+        "visibleDraws": 21,
+        "visibleTriangles": 9778,
+        "shadowDraws": 0,
+        "shadowTriangles": 0,
+        "postDraws": 2,
+        "medianWarmMs": 111.22,
+        "warmSamplesMs": [
+          111.22,
+          140.89,
+          101.21
+        ]
+      },
+      "after": {
+        "file": "phone-after-boarding-dusk-performance.jpg",
+        "sha256": "be2ea8db84adecb065a1e07ba62f0df795633dfc45bc57ccd1e82b98a86be4bb",
+        "draws": 23,
+        "triangles": 9835,
+        "visibleDraws": 21,
+        "visibleTriangles": 9831,
+        "shadowDraws": 0,
+        "shadowTriangles": 0,
+        "postDraws": 2,
+        "medianWarmMs": 339.65,
+        "warmSamplesMs": [
+          339.65,
+          426.38,
+          293.72
+        ]
+      }
+    },
+    {
+      "viewport": "phone",
+      "width": 390,
+      "height": 844,
+      "tier": "balanced",
+      "camera": {
+        "eye": [
+          -370.5,
+          2.9237562838482343,
+          -430.6277045559174
+        ],
+        "lookAt": [
+          -370.5,
+          2.716827366359176,
+          -431.6060605356644
+        ],
+        "near": 0.12,
+        "far": 260,
+        "verticalFovDeg": 68,
+        "aspect": 0.46208530805687204
+      },
+      "player": [
+        -371,
+        0,
+        -436.65,
+        3.141592653589793
+      ],
+      "hour": 18,
+      "seed": "port-vantage-v1",
+      "internal": [
+        390,
+        844
+      ],
+      "gpu": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1)",
+      "sceneTime": 10.102000000000002,
+      "before": {
+        "file": "phone-before-boarding-dusk-balanced.jpg",
+        "sha256": "342341ed135f656787d5a93a1786d5e1210155692e939808057de24d3a77ecac",
+        "draws": 60,
+        "triangles": 49435,
+        "visibleDraws": 20,
+        "visibleTriangles": 15623,
+        "shadowDraws": 31,
+        "shadowTriangles": 33794,
+        "postDraws": 9,
+        "medianWarmMs": 908.07,
+        "warmSamplesMs": [
+          813.47,
+          908.07,
+          988.97
+        ]
+      },
+      "after": {
+        "file": "phone-after-boarding-dusk-balanced.jpg",
+        "sha256": "5d6aab1b1270c3ef996bb1c5a79446e3cd002ae483affffd4835b7ff191f01e7",
+        "draws": 61,
+        "triangles": 49407,
+        "visibleDraws": 21,
+        "visibleTriangles": 15680,
+        "shadowDraws": 31,
+        "shadowTriangles": 33709,
+        "postDraws": 9,
+        "medianWarmMs": 1350.93,
+        "warmSamplesMs": [
+          931.27,
+          1350.93,
+          1497.41
+        ]
+      }
+    },
+    {
+      "viewport": "phone",
+      "width": 390,
+      "height": 844,
+      "tier": "high",
+      "camera": {
+        "eye": [
+          -370.5,
+          2.9237562838482343,
+          -430.6277045559174
+        ],
+        "lookAt": [
+          -370.5,
+          2.716827366359176,
+          -431.6060605356644
+        ],
+        "near": 0.12,
+        "far": 500,
+        "verticalFovDeg": 68,
+        "aspect": 0.46208530805687204
+      },
+      "player": [
+        -371,
+        0,
+        -436.65,
+        3.141592653589793
+      ],
+      "hour": 18,
+      "seed": "port-vantage-v1",
+      "internal": [
+        390,
+        844
+      ],
+      "gpu": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1)",
+      "sceneTime": 10.102000000000002,
+      "before": {
+        "file": "phone-before-boarding-dusk-high.jpg",
+        "sha256": "9e2abdf435e84cb3142aad5eac44d269173cb89637edb5492d670412700a1f2b",
+        "draws": 63,
+        "triangles": 58231,
+        "visibleDraws": 20,
+        "visibleTriangles": 15695,
+        "shadowDraws": 31,
+        "shadowTriangles": 42512,
+        "postDraws": 12,
+        "medianWarmMs": 1111.6,
+        "warmSamplesMs": [
+          1404.04,
+          1086.45,
+          1111.6
+        ]
+      },
+      "after": {
+        "file": "phone-after-boarding-dusk-high.jpg",
+        "sha256": "a8c5664cf8902681b3ab46f6ee34e9bc8e7d35ff59de3d89907e93f90c8f0392",
+        "draws": 64,
+        "triangles": 58328,
+        "visibleDraws": 21,
+        "visibleTriangles": 15752,
+        "shadowDraws": 31,
+        "shadowTriangles": 42552,
+        "postDraws": 12,
+        "medianWarmMs": 1093.54,
+        "warmSamplesMs": [
+          899.64,
+          1093.54,
+          1188.53
+        ]
+      }
+    },
+    {
+      "viewport": "phone",
+      "width": 390,
+      "height": 844,
+      "tier": "ultra",
+      "camera": {
+        "eye": [
+          -370.5,
+          2.9237562838482343,
+          -430.6277045559174
+        ],
+        "lookAt": [
+          -370.5,
+          2.716827366359176,
+          -431.6060605356644
+        ],
+        "near": 0.12,
+        "far": 620,
+        "verticalFovDeg": 68,
+        "aspect": 0.46208530805687204
+      },
+      "player": [
+        -371,
+        0,
+        -436.65,
+        3.141592653589793
+      ],
+      "hour": 18,
+      "seed": "port-vantage-v1",
+      "internal": [
+        390,
+        844
+      ],
+      "gpu": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1)",
+      "sceneTime": 10.102000000000002,
+      "before": {
+        "file": "phone-before-boarding-dusk-ultra.jpg",
+        "sha256": "689dd04e9753fb37d5913a3e15e0cefc8e9c6da446c687868881133152c8be2d",
+        "draws": 63,
+        "triangles": 58271,
+        "visibleDraws": 20,
+        "visibleTriangles": 15735,
+        "shadowDraws": 31,
+        "shadowTriangles": 42512,
+        "postDraws": 12,
+        "medianWarmMs": 1142.96,
+        "warmSamplesMs": [
+          1564.75,
+          992.77,
+          1142.96
+        ]
+      },
+      "after": {
+        "file": "phone-after-boarding-dusk-ultra.jpg",
+        "sha256": "f26a298a061056ea16c7c401f00cee08794443f2cb6b22598345057047df1983",
+        "draws": 64,
+        "triangles": 58368,
+        "visibleDraws": 21,
+        "visibleTriangles": 15792,
+        "shadowDraws": 31,
+        "shadowTriangles": 42552,
+        "postDraws": 12,
+        "medianWarmMs": 1447.68,
+        "warmSamplesMs": [
+          1218.63,
+          1964.6,
+          1447.68
+        ]
+      }
+    }
+  ]
+}

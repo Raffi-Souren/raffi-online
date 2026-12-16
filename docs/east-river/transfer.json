@@ -1,0 +1,26 @@
+{
+  "base": "3a65f1f",
+  "totals": {
+    "performance": {
+      "before": 2923408,
+      "after": 2927376,
+      "delta": 3968
+    },
+    "balanced": {
+      "before": 5295760,
+      "after": 5299728,
+      "delta": 3968
+    },
+    "high": {
+      "before": 5295760,
+      "after": 5299728,
+      "delta": 3968
+    },
+    "ultra": {
+      "before": 5295760,
+      "after": 5299728,
+      "delta": 3968
+    }
+  },
+  "onBoardBytes": 33416
+}

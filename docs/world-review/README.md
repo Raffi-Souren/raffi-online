@@ -1,5 +1,7 @@
 # Raffi World · review desk
 
+**[East River Landing · films, fishing and the promenade](../east-river/)** · [PR #108](https://github.com/Raffi-Souren/raffi-online/pull/108)
+
 **[Willow Place Arcade Bar · Spin Cycle, six machines and the Blogroll](../willow-arcade/)** · [PR #107](https://github.com/Raffi-Souren/raffi-online/pull/107)
 
 **[Phase 2 · Sunset, blue hour and wet streets](../cinematic-city/)** · [PR #106](https://github.com/Raffi-Souren/raffi-online/pull/106)
