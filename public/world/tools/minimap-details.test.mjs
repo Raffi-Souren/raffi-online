@@ -1,16 +1,19 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 import fs from "node:fs"
+import * as THREE from "three"
+import { isInsideRepaintBay } from "../game/compliance-core.js"
 import { mapPlaces, mapViewAngle, visibleMapPlaces } from "../game/minimap-details.js"
+
+globalThis.location = { search: "" }
+globalThis.matchMedia = () => ({ matches: false })
+globalThis.window = { devicePixelRatio: 1 }
+globalThis.screen = { width: 1280, height: 800 }
 
 const world = JSON.parse(fs.readFileSync(new URL("../data/world.json", import.meta.url), "utf8"))
 const view = { x: 0, z: 0, scale: 1, radius: 100 }
 
 test("explicit map pins keep ownership until a new objective or clear replaces them", async () => {
-  globalThis.location = { search: "" }
-  globalThis.matchMedia = () => ({ matches: false })
-  globalThis.window = { devicePixelRatio: 1 }
-  globalThis.screen = { width: 1280, height: 800 }
   const { setWaypoint, getWaypoint } = await import("../game/hud.js")
   const { state } = await import("../engine/state.js")
   const park = mapPlaces(world).find(place => place.kind === "sports")
@@ -40,6 +43,55 @@ test("map destinations follow authored garage, subway and repaint locations", ()
   )
   assert.equal(places.filter((place) => place.kind === "paint").length, world.repaintShops.length)
   assert.equal(mapPlaces({ landmarks: [{ type: "club", at: { x: NaN, z: 0 } }] }).length, 0)
+})
+
+test("the map ends at the record quest, home spawn and actual entrance prompts", async () => {
+  const { data, state } = await import("../engine/state.js")
+  const { interiorDoorContext } = await import("../game/interiors.js")
+  data.world = world
+  const places = mapPlaces(world)
+  const pin = (kind) => places.find((p) => p.kind === kind)
+  const record = world.districts.find((d) => d.id === "strip").spawnPoints.find((s) => s.id === "record-store")
+  assert.deepEqual(pin("record"), { x: record.x, z: record.z, kind: "record", label: "RECORDS" })
+  assert.deepEqual(pin("home"), { x: world.spawn.x, z: world.spawn.z, kind: "home", label: "HOME" })
+  for (const [kind, id] of [["club", "club-floor"], ["door", "mainframe"], ["barber", "barber"], ["thrift", "thrift"], ["venue", "venue"]]) {
+    const { x, z } = pin(kind)
+    Object.assign(state.player, { x, z })
+    const prompt = interiorDoorContext()
+    assert.equal(prompt?.target, id)
+    assert.deepEqual({ x, z }, { x: prompt.x, z: prompt.z })
+  }
+  for (const place of places) assert.deepEqual(Object.keys(place).sort(), ["kind", "label", "x", "z"])
+  const fallback = mapPlaces({ ...world, spawn: null, interiors: [] })
+  for (const kind of ["club", "home"]) assert.deepEqual(fallback.find((p) => p.kind === kind), pin(kind))
+})
+
+test("every named pin clears city walls and storefronts, with parking room inside each repaint bay", async () => {
+  const { data, state } = await import("../engine/state.js")
+  const { CollisionWorld, resolveCircle } = await import("../engine/physics.js")
+  const { buildWorld } = await import("../gen/world.js")
+  const { initStorefronts, storefrontContext } = await import("../game/storefronts.js")
+  data.world = world
+  for (const file of ["blocks", "props"]) data[file] = JSON.parse(fs.readFileSync(new URL("../data/" + file + ".json", import.meta.url)))
+  const scene = new THREE.Scene(), collision = new CollisionWorld()
+  const atlas = { uv: () => [0, 0, 1, 1], uvAt: (_rect, u, v) => [u, v], shopCount: 8 }
+  collision.addAll(buildWorld({ data, scene, atlas, materials: {}, grade: "dusk" }).collision)
+  // Storefront meshes add their own colliders after city generation.
+  const ctx = new Proxy({}, { get: () => () => ({ width: 0 }) })
+  globalThis.document = { createElement: () => ({ getContext: () => ctx }) }
+  initStorefronts({ scene, collision })
+  const places = mapPlaces(world)
+  for (const { x, z, label, kind } of places) {
+    const radius = kind === "paint" ? 1.7 : .45
+    assert.equal(resolveCircle(collision, x, z, radius).hit, false, label + " overlaps a wall")
+    if (kind === "train") {
+      Object.assign(state.player, { x, z })
+      assert.equal(storefrontContext()?.kind, "train")
+    }
+  }
+  for (const bay of world.repaintShops) {
+    assert.ok(places.some((p) => p.kind === "paint" && isInsideRepaintBay(bay, p.x, p.z, world.repaint.bayRadius)), bay.id)
+  }
 })
 
 test("camera sector follows the actual view, independently of player heading", () => {

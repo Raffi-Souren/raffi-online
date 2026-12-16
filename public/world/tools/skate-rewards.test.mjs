@@ -9,7 +9,7 @@ globalThis.matchMedia = () => ({ matches: false })
 globalThis.window = { devicePixelRatio: 1 }
 globalThis.screen = { width: 1280, height: 720 }
 
-const { bus, state, data } = await import('../engine/state.js')
+const { bus, state, data, device } = await import('../engine/state.js')
 const { CollisionWorld } = await import('../engine/physics.js')
 const { player, enterVehicle, tryKickflip, updatePlayer, teleportPlayer } = await import('../game/player.js')
 const { initLife, lifeProfile } = await import('../game/life.js')
@@ -38,6 +38,7 @@ initGigs({
 function setup(t) {
   dropGig()
   teleportPlayer(0, 0)
+  player.railBests.clear()
   assert.equal(startGig('skate-line'), null)
   const world = new CollisionWorld()
   const before = lifeProfile().xp.board
@@ -48,10 +49,10 @@ function setup(t) {
     world, messages,
     rewards: () => [lifeProfile().xp.board - before, gigSnapshot().flips],
     points: () => player.trickScore - score,
-    roll(frames, steer = 0) {
+    roll(frames, steer = 0, padActive = false) {
       for (let i = 0; i < frames; i++) {
         state.time += dt
-        updatePlayer(dt, { move: { x: steer, y: 0 }, throttle: 0, brake: 0 }, world)
+        updatePlayer(dt, { move: { x: steer, y: 0 }, throttle: 0, brake: 0, padActive }, world)
       }
     },
   }
@@ -100,6 +101,23 @@ test('a long enough slide can still fail on balance or speed', () => {
   }
 })
 
+test('only the length left on the rail counts, in either direction at every refresh rate', () => {
+  for (const hz of [30, 60, 120]) {
+    for (const direction of [-1, 1]) {
+      for (const metres of [1.99, 2, 4.99]) {
+        const z = direction === 1 ? rail.z2 - metres : rail.z1 + metres
+        const grind = catchGrind({ x: rail.x1, z, speed: 12.5, yaw: direction === 1 ? 0 : Math.PI },
+          { t: 0.7, duration: 0.92 }, [rail])
+        let ride
+        for (let i = 0; i < hz && !ride?.done; i++) ride = stepGrind(grind, 1 / hz)
+        assert.ok(ride.done)
+        assert.equal(ride.points, metres < 2 ? 0 : Math.floor(metres) * 25)
+        assert.ok(Math.abs(grind.distance - metres) < 1e-8)
+      }
+    }
+  }
+})
+
 function flipOntoRail(roll) {
   Object.assign(player.vehicle, { x: rail.x1, z: rail.z1 - 3 })
   assert.ok(tryKickflip())
@@ -116,6 +134,8 @@ test('losing balance on the waterfront flatbar earns no clean grind credit', t =
   assert.equal(player.grind, null)
   assert.equal(points(), 0)
   assert.doesNotMatch(messages.at(-1), /CLEAN GRIND/)
+  assert.match(messages.at(-1), /LOST BALANCE/)
+  assert.equal(player.railBests.size, 0)
   assert.deepEqual(rewards(), [0, 0])
 })
 
@@ -135,11 +155,75 @@ for (const exit of ['hop off', 'ride to the end']) {
 }
 
 test('leaving a rail before two metres earns no points or bonus', t => {
-  const { roll, rewards, points } = setup(t)
+  const { roll, rewards, points, messages } = setup(t)
   const grind = flipOntoRail(roll)
   assert.ok(grind.distance < 2)
   assert.ok(tryKickflip())
   roll(40)
   assert.equal(points(), 0)
+  assert.match(messages.at(-1), /HOLD FOR 2 M/)
+  assert.equal(player.railBests.size, 0)
   assert.deepEqual(rewards(), [0, 0])
 })
+
+test('a long slide hints once, banks on the hop and sets a target only on that rail', t => {
+  const { roll, rewards, points, messages } = setup(t)
+  const grind = flipOntoRail(roll)
+  assert.match(messages.at(-1), /2 M TO SCORE/)
+  roll(46)
+  assert.equal(messages.filter(message => message.includes('TO BANK')).length, 1)
+  assert.match(messages.at(-1), /\d+\+ PTS · F TO BANK/)
+  assert.equal(points(), 0)
+  assert.equal(player.railBests.size, 0)
+  assert.deepEqual(rewards(), [0, 0])
+  assert.ok(tryKickflip())
+  const best = Math.floor(grind.distance * 10) / 10
+  assert.equal(player.railBests.get(rail.id), best)
+  assert.ok(messages.at(-1).includes(`${best.toFixed(1)} M BEST`))
+  assert.equal(points(), Math.floor(grind.distance) * 25)
+  assert.deepEqual(rewards(), [xp, 1])
+
+  roll(30)
+  Object.assign(player.vehicle, { speed: 6, yaw: 0 })
+  flipOntoRail(roll)
+  assert.ok(messages.at(-1).includes(`BEAT ${best.toFixed(1)} M`))
+  roll(15)
+  assert.ok(tryKickflip())
+  assert.doesNotMatch(messages.at(-1), /BEST/)
+  assert.equal(player.railBests.get(rail.id), best)
+  assert.deepEqual(rewards(), [2 * xp, 2])
+
+  roll(30)
+  const short = data.world.skatePark.rails[1]
+  Object.assign(player.vehicle, { x: short.x1 - 3, z: short.z1, speed: 6, yaw: Math.PI / 2 })
+  assert.ok(tryKickflip())
+  roll(40)
+  assert.equal(player.grind.rail.id, short.id)
+  assert.match(messages.at(-1), /2 M TO SCORE/)
+})
+
+for (const steer of [-1, 1]) {
+  test(`the rider leans and gets one correction cue before falling (${steer})`, t => {
+    const { roll, messages, rewards } = setup(t)
+    player.vehicle.speed = 4 // leave enough rail to steer back before the end
+    flipOntoRail(roll)
+    player.vehicle.riderVisible = true
+    const pad = steer > 0
+    const touch = device.touch
+    t.after(() => { device.touch = touch })
+    device.touch = !pad
+    roll(46, steer, pad)
+    assert.equal(Math.sign(player.group.rotation.z), steer)
+    assert.equal(player.vehicle.mesh.rotation.z, 0)
+    assert.match(messages.at(-1), pad ? /STEER LEFT · B TO HOP OFF/ : /STEER RIGHT · FLIP TO HOP OFF/)
+    assert.equal(messages.filter(message => message.includes('HOP OFF')).length, 1)
+    roll(46, -steer, pad)
+    assert.ok(player.grind)
+    assert.match(messages.at(-1), pad ? /B TO BANK/ : /FLIP TO BANK/)
+    assert.ok(Math.abs(player.group.rotation.z) < .04)
+    teleportPlayer(0, 0)
+    assert.equal(player.group.rotation.z, 0)
+    assert.equal(player.railBests.size, 0)
+    assert.deepEqual(rewards(), [0, 0])
+  })
+}

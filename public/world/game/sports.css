@@ -2,3 +2,46 @@
 
 .sports-stage{position:relative}.sports-pause-overlay{position:absolute;inset:0;background:#10251ac9;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:20px;letter-spacing:.08em}
 .sports-stick-knob{display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:#648573;border:2px solid #b9d7c7;pointer-events:none}
+
+/* Keep personal targets separate from the match score and live timing cue. */
+.sports-card { min-width: 0; max-height: 100%; overscroll-behavior: contain; touch-action: pan-y; }
+.sports-target { color: #a7eed3; font-weight: 650; font-variant-numeric: tabular-nums; }
+.sports-brief .sports-target { margin: 12px 0; }
+.sports-hud { grid-template-columns: minmax(0, 1fr) auto; align-items: center; margin-top: 10px; }
+.sports-hud .sports-target { grid-column: 1 / -1; font-size: 13px; }
+.sports-result p { margin: 6px 0; }
+.sports-result button { min-height: 44px; }
+.sports-card:has(.sports-result:not(.hidden) h3) .sports-stage { height: min(36dvh, 360px); min-height: 140px; }
+
+@media (max-width: 860px) {
+  .sports-card { padding: 10px; }
+  .sports-hud { grid-template-columns: minmax(0, 1fr); gap: 3px; }
+  .sports-hud strong { font-size: 13px; }
+  .sports-score { font-size: 15px; }
+  .sports-top { gap: 6px; }
+  .sports-top h2 { min-width: 0; font-size: 14px; }
+  .sports-top button { padding: 8px; font-size: 12px; }
+  .sports-brief p, .sports-choices { margin: 12px 0; }
+  .sports-choices button, .sports-result button { font-size: 13px; padding: 9px; }
+}
+@media (max-width: 440px) {
+  .sports-top h2 { flex-basis: 100%; }
+  .sports-card:has(.sports-stage:not(.hidden)) .sports-top h2 { display: none; }
+  .sports-controls { gap: 7px; }
+  .sports-stick { width: 68px; height: 68px; }
+  .sports-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); flex: 1; }
+  .sports-actions button { min-width: 0; font-size: 11px; min-height: 52px; padding: 6px 0; }
+  .sports-score { font-size: 13px; }
+  .sports-hud small { font-size: 11px; }
+  .sports-reply, .sports-brief p { font-size: 14px; line-height: 1.4; }
+}
+@media (max-height: 550px) and (orientation: landscape) {
+  .park-sports { padding: 4px max(6px, env(safe-area-inset-right)) 4px max(6px, env(safe-area-inset-left)); }
+  .sports-card { padding: 6px 10px; }
+  .sports-hud { grid-template-columns: minmax(0, 1fr) auto; font-size: 12px; margin-top: 4px; gap: 2px 6px; }
+  .sports-hud strong { display: none; }
+  .sports-hud .sports-target { grid-column: 2; font-size: 11px; }
+  .sports-hud p, .sports-score { font-size: 13px; }
+  .sports-hud small { font-size: 11px; }
+  .sports-stage { height: clamp(122px, calc(100dvh - 190px), 54dvh); min-height: 0; margin-top: 4px; }
+}

@@ -5,10 +5,11 @@
 import { state, data, device } from '../engine/state.js'
 import { resolveCircle } from '../engine/physics.js'
 import { spawnVehicle, player } from './player.js'
+import { createTrafficCabins } from '../gen/traffic-cabins.js'
 import { animateVehicle } from '../gen/vehicles.js'
 import { createTrafficFleet, stepTraffic, claimTrafficCar, shoveTrafficCar, trafficSummary, trafficEnvelope, trafficSegmentClear, trafficBodiesOverlap } from './traffic-core.js'
 
-let deps = null, fleet = null, recycle = 0
+let deps = null, fleet = null, cabins = null, recycle = 0
 let envelope = { width: 1.9, length: 4.6 }
 const rides = new Map()
 const lastShove = new Map()
@@ -26,16 +27,23 @@ function allowedSegment(segment) {
   return trafficSegmentClear(segment, data.traffic, envelope, clearPose)
 }
 export function initTraffic(options) {
+  cabins?.dispose()
+  cabins = fleet = null
+  rides.clear()
+  lastShove.clear()
   deps = options
   const cfg = data.traffic
   if (!cfg || !deps.graph || !deps.collision) return
   envelope = trafficEnvelope(data.vehicles.archetypes, cfg.archetypes)
   fleet = createTrafficFleet(deps.graph, cfg, state.seed + ':traffic', device.mobile ? cfg.count.mobile : cfg.count.desktop, allowedSegment)
+  cabins = createTrafficCabins(deps.scene, deps.atlas, fleet.cars.length || 1)
   for (const [index, car] of fleet.cars.entries()) {
     const archetype = cfg.archetypes[index % cfg.archetypes.length]
     const ride = spawnVehicle(deps.scene, deps.materials, deps.atlas, archetype, car.x, car.z, car.yaw, state.seed + ':' + car.id)
     if (!ride) { car.active = false; continue }
     ride.id = car.id; ride.traffic = true
+    ride.driverLook = index % 4
+    ride.automatic = car.automatic = archetype === 'rideshare-sedan'
     car.width = ride.mesh.userData.width || car.width; car.length = ride.mesh.userData.length || car.length
     // Traffic must never spawn over the user, another ride, or a solid street fixture.
     if (!clearPose(car, car) || deps.vehicles.some((other) => trafficBodiesOverlap(car, other)) || Math.hypot(state.player.x - car.x, state.player.z - car.z) < 5) {
@@ -128,7 +136,10 @@ function recycleCar(car) {
   const id = car.id, width = car.width, length = car.length, junctions = car.junctions
   Object.assign(car, fresh, { id, width, length, junctions, drive: car.drive, offset: 0, offsetTarget: 0, yawOffset: 0, shove: null })
 }
+export function updateTrafficCabins(camera) {
+  cabins?.update(rides.values(), camera)
+}
 export function trafficSnapshot() {
   if (!fleet) return { active: 0, moving: 0, cars: [] }
-  return { ...trafficSummary(fleet), networkEdges: fleet.network.edges.size, cars: fleet.cars.filter((car) => rides.has(car.id)).map((car) => ({ id: car.id, x: car.x, z: car.z, yaw: car.yaw, speed: car.speed, width: car.width, length: car.length, active: car.active, claimed: car.claimed, waiting: car.waiting, reason: car.reason, progress: car.progress, junctionEntry: car.path?.entry, local: Boolean(car.path?.edge.local), junctions: car.junctions, from: car.path?.from, to: car.path?.to, next: car.path?.next, turn: car.path?.turn, shunted: Boolean(car.shove), abandoned: Boolean(car.abandoned), granted: fleet.reservations.get(car.id) === car.path?.to })) }
+  return { ...trafficSummary(fleet), networkEdges: fleet.network.edges.size, cars: fleet.cars.filter((car) => rides.has(car.id)).map((car) => ({ id: car.id, x: car.x, z: car.z, yaw: car.yaw, speed: car.speed, width: car.width, length: car.length, active: car.active, automatic: !!car.automatic, claimed: car.claimed, waiting: car.waiting, reason: car.reason, progress: car.progress, junctionEntry: car.path?.entry, local: Boolean(car.path?.edge.local), junctions: car.junctions, from: car.path?.from, to: car.path?.to, next: car.path?.next, turn: car.path?.turn, shunted: Boolean(car.shove), abandoned: Boolean(car.abandoned), granted: fleet.reservations.get(car.id) === car.path?.to })) }
 }

@@ -25,7 +25,7 @@ let emitDebt = 0
 let healthEl = null
 let healthFill = null
 let shownHealth = -1
-let lastHitAt = -Infinity
+const impacts = new WeakMap()
 let lastStage = 'ok'
 let sputterAt = 0
 let repairLatch = null
@@ -73,13 +73,21 @@ export function initCarDamage(options = {}) {
   })
 }
 
-/** A crash at `speed` m/s into something. */
-function hit(vehicle, speed) {
+/** A crash at `speed` m/s into something. Debug hits are separate frontal wall impacts. */
+function hit(vehicle, speed, debug = false) {
   if (!damageable(vehicle) || state.mode !== 'vehicle') return
-  if (state.time - lastHitAt < DAMAGE.cooldown) return
-  const { damage, added } = addImpactDamage(vehicle.damage || 0, speed)
+  const previous = impacts.get(vehicle)
+  const face = debug ? 1 : vehicle.impactFace ?? 1
+  const struckMass = debug ? 0 : vehicle.struckMass || 0
+  if (!debug && previous) {
+    if (state.time - previous.time < DAMAGE.cooldown) return
+    // A sustained rub is one hit even when it lasts longer than the sound
+    // cooldown. A fresh blow to a different face can still count in a corner.
+    if (previous.touching && vehicle.stuckFrames > 1 && Math.abs(previous.face - face) < .5) return
+  }
+  const { damage, added } = addImpactDamage(vehicle.damage, speed, vehicle, face, struckMass)
   if (!added) return
-  lastHitAt = state.time
+  impacts.set(vehicle, { time: state.time, touching: !debug, speed, face, struckMass, added })
   vehicle.damage = damage
   const stage = damageStage(damage)
   if (stage !== lastStage) {
@@ -99,12 +107,15 @@ export function repairCar(vehicle = player.vehicle) {
   const had = (vehicle.damage || 0) > 0
   vehicle.damage = 0
   vehicle.damagedHandling = null
+  impacts.delete(vehicle)
   lastStage = 'ok'
   return had
 }
 
 export function updateCarDamage(dt) {
   const v = state.mode === 'vehicle' ? player.vehicle : null
+  const impact = impacts.get(v)
+  if (impact && !v.stuckFrames) impact.touching = false
   const damage = damageable(v) ? (v.damage || 0) : 0
   lastStage = damageStage(damage)
   updateHealth(v && damageable(v) ? damage : 0)
@@ -181,8 +192,10 @@ function stepRepair(v, damage) {
 
 export function carDamageSnapshot() {
   const v = player.vehicle
+  const impact = impacts.get(v)
   return {
     damage: v?.damage || 0,
+    lastImpact: impact ? { ...impact } : null,
     stage: damageStage(v?.damage || 0),
     smoking: puffs.filter((puff) => puff.age < LIFE).length,
     health: shownHealth,
@@ -191,7 +204,6 @@ export function carDamageSnapshot() {
 
 /** Smokes: dent the car you are in as if it had hit something at `speed`. */
 export function debugCrashCar(speed = 16) {
-  lastHitAt = -Infinity
-  hit(player.vehicle, speed)
+  hit(player.vehicle, speed, true)
   return carDamageSnapshot()
 }

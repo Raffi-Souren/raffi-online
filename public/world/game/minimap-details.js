@@ -1,4 +1,14 @@
-/** Small map landmarks use the authored world positions, never guessed street coordinates. */
+/** Building origins can be deep inside the walls. Use the same street-side
+ * doors and arrival points as the enter prompt and the record shop quest. */
+function landmarkArrival(world, landmark) {
+  const room = landmark.leadsTo || (landmark.type === "club" ? "club-floor" : null)
+  const exit = room && world.interiors?.find((interior) => interior.id === room)?.exit
+  if (exit) return exit
+  if (landmark.id === "apartment" && world.spawn) return world.spawn
+  const district = world.districts?.find((district) => district.id === landmark.district)
+  return district?.spawnPoints?.find((point) => point.id === landmark.id || point.id === landmark.id + "-door") || landmark.at
+}
+
 export function mapPlaces(world) {
   const kinds = {
     "mobility-hub": ["garage", "GARAGE"],
@@ -8,25 +18,36 @@ export function mapPlaces(world) {
     "stair-down": ["door", "MAINFRAME"],
   }
   const places = []
+  const add = (point, kind, label) => {
+    if (Number.isFinite(point?.x) && Number.isFinite(point?.z)) places.push({ x: point.x, z: point.z, kind, label })
+  }
   for (const landmark of world?.landmarks || []) {
     const kind = kinds[landmark.type]
-    if (kind && landmark.at) places.push({ ...landmark.at, kind: kind[0], label: landmark.name || kind[1] })
+    if (kind) add(landmarkArrival(world, landmark), kind[0], landmark.name || kind[1])
     if (landmark.transit?.at) {
-      places.push({ ...landmark.transit.at, kind: "transit", label: landmark.transit.name || "SUBWAY" })
+      add(landmark.transit.at, "transit", landmark.transit.name || "SUBWAY")
     }
   }
   for (const shop of world?.repaintShops || []) {
-    if (shop.at) places.push({ ...shop.at, kind: "paint", label: world.repaint?.label || "REPAINT" })
+    // A wall clips the Strip bay's centre. Stop on the approach side, still
+    // well inside the parking radius, without moving the shop itself.
+    let point = shop.at
+    if (point && shop.id === "repaint-strip" && world.repaint?.bayRadius > 0) {
+      const inset = world.repaint.bayRadius / 2
+      point = { x: point.x - Math.sin(shop.yaw || 0) * inset, z: point.z - Math.cos(shop.yaw || 0) * inset }
+    }
+    add(point, "paint", world.repaint?.label || "REPAINT")
   }
   for (const activity of world?.activityPlaces || []) {
-    if (activity.at) places.push({ ...activity.at, kind: activity.kind, label: activity.name })
+    add(activity.at, activity.kind, activity.name)
   }
   // Shopfronts: the barber, the thrift, the venue, and the train upstate.
   const shopKinds = { barber: "barber", thrift: "thrift", station: "train", venue: "venue" }
   for (const front of world?.storefronts || []) {
-    places.push({ x: front.x, z: front.z, kind: shopKinds[front.style] || "shop", label: front.map || front.title })
+    const room = world.interiors?.find((room) => front.action === "train" ? room.train : room.id === front.interior)
+    add(room?.exit || front, shopKinds[front.style] || "shop", front.map || front.title)
   }
-  return places.filter((place) => Number.isFinite(place.x) && Number.isFinite(place.z))
+  return places
 }
 
 /** The north-up map uses +Z down; camera yaw describes its position behind the view. */
@@ -102,6 +123,12 @@ export function drawMapDetails(ctx, places, view) {
       ctx.lineTo(x - 4, y + 5)
       ctx.lineTo(x + 4, y + 5)
       ctx.lineTo(x + 4, y - 1)
+    } else if (place.kind === "mural") {
+      ctx.rect(x - 3, y - 3, 6, 9)
+      ctx.moveTo(x, y - 3)
+      ctx.lineTo(x, y - 6)
+      ctx.moveTo(x + 2, y - 5)
+      ctx.lineTo(x + 6, y - 6)
     } else if (place.kind === "paint") {
       ctx.rect(x - 6, y - 5, 10, 4)
       ctx.moveTo(x + 4, y - 3)

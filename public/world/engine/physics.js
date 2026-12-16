@@ -11,6 +11,7 @@
  * the rewind visualises. Do not "fix" it by sorting.
  */
 
+import { settleChassis, surfaceHeight } from './ground-support.js'
 import { clamp } from './state.js'
 
 const CELL = 24
@@ -30,15 +31,13 @@ export class CollisionWorld {
     if (collider.type === 'circle') {
       minX = collider.x - collider.r; maxX = collider.x + collider.r
       minZ = collider.z - collider.r; maxZ = collider.z + collider.r
-    } else if (collider.type === 'ramp') {
-      const ext = Math.max(collider.w, collider.d) / 2
-      minX = collider.x - ext; maxX = collider.x + ext
-      minZ = collider.z - ext; maxZ = collider.z + ext
     } else {
       const cos = Math.abs(Math.cos(collider.ry || 0))
       const sin = Math.abs(Math.sin(collider.ry || 0))
-      const ex = cos * collider.hx + sin * collider.hz
-      const ez = sin * collider.hx + cos * collider.hz
+      const hx = collider.type === 'ramp' ? collider.w / 2 : collider.hx
+      const hz = collider.type === 'ramp' ? collider.d / 2 : collider.hz
+      const ex = cos * hx + sin * hz
+      const ez = sin * hx + cos * hz
       minX = collider.x - ex; maxX = collider.x + ex
       minZ = collider.z - ez; maxZ = collider.z + ez
     }
@@ -82,7 +81,7 @@ const scratch = []
 
 /**
  * Pushes a circle out of everything it overlaps.
- * @returns {{x, y, z, hit, normalX, normalZ}} resolved position + surface info
+ * @returns {{x, y, z, hit, normalX, normalZ, struckMass}} resolved position + surface info
  */
 export function resolveCircle(world, x, z, r, iterations = 2, bodies = []) {
   let px = x
@@ -90,10 +89,11 @@ export function resolveCircle(world, x, z, r, iterations = 2, bodies = []) {
   let hit = false
   let nx = 0
   let nz = 0
-  let groundY = 0
+  let near = null
+  let struckMass = 0
 
   for (let iter = 0; iter < iterations; iter++) {
-    const near = world.query(px, pz, r + 1, scratch)
+    near = world.query(px, pz, r + 1, scratch)
     // Static geometry gets the final correction when an actor crowds a wall:
     // actor bodies resolve first, then the hash results, without copying either.
     const count = bodies.length + near.length
@@ -111,16 +111,10 @@ export function resolveCircle(world, x, z, r, iterations = 2, bodies = []) {
           pz += directionZ * (min - dist)
           nx += directionX
           nz += directionZ
+          struckMass = 0
           hit = true
         }
-      } else if (c.type === 'ramp') {
-        // Ramps are drivable, not solid: they raise the ground instead.
-        const local = worldToLocal(px - c.x, pz - c.z, -c.ry)
-        if (Math.abs(local.x) <= c.w / 2 && Math.abs(local.z) <= c.d / 2) {
-          const t = clamp((c.d / 2 - local.z) / c.d, 0, 1)
-          groundY = Math.max(groundY, (c.baseHeight || 0) + t * c.h)
-        }
-      } else {
+      } else if (c.type !== 'ramp') {
         const angle = c.ry || 0
         const local = worldToLocal(px - c.x, pz - c.z, -angle)
         const closestX = clamp(local.x, -c.hx, c.hx)
@@ -145,18 +139,30 @@ export function resolveCircle(world, x, z, r, iterations = 2, bodies = []) {
           px += push.x
           pz += push.z
           if (length > 0) { nx += push.x / length; nz += push.z / length }
+          // The final solid takes precedence if a car is pinned to a wall.
+          struckMass = c.tag === 'vehicle' ? c.mass || 0 : 0
           hit = true
         }
       }
     }
   }
 
+  // Only the final position can support the player. A push-out later in
+  // the same pass may have moved them off a step.
+  let groundY = 0
+  if (near) {
+    for (let i = 0; i < bodies.length + near.length; i++) {
+      const c = i < bodies.length ? bodies[i] : near[i - bodies.length]
+      if (c.type === 'ramp') groundY = Math.max(groundY, surfaceHeight(c, px, pz))
+    }
+  }
   const nl = Math.hypot(nx, nz)
   return {
     x: px,
     z: pz,
     y: groundY,
     hit,
+    struckMass,
     normalX: nl > 0 ? nx / nl : 0,
     normalZ: nl > 0 ? nz / nl : 0,
   }
@@ -166,15 +172,16 @@ export function resolveCircle(world, x, z, r, iterations = 2, bodies = []) {
 export function moveCircle(world, x, z, dx, dz, r, bodies = []) {
   const steps = Math.max(1, Math.ceil(Math.hypot(dx, dz) / Math.max(0.1, r * 0.5)))
   let result = { x, z, y: 0, hit: false, normalX: 0, normalZ: 0 }
-  let normalX = 0, normalZ = 0, hit = false
+  let normalX = 0, normalZ = 0, hit = false, struckMass = 0
   for (let step = 0; step < steps; step++) {
     result = resolveCircle(world, result.x + dx / steps, result.z + dz / steps, r, 4, bodies)
+    if (result.hit) struckMass = result.struckMass
     hit ||= result.hit
     normalX += result.normalX
     normalZ += result.normalZ
   }
   const length = Math.hypot(normalX, normalZ)
-  return { ...result, hit, normalX: length ? normalX / length : 0, normalZ: length ? normalZ / length : 0 }
+  return { ...result, hit, struckMass, normalX: length ? normalX / length : 0, normalZ: length ? normalZ / length : 0 }
 }
 
 // ------------------------------------------------------- collide-and-slide ---
@@ -377,16 +384,65 @@ export function carYawTarget(h, speed, wheel, handbrake = false) {
   return { yaw: clamp(wanted, -limit, limit), push: Math.max(0, Math.abs(wanted) - limit) / Math.max(limit, 1e-6) }
 }
 
+const probeBoxes = []
+const probeWorld = { query: () => probeBoxes }
+
+/** Sweep the bumper centers from the old pose, including the swing of the
+ * tail while turning. Keep the wide center circle for poles and small props.
+ * Restrict the extra sweeps to nearby walls, fences and rails. */
+function sweepBumpers(v, oldYaw, radius, res, world, bodies) {
+  const size = v.mesh?.userData
+  const r = Math.max(.2, (size?.width || radius * 2) / 2)
+  const extent = (size?.length || radius * 2) / 2 - r
+  if (extent <= .05) return
+
+  probeBoxes.length = 0
+  if (!isMicroRide(v)) {
+    const reach = extent + r + Math.hypot(res.x - v.x, res.z - v.z)
+    for (const c of world.query(v.x, v.z, reach, scratch)) {
+      if (c.type !== 'box' || Math.max(c.hx, c.hz) < 1) continue
+      const hx = c.ry ? c.hx + c.hz : c.hx
+      const hz = c.ry ? c.hx + c.hz : c.hz
+      if (Math.abs(c.x - v.x) <= reach + hx && Math.abs(c.z - v.z) <= reach + hz) probeBoxes.push(c)
+    }
+  }
+  if (!probeBoxes.length && !bodies.length) return
+
+  const oldX = Math.sin(oldYaw) * extent, oldZ = Math.cos(oldYaw) * extent
+  const newX = Math.sin(v.yaw) * extent, newZ = Math.cos(v.yaw) * extent
+  let corrected = false
+  for (let end = -1; end <= 1; end += 2) {
+    const x = v.x + end * oldX, z = v.z + end * oldZ
+    const dx = res.x + end * newX - x, dz = res.z + end * newZ - z
+    const contact = moveCircle(probeWorld, x, z, dx, dz, r, bodies)
+    if (!contact.hit) continue
+    res.x = contact.x - end * newX
+    res.z = contact.z - end * newZ
+    res.hit = corrected = true
+    res.struckMass = contact.struckMass
+    res.normalX += contact.normalX
+    res.normalZ += contact.normalZ
+  }
+  if (!corrected) return
+  // A bumper pushed by an actor must not drive the center through a wall.
+  const solid = resolveCircle(world, res.x, res.z, radius, 3)
+  res.x = solid.x; res.z = solid.z; res.y = solid.y
+  if (solid.hit) res.struckMass = 0
+  res.normalX += solid.normalX; res.normalZ += solid.normalZ
+  const normalLength = Math.hypot(res.normalX, res.normalZ)
+  if (normalLength) { res.normalX /= normalLength; res.normalZ /= normalLength }
+}
+
 /**
- * Arcade car step. Grip-based, drift on handbrake, soft speed cap, no damage
- * model beyond cosmetic. Grounded enough to read as a car, simple enough for
- * a satire city.
+ * Arcade car step. Grip-based, drift on handbrake, soft speed cap. Report
+ * contact for the damage rules without changing slide or shunt velocities.
  *
  * @param v   vehicle state {x,z,yaw,speed,lateral,angularVel,wheel}
  * @param h   handling block from vehicles.json
  * @param ctl {throttle, brake, steer, handbrake} each -1..1 / 0..1
  */
 export function stepVehicle(v, h, ctl, dt, world, bodies = []) {
+  const oldYaw = v.yaw
   const throttle = clamp(ctl.throttle, 0, 1)
   const brake = clamp(ctl.brake, 0, 1)
   const steer = clamp(ctl.steer, -1, 1)
@@ -405,6 +461,10 @@ export function stepVehicle(v, h, ctl, dt, world, bodies = []) {
   if (throttle > 0.01 && v.speed < -0.12) accel = throttle * h.brake * 0.85
   // A pulled handbrake locks the rear wheels, so it scrubs speed as well as grip.
   if (car && handbrake && Math.abs(v.speed) > 0.5) accel -= Math.sign(v.speed) * (h.handbrakeDecel ?? 5)
+  // Uphill load and downhill coast. A parked car holds its position.
+  if (car && v.groundPitch && !handbrake && (Math.abs(v.speed) > .12 || throttle || brake)) {
+    accel += 9.81 * Math.sin(v.groundPitch)
+  }
   accel -= v.speed * h.drag * 0.12
   v.speed += accel * dt
 
@@ -475,26 +535,7 @@ export function stepVehicle(v, h, ctl, dt, world, bodies = []) {
 
   const radius = v.collisionRadius || h.collisionRadius || 1.7
   const res = bodies.length ? moveCircle(world, v.x, v.z, nx - v.x, nz - v.z, radius, bodies) : resolveCircle(world, nx, nz, radius, 3)
-  if (bodies.length) {
-    // Rounded front/rear probes cover the visible body beyond the old center
-    // collider, while leaving authored static-world steering clearance intact.
-    const bodyRadius = Math.max(0.2, (v.mesh?.userData?.width || radius * 2) / 2)
-    const extent = Math.max(0, (v.mesh?.userData?.length || radius * 2) / 2 - bodyRadius)
-    const actorWorld = { query: () => [] }
-    for (const offset of extent > 0.05 ? [-extent, extent] : []) {
-      const ox = fx * offset, oz = fz * offset
-      const contact = moveCircle(actorWorld, v.x + ox, v.z + oz, res.x - v.x, res.z - v.z, bodyRadius, bodies)
-      if (!contact.hit) continue
-      res.x = contact.x - ox; res.z = contact.z - oz; res.hit = true
-      res.normalX += contact.normalX; res.normalZ += contact.normalZ
-    }
-    // Actor correction must not push a car through a nearby wall.
-    const solid = resolveCircle(world, res.x, res.z, radius, 3)
-    res.x = solid.x; res.z = solid.z; res.y = solid.y; res.hit ||= solid.hit
-    res.normalX += solid.normalX; res.normalZ += solid.normalZ
-    const normalLength = Math.hypot(res.normalX, res.normalZ)
-    if (normalLength) { res.normalX /= normalLength; res.normalZ /= normalLength }
-  }
+  sweepBumpers(v, oldYaw, radius, res, world, bodies)
   if (res.hit) {
     // Kill only velocity into the wall so reverse can free you.
     let vx = fx * v.speed + rx * v.lateral
@@ -506,21 +547,26 @@ export function stepVehicle(v, h, ctl, dt, world, bodies = []) {
     }
     v.speed = vx * fx + vz * fz
     v.lateral = vx * rx + vz * rz
-    if (brake > 0.2 && throttle < 0.05 && intoWall > -0.5) {
+    v.impactFace = -(fx * res.normalX + fz * res.normalZ) // +1 nose, 0 flank, -1 tail
+    if (brake > 0.2 && throttle < 0.05 && intoWall > -0.5 && v.impactFace > 0) {
       const escape = (h.escapeBoost ?? 3.2) * brake * dt
       res.x += res.normalX * escape
       res.z += res.normalZ * escape
       if (v.speed > -0.5) v.speed = Math.min(v.speed, -h.accel * 0.15 * brake)
     }
     v.lastImpact = Math.max(0, intoWall)
+    v.struckMass = res.struckMass
     v.stuckFrames = (v.stuckFrames || 0) + 1
   } else {
     v.lastImpact = 0
+    v.impactFace = 1
+    v.struckMass = 0
     v.stuckFrames = 0
   }
 
   v.x = res.x
   v.z = res.z
-  v.y = res.y
+  if (car && v.mesh?.userData?.wheels?.length === 4) settleChassis(v, world, dt)
+  else v.y = res.y
   return v
 }

@@ -240,6 +240,18 @@ function arcade() {
 function map() {
   heading('Map', 'The whole neighborhood. Tap a street to drop a pin.')
   row('Open the map', null, () => deps.openMap())
+  const courses = deps.courses()
+  const earned = courses.filter(c => c.credit).length
+  heading('Night School · ' + earned + ' / ' + courses.length, earned === courses.length
+    ? 'Class complete. Visit a wall to print the set or start a new edition.'
+    : 'Study Virgil Abloh’s process on three Brooklyn walls. Pick a class, walk up and press E or PAINT.')
+  for (const { site, title, credit, issue } of courses) {
+    row(site.short + ' · ' + title, credit ? 'Credit earned · Edition ' + issue : issue ? 'Free paint · Try the lesson' : 'Set a route to the spray wall', () => {
+      setWaypoint(site.at, site.name, 'map')
+      setObjective('NIGHT SCHOOL · ' + site.short.toUpperCase())
+      deps.close()
+    }, { disabled: Boolean(state.mission.active || gigSnapshot() || state.interior) })
+  }
 }
 
 const money = (value) => '$' + Math.round(value).toLocaleString('en-US')

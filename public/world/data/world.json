@@ -26,7 +26,10 @@
         "x": -370,
         "z": -437.4
       }
-    }
+    },
+    {"id": "garage-school", "kind": "mural", "name": "Night School · Crib Garage", "short": "Crib Garage", "at": {"x": -482.1, "z": -154.4}, "yaw": 0, "base": 0},
+    {"id": "rail-wall", "kind": "mural", "name": "Night School · Skate Park", "short": "Skate Park", "at": {"x": -340.5, "z": -427}, "yaw": 1.5707963267948966, "base": 0.22},
+    {"id": "hicks-wall", "kind": "mural", "name": "Night School · Hicks Lookout", "short": "Hicks", "at": {"x": -579.8, "z": 387}, "yaw": 1.5707963267948966, "base": 0}
   ],
   "$schema": "world",
   "$comment": "NYC-inspired compressed city. Stable district and mission IDs are retained for compatibility. Compass: -Z north, +X east; 1 unit is one metre.",

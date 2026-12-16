@@ -462,8 +462,8 @@ function tryPass(car, hit, live, obstacles, blocked, cfg) {
 
 /** Intelligent Driver Model: cruise, follow, and stop at lines and for obstacles, smoothly. */
 function planMove(fleet, car, live, obstacles, blocked, cfg, h) {
-  const accel = cfg.acceleration, comfort = cfg.comfortBraking ?? 3, emergency = cfg.emergencyBraking ?? 9
-  const headway = cfg.headway ?? 1.2, standstillGap = cfg.standstill ?? 2
+  const accel = cfg.acceleration * (car.automatic ? .88 : 1), comfort = cfg.comfortBraking ?? 3, emergency = cfg.emergencyBraking ?? 9
+  const headway = (cfg.headway ?? 1.2) + (car.automatic ? .35 : 0), standstillGap = cfg.standstill ?? 2
   const v = car.speed
   // Passing a stopped car (see tryPass): pull out, go by, pull back in.
   const pass = car.pass

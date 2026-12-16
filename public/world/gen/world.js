@@ -9,13 +9,15 @@
 import * as THREE from 'three'
 import { makeRng } from '../engine/state.js'
 import { makeBuilderSet, meshesFrom } from './builder.js'
-import { buildRoadGraph, buildRoadGeometry, emitSurfaceTiles } from './roads.js'
+import { buildRoadGraph, buildRoadGeometry, emitSurfaceTiles, emitPavement } from './roads.js'
 import { layoutLots, findOpenSpots } from './blocks.js'
 import { buildDistrictBuildings } from './buildings.js'
 import { emitProp, placeStreetFurniture, placeRoofProps } from './props.js'
 import { buildBrownstoneRow, buildBrooklynBlock, buildMusicVenue } from './brooklyn.js'
 import { buildPromenadeBridge } from './promenade-bridge.js'
 import { buildLanding } from './landing.js'
+import { buildShoreline, buildWaterfront, promenadeInlet } from './shoreline.js'
+import { buildLookout } from './lookout.js'
 import { buildFoliage } from './foliage.js'
 import { RESIDENTIAL_LOTS, buildResidentialLot } from './residential.js'
 
@@ -38,9 +40,11 @@ function buildWater(scene, world, materials) {
 }
 
 /** Fill the walkable land between district pads without painting over harbor water. */
-export function landBasePatches(world) {
+export function landBasePatches(world, inlet = promenadeInlet(world)) {
   let patches = [{ ...world.bounds }]
-  for (const cut of world.harbor || []) {
+  const cuts = [...(world.harbor || [])]
+  if (inlet) cuts.push(inlet)
+  for (const cut of cuts) {
     patches = patches.flatMap((p) => {
       const x0 = Math.max(p.minX, cut.minX), x1 = Math.min(p.maxX, cut.maxX)
       const z0 = Math.max(p.minZ, cut.minZ), z1 = Math.min(p.maxZ, cut.maxZ)
@@ -230,7 +234,7 @@ export function buildLandmarks(set, atlas, propsData, world, districtId) {
           groundProp('neon-pole', lm.at.x + w / 2 + 3, lm.at.z - d / 2 + 6, 0, rng)
         } else {
           emitSurfaceTiles(set.opaque, { x: lm.at.x, y: 12.4, z: lm.at.z, w: w - 1, d: d - 1, color: '#ffffff', rect: atlas.uv('roof-tar') })
-          emitSurfaceTiles(set.opaque, { x: lm.at.x, y: 0.225, z: frontZ - 3.5, w, d: 7, color: '#a4a29a', rect: atlas.uv('sidewalk') }, 8)
+          emitPavement(set.opaque, colliders, { x: lm.at.x, y: 0.225, z: frontZ - 3.5, w, d: 7, color: '#a4a29a', rect: atlas.uv('sidewalk') })
           // Shop bays sit inside the existing facade collider. Only the two
           // planters and lamps below add solid ground props, away from the door.
           for (const offset of [-29, -4, 4, 29]) {
@@ -280,11 +284,12 @@ export function buildLandmarks(set, atlas, propsData, world, districtId) {
         const posts = Math.floor(w / 4)
         for (let i = 0; i <= posts; i++) {
           const x = k.minX + (w * i) / posts
-          // The pavement covers the underside of every post.
-          set.opaque.box({ x, y: 0.85, z: k.minZ + 0.6, w: 0.16, h: 1.1, d: 0.16, color: '#3a3e42', rect: white, faces: ['north', 'east', 'south', 'west', 'up'] })
+          // Pavement and the wider handrail close both ends of each post.
+          set.opaque.box({ x, y: 0.85, z: k.minZ + 0.6, w: 0.16, h: 1.1, d: 0.16, color: '#3a3e42', rect: white, faces: ['north', 'east', 'south', 'west'] })
         }
-        set.opaque.box({ x: cx, y: 1.35, z: k.minZ + 0.6, w, h: 0.12, d: 0.12, color: '#3a3e42', rect: white })
+        set.opaque.box({ x: cx, y: 1.35, z: k.minZ + 0.6, w: w + .2, h: 0.12, d: .2, color: '#3a3e42', rect: white })
         buildLanding(set, atlas, world, k.minZ + .6)
+        buildShoreline(set.opaque, world)
         colliders.push({ type: 'box', x: cx, z: k.minZ + 0.4, hx: w / 2, hz: 0.6, tag: 'railing' })
         break
       }
@@ -337,19 +342,20 @@ export function buildDistrict(district, ctx) {
   const set = makeBuilderSet(data.blocks.vertexLighting, atlas)
   const colliders = []
 
-  // Ground pad for the district.
-  const b = district.bounds
-  emitSurfaceTiles(set.opaque, {
-    x: (b.minX + b.maxX) / 2,
-    y: 0.005,
-    z: (b.minZ + b.maxZ) / 2,
-    w: b.maxX - b.minX,
-    d: b.maxZ - b.minZ,
-    color: dcfg.ground?.tint || '#ffffff',
-    rect: atlas.uv(dcfg.ground?.tile || 'dirt'),
-  }, 36)
+  // District pads must leave the same harbor openings as the land base.
+  for (const b of landBasePatches({ bounds: district.bounds, harbor: data.world.harbor }, null)) {
+    emitSurfaceTiles(set.opaque, {
+      x: (b.minX + b.maxX) / 2,
+      y: 0.005,
+      z: (b.minZ + b.maxZ) / 2,
+      w: b.maxX - b.minX,
+      d: b.maxZ - b.minZ,
+      color: dcfg.ground?.tint || '#ffffff',
+      rect: atlas.uv(dcfg.ground?.tile || 'dirt'),
+    }, 36)
+  }
 
-  buildRoadGeometry(set, atlas, ctx.graph, data.world, district)
+  colliders.push(...buildRoadGeometry(set, atlas, ctx.graph, data.world, district))
 
   const lots = layoutLots(district, data.blocks, ctx.graph, data.world)
   const residential = lots.filter(lot => RESIDENTIAL_LOTS[lot.id]).map(lot => buildResidentialLot(lot, atlas, materials, data.blocks.vertexLighting))
@@ -386,6 +392,8 @@ export function buildDistrict(district, ctx) {
     if (c) colliders.push(c)
   }
 
+  colliders.push(...buildWaterfront(set.opaque, atlas, data.world, district, ctx.graph))
+  colliders.push(...buildLookout(set, atlas, data.world, district, ctx.graph, colliders))
   const group = meshesFrom(set, materials, 'district:' + district.id)
   group.userData.district = district.id
   const foliage = buildFoliage((atlas.foliageSources || []).slice(foliageStart), materials.foliage)
@@ -406,7 +414,8 @@ export function buildWorld(ctx) {
   root.name = 'city'
   scene.add(root)
   const landSet = makeBuilderSet(data.blocks.vertexLighting, atlas)
-  for (const p of landBasePatches(data.world)) {
+  const inlet = promenadeInlet(data.world)
+  for (const p of landBasePatches(data.world, inlet)) {
     landSet.opaque.plane({
       x: (p.minX + p.maxX) / 2, y: -0.04, z: (p.minZ + p.maxZ) / 2,
       w: p.maxX - p.minX, d: p.maxZ - p.minZ, color: '#a8a59a', rect: atlas.uv('white'),
@@ -414,7 +423,7 @@ export function buildWorld(ctx) {
   }
   root.add(meshesFrom(landSet, materials, 'land-base'))
 
-  const collision = []
+  const collision = inlet ? [inlet.barrier] : []
   const districts = new Map()
   let triangles = 0
 

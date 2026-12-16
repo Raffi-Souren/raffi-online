@@ -1,3 +1,5 @@
+import { initNightSchool } from '../game/night-school.js'
+import { waterfrontMap } from '../game/waterfront-map.js'
 import { recoveryFor } from './boot-recovery.js'
 import { createStreetCombat } from '../game/street-combat.js'
 import { buildSkateRails } from '../gen/skate-park.js'
@@ -58,7 +60,7 @@ import {
   completeCrateQuest, failMissionForArrest,
 } from '../game/missions.js'
 import { initSideActivities, updateSideActivities, sideActivityOpen } from '../game/side-activities.js'
-import { initTraffic, updateTraffic, trafficSnapshot } from '../game/traffic.js'
+import { initTraffic, updateTraffic, updateTrafficCabins, trafficSnapshot } from '../game/traffic.js'
 import { CRATE_QUEST_MESSAGE, crateQuestContext, isCrateQuestReturn } from '../game/crate-quest-core.js'
 import {
   initInteriors, enterInterior, exitInterior, interiorDoorContext, interiorSnapshot,
@@ -605,6 +607,7 @@ function renderView(camera) {
   if (world.cityRoot) updateOpaqueFogCull(camera, world.cityRoot)
   nearCharacters?.update(0, state, camera, cam.reducedMotion)
   actorBatcher?.update(camera)
+  updateTrafficCabins(camera)
   renderFrame(camera)
 }
 
@@ -791,7 +794,7 @@ async function beginFastTravel(transit) {
   if (world.transitBusy) return
   world.transitBusy = true
 
-  if (!state.mission.active && getWaypoint()?.source !== 'map') {
+  if (!state.mission.active && !gigSnapshot() && getWaypoint()?.source !== 'map') {
     if (storySnapshot().branch) focusStory()
     else focusFirstMission()
   }
@@ -834,15 +837,15 @@ function onRideMounted(vehicle) {
   }
   // Choosing a crib ride begins navigation. Mounting a mission loaner must
   // preserve the active stop and an explicit map choice, including park/print pins.
-  const mapPinned = getWaypoint()?.source === 'map'
-  if (!state.mission.active && !mapPinned) {
+  const keepRoute = getWaypoint()?.source === 'map' || !!gigSnapshot()
+  if (!state.mission.active && !keepRoute) {
     if (storySnapshot().branch) focusStory()
     else focusFirstMission()
   }
   // A ride's tip plays the first time you take that kind of ride, not every
   // time you get in.
   if (vehicle.mountLine) queueDialogue(vehicle.mountLine, { duration: 3.5, once: 'mount:' + (vehicle.kind || 'car') })
-  if (!world.managerBriefed && !state.mission.active && !storySnapshot().branch && !mapPinned) {
+  if (!world.managerBriefed && !state.mission.active && !storySnapshot().branch && !keepRoute) {
     world.managerBriefed = true
     queueDialogue('onboard-manager-call', { duration: 4.5 })
   }
@@ -1021,7 +1024,8 @@ async function boot() {
 
   setBoot(0.94, 'setting up the menus…')
   initPauseMenu()
-  initWorldMap(world.graph, () => { hideWorldMap(); setPaused(true) })
+  const navigation = waterfrontMap(world.graph, data.world)
+  initWorldMap(navigation, () => { hideWorldMap(); setPaused(true) })
   initCheats({ close: () => setPaused(false), apply: applyCheat, station: tuneStation })
   initPhone({
     close: () => setPaused(false),
@@ -1035,6 +1039,7 @@ async function boot() {
     openLab: openLabRoom,
     openArcade: embedded ? openArcade : null,
     openMap: openWorldMap,
+    courses: () => world.school.courses(),
     openCamera: openPhotoMode,
     valet: callValet,
   })
@@ -1048,7 +1053,7 @@ async function boot() {
     minimapDistance: els.minimapDistance, minimapLabel: els.minimapLabel,
     radio: els.radio, radioId: els.radioId, radioName: els.radioName, radioBpm: els.radioBpm,
     toast: els.toast, subtitle: els.subtitle,
-  }, world.graph, collision)
+  }, navigation, collision)
   initRideCue(els.hud)
   initPoliceCallouts(els.hud)
   initHudContext({
@@ -1118,6 +1123,21 @@ async function boot() {
     els.pause?.classList.add('hidden')
     playerCharacter?.playInteraction()
   }, onClose: () => setPaused(false) })
+  world.school = initNightSchool(data.world, world.cityRoot, collision, {
+    pause: () => {
+      setPaused(true)
+      els.pause?.classList.add('hidden')
+    },
+    resume: () => {
+      if (world.atSchool) { world.atSchool = false; setObjective('') }
+      setPaused(false)
+    },
+    route: site => {
+      if (state.mission.active || gigSnapshot()) return
+      setWaypoint(site.at, site.name, 'map')
+      setObjective('NIGHT SCHOOL · ' + site.short.toUpperCase())
+    },
+  })
   registerSport('tennis', createTennis)
   registerSport('soccer', createSoccer)
   registerSport('boxing', createBoxing)
@@ -1140,6 +1160,7 @@ async function boot() {
   const slots = initSaves({ scene: gfx.scene, materials, atlas, vehicles: world.vehicles, collision, world, onLoad: () => {
     endArrivalFlight()
     world.atLanding = false
+    world.atSchool = false
     cam.bridgeView = 0
     world.flockUntil = 0
     if (isKeeperOpen()) closeKeeper()
@@ -1163,15 +1184,18 @@ async function boot() {
   actorBatcher = createActorBatcher(gfx.scene)
   world.riverStop = riverLanding(data.world)
   const landing = riverArrival(data.world, query, slots)
-  const arrival = landing || windowArrival(data.world, query, slots)
+  const school = query.fromSchool && !query.to
+    ? data.world.activityPlaces.find(place => place.id === 'garage-school') : null
+  const arrival = landing || (school && { ...school.at, yaw: Math.PI }) || windowArrival(data.world, query, slots)
   if (arrival && !pendingCheat) {
     const start = collisionSafeArrival(arrival)
-    if (landing) world.atLanding = true
+    if (school) world.atSchool = true
+    else if (landing) world.atLanding = true
     else world.promenade = start
     teleportPlayer(start.x, start.z, arrival.yaw)
     cam.target.set(start.x, data.world.camera.footFocusHeight ?? 1.45, start.z)
     setCameraMode('chase')
-    if (!landing) cam.bridgeView = 1
+    if (!landing && !school) cam.bridgeView = 1
   }
   initDebug({ root: els.debugRoot, readout: els.debugReadout, buttons: els.debugButtons }, collision)
 
@@ -1180,6 +1204,7 @@ async function boot() {
   resize()
   updateCamera(0, state.player, { x: 0, z: 0 }, aspect, world.collision)
   actorBatcher?.update(cam.camera)
+  updateTrafficCabins(cam.camera)
   renderFrame(cam.camera)
   els.boot?.classList.add('scene-ready')
   window.addEventListener('resize', () => { resize(); pausedFrameDirty = true })
@@ -1248,6 +1273,7 @@ async function boot() {
       updateOpaqueFogCull(camera, world.cityRoot)
       nearCharacters?.update(0, state, camera, cam.reducedMotion)
       actorBatcher?.update(camera)
+      updateTrafficCabins(camera)
       renderFrame(camera)
       return { ...state.stats }
     },
@@ -1314,7 +1340,10 @@ function startGame() {
   const d = districtAt(state.player.x, state.player.z)
   if (d) bus.emit('district', d)
   if (!query.auto) toast(device.touch ? 'Left thumb: move · Drag the view: look · Pinch: zoom' : 'WASD move · Drag to look · E interact · R radio · P phone', 4.5)
-  if (world.atLanding) {
+  if (world.atSchool) {
+    setWaypoint(null)
+    setObjective('NIGHT SCHOOL · PAINT THE GARAGE WALL')
+  } else if (world.atLanding) {
     setWaypoint(null)
     setObjective('')
   } else if (world.promenade) {
@@ -1424,12 +1453,14 @@ function loop(now) {
     // between changes to the keeper's demonstration.
     if (keeperPoseChanged()) {
       actorBatcher?.update(cam.camera)
+      updateTrafficCabins(cam.camera)
       renderFrame(cam.camera)
     }
     endInputFrame()
     return
   }
 
+  if (world.school?.active) { endInputFrame(); return }
   if (sideActivityOpen()) {
     simulation.reset()
     updateSideActivities(document.hidden ? 0 : dt)
@@ -1496,7 +1527,7 @@ function loop(now) {
     const aboveStreet = onUpperLevel(state)
     const ctx = aboveStreet
       ? contextAction([], player.traversal.grounded ? [loftKeeperContext()] : [])
-      : contextAction(world.vehicles, [recordShopQuest(), storyContext(), sportsContext(), printStudioContext(), missionContext(), transitAction(), interiorDoorContext(), labFrontContext(), newsstandContext(), storefrontContext(), shopContext(), digContext(), boothContext(), gigContext(), coffeeContext(), streetStoryContext(), lastRecordContext(), raceCabinetContext(arcadeContext(state, embedded)), riverContext(state, world.riverStop)])
+      : contextAction(world.vehicles, [recordShopQuest(), world.school.context(), storyContext(), sportsContext(), printStudioContext(), missionContext(), transitAction(), interiorDoorContext(), labFrontContext(), newsstandContext(), storefrontContext(), shopContext(), digContext(), boothContext(), gigContext(), coffeeContext(), streetStoryContext(), lastRecordContext(), raceCabinetContext(arcadeContext(state, embedded)), riverContext(state, world.riverStop)])
     const controls = player.vehicle?.controls
     const dialogueBlocking = isDialogueBlocking()
     const missionAction = missionActionLabel()
@@ -1569,6 +1600,7 @@ function loop(now) {
         else if (ctx.kind === 'transit') void beginFastTravel(ctx.target)
         else if (ctx.kind === 'story') openStory(ctx.target)
         else if (ctx.kind === 'sports') openSports()
+        else if (ctx.kind === 'mural') world.school.open(ctx.target)
         else if (ctx.kind === 'print-studio') openPrintStudio()
         else if (ctx.kind === 'mission') startMission(ctx.target)
         else if (ctx.kind === 'crate-quest') openCrateQuest()
@@ -1593,7 +1625,7 @@ function loop(now) {
     }
 
     // The parent now owns input; do not advance actors or mission clocks on this frame.
-    if (world.crateQuestActive || river.active || isStoryOpen() || isSportsOpen() || isPrintStudioOpen() || isKeeperOpen()) {
+    if (world.crateQuestActive || world.school.active || river.active || isStoryOpen() || isSportsOpen() || isPrintStudioOpen() || isKeeperOpen()) {
       endInputFrame()
       return
     }
@@ -1698,9 +1730,10 @@ function loop(now) {
     if (!state.paused) renderPoses.apply(renderAlpha)
     try {
       const presentationState = { ...state, player: displayedPlayer }
-      playerCharacter?.update(state.paused ? 0 : dt, presentationState)
+      playerCharacter?.update(state.paused ? 0 : dt, presentationState, cam.reducedMotion, view)
       nearCharacters?.update(state.paused ? 0 : dt, presentationState, view, cam.reducedMotion)
       actorBatcher?.update(view)
+      updateTrafficCabins(view)
       renderFrame(view, now)
     } finally { renderPoses.restore() }
     pausedFrameDirty = false

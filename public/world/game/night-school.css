@@ -1,0 +1,68 @@
+#night-school {
+  box-sizing: border-box; width: min(730px, 96vw, 105vh); max-width: 96vw; max-height: 96dvh;
+  padding: 0; margin: auto; background: #f5f0dc; color: #191c29; border: 2px solid #181927;
+  border-radius: 5px; font: 15px/1.32 system-ui,sans-serif; overscroll-behavior: contain;
+}
+#night-school::backdrop { background: rgba(7,13,27,.68) }
+#night-school header, #night-school footer, .ns-tools, .ns-tools div, .ns-links {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+}
+#night-school header { background: #1736ac; color: white; padding: 6px 12px; font: bold 14px monospace; }
+#night-school header b { margin-right: auto; letter-spacing: .04em }
+#night-school .ns-sheet { padding: clamp(10px,2.25vw,20px) }
+#night-school small { font: bold 12px monospace; letter-spacing: .04em }
+#night-school h2 { font-size: clamp(21px,4.6vw,33px); line-height: 1.1; margin: 6px 0; letter-spacing: -.04em }
+#night-school p { margin: 8px 0; font-size: 14px }
+#night-school .ns-links { margin: 0 0 12px; gap: 16px; font-size: 13px }
+#night-school a { color: #1431a0; font-weight: 700; text-decoration: underline }
+#night-school canvas { display: block; width: 100%; height: auto; }
+#night-school[data-phase=paint] canvas { cursor: crosshair; touch-action: none; outline-offset: 2px }
+#night-school .ns-tools { margin-top: 12px; gap: 6px }
+#night-school [hidden] { display: none }
+#night-school button {
+  background: #fff9e8; color: #152432; padding: 7px 10px; min-height: 34px; font: bold 13px system-ui;
+  border: 1px solid currentColor; border-radius: 3px; cursor: pointer; box-shadow: 0 2px #151720;
+}
+#night-school header button { min-height: 30px; font-size: 22px; padding: 0 8px }
+#night-school button:disabled { opacity: .5; cursor: default }
+#night-school button:focus-visible, #night-school canvas:focus-visible { outline: 3px solid #fa7043 }
+#night-school #ns-inks button { width: 30px; min-height: 30px; border-radius: 50% }
+#night-school #ns-inks button[aria-pressed=true] { outline: 2px solid #172238; outline-offset: 2px }
+#night-school #ns-caps button[aria-pressed=true] { background: #1c243d; color: #fff }
+#night-school footer { justify-content: flex-end }
+#night-school .ns-primary { background: #ffda5b }
+#night-school #ns-task { min-height: 1.4em; margin: 10px 0; font-size: 13px; font-weight: 600 }
+@media (max-width: 540px) {
+  #night-school header { font-size: 11px; padding: 5px 8px }
+  #night-school .ns-tools { justify-content: space-between }
+  #night-school .ns-tools div { gap: 6px }
+  #night-school button { padding: 6px 8px }
+  #night-school .ns-links { font-size: 12px; gap: 8px }
+}
+@media (orientation:landscape) and (max-height: 540px) {
+  #night-school { width: 96vw }
+  #night-school .ns-sheet { display: grid; grid-template-columns: 54% 1fr; column-gap: 12px; padding: 10px }
+  #night-school .ns-proof { grid-column: 1; grid-row: 1 / span 3; align-self: center }
+  #night-school p, #night-school #ns-task, #night-school small, #night-school .ns-links { font-size: 11px; margin: 4px 0 }
+  #night-school button { min-height: 29px; font-size: 12px; padding: 3px 6px }
+  #night-school h2 { font-size: 18px }
+  #night-school .ns-tools { margin: 0 }
+}
+#night-school .ns-proof img:not([hidden]) { display: block; width: 100%; max-height: 64dvh; object-fit: contain; background: #18243b }
+#night-school footer a { font: 700 14px system-ui; padding: 8px 14px; background: #ffda5b; border: 1px solid; border-radius: 3px }
+@media (max-width: 610px) and (orientation: landscape), (max-width: 345px) and (max-height: 600px) {
+  #night-school .ns-sheet { padding: 7px; column-gap: 7px }
+  #night-school .ns-links { gap: 5px; margin: 4px 0 }
+  #night-school p, #night-school #ns-task { margin: 4px 0; font-size: 12px }
+  #night-school h2 { font-size: 18px; margin: 3px 0 }
+  #night-school small { font-size: 10px }
+  #night-school footer { gap: 5px }
+  #night-school button { padding: 4px 6px; font-size: 12px; min-height: 30px }
+}
+@media (max-width: 610px) and (orientation: landscape) {
+  #night-school .ns-sheet { grid-template-columns: 47% 1fr; padding: 5px 7px }
+  #night-school header { padding: 2px 8px }
+  #night-school p, #night-school #ns-task { font-size: 11px }
+  #night-school footer { gap: 5px }
+  #night-school .ns-links { font-size: 10px }
+}

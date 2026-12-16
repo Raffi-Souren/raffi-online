@@ -6,7 +6,7 @@ import { unlockAudio, setAudioActive, updateAudio } from '../engine/audio.js'
 import { makePed, animatePed } from '../gen/peds.js'
 import { MeshBuilder } from '../gen/builder.js'
 import { PARK_FENCES, PARK_BENCHES, PARK_LOCALS, parkColliders, createParkLocal, stepParkLocal } from './park-core.js'
-import { classifySportIntent, emptySportsProgress, settleSportResult, validateSportsProgress } from './sports-core.js'
+import { classifySportIntent, emptySportsProgress, settleSportResult, sportChallenge, sportSeed, validateSportsProgress } from './sports-core.js'
 
 const adapters=new Map()
 let deps,root,menu,brief,stage,canvas,hud,reply,entry,choices,resultBox,controls,renderer,game=null,selected=null,mode='match',opened=false,generation=0,ended=false,lastClock=0,hostActive=true
@@ -36,8 +36,9 @@ function buildUI(){
   root=el('section','park-sports hidden');root.id='park-sports';root.setAttribute('role','dialog');root.setAttribute('aria-modal','true');root.setAttribute('aria-labelledby','park-sports-title')
   const card=el('div','sports-card'),top=el('header','sports-top'),title=el('h2','',cfg().title);title.id='park-sports-title';pauseButton=button('Pause · P',toggleSportPause);pauseButton.id='sports-pause';pauseButton.hidden=true;top.append(title,pauseButton,button('Back to the park ×',closeSports));card.append(top)
   menu=el('div','sports-menu');reply=el('p','sports-reply',cfg().offer);reply.setAttribute('aria-live','polite');choices=el('div','sports-choices');const form=el('form','sports-form'),label=el('label','','Talk to Jules');label.htmlFor='sports-intent';entry=el('input');entry.id='sports-intent';entry.maxLength=300;entry.autocomplete='off';entry.placeholder='Tennis, soccer, boxing — or ask a question';const send=el('button','','Say it');send.type='submit';form.append(label,entry,send);form.addEventListener('submit',event=>{event.preventDefault();chooseFromText(entry.value);entry.value=''});menu.append(el('p','sports-kicker','JULES · YOUR PARK REGULAR'),reply,choices,form)
-  brief=el('div','sports-brief hidden');stage=el('div','sports-stage hidden');canvas=el('canvas');canvas.id='sports-view';canvas.tabIndex=0;canvas.setAttribute('aria-label','Park sports court. WASD to move, Space primary action, Q secondary action, E guard.');stage.append(canvas);pauseOverlay=el('div','sports-pause-overlay hidden');pauseOverlay.append(el('strong','','MATCH PAUSED'),button('Resume match',toggleSportPause));stage.append(pauseOverlay)
+  brief=el('div','sports-brief hidden');stage=el('div','sports-stage hidden');canvas=el('canvas');canvas.id='sports-view';canvas.tabIndex=0;canvas.setAttribute('aria-label','Park sports court.');stage.append(canvas);pauseOverlay=el('div','sports-pause-overlay hidden');pauseOverlay.append(el('strong','','MATCH PAUSED'),button('Resume match',toggleSportPause));stage.append(pauseOverlay)
   hud=el('div','sports-hud hidden');resultBox=el('div','sports-result hidden');controls=el('div','sports-controls hidden');const zone=el('div','sports-stick');zone.setAttribute('aria-label','Analog stick: drag to move sports player');stickKnob=el('span','sports-stick-knob','MOVE');zone.append(stickKnob)
+  resultBox.setAttribute('aria-live', 'polite')
   const canControl=()=>opened&&game&&!ended&&!matchPaused&&mode!=='watch'&&hostActive&&!document.hidden
   const moveStick=event=>{
     const box=zone.getBoundingClientRect(),radius=box.width*.38
@@ -70,19 +71,155 @@ function refreshChoices(){choices.replaceChildren();for(const[id,spec]of Object.
 function chooseFromText(text){const intent=classifySportIntent(text);if(intent.kind==='leave'){closeSports();return}if(intent.kind==='question'){reply.textContent=intent.id?cfg().sports[intent.id].description:cfg().offer;return}if(['play','practice','watch'].includes(intent.kind)&&adapters.has(intent.id)){showBriefing(intent.id,intent.kind==='play'?null:intent.kind);return}reply.textContent='Which one do you mean: tennis, soccer or boxing? Asking about a game does not start it.'}
 function disposeGame(){generation++;matchPaused=false;pauseButton.hidden=true;pauseOverlay.classList.add('hidden');game?.dispose?.();game=null;ended=false;lastResult=null;lastHudSignature='';resetControls();state.sportsPlayingSound=false;if(opened)setAudioActive(false)}
 function showMenu(){disposeGame();menu.classList.remove('hidden');brief.classList.add('hidden');stage.classList.add('hidden');hud.classList.add('hidden');controls.classList.add('hidden');resultBox.classList.add('hidden');reply.textContent=cfg().offer;refreshChoices();entry.focus()}
-function showBriefing(id,preferred=null){disposeGame();selected=id;menu.classList.add('hidden');brief.classList.remove('hidden');stage.classList.add('hidden');hud.classList.add('hidden');controls.classList.add('hidden');resultBox.classList.add('hidden');brief.replaceChildren();const spec=cfg().sports[id],record=progress[id];brief.append(el('h3','',spec.label),el('p','',spec.description));if(record.played)brief.append(el('p','sports-memory',record.lastWon?'Jules remembers your last win. “Same court. New game. Ready?”':'Jules remembers the last match. “Glad you came back. Want a practice round first?”'));const row=el('div','sports-choices');for(const[k,label]of[['practice','Practice'],['match','Play short match'],['watch','Watch first']])row.append(button(label,()=>startSport(id,k)));row.append(button('Not now',showMenu));brief.append(row,el('p','sports-note','Leave whenever you want. Abandoned games do not affect your record.'));row.querySelector('button')?.focus();if(preferred)void startSport(id,preferred)}
-async function startSport(id,kind){
-  disposeGame();selected=id;mode=kind;const token=generation;brief.classList.remove('hidden');brief.replaceChildren(el('p','','Setting up the court…'));menu.classList.add('hidden');resultBox.classList.add('hidden');stage.classList.remove('hidden');hud.classList.add('hidden');controls.classList.add('hidden')
-  try{if(!renderer){renderer=new THREE.WebGLRenderer({canvas,antialias:true});renderer.setPixelRatio(Math.min(1.5,devicePixelRatio||1));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap}resize();const loaded=await adapters.get(id)({aspect:stage.clientWidth/Math.max(1,stage.clientHeight),mode:kind,finish:result=>finishSport(token,id,result),playSound:name=>{if(token===generation&&opened)bus.emit('sfx',name)}});if(token!==generation||!opened){loaded?.dispose?.();return}game=loaded;pauseButton.hidden=false;pauseButton.textContent='Pause · P';brief.classList.add('hidden');hud.classList.remove('hidden');controls.classList.toggle('hidden',kind==='watch');state.sportsPlayingSound=true;setAudioActive(hostActive&&!document.hidden);lastClock=performance.now();resize();void unlockAudio();canvas.focus();if(kind!=='match'){const b=button(kind==='watch'?'Join the match':'Start a match',()=>startSport(id,'match'));b.dataset.sportJoin='';resultBox.replaceChildren(b);resultBox.classList.remove('hidden')}}catch{if(token===generation){disposeGame();brief.classList.remove('hidden');stage.classList.add('hidden');brief.replaceChildren(el('p','','That court could not open. Your city progress is safe.'),button('Choose another game',showMenu))}}
+function showBriefing(id, preferred = null) {
+  disposeGame()
+  selected = id
+  menu.classList.add('hidden')
+  brief.classList.remove('hidden')
+  for (const panel of [stage, hud, controls, resultBox]) panel.classList.add('hidden')
+  const spec = cfg().sports[id], record = progress[id]
+  const { previous, target } = sportChallenge(record)
+  const best = record.played ? `Best ${previous} · ` : ''
+  brief.replaceChildren(el('h3', '', spec.label), el('p', '', spec.description),
+    el('p', 'sports-target', `${spec.metric} · ${best}Aim for ${target}`))
+  if (record.played) brief.append(el('p', 'sports-memory', record.lastWon
+    ? 'Jules remembers your last win. “Ready for another?”'
+    : 'Jules remembers the last match. “Want a practice round first?”'))
+  const row = el('div', 'sports-choices')
+  for (const [kind, label] of [['practice', 'Practice'], ['match', 'Play short match'], ['watch', 'Watch first']]) {
+    row.append(button(label, () => startSport(id, kind)))
+  }
+  row.append(button('Not now', showMenu))
+  brief.append(row, el('p', 'sports-note', 'Only finished matches count toward your record. Leave anytime.'))
+  row.querySelector('button')?.focus()
+  if (preferred) void startSport(id, preferred)
 }
-function finishSport(token,id,result){const settled=settleSportResult(progress,{token,generation,opened,ended,mode,id},result);if(!settled.accept)return;ended=true;pauseButton.hidden=true;lastResult={...result};resetControls();controls.classList.add('hidden');resultBox.replaceChildren(el('h3','',result.message||'Good game'),el('p','',`${result.scoreFor ?? 0} — ${result.scoreAgainst ?? 0}`));if(settled.record){progress=settled.state;if(settled.newMedal)resultBox.append(el('p','sports-medal','FIRST WIN · PARK MEDAL EARNED'));bus.emit('sports-checkpoint',{id,won:result.won})}resultBox.append(button('Rematch',()=>startSport(id,mode)),button('Back to Jules',()=>showBriefing(id)),button('Return to the park',closeSports));resultBox.classList.remove('hidden');resultBox.querySelector('button')?.focus()}
+
+async function startSport(id, kind) {
+  disposeGame()
+  selected = id
+  mode = kind
+  const token = generation
+  brief.classList.remove('hidden')
+  brief.replaceChildren(el('p', '', 'Setting up the court…'))
+  for (const panel of [menu, resultBox, hud, controls]) panel.classList.add('hidden')
+  stage.classList.remove('hidden')
+  try {
+    if (!renderer) {
+      renderer = new THREE.WebGLRenderer({ canvas, antialias: true })
+      renderer.setPixelRatio(Math.min(1.5, devicePixelRatio || 1))
+      renderer.outputColorSpace = THREE.SRGBColorSpace
+      renderer.shadowMap.enabled = true
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap
+    }
+    resize()
+    const loaded = await adapters.get(id)({
+      aspect: stage.clientWidth / Math.max(1, stage.clientHeight), mode: kind, seed: sportSeed(progress[id]),
+      finish: result => finishSport(token, id, result),
+      playSound: name => { if (token === generation && opened) bus.emit('sfx', name) },
+    })
+    if (token !== generation || !opened) { loaded?.dispose?.(); return }
+    game = loaded
+    pauseButton.hidden = false
+    pauseButton.textContent = 'Pause · P'
+    brief.classList.add('hidden')
+    hud.classList.remove('hidden')
+    controls.classList.toggle('hidden', kind === 'watch')
+    const view = game.hud()
+    refreshHud(view)
+    const help = kind === 'watch' ? 'Watching' : view.instruction
+    canvas.setAttribute('aria-label', `${cfg().sports[id].label}. ${help}. P to pause. Escape to leave.`)
+    state.sportsPlayingSound = true
+    setAudioActive(hostActive && !document.hidden)
+    lastClock = performance.now()
+    resize()
+    void unlockAudio()
+    root.querySelector('.sports-card').scrollTop = 0
+    canvas.focus({ preventScroll: true })
+    if (kind !== 'match') {
+      const b = button(kind === 'watch' ? 'Join the match' : 'Start a match', () => startSport(id, 'match'))
+      b.dataset.sportJoin = ''
+      resultBox.replaceChildren(b)
+      resultBox.classList.remove('hidden')
+    }
+  } catch {
+    if (token === generation) {
+      disposeGame()
+      brief.classList.remove('hidden')
+      stage.classList.add('hidden')
+      brief.replaceChildren(el('p', '', 'That court could not open. Your city progress is safe.'), button('Choose another game', showMenu))
+    }
+  }
+}
+
+function finishSport(token, id, result) {
+  const settled = settleSportResult(progress,{token,generation,opened,ended,mode,id},result)
+  if (!settled.accept) return
+  ended = true
+  pauseButton.hidden = true
+  lastResult = { ...result }
+  resetControls()
+  controls.classList.add('hidden')
+  hud.classList.add('hidden')
+  resultBox.replaceChildren(el('h3', '', result.message || 'Good game'),
+    el('p', 'sports-score', `${result.scoreFor ?? 0} — ${result.scoreAgainst ?? 0}`))
+  if (settled.record) {
+    const goal = sportChallenge(progress[id], result.bestMetric)
+    const mark = goal.improved ? 'New best · ' : ''
+    const previous = progress[id].played ? ` · Previous best ${goal.previous}` : ''
+    resultBox.append(el('p', 'sports-target', `${mark}${cfg().sports[id].metric} ${goal.current}${previous} · Aim for ${goal.next} next time`))
+    progress = settled.state
+    if (settled.newMedal) resultBox.append(el('p', 'sports-medal', 'FIRST WIN · PARK MEDAL EARNED'))
+    bus.emit('sports-checkpoint', { id, won: result.won })
+  }
+  resultBox.append(button('Rematch', () => startSport(id, mode)), button('Back to Jules', () => showBriefing(id)), button('Return to the park', closeSports))
+  resultBox.classList.remove('hidden')
+  resultBox.querySelector('button')?.focus()
+}
 export function toggleSportPause(){if(!game||ended)return;matchPaused=!matchPaused;resetControls();lastClock=performance.now();pauseOverlay.classList.toggle('hidden',!matchPaused);pauseButton.textContent=matchPaused?'Resume · P':'Pause · P';state.sportsPlayingSound=!matchPaused;setAudioActive(!matchPaused&&hostActive&&!document.hidden);if(matchPaused)pauseOverlay.querySelector('button').focus();else canvas.focus()}
 function resize(){if(!renderer||!stage)return;const w=Math.max(1,stage.clientWidth),h=Math.max(1,stage.clientHeight);renderer.setSize(w,h,false);game?.resize?.(w/h);if(game&&matchPaused)renderer.render(game.scene,game.camera)}
 export function sportsContext(){if(!deps||opened||state.mode==='vehicle'||state.interior||state.mission.active)return null;const host=cfg().host;if(Math.hypot(state.player.x-host.at.x,state.player.z-host.at.z)>host.radius)return null;return {x:host.at.x,z:host.at.z,radius:host.radius,label:'PLAY',prompt:'Talk to Jules · park games',kind:'sports',key:'E',target:host}}
 export function openSports(){if(!sportsContext())return false;opened=true;deps.onOpen?.();root.classList.remove('hidden');showMenu();lastClock=performance.now();return true}
 export function closeSports(){if(!opened)return;opened=false;disposeGame();root.classList.add('hidden');deps.onClose?.();document.getElementById('view')?.focus({preventScroll:true})}
 export const isSportsOpen=()=>opened
-export function updateSports(){const now=performance.now(),dt=Math.min(.05,Math.max(0,(now-lastClock)/1000));lastClock=now;if(!state.paused&&!document.hidden&&hostActive)updateParkLocals(dt);if(opened&&game)updateAudio();if(!opened||!game||!hostActive||document.hidden||matchPaused)return;if(!ended){let x=stick.x+(held.has('KeyD')||held.has('ArrowRight')?1:0)-(held.has('KeyA')||held.has('ArrowLeft')?1:0),z=stick.z+(held.has('KeyS')||held.has('ArrowDown')?1:0)-(held.has('KeyW')||held.has('ArrowUp')?1:0),length=Math.max(1,Math.hypot(x,z));input.move={x:x/length,z:z/length};input.primaryHeld=held.has('Space')||touchButtons.primary;input.secondaryHeld=held.has('KeyQ')||touchButtons.secondary;input.guardHeld=held.has('KeyE')||touchButtons.guard;game.update(dt,input);input.primaryPressed=input.secondaryPressed=false}const view=game.hud(),signature=JSON.stringify(view);if(signature!==lastHudSignature){lastHudSignature=signature;hud.replaceChildren(el('strong','',view.title),el('span','sports-score',view.score),el('p','',view.status),el('small','',view.instruction));for(const id of ['primary','secondary','guard']){const b=controls.querySelector(`[data-sport-control=${id}]`),label=view[id+'Label'];b.textContent=label||'';b.hidden=!label}}renderer.render(game.scene,game.camera)}
+function refreshHud(view = game.hud()) {
+  const signature = JSON.stringify(view)
+  if (signature === lastHudSignature) return
+  lastHudSignature = signature
+  hud.replaceChildren(el('strong', '', view.title), el('span', 'sports-score', view.score))
+  if (mode === 'match') {
+    const { current, target, improved } = sportChallenge(progress[selected], view.bestMetric)
+    const pace = improved ? 'Goal met' : 'Aim for ' + target
+    hud.append(el('span', 'sports-target', `${cfg().sports[selected].metric} ${current} · ${pace}`))
+  }
+  hud.append(el('p', '', view.status), el('small', '', view.instruction))
+  for (const id of ['primary', 'secondary', 'guard']) {
+    const b = controls.querySelector(`[data-sport-control=${id}]`), label = view[id + 'Label']
+    b.textContent = label || ''
+    b.hidden = !label
+  }
+}
+
+export function updateSports() {
+  const now = performance.now(), dt = Math.min(.05, Math.max(0, (now - lastClock) / 1000))
+  lastClock = now
+  if (!state.paused && !document.hidden && hostActive) updateParkLocals(dt)
+  if (opened && game) updateAudio()
+  if (!opened || !game || !hostActive || document.hidden || matchPaused) return
+  if (!ended) {
+    const x = stick.x + (held.has('KeyD') || held.has('ArrowRight') ? 1 : 0) - (held.has('KeyA') || held.has('ArrowLeft') ? 1 : 0)
+    const z = stick.z + (held.has('KeyS') || held.has('ArrowDown') ? 1 : 0) - (held.has('KeyW') || held.has('ArrowUp') ? 1 : 0)
+    const length = Math.max(1, Math.hypot(x, z))
+    input.move = { x: x / length, z: z / length }
+    input.primaryHeld = held.has('Space') || touchButtons.primary
+    input.secondaryHeld = held.has('KeyQ') || touchButtons.secondary
+    input.guardHeld = held.has('KeyE') || touchButtons.guard
+    game.update(dt, input)
+    input.primaryPressed = input.secondaryPressed = false
+    if (!ended) refreshHud()
+  }
+  renderer.render(game.scene, game.camera)
+}
 export const sportsProgressSnapshot=()=>structuredClone(progress)
 export function restoreSportsProgress(value){const valid=validateSportsProgress(value);if(valid.ok){closeSports();progress=valid.state}return valid.ok}
 export function sportsSnapshot(){return {open:opened,selected,mode,ended,paused:matchPaused,progress:sportsProgressSnapshot(),result:lastResult,game:game?.snapshot?.()||null,graphics:renderer?{...renderer.info.memory,programs:renderer.info.programs?.length||0}:null}}

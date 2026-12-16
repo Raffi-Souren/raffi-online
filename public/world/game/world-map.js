@@ -95,6 +95,12 @@ function draw() {
   for (const edge of graph.segments) {
     ctx.lineWidth = Math.max(2, edge.halfWidth * scale * 1.1)
     ctx.beginPath(); ctx.moveTo(x(edge.ax), y(edge.az)); ctx.lineTo(x(edge.bx), y(edge.bz)); ctx.stroke()
+    if (edge.bulb) {
+      ctx.beginPath()
+      ctx.arc(x(edge.bx), y(edge.bz), edge.bulb * scale, 0, Math.PI * 2)
+      ctx.fillStyle = ctx.strokeStyle
+      ctx.fill()
+    }
   }
   // Street names along each street, on one stretch of its run.
   const runs = new Map()

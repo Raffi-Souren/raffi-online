@@ -80,25 +80,91 @@ export function traversalFrame(p, velocity, yaw, aspect) {
   return null
 }
 
+/** Reused by one character, keeping the takeoff leg through the descent. */
+export function createJumpFrame() {
+  return {
+    phase: 0, speed: 0, reduced: false, lead: 0, pace: 0, airTime: -1, impact: 0,
+    pose: { drop: 0, arch: 0, nod: 0, grip: 0, plant: 0,
+      hands: [[0, 0, 0], [0, 0, 0]], feet: [[0, 0], [0, 0]] },
+  }
+}
+
+function jumpPose(move, height, frame) {
+  const pose = frame.pose
+  const energy = frame.reduced ? .45 : 1
+  const air = move.phase === 'air'
+  if (air && (frame.airTime < 0 || move.airTime < frame.airTime)) {
+    // Follow the leg already coming through, never switch knees at the apex.
+    frame.lead = Math.cos((frame.phase + .09) * Math.PI * 2) >= 0 ? 0 : 1
+    frame.pace = smooth(frame.speed / 6)
+    frame.impact = 0
+  }
+  const front = pose.feet[frame.lead], back = pose.feet[1 - frame.lead]
+  const drive = pose.hands[1 - frame.lead], trail = pose.hands[frame.lead]
+  const pace = frame.pace * energy
+  if (air) {
+    frame.airTime = move.airTime
+    const push = smooth(move.airTime / .115)
+    const rise = unit(move.vy / JUMP.speed)
+    // Unfold as the shoes approach the actual landing surface. Walking off
+    // a ledge opens the arms for balance without the knee drive of a jump.
+    const lift = unit((move.vy + move.airTime * JUMP.gravity) / JUMP.releaseSpeed)
+    const clear = move.vy > 0 ? 1 : smooth((height - (move.groundY ?? 0)) / .74)
+    const fall = unit(-move.vy / JUMP.speed)
+    const tuck = clear * lift * energy * (1 - .54 * rise - .4 * fall)
+    const spread = (1 - rise) * clear * energy * (1 - .25 * fall)
+    pose.drop = push * (.025 + .055 * tuck)
+    pose.arch = -push * (.09 + .15 * tuck + .05 * pace)
+    pose.nod = push * (.055 + .084 * tuck)
+    pose.grip = pose.plant = push
+    front[0] = .12 + tuck * (.06 + .16 * pace)
+    front[1] = .015 + tuck * (.21 + .2 * pace)
+    back[0] = -.11 - tuck * (.045 + .17 * pace)
+    back[1] = .012 + tuck * (.16 + .07 * pace)
+    drive[0] = .36 + .21 * spread
+    drive[1] = 1.09 + .24 * spread + (.39 + .12 * pace) * rise * energy
+    drive[2] = .13 + tuck * (.15 + .16 * pace)
+    trail[0] = .39 + .2 * spread
+    trail[1] = 1.08 + .19 * spread + .24 * rise * (1 - pace)
+    trail[2] = -.08 + tuck * (.15 - .36 * pace)
+  } else {
+    const squash = unit(move.squash)
+    if (frame.airTime >= 0) frame.impact = squash
+    frame.airTime = -1
+    // Absorb the impact over the first part of the existing landing timer.
+    // Let the stance travel under the body as the running clip comes back.
+    const elapsed = Math.max(0, frame.impact - squash) * .19
+    const weight = frame.impact ? smooth(squash / frame.impact) : squash
+    const bend = frame.impact ? weight * frame.impact * (.32 + .68 * smooth(elapsed / .06)) : squash
+    const travel = Math.min(.32, frame.speed * elapsed)
+    pose.drop = .24 * bend * energy
+    pose.arch = -.47 * bend * energy
+    pose.nod = .22 * bend * energy
+    pose.grip = pose.plant = weight
+    front[0] = .13 - travel
+    back[0] = -.12 - .45 * travel
+    front[1] = back[1] = 0
+    drive[0] = trail[0] = .38 + .065 * bend
+    drive[1] = trail[1] = 1.08 - .3 * bend
+    drive[2] = .13 - .21 * bend
+    trail[2] = -.08 - .14 * bend
+  }
+  return pose
+}
+
 /**
  * Targets for the shared two-bone limb solver in metres about the shoes.
  * Hands are [out, height, forward], feet [forward, height] left then right.
  * The pelvis shifts down by drop. Negative arch tips the chest forward.
  */
-export function traversalPose(move, height) {
+export function traversalPose(move, height, frame = null) {
+  if (move?.phase === 'air' || (move?.phase === 'ground' && move.squash > 0)) {
+    return jumpPose(move, height, frame || createJumpFrame())
+  }
+  if (frame) { frame.airTime = -1; frame.impact = 0 }
   if (!move) return null
   const t = unit(move.progress || 0)
   switch (move.phase) {
-    case 'air': {
-      const rise = unit(move.vy / JUMP.speed)
-      const tuck = 0.25 + 0.75 * smooth((move.vy + 5) / 5)
-      const blend = smooth(move.airTime / 0.1)
-      return {
-        drop: 0.05 * blend, arch: -0.16 * blend, nod: 0.07 * blend, grip: blend, plant: blend,
-        hands: [[0.44 - rise * 0.12, 1.18, -0.26], [0.38, 1.3 + 0.17 * rise, 0.34]],
-        feet: [[0.29 * tuck, 0.36 * tuck], [-0.31 * tuck, 0.19 * tuck]],
-      }
-    }
     case 'drift':
       return {
         drop: 0.04, arch: -0.13, nod: -0.14, grip: 1,
@@ -145,14 +211,6 @@ export function traversalPose(move, height) {
         drop: 0.68 * bend, arch: 0.88 * bend, nod: -0.5 * bend, grip: bend, plant: bend,
         hands: [[0.32, 0.12, -0.47], [0.28, 0.31, 0.07]],
         feet: [[0.82, 0], [0.52, 0.02]],
-      }
-    }
-    case 'ground': {
-      const bend = unit(move.squash || 0)
-      if (!bend) return null
-      return {
-        drop: 0.24 * bend, arch: -0.47 * bend, nod: 0.22 * bend, grip: bend, plant: bend,
-        hands: [[0.38, 0.9, 0], [0.38, 0.9, 0]], feet: [[0.13, 0], [-0.14, 0]],
       }
     }
     default:

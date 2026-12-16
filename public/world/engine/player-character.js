@@ -2,8 +2,9 @@
 import * as THREE from 'three'
 import { clone } from '../vendor/utils/SkeletonUtils.js'
 import { createBoardPose } from './humanoid-pose.js'
+import { createGaitPose } from './gait-pose.js'
 import { createLoftPose } from '../game/loft-poses.js'
-import { traversalPose } from './loft-poses-core.js'
+import { createJumpFrame, traversalPose } from './loft-poses-core.js'
 import { loadPopulationTemplate } from './population.js'
 import { HUMAN_GAIT, gaitPhaseRate, gaitWeights } from '../game/locomotion-core.js'
 import { bus, data } from './state.js'
@@ -51,7 +52,12 @@ function createRig(template, low, look) {
     const action = actions.get(name)
     if (action) { action.setLoop(THREE.LoopOnce, 1); action.clampWhenFinished = true }
   }
-  return { model, dressed, boardPose: createBoardPose(model), loftPose: createLoftPose(model), ownedMaterials, ownedSkeletons, meshCount, triangleCount, mixer, actions, spine: model.getObjectByName('spine_03') || model.getObjectByName('spine_02') }
+  const gait = HUMAN_GAIT.filter(clip => actions.has(clip.name))
+  const names = ['idle', ...gait.map(clip => clip.name)]
+  const durations = Object.fromEntries(gait.map(clip => [clip.name, actions.get(clip.name).getClip().duration]))
+  const gaitPose = createGaitPose(model)
+  return { model, dressed, boardPose: createBoardPose(model), loftPose: createLoftPose(model), locomotion: { gait, names, durations, gaitPose },
+    ownedMaterials, ownedSkeletons, meshCount, triangleCount, mixer, actions, spine: model.getObjectByName('spine_03') || model.getObjectByName('spine_02') }
 }
 
 /** Await during the real loading screen; a failed asset load remains observable. */
@@ -60,7 +66,7 @@ export async function createPlayerCharacter(player, { tier = 'medium', surfaceRo
   let low = !residentDetails(tier)
   const template = await loadCharacterTemplate(low)
   let currentLook = look
-  let { model, dressed, boardPose, loftPose, ownedMaterials, ownedSkeletons, meshCount, triangleCount, mixer, actions, spine } = createRig(template, low, currentLook)
+  let { model, dressed, boardPose, loftPose, locomotion, ownedMaterials, ownedSkeletons, meshCount, triangleCount, mixer, actions, spine } = createRig(template, low, currentLook)
   const visual = new THREE.Group()
   visual.name = 'player-character'
   visual.userData.authoredCharacter = true
@@ -71,16 +77,19 @@ export async function createPlayerCharacter(player, { tier = 'medium', surfaceRo
   player.group.parent.add(visual)
   visual.position.copy(player.group.position)
   visual.quaternion.copy(player.group.quaternion)
-  let current = null, previousMode = 'foot', transition = null, interactionTime = 0
+  let current = null, previousMode = 'foot', inCabin = false, transition = null, interactionTime = 0
+  const jump = createJumpFrame()
   // On foot the gait clips play together on one shared phase (see updateGait).
   let gaitPhase = 0, gaitIn = 0, gaitRig = null
   // The spine as the clip left it, before this frame's turn lean (see update).
-  let spineRest = null
+  const spineRest = new THREE.Quaternion()
+  let spineApplied = false
   let previousYaw = player.group.rotation.y
   // Footfalls come from the animated feet themselves (see detectFootfalls).
   let feet = null
   const footAt = new THREE.Vector3()
   const target = new THREE.Vector3()
+  const scaleTarget = new THREE.Vector3()
   const rotation = new THREE.Quaternion()
   const turn = new THREE.Euler(0, 0, 0, 'YXZ')
   // Ground the rendered shoes on raised pavement without changing the proven
@@ -98,7 +107,25 @@ export async function createPlayerCharacter(player, { tier = 'medium', surfaceRo
   }
   refreshGroundSurfaces()
   let groundOffset = 0
-  const stats = { look: lookKey(normalizeLook(currentLook, data.looks)), ready: true, lod: low ? 'low' : 'standard', meshes: meshCount, triangles: triangleCount, animation: 'idle', clips: [...actions.keys()], groundQueries: 0, groundCandidates: 0, groundOffset: 0 }
+  const stats = { look: lookKey(normalizeLook(currentLook, data.looks)), ready: true, lod: low ? 'low' : 'standard', meshes: meshCount, triangles: triangleCount, animation: 'idle', clips: [...actions.keys()], groundQueries: 0, groundCandidates: 0, groundOffset: 0, lensHidden: false }
+
+  // A wall can pull the chase lens inside the shirt or head. Test the actual
+  // lens against a vertical capsule, with a wider release radius so a few
+  // centimetres of camera movement cannot flicker the rig on and off.
+  const lensAt = new THREE.Vector3()
+  function updateLensVisibility(mode, camera) {
+    let hidden = false
+    if (mode === 'foot' && camera?.isPerspectiveCamera) {
+      const lens = camera.parent ? camera.getWorldPosition(lensAt) : camera.position
+      const root = visual.position
+      const dx = lens.x - root.x, dz = lens.z - root.z
+      const dy = Math.max(0, root.y + .22 - lens.y, lens.y - root.y - 1.75)
+      const radius = stats.lensHidden ? .62 : .43
+      hidden = dx * dx + dy * dy + dz * dz < radius * radius
+    }
+    stats.lensHidden = hidden
+    visual.visible = !hidden
+  }
 
   function surfaceOffset(p, interior) {
     if (interior) { groundCache.interior = interior; groundCache.offset = 0; return 0 }
@@ -123,7 +150,7 @@ export async function createPlayerCharacter(player, { tier = 'medium', surfaceRo
     const next = actions.get(name) || actions.get('idle')
     if (current === 'gait') {
       // Leaving the on-foot blend: every gait clip fades under the new one.
-      for (const clipName of gaitNames()) {
+      for (const clipName of locomotion.names) {
         const action = actions.get(clipName)
         if (action !== next) action.fadeOut(duration)
       }
@@ -145,9 +172,6 @@ export async function createPlayerCharacter(player, { tier = 'medium', surfaceRo
   select('idle', 0)
   mixer.update(0)
 
-  function gaitClips() { return HUMAN_GAIT.filter((clip) => actions.has(clip.name)) }
-  function gaitNames() { return ['idle', ...gaitClips().map((clip) => clip.name)] }
-
   /**
    * Walking, running and sprinting as one blend: every gait clip plays on a
    * shared phase that turns with ground speed, so the feet keep pace with the
@@ -156,7 +180,7 @@ export async function createPlayerCharacter(player, { tier = 'medium', surfaceRo
    * car) fades out under the blend as it fades in.
    */
   function updateGait(speed, dt) {
-    const gait = gaitClips(), names = gaitNames()
+    const { gait, names, durations } = locomotion
     if (current !== 'gait') {
       const old = actions.get(current)
       const carried = names.includes(current)
@@ -177,7 +201,6 @@ export async function createPlayerCharacter(player, { tier = 'medium', surfaceRo
     }
     gaitIn = Math.min(1, gaitIn + dt / 0.16)
     const weights = gaitWeights(speed, gait)
-    const durations = Object.fromEntries(gait.map((clip) => [clip.name, actions.get(clip.name).getClip().duration]))
     gaitPhase = (gaitPhase + gaitPhaseRate(speed, weights, gait, durations) * dt) % 1
     let top = 'idle'
     for (const name of names) {
@@ -240,8 +263,8 @@ export async function createPlayerCharacter(player, { tier = 'medium', surfaceRo
       dressed.dispose()
       for (const material of ownedMaterials) material.dispose()
       for (const skeleton of ownedSkeletons) skeleton.dispose()
-      ;({ model, dressed, boardPose, loftPose, ownedMaterials, ownedSkeletons, meshCount, triangleCount, mixer, actions, spine } = next)
-      spineRest = null
+      ;({ model, dressed, boardPose, loftPose, locomotion, ownedMaterials, ownedSkeletons, meshCount, triangleCount, mixer, actions, spine } = next)
+      spineApplied = false
       low = nextLow
       Object.assign(stats, { lod: low ? 'low' : 'standard', meshes: meshCount, triangles: triangleCount })
       return stats
@@ -259,27 +282,47 @@ export async function createPlayerCharacter(player, { tier = 'medium', surfaceRo
       interactionTime = 0.55
       select('interact', 0.12)?.setEffectiveTimeScale(1.8)
     },
-    update(dt, state) {
-      if (!Number.isFinite(dt) || dt <= 0) return
+    update(dt, state, reducedMotion = false, camera = null) {
+      if (!Number.isFinite(dt) || dt < 0) return
+      if (dt === 0) return updateLensVisibility(state.mode, camera)
       const p = state.player
       const vehicle = state.mode === 'vehicle' ? player.vehicle : null
       const move = state.mode === 'foot' && !state.interior ? p.traversal : null
       const car = vehicle && !vehicle.riderVisible
       const skating = vehicle?.kind === 'skateboard'
       model.rotation.y = skating ? Math.PI / 2 : 0
-      // Fit the seated pose to the low coupe cabin. The original driving clip
-      // was authored for a taller seat; its head otherwise pierced the roof.
-      const seatedScale = car ? 0.89 : 1
-      model.scale.lerp(new THREE.Vector3(seatedScale, seatedScale, seatedScale), 1 - Math.exp(-18 * dt))
+      const seat = car && vehicle.mesh.userData.driverSeat
+      // Both drive clips put the head at (0, 1.209, -.245). Keep the shoes
+      // above the chassis and leave clearance for Raf's cap in low coupes.
+      const seatedScale = seat ? Math.min(1, (seat.y - .04) / 1.209, (seat.roof - seat.y - .09) / .20) : car ? .89 : 1
+      if (seat) model.scale.setScalar(seatedScale)
+      else model.scale.lerp(scaleTarget.setScalar(seatedScale), 1 - Math.exp(-18 * dt))
       if (state.mode !== previousMode) {
-        transition = { time: 0, duration: car ? 0.42 : 0.32, from: visual.position.clone(), entering: !!vehicle }
-        select(vehicle ? 'enter' : 'exit', 0.08)?.setEffectiveTimeScale(2.8)
+        // The controller mounts immediately. Start at the tucked part of
+        // the entry clip so the standing figure never crosses a roof or bed.
+        transition = { time: 0, duration: seat ? .2 : car ? .42 : .32, from: seat || inCabin ? null : visual.position.clone() }
+        if (seat) {
+          interactionTime = 0
+          mixer.stopAllAction()
+          current = null
+          const enter = select('enter')
+          const duration = enter.getClip().duration
+          enter.time = duration * .8
+          enter.setEffectiveTimeScale(duration * .2 / transition.duration)
+        } else select(vehicle ? 'enter' : 'exit', .08)?.setEffectiveTimeScale(2.8)
         previousMode = state.mode
       }
-      if (car) {
+      inCabin = !!seat
+      if (seat) {
+        // The mesh already includes render interpolation. Use its complete
+        // transform so the driver stays in the cab through turns and ramps.
+        rotation.copy(vehicle.mesh.quaternion)
+        target.set(seat.x, seat.y - 1.209 * seatedScale, seat.z + .245 * seatedScale)
+          .applyQuaternion(rotation).add(vehicle.mesh.position)
+      } else if (car) {
         const width = vehicle.mesh.userData.width || 1.8
         const length = vehicle.mesh.userData.length || 4.1
-        const x = -width * 0.21, z = -length * 0.05
+        const x = width * 0.21, z = -length * 0.05
         const position = vehicle.mesh.position || vehicle
         const yaw = vehicle.mesh.rotation?.y ?? vehicle.yaw
         target.set(position.x + x * Math.cos(yaw) + z * Math.sin(yaw), (position.y || 0) + 0.02,
@@ -305,14 +348,19 @@ export async function createPlayerCharacter(player, { tier = 'medium', surfaceRo
         transition.time += dt
         const fraction = Math.min(1, transition.time / transition.duration)
         const blend = fraction * fraction * (3 - 2 * fraction)
-        visual.position.lerpVectors(transition.from, target, blend)
+        if (transition.from) visual.position.lerpVectors(transition.from, target, blend)
+        else visual.position.copy(target)
         if (fraction === 1) transition = null
       } else visual.position.copy(target)
-      visual.quaternion.slerp(rotation, 1 - Math.exp(-18 * dt))
-      visual.visible = true
+      if (seat) visual.quaternion.copy(rotation)
+      else visual.quaternion.slerp(rotation, 1 - Math.exp(-18 * dt))
+      updateLensVisibility(state.mode, camera)
       interactionTime = Math.max(0, interactionTime - dt)
       const walking = !transition && interactionTime === 0 && !car && !vehicle
-      const pose = walking && traversalPose(move, p.y)
+      jump.phase = gaitPhase
+      jump.speed = Math.abs(p.speed || 0)
+      jump.reduced = reducedMotion
+      const pose = traversalPose(walking ? move : null, p.y, jump)
       if (!transition && interactionTime === 0) {
         if (car) select('drive')
         else if (vehicle) select('idle')
@@ -322,14 +370,25 @@ export async function createPlayerCharacter(player, { tier = 'medium', surfaceRo
       // bone only when its animated value changes, and the board idle holds the
       // spine still, so a lean added every frame used to stack up while
       // carving until the skater folded over.
-      if (spine && spineRest) spine.quaternion.copy(spineRest)
-      spineRest = null
+      if (spine && spineApplied) spine.quaternion.copy(spineRest)
+      spineApplied = false
       boardPose.restore()
       loftPose.restore()
+      locomotion.gaitPose.restore()
       mixer.update(dt)
+      if (walking && !reducedMotion && (!move || move.phase === 'ground' || move.phase === 'air')) {
+        const blend = gaitIn * (1 - (pose?.plant ?? 0))
+        locomotion.gaitPose.update(gaitPhase, jump.speed, p.stride || 0, blend)
+      }
       if (walking && !pose) detectFootfalls(Math.abs(p.speed || 0), dt, state.time || 0)
       else feet = null
       if (pose) {
+        // The leg solver blends from a clip whose pelvis is already lowered.
+        // Cancel that drop on the unplanted fraction during landing recovery
+        // so the soles stay on the pavement while the knees absorb the weight.
+        if (move.phase === 'ground' && pose.plant > 0) {
+          pose.feet[0][1] = pose.feet[1][1] = pose.drop * (1 - pose.plant) / pose.plant
+        }
         loftPose.update(pose, move.phase === 'drift')
         stats.animation = move.phase === 'ground' ? 'land' : move.phase
       }
@@ -338,7 +397,8 @@ export async function createPlayerCharacter(player, { tier = 'medium', surfaceRo
       // respecting the authored lower-body locomotion and collision heading.
       const yawDelta = Math.atan2(Math.sin(p.yaw - previousYaw), Math.cos(p.yaw - previousYaw))
       if (spine && !car) {
-        spineRest = spine.quaternion.clone()
+        spineRest.copy(spine.quaternion)
+        spineApplied = true
         spine.rotation.z += Math.max(-0.07, Math.min(0.07, -yawDelta * 0.16))
       }
       previousYaw = p.yaw

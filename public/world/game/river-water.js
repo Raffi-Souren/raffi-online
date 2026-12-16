@@ -113,6 +113,10 @@ const waterVertex = /* glsl */ `
 
 const waterFragment = /* glsl */ `
   uniform vec3 uSun, uSky, uRipple;
+  uniform vec2 uBridgeZ;
+  #ifdef ATMOSPHERE
+    uniform vec3 uPier;
+  #endif
   uniform sampler2D uTile;
   #ifdef REFLECTIONS
     uniform sampler2D uBanks;
@@ -136,7 +140,7 @@ const waterFragment = /* glsl */ `
   #endif
   float underDeck(vec2 p, vec3 ray) {
     vec2 depth = vec2(26., 32.) / max(.01, ray.y);
-    vec2 hit = p.y + depth * ray.z - vec2(100., -390.);
+    vec2 hit = p.y + depth * ray.z - uBridgeZ;
     vec2 shadow = 1. - smoothstep(vec2(3., 2.), vec2(20., 18.), abs(hit));
     shadow *= 1. - smoothstep(vec2(129.), vec2(174.), abs(p.x + depth * ray.x));
     shadow *= 1. - smoothstep(vec2(180.), vec2(520.), depth);
@@ -150,10 +154,13 @@ const waterFragment = /* glsl */ `
     vec2 p = vPoint.xz;
     vec3 eye = normalize(cameraPosition - vPoint);
     float distanceToEye = length(cameraPosition - vPoint);
-    vec3 crossSea = texture2D(uTile, p * vec2(.075, .13) + vec2(.033, -.046) * uTime).rgb;
+    // The long swell carries the little ripples. Backtrack a short distance
+    // along its slope so the two scales roll together instead of sliding.
+    vec2 skin = p - 1.25 * vSlope;
+    vec3 crossSea = texture2D(uTile, skin * vec2(.075, .13) + vec2(.033, -.046) * uTime).rgb;
     vec2 slope = vSlope + (crossSea.rg - .5) * .32;
     #ifdef ATMOSPHERE
-      vec3 chop = texture2D(uTile, p.yx * vec2(.31, .22) + vec2(.08, .046) * uTime).rgb;
+      vec3 chop = texture2D(uTile, skin.yx * vec2(.31, .22) + vec2(.08, .046) * uTime).rgb;
       slope += (chop.gr - .5) * .22;
       vec2 offshore = texture2D(uTile, p * vec2(.012, .019) + vec2(.009, -.022) * uTime).rg;
       slope += (offshore - .5) * .24 * smoothstep(11., 33., distanceToEye);
@@ -193,6 +200,19 @@ const waterFragment = /* glsl */ `
     colour *= .38 + .62 * occlusion;
     #ifdef ATMOSPHERE
       colour *= 1. - .38 * underDeck(p, uSun) * (1. - uNight);
+      // Water curls around the four rectangular bridge footings. A rising
+      // crest catches air against the stone, breaking into flecks as it falls.
+      vec2 spans = abs(p.y - uBridgeZ);
+      vec2 edge = vec2(abs(abs(p.x) - uPier.x), min(spans.x, spans.y)) - uPier.yz;
+      if (max(edge.x, edge.y) < 2.) {
+        float gap = length(max(edge, vec2(0.)));
+        float crest = smoothstep(-.08, .11, vPoint.y + .32 * (crossSea.b - .5));
+        float bubbles = smoothstep(.34, .67, chop.b + .16 * crest);
+        float wash = 1. - smoothstep(.04, .22 + .55 * crest, gap);
+        vec3 froth = vec3(.57, .67, .64) * (1. - .91 * uNight) + .3 * uSky;
+        colour *= .67 + .33 * smoothstep(.1, 2., gap);
+        colour = mix(colour, froth, wash * bubbles * (.18 + .52 * crest));
+      }
     #endif
     float haze = 1. - exp(-pow(distanceToEye * uFog, 2.));
     gl_FragColor = vec4(mix(colour, uSky, haze), 1.);
@@ -368,6 +388,9 @@ export function makeRiverWater(T, scene, quality) {
   const uniforms = {
     uTime: { value: 0 }, uPower: { value: 0 }, uNight: { value: 0 }, uFog: { value: .0015 },
     uBoat: { value: new T.Vector2() }, uAft: { value: new T.Vector2(0, 1) },
+    // makeBanks places the 12 × 34 m footings on both sides of each span.
+    uBridgeZ: { value: new T.Vector2(100, -390) },
+    uPier: { value: new T.Vector3(131, 6, 17) },
     uSun: { value: new T.Vector3() }, uSky: { value: new T.Color() },
     uRipple: { value: new T.Vector3(0, 0, 4) },
     uTile: { value: rippleTexture(T) }, uBanks: { value: reflections ? skylineTexture(T) : null },

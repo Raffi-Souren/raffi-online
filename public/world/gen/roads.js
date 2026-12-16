@@ -12,6 +12,7 @@ import { makeRng } from '../engine/state.js'
 
 export const ROAD_Y = 0.02
 export const SIDEWALK_Y = 0.22
+const CURB_WIDTH = 0.24
 
 /** Keep atlas grain at street scale; one stretched tile made whole blocks streak. */
 export function emitSurfaceTiles(builder, surface, span = 24) {
@@ -31,6 +32,18 @@ export function emitSurfaceTiles(builder, surface, span = 24) {
 }
 
 function key(x, z) { return `${x}|${z}` }
+
+function pavement({ x, y, z, w, d }) {
+  return { type: 'ramp', tag: 'pavement', x, z, w, d, h: 0, baseHeight: y, ry: 0 }
+}
+
+/** One support per raised span, independent of the number of texture tiles. */
+export function emitPavement(builder, colliders, surface, span = 8) {
+  emitSurfaceTiles(builder, surface, span)
+  const support = pavement(surface)
+  colliders.push(support)
+  return support
+}
 
 function insideKeepout(x, z, keepouts, margin = 0) {
   for (const k of keepouts) {
@@ -215,7 +228,7 @@ function localStreetSurfaces(builder, atlas, segment, curbHeight) {
 }
 
 /**
- * Emits road geometry into a builder set.
+ * Emits road geometry into a builder set and returns its raised pavement.
  * @param set      builder set (opaque/emissive/alpha)
  * @param atlas    atlas helpers
  * @param graph    from buildRoadGraph
@@ -223,6 +236,7 @@ function localStreetSurfaces(builder, atlas, segment, curbHeight) {
  * @param district optional district to restrict output to (streaming)
  */
 export function buildRoadGeometry(set, atlas, graph, world, district = null) {
+  const colliders = []
   const rng = makeRng('roads:' + (district?.id || 'all'))
   const b = set.opaque
   const road = atlas.uv('road')
@@ -265,17 +279,28 @@ export function buildRoadGeometry(set, atlas, graph, world, district = null) {
       return spans.filter(([a, b]) => b - a > 0.01)
     }
 
-    if (s.horizontal) {
-      emitSurfaceTiles(b, { x: midX, y: ROAD_Y, z: s.az, w: len, d: hw * 2, color: '#ffffff', rect: road })
-      // Sidewalks + curbs on both sides.
-      for (const sign of [-1, 1]) {
-        const cz = s.az + sign * (hw + sw / 2)
-        for (const [a, end] of spansFor(sign)) {
-          emitSurfaceTiles(b, { x: (a + end) / 2, y: SIDEWALK_Y, z: cz, w: end - a, d: sw, color: '#ffffff', rect: walkTile }, 12)
-          b.box({ x: (a + end) / 2, y: curbH / 2, z: s.az + sign * hw, w: end - a, h: curbH, d: 0.24,
-            color: '#b4b0a4', rect: atlas.uv('white'), faces: ['up', 'south', 'north'] })
+    const strip = (along, across, length, width) => s.horizontal
+      ? { x: along, z: s.az + across, w: length, d: width }
+      : { x: s.ax + across, z: along, w: width, d: length }
+    emitSurfaceTiles(b, { ...strip((lo + hi) / 2, 0, len, hw * 2), y: ROAD_Y, color: '#ffffff', rect: road })
+    for (const sign of [-1, 1]) {
+      for (const [a, end] of spansFor(sign)) {
+        const center = (a + end) / 2
+        const walk = strip(center, sign * (hw + sw / 2), end - a, sw)
+        const curb = strip(center, sign * hw, end - a, CURB_WIDTH)
+        const support = emitPavement(b, colliders, { ...walk, y: SIDEWALK_Y, color: '#ffffff', rect: walkTile }, 12)
+        b.box({ ...curb, y: curbH / 2, h: curbH, color: '#b4b0a4', rect: atlas.uv('white'),
+          faces: s.horizontal ? ['up', 'south', 'north'] : ['up', 'east', 'west'] })
+        if (curbH === SIDEWALK_Y) {
+          // Half the curb overlaps the walk. Extend only its street edge.
+          const lip = CURB_WIDTH / 2
+          Object.assign(support, strip(center, sign * (hw + (sw - lip) / 2), end - a, sw + lip))
+        } else {
+          colliders.push(pavement({ ...curb, y: curbH }))
         }
       }
+    }
+    if (s.horizontal) {
       // Centre dashes.
       const dashes = Math.max(1, Math.floor(len / 9))
       for (let i = 0; !s.local && i < dashes; i++) {
@@ -284,15 +309,6 @@ export function buildRoadGeometry(set, atlas, graph, world, district = null) {
         b.plane({ x, y: ROAD_Y + 0.01, z: s.az, w: 3.0, d: 0.28, color: '#ffffff', rect: lane })
       }
     } else {
-      emitSurfaceTiles(b, { x: s.ax, y: ROAD_Y, z: midZ, w: hw * 2, d: len, color: '#ffffff', rect: road })
-      for (const sign of [-1, 1]) {
-        const cx = s.ax + sign * (hw + sw / 2)
-        for (const [a, end] of spansFor(sign)) {
-          emitSurfaceTiles(b, { x: cx, y: SIDEWALK_Y, z: (a + end) / 2, w: sw, d: end - a, color: '#ffffff', rect: walkTile }, 12)
-          b.box({ x: s.ax + sign * hw, y: curbH / 2, z: (a + end) / 2, w: 0.24, h: curbH, d: end - a,
-            color: '#b4b0a4', rect: atlas.uv('white'), faces: ['up', 'east', 'west'] })
-        }
-      }
       const dashes = Math.max(1, Math.floor(len / 9))
       for (let i = 0; !s.local && i < dashes; i++) {
         const t = (i + 0.5) / dashes
@@ -330,4 +346,5 @@ export function buildRoadGeometry(set, atlas, graph, world, district = null) {
     }
     void rng
   }
+  return colliders
 }

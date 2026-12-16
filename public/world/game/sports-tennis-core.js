@@ -1,6 +1,7 @@
 /** Singles tiebreak with gravity, net, legal bounces, timed shots and an opponent with readable habits. */
 const clamp = (n, a, b) => Math.max(a, Math.min(b, n))
 const gravity = 9.8, floor = .12
+const rebound = .7, courtPace = .82
 // Jules plants her outside foot when you pull her past this line, then drags back.
 export const TENNIS_STRETCH = 2.2
 const PLANT = .45, DRAG = 1.5, DRAG_SPEED = 1.9, RUN_SPEED = 3.05
@@ -9,11 +10,13 @@ function random(s) {
   return s.seed / 4294967296
 }
 
-export function createTennisMatch({ seed = 27183, target = 3 } = {}) {
+export function createTennisMatch({ seed = 27183, target = 3, mode = 'match' } = {}) {
   return {
-    seed: seed >>> 0, target, cap: target, phase: 'serve', server: 'player', pointTimer: 0, time: 0,
-    player: { x: 0, z: 8.2 }, opponent: { x: 0, z: -8, plant: 0, drag: 0, side: 0 }, ball: null, score: { player: 0, opponent: 0 },
+    seed: seed >>> 0, mode, target, cap: target, phase: 'serve', server: 'player', pointTimer: 0, time: 0,
+    player: { x: 0, z: 8.2, vx: 0, vz: 0, set: false }, opponent: { x: 0, z: -8, vx: 0, plant: 0, drag: 0, side: 0 },
+    ball: null, score: { player: 0, opponent: 0 },
     rally: 0, bestRally: 0, returns: 0, aim: 0, cooldown: 0, pending: null,
+    pointerAim: null, steering: 0, heldAim: null,
     // The first two balls Jules plays in a match are friendly feeds.
     feeds: 2, clean: 0, late: 0, winners: 0, lastShot: null,
     status: 'Your serve · Space or SWING', winner: null, events: [],
@@ -37,8 +40,10 @@ export function tennisShotTarget(s, contact, aim = s.aim, lob = false) {
 function launch(s, side, target, { serve = false, shot = 'return' } = {}) {
   const person = s[side]
   const { x, y, z } = serve ? { x: person.x, y: 1.94, z: person.z + (side === 'player' ? -.45 : .45) } : s.ball
-  const { flight } = target
+  // Practice buys a little time to read Jules without changing the landing.
+  const flight = target.flight + (side === 'opponent' && s.mode === 'practice' ? .2 : 0)
   s.ball = {
+    hitTime: s.time, hitX: x, hitY: y, hitZ: z,
     x, y, z, vx: (target.x - x) / flight, vz: (target.z - z) / flight,
     vy: .5 * gravity * flight + (floor - y) / flight,
     lastHit: side, bounces: 0, serve, shot,
@@ -46,12 +51,32 @@ function launch(s, side, target, { serve = false, shot = 'return' } = {}) {
   s.phase = 'rally'
   s.cooldown = .2
   s.pending = null
+  if (side === 'player') s.heldAim = null
   s.events.push('hit')
 }
 
+const impactSpeed = b => Math.sqrt(b.vy ** 2 + 2 * gravity * Math.max(0, b.y - floor))
+
 export function tennisLanding(b) {
-  const t = (b.vy + Math.sqrt(b.vy * b.vy + 2 * gravity * Math.max(0, b.y - floor))) / gravity
+  const t = (b.vy + impactSpeed(b)) / gravity
   return { x: b.x + b.vx * t, z: b.z + b.vz * t }
+}
+
+// The bounce is too low to hit. Stand behind the rising ball, allowing for the
+// sideways kick on a crosscourt shot. Do not encourage chasing an out ball.
+export function tennisSetup(s) {
+  const b = s.ball
+  if (!b || b.lastHit !== 'opponent' || b.bounces) return null
+  const land = tennisLanding(b)
+  if (Math.abs(land.x) > 4.1 || Math.abs(land.z) > 10) return null
+  const up = impactSpeed(b) * rebound
+  const rise = (up - Math.sqrt(Math.max(0, up ** 2 - 2 * gravity * (.58 - floor)))) / gravity
+  // In practice, set up a little deeper for a longer look after the bounce.
+  const space = s.mode === 'practice' ? 1.35 : 1.1
+  return {
+    x: clamp(land.x + b.vx * courtPace * rise, -4.1, 4.1),
+    z: clamp(land.z + b.vz * courtPace * rise + space, 2.8, 9.5),
+  }
 }
 
 // Keep the court cue, watch mode and actual hit window in sync. A ball in front
@@ -86,10 +111,20 @@ export function swingTennis(s, { aim = s.aim, lob = false } = {}) {
   const b = s.ball
   if (s.phase !== 'rally' || !b || b.lastHit !== 'opponent') return false
   const contact = tennisReach(s)
+  const buffer = s.mode === 'practice' ? .21 : .16
+  // If a tap coincides with the bounce, let the racket meet the rising ball.
+  // Take a low stretch immediately if the ball won't rise in front of us.
+  if (contact === 'return' && !s.pending && b.bounces && b.vy > 0 && Math.abs(b.x - s.player.x) < .95) {
+    const wait = Math.min(buffer, (s.player.z - b.z - .08) / b.vz, b.vy / gravity)
+    if (wait > 0 && b.y + b.vy * wait - .5 * gravity * wait ** 2 >= .45) {
+      s.pending = { aim, lob, until: s.time + buffer }
+      return false
+    }
+  }
   if (!contact) {
     // A press just ahead of contact starts a short stroke, never an automatic return.
-    if (b.z < s.player.z && b.z + b.vz * .095 >= s.player.z - 1.65 && Math.abs(b.x - s.player.x) < 1.6) {
-      s.pending = { aim, lob, until: s.time + .12 }
+    if (b.z < s.player.z && b.z + b.vz * buffer >= s.player.z - 1.65 && Math.abs(b.x - s.player.x) < 1.6) {
+      s.pending = { aim, lob, until: s.time + buffer }
     } else {
       s.cooldown = .18
       s.status = b.z > s.player.z ? 'Late · swing a little sooner' : 'Too early · let it come into reach'
@@ -104,7 +139,7 @@ export function swingTennis(s, { aim = s.aim, lob = false } = {}) {
   const across = Math.abs(s.player.x) > 1.1 && Math.abs(target.x) > 1.4
   const line = !across ? 'middle' : Math.sign(target.x) === Math.sign(s.player.x) ? 'line' : 'cross'
   launch(s, 'player', target, { shot: lob ? 'lob' : contact === 'late' ? 'float' : contact === 'drive' ? 'drive' : 'return' })
-  s.lastShot = { quality: contact === 'drive' ? 'clean' : contact === 'late' ? 'late' : 'stretch', line, open: tennisRead(s).open === Math.sign(target.x) }
+  s.lastShot = { quality: contact === 'drive' ? 'clean' : contact === 'late' ? 'late' : 'stretch', line, open: tennisRead(s).open * target.x > 0 }
   if (contact === 'drive') { s.clean++; s.events.push('clean') }
   if (contact === 'late') { s.late++; s.events.push('late') }
   s.status = contact === 'late' ? 'Late · it floated wide of your aim'
@@ -121,10 +156,10 @@ function point(s, winner, reason) {
     reason = s.lastShot?.line === 'line' ? 'winner down the line' : 'winner'
   }
   s.score[winner]++
-  s.ball = s.pending = null
+  s.ball = s.pending = s.heldAim = null
   s.phase = 'point'
   s.pointTimer = 1.4
-  Object.assign(s.opponent, { plant: 0, drag: 0, side: 0 })
+  Object.assign(s.opponent, { plant: 0, drag: 0, side: 0, vx: 0 })
   s.status = (winner === 'player' ? 'Your point' : 'Their point') + ' · ' + reason
   s.events.push(winner === 'player' ? 'point' : 'miss')
   const a = s.score.player, c = s.score.opponent
@@ -149,7 +184,7 @@ function fly(s, b, h) {
   // Resolve impact at the actual time of contact, then use the rest of the
   // step for the rebound. The hard court takes a little pace off each shot.
   if (b.y + b.vy * h - .5 * gravity * h ** 2 <= floor && b.vy < 0) {
-    const impact = Math.max(0, (b.vy + Math.sqrt(b.vy ** 2 + 2 * gravity * Math.max(0, b.y - floor))) / gravity)
+    const impact = Math.max(0, (b.vy + impactSpeed(b)) / gravity)
     b.x += b.vx * impact
     b.z += b.vz * impact
     if (!b.bounces && (Math.abs(b.x) > 4.1 || Math.abs(b.z) > 10)) return point(s, other, 'out')
@@ -157,9 +192,9 @@ function fly(s, b, h) {
     s.events.push('bounce')
     if (b.bounces >= 2) return point(s, b.lastHit, 'second bounce')
     b.y = floor
-    b.vy = -(b.vy - gravity * impact) * .7
-    b.vz *= .82
-    b.vx *= .82
+    b.vy = -(b.vy - gravity * impact) * rebound
+    b.vz *= courtPace
+    b.vx *= courtPace
     h -= impact
   }
   b.x += b.vx * h
@@ -205,20 +240,49 @@ function julesShot(s) {
   return { target: wide ? { x: Math.sign(aim) * 5.5, z: 6.6, flight: 1.34 } : { x: aim * 3.4, z: 6.6, flight: 1.34 }, shot: 'rally' }
 }
 
+// The host gives each tap a fresh object. Keep that placement or a SET choice
+// until the shot or a new direction, so touch players can release before SWING.
+function readAim(s, input, move) {
+  const pointer = input.pointerAim
+  const axis = Math.abs(move.x) > .15 ? clamp(move.x, -1, 1) : 0
+  const steering = Math.sign(axis)
+  if (Number.isFinite(pointer?.x) && pointer !== s.pointerAim) {
+    s.heldAim = clamp(pointer.x, -1, 1)
+  } else if (input.guardHeld && axis) {
+    s.heldAim = axis
+  } else if ((axis && steering !== s.steering) || (!pointer && s.pointerAim) || (input.guardHeld && !s.player.set)) {
+    s.heldAim = null
+  }
+  s.aim = s.heldAim ?? axis
+  s.pointerAim = pointer ?? null
+  s.steering = steering
+  s.player.set = !!input.guardHeld
+}
+
+// A short push off each foot smooths reversals. SET makes an immediate stop
+// so players can choose a line with the same stick they use to get there.
+function footwork(p, move, h) {
+  const vx = clamp(move.x || 0, -1, 1) * 4.8, vz = clamp(move.z || 0, -1, 1) * 4.8
+  p.vx = p.set ? 0 : p.vx + clamp(vx - p.vx, -64 * h, 64 * h)
+  p.vz = p.set ? 0 : p.vz + clamp(vz - p.vz, -64 * h, 64 * h)
+  p.x = clamp(p.x + p.vx * h, -4.1, 4.1)
+  p.z = clamp(p.z + p.vz * h, 2.8, 9.5)
+  if (Math.abs(p.x) === 4.1) p.vx = 0
+  if (p.z === 2.8 || p.z === 9.5) p.vz = 0
+}
+
 export function stepTennis(s, dt, input = {}) {
   if (!Number.isFinite(dt) || dt <= 0 || s.phase === 'done') return s
   s.events = []
   const move = input.move || { x: 0, z: 0 }
-  if (Math.abs(move.x) > .15) s.aim = clamp(move.x, -1, 1)
-  if (Number.isFinite(input.pointerAim?.x)) s.aim = clamp(input.pointerAim.x, -1, 1)
+  readAim(s, input, move)
   if (input.primaryPressed || input.secondaryPressed) swingTennis(s, { aim: s.aim, lob: !!input.secondaryPressed })
   for (let remaining = Math.min(dt, .1); remaining > .00001 && s.phase !== 'done';) {
     const h = Math.min(1 / 120, remaining)
     remaining -= h
     s.time += h
     s.cooldown = Math.max(0, s.cooldown - h)
-    s.player.x = clamp(s.player.x + clamp(move.x || 0, -1, 1) * 4.8 * h, -4.1, 4.1)
-    s.player.z = clamp(s.player.z + clamp(move.z || 0, -1, 1) * 4.8 * h, 2.8, 9.5)
+    footwork(s.player, move, h)
     if (s.phase === 'point') {
       s.pointTimer -= h
       if (s.pointTimer <= 0) {
@@ -240,24 +304,26 @@ export function stepTennis(s, dt, input = {}) {
       }
       continue
     }
-    const b = s.ball
-    if (!b) continue
-    fly(s, b, h)
+    if (!s.ball) continue
+    fly(s, s.ball, h)
     if (!s.ball) continue
     if (s.pending) {
       // A press just before the clean window waits for it, then takes what is there.
-      const reach = tennisReach(s)
-      if (reach === 'drive' || reach === 'late' || (reach && s.time + h > s.pending.until)) swingTennis(s, s.pending)
+      const reach = tennisReach(s), b = s.ball
+      const lastChance = s.time + h > s.pending.until || b.z + b.vz * h >= s.player.z - .08 ||
+        Math.abs(b.x + b.vx * h - s.player.x) > 1.25
+      if (reach === 'drive' || reach === 'late' || (reach && lastChance)) swingTennis(s, s.pending)
       else if (s.time > s.pending.until) s.pending = null
     }
-    const o = s.opponent
+    const o = s.opponent, b = s.ball, previousX = o.x
     if (o.plant > 0) o.plant = Math.max(0, o.plant - h)
     else {
       o.drag = Math.max(0, o.drag - h)
-      const target = b.lastHit === 'player' ? clamp(b.x + b.vx * Math.max(0, (-8 - b.z) / b.vz), -3.9, 3.9) : 0
+      const target = b.lastHit === 'player' ? clamp(b.x + b.vx * Math.max(0, (o.z - b.z) / b.vz), -3.9, 3.9) : 0
       const speed = o.drag > 0 ? DRAG_SPEED : RUN_SPEED
       o.x += clamp(target - o.x, -speed * h, speed * h)
     }
+    o.vx = (o.x - previousX) / h
     if (b.lastHit === 'player' && b.bounces > 0 && Math.abs(b.z - o.z) < 1.2 &&
         Math.abs(b.x - o.x) < 1.05 && b.y > .55 && b.y < 2.7 && s.cooldown <= 0) {
       s.rally++

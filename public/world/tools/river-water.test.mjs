@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as T from 'three'
 import { cinematicQuality, TIERS } from '../engine/quality-core.js'
+import { makeBanks } from '../game/river-banks.js'
 import { makeRiverWater, riverHeight } from '../game/river-water.js'
 
 function setup(tier = 'high') {
@@ -45,6 +46,33 @@ test('the launch and the water use a repeatable, bounded swell', () => {
   update({ time: 3 })
   assert.equal(water.height(-42, -316, 3), riverHeight(-42, -316, 3))
   water.dispose()
+})
+
+test('the foam meets all four bridge footings at the waterline, including the ends facing the current', () => {
+  const { water, object, scene } = setup()
+  makeBanks(T, scene, { sun: new T.Vector3(0, 1, 0), night: 0, quality: cinematicQuality('high') })
+  const { uBridgeZ, uPier } = object('water').material.uniforms
+  const [x, halfWidth, halfLength] = uPier.value.toArray()
+  for (const [i, name] of ['arches', 'truss'].entries()) {
+    const bridge = scene.getObjectByName('river:' + name)
+    for (const side of [-1, 1]) {
+      const center = new T.Vector3(side * x, 0, uBridgeZ.value.getComponent(i))
+      for (const axis of ['x', 'z']) for (const sign of [-1, 1]) {
+        const direction = new T.Vector3()
+        direction[axis] = sign
+        const ray = new T.Raycaster(center, direction)
+        const [hit] = ray.intersectObject(bridge)
+        assert.ok(hit)
+        assert.ok(Math.abs(hit.distance - (axis === 'x' ? halfWidth : halfLength)) < .001)
+      }
+    }
+  }
+  water.dispose()
+  scene.traverse(o => {
+    o.geometry?.dispose()
+    o.material?.map?.dispose()
+    o.material?.dispose()
+  })
 })
 
 test('turns bend the wake round the actual stern path at 30, 60 and 120 Hz', () => {

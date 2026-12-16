@@ -141,3 +141,60 @@ test('the open line is the quicker way through Jules, identically at 30, 60 and 
   assert.equal(cross[0].winners, 0)
   assert.ok(line[0].time < cross[0].time)
 })
+
+test('SET plants immediately and lets one stick place the shot without dragging the receiver', () => {
+  const s = createTennisMatch()
+  step(s, 20, { move: { x: 1 } })
+  const x = s.player.x
+  assert.ok(x > 0 && s.player.vx > 0)
+  step(s, 20, { guardHeld: true, move: { x: -.6, z: -.8 } })
+  assert.deepEqual([s.player.set, s.player.vx, s.player.vz], [true, 0, 0])
+  assert.deepEqual([s.player.x, s.player.z, s.aim], [x, 8.2, -.6])
+  step(s, 1, { guardHeld: true, move: { x: -.6 }, primaryPressed: true })
+  assert.ok(Math.abs(tennisLanding(s.ball).x + .6 * 3.4) < .01)
+  step(s, 10, { move: { x: -1 } })
+  assert.ok(!s.player.set && s.player.x < x)
+})
+
+test('two thumbs can release SET and the stick in either order before swinging', () => {
+  for (const release of [{ guardHeld: true }, { move: { x: -.7 } }]) {
+    const s = createTennisMatch()
+    step(s, 8, { guardHeld: true, move: { x: -.7 } })
+    step(s, 1, release)
+    step(s, 10)
+    assert.equal(s.aim, -.7)
+    step(s, 1, { primaryPressed: true })
+    assert.ok(tennisLanding(s.ball).x < -2)
+    step(s)
+    assert.equal(s.aim, 0, 'the aim was for one shot')
+  }
+})
+
+test('a tap keeps its aim until the player steers again, then releasing the stick aims middle', () => {
+  const s = createTennisMatch()
+  const pointerAim = { x: .8, y: 0 }
+  step(s, 12, { pointerAim })
+  assert.equal(s.aim, .8)
+  step(s, 12, { pointerAim, move: { x: -1 } })
+  assert.equal(s.aim, -1)
+  step(s, 12, { pointerAim })
+  assert.equal(s.aim, 0)
+  step(s, 1, { pointerAim: { ...pointerAim }, primaryPressed: true })
+  assert.ok(tennisLanding(s.ball).x > 2, 'tapping the same spot again takes control')
+})
+
+test('practice gives more time to read the same feed and rematch seeds change the live rally', () => {
+  function reply(mode, seed, feeds) {
+    const s = createTennisMatch({ mode, seed })
+    s.feeds = feeds
+    swingTennis(s)
+    for (let i = 0; i < 300 && s.ball?.lastHit === 'player'; i++) step(s)
+    const land = tennisLanding(s.ball)
+    return { x: land.x, flight: (land.z - s.ball.z) / s.ball.vz }
+  }
+  const practice = reply('practice', 17, 2), match = reply('match', 17, 2)
+  assert.equal(practice.x, match.x)
+  assert.ok(practice.flight > match.flight + .15)
+  assert.deepEqual(reply('match', 17, 0), reply('match', 17, 0))
+  assert.notEqual(reply('match', 17, 0).x, reply('match', 18, 0).x)
+})

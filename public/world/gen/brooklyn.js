@@ -1,6 +1,6 @@
 /** Authored metre-scale brownstones and street furniture for the opening block. */
 import { makeRng } from '../engine/state.js'
-import { emitSurfaceTiles } from './roads.js'
+import { emitSurfaceTiles, emitPavement, SIDEWALK_Y } from './roads.js'
 import { emitProp } from './props.js'
 import { emitBranch, emitLeafCluster } from './foliage.js'
 
@@ -211,22 +211,26 @@ export function buildBrownstoneRow(set, atlas, row, tag = 'brownstone') {
     box({ x: -width*0.26, y: h+1.22, z: -f+2, w: 0.9, h: 0.12, d: 1.1, color: trim })
 
     if (!retail) {
-      const top = 1.18, run = 2.4, stepCount = 6
+      const top = 1.18, run = 2.4, stepCount = 6, stairWidth = 1.78
+      const rise = top - SIDEWALK_Y
       for (let step = 0; step < stepCount; step++) {
-        const stepH = 0.22 + (top-0.22)*(1-step/stepCount)
-        box({ x: doorX, y: stepH/2, z: f+(step+0.5)*run/stepCount, w: 1.78, h: stepH, d: run/stepCount+0.015, color: stone })
+        const stepH = SIDEWALK_Y + rise*(1-step/stepCount)
+        box({ x: doorX, y: stepH/2, z: f+(step+0.5)*run/stepCount, w: stairWidth, h: stepH, d: run/stepCount+0.015, color: stone })
       }
+      const center = point(doorX,0,f+run/2)
+      colliders.push({ type: 'ramp', tag: 'stoop', x: center.x, z: center.z, w: stairWidth, d: run, ry: yaw, h: rise, baseHeight: SIDEWALK_Y, steps: stepCount })
+      // Only the ironwork blocks the player. Leave the middle open for walking.
+      const railTop = f+0.15, railFoot = f+run-0.08, thickness = 0.065
       for (const side of [-1,1]) {
         const x = doorX+side*0.82
-        rail([x,top+0.94,f+0.15],[x,1.13,f+run-0.08],0.065)
-        for (let i=0;i<6;i++) { const t=i/5; const z=f+0.15+t*(run-0.23); const y=top+(0.25-top)*t; rail([x,y,z],[x,y+0.92,z],0.035) }
+        rail([x,top+0.94,railTop],[x,1.13,railFoot],thickness)
+        for (let i=0;i<6;i++) { const t=i/5; const z=railTop+t*(railFoot-railTop); const y=top+(0.25-top)*t; rail([x,y,z],[x,y+0.92,z],0.035) }
+        const post = point(x,0,(railTop+railFoot)/2)
+        colliders.push({ type: 'box', tag: 'stoop-rail', x: post.x, z: post.z, hx: thickness/2, hz: (railFoot-railTop)/2, ry: yaw, height: top+0.94 })
       }
-      // Basement area railings stop before the door; sidewalks retain a clear
-      // walking strip and only the house/stoop footprints are solid.
+      // Basement area railings stop before the door.
       for (let x=-width/2+0.18; x<doorX-1.05; x+=0.23) rail([x,0.24,f+1.08],[x,1.18,f+1.08],0.028)
       rail([-width/2+0.12,1.12,f+1.08],[doorX-1.08,1.12,f+1.08],0.052)
-      const stoopPoint = point(doorX,0,f+run/2)
-      colliders.push({ type: 'box', x: stoopPoint.x, z: stoopPoint.z, hx: 0.88, hz: run/2, ry: yaw, height: top, tag: 'stoop' })
     } else {
       const awningColor = identity === 'records' ? '#28483c' : identity === 'club' ? '#3d2d40' : ['#294e43','#354b5b','#6e3430','#4e5440'][house%4]
       box({ y: 3.03, z: f+0.36, w: width-0.22, h: 0.38, d: 0.8, color: awningColor })
@@ -301,7 +305,7 @@ export function buildBrooklynBlock(set, atlas, propsData, landmark) {
   set.opaque.billboard({x:-430.2,y:1.32,z:-138.589,w:.59,h:.84,ry:Math.PI,color:'#ffffff',rect:atlas.uv('cafe-menu')})
   // Paving is laid at the curb elevation, in separate rectangles that leave
   // the garage driveway open. The road graph supplies the connecting asphalt.
-  for (const patch of landmark.paving || []) emitSurfaceTiles(set.opaque,{x:patch.x,y:0.221,z:patch.z,w:patch.w,d:patch.d,color:'#ffffff',rect:atlas.uv('sidewalk')},8)
+  for (const patch of landmark.paving || []) emitPavement(set.opaque,colliders,{x:patch.x,y:0.221,z:patch.z,w:patch.w,d:patch.d,color:'#ffffff',rect:atlas.uv('sidewalk')})
   for (const tree of landmark.trees || []) colliders.push(streetTree(set,atlas,tree))
   const rng=makeRng('brooklyn-lamps')
   for (const lamp of landmark.lamps || []) { const collider=emitProp(set,atlas,propsData,'streetlight-heritage',lamp.x,0,lamp.z,0,rng); if(collider)colliders.push(collider) }
@@ -319,9 +323,9 @@ export function buildMusicVenue(set, atlas, propsData, landmark) {
   const spec = landmark.frontage
   const colliders = []
   for (const row of spec.rows) colliders.push(...buildBrownstoneRow(set, atlas, row, landmark.type))
-  for (const patch of spec.paving || []) emitSurfaceTiles(set.opaque, {
+  for (const patch of spec.paving || []) emitPavement(set.opaque, colliders, {
     x: patch.x, y: 0.222, z: patch.z, w: patch.w, d: patch.d, color: '#ffffff', rect: atlas.uv('sidewalk'),
-  }, 8)
+  })
   const rng = makeRng('music-venue:' + landmark.id)
   for (const planter of spec.planters || []) {
     const collider = emitProp(set, atlas, propsData, 'planter-tree', planter.x, 0, planter.z, 0, rng)

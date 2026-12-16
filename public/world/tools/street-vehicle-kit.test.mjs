@@ -98,3 +98,45 @@ test('fleet handling and motor voices distinguish sports, service and heavy ride
   assert.equal(Object.values(data.parked.curated).filter(list=>list.includes('track-coupe')).length,1)
   for(const id of ['yellow-cab','rideshare-sedan','rideshare-suv','coupe-sport','delivery-truck','pickup'])assert.ok(traffic.archetypes.includes(id),`${id} ordinary traffic`)
 })
+
+test('mixed traffic seats one human at the left wheel or a roof pod, both retire on claim', async () => {
+  const { createTrafficCabins } = await import('../gen/traffic-cabins.js')
+  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera()
+  const cabins = createTrafficCabins(scene, atlas, traffic.archetypes.length)
+  const [humans, pods] = scene.children
+  const rides = traffic.archetypes.map((id, i) => {
+    const mesh = makeVehicle(data, id, i, material, atlas, {})
+    scene.add(mesh)
+    mesh.position.set(2 * i, 0, -7)
+    mesh.rotation.y = .72 * i
+    mesh.updateMatrixWorld()
+    return { mesh, traffic: true, automatic: id === 'rideshare-sedan', driverLook: i % 4 }
+  })
+  cabins.update(rides, camera)
+  let human = 0, pod = 0
+  for (const { mesh, automatic } of rides) {
+    const matrix = new THREE.Matrix4()
+    if (automatic) pods.getMatrixAt(pod++, matrix)
+    else humans.getMatrixAt(human++, matrix)
+    const point = mesh.worldToLocal(new THREE.Vector3().setFromMatrixPosition(matrix))
+    const seat = mesh.userData.driverSeat
+    if (automatic) assert.ok(Math.abs(point.x) < .001 && point.y > seat.roof)
+    else {
+      assert.ok(point.x > 0 && point.y > seat.belt && point.y < seat.roof)
+      assert.ok(point.z > seat.cabRear && point.z < seat.cabFront)
+    }
+  }
+  assert.equal(humans.count, human)
+  assert.equal(pods.count, pod)
+  assert.ok(human > pod && pod > 0)
+  rides[0].occupied = true
+  rides[1].traffic = false
+  cabins.update(rides, camera)
+  assert.equal(humans.count, human - 1)
+  assert.equal(pods.count, pod - 1)
+  camera.position.z = 100
+  cabins.update(rides, camera)
+  assert.equal(humans.visible || pods.visible, false)
+  cabins.dispose()
+  assert.equal(scene.children.length, rides.length)
+})

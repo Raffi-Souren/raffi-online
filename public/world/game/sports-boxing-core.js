@@ -22,8 +22,11 @@ export function boxingCue(model) {
   return {wind,close,counter,guardNow:wind<=timingWindow}
 }
 const fighter = (z) => ({x:0,z,yaw:z>0?Math.PI:0,stamina:100,guarding:false,guardTime:0,attack:null,cooldown:0,recovery:0,counterUntil:0,speed:0})
-export function createBoxingMatch({mode='match',duration=55,target=9}={}) {
-  return {mode,phase:'ready',phaseTime:1.4,time:0,timeLeft:duration,target,player:fighter(1.5),opponent:fighter(-1.5),score:{player:0,opponent:0},defenses:0,perfectGuards:0,counters:0,turn:0,events:[],status:'Touch gloves. Keep it light.',statusTime:1.4,winner:null}
+export function createBoxingMatch({mode='match',duration=55,target=9,seed=27183}={}) {
+  // Vary the circling angle and the pauses between exchanges. Her two jabs,
+  // body shot, guard cue and counter windows stay readable on every rematch.
+  const orbit = (seed >>> 16) / 65536 * Math.PI * 2
+  return {mode,seed:seed>>>0,orbit,phase:'ready',phaseTime:1.4,time:0,timeLeft:duration,target,player:fighter(1.5),opponent:fighter(-1.5),score:{player:0,opponent:0},defenses:0,perfectGuards:0,counters:0,turn:0,events:[],status:'Touch gloves. Keep it light.',statusTime:1.4,winner:null}
 }
 function say(model,text,seconds=.8){model.status=text;model.statusTime=seconds}
 function finish(model){model.phase='done';model.winner=model.score.player===model.score.opponent?'draw':model.score.player>model.score.opponent?'player':'opponent';model.player.attack=model.opponent.attack=null;model.player.guarding=model.opponent.guarding=false;model.events.push({type:'bell'})}
@@ -75,7 +78,10 @@ function stepAttack(model,who,dt){
   if(!a)return
   a.elapsed+=dt
   if(!a.resolved&&a.elapsed>=a.impactAt){a.resolved=true;impact(model,who);if(who==='opponent')p.recovery=.8}
-  if(a.elapsed>=a.duration){p.attack=null;if(who==='opponent')p.cooldown=model.mode==='practice'?2.0:1.2}
+  if(a.elapsed>=a.duration){
+    p.attack=null
+    if(who==='opponent')p.cooldown=model.mode==='practice'?2.0:1.2+.16*Math.sin(model.orbit*model.turn)
+  }
 }
 function move(p,x,z,speed,dt){
   const magnitude=Math.max(1,Math.hypot(x,z)),oldX=p.x,oldZ=p.z
@@ -103,7 +109,7 @@ export function stepBoxing(model,dt,input={}){
     const gap=distance(p,o)
     if(!o.attack){
       const towards=gap>1.1?1:gap<.92?-.7:0
-      const drift=Math.sin(model.time*.7)*.22
+      const drift=Math.sin(model.time*.7+model.orbit)*.22
       move(o,(p.x-o.x)/Math.max(.01,gap)*towards+drift,(p.z-o.z)/Math.max(.01,gap)*towards,model.mode==='practice'?.95:1.3,h)
       o.guarding=o.cooldown>.5&&model.turn%3===1
       if(o.cooldown<=0&&gap<1.23){begin(model,'opponent',model.turn++%3===2?'body':'jab');o.guarding=false}
