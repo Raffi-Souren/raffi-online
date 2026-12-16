@@ -1,4 +1,4 @@
-import { recoveryFor } from './boot-recovery.js'
+import { createFirstFrameGate, recoveryFor } from './boot-recovery.js'
 import { createStreetCombat } from '../game/street-combat.js'
 import { buildSkateRails } from '../gen/skate-park.js'
 import { buildBlueLoft, buildFlock } from '../gen/blue-loft.js'
@@ -119,6 +119,7 @@ import {
 let hostActive = true
 const embedded = window.parent !== window
 let graphicsFailed = false
+const firstFrame = createFirstFrameGate(window, () => hostActive, () => graphicsFailed)
 let actorBatcher = null
 let playerCharacter = null
 let nearCharacters = null
@@ -155,6 +156,7 @@ window.addEventListener('message', (event) => {
   }
   if (!value || typeof value !== 'object' || Array.isArray(value) || Object.keys(value).length !== 2 || value.type !== 'raffi-world:activity' || typeof value.active !== 'boolean') return
   hostActive = value.active
+  firstFrame.changed()
   setAudioActive(hostActive && !document.hidden && (!state.paused || state.storyPlayingMusic || state.sportsPlayingSound))
   // A hidden iframe may stop receiving animation frames entirely.
   syncHostedMix()
@@ -904,8 +906,8 @@ async function boot() {
   world.loft = buildBlueLoft(world.cityRoot, collision, atlas, materials)
 
   setBoot(0.85, 'parking cars…')
-  const aspect = els.canvas.clientWidth / Math.max(els.canvas.clientHeight, 1)
-  initCamera(aspect)
+  const canvasAspect = () => els.canvas.clientWidth / Math.max(els.canvas.clientHeight, 1)
+  initCamera(canvasAspect())
   setCameraMode('chase')
   initPlayer(gfx.scene, materials, atlas)
   initTapes(gfx.scene)
@@ -1174,10 +1176,13 @@ async function boot() {
   }
   initDebug({ root: els.debugRoot, readout: els.debugReadout, buttons: els.debugButtons }, collision)
 
+  // Keep race results and saves wired while the Arcade is open. Compile the
+  // first frame only when there's a visible city to show it in.
+  if (!(await firstFrame.wait())) return
   applyGrade(state.grade.current, 1)
   setCompliance(0)
   resize()
-  updateCamera(0, state.player, { x: 0, z: 0 }, aspect, world.collision)
+  updateCamera(0, state.player, { x: 0, z: 0 }, canvasAspect(), world.collision)
   actorBatcher?.update(cam.camera)
   renderFrame(cam.camera)
   els.boot?.classList.add('scene-ready')
@@ -1717,6 +1722,7 @@ function showGraphicsError(error, contextLost = false) {
   try { if(data.world && data.missions && data.conversations){validSave=saveSlots().some(slot=>slot.valid);saveChecked=true} } catch {}
   const recovery=recoveryFor(error,{contextLost,validSave,saveChecked})
   graphicsFailed = true
+  firstFrame.changed()
   if (river.active) {
     river.abort()
     document.getElementById('stage').inert = false
@@ -1748,6 +1754,7 @@ document.getElementById('graphics-shelf')?.addEventListener('click', () => {
 })
 document.getElementById('graphics-retry')?.addEventListener('click', () => location.reload())
 document.addEventListener('visibilitychange', () => {
+  firstFrame.changed()
   setAudioActive(!document.hidden && hostActive && (!state.paused || state.storyPlayingMusic || state.sportsPlayingSound))
   syncHostedMix()
 })

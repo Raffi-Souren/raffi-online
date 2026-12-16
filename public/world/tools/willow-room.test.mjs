@@ -6,6 +6,39 @@ import { catalog } from '../../arcade/catalog.js'
 import { ARCADE } from '../game/arcade-core.js'
 import '../../arcade/kit/stage.js'
 
+test('software graphics never wait on the CPU or queue more room frames behind a slow draw', () => {
+  const deleted = []
+  let current = 0, complete = 0
+  const queue = globalThis.willowFrameQueue({
+    SYNC_GPU_COMMANDS_COMPLETE: 1, TIMEOUT_EXPIRED: 2, ALREADY_SIGNALED: 3,
+    fenceSync(type, flags) {
+      assert.equal(type, this.SYNC_GPU_COMMANDS_COMPLETE)
+      assert.equal(flags, 0)
+      return ++current
+    },
+    clientWaitSync(fence, flags, timeout) {
+      assert.equal(flags, 0)
+      assert.equal(timeout, 0)
+      return fence <= complete ? this.ALREADY_SIGNALED : this.TIMEOUT_EXPIRED
+    },
+    deleteSync(fence) { deleted.push(fence) },
+  })
+  const frame = () => { if (queue.ready()) queue.submitted() }
+  frame()
+  for (let i = 0; i < 60; i++) frame()
+  assert.equal(current, 1)
+  assert.deepEqual(deleted, [])
+  complete++
+  frame()
+  frame()
+  assert.equal(current, 2)
+  assert.deepEqual(deleted, [1])
+  complete++
+  assert.equal(queue.ready(), true)
+  assert.equal(queue.ready(), true)
+  assert.deepEqual(deleted, [1, 2])
+})
+
 test('counter and neon sign are tappable without attracting ceiling, poster or floor taps', () => {
   const hit = (x, y, z) => globalThis.hitsWillowBar({
     origin: { x: 0, y: 1.4, z: 4.02 }, direction: { x, y, z },
@@ -80,4 +113,24 @@ test('the camera takes the short turn and squares up before the final push', () 
   assert.ok(move(.5).yaw > 3.1)
   assert.equal(move(1).z, -1)
   assert.equal(move(1).x, 0)
+})
+
+test('an occupied renderer preserves camera travel but discards time spent paused', () => {
+  let busy = true
+  const queue = globalThis.willowFrameQueue({
+    fenceSync: () => ({}), TIMEOUT_EXPIRED: 1,
+    clientWaitSync: () => busy ? 1 : 2,
+    deleteSync() {},
+  })
+  queue.submitted()
+  for (let i = 0; i < 3; i++) assert.equal(queue.motionStep(.016), null)
+  busy = false
+  assert.equal(queue.motionStep(.016), .064)
+  assert.equal(queue.motionStep(.016), .016)
+  queue.submitted()
+  busy = true
+  assert.equal(queue.motionStep(.016), null)
+  queue.pause()
+  busy = false
+  assert.equal(queue.motionStep(.016), .016)
 })

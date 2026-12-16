@@ -31,6 +31,15 @@ export const CHANGE_KINDS: Record<ChangeKind, { mark: string; label: string }> =
 
 export const CHANGELOG: readonly ChangeDay[] = [
   {
+    date: "2026-12-16",
+    changes: [
+      { kind: "new", open: "world", text: "The East River Three. Catch and release a bluefish, a striped bass and a flounder to fill your card. Your best lengths stay with you when you step ashore and board again in the same visit." },
+      { kind: "tweak", open: "world", text: "The boat leaves the pier on a free ride. Open the log to race the six buoy gates. A missed gate points you back and the reel gives you longer to ease off." },
+      { kind: "fix", open: "world", text: "The city waits to draw its first frame while you’re in Willow Arcade. Back to city also has less work to finish on computers using software graphics." },
+      { kind: "fix", open: "world", text: "Lifting your thumb after a World action no longer taps through to the panel it opened. You can finish reading the folded note at Blue Loft." },
+    ],
+  },
+  {
     date: "2026-12-15",
     changes: [
       { kind: "new", open: "room", text: "The room TV has a third channel. Turn to 09 for MTV Teenage Angst: music videos from I’m Just a Kid to Holiday." },

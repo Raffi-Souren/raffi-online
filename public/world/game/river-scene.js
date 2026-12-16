@@ -88,7 +88,7 @@ export function makeRiverScene(T, scene, camera, { tier, hour, reduced }) {
       yaw, turn * .19, 'YXZ')
     rod.update({ ...fish, active, x, z, yaw, time, waterHeight: water.height, reduced })
     marks.forEach((pair, i) => {
-      pair.visible = !active && (i === boat.gate || i === boat.gate + 1)
+      pair.visible = boat.racing && !active && (i === boat.gate || i === boat.gate + 1)
       if (pair.visible) pair.position.y = water.height(pair.position.x, pair.position.z, time)
     })
 

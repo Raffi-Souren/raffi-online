@@ -24,16 +24,16 @@
   display: flex; align-items: center; justify-content: space-between;
 }
 #east-river header { top: calc(var(--safe-t) + 10px) }
-#east-river header div, #river-guide, #river-log:not(:empty) {
+#east-river header div, #river-guide, #east-river #river-log {
   text-shadow: 0 1px 3px #071d31; background: var(--glass); padding: 5px 14px; border-radius: 13px;
 }
 #east-river header strong, #river-guide b, #river-break strong {
   display: block; font: 700 18px/1.1 var(--display); letter-spacing: .05em;
 }
-#east-river header span, #river-guide span, #river-log { font-size: 12px }
+#east-river header span, #river-guide span, #east-river #river-log { font-size: 12px }
 #river-guide, #river-log { position: absolute; top: calc(var(--safe-t) + 72px); pointer-events: none }
 #river-guide { left: max(var(--safe-l), 12px) }
-#river-log { right: max(var(--safe-r), 12px) }
+#river-log { right: max(var(--safe-r), 12px); pointer-events: auto }
 #east-river footer { bottom: calc(var(--safe-b) + 14px); justify-content: center }
 #river-sail { width: min(100%, 850px); display: flex; align-items: end; justify-content: space-between }
 #east-river :is(.choices,.helm) { display: flex; align-items: center; justify-content: center; gap: 8px }
@@ -55,9 +55,30 @@
   position: absolute; inset: 0; margin: auto; height: fit-content; max-height: 94%; overflow: auto;
   padding: 18px; background: #092333fa; box-shadow: 0 0 0 100vmax #03182991;
 }
-#river-break strong { font-size: 25px; color: var(--buoy) }
+#river-card {
+  background: #fff3d6; color: #133747; text-align: left; padding: 14px; border-radius: 9px;
+  border-top: 5px solid #e69048;
+}
+#river-card div { font: 700 10px/1.4 system-ui; text-transform: uppercase; letter-spacing: .13em }
+#river-card strong { font-size: 26px; margin: 5px 0 }
+#river-card ul { margin: 10px 0; padding: 0; border-bottom: 1px dashed #13374770 }
+#river-card li {
+  display: grid; grid-template-columns: 1fr auto; align-items: center;
+  padding: 6px 0; border-top: 1px dashed #13374770;
+}
+#river-card li span { font-size: 12px; color: #405d61 }
+#river-card output { grid-area: 1 / 2 / span 2; min-width: 64px; text-align: center }
+#river-card .landed, #river-card.complete #river-stamp {
+  width: fit-content; padding: 3px 6px; color: #00624f; border: 2px solid; border-radius: 5px;
+  transform: rotate(-3deg);
+}
+#river-card.complete #river-stamp { transform: rotate(-1deg) }
+#river-break .choices button { flex: 1 }
+#river-course { font-size: 13px }
+#river-break { touch-action: pan-y; overscroll-behavior: contain }
+#river-break button { touch-action: manipulation }
 #river-break small { color: #bcdded }
-#east-river:has(#river-break:not([hidden])) :is(header,footer) { visibility: hidden }
+#east-river:has(#river-break:not([hidden])) :is(header,footer,#river-log,#river-guide) { visibility: hidden }
 @media (max-width: 530px) {
   #east-river .choices { gap: 4px }
   #east-river #river-sail .choices { position: absolute; bottom: 65px; left: 0; right: 0 }
@@ -65,7 +86,9 @@
   #east-river header button { padding-inline: 11px }
   #east-river header div { padding-inline: 8px }
   #river-guide span { font-size: 11px }
-  #river-log:not(:empty) { padding-inline: 6px }
+  #river-guide { padding-inline: 9px }
+  #river-guide b { font-size: 16px }
+  #east-river #river-log { padding-inline: 6px }
 }
 @media (max-height: 450px) {
   #east-river header { top: calc(var(--safe-t) + 4px) }
@@ -74,4 +97,14 @@
   #river-guide { top: 60px }
   #river-break { width: min(94%, 600px); gap: 5px; padding: 9px }
   #river-break small { display: none }
+  #river-card { padding: 6px 10px }
+  #river-card li { padding: 2px 0 }
+  #river-card strong { font-size: 20px; margin: 1px 0 }
+  #river-card ul { margin: 4px 0 }
+}
+@media (max-height: 520px) and (min-width: 560px) {
+  #river-break { width: min(94%, 650px); grid-template-columns: 1fr 1fr; align-items: center }
+  #river-card { grid-row: 1 / span 4 }
+  #river-break small { display: none }
+  #river-break button { padding-inline: 8px }
 }

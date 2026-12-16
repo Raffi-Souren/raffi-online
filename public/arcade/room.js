@@ -44,6 +44,12 @@ function focusRoom() {
   canvas.focus({ preventScroll: true })
 }
 
+function device(gl) {
+  const debug = gl?.getExtension('WEBGL_debug_renderer_info')
+  const gpu = debug ? gl.getParameter(debug.UNMASKED_RENDERER_WEBGL) : ''
+  return classifyGpu(gpu, { mobile: matchMedia('(pointer: coarse)').matches })
+}
+
 window.addEventListener('message', e => {
   if (e.origin !== location.origin || e.source !== parent || e.data?.type !== 'willow:control') return
   const { action, value } = e.data
@@ -85,13 +91,13 @@ try {
     let tier = params.get('tier')
     if (tier === 'auto') {
       const gl = canvas.getContext('webgl2', { alpha: false, antialias: true, powerPreference: 'high-performance' })
-      const debug = gl?.getExtension('WEBGL_debug_renderer_info')
-      const gpu = debug ? gl.getParameter(debug.UNMASKED_RENDERER_WEBGL) : ''
-      tier = startPlan(classifyGpu(gpu, { mobile: matchMedia('(pointer: coarse)').matches })).tier
+      tier = startPlan(device(gl)).tier
     }
     stage = window.makeStage(canvas, catalog, {
       files: Object.fromEntries(surfaces.map(id => [id, './surfaces/' + id + '.webp'])),
       quality: cinematicQuality(tier),
+      // The city can pass an explicit tier on re-entry. Check this canvas too.
+      software: gl => device(gl) === 'software',
       zoom: moving => tell('zoom', moving),
       select, launch, shift, flat,
       ready() {

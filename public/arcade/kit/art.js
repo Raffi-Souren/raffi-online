@@ -1,6 +1,6 @@
 // In-room illustration. All textures are drawn locally. The same images
 // appear on the light boxes and instruction decals without network access.
-window.roomArt = function (T) {
+window.roomArt = function (T, anisotropy = 4) {
   let seed = 811;
   const rnd = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
   const pale = '#fff3cd',
@@ -13,7 +13,7 @@ window.roomArt = function (T) {
     paint(c, w, h);
     const map = new T.CanvasTexture(page);
     map.colorSpace = T.SRGBColorSpace;
-    map.anisotropy = 4;
+    map.anisotropy = anisotropy;
     return map;
   }
   function rect(c, color, x, y, w, h) {

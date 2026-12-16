@@ -9,7 +9,21 @@ export const species = ['Bluefish', 'Striped bass', 'Summer flounder']
 
 export function createBoat() {
   return { x: 0, z: 320, yaw: 0, yawRate: 0, speed: 0, cruise: true,
-    gate: 0, elapsed: 0, best: null, turn: 0, flash: 0, time: 0 }
+    racing: true, gate: 0, elapsed: 0, best: null, turn: 0, flash: 0, time: 0 }
+}
+
+// Cruise control is the throttle. Sightseeing stays untimed even at full speed.
+export function createCruise() {
+  return { ...createBoat(), racing: false }
+}
+
+export function riverBearing(boat, target) {
+  const angle = Math.atan2(boat.x - target.x, boat.z - target.z) - boat.yaw
+  const turn = Math.atan2(Math.sin(angle), Math.cos(angle))
+  if (Math.abs(turn) < .09) return '↑'
+  if (Math.abs(turn) > Math.PI - .09) return '↓'
+  if (Math.abs(turn) > Math.PI / 2) return turn > 0 ? '↙' : '↘'
+  return turn > 0 ? '↖' : '↗'
 }
 
 // Drag anywhere on the water. The same thumb can bank and accelerate.
@@ -57,6 +71,7 @@ export function stepBoat(boat, { steer = 0, throttle = 0, anchored = false }, dt
       b.speed *= .64
       b.yawRate = 0
     }
+    if (!b.racing) continue
     if (b.gate > 0 && b.gate < channel.length) b.elapsed += h
     const mark = channel[b.gate]
     if (mark && Math.abs(b.z - mark.z) <= 5 && Math.abs(b.x - mark.x) < 16) {
@@ -74,10 +89,35 @@ export function fishingSpot({ x, z }) {
   if (Math.abs(x) > 77) return 2
   return Math.min(Math.abs(z - 100), Math.abs(z + 390)) < 66 ? 1 : 0
 }
+
+// Aim into the habitat, well clear of the bank. The piers line up with the
+// jetties in river-banks.js so the cue leads to something visible.
+const fishingMarks = [
+  ...[100, -390].map(z => ({ x: 0, z, spot: 1 })),
+  ...[320, 198, 0, -230, -490].map(z => ({ x: 0, z, spot: 0 })),
+  ...[-526, -304, -102, 26, 218, 424].map(z => ({ x: 95, z, spot: 2 })),
+  ...[-475, -205, -43, 184, 337, 515].map(z => ({ x: -95, z, spot: 2 })),
+]
+export function riverDestination(boat, book) {
+  const here = fishingSpot(boat)
+  // Leaving the landing, follow the channel to the stone span first.
+  if (here === 0 && boat.z > 100 && !book.has(species[1])) return fishingMarks[0]
+  let next = null, distance = Infinity
+  for (const mark of fishingMarks) {
+    if (mark.spot === here || book.has(species[mark.spot])) continue
+    const d = (boat.x - mark.x) ** 2 + (boat.z - mark.z) ** 2
+    if (d < distance) {
+      next = mark
+      distance = d
+    }
+  }
+  return next
+}
+
 export function createFishing(boat = { x: 0, z: 320 }) {
   const spot = fishingSpot(boat)
   return { phase: 'aim', age: 0, power: 0, cast: 0, progress: 0, tension: 0, pull: 0,
-    spot, species: species[spot], wait: 0, length: 0, reason: '' }
+    ease: false, spot, species: species[spot], wait: 0, length: 0, reason: '' }
 }
 function changePhase(f, phase, reason = '') {
   return { ...f, phase, age: 0, reason }
@@ -120,6 +160,8 @@ export function stepFishing(fish, held, dt) {
         f.pull = surge > 1.45 && surge < 2.18 ? 1 : 0
         f.tension += ((held ? .305 : -.56) + .48 * f.pull) * h
         f.tension = Math.max(.04, f.tension)
+        // Keep the release cue steady until the line has some give again.
+        f.ease = !!f.pull || f.tension > .72 || (f.ease && f.tension > .4)
         if (held) f.progress += (f.pull ? .063 : .23) * h
         else if (f.tension < .18) f.progress = Math.max(0, f.progress - .11 * h)
         if (f.tension >= 1) f = changePhase({ ...f, tension: 1 }, 'away', 'Line snapped. Ease off as it pulls.')
