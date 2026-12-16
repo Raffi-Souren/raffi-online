@@ -1,6 +1,23 @@
 import { inspectIntentLanguage } from './intent-language.js'
 /** Park choices and persistent sports records. No rendering or browser effects. */
 export const SPORT_IDS = ['tennis', 'soccer', 'boxing']
+// Only completed matches advance this sport's sequence. A restored save,
+// practice and watching all give the same opening as the next match.
+export function sportSeed(record) {
+  return (27183 + Math.imul(record.played, 0x9e3779b9)) >>> 0
+}
+
+// Keep the target fixed throughout play. A beaten target becomes a record
+// only after settlement, even if the player lost the match.
+export function sportChallenge(record, value = 0) {
+  const current = Math.min(1000000, Math.max(0, Math.round(value)))
+  const previous = record.best
+  return {
+    previous, current, target: Math.min(1000000, previous + 1),
+    improved: current > previous,
+    next: Math.min(1000000, Math.max(previous, current) + 1),
+  }
+}
 export function emptySportsProgress() { return Object.fromEntries(SPORT_IDS.map(id => [id,{played:0,wins:0,best:0,medal:false,lastWon:null}])) }
 export function validateSportsProgress(value) {
   if(value==null)return {ok:true,state:emptySportsProgress()}
@@ -13,7 +30,7 @@ export function recordSportResult(progress,id,result){
   const next=structuredClone(progress)
   if(!SPORT_IDS.includes(id)||typeof result?.won!=='boolean'||!Number.isFinite(result.bestMetric))return {state:next,newMedal:false}
   const row=next[id],newMedal=result.won&&!row.medal
-  row.played=Math.min(1000000,row.played+1);row.wins=Math.min(row.played,row.wins+(result.won?1:0));row.best=Math.max(row.best,Math.min(1000000,Math.max(0,Math.round(result.bestMetric))));row.medal||=result.won;row.lastWon=result.won
+  row.played=Math.min(1000000,row.played+1);row.wins=Math.min(row.played,row.wins+(result.won?1:0));row.best=Math.max(row.best,sportChallenge(row,result.bestMetric).current);row.medal||=result.won;row.lastWon=result.won
   return {state:next,newMedal}
 }
 // Only a finished match, reported once by the game that is still on court,

@@ -34,6 +34,7 @@ export function actorCollisionBodies(objects, x, z, ignored = null, reach = 12, 
         hz: (info.length * sz) / 2,
         ry: -(object.rotation?.y || 0),
         tag: 'vehicle',
+        mass: info.handling?.mass,
       })
     }
   }

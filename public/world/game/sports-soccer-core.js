@@ -11,14 +11,21 @@ export const KEEPER = { index: 3, zone: -4, range: 7.5, read: .45, lean: .22, di
 const GOAL = { x: 0, z: -12 }
 const FIRST_TOUCH = .35
 
-export function createSoccerMatch({ mode = 'match', duration = 90, target = 3 } = {}) {
+export function createSoccerMatch({ mode = 'match', duration = 90, target = 3, seed = 27183 } = {}) {
   const s = { mode, phase: 'kickoff', remaining: duration, target, reset: .8, clock: 0, accumulator: 0, pendingPass: false, pendingShot: false, score: [0, 0], completedPasses: 0, shots: 0, tackles: 0, bestChain: 0, chain: 0, lastPasser: null, receiver: null, receiverLock: 0, events: [], status: 'Your ball. Find a passing lane.', actors: [
     { id: 'player', team: 0, x: -2.6, z: 5.4, yaw: Math.PI, cooldown: 0, heldFor: 0, speed: 0 },
     { id: 'nico', team: 0, x: 3.4, z: 2.5, yaw: Math.PI, cooldown: 0, heldFor: 0, speed: 0 },
     { id: 'imani', team: 1, x: -2.4, z: -3, yaw: 0, cooldown: 0, heldFor: 0, speed: 0 },
     { id: 'mateo', team: 1, x: 2.8, z: -7, yaw: 0, cooldown: 0, heldFor: 0, speed: 0 },
   ], ball: { x: -2.6, y: .18, z: 4.7, vx: 0, vy: 0, vz: 0, owner: 0, lastTeam: 0, freeTime: 0 } }
-  for (const actor of s.actors) Object.assign(actor, { vx: 0, vz: 0, stride: 0, protect: 0 })
+  // Switch the opening flank on a rematch. Nico's wider runs open a new
+  // passing lane, with the same speed, reach and first touch on both sides.
+  s.seed = seed >>> 0
+  s.flank = s.seed % 2 ? 1 : -1
+  s.spread = (s.seed >>> 16) / 65536
+  s.actors[1].x += s.spread
+  for (const actor of s.actors) Object.assign(actor, { x: actor.x * s.flank, vx: 0, vz: 0, stride: 0, protect: 0 })
+  s.ball.x = s.actors[0].x
   s.buffer = 0
   s.aim = 0
   s.readAim = 0
@@ -176,7 +183,7 @@ function resetAfterGoal(s, scoringTeam) {
   if (s.mode === 'match' && s.score[scoringTeam] >= s.target) { s.phase = 'done'; return }
   s.phase = 'kickoff'; s.reset = 1.8
   const restart = s.score[0] + s.score[1]
-  const flank = restart % 2 ? -1 : 1
+  const flank = s.flank * (restart % 2 ? -1 : 1)
   for (const [i, p] of s.actors.entries()) {
     const attacking = p.team !== scoringTeam, side = p.team === 0 ? 1 : -1
     const x = i % 2 ? 2.8 + (restart % 3) * .35 : -2.4
@@ -226,7 +233,8 @@ function ai(s, index, dt) {
     const owner = s.actors[b.owner]
     const side = owner.x < 0 ? 1 : -1
     // An actual passing lane ahead of the carrier, not a second ball chaser.
-    moveActor(p, { x: side * 4.5, z: clamp(owner.z + direction * 4.4, -9, 9) }, 3.9, dt)
+    const width = index === 1 ? 4.5 + s.spread : 4.5
+    moveActor(p, { x: side * width, z: clamp(owner.z + direction * 4.4, -9, 9) }, 3.9, dt)
   } else if (b.owner === null) {
     const lead = Math.min(.32, distance(p, b) / 18)
     const intercept = { x: b.x + b.vx * lead, z: b.z + b.vz * lead }

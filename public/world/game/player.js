@@ -7,7 +7,7 @@
  */
 
 import * as THREE from 'three'
-import { state, data, clamp, bus } from '../engine/state.js'
+import { state, data, clamp, bus, device } from '../engine/state.js'
 import { movementBasis, getCameraMode } from '../engine/camera.js'
 import { resolveCircle, slideCircle, clampToBounds, stepVehicle } from '../engine/physics.js'
 import { actorCollisionBodies } from '../engine/actor-collisions.js'
@@ -47,6 +47,8 @@ export const player = {
   skatePose: null,
   trickScore: 0,
   trickChain: 0,
+  /** Clean distance in metres, per rail for this visit. */
+  railBests: new Map(),
   lastLanding: -10,
   /**
    * Last committed turn direction (-1 | 0 | 1). Gives U-turns a stable spin:
@@ -290,6 +292,7 @@ export function exitVehicle(collisionWorld = null) {
   v.stuckFrames = 0
   player.vehicle = null
   player.skatePose = null
+  player.group.rotation.z = 0
   state.mode = 'foot'
   resetTraversal(true)
   state.player.vehicle = null
@@ -521,6 +524,7 @@ function updateDriving(dt, input, world, beatPhase = 0) {
     Object.assign(state.player,{x:v.x,y:v.y,z:v.z,yaw:v.yaw,speed:v.speed,vx:Math.sin(v.yaw)*v.speed,vz:Math.cos(v.yaw)*v.speed})
     syncRiderVisual(v);syncMarker(v.x,v.y,v.z,1)
     if (ride.done) finishGrind(ride.points)
+    else cueGrind(player.grind, input.padActive)
     return
   }
   const inputMag = Math.hypot(input.move.x, input.move.y)
@@ -580,7 +584,13 @@ function updateDriving(dt, input, world, beatPhase = 0) {
     player.skatePose=kickflipPose(player.trick.t,player.trick.duration)
     hop=player.skatePose.boardHop;flip=player.skatePose.flip
     const grind=catchGrind(v,player.trick,data.world.skatePark?.rails)
-    if(grind){player.grind=grind;player.trick=null;bus.emit('toast','50–50 GRIND · STEER TO BALANCE · F / FLIP TO HOP OFF');return}
+    if (grind) {
+      player.grind = grind
+      player.trick = null
+      const best = player.railBests.get(grind.rail.id)
+      bus.emit('toast', `50–50 · ${best ? `BEAT ${best.toFixed(1)} M` : '2 M TO SCORE'} · STEER TO BALANCE`)
+      return
+    }
     if (u >= 1) {
       if (Math.abs(v.speed) > 1.2) {
         player.trickChain = state.time - player.lastLanding < 3 ? Math.min(5, player.trickChain + 1) : 1
@@ -607,13 +617,13 @@ function updateDriving(dt, input, world, beatPhase = 0) {
   v.mesh.position.set(v.x, v.y, v.z)
   v.mesh.rotation.order = 'YXZ'
   v.mesh.rotation.y = v.yaw
-  v.mesh.rotation.x = player.skatePose?.pitch || 0
+  v.mesh.rotation.x = car ? v.groundPitch || 0 : player.skatePose?.pitch || 0
   // Kickflip: rotate around the board's forward axis (local Z after yaw).
   v.mesh.rotation.z = flip
   if (!player.trick) {
     // The wheels on screen follow the steering rack, not the raw key.
     animateVehicle(v.mesh, dt, v.speed, Number.isFinite(v.wheel) ? v.wheel : steer, ctl.brake > 0.05)
-    v.mesh.rotation.z = 0
+    v.mesh.rotation.z = car ? v.groundRoll || 0 : 0
   }
 
   const p = state.player
@@ -693,18 +703,41 @@ export function carHitCount() {
   return carHits
 }
 
+// Give the rider time to read the catch. Warn once and bring the bank
+// prompt back after a correction, without announcing every metre.
+function cueGrind(grind, padActive) {
+  const flip = padActive ? 'B' : device.touch ? 'FLIP' : 'F'
+  const lean = Math.abs(grind.balance)
+  if (!grind.warned && lean >= .5) {
+    grind.warned = true
+    grind.bankShown = false
+    bus.emit('toast', `STEER ${grind.balance > 0 ? 'LEFT' : 'RIGHT'} · ${flip} TO HOP OFF`)
+  } else if (!grind.bankShown && grind.time >= .55 && lean < .3) {
+    const points = grindPoints(grind)
+    if (!points) return
+    grind.bankShown = true
+    bus.emit('toast', `${points}+ PTS · ${flip} TO BANK`)
+  }
+}
+
 function finishGrind(points) {
   const v = player.vehicle
-  if (!player.grind || !v) return
+  const grind = player.grind
+  if (!grind || !v) return
   // A flip into a rail replaces the flat landing. Confirm its XP and gig
   // bonus only once the rider exits the slide under control.
   if (points) {
+    // Compare at display precision so a tie never reads as a new record.
+    const metres = Math.floor(grind.distance * 10) / 10
+    const record = metres > (player.railBests.get(grind.rail.id) || 0)
+    if (record) player.railBests.set(grind.rail.id, metres)
     player.trickScore += points
     bus.emit('kickflip')
-    bus.emit('toast', `CLEAN GRIND · +${points} · ${player.trickScore} PTS`)
+    bus.emit('toast', `CLEAN GRIND · ${metres.toFixed(1)} M${record ? ' BEST' : ''} · +${points} · ${player.trickScore} PTS`)
   } else {
     player.trickChain = 0
-    bus.emit('toast', 'ROLL OUT · LINE IT UP AGAIN')
+    bus.emit('toast', Math.abs(grind.balance) > 1 ? 'LOST BALANCE · STEER BACK SOONER'
+      : grind.speed < 1.2 ? 'STALLED · CARRY MORE SPEED' : 'SHORT GRIND · HOLD FOR 2 M')
   }
   player.skateLanding = { height: v.y, time: 0 }
   player.grind = null
@@ -719,7 +752,8 @@ function syncRiderVisual(v, hop = 0, flip = 0) {
   player.group.position.set(v.x, (v.y || 0) + (v.riderHeight || 0), v.z)
   player.group.rotation.order = 'YXZ'
   player.group.rotation.y = v.yaw
-  player.group.rotation.z = 0
+  // Lean the rider, keeping the board flat on the rail.
+  player.group.rotation.z = (player.grind?.balance || 0) * .15
   player.group.rotation.x = 0
 }
 

@@ -84,11 +84,11 @@ function makeGloves(actor, scene, material, resources) {
   }
 }
 
-export async function createBoxing({aspect=1.6,mode='match',finish=()=>{},playSound=()=>{}}={}) {
+export async function createBoxing({aspect=1.6,mode='match',seed,finish=()=>{},playSound=()=>{}}={}) {
   const scene=new THREE.Scene();scene.background=new THREE.Color('#c3dde2');scene.fog=new THREE.Fog('#c3dde2',12,47)
   const camera=new THREE.PerspectiveCamera(42,aspect,.08,80)
   const viewYaw=1.08,viewCos=Math.cos(viewYaw),viewSin=Math.sin(viewYaw)
-  const model=createBoxingMatch({mode})
+  const model=createBoxingMatch({mode,seed})
   const focus=new THREE.Vector3(0,1.12,0)
   let range=0
   // Track the pair without orbiting: camera-relative controls never turn.
@@ -284,7 +284,13 @@ export async function createBoxing({aspect=1.6,mode='match',finish=()=>{},playSo
         finish({completed:true,won:model.winner==='player',scoreFor:model.score.player,scoreAgainst:model.score.opponent,bestMetric:model.defenses+model.counters,message:model.winner==='draw'?'Jules: “Even round. Good work — touch gloves.”':model.winner==='player'?'Jules: “Clean touches and good timing. Your round.”':'Jules: “Good practice. Keep watching the wind-up.”'})
       }
     },
-    hud(){return {title:mode==='practice'?'BOXING · FRIENDLY PRACTICE':mode==='watch'?'BOXING · WATCH THE TIMING':'BOXING · FIRST TO 9',score:`YOU ${model.score.player} — ${model.score.opponent} JULES · ${mode==='practice'?'PRACTICE':Math.ceil(model.timeLeft)+'s'} · STAMINA ${Math.round(model.player.stamina)}%`,status:boxingAdvice(model),instruction:'Move with WASD or stick · Space to jab · E to guard · Q to counter after a timed guard or dodge.',primaryLabel:'JAB',secondaryLabel:'COUNTER',guardLabel:'GUARD'}},
+    hud(){return {
+      title:mode==='practice'?'BOXING · FRIENDLY PRACTICE':mode==='watch'?'BOXING · WATCH THE TIMING':'BOXING · FIRST TO 9',
+      bestMetric:model.defenses+model.counters,
+      score:`YOU ${model.score.player} — ${model.score.opponent} JULES · ${mode==='practice'?'PRACTICE':Math.ceil(model.timeLeft)+'s'} · STAMINA ${Math.round(model.player.stamina)}%`,
+      status:boxingAdvice(model),instruction:'Move with WASD or stick · Space to jab · E to guard · Q to counter after a timed guard or dodge.',
+      primaryLabel:'JAB',secondaryLabel:'COUNTER',guardLabel:'GUARD',
+    }},
     snapshot(){return structuredClone({...model,mode,inputBasis:{right:{x:viewCos,z:-viewSin},forward:{x:-viewSin,z:-viewCos}},riggedGloves:gloves.map(g=>g.status),advice:boxingAdvice(model)})},
     resize(value){frameCamera(value)},
     dispose(){if(disposed)return;disposed=true;for(const person of people)person.dispose();for(const resource of resources)resource.dispose();sun.shadow.map?.dispose();sun.shadow.mapPass?.dispose();scene.clear()},

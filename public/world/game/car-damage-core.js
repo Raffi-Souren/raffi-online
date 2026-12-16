@@ -1,17 +1,17 @@
 /**
  * RAFFI WORLD — a car takes a beating. Pure rules, no DOM.
  *
- * Every hard hit (into a wall, a pole, another car) dents the car a little,
- * more the harder it was; scrapes along a wall and taps under walking pace
- * cost nothing. A beaten car smokes from the hood, loses its top end and its
+ * A hard hit depends on the car, which end it caught and what it hit.
+ * Scrapes along a wall and parking taps cost nothing. A beaten car smokes
+ * from the hood, loses its top end and its
  * pull, and at the end the engine quits: get out and find another ride, or
  * nurse it to a repaint shop, which fixes it up for free.
  */
 
 export const DAMAGE = {
-  minImpact: 4,         // m/s into something before it dents
-  perImpact: 0.025,     // damage per m/s over that
-  maxPerHit: 0.35,      // one hit never wrecks a healthy car
+  minImpact: 5,         // m/s normal to the surface before the bumper gives
+  impactScale: 18.75,   // excess m/s for a hard hit in a midsize car
+  maxPerHit: 0.78,      // one hit never wrecks a healthy car
   cooldown: 0.3,        // seconds: one crash, not one per frame of contact
   stages: { dented: 0.2, smoking: 0.5, burning: 0.8, wrecked: 1 },
   // At full damage short of wrecked, what is left of the engine.
@@ -21,14 +21,27 @@ export const DAMAGE = {
 }
 
 /**
- * Damage after a hit at `impact` m/s.
+ * `impact` is the speed into the contact normal, already stripped of the
+ * speed carried along the wall. Approximate energy above the bumper margin
+ * with a square law and ease towards the cap instead of clipping at city
+ * speeds. Mass and footprint stand in for how much structure can crumple.
+ * A vehicle can give way: use the reduced mass relative to a rigid wall.
+ * The solver treats the other vehicle as stationary at the instant of impact.
  * @returns {{ damage: number, added: number }}
  */
-export function addImpactDamage(damage, impact) {
+export function addImpactDamage(damage, impact, vehicle = {}, face = 1, struckMass = 0) {
   const before = Math.max(0, Math.min(1, Number(damage) || 0))
-  const over = (Number(impact) || 0) - DAMAGE.minImpact
+  const over = Number(impact) - DAMAGE.minImpact
   if (!(over > 0) || before >= 1) return { damage: before, added: 0 }
-  const added = Math.min(DAMAGE.maxPerHit, over * DAMAGE.perImpact)
+  const shape = vehicle.mesh?.userData || vehicle.silhouette || {}
+  const mass = vehicle.handling?.mass || 1400
+  const area = (shape.length || 4.5) * (shape.width || 1.82)
+  const build = (1400 / mass) ** .32 * (4.5 * 1.82 / area) ** .25
+  const transfer = struckMass > 0 ? struckMass / (mass + struckMass) : 1
+  // Less room to absorb a broadside, less engine damage at the tail.
+  const exposure = 1 + .2 * (1 - Math.abs(face)) + .15 * Math.min(0, face)
+  const load = (over / DAMAGE.impactScale) ** 2 * build * transfer * exposure
+  const added = DAMAGE.maxPerHit * -Math.expm1(-load)
   const next = Math.min(1, before + added)
   return { damage: next, added: next - before }
 }

@@ -33,7 +33,10 @@ export const CHANGELOG: readonly ChangeDay[] = [
   {
     date: "2026-12-16",
     changes: [
+      { kind: "new", text: "Night School meets on three Brooklyn walls. Take a field lesson, spray your piece and bring home a print.", open: "world" },
+      { kind: "new", text: "Virgil Abloh’s FREE GAME is on the Blogroll.", open: "blogroll" },
       { kind: "fix", text: "The chase camera clears lamp posts, headlights dim near walls and the yellow question mark shows how to sprint.", open: "world" },
+      { kind: "tweak", text: "Drivers sit in their cabs and wheels climb curbs and stoops. Follow Hicks to the water or beat your longest rally at the park.", open: "world" },
     ],
   },
   {

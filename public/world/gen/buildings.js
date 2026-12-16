@@ -140,7 +140,7 @@ function planShells(arch, lot, floors, fh) {
 
 /**
  * Emits one building.
- * @returns {object} collider box for physics
+ * @returns {object} building collider, optional stairs, roof props and dimensions
  */
 export function buildBuilding(set, atlas, lot, cfg, opts = {}) {
   const arch = cfg.archetypes[lot.archetype]
@@ -228,9 +228,9 @@ export function buildBuilding(set, atlas, lot, cfg, opts = {}) {
   addCap(b, lot, top, roofY, cap, flatRect, rng)
 
   // ------------------------------------------------------------- stoop ---
-  if (arch.stoop && rng.chance(arch.stoop.chance)) {
-    addStoop(b, lot, arch.stoop, atlas)
-  }
+  const stoop = arch.stoop && rng.chance(arch.stoop.chance)
+    ? addStoop(b, lot, arch.stoop, atlas)
+    : null
 
   // Decorative only: a separate seed leaves the lot's gameplay layout intact.
   if (m.pilasters && floors >= 3 && makeRng('escape:' + lot.id).chance(0.55)) {
@@ -297,6 +297,7 @@ export function buildBuilding(set, atlas, lot, cfg, opts = {}) {
       height: totalH,
       tag: 'building',
     },
+    stoop,
     roofProps,
     height: totalH,
     floors,
@@ -590,9 +591,10 @@ function addStoop(b, lot, stoop, atlas) {
   const sd = stoop.depth
   const sw = stoop.width
   const steps = stoop.steps
+  const top = 1.1
   for (let i = 0; i < steps; i++) {
     const t = i / steps
-    const h = 1.1 * (1 - t)
+    const h = top * (1 - t)
     const off = sd * (t + 0.5 / steps)
     const p = lotPoint(lot, 0, lot.d / 2 + off)
     b.box({
@@ -601,6 +603,9 @@ function addStoop(b, lot, stoop, atlas) {
       color: '#9a958c', rect: atlas.uv('white'), faces: SIDES_TOP,
     })
   }
+  // Keep the original lot rotation. The tallest tread abuts the facade (-Z).
+  const center = lotPoint(lot, 0, lot.d / 2 + sd / 2)
+  return { type: 'ramp', tag: 'stoop', ...center, w: sw, d: sd, ry: lot.ry, h: top, baseHeight: 0, steps }
 }
 
 function addFireEscape(b, atlas, lot, floors, fh) {
@@ -735,6 +740,7 @@ export function buildDistrictBuildings(set, atlas, lots, cfg, opts) {
   for (const lot of lots) {
     const out = buildBuilding(set, atlas, lot, cfg, opts)
     colliders.push(out.collider)
+    if (out.stoop) colliders.push(out.stoop)
     for (const p of out.roofProps) roofProps.push(p)
   }
   return { colliders, roofProps }

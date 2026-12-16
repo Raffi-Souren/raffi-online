@@ -5,15 +5,21 @@
  * to the nearest stretch of street they can actually reach, along the street
  * network, and off again at the street nearest the goal. The way on and the
  * way off are points on a street, not the nearest junction, which can sit
- * behind the player or on the far side of a building. A goal close by, or
- * along the street the player is already on, is a straight line.
+ * behind the player or on the far side of a building. Check the resulting
+ * line against street furniture and fenced entrances on the way.
  * No DOM and no rendering.
  */
 
 import { cameraBoomFraction } from '../engine/camera-obstruction.js'
+import { PARK_ENTRANCES, PARK_FENCES } from './park-core.js'
 
 /** Driving across open ground (a plaza, a lot) counts for this much more than street. */
 const OFF_STREET = 1.4
+const parkX = PARK_FENCES.flatMap(f => [f.x1, f.x2])
+const parkZ = PARK_FENCES.flatMap(f => [f.z1, f.z2])
+const west = Math.min(...parkX), east = Math.max(...parkX)
+const north = Math.min(...parkZ), south = Math.max(...parkZ)
+const inPark = p => p.x > west && p.x < east && p.z < south && p.z > north
 
 /**
  * True when nothing big (a building, a wall, a tower base) stands between a
@@ -57,7 +63,77 @@ export function waysOn(segments, p, clear = () => true, count = 4) {
  * points to draw: [from, way on?, junctions…, way off?, to]. `clear(a, b)`
  * says whether open ground between two points can be crossed.
  */
-export function planRoute(graph, from, to, { clear = () => true, near = 45 } = {}) {
+export function planRoute(graph, from, to, { clear = () => true, near = 45, collision } = {}) {
+  // Stay on the approach once the walker reaches the park. A turn beside
+  // the fence can otherwise send them back to the nearest arterial.
+  const atPark = collision && (inPark(from) || inPark(to))
+  const route = streetRoute(graph, from, to, clear, atPark ? Math.max(near, east - west) : near)
+  if (!collision) return route
+  const points = [route[0]]
+  for (let i = 1; i < route.length; i++) {
+    const a = route[i - 1], b = route[i]
+    points.push(...walkAround(collision, a, b), b)
+  }
+  return tidy(points)
+}
+
+/** The street search intentionally ignores small objects. Check the actual
+ * route at walking width when the map recalculates, including short trips. */
+function walkAround(world, a, b) {
+  const dx = b.x - a.x, dz = b.z - a.z, span = Math.hypot(dx, dz)
+  if (span < .5) return []
+  const centerX = (a.x + b.x) / 2, centerZ = (a.z + b.z) / 2
+  const near = world.query(centerX, centerZ, span / 2 + 1)
+  const free = (p, q) => cameraBoomFraction({ ...p, y: .6 }, { ...q, y: .6 }, near, .56) >= 1
+  if (free(a, b)) return []
+
+  // Go through an actual gate, then use the broad aisle between the
+  // benches and the flatbar. The nearest gate can be on the tennis side
+  // of a second fence. Test each leg in both directions of travel.
+  if (inPark(a) || inPark(b)) {
+    const [inside, outside] = inPark(a) ? [a, b] : [b, a]
+    // Bound all tested bends, including trips from the far side of the
+    // tennis court around the outside of the fence to the next gate.
+    world.query(centerX, centerZ, span / 2 + 45, near)
+    const aisle = { x: inside.x, z: south - 5 }
+    if (inPark(outside)) {
+      const turn = { x: outside.x, z: aisle.z }
+      if (free(a, aisle) && free(aisle, turn) && free(turn, b)) return [aisle, turn]
+    } else {
+      for (const { x, z } of PARK_ENTRANCES) {
+        if (Math.abs(inside.x - x) > 40) continue
+        const entry = { x, z: z + 6 }, exit = { x, z: aisle.z }
+        if (!free(inside, aisle) || !free(aisle, exit) || !free(exit, entry)) continue
+        const path = [aisle, exit]
+        if (outside.z > entry.z || !free(exit, outside)) {
+          path.push(entry)
+          if (!free(entry, outside)) {
+            const turn = { x: outside.x, z: entry.z }
+            if (!free(entry, turn) || !free(turn, outside)) continue
+            path.push(turn)
+          }
+        }
+        return a === inside ? path : path.reverse()
+      }
+    }
+  }
+
+  // Try a bounded sidestep around the obstruction before falling back
+  // to the street line. Common cases are trees, a mural or a door behind
+  // a building corner. Avoid a second path search through the city.
+  world.query(centerX, centerZ, span / 2 + 13, near)
+  for (const offset of [1.5, -1.5, 3, -3, 6, -6, 9, -9, 12, -12]) {
+    const x = offset * dz / span, z = -offset * dx / span
+    const p = { x: a.x + x, z: a.z + z }, q = { x: b.x + x, z: b.z + z }
+    const first = free(a, p), last = free(q, b)
+    if (first && free(p, b)) return [p]
+    if (last && free(a, q)) return [q]
+    if (first && last && free(p, q)) return [p, q]
+  }
+  return []
+}
+
+function streetRoute(graph, from, to, clear, near) {
   const start = { x: from.x, z: from.z }, end = { x: to.x, z: to.z }
   const straight = [start, end]
   const segments = graph?.segments || []

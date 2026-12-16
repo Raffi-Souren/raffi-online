@@ -47,7 +47,7 @@ function pitchMap() {
   })
 }
 
-export async function createSoccer({ aspect = 1.6, mode = 'match', finish, playSound }) {
+export async function createSoccer({ aspect = 1.6, mode = 'match', seed, finish, playSound }) {
   const scene = new THREE.Scene(); scene.background = new THREE.Color('#b6cbbb'); scene.fog = new THREE.Fog('#b6cbbb', 42, 90)
   const camera = new THREE.PerspectiveCamera(47, aspect, .1, 100)
   function resize(value) {
@@ -151,7 +151,7 @@ export async function createSoccer({ aspect = 1.6, mode = 'match', finish, playS
   resources.push(patchesGeo)
   ball.add(new THREE.Mesh(patchesGeo, material('#192937')))
   const spinAxis = new THREE.Vector3()
-  const model = createSoccerMatch({ mode }), kickTime = [0, 0, 0, 0]; let finished = false
+  const model = createSoccerMatch({ mode, seed }), kickTime = [0, 0, 0, 0]; let finished = false
   return {
     scene, camera,
     update(dt, input) {
@@ -213,6 +213,7 @@ export async function createSoccer({ aspect = 1.6, mode = 'match', finish, playS
       const keeper = keeperRead(model), armed = owner === null && model.receiver === 1 && model.lastPasser === 0
       return {
         title: watch ? 'PICKUP SOCCER · WATCHING' : mode === 'practice' ? 'PICKUP SOCCER · PRACTICE' : 'PICKUP SOCCER · 2v2',
+        bestMetric: model.completedPasses,
         score: `YOU + NICO ${model.score[0]} — ${model.score[1]} IMANI + MATEO${mode === 'match' ? ` · ${Math.ceil(model.remaining)}s` : ''}`,
         status: watch ? owner === null ? 'Ball in play' : owner < 2 ? 'Blue in possession' : 'Red in possession'
           : keeper.open && owner === 0 ? 'Mateo committed · shoot the open side.'

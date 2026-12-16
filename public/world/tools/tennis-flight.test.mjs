@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createTennisMatch, stepTennis, swingTennis, tennisLanding, tennisReach } from '../game/sports-tennis-core.js'
+import { createTennisMatch, stepTennis, swingTennis, tennisLanding, tennisReach, tennisSetup } from '../game/sports-tennis-core.js'
 
 function incoming(z = 7.3, y = .9) {
   const s = createTennisMatch()
@@ -51,4 +51,62 @@ test('the projected bounce agrees with flight and rebound loses pace', () => {
   assert.ok(Math.hypot(predicted.x - s.ball.x, predicted.z - s.ball.z) < .1)
   assert.ok(Math.abs(s.ball.vz) < speed)
   assert.ok(s.ball.vy > 0)
+})
+
+test('a stroke retains the exact time and position of contact while the ball travels', () => {
+  const s = incoming()
+  const { x, y, z } = s.ball
+  stepTennis(s, 1 / 30, { primaryPressed: true })
+  const b = s.ball
+  assert.deepEqual([b.hitTime, b.hitX, b.hitY, b.hitZ], [0, x, y, z])
+  assert.ok(b.z < b.hitZ)
+  assert.equal(tennisSetup(s), null)
+  assert.equal(s.lastShot.open, false, 'a neutral drive does not attack an open side')
+})
+
+test('the setup spot accounts for the sideways kick and puts a wide return in the clean window', () => {
+  for (const aim of [-1, 1]) {
+    const s = incoming()
+    s.feeds = 0
+    swingTennis(s, { aim })
+    for (let i = 0; i < 300 && s.ball?.lastHit === 'player'; i++) stepTennis(s, 1 / 120)
+    assert.equal(s.ball.shot, 'cross')
+    const setup = tennisSetup(s), land = tennisLanding(s.ball)
+    assert.ok(setup.z > land.z && setup.z <= 9.5)
+    assert.ok((setup.x - land.x) * aim < 0)
+    Object.assign(s.player, setup)
+    for (let i = 0; i < 240 && tennisReach(s) !== 'drive'; i++) stepTennis(s, 1 / 120)
+    assert.equal(tennisReach(s), 'drive')
+    assert.equal(tennisSetup(s), null, 'the setup marker retires after the bounce')
+  }
+  const out = incoming()
+  Object.assign(out.ball, { bounces: 0, x: 5 })
+  assert.equal(tennisSetup(out), null, 'a wide miss is best left alone')
+})
+
+test('one tap on the bounce meets a rising ball cleanly and remembers the chosen direction', () => {
+  for (const hz of [30, 60, 120]) {
+    const s = createTennisMatch()
+    swingTennis(s)
+    for (let i = 0; i < hz * 2 && s.ball.lastHit === 'player'; i++) stepTennis(s, 1 / hz)
+    Object.assign(s.player, tennisSetup(s))
+    for (let i = 0; i < hz * 2 && !s.ball.bounces; i++) stepTennis(s, 1 / hz)
+    stepTennis(s, 1 / hz, { secondaryPressed: true, move: { x: -1 }, guardHeld: true })
+    for (let i = 0; i < hz / 4; i++) stepTennis(s, 1 / hz)
+    assert.equal(s.returns, 1)
+    assert.equal(s.clean, 1)
+    assert.equal(s.ball.shot, 'lob')
+    assert.ok(tennisLanding(s.ball).x < -3)
+  }
+})
+
+test('a low ball rising into reach gets a clean contact without a second press', () => {
+  const s = incoming(6.9, .27)
+  s.ball.vy = 4
+  assert.equal(tennisReach(s), 'return')
+  stepTennis(s, 1 / 60, { primaryPressed: true })
+  assert.equal(s.returns, 0, 'the ball is still below the drive window')
+  for (let i = 0; i < 8; i++) stepTennis(s, 1 / 60)
+  assert.equal(s.clean, 1)
+  assert.ok(s.ball.hitY >= .45 && s.ball.hitZ < s.player.z)
 })

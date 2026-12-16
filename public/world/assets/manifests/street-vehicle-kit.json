@@ -9,33 +9,33 @@
   "sources": [
     {
       "path": "gen/vehicle-kit.js",
-      "bytes": 21434,
-      "sha256": "9e4a862b6d8ee4e090773b07104e57528962988f1fe503137c4910ede734aa0a"
+      "bytes": 25397,
+      "sha256": "ef25cb888e7c5dc985dc6853def75b3ef1a1c77fa3fd405c7c22561d72d8e08c"
     },
     {
       "path": "gen/vehicles.js",
-      "bytes": 10121,
-      "sha256": "21396ecc4245bb8cbd2d44bbddc57eddf9237740dd027ae5d1c77a3db95aea1f"
+      "bytes": 10475,
+      "sha256": "5af92b7df6cd779ba73a01fce337a69aba8e789f5384a8be446228d088549f83"
     },
     {
       "path": "gen/atlas.js",
-      "bytes": 28012,
-      "sha256": "b4f4b3d518f674f787fef109ff9c04eeb72b920ac4e3b0f0c17971419bdc20fb"
+      "bytes": 28122,
+      "sha256": "5c9618b60c7649058f05052e2c7bae36f84fbc926d59e5bcabfa1b27af848bf5"
     },
     {
       "path": "engine/actor-batching.js",
-      "bytes": 15781,
-      "sha256": "644d30d0f00e5c3bb340af42301641e521b0a3e74bd7d23e7d05d079b96d460e"
+      "bytes": 16034,
+      "sha256": "aea03fc001ee2f354fdf3486ab7ab93ba251aea7bcc9db0ce17cdf72a09048e0"
     },
     {
       "path": "engine/audio-core.js",
-      "bytes": 1790,
-      "sha256": "2d730fa366638059539814b3278208e31e3ad0925ce791b525af47fa782439e0"
+      "bytes": 4050,
+      "sha256": "7b4f4b2c2ebfdd7ba691b3b34ad81f64019b02325aa18d09e62e395197719681"
     },
     {
       "path": "data/vehicles.json",
-      "bytes": 28794,
-      "sha256": "1985a58367c5a1f182e8d9ca6c092db7c3faf99d16f5d6bb463461f23572a9ac"
+      "bytes": 29238,
+      "sha256": "6bf68a4466b5e0eaa8dfb8ba3aa36e6e931a1c5b6a2d0316298417f71574e4bf"
     },
     {
       "path": "data/traffic.json",
@@ -118,7 +118,8 @@
       "handling": {
         "accel": 6.4,
         "topSpeed": 31,
-        "reverse": 9,
+        "reverse": 6.5,
+        "wheelbase": 2.7,
         "grip": 9.2,
         "handbrakeGrip": 2.6,
         "steerRate": 2.5,
@@ -144,10 +145,10 @@
       "lods": [
         {
           "level": 0,
-          "triangles": 4004,
-          "vertices": 5533,
-          "geometryBytes": 267476,
-          "geometrySha256": "5ca8a52903105a07f1b744f221333dec05444e08ec8f442822c643b478daed1f",
+          "triangles": 4162,
+          "vertices": 5780,
+          "geometryBytes": 279292,
+          "geometrySha256": "a1a457956d0e2a49fc6f4ef12c64b52e3e5f82747a8e0ddc79e99b2236b59312",
           "materialSlots": 1,
           "wheelPivots": [
             {
@@ -175,10 +176,10 @@
         },
         {
           "level": 1,
-          "triangles": 1144,
-          "vertices": 1829,
-          "geometryBytes": 87340,
-          "geometrySha256": "0f4707ab9feb062e5883815a52198ee8b8437bfc4648b5daba6a4c7c87be0852",
+          "triangles": 1148,
+          "vertices": 1837,
+          "geometryBytes": 87716,
+          "geometrySha256": "5e92f22387eaadd5e839b5235573c0a8a02f734be9e24283ee3e06e930fcbba1",
           "materialSlots": 1,
           "wheelPivots": [
             {
@@ -212,7 +213,8 @@
       "handling": {
         "accel": 7.2,
         "topSpeed": 28,
-        "reverse": 10,
+        "reverse": 6.5,
+        "wheelbase": 2.25,
         "grip": 10.2,
         "handbrakeGrip": 2.9,
         "steerRate": 3.5,
@@ -235,10 +237,10 @@
       "lods": [
         {
           "level": 0,
-          "triangles": 4004,
-          "vertices": 5533,
-          "geometryBytes": 267476,
-          "geometrySha256": "1364968e1b3ea5e62e236db449f47741d813469de168e801afd8c405af181cc0",
+          "triangles": 4150,
+          "vertices": 5777,
+          "geometryBytes": 279088,
+          "geometrySha256": "5d0c65b5bd9ed64fd5f6d71efa9bb61148d0ad48e7d5c5c0ec3d054992c5a852",
           "materialSlots": 1,
           "wheelPivots": [
             {
@@ -266,10 +268,10 @@
         },
         {
           "level": 1,
-          "triangles": 1144,
-          "vertices": 1829,
-          "geometryBytes": 87340,
-          "geometrySha256": "d04c2300d027c1599ed1517c1fbe374395ad52cbf6d9dac12512488c0fe575a1",
+          "triangles": 1148,
+          "vertices": 1837,
+          "geometryBytes": 87716,
+          "geometrySha256": "228122e769208cbdf033f387832b80416471fdceff348993638b6cfe26c1dd1b",
           "materialSlots": 1,
           "wheelPivots": [
             {
@@ -306,7 +308,8 @@
       "handling": {
         "accel": 9.4,
         "topSpeed": 41,
-        "reverse": 10,
+        "reverse": 7,
+        "wheelbase": 2.6,
         "grip": 11.5,
         "handbrakeGrip": 2.2,
         "steerRate": 2.7,
@@ -332,10 +335,10 @@
       "lods": [
         {
           "level": 0,
-          "triangles": 3956,
-          "vertices": 5437,
-          "geometryBytes": 262964,
-          "geometrySha256": "90ec4f85c554590a8c71377c62479635fb96eb7c20eaa2cc78cafa12e9a4c01b",
+          "triangles": 4130,
+          "vertices": 5688,
+          "geometryBytes": 275052,
+          "geometrySha256": "1eff0fa3681bbce579ae80c32ecf50f991f6aefa863142ab288188c7435bfc35",
           "materialSlots": 1,
           "wheelPivots": [
             {
@@ -363,10 +366,10 @@
         },
         {
           "level": 1,
-          "triangles": 1144,
-          "vertices": 1829,
-          "geometryBytes": 87340,
-          "geometrySha256": "cfbc906634c4987b83b6a15e000213703fe04d3986d236747f8e391a0795deb7",
+          "triangles": 1148,
+          "vertices": 1837,
+          "geometryBytes": 87716,
+          "geometrySha256": "75f5dc681888688c64429341e9f21701aa3ec8ac778a8104cab1f841bd2c3f25",
           "materialSlots": 1,
           "wheelPivots": [
             {
@@ -400,7 +403,8 @@
       "handling": {
         "accel": 5.8,
         "topSpeed": 29,
-        "reverse": 8,
+        "reverse": 6,
+        "wheelbase": 2.85,
         "grip": 9,
         "handbrakeGrip": 2.8,
         "steerRate": 2.3,
@@ -418,10 +422,10 @@
       "lods": [
         {
           "level": 0,
-          "triangles": 4052,
-          "vertices": 5653,
-          "geometryBytes": 273044,
-          "geometrySha256": "b77b4ee1d870fdbcb271e9a7e400ee24f88c813ac4b19c77ff641d9d814933ba",
+          "triangles": 4214,
+          "vertices": 5901,
+          "geometryBytes": 284928,
+          "geometrySha256": "054f63190b52664206533a1a673d05cac1d054d1663bd99868266ad5f736bd86",
           "materialSlots": 1,
           "wheelPivots": [
             {
@@ -449,10 +453,10 @@
         },
         {
           "level": 1,
-          "triangles": 1144,
-          "vertices": 1829,
-          "geometryBytes": 87340,
-          "geometrySha256": "318567c2f94ceb04093afc4c677135b8e653dd9a3def6e83f2706fbf7342356e",
+          "triangles": 1148,
+          "vertices": 1837,
+          "geometryBytes": 87716,
+          "geometrySha256": "33f04ced98c2de0d09a543e51ee7b8744c579b6e63c343d45d4744b35ca424f1",
           "materialSlots": 1,
           "wheelPivots": [
             {
@@ -486,7 +490,8 @@
       "handling": {
         "accel": 4.6,
         "topSpeed": 25,
-        "reverse": 7,
+        "reverse": 5.5,
+        "wheelbase": 3.2,
         "grip": 7.6,
         "handbrakeGrip": 3.1,
         "steerRate": 2,
@@ -512,10 +517,10 @@
       "lods": [
         {
           "level": 0,
-          "triangles": 3978,
-          "vertices": 5457,
-          "geometryBytes": 263976,
-          "geometrySha256": "bf0465285e1913c2bca1c4904ff1e2a7f1501999dad5f5289e14560bf8ff2f09",
+          "triangles": 4112,
+          "vertices": 5698,
+          "geometryBytes": 275384,
+          "geometrySha256": "24a1bea98ef21280d37ea74c560d69a43c189e9d4cb218777bedea57c275f2da",
           "materialSlots": 1,
           "wheelPivots": [
             {
@@ -543,10 +548,10 @@
         },
         {
           "level": 1,
-          "triangles": 1094,
-          "vertices": 1705,
-          "geometryBytes": 81584,
-          "geometrySha256": "aaa1e417c76064f82a78076efb010dd0655932e26e95f02315fac93d22c32b28",
+          "triangles": 1098,
+          "vertices": 1713,
+          "geometryBytes": 81960,
+          "geometrySha256": "484b3c342ef047ad6ffc8500417f689280284e73d824aecd69085181f8166206",
           "materialSlots": 1,
           "wheelPivots": [
             {
@@ -580,7 +585,8 @@
       "handling": {
         "accel": 5.6,
         "topSpeed": 29,
-        "reverse": 8,
+        "reverse": 6,
+        "wheelbase": 3.1,
         "grip": 8,
         "handbrakeGrip": 3,
         "steerRate": 2.1,
@@ -606,10 +612,10 @@
       "lods": [
         {
           "level": 0,
-          "triangles": 4126,
-          "vertices": 5589,
-          "geometryBytes": 270672,
-          "geometrySha256": "cf4e13b99000a17fbef6a461a301dee837c8af60213ad8c96ad248c5ea769a60",
+          "triangles": 4320,
+          "vertices": 5878,
+          "geometryBytes": 284552,
+          "geometrySha256": "833a1a676541a5cc2ce3a63965c751218dd65227bb1c116208acc4d99368a15f",
           "materialSlots": 1,
           "wheelPivots": [
             {
@@ -637,10 +643,10 @@
         },
         {
           "level": 1,
-          "triangles": 1086,
-          "vertices": 1780,
-          "geometryBytes": 84836,
-          "geometrySha256": "3a961321ac0c8c4ca4df527e8145c0aaeae1609410ccb846839488e9e99e866d",
+          "triangles": 1118,
+          "vertices": 1828,
+          "geometryBytes": 87140,
+          "geometrySha256": "d4c87eb24e201b98a35444a13505d5547b0af245d9f5d8ee9f4c2695b30684f6",
           "materialSlots": 1,
           "wheelPivots": [
             {
@@ -674,7 +680,8 @@
       "handling": {
         "accel": 3.4,
         "topSpeed": 21,
-        "reverse": 6,
+        "reverse": 4.5,
+        "wheelbase": 4.3,
         "grip": 6.4,
         "handbrakeGrip": 3.4,
         "steerRate": 1.6,
@@ -700,10 +707,10 @@
       "lods": [
         {
           "level": 0,
-          "triangles": 4142,
-          "vertices": 5665,
-          "geometryBytes": 274112,
-          "geometrySha256": "c2d6ae5c8b477897ccef23277ee9184cbbead6bd1b179d591da5708e94679899",
+          "triangles": 4288,
+          "vertices": 5916,
+          "geometryBytes": 286032,
+          "geometrySha256": "0223a4ae51e1b095664f11642ef0e85ced48708cb1a97705e87c2c05db23fa78",
           "materialSlots": 1,
           "wheelPivots": [
             {
@@ -731,10 +738,10 @@
         },
         {
           "level": 1,
-          "triangles": 1126,
-          "vertices": 1769,
-          "geometryBytes": 84592,
-          "geometrySha256": "727ca12370499c6e89577c7f1ad4d876ce31246ee362f15571696937a7b090c3",
+          "triangles": 1134,
+          "vertices": 1785,
+          "geometryBytes": 85344,
+          "geometrySha256": "114280d26126745ea4a8843354199e8c9d383958d437e2ded84a7c11b34f8bde",
           "materialSlots": 1,
           "wheelPivots": [
             {
@@ -768,7 +775,8 @@
       "handling": {
         "accel": 2.8,
         "topSpeed": 19,
-        "reverse": 5,
+        "reverse": 4,
+        "wheelbase": 6.3,
         "grip": 6,
         "handbrakeGrip": 3.6,
         "steerRate": 1.3,
@@ -786,10 +794,10 @@
       "lods": [
         {
           "level": 0,
-          "triangles": 4024,
-          "vertices": 5573,
-          "geometryBytes": 269356,
-          "geometrySha256": "b02bd5bafd23b6c733d460e8f341624bfc1b6f539fde805f619508a60047d501",
+          "triangles": 4218,
+          "vertices": 5829,
+          "geometryBytes": 281784,
+          "geometrySha256": "6dc06339694f883ebbb47d15c915c8af8699b0110743ae3155cbb7a39ef2e9a9",
           "materialSlots": 1,
           "wheelPivots": [
             {
@@ -817,10 +825,10 @@
         },
         {
           "level": 1,
-          "triangles": 1116,
-          "vertices": 1749,
-          "geometryBytes": 83652,
-          "geometrySha256": "1227b339f7fc46aeddc897886bc4fe489b815574c93360032bc19cb7b7c0fb92",
+          "triangles": 1120,
+          "vertices": 1757,
+          "geometryBytes": 84028,
+          "geometrySha256": "7399551ffbd59f5d79758e15badddfa6ecb0a2aeeed3b257c203c033dd6b7c99",
           "materialSlots": 1,
           "wheelPivots": [
             {
@@ -850,11 +858,12 @@
     },
     {
       "id": "compliance-sedan",
-      "label": "Fleet sedan",
+      "label": "Patrol car",
       "handling": {
         "accel": 7.6,
         "topSpeed": 35,
-        "reverse": 10,
+        "reverse": 7,
+        "wheelbase": 2.8,
         "grip": 10.4,
         "handbrakeGrip": 2.5,
         "steerRate": 2.6,
@@ -872,10 +881,10 @@
       "lods": [
         {
           "level": 0,
-          "triangles": 4112,
-          "vertices": 5629,
-          "geometryBytes": 272348,
-          "geometrySha256": "6b4ffb4b2e2e1af5226a5d28977fc6c32dd7d54b38ef6fa6303b1aff841444e6",
+          "triangles": 4382,
+          "vertices": 5973,
+          "geometryBytes": 289104,
+          "geometrySha256": "a52bb0ab1dab8509b540b925fc652dcc518b6b1b9f53dfe44e381833b887930b",
           "materialSlots": 1,
           "wheelPivots": [
             {
@@ -903,10 +912,10 @@
         },
         {
           "level": 1,
-          "triangles": 1156,
-          "vertices": 1853,
-          "geometryBytes": 88468,
-          "geometrySha256": "3dd7eb6eb9ccf25efcf4fac2f9a490c8f9dc3fe8a9871b7697f881a716fedcbc",
+          "triangles": 1172,
+          "vertices": 1885,
+          "geometryBytes": 89972,
+          "geometrySha256": "967f464e262042db8167159695e9931888c47b1122ad3bd66fcb8373c1f1ffa9",
           "materialSlots": 1,
           "wheelPivots": [
             {
@@ -944,7 +953,8 @@
       "handling": {
         "accel": 6.7,
         "topSpeed": 30,
-        "reverse": 9,
+        "reverse": 6.5,
+        "wheelbase": 2.9,
         "grip": 9.6,
         "handbrakeGrip": 2.6,
         "steerRate": 2.65,
@@ -970,10 +980,10 @@
       "lods": [
         {
           "level": 0,
-          "triangles": 4276,
-          "vertices": 6077,
-          "geometryBytes": 293044,
-          "geometrySha256": "a839f5c7a15582605358377297d2288366a7877671e3a88c528f457f79d665b5",
+          "triangles": 4430,
+          "vertices": 6323,
+          "geometryBytes": 304792,
+          "geometrySha256": "c8e11d56798f1f508946704c816372a193d91ac676f00b3172b392ef9e80bc40",
           "materialSlots": 1,
           "wheelPivots": [
             {
@@ -1001,10 +1011,10 @@
         },
         {
           "level": 1,
-          "triangles": 1176,
-          "vertices": 1893,
-          "geometryBytes": 90348,
-          "geometrySha256": "e0d285affe08bf506abc62d812000e5b2d60f082af5a951359a3493b633b02fd",
+          "triangles": 1180,
+          "vertices": 1901,
+          "geometryBytes": 90724,
+          "geometrySha256": "647ce6b8e84de1be5c871b790be876f21fc4a681de3e55f0e3977d1893796e2d",
           "materialSlots": 1,
           "wheelPivots": [
             {
@@ -1042,7 +1052,8 @@
       "handling": {
         "accel": 5.9,
         "topSpeed": 33,
-        "reverse": 9,
+        "reverse": 6.5,
+        "wheelbase": 2.95,
         "grip": 10.3,
         "handbrakeGrip": 2.6,
         "steerRate": 2.3,
@@ -1068,10 +1079,10 @@
       "lods": [
         {
           "level": 0,
-          "triangles": 4030,
-          "vertices": 5585,
-          "geometryBytes": 269920,
-          "geometrySha256": "4e14176b71581652cc06a626a5c0888c45be94a63270863a5ac259a951ffe4c7",
+          "triangles": 4188,
+          "vertices": 5832,
+          "geometryBytes": 281736,
+          "geometrySha256": "80d64fedf5c5e0fb0e0155cdda1e042429380e765d2062bc282ab88c3d686fbb",
           "materialSlots": 1,
           "wheelPivots": [
             {
@@ -1099,10 +1110,10 @@
         },
         {
           "level": 1,
-          "triangles": 1144,
-          "vertices": 1829,
-          "geometryBytes": 87340,
-          "geometrySha256": "7feaf1ee3052f8f7242305df91d5123ad766870a14cd0e0787e3fc4ef5941799",
+          "triangles": 1148,
+          "vertices": 1837,
+          "geometryBytes": 87716,
+          "geometrySha256": "671be6dbd2a1c71097ee9af9f14b8f3e1a12490066cf6bcf3e9f48c1968aa26e",
           "materialSlots": 1,
           "wheelPivots": [
             {
@@ -1140,7 +1151,8 @@
       "handling": {
         "accel": 5.4,
         "topSpeed": 29,
-        "reverse": 8,
+        "reverse": 6,
+        "wheelbase": 3.05,
         "grip": 8.9,
         "handbrakeGrip": 2.8,
         "steerRate": 2.05,
@@ -1166,10 +1178,10 @@
       "lods": [
         {
           "level": 0,
-          "triangles": 4078,
-          "vertices": 5705,
-          "geometryBytes": 275488,
-          "geometrySha256": "f11057797733143a8d3d858408c97c9db8dbe1901bb285ae5956dbf082ee79ba",
+          "triangles": 4240,
+          "vertices": 5953,
+          "geometryBytes": 287372,
+          "geometrySha256": "faff0d6fe4f8df6fa97e5dd7531c8e2a47f9772e09c135a08a86e2ccc4994598",
           "materialSlots": 1,
           "wheelPivots": [
             {
@@ -1197,10 +1209,10 @@
         },
         {
           "level": 1,
-          "triangles": 1144,
-          "vertices": 1829,
-          "geometryBytes": 87340,
-          "geometrySha256": "ca4d1de3012c9663116dc1726209add22ac6f3f124fb74db7bc241d2fa10b2b8",
+          "triangles": 1148,
+          "vertices": 1837,
+          "geometryBytes": 87716,
+          "geometrySha256": "84cbb40f164ca9f46acb5e683105834449e429a8c5ea7f0ed574d9b18387d473",
           "materialSlots": 1,
           "wheelPivots": [
             {
@@ -1239,7 +1251,8 @@
       "handling": {
         "accel": 9.4,
         "topSpeed": 43,
-        "reverse": 10,
+        "reverse": 7,
+        "wheelbase": 2.6,
         "grip": 12.1,
         "handbrakeGrip": 2.2,
         "steerRate": 2.7,
@@ -1265,10 +1278,10 @@
       "lods": [
         {
           "level": 0,
-          "triangles": 4084,
-          "vertices": 5693,
-          "geometryBytes": 274996,
-          "geometrySha256": "e7b38164f8287b7ea45c80637fa6015fe3c71f2afe1d58277d3c1bcc6771172a",
+          "triangles": 4254,
+          "vertices": 5943,
+          "geometryBytes": 287016,
+          "geometrySha256": "194a4316952a07bb972e7839d42c1a18df71b19f672690f91ea79ec1fc248b76",
           "materialSlots": 1,
           "wheelPivots": [
             {
@@ -1296,10 +1309,10 @@
         },
         {
           "level": 1,
-          "triangles": 1200,
-          "vertices": 1941,
-          "geometryBytes": 92604,
-          "geometrySha256": "7a089ac0180f3ea22d87cbe6debb0cbbbcdcf44ac3c27332f4b57d7fb66362dd",
+          "triangles": 1204,
+          "vertices": 1949,
+          "geometryBytes": 92980,
+          "geometrySha256": "abefbe66af625c365153a9d69a40416203f043648ffd797490316f021c8fdef7",
           "materialSlots": 1,
           "wheelPivots": [
             {
@@ -1337,7 +1350,8 @@
       "handling": {
         "accel": 4.2,
         "topSpeed": 23,
-        "reverse": 6,
+        "reverse": 4.5,
+        "wheelbase": 3.5,
         "grip": 6.4,
         "handbrakeGrip": 3.4,
         "steerRate": 1.6,
@@ -1363,10 +1377,10 @@
       "lods": [
         {
           "level": 0,
-          "triangles": 4170,
-          "vertices": 5721,
-          "geometryBytes": 276744,
-          "geometrySha256": "281655ca727751183437a1b6ef823b138a4153ce140cf710a82cbf5b6074eeef",
+          "triangles": 4320,
+          "vertices": 5973,
+          "geometryBytes": 288732,
+          "geometrySha256": "5bc19b44d0abfe9f4fadd5f293308b3aec0c3ee183ae7c352333c54de78c6ca1",
           "materialSlots": 1,
           "wheelPivots": [
             {
@@ -1394,10 +1408,10 @@
         },
         {
           "level": 1,
-          "triangles": 1154,
-          "vertices": 1825,
-          "geometryBytes": 87224,
-          "geometrySha256": "bb3aa280baa459e6806ec22a80d09603d109e7ea4e22e000da7424bce99c8a9b",
+          "triangles": 1162,
+          "vertices": 1841,
+          "geometryBytes": 87976,
+          "geometrySha256": "a71a4808b305ce175637d196b1dc6b15fe75170aa17c05f89931730cbff512ea",
           "materialSlots": 1,
           "wheelPivots": [
             {

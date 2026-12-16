@@ -15,8 +15,8 @@
       "path": "game/river-water.js",
       "notes": "Wave displacement, wakes, spray, ripples and skyline reflections.",
       "license": "CC0-1.0",
-      "bytes": 17362,
-      "sha256": "566449c74523d016edc4f48943a0816e55b8d5a38db90c5c2f97ffbea7b871e7"
+      "bytes": 18595,
+      "sha256": "37418fc3c429346cd97df7ab732b9f4bf072e240946742fac9a7a698058fc5f2"
     },
     {
       "path": "game/river-launch.js",
@@ -50,8 +50,8 @@
       "path": "game/minimap-details.js",
       "notes": "East River landing marker.",
       "license": "CC0-1.0",
-      "bytes": 5474,
-      "sha256": "58d04f7e7dd221a83f42e403bd63770ca80bc2366e1cb3acfdc2628279208fc6"
+      "bytes": 6708,
+      "sha256": "d26ab2734810db9d3412f38d914d964c6efe39e81ffbb5b2b5bd310cc1ea57da"
     },
     {
       "path": "gen/atlas.js",

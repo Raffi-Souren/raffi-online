@@ -335,6 +335,13 @@ function drawMinimap() {
     if (!routePoints.length || Math.hypot(px - routeOrigin.x, pz - routeOrigin.z) > 18) {
       rebuildRoute(px, pz)
     }
+    // A gate or sidewalk turn can be much closer than the next route
+    // refresh. Retire it as the player passes so the line stays ahead.
+    while (routePoints.length > 2) {
+      const bend = routePoints[1]
+      if (Math.hypot(px - bend.x, pz - bend.z) > .9) break
+      routePoints.shift()
+    }
     drawRoute(ctx, cx, cy, pixelsPerMetre, px, pz)
   }
   if (waypoint) drawWaypoint(ctx, cx, cy, radius, pixelsPerMetre, px, pz)
@@ -388,6 +395,12 @@ function drawRoadPass(ctx, segments, px, pz, cx, cy, scale, worldRadius, pavemen
       ctx.lineWidth = Math.max(2, segment.halfWidth * 2 * scale)
     }
     ctx.stroke()
+    if (segment.bulb) {
+      ctx.beginPath()
+      ctx.arc(cx + (segment.bx - px) * scale, cy + (segment.bz - pz) * scale, (segment.bulb + (pavement ? 1 : 0)) * scale, 0, Math.PI * 2)
+      ctx.fillStyle = ctx.strokeStyle
+      ctx.fill()
+    }
   }
 }
 
@@ -423,6 +436,7 @@ function rebuildRoute(px, pz) {
     return
   }
   routePoints = planRoute(roadGraph, { x: px, z: pz }, waypoint, {
+    collision: routeWorld,
     clear: (a, b) => openGround(routeWorld, a, b),
   })
 }
