@@ -1,0 +1,1966 @@
+{
+  "baseline": "279de6577fb3709c205f6eff8ace561a8dc04cf0",
+  "after": "f46c7ed2f423488bc12feb15b2d7477e97f50dd7",
+  "method": "Fixed cameras rendering the same city seed through renderFrame in software WebGL. Each viewport starts on Balanced, then steps through each selected tier at each location. Camera projection, player pose, time of day, grade and district are matched across revisions. The Union Street camera omits the player model. NPC positions and gestures are held for capture. Game code runs with a Node canvas adapter, ANGLE and Mesa llvmpipe. Each view runs a first frame followed by three warm frames with the simulation clock advancing 34 ms each. The final warm image is saved. Timings measure renderFrame through gl.finish, excluding culling setup and image readback. Draw peaks include shadows and post-processing. Visible triangle peaks count main scene geometry. Times indicate software rendering cost on a shared CPU. Screens exclude HUD, browser input and gameplay. Phone sizes use emulated viewport dimensions at DPR 1.",
+  "scripts": {
+    "capture": "987359c467c6b907b8679e820dda1a3798b70b8c17709be0c0550de079bfacdf",
+    "launch": "ceaf5f5e3a662044719556d162bc987592cca174923212fdd0e4a83019876d79",
+    "views.json": "72a3fc33135d34dc7172ba1ec4f70fbd32da69a0e20fe7751e9bc9e77c6cb84e",
+    "shoot.cjs": "4bffc5536ba973ab9f10cfbe5d070adeceafaa0b5a5d524c70fca1ef64d41d0a",
+    "source.js": "22e519789892e4aba44a054f841db4284b4ca22b255ba2f097440d7f75154268",
+    "proof.cjs": "34108eb49de5db1cfced0db961e4d9ef6c1d0492cba8d0c723961a171e2e83e8",
+    "compare": "ec9c1575a2b425fd409c5471efe2ea08cb30aa46a065a9f1ddb7e03829d2a379"
+  },
+  "runs": [
+    {
+      "variant": "before",
+      "revision": "279de6577fb3709c205f6eff8ace561a8dc04cf0",
+      "viewport": {
+        "width": 1280,
+        "height": 800,
+        "dpr": 1
+      },
+      "loft": true,
+      "keeper": true,
+      "run": "desktop",
+      "platform": "linux",
+      "node": "v24.22.3",
+      "startedAt": "2026-12-16T02:41:05.232Z",
+      "elapsedMs": 68832.515696,
+      "complete": true
+    },
+    {
+      "variant": "after",
+      "revision": "f46c7ed2f423488bc12feb15b2d7477e97f50dd7",
+      "viewport": {
+        "width": 1280,
+        "height": 800,
+        "dpr": 1
+      },
+      "loft": true,
+      "keeper": true,
+      "run": "desktop",
+      "platform": "linux",
+      "node": "v24.22.3",
+      "startedAt": "2026-12-16T02:55:21.208Z",
+      "elapsedMs": 56553.284525,
+      "complete": true
+    },
+    {
+      "variant": "before",
+      "revision": "279de6577fb3709c205f6eff8ace561a8dc04cf0",
+      "viewport": {
+        "width": 390,
+        "height": 844,
+        "dpr": 1
+      },
+      "loft": true,
+      "keeper": true,
+      "run": "phone",
+      "platform": "linux",
+      "node": "v24.22.3",
+      "startedAt": "2026-12-16T02:42:14.159Z",
+      "elapsedMs": 21347.358793,
+      "complete": true
+    },
+    {
+      "variant": "after",
+      "revision": "f46c7ed2f423488bc12feb15b2d7477e97f50dd7",
+      "viewport": {
+        "width": 390,
+        "height": 844,
+        "dpr": 1
+      },
+      "loft": true,
+      "keeper": true,
+      "run": "phone",
+      "platform": "linux",
+      "node": "v24.22.3",
+      "startedAt": "2026-12-16T02:56:17.904Z",
+      "elapsedMs": 21192.24775,
+      "complete": true
+    },
+    {
+      "variant": "before",
+      "revision": "279de6577fb3709c205f6eff8ace561a8dc04cf0",
+      "viewport": {
+        "width": 1280,
+        "height": 800,
+        "dpr": 1
+      },
+      "loft": true,
+      "keeper": true,
+      "run": "crossing",
+      "platform": "linux",
+      "node": "v24.22.3",
+      "startedAt": "2026-12-16T02:42:35.581Z",
+      "elapsedMs": 46330.117507,
+      "complete": true
+    },
+    {
+      "variant": "after",
+      "revision": "f46c7ed2f423488bc12feb15b2d7477e97f50dd7",
+      "viewport": {
+        "width": 1280,
+        "height": 800,
+        "dpr": 1
+      },
+      "loft": true,
+      "keeper": true,
+      "run": "crossing",
+      "platform": "linux",
+      "node": "v24.22.3",
+      "startedAt": "2026-12-16T02:56:39.249Z",
+      "elapsedMs": 36597.112594,
+      "complete": true
+    }
+  ],
+  "samples": [
+    {
+      "dim": "desktop",
+      "view": "gold",
+      "title": "Willow Place at golden hour",
+      "tier": "performance",
+      "grade": "dusk",
+      "district": "heights",
+      "hour": 18,
+      "sceneTime": 10.102000000000002,
+      "camera": {
+        "eye": [
+          -425.2,
+          1.93,
+          -145.8
+        ],
+        "lookAt": [
+          -444.7629520146761,
+          4.03,
+          -149.9582338163552
+        ],
+        "near": 0.12,
+        "far": 180,
+        "verticalFovDeg": 56,
+        "aspect": 1.6
+      },
+      "seed": "port-vantage-v1",
+      "playerAt": [
+        -431.1331456977783,
+        0,
+        -145.78320330582574,
+        -1.780235837034216
+      ],
+      "before": {
+        "file": "frames/before-desktop-gold-dusk-performance.jpg",
+        "jpegSha256": "711c621f78669a91c04dc1b8647f9b6ffee05cc3db9942c4205385cc2f301d1e",
+        "rgbaSha256": "70738fcd3abb2e7fec171ff48b7fe59f11164d327ec876a2742b301400fb6082",
+        "gpu": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1)",
+        "nativeRenderSize": [
+          916,
+          572
+        ],
+        "antialiasing": "FXAA",
+        "glError": 0,
+        "maxDraws": 113,
+        "maxVisibleTris": 115767,
+        "maxShadowDraws": 0,
+        "warmMedianMs": 142,
+        "warmMaxMs": 170
+      },
+      "after": {
+        "file": "frames/after-desktop-gold-dusk-performance.jpg",
+        "jpegSha256": "711c621f78669a91c04dc1b8647f9b6ffee05cc3db9942c4205385cc2f301d1e",
+        "rgbaSha256": "70738fcd3abb2e7fec171ff48b7fe59f11164d327ec876a2742b301400fb6082",
+        "gpu": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1)",
+        "nativeRenderSize": [
+          916,
+          572
+        ],
+        "antialiasing": "FXAA",
+        "glError": 0,
+        "maxDraws": 113,
+        "maxVisibleTris": 115767,
+        "maxShadowDraws": 0,
+        "warmMedianMs": 173,
+        "warmMaxMs": 183
+      }
+    },
+    {
+      "dim": "desktop",
+      "view": "gold",
+      "title": "Willow Place at golden hour",
+      "tier": "balanced",
+      "grade": "dusk",
+      "district": "heights",
+      "hour": 18,
+      "sceneTime": 10.102000000000002,
+      "camera": {
+        "eye": [
+          -425.2,
+          1.93,
+          -145.8
+        ],
+        "lookAt": [
+          -444.7629520146761,
+          4.03,
+          -149.9582338163552
+        ],
+        "near": 0.12,
+        "far": 260,
+        "verticalFovDeg": 56,
+        "aspect": 1.6
+      },
+      "seed": "port-vantage-v1",
+      "playerAt": [
+        -431.1331456977783,
+        0,
+        -145.78320330582574,
+        -1.780235837034216
+      ],
+      "before": {
+        "file": "frames/before-desktop-gold-dusk-balanced.jpg",
+        "jpegSha256": "a85d7c8d073d01bc4d48dc5fd42d0c3c583fe69a441edd911d1510aac910bc4b",
+        "rgbaSha256": "46f67e0f78c5f7c15ee184d276dea5a37e9a03d69d6d38ee29697f878699797c",
+        "gpu": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1)",
+        "nativeRenderSize": [
+          1280,
+          800
+        ],
+        "antialiasing": "FXAA",
+        "glError": 0,
+        "maxDraws": 193,
+        "maxVisibleTris": 139513,
+        "maxShadowDraws": 73,
+        "warmMedianMs": 1365,
+        "warmMaxMs": 1438
+      },
+      "after": {
+        "file": "frames/after-desktop-gold-dusk-balanced.jpg",
+        "jpegSha256": "d2a2b5e08d470e55ab26b2af6447ee7bd8233a3d860bea3de49d0fb8a70e5da4",
+        "rgbaSha256": "2c8a9155f036682dceb2a3e256d80085d1f8d98818521842b3b64f879b0335d9",
+        "gpu": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1)",
+        "nativeRenderSize": [
+          1280,
+          800
+        ],
+        "antialiasing": "FXAA",
+        "glError": 0,
+        "maxDraws": 215,
+        "maxVisibleTris": 140267,
+        "maxShadowDraws": 95,
+        "warmMedianMs": 1032,
+        "warmMaxMs": 1043
+      }
+    },
+    {
+      "dim": "desktop",
+      "view": "gold",
+      "title": "Willow Place at golden hour",
+      "tier": "high",
+      "grade": "dusk",
+      "district": "heights",
+      "hour": 18,
+      "sceneTime": 10.102000000000002,
+      "camera": {
+        "eye": [
+          -425.2,
+          1.93,
+          -145.8
+        ],
+        "lookAt": [
+          -444.7629520146761,
+          4.03,
+          -149.9582338163552
+        ],
+        "near": 0.12,
+        "far": 500,
+        "verticalFovDeg": 56,
+        "aspect": 1.6
+      },
+      "seed": "port-vantage-v1",
+      "playerAt": [
+        -431.1331456977783,
+        0,
+        -145.78320330582574,
+        -1.780235837034216
+      ],
+      "before": {
+        "file": "frames/before-desktop-gold-dusk-high.jpg",
+        "jpegSha256": "dba54225d06c233b58cec73cb866c8ae651bca5906321593f1c6131a2dd31f91",
+        "rgbaSha256": "fbfcf2b72b43528fc4432d585d8e678a63e57ff475d4d817d8fa40d1ba20c775",
+        "gpu": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1)",
+        "nativeRenderSize": [
+          1280,
+          800
+        ],
+        "antialiasing": "4x MSAA",
+        "glError": 0,
+        "maxDraws": 400,
+        "maxVisibleTris": 143828,
+        "maxShadowDraws": 278,
+        "warmMedianMs": 2223,
+        "warmMaxMs": 2883
+      },
+      "after": {
+        "file": "frames/after-desktop-gold-dusk-high.jpg",
+        "jpegSha256": "bc823d88768c58c8c26b71e2ecf14d28607a6ec9d1d0b2e515bc70672848523f",
+        "rgbaSha256": "919626c581cbdc59a9ef177b9144f8914e1dca1c04eff3d084a82d16de1d7db5",
+        "gpu": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1)",
+        "nativeRenderSize": [
+          1280,
+          800
+        ],
+        "antialiasing": "4x MSAA",
+        "glError": 0,
+        "maxDraws": 305,
+        "maxVisibleTris": 144324,
+        "maxShadowDraws": 186,
+        "warmMedianMs": 2191,
+        "warmMaxMs": 2248
+      }
+    },
+    {
+      "dim": "desktop",
+      "view": "gold",
+      "title": "Willow Place at golden hour",
+      "tier": "ultra",
+      "grade": "dusk",
+      "district": "heights",
+      "hour": 18,
+      "sceneTime": 10.102000000000002,
+      "camera": {
+        "eye": [
+          -425.2,
+          1.93,
+          -145.8
+        ],
+        "lookAt": [
+          -444.7629520146761,
+          4.03,
+          -149.9582338163552
+        ],
+        "near": 0.12,
+        "far": 620,
+        "verticalFovDeg": 56,
+        "aspect": 1.6
+      },
+      "seed": "port-vantage-v1",
+      "playerAt": [
+        -431.1331456977783,
+        0,
+        -145.78320330582574,
+        -1.780235837034216
+      ],
+      "before": {
+        "file": "frames/before-desktop-gold-dusk-ultra.jpg",
+        "jpegSha256": "84571f508f1e26b599c83805770b846f76c13787e9e59d2ace829fecc6db3d3f",
+        "rgbaSha256": "4420a0388809b8110e93ed7d3efe4e7b76975b1db4ea3b1570896b5ddba3d519",
+        "gpu": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1)",
+        "nativeRenderSize": [
+          1280,
+          800
+        ],
+        "antialiasing": "4x MSAA",
+        "glError": 0,
+        "maxDraws": 399,
+        "maxVisibleTris": 143828,
+        "maxShadowDraws": 277,
+        "warmMedianMs": 2407,
+        "warmMaxMs": 2850
+      },
+      "after": {
+        "file": "frames/after-desktop-gold-dusk-ultra.jpg",
+        "jpegSha256": "67bf34a971477b4209470c8bcce31a8e6c5157dcf8e63c49979a85b3e8a87103",
+        "rgbaSha256": "cc341bc32c9af258dc8b087c44c8f2b7cc968fa49dee3e1fe2839cf576717c82",
+        "gpu": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1)",
+        "nativeRenderSize": [
+          1280,
+          800
+        ],
+        "antialiasing": "4x MSAA",
+        "glError": 0,
+        "maxDraws": 305,
+        "maxVisibleTris": 144412,
+        "maxShadowDraws": 186,
+        "warmMedianMs": 2291,
+        "warmMaxMs": 2351
+      }
+    },
+    {
+      "dim": "desktop",
+      "view": "rain",
+      "title": "Union Street after dark",
+      "tier": "performance",
+      "grade": "night",
+      "district": "strip",
+      "hour": 22,
+      "sceneTime": 10.102000000000002,
+      "camera": {
+        "eye": [
+          155,
+          1.34,
+          154.85
+        ],
+        "lookAt": [
+          138.41924854889916,
+          1.8,
+          166.03385806941492
+        ],
+        "near": 0.12,
+        "far": 180,
+        "verticalFovDeg": 58,
+        "aspect": 1.6
+      },
+      "seed": "port-vantage-v1",
+      "before": {
+        "file": "frames/before-desktop-rain-night-performance.jpg",
+        "jpegSha256": "890fc6c23a62e73d3408763bb486111ce76a86bbe866582c4150da61a077abb6",
+        "rgbaSha256": "72cc5f6e29207edc43bc0d76b133547f35f8cd9f1f69690e59bab76c41011638",
+        "gpu": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1)",
+        "nativeRenderSize": [
+          916,
+          572
+        ],
+        "antialiasing": "FXAA",
+        "glError": 0,
+        "maxDraws": 63,
+        "maxVisibleTris": 54268,
+        "maxShadowDraws": 0,
+        "warmMedianMs": 90,
+        "warmMaxMs": 97
+      },
+      "after": {
+        "file": "frames/after-desktop-rain-night-performance.jpg",
+        "jpegSha256": "890fc6c23a62e73d3408763bb486111ce76a86bbe866582c4150da61a077abb6",
+        "rgbaSha256": "72cc5f6e29207edc43bc0d76b133547f35f8cd9f1f69690e59bab76c41011638",
+        "gpu": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1)",
+        "nativeRenderSize": [
+          916,
+          572
+        ],
+        "antialiasing": "FXAA",
+        "glError": 0,
+        "maxDraws": 63,
+        "maxVisibleTris": 54268,
+        "maxShadowDraws": 0,
+        "warmMedianMs": 89,
+        "warmMaxMs": 98
+      }
+    },
+    {
+      "dim": "desktop",
+      "view": "rain",
+      "title": "Union Street after dark",
+      "tier": "balanced",
+      "grade": "night",
+      "district": "strip",
+      "hour": 22,
+      "sceneTime": 10.102000000000002,
+      "camera": {
+        "eye": [
+          155,
+          1.34,
+          154.85
+        ],
+        "lookAt": [
+          138.41924854889916,
+          1.8,
+          166.03385806941492
+        ],
+        "near": 0.12,
+        "far": 260,
+        "verticalFovDeg": 58,
+        "aspect": 1.6
+      },
+      "seed": "port-vantage-v1",
+      "before": {
+        "file": "frames/before-desktop-rain-night-balanced.jpg",
+        "jpegSha256": "7ecf33ffab74558082b0ed4fe16787d5f5995c3c77e8436365b94e9710453cd5",
+        "rgbaSha256": "c279ac37a7563030b25972f70b43c51f949074776989a290fef1c653df41da41",
+        "gpu": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1)",
+        "nativeRenderSize": [
+          1280,
+          800
+        ],
+        "antialiasing": "FXAA",
+        "glError": 0,
+        "maxDraws": 111,
+        "maxVisibleTris": 67143,
+        "maxShadowDraws": 17,
+        "warmMedianMs": 654,
+        "warmMaxMs": 748
+      },
+      "after": {
+        "file": "frames/after-desktop-rain-night-balanced.jpg",
+        "jpegSha256": "2d4389d1324026e8f0b9fd57c71a58dd26b28b3c70f399c29eb7590b0db208f6",
+        "rgbaSha256": "b357bb27e16513db84443fc17ead1d727b86a419c6adb73c63e5446e8151392d",
+        "gpu": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1)",
+        "nativeRenderSize": [
+          1280,
+          800
+        ],
+        "antialiasing": "FXAA",
+        "glError": 0,
+        "maxDraws": 111,
+        "maxVisibleTris": 67279,
+        "maxShadowDraws": 16,
+        "warmMedianMs": 606,
+        "warmMaxMs": 607
+      }
+    },
+    {
+      "dim": "desktop",
+      "view": "rain",
+      "title": "Union Street after dark",
+      "tier": "high",
+      "grade": "night",
+      "district": "strip",
+      "hour": 22,
+      "sceneTime": 10.102000000000002,
+      "camera": {
+        "eye": [
+          155,
+          1.34,
+          154.85
+        ],
+        "lookAt": [
+          138.41924854889916,
+          1.8,
+          166.03385806941492
+        ],
+        "near": 0.12,
+        "far": 500,
+        "verticalFovDeg": 58,
+        "aspect": 1.6
+      },
+      "seed": "port-vantage-v1",
+      "before": {
+        "file": "frames/before-desktop-rain-night-high.jpg",
+        "jpegSha256": "599603138f054dc34ab680653941171b23f377e21b70424630be27d0f2238035",
+        "rgbaSha256": "13829c53618fa30697b3ba94056f7c807237b69f4fa5cf9e131b1000283a3064",
+        "gpu": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1)",
+        "nativeRenderSize": [
+          1280,
+          800
+        ],
+        "antialiasing": "4x MSAA",
+        "glError": 0,
+        "maxDraws": 254,
+        "maxVisibleTris": 73170,
+        "maxShadowDraws": 117,
+        "warmMedianMs": 1627,
+        "warmMaxMs": 1930
+      },
+      "after": {
+        "file": "frames/after-desktop-rain-night-high.jpg",
+        "jpegSha256": "ee64de3e09fc77e9d933bf33117ad34a4ce74d39e2a77f31a975ecf09acfa878",
+        "rgbaSha256": "b1d3d5cefec8d7935d5a1e94daad6c9fe3deaba1440f509cdd79c91e8caee2f5",
+        "gpu": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1)",
+        "nativeRenderSize": [
+          1280,
+          800
+        ],
+        "antialiasing": "4x MSAA",
+        "glError": 0,
+        "maxDraws": 218,
+        "maxVisibleTris": 73392,
+        "maxShadowDraws": 85,
+        "warmMedianMs": 1398,
+        "warmMaxMs": 1541
+      }
+    },
+    {
+      "dim": "desktop",
+      "view": "rain",
+      "title": "Union Street after dark",
+      "tier": "ultra",
+      "grade": "night",
+      "district": "strip",
+      "hour": 22,
+      "sceneTime": 10.102000000000002,
+      "camera": {
+        "eye": [
+          155,
+          1.34,
+          154.85
+        ],
+        "lookAt": [
+          138.41924854889916,
+          1.8,
+          166.03385806941492
+        ],
+        "near": 0.12,
+        "far": 620,
+        "verticalFovDeg": 58,
+        "aspect": 1.6
+      },
+      "seed": "port-vantage-v1",
+      "before": {
+        "file": "frames/before-desktop-rain-night-ultra.jpg",
+        "jpegSha256": "e7f29d0c3311b555aab8d22b2c6ca2d2998e128724e2638044abc13843c834cf",
+        "rgbaSha256": "028f88bbca18ae1e5541c55f06c78dd58c7ecfa7b6aa2d9b02fb2559d487de9b",
+        "gpu": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1)",
+        "nativeRenderSize": [
+          1280,
+          800
+        ],
+        "antialiasing": "4x MSAA",
+        "glError": 0,
+        "maxDraws": 254,
+        "maxVisibleTris": 73178,
+        "maxShadowDraws": 116,
+        "warmMedianMs": 1516,
+        "warmMaxMs": 2793
+      },
+      "after": {
+        "file": "frames/after-desktop-rain-night-ultra.jpg",
+        "jpegSha256": "245fcaf2cb5d71ecae2117b83813cb01735bafe446862eadd80b07439178dc09",
+        "rgbaSha256": "059d7b40bcea6952c227e653387bd4f208d0287fd160a25e90556ce63127a17b",
+        "gpu": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1)",
+        "nativeRenderSize": [
+          1280,
+          800
+        ],
+        "antialiasing": "4x MSAA",
+        "glError": 0,
+        "maxDraws": 219,
+        "maxVisibleTris": 73608,
+        "maxShadowDraws": 85,
+        "warmMedianMs": 1474,
+        "warmMaxMs": 1507
+      }
+    },
+    {
+      "dim": "desktop",
+      "view": "blue",
+      "title": "Blue hour on the promenade",
+      "tier": "performance",
+      "grade": "dusk",
+      "district": "heights",
+      "hour": 19,
+      "sceneTime": 10.102000000000002,
+      "camera": {
+        "eye": [
+          -325,
+          1.78,
+          -434
+        ],
+        "lookAt": [
+          -342.82013048376734,
+          5.840000000000001,
+          -443.07980999479093
+        ],
+        "near": 0.12,
+        "far": 180,
+        "verticalFovDeg": 61,
+        "aspect": 1.6
+      },
+      "seed": "port-vantage-v1",
+      "playerAt": [
+        -330.7671052999487,
+        0,
+        -435.45701628656076,
+        -2.0420352248333655
+      ],
+      "before": {
+        "file": "frames/before-desktop-blue-dusk-performance.jpg",
+        "jpegSha256": "14e004fb4fbb23a49fb5bbe5f57994a5a8241aca01e235a50310322ce6e476cd",
+        "rgbaSha256": "94e796ea717d98648cfc4d3642d34ee30d7dcca5947aa053fa096d48d45c4bc6",
+        "gpu": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1)",
+        "nativeRenderSize": [
+          916,
+          572
+        ],
+        "antialiasing": "FXAA",
+        "glError": 0,
+        "maxDraws": 42,
+        "maxVisibleTris": 31627,
+        "maxShadowDraws": 0,
+        "warmMedianMs": 73,
+        "warmMaxMs": 73
+      },
+      "after": {
+        "file": "frames/after-desktop-blue-dusk-performance.jpg",
+        "jpegSha256": "14e004fb4fbb23a49fb5bbe5f57994a5a8241aca01e235a50310322ce6e476cd",
+        "rgbaSha256": "94e796ea717d98648cfc4d3642d34ee30d7dcca5947aa053fa096d48d45c4bc6",
+        "gpu": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1)",
+        "nativeRenderSize": [
+          916,
+          572
+        ],
+        "antialiasing": "FXAA",
+        "glError": 0,
+        "maxDraws": 42,
+        "maxVisibleTris": 31627,
+        "maxShadowDraws": 0,
+        "warmMedianMs": 73,
+        "warmMaxMs": 80
+      }
+    },
+    {
+      "dim": "desktop",
+      "view": "blue",
+      "title": "Blue hour on the promenade",
+      "tier": "balanced",
+      "grade": "dusk",
+      "district": "heights",
+      "hour": 19,
+      "sceneTime": 10.102000000000002,
+      "camera": {
+        "eye": [
+          -325,
+          1.78,
+          -434
+        ],
+        "lookAt": [
+          -342.82013048376734,
+          5.840000000000001,
+          -443.07980999479093
+        ],
+        "near": 0.12,
+        "far": 260,
+        "verticalFovDeg": 61,
+        "aspect": 1.6
+      },
+      "seed": "port-vantage-v1",
+      "playerAt": [
+        -330.7671052999487,
+        0,
+        -435.45701628656076,
+        -2.0420352248333655
+      ],
+      "before": {
+        "file": "frames/before-desktop-blue-dusk-balanced.jpg",
+        "jpegSha256": "1741f6f12192bea976176f5b26ca1d45f0f8faa3a1a05be95fe53cc6e71af875",
+        "rgbaSha256": "67a5c45477e1e0f3c880fe638ef51f2c1bf7c452583aa5f870c708993f29d5c5",
+        "gpu": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1)",
+        "nativeRenderSize": [
+          1280,
+          800
+        ],
+        "antialiasing": "FXAA",
+        "glError": 0,
+        "maxDraws": 70,
+        "maxVisibleTris": 38800,
+        "maxShadowDraws": 15,
+        "warmMedianMs": 354,
+        "warmMaxMs": 358
+      },
+      "after": {
+        "file": "frames/after-desktop-blue-dusk-balanced.jpg",
+        "jpegSha256": "2e31de8089e49f2f9f82efa023c94499d333daed829c8e2f9a0268027ddc9f76",
+        "rgbaSha256": "54805fb1febb689b9dd0efbee5c375117672a0080a24123b4de236ce6edf5225",
+        "gpu": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1)",
+        "nativeRenderSize": [
+          1280,
+          800
+        ],
+        "antialiasing": "FXAA",
+        "glError": 0,
+        "maxDraws": 88,
+        "maxVisibleTris": 38717,
+        "maxShadowDraws": 36,
+        "warmMedianMs": 458,
+        "warmMaxMs": 512
+      }
+    },
+    {
+      "dim": "desktop",
+      "view": "blue",
+      "title": "Blue hour on the promenade",
+      "tier": "high",
+      "grade": "dusk",
+      "district": "heights",
+      "hour": 19,
+      "sceneTime": 10.102000000000002,
+      "camera": {
+        "eye": [
+          -325,
+          1.78,
+          -434
+        ],
+        "lookAt": [
+          -342.82013048376734,
+          5.840000000000001,
+          -443.07980999479093
+        ],
+        "near": 0.12,
+        "far": 500,
+        "verticalFovDeg": 61,
+        "aspect": 1.6
+      },
+      "seed": "port-vantage-v1",
+      "playerAt": [
+        -330.7671052999487,
+        0,
+        -435.45701628656076,
+        -2.0420352248333655
+      ],
+      "before": {
+        "file": "frames/before-desktop-blue-dusk-high.jpg",
+        "jpegSha256": "22e0394f667d90a852980ee4ade6e0b6cdcffdac96a19386015ea762eba42353",
+        "rgbaSha256": "e3038ad0e308e781286d6f1e3055a7371fbfcd54bffa2cec5298764c7c118c72",
+        "gpu": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1)",
+        "nativeRenderSize": [
+          1280,
+          800
+        ],
+        "antialiasing": "4x MSAA",
+        "glError": 0,
+        "maxDraws": 158,
+        "maxVisibleTris": 39791,
+        "maxShadowDraws": 95,
+        "warmMedianMs": 626,
+        "warmMaxMs": 674
+      },
+      "after": {
+        "file": "frames/after-desktop-blue-dusk-high.jpg",
+        "jpegSha256": "e12f48e79d2c766ea2ca2aa6c48c62c33c90ca9a26cd40ca9575f0ec56716507",
+        "rgbaSha256": "aaca2e6a0cb5c75dddb8a92e32398699b31d0138a611386b331a38d9a9a474f1",
+        "gpu": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1)",
+        "nativeRenderSize": [
+          1280,
+          800
+        ],
+        "antialiasing": "4x MSAA",
+        "glError": 0,
+        "maxDraws": 109,
+        "maxVisibleTris": 39753,
+        "maxShadowDraws": 52,
+        "warmMedianMs": 664,
+        "warmMaxMs": 665
+      }
+    },
+    {
+      "dim": "desktop",
+      "view": "blue",
+      "title": "Blue hour on the promenade",
+      "tier": "ultra",
+      "grade": "dusk",
+      "district": "heights",
+      "hour": 19,
+      "sceneTime": 10.102000000000002,
+      "camera": {
+        "eye": [
+          -325,
+          1.78,
+          -434
+        ],
+        "lookAt": [
+          -342.82013048376734,
+          5.840000000000001,
+          -443.07980999479093
+        ],
+        "near": 0.12,
+        "far": 620,
+        "verticalFovDeg": 61,
+        "aspect": 1.6
+      },
+      "seed": "port-vantage-v1",
+      "playerAt": [
+        -330.7671052999487,
+        0,
+        -435.45701628656076,
+        -2.0420352248333655
+      ],
+      "before": {
+        "file": "frames/before-desktop-blue-dusk-ultra.jpg",
+        "jpegSha256": "763d5f5d092556aa71af28a67fec31e2b3e7db80c77e2a69124b8ee5be7ca78c",
+        "rgbaSha256": "5ce1fd57b4af2428d86a676769faf61ab2f9cf88dcd2197d42f07ddc7b4c97f4",
+        "gpu": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1)",
+        "nativeRenderSize": [
+          1280,
+          800
+        ],
+        "antialiasing": "4x MSAA",
+        "glError": 0,
+        "maxDraws": 157,
+        "maxVisibleTris": 39791,
+        "maxShadowDraws": 94,
+        "warmMedianMs": 719,
+        "warmMaxMs": 809
+      },
+      "after": {
+        "file": "frames/after-desktop-blue-dusk-ultra.jpg",
+        "jpegSha256": "6ed862462bea7c71757729d7e6a42caf14a0ebfe38707b1cdffd27b56742e50b",
+        "rgbaSha256": "9bc33f485b305e1d7f4a4f219c6fe9bfcde84f9223d0f4c0ede8c4a56f52e3e5",
+        "gpu": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1)",
+        "nativeRenderSize": [
+          1280,
+          800
+        ],
+        "antialiasing": "4x MSAA",
+        "glError": 0,
+        "maxDraws": 107,
+        "maxVisibleTris": 39817,
+        "maxShadowDraws": 50,
+        "warmMedianMs": 721,
+        "warmMaxMs": 745
+      }
+    },
+    {
+      "dim": "phone",
+      "view": "gold",
+      "title": "Willow Place at golden hour",
+      "tier": "performance",
+      "grade": "dusk",
+      "district": "heights",
+      "hour": 18,
+      "sceneTime": 10.102000000000002,
+      "camera": {
+        "eye": [
+          -425.2,
+          1.93,
+          -145.8
+        ],
+        "lookAt": [
+          -444.6874012957047,
+          4.03,
+          -150.2990210868773
+        ],
+        "near": 0.12,
+        "far": 180,
+        "verticalFovDeg": 66,
+        "aspect": 0.46208530805687204
+      },
+      "seed": "port-vantage-v1",
+      "playerAt": [
+        -430.99081602944756,
+        0,
+        -146.5006066750276,
+        -1.7976891295541593
+      ],
+      "before": {
+        "file": "frames/before-phone-gold-dusk-performance.jpg",
+        "jpegSha256": "bb7b8ef139d93108eb821323776e199b69778617d754b7622aab9889cdb3cf2d",
+        "rgbaSha256": "f8e0df74142f3c83540e780ffb39538e8eb35a7b5f1b27f2bb4e5a1f7b7daa5e",
+        "gpu": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1)",
+        "nativeRenderSize": [
+          390,
+          844
+        ],
+        "antialiasing": "FXAA",
+        "glError": 0,
+        "maxDraws": 86,
+        "maxVisibleTris": 96953,
+        "maxShadowDraws": 0,
+        "warmMedianMs": 66,
+        "warmMaxMs": 75
+      },
+      "after": {
+        "file": "frames/after-phone-gold-dusk-performance.jpg",
+        "jpegSha256": "bb7b8ef139d93108eb821323776e199b69778617d754b7622aab9889cdb3cf2d",
+        "rgbaSha256": "f8e0df74142f3c83540e780ffb39538e8eb35a7b5f1b27f2bb4e5a1f7b7daa5e",
+        "gpu": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1)",
+        "nativeRenderSize": [
+          390,
+          844
+        ],
+        "antialiasing": "FXAA",
+        "glError": 0,
+        "maxDraws": 86,
+        "maxVisibleTris": 96953,
+        "maxShadowDraws": 0,
+        "warmMedianMs": 74,
+        "warmMaxMs": 84
+      }
+    },
+    {
+      "dim": "phone",
+      "view": "gold",
+      "title": "Willow Place at golden hour",
+      "tier": "balanced",
+      "grade": "dusk",
+      "district": "heights",
+      "hour": 18,
+      "sceneTime": 10.102000000000002,
+      "camera": {
+        "eye": [
+          -425.2,
+          1.93,
+          -145.8
+        ],
+        "lookAt": [
+          -444.6874012957047,
+          4.03,
+          -150.2990210868773
+        ],
+        "near": 0.12,
+        "far": 260,
+        "verticalFovDeg": 66,
+        "aspect": 0.46208530805687204
+      },
+      "seed": "port-vantage-v1",
+      "playerAt": [
+        -430.99081602944756,
+        0,
+        -146.5006066750276,
+        -1.7976891295541593
+      ],
+      "before": {
+        "file": "frames/before-phone-gold-dusk-balanced.jpg",
+        "jpegSha256": "2f7f39cd4f8fcd61d71870428ea394ae6fe2f1b31f1e4d3bdd582e384bf2fb21",
+        "rgbaSha256": "f5ae28ecf167e5cd763feeeac39fc7c545abcf86a3166f4e20ff4c61e104bc4f",
+        "gpu": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1)",
+        "nativeRenderSize": [
+          390,
+          844
+        ],
+        "antialiasing": "FXAA",
+        "glError": 0,
+        "maxDraws": 166,
+        "maxVisibleTris": 116318,
+        "maxShadowDraws": 73,
+        "warmMedianMs": 209,
+        "warmMaxMs": 304
+      },
+      "after": {
+        "file": "frames/after-phone-gold-dusk-balanced.jpg",
+        "jpegSha256": "09e28da6e3e9ca4f5ed2974d6a0eb407843cdd897eaa99968e8eb0f8817ae955",
+        "rgbaSha256": "c7c638d0b2a7b632742438f3705a6058a15597881be07f4ffc23b65ae666f38b",
+        "gpu": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1)",
+        "nativeRenderSize": [
+          390,
+          844
+        ],
+        "antialiasing": "FXAA",
+        "glError": 0,
+        "maxDraws": 187,
+        "maxVisibleTris": 117072,
+        "maxShadowDraws": 94,
+        "warmMedianMs": 338,
+        "warmMaxMs": 374
+      }
+    },
+    {
+      "dim": "phone",
+      "view": "gold",
+      "title": "Willow Place at golden hour",
+      "tier": "high",
+      "grade": "dusk",
+      "district": "heights",
+      "hour": 18,
+      "sceneTime": 10.102000000000002,
+      "camera": {
+        "eye": [
+          -425.2,
+          1.93,
+          -145.8
+        ],
+        "lookAt": [
+          -444.6874012957047,
+          4.03,
+          -150.2990210868773
+        ],
+        "near": 0.12,
+        "far": 500,
+        "verticalFovDeg": 66,
+        "aspect": 0.46208530805687204
+      },
+      "seed": "port-vantage-v1",
+      "playerAt": [
+        -430.99081602944756,
+        0,
+        -146.5006066750276,
+        -1.7976891295541593
+      ],
+      "before": {
+        "file": "frames/before-phone-gold-dusk-high.jpg",
+        "jpegSha256": "2e094f63cafc2677e0cc6563a2c8dbad61c4aa2d1fc4c1adcaa4c058f764ed01",
+        "rgbaSha256": "f2b31707aa4f29efb459d2d541df0c449b80aaa48b85c6117c5891a94e612e99",
+        "gpu": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1)",
+        "nativeRenderSize": [
+          390,
+          844
+        ],
+        "antialiasing": "FXAA",
+        "glError": 0,
+        "maxDraws": 340,
+        "maxVisibleTris": 116318,
+        "maxShadowDraws": 244,
+        "warmMedianMs": 319,
+        "warmMaxMs": 372
+      },
+      "after": {
+        "file": "frames/after-phone-gold-dusk-high.jpg",
+        "jpegSha256": "31a110b0379c3e7a6f78f45a613023211118b346b9ee86ebee53f227af6f3549",
+        "rgbaSha256": "966f5d7d0e378cf4de496c9195312d95efab7feebfedcd48d3e2d9b65865f51b",
+        "gpu": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1)",
+        "nativeRenderSize": [
+          390,
+          844
+        ],
+        "antialiasing": "FXAA",
+        "glError": 0,
+        "maxDraws": 247,
+        "maxVisibleTris": 116987,
+        "maxShadowDraws": 152,
+        "warmMedianMs": 328,
+        "warmMaxMs": 407
+      }
+    },
+    {
+      "dim": "phone",
+      "view": "gold",
+      "title": "Willow Place at golden hour",
+      "tier": "ultra",
+      "grade": "dusk",
+      "district": "heights",
+      "hour": 18,
+      "sceneTime": 10.102000000000002,
+      "camera": {
+        "eye": [
+          -425.2,
+          1.93,
+          -145.8
+        ],
+        "lookAt": [
+          -444.6874012957047,
+          4.03,
+          -150.2990210868773
+        ],
+        "near": 0.12,
+        "far": 620,
+        "verticalFovDeg": 66,
+        "aspect": 0.46208530805687204
+      },
+      "seed": "port-vantage-v1",
+      "playerAt": [
+        -430.99081602944756,
+        0,
+        -146.5006066750276,
+        -1.7976891295541593
+      ],
+      "before": {
+        "file": "frames/before-phone-gold-dusk-ultra.jpg",
+        "jpegSha256": "c30808509836a5d4f8250aa43ee6d666e1f6ecd252029cda873111d6dcf6ba00",
+        "rgbaSha256": "08cd5c6b98446b34fe572a6fee8a2894d803715067016f2ced0bd3e6972927da",
+        "gpu": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1)",
+        "nativeRenderSize": [
+          390,
+          844
+        ],
+        "antialiasing": "FXAA",
+        "glError": 0,
+        "maxDraws": 339,
+        "maxVisibleTris": 116318,
+        "maxShadowDraws": 243,
+        "warmMedianMs": 390,
+        "warmMaxMs": 636
+      },
+      "after": {
+        "file": "frames/after-phone-gold-dusk-ultra.jpg",
+        "jpegSha256": "ac1a2403da43f414ebc7c32c1fcbc4726039325e670bf4a509952bfbe111b60b",
+        "rgbaSha256": "fed15c29df38d6dac9ee75461733cdff841eda7186d462a431bf9bc8fa67c0cb",
+        "gpu": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1)",
+        "nativeRenderSize": [
+          390,
+          844
+        ],
+        "antialiasing": "FXAA",
+        "glError": 0,
+        "maxDraws": 247,
+        "maxVisibleTris": 117075,
+        "maxShadowDraws": 152,
+        "warmMedianMs": 410,
+        "warmMaxMs": 412
+      }
+    },
+    {
+      "dim": "phone",
+      "view": "rain",
+      "title": "Union Street after dark",
+      "tier": "performance",
+      "grade": "night",
+      "district": "strip",
+      "hour": 22,
+      "sceneTime": 10.102000000000002,
+      "camera": {
+        "eye": [
+          155,
+          1.34,
+          154.85
+        ],
+        "lookAt": [
+          139.90580839554457,
+          1.8,
+          167.97118057981015
+        ],
+        "near": 0.12,
+        "far": 180,
+        "verticalFovDeg": 66,
+        "aspect": 0.46208530805687204
+      },
+      "seed": "port-vantage-v1",
+      "before": {
+        "file": "frames/before-phone-rain-night-performance.jpg",
+        "jpegSha256": "49175b813a862579ae7adecb24e4ea3c4bdfb9841c34aef33d8c6db7e62c16db",
+        "rgbaSha256": "864848ef02765c9d0b7efe6837db4863bd249a560f950e46fcb8dde55ee59ad0",
+        "gpu": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1)",
+        "nativeRenderSize": [
+          390,
+          844
+        ],
+        "antialiasing": "FXAA",
+        "glError": 0,
+        "maxDraws": 41,
+        "maxVisibleTris": 33306,
+        "maxShadowDraws": 0,
+        "warmMedianMs": 41,
+        "warmMaxMs": 61
+      },
+      "after": {
+        "file": "frames/after-phone-rain-night-performance.jpg",
+        "jpegSha256": "49175b813a862579ae7adecb24e4ea3c4bdfb9841c34aef33d8c6db7e62c16db",
+        "rgbaSha256": "864848ef02765c9d0b7efe6837db4863bd249a560f950e46fcb8dde55ee59ad0",
+        "gpu": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1)",
+        "nativeRenderSize": [
+          390,
+          844
+        ],
+        "antialiasing": "FXAA",
+        "glError": 0,
+        "maxDraws": 41,
+        "maxVisibleTris": 33306,
+        "maxShadowDraws": 0,
+        "warmMedianMs": 43,
+        "warmMaxMs": 57
+      }
+    },
+    {
+      "dim": "phone",
+      "view": "rain",
+      "title": "Union Street after dark",
+      "tier": "balanced",
+      "grade": "night",
+      "district": "strip",
+      "hour": 22,
+      "sceneTime": 10.102000000000002,
+      "camera": {
+        "eye": [
+          155,
+          1.34,
+          154.85
+        ],
+        "lookAt": [
+          139.90580839554457,
+          1.8,
+          167.97118057981015
+        ],
+        "near": 0.12,
+        "far": 260,
+        "verticalFovDeg": 66,
+        "aspect": 0.46208530805687204
+      },
+      "seed": "port-vantage-v1",
+      "before": {
+        "file": "frames/before-phone-rain-night-balanced.jpg",
+        "jpegSha256": "222574359c2c109c528a138cf2fd49b9dfff892ccb307f84bb599c812ee66c74",
+        "rgbaSha256": "d5c20dd46b4fbb31f1a8604d90184562173d1270145cc5392ce87ddf4fb3218b",
+        "gpu": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1)",
+        "nativeRenderSize": [
+          390,
+          844
+        ],
+        "antialiasing": "FXAA",
+        "glError": 0,
+        "maxDraws": 76,
+        "maxVisibleTris": 39337,
+        "maxShadowDraws": 18,
+        "warmMedianMs": 184,
+        "warmMaxMs": 193
+      },
+      "after": {
+        "file": "frames/after-phone-rain-night-balanced.jpg",
+        "jpegSha256": "5527ce394f017fab1ed3e3bb01d2cff1507bd8b928d8c384879956d55441bf6e",
+        "rgbaSha256": "90bf825a2c1eb252e3c51c183ebe4a68d18628a104730885133ee4f9cf1931c4",
+        "gpu": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1)",
+        "nativeRenderSize": [
+          390,
+          844
+        ],
+        "antialiasing": "FXAA",
+        "glError": 0,
+        "maxDraws": 76,
+        "maxVisibleTris": 39473,
+        "maxShadowDraws": 17,
+        "warmMedianMs": 210,
+        "warmMaxMs": 214
+      }
+    },
+    {
+      "dim": "phone",
+      "view": "rain",
+      "title": "Union Street after dark",
+      "tier": "high",
+      "grade": "night",
+      "district": "strip",
+      "hour": 22,
+      "sceneTime": 10.102000000000002,
+      "camera": {
+        "eye": [
+          155,
+          1.34,
+          154.85
+        ],
+        "lookAt": [
+          139.90580839554457,
+          1.8,
+          167.97118057981015
+        ],
+        "near": 0.12,
+        "far": 500,
+        "verticalFovDeg": 66,
+        "aspect": 0.46208530805687204
+      },
+      "seed": "port-vantage-v1",
+      "before": {
+        "file": "frames/before-phone-rain-night-high.jpg",
+        "jpegSha256": "5ebd6008596afd3b5ab418379d90a52dbef1f77bc62ad9024115116744889292",
+        "rgbaSha256": "4834a901fa74b2661925eac402f0575d519a0ed28f652cb31bf27ef87cbb4a32",
+        "gpu": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1)",
+        "nativeRenderSize": [
+          390,
+          844
+        ],
+        "antialiasing": "FXAA",
+        "glError": 0,
+        "maxDraws": 160,
+        "maxVisibleTris": 42410,
+        "maxShadowDraws": 83,
+        "warmMedianMs": 220,
+        "warmMaxMs": 257
+      },
+      "after": {
+        "file": "frames/after-phone-rain-night-high.jpg",
+        "jpegSha256": "535ac38d4a6c165c2f03c5edcf6b907cb9ba6594b796d126a59b3dd28e0b1b4d",
+        "rgbaSha256": "1c6cfa1c6335fc69d106837bea5f5ae73bb1f712f5c3702c76430776ccb5be4c",
+        "gpu": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1)",
+        "nativeRenderSize": [
+          390,
+          844
+        ],
+        "antialiasing": "FXAA",
+        "glError": 0,
+        "maxDraws": 126,
+        "maxVisibleTris": 42632,
+        "maxShadowDraws": 53,
+        "warmMedianMs": 246,
+        "warmMaxMs": 271
+      }
+    },
+    {
+      "dim": "phone",
+      "view": "rain",
+      "title": "Union Street after dark",
+      "tier": "ultra",
+      "grade": "night",
+      "district": "strip",
+      "hour": 22,
+      "sceneTime": 10.102000000000002,
+      "camera": {
+        "eye": [
+          155,
+          1.34,
+          154.85
+        ],
+        "lookAt": [
+          139.90580839554457,
+          1.8,
+          167.97118057981015
+        ],
+        "near": 0.12,
+        "far": 620,
+        "verticalFovDeg": 66,
+        "aspect": 0.46208530805687204
+      },
+      "seed": "port-vantage-v1",
+      "before": {
+        "file": "frames/before-phone-rain-night-ultra.jpg",
+        "jpegSha256": "753cdc935244b7d1f2d7aefacabb2ff2d98a28380c9fafa495ef618fed34b9a7",
+        "rgbaSha256": "091c967751b8b08dc22cebec425a97a4db770d452bd8167d755a3cd9fb5575f0",
+        "gpu": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1)",
+        "nativeRenderSize": [
+          390,
+          844
+        ],
+        "antialiasing": "FXAA",
+        "glError": 0,
+        "maxDraws": 159,
+        "maxVisibleTris": 42410,
+        "maxShadowDraws": 82,
+        "warmMedianMs": 275,
+        "warmMaxMs": 334
+      },
+      "after": {
+        "file": "frames/after-phone-rain-night-ultra.jpg",
+        "jpegSha256": "f2cf52696f3d2cacff788ec3bd28b8be6ef1f95c9ab625dae21b70428f7f8826",
+        "rgbaSha256": "c384a2d276d19ae314d660493e40d87f9a65163a4d6aad3de8f9e2ca29631654",
+        "gpu": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1)",
+        "nativeRenderSize": [
+          390,
+          844
+        ],
+        "antialiasing": "FXAA",
+        "glError": 0,
+        "maxDraws": 126,
+        "maxVisibleTris": 42840,
+        "maxShadowDraws": 53,
+        "warmMedianMs": 299,
+        "warmMaxMs": 311
+      }
+    },
+    {
+      "dim": "phone",
+      "view": "blue",
+      "title": "Blue hour on the promenade",
+      "tier": "performance",
+      "grade": "dusk",
+      "district": "heights",
+      "hour": 19,
+      "sceneTime": 10.102000000000002,
+      "camera": {
+        "eye": [
+          -325,
+          1.78,
+          -434
+        ],
+        "lookAt": [
+          -341.38304088577985,
+          5.840000000000001,
+          -445.47152872702094
+        ],
+        "near": 0.12,
+        "far": 180,
+        "verticalFovDeg": 66,
+        "aspect": 0.46208530805687204
+      },
+      "seed": "port-vantage-v1",
+      "playerAt": [
+        -330.1066992474138,
+        0,
+        -436.8188690633769,
+        -2.1816615649929116
+      ],
+      "before": {
+        "file": "frames/before-phone-blue-dusk-performance.jpg",
+        "jpegSha256": "f55ecb2cbad223e7a13ed33a8c6d09c4dc10dfc449b14a570b118f1b2a7df8b3",
+        "rgbaSha256": "99b9c629ea90018851ac42c0b71b9c962bb2c7dd4e21ccbdda3d76b93d587c82",
+        "gpu": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1)",
+        "nativeRenderSize": [
+          390,
+          844
+        ],
+        "antialiasing": "FXAA",
+        "glError": 0,
+        "maxDraws": 22,
+        "maxVisibleTris": 12606,
+        "maxShadowDraws": 0,
+        "warmMedianMs": 31,
+        "warmMaxMs": 34
+      },
+      "after": {
+        "file": "frames/after-phone-blue-dusk-performance.jpg",
+        "jpegSha256": "f55ecb2cbad223e7a13ed33a8c6d09c4dc10dfc449b14a570b118f1b2a7df8b3",
+        "rgbaSha256": "99b9c629ea90018851ac42c0b71b9c962bb2c7dd4e21ccbdda3d76b93d587c82",
+        "gpu": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1)",
+        "nativeRenderSize": [
+          390,
+          844
+        ],
+        "antialiasing": "FXAA",
+        "glError": 0,
+        "maxDraws": 22,
+        "maxVisibleTris": 12606,
+        "maxShadowDraws": 0,
+        "warmMedianMs": 28,
+        "warmMaxMs": 48
+      }
+    },
+    {
+      "dim": "phone",
+      "view": "blue",
+      "title": "Blue hour on the promenade",
+      "tier": "balanced",
+      "grade": "dusk",
+      "district": "heights",
+      "hour": 19,
+      "sceneTime": 10.102000000000002,
+      "camera": {
+        "eye": [
+          -325,
+          1.78,
+          -434
+        ],
+        "lookAt": [
+          -341.38304088577985,
+          5.840000000000001,
+          -445.47152872702094
+        ],
+        "near": 0.12,
+        "far": 260,
+        "verticalFovDeg": 66,
+        "aspect": 0.46208530805687204
+      },
+      "seed": "port-vantage-v1",
+      "playerAt": [
+        -330.1066992474138,
+        0,
+        -436.8188690633769,
+        -2.1816615649929116
+      ],
+      "before": {
+        "file": "frames/before-phone-blue-dusk-balanced.jpg",
+        "jpegSha256": "5a384d671662e9b766ea5f30e38a1979065df29d5625041618a51cde3959d038",
+        "rgbaSha256": "efb75d2f3cdbc3539e76ee89926abcd1791235a6a77e7ce1613da434ac4f59f5",
+        "gpu": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1)",
+        "nativeRenderSize": [
+          390,
+          844
+        ],
+        "antialiasing": "FXAA",
+        "glError": 0,
+        "maxDraws": 46,
+        "maxVisibleTris": 18542,
+        "maxShadowDraws": 15,
+        "warmMedianMs": 115,
+        "warmMaxMs": 133
+      },
+      "after": {
+        "file": "frames/after-phone-blue-dusk-balanced.jpg",
+        "jpegSha256": "2961a620392138ff952595b79b178c83c0596e4a9424e51e5e023fe7ab6caf9b",
+        "rgbaSha256": "365002373347e888cddd39b2026ee8af15dbca956db8a3dc0f3ed1039fc3a2b1",
+        "gpu": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1)",
+        "nativeRenderSize": [
+          390,
+          844
+        ],
+        "antialiasing": "FXAA",
+        "glError": 0,
+        "maxDraws": 64,
+        "maxVisibleTris": 18455,
+        "maxShadowDraws": 35,
+        "warmMedianMs": 137,
+        "warmMaxMs": 163
+      }
+    },
+    {
+      "dim": "phone",
+      "view": "blue",
+      "title": "Blue hour on the promenade",
+      "tier": "high",
+      "grade": "dusk",
+      "district": "heights",
+      "hour": 19,
+      "sceneTime": 10.102000000000002,
+      "camera": {
+        "eye": [
+          -325,
+          1.78,
+          -434
+        ],
+        "lookAt": [
+          -341.38304088577985,
+          5.840000000000001,
+          -445.47152872702094
+        ],
+        "near": 0.12,
+        "far": 500,
+        "verticalFovDeg": 66,
+        "aspect": 0.46208530805687204
+      },
+      "seed": "port-vantage-v1",
+      "playerAt": [
+        -330.1066992474138,
+        0,
+        -436.8188690633769,
+        -2.1816615649929116
+      ],
+      "before": {
+        "file": "frames/before-phone-blue-dusk-high.jpg",
+        "jpegSha256": "76786a5b0a09920c0c1c35b5364096d942cf8421c7c1a2778729f058026ebdd1",
+        "rgbaSha256": "fff1827900a96fd1b30f351d7d937843413bc57aeea49faa6b5b0d686960f698",
+        "gpu": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1)",
+        "nativeRenderSize": [
+          390,
+          844
+        ],
+        "antialiasing": "FXAA",
+        "glError": 0,
+        "maxDraws": 98,
+        "maxVisibleTris": 18553,
+        "maxShadowDraws": 61,
+        "warmMedianMs": 153,
+        "warmMaxMs": 220
+      },
+      "after": {
+        "file": "frames/after-phone-blue-dusk-high.jpg",
+        "jpegSha256": "546af4948c3068ca85e6ac3df2fa64b8cc7e86c0b4b6fef99fb09558fc4d19c9",
+        "rgbaSha256": "1f73d5a1b6f6f81fdb74688b0532131ab2204775f1037e25df5747644c8c8d33",
+        "gpu": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1)",
+        "nativeRenderSize": [
+          390,
+          844
+        ],
+        "antialiasing": "FXAA",
+        "glError": 0,
+        "maxDraws": 69,
+        "maxVisibleTris": 18511,
+        "maxShadowDraws": 37,
+        "warmMedianMs": 173,
+        "warmMaxMs": 183
+      }
+    },
+    {
+      "dim": "phone",
+      "view": "blue",
+      "title": "Blue hour on the promenade",
+      "tier": "ultra",
+      "grade": "dusk",
+      "district": "heights",
+      "hour": 19,
+      "sceneTime": 10.102000000000002,
+      "camera": {
+        "eye": [
+          -325,
+          1.78,
+          -434
+        ],
+        "lookAt": [
+          -341.38304088577985,
+          5.840000000000001,
+          -445.47152872702094
+        ],
+        "near": 0.12,
+        "far": 620,
+        "verticalFovDeg": 66,
+        "aspect": 0.46208530805687204
+      },
+      "seed": "port-vantage-v1",
+      "playerAt": [
+        -330.1066992474138,
+        0,
+        -436.8188690633769,
+        -2.1816615649929116
+      ],
+      "before": {
+        "file": "frames/before-phone-blue-dusk-ultra.jpg",
+        "jpegSha256": "ecd2fd2cbebfe5c8b8792230d5d650e4e3cc2048c1c8690ccaa1d97be76e6066",
+        "rgbaSha256": "14efc43837a82265d99dee71137c2d7dcfc79245330be2a825a4125aa0b9a532",
+        "gpu": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1)",
+        "nativeRenderSize": [
+          390,
+          844
+        ],
+        "antialiasing": "FXAA",
+        "glError": 0,
+        "maxDraws": 97,
+        "maxVisibleTris": 18553,
+        "maxShadowDraws": 60,
+        "warmMedianMs": 188,
+        "warmMaxMs": 201
+      },
+      "after": {
+        "file": "frames/after-phone-blue-dusk-ultra.jpg",
+        "jpegSha256": "065bb62aca5aebdb4b7932ec2c7aff0f40d29c4537ea1a763371e05f4a3974fd",
+        "rgbaSha256": "188098fe48d0ce8e25d4ace7e7b717ea9d268da8269efa1e1b1ec348bc6d2603",
+        "gpu": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1)",
+        "nativeRenderSize": [
+          390,
+          844
+        ],
+        "antialiasing": "FXAA",
+        "glError": 0,
+        "maxDraws": 69,
+        "maxVisibleTris": 18575,
+        "maxShadowDraws": 37,
+        "warmMedianMs": 188,
+        "warmMaxMs": 189
+      }
+    },
+    {
+      "dim": "crossing",
+      "view": "jump",
+      "title": "Blue Loft rooftop jump",
+      "tier": "balanced",
+      "grade": "haze",
+      "district": "heights",
+      "hour": 12,
+      "pose": {
+        "phase": "air",
+        "vy": 0.75,
+        "airTime": 0.3
+      },
+      "sceneTime": 10.102000000000002,
+      "camera": {
+        "eye": [
+          -471.9,
+          11.23,
+          -173.47
+        ],
+        "lookAt": [
+          -466.5,
+          10.15,
+          -173.75
+        ],
+        "near": 0.12,
+        "far": 260,
+        "verticalFovDeg": 41,
+        "aspect": 1.6
+      },
+      "seed": "port-vantage-v1",
+      "playerAt": [
+        -466.5,
+        9.37,
+        -173.63,
+        3.14159
+      ],
+      "before": {
+        "file": "frames/before-crossing-jump-haze-balanced.jpg",
+        "jpegSha256": "039b343732ef2dc6fb5b5b9cfcd72ff4bf36a906441a186488c765056bd3d199",
+        "rgbaSha256": "d0c64357629fc7d359a72fbd072051eed349734b9709552676890c6f4ea4bfce",
+        "gpu": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1)",
+        "nativeRenderSize": [
+          1280,
+          800
+        ],
+        "antialiasing": "FXAA",
+        "glError": 0,
+        "maxDraws": 157,
+        "maxVisibleTris": 106058,
+        "maxShadowDraws": 61,
+        "warmMedianMs": 464,
+        "warmMaxMs": 526
+      },
+      "after": {
+        "file": "frames/after-crossing-jump-haze-balanced.jpg",
+        "jpegSha256": "4f5e34ed2941736011a16e7c6346a7bb4b5e71e66d76e51947b49c4636265ffb",
+        "rgbaSha256": "fccc8a7aa005a3966bc66409929b3ea8ad3e2f5b293b2d4407de0fa9d863cc7c",
+        "gpu": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1)",
+        "nativeRenderSize": [
+          1280,
+          800
+        ],
+        "antialiasing": "FXAA",
+        "glError": 0,
+        "maxDraws": 156,
+        "maxVisibleTris": 106340,
+        "maxShadowDraws": 60,
+        "warmMedianMs": 498,
+        "warmMaxMs": 510
+      }
+    },
+    {
+      "dim": "crossing",
+      "view": "jump",
+      "title": "Blue Loft rooftop jump",
+      "tier": "high",
+      "grade": "haze",
+      "district": "heights",
+      "hour": 12,
+      "pose": {
+        "phase": "air",
+        "vy": 0.75,
+        "airTime": 0.3
+      },
+      "sceneTime": 10.102000000000002,
+      "camera": {
+        "eye": [
+          -471.9,
+          11.23,
+          -173.47
+        ],
+        "lookAt": [
+          -466.5,
+          10.15,
+          -173.75
+        ],
+        "near": 0.12,
+        "far": 500,
+        "verticalFovDeg": 41,
+        "aspect": 1.6
+      },
+      "seed": "port-vantage-v1",
+      "playerAt": [
+        -466.5,
+        9.37,
+        -173.63,
+        3.14159
+      ],
+      "before": {
+        "file": "frames/before-crossing-jump-haze-high.jpg",
+        "jpegSha256": "8eb613a451e8df968dd140612c6ac1bc112e11e49d75e170902de4f9665e8668",
+        "rgbaSha256": "25fffff48ee0be7ef38c9fd0ff7c92b4bfda419878414c7fc4611d44ae3357ca",
+        "gpu": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1)",
+        "nativeRenderSize": [
+          1280,
+          800
+        ],
+        "antialiasing": "4x MSAA",
+        "glError": 0,
+        "maxDraws": 345,
+        "maxVisibleTris": 151414,
+        "maxShadowDraws": 161,
+        "warmMedianMs": 3115,
+        "warmMaxMs": 3965
+      },
+      "after": {
+        "file": "frames/after-crossing-jump-haze-high.jpg",
+        "jpegSha256": "bc57ca541d7f9a84c9f7be9f4fda4012ea13309b64d47fb1bfb89ecfa3b0e00a",
+        "rgbaSha256": "c01c5168c104f62341aa38ed380bd358359a0c68de952cc61211153a4fdbf8d6",
+        "gpu": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1)",
+        "nativeRenderSize": [
+          1280,
+          800
+        ],
+        "antialiasing": "4x MSAA",
+        "glError": 0,
+        "maxDraws": 232,
+        "maxVisibleTris": 118152,
+        "maxShadowDraws": 105,
+        "warmMedianMs": 2565,
+        "warmMaxMs": 2735
+      }
+    },
+    {
+      "dim": "crossing",
+      "view": "duck",
+      "title": "Blue Loft scaffold slide",
+      "tier": "balanced",
+      "grade": "haze",
+      "district": "heights",
+      "hour": 12,
+      "pose": {
+        "phase": "slide",
+        "progress": 0.52
+      },
+      "sceneTime": 10.102000000000002,
+      "camera": {
+        "eye": [
+          -469.18,
+          3.64,
+          -162.72
+        ],
+        "lookAt": [
+          -466.54,
+          3.01,
+          -161.74
+        ],
+        "near": 0.12,
+        "far": 260,
+        "verticalFovDeg": 42,
+        "aspect": 1.6
+      },
+      "seed": "port-vantage-v1",
+      "playerAt": [
+        -466.5,
+        2.5,
+        -161.8,
+        3.14159
+      ],
+      "before": {
+        "file": "frames/before-crossing-duck-haze-balanced.jpg",
+        "jpegSha256": "6e8746c1ca1b40473a2283fbb43074d6466eb98d23836d76b9bbf823d3b8cdb6",
+        "rgbaSha256": "1a7d30ce75a3b5b2c5dc16a723599236981530ae6976b2f6d0ce57001cad1ac2",
+        "gpu": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1)",
+        "nativeRenderSize": [
+          1280,
+          800
+        ],
+        "antialiasing": "FXAA",
+        "glError": 0,
+        "maxDraws": 188,
+        "maxVisibleTris": 116727,
+        "maxShadowDraws": 62,
+        "warmMedianMs": 1280,
+        "warmMaxMs": 1758
+      },
+      "after": {
+        "file": "frames/after-crossing-duck-haze-balanced.jpg",
+        "jpegSha256": "6a3c61699e83bb6aa804a7ce33200d9cfb5ed0aaf09d477153c4a857f7c7516d",
+        "rgbaSha256": "9f675053df6facb2c19f9d0aaa259230303d073facfb8101dd32a9dee9173282",
+        "gpu": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1)",
+        "nativeRenderSize": [
+          1280,
+          800
+        ],
+        "antialiasing": "FXAA",
+        "glError": 0,
+        "maxDraws": 188,
+        "maxVisibleTris": 117483,
+        "maxShadowDraws": 61,
+        "warmMedianMs": 587,
+        "warmMaxMs": 606
+      }
+    },
+    {
+      "dim": "crossing",
+      "view": "duck",
+      "title": "Blue Loft scaffold slide",
+      "tier": "high",
+      "grade": "haze",
+      "district": "heights",
+      "hour": 12,
+      "pose": {
+        "phase": "slide",
+        "progress": 0.52
+      },
+      "sceneTime": 10.102000000000002,
+      "camera": {
+        "eye": [
+          -469.18,
+          3.64,
+          -162.72
+        ],
+        "lookAt": [
+          -466.54,
+          3.01,
+          -161.74
+        ],
+        "near": 0.12,
+        "far": 500,
+        "verticalFovDeg": 42,
+        "aspect": 1.6
+      },
+      "seed": "port-vantage-v1",
+      "playerAt": [
+        -466.5,
+        2.5,
+        -161.8,
+        3.14159
+      ],
+      "before": {
+        "file": "frames/before-crossing-duck-haze-high.jpg",
+        "jpegSha256": "3279fe2718e8319ebb2b566a2eb926ce2a7b9e6319e5d3415b36a130397481c2",
+        "rgbaSha256": "878d29b612cd2166349fa6a49a0dc32de4ed38ed28612eba7f7c0e9598ce34c1",
+        "gpu": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1)",
+        "nativeRenderSize": [
+          1280,
+          800
+        ],
+        "antialiasing": "4x MSAA",
+        "glError": 0,
+        "maxDraws": 474,
+        "maxVisibleTris": 173021,
+        "maxShadowDraws": 245,
+        "warmMedianMs": 3485,
+        "warmMaxMs": 5795
+      },
+      "after": {
+        "file": "frames/after-crossing-duck-haze-high.jpg",
+        "jpegSha256": "1865a5de34212c7a9096d9129cbfa11a00dcb407d9d30d29ba6996e0b9557f3d",
+        "rgbaSha256": "e147365efb72e3a86902c1100215e5eaa28d5eba1b76185f0f536da2fa0382eb",
+        "gpu": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1)",
+        "nativeRenderSize": [
+          1280,
+          800
+        ],
+        "antialiasing": "4x MSAA",
+        "glError": 0,
+        "maxDraws": 364,
+        "maxVisibleTris": 143754,
+        "maxShadowDraws": 194,
+        "warmMedianMs": 4004,
+        "warmMaxMs": 4204
+      }
+    }
+  ]
+}

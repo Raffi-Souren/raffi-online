@@ -1,0 +1,27 @@
+{
+  "baseline": "279de6577fb3709c205f6eff8ace561a8dc04cf0",
+  "after": "f46c7ed2f423488bc12feb15b2d7477e97f50dd7",
+  "method": "Local Next production servers. One fresh GET for each initial World resource listed in boot.csv, advertising gzip and br. Sum of compressed HTTP body bytes by tier including initial styles. Checked all decoded bodies against source SHA-256. Excludes headers, the desktop, lazy actors, repeat requests and external services. Measures this resource set directly. Browser cache, CDN compression and network timings can differ.",
+  "totals": {
+    "performance": {
+      "before": 2890533,
+      "after": 2921260,
+      "delta": 30727
+    },
+    "balanced": {
+      "before": 5262885,
+      "after": 5293612,
+      "delta": 30727
+    },
+    "high": {
+      "before": 5262885,
+      "after": 5293612,
+      "delta": 30727
+    },
+    "ultra": {
+      "before": 5262885,
+      "after": 5293612,
+      "delta": 30727
+    }
+  }
+}

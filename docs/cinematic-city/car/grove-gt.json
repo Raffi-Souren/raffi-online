@@ -1,0 +1,545 @@
+{
+  "revision": "f46c7ed2f423488bc12feb15b2d7477e97f50dd7",
+  "viewport": {
+    "width": 1280,
+    "height": 800,
+    "dpr": 1
+  },
+  "loft": true,
+  "keeper": true,
+  "run": "grove-gt",
+  "platform": "linux",
+  "node": "v24.22.3",
+  "startedAt": "2026-12-16T02:53:54.142Z",
+  "frames": [
+    {
+      "file": "grove-gt-approach.jpg",
+      "rgbaHash": "dd9f15bb63c1723051ff19f72656f684708e99c184cc1203da2f7ca60ee5dc3b",
+      "hour": 22,
+      "district": "strip",
+      "grade": "night",
+      "tier": "high",
+      "seed": "port-vantage-v1",
+      "sceneTime": 10.150000000000007,
+      "shot": {
+        "frame": 9,
+        "id": "approach",
+        "eye": [
+          5.35,
+          1.04,
+          -4.35
+        ],
+        "target": [
+          0.18,
+          0.89,
+          0
+        ],
+        "fov": 35
+      },
+      "camera": {
+        "eye": [
+          142.94638026811148,
+          1.04,
+          157.4
+        ],
+        "verticalFov": 35
+      },
+      "start": {
+        "x": 136,
+        "z": 161.75,
+        "y": 0,
+        "yaw": 1.5707963267948966,
+        "speed": 10
+      },
+      "input": {
+        "move": {
+          "x": 0,
+          "y": 0
+        },
+        "throttle": 0.58,
+        "brake": 0,
+        "handbrake": false
+      },
+      "vehicle": {
+        "id": "crib-car",
+        "kind": "car",
+        "archetype": "grand-tourer",
+        "levels": [
+          {
+            "name": "grove-gt-lod0",
+            "visible": true
+          },
+          {
+            "name": "grove-gt-lod1",
+            "visible": false
+          }
+        ],
+        "x": 137.5963802681115,
+        "y": 0,
+        "z": 161.75,
+        "yaw": 1.5707963267948966,
+        "speed": 11.155546001743936,
+        "spin": 4.561086480318521,
+        "pitch": 0.009860471123549569
+      },
+      "rain": {
+        "drops": 1800,
+        "time": 10.150000000000007,
+        "strength": 1,
+        "span": 34,
+        "centre": [
+          142.94638026811148,
+          4.04,
+          157.4
+        ]
+      },
+      "wiper": {
+        "tip": [
+          138.12698364257812,
+          1.25645911693573,
+          161.98947143554688
+        ],
+        "bladeVector": [
+          -0.2646484375,
+          0.23680412769317627,
+          -0.2452239990234375
+        ],
+        "bladeLength": 0.4315666808973608
+      },
+      "spray": {
+        "totalQuads": 52,
+        "firstVehicleMistQuads": 48,
+        "alphaPeak": 0.08866200596094131,
+        "bounds": [
+          [
+            134.3576431274414,
+            0.038165055215358734,
+            160.56961822509766
+          ],
+          [
+            138.79710388183594,
+            0.13274902757257223,
+            162.88092803955078
+          ]
+        ]
+      },
+      "stats": {
+        "drawCalls": 201,
+        "triangles": 150225,
+        "fps": 0,
+        "visibleDrawCalls": 112,
+        "visibleTriangles": 63780,
+        "shadowDrawCalls": 78,
+        "shadowTriangles": 86423,
+        "postDrawCalls": 11,
+        "renderWidth": 1280,
+        "renderHeight": 800,
+        "quality": "high"
+      },
+      "glError": 0,
+      "readbackMs": 2.2801999999974214,
+      "encodeAndSaveMs": 62.66433700000198,
+      "cumulativeWallMs": 18394.63935,
+      "jpegSha256": "c802fac3d6c3380a920880a6c8b29fddfa4138f68c68e0218f32d83aa91a439d"
+    },
+    {
+      "file": "grove-gt-glass.jpg",
+      "rgbaHash": "cf11e945d691ac005572d9ae6018cdec10a420e091b49ea7e9658d64d4abcbf3",
+      "hour": 22,
+      "district": "strip",
+      "grade": "night",
+      "tier": "high",
+      "seed": "port-vantage-v1",
+      "sceneTime": 10.366666666666685,
+      "shot": {
+        "frame": 22,
+        "id": "glass",
+        "eye": [
+          3.95,
+          1.43,
+          -1.11
+        ],
+        "target": [
+          0.7,
+          1.13,
+          0
+        ],
+        "fov": 28
+      },
+      "camera": {
+        "eye": [
+          144.156992623359,
+          1.43,
+          160.64
+        ],
+        "verticalFov": 28
+      },
+      "start": {
+        "x": 136,
+        "z": 161.75,
+        "y": 0,
+        "yaw": 1.5707963267948966,
+        "speed": 10
+      },
+      "input": {
+        "move": {
+          "x": 0,
+          "y": 0
+        },
+        "throttle": 0.58,
+        "brake": 0,
+        "handbrake": false
+      },
+      "vehicle": {
+        "id": "crib-car",
+        "kind": "car",
+        "archetype": "grand-tourer",
+        "levels": [
+          {
+            "name": "grove-gt-lod0",
+            "visible": true
+          },
+          {
+            "name": "grove-gt-lod1",
+            "visible": false
+          }
+        ],
+        "x": 140.206992623359,
+        "y": 0,
+        "z": 161.75,
+        "yaw": 1.5707963267948966,
+        "speed": 12.812592736654507,
+        "spin": 12.019978923882867,
+        "pitch": 0.013062799780932069
+      },
+      "rain": {
+        "drops": 1800,
+        "time": 10.366666666666685,
+        "strength": 1,
+        "span": 34,
+        "centre": [
+          144.156992623359,
+          4.43,
+          160.64
+        ]
+      },
+      "wiper": {
+        "tip": [
+          140.66351318359375,
+          1.3250948190689087,
+          162.24371337890625
+        ],
+        "bladeVector": [
+          -0.31805419921875,
+          0.28643250465393066,
+          -0.055206298828125
+        ],
+        "bladeLength": 0.43156666784322506
+      },
+      "spray": {
+        "totalQuads": 52,
+        "firstVehicleMistQuads": 48,
+        "alphaPeak": 0.1015891581773758,
+        "bounds": [
+          [
+            136.6968536376953,
+            0.04164598137140274,
+            160.55538177490234
+          ],
+          [
+            141.37686920166016,
+            0.14658325631171465,
+            162.88520050048828
+          ]
+        ]
+      },
+      "stats": {
+        "drawCalls": 132,
+        "triangles": 71572,
+        "fps": 0,
+        "visibleDrawCalls": 121,
+        "visibleTriangles": 71550,
+        "shadowDrawCalls": 0,
+        "shadowTriangles": 0,
+        "postDrawCalls": 11,
+        "renderWidth": 1280,
+        "renderHeight": 800,
+        "quality": "high"
+      },
+      "glError": 0,
+      "readbackMs": 18.60811200000171,
+      "encodeAndSaveMs": 34.89972299999863,
+      "cumulativeWallMs": 24380.989706,
+      "jpegSha256": "34e4c8fb8a49b1cb7f20b8f29543f7f648b6fdc970b1dbb3672e64f0e32d939c"
+    },
+    {
+      "file": "grove-gt-spray.jpg",
+      "rgbaHash": "1a772dbfd6fd229db58e7eca00585f56c38b07fe219467585ff12264f253502f",
+      "hour": 22,
+      "district": "strip",
+      "grade": "night",
+      "tier": "high",
+      "seed": "port-vantage-v1",
+      "sceneTime": 10.650000000000032,
+      "shot": {
+        "frame": 39,
+        "id": "spray",
+        "eye": [
+          -1.3,
+          0.56,
+          -6.55
+        ],
+        "target": [
+          -0.33,
+          0.8,
+          0
+        ],
+        "fov": 34
+      },
+      "camera": {
+        "eye": [
+          142.8596276037991,
+          0.56,
+          155.2
+        ],
+        "verticalFov": 34
+      },
+      "start": {
+        "x": 136,
+        "z": 161.75,
+        "y": 0,
+        "yaw": 1.5707963267948966,
+        "speed": 10
+      },
+      "input": {
+        "move": {
+          "x": 0,
+          "y": 0
+        },
+        "throttle": 0.58,
+        "brake": 0,
+        "handbrake": false
+      },
+      "vehicle": {
+        "id": "crib-car",
+        "kind": "car",
+        "archetype": "grand-tourer",
+        "levels": [
+          {
+            "name": "grove-gt-lod0",
+            "visible": true
+          },
+          {
+            "name": "grove-gt-lod1",
+            "visible": false
+          }
+        ],
+        "x": 144.15962760379912,
+        "y": 0,
+        "z": 161.75,
+        "yaw": 1.5707963267948966,
+        "speed": 14.95815112663313,
+        "spin": 23.313221725140366,
+        "pitch": 0.013547923899356475
+      },
+      "rain": {
+        "drops": 1800,
+        "time": 10.650000000000032,
+        "strength": 1,
+        "span": 34,
+        "centre": [
+          142.8596276037991,
+          3.56,
+          155.2
+        ]
+      },
+      "wiper": {
+        "tip": [
+          144.64675903320312,
+          1.2978582382202148,
+          162.1031951904297
+        ],
+        "bladeVector": [
+          -0.2977294921875,
+          0.2683982849121094,
+          -0.1598968505859375
+        ],
+        "bladeLength": 0.4315640076388323
+      },
+      "spray": {
+        "totalQuads": 52,
+        "firstVehicleMistQuads": 48,
+        "alphaPeak": 0.12472044676542282,
+        "bounds": [
+          [
+            140.39324188232422,
+            0.03568907827138901,
+            160.59772491455078
+          ],
+          [
+            145.38472747802734,
+            0.15541653987020254,
+            162.84929656982422
+          ]
+        ]
+      },
+      "stats": {
+        "drawCalls": 75,
+        "triangles": 46615,
+        "fps": 0,
+        "visibleDrawCalls": 64,
+        "visibleTriangles": 46593,
+        "shadowDrawCalls": 0,
+        "shadowTriangles": 0,
+        "postDrawCalls": 11,
+        "renderWidth": 1280,
+        "renderHeight": 800,
+        "quality": "high"
+      },
+      "glError": 0,
+      "readbackMs": 7.344396000000415,
+      "encodeAndSaveMs": 38.17585300000064,
+      "cumulativeWallMs": 30079.974648,
+      "jpegSha256": "2b19d360e14a77d03ddcaf62c7d8a00aa3c118249107b5758ced130b502156bc"
+    },
+    {
+      "file": "grove-gt-tail.jpg",
+      "rgbaHash": "5dd9f3080705ddaa0bd2a26299da9e67f2659f69659dd393227e8af9c2b727ea",
+      "hour": 22,
+      "district": "strip",
+      "grade": "night",
+      "tier": "high",
+      "seed": "port-vantage-v1",
+      "sceneTime": 10.86666666666671,
+      "shot": {
+        "frame": 52,
+        "id": "tail",
+        "eye": [
+          -5.37,
+          0.87,
+          -4.05
+        ],
+        "target": [
+          -0.21,
+          0.87,
+          0
+        ],
+        "fov": 35
+      },
+      "camera": {
+        "eye": [
+          142.22034135907762,
+          0.87,
+          157.7
+        ],
+        "verticalFov": 35
+      },
+      "start": {
+        "x": 136,
+        "z": 161.75,
+        "y": 0,
+        "yaw": 1.5707963267948966,
+        "speed": 10
+      },
+      "input": {
+        "move": {
+          "x": 0,
+          "y": 0
+        },
+        "throttle": 0.58,
+        "brake": 0,
+        "handbrake": false
+      },
+      "vehicle": {
+        "id": "crib-car",
+        "kind": "car",
+        "archetype": "grand-tourer",
+        "levels": [
+          {
+            "name": "grove-gt-lod0",
+            "visible": true
+          },
+          {
+            "name": "grove-gt-lod1",
+            "visible": false
+          }
+        ],
+        "x": 147.59034135907763,
+        "y": 0,
+        "z": 161.75,
+        "yaw": 1.5707963267948966,
+        "speed": 16.582700397776392,
+        "spin": 33.1152610259361,
+        "pitch": 0.013492338044260171
+      },
+      "rain": {
+        "drops": 1800,
+        "time": 10.86666666666671,
+        "strength": 1,
+        "span": 34,
+        "centre": [
+          142.22034135907762,
+          3.87,
+          157.7
+        ]
+      },
+      "wiper": {
+        "tip": [
+          148.26109313964844,
+          1.1323068141937256,
+          161.82632446289062
+        ],
+        "bladeVector": [
+          -0.1658172607421875,
+          0.14946049451828003,
+          -0.3693389892578125
+        ],
+        "bladeLength": 0.43156122667319635
+      },
+      "spray": {
+        "totalQuads": 52,
+        "firstVehicleMistQuads": 48,
+        "alphaPeak": 0.1220318004488945,
+        "bounds": [
+          [
+            143.55663299560547,
+            0.03085949271917343,
+            160.6145782470703
+          ],
+          [
+            148.7839584350586,
+            0.15846594236791134,
+            162.89754486083984
+          ]
+        ]
+      },
+      "stats": {
+        "drawCalls": 106,
+        "triangles": 46280,
+        "fps": 0,
+        "visibleDrawCalls": 95,
+        "visibleTriangles": 46258,
+        "shadowDrawCalls": 0,
+        "shadowTriangles": 0,
+        "postDrawCalls": 11,
+        "renderWidth": 1280,
+        "renderHeight": 800,
+        "quality": "high"
+      },
+      "glError": 0,
+      "readbackMs": 3.9767290000017965,
+      "encodeAndSaveMs": 78.4589100000012,
+      "cumulativeWallMs": 35943.619081,
+      "jpegSha256": "4121ba0cd7a0cee1aefcb45a64419acf453c7926bd63924f916c351746e6259f"
+    }
+  ],
+  "elapsedMs": 35944.903183,
+  "complete": true,
+  "method": "After-only close-ups from the game renderer at 22:00. This diagnostic places the occupied garage car on Union Street at 10 m/s and uses the regular driving simulation to advance 52 steps at 60 Hz with 58% throttle. The player, car, wheels and rain use game code, with surrounding traffic stationary, scripted close cameras and no HUD. Node, ANGLE and Mesa llvmpipe. Each image follows two renders of its pose. The two wiper arms and blades use four quads. Mist particles are read from the vehicle effects batch. Speed in metres per second.",
+  "scripts": {
+    "capture": "fc6e3e5e4d31ba788ba94c1bd8da0a039f513b263c32ee80150332310f111cd0",
+    "hero.js": "d8736f5660b7ba5e3f06a3ad3366674a57e37723fc5d7ee48c5baf615e9aa527",
+    "shoot-hero.cjs": "d7b9ed903e63f0fd388cc8e662a018a906a176311cddc23451099bda177df0e8",
+    "panel.cjs": "1b993cebd2131cad3814f9bcd78026e777463df879c3b782d888113c612ffbe0"
+  }
+}

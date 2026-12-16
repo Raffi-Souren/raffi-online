@@ -1,5 +1,7 @@
 # Raffi World · review desk
 
+**[Phase 2 · Sunset, blue hour and wet streets](../cinematic-city/)** · [PR #106](https://github.com/Raffi-Souren/raffi-online/pull/106)
+
 **[Phase 1 · See Blue Loft in the game](../blue-loft/)** · [PR #104](https://github.com/Raffi-Souren/raffi-online/pull/104)
 
 **[Fixes in PR #102](https://github.com/Raffi-Souren/raffi-online/pull/102)** · [Blue Loft proposal and tier comparison](Blue-Loft.md) · [One-page plan](Raffi-World-Plan.pdf) · [Illustrated audit](Raffi-World-Fieldbook.pdf) · [Download the evidence](evidence.zip)

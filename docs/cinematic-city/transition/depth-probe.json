@@ -1,0 +1,218 @@
+{
+  "method": "On desktop, switch Balanced to High at the roof gap, then back to Balanced at the scaffold. Read gl.DEPTH_BITS immediately after renderer.setRenderTarget(gfx.rt) and before clear. Render one initial and three warm frames at each setting. Default sample counts. Software WebGL in Node with ANGLE and Mesa llvmpipe. Separate depth probe from the full-size samples.",
+  "baseline": "279de6577fb3709c205f6eff8ace561a8dc04cf0",
+  "after": "f46c7ed2f423488bc12feb15b2d7477e97f50dd7",
+  "viewport": {
+    "width": 640,
+    "height": 400,
+    "dpr": 1
+  },
+  "passes": [
+    {
+      "variant": "before",
+      "tier": "balanced",
+      "antialiasing": "FXAA",
+      "pose": {
+        "phase": "air",
+        "vy": 0.75,
+        "airTime": 0.3
+      },
+      "sceneTime": 10.102000000000002,
+      "camera": {
+        "eye": [
+          -471.9,
+          11.23,
+          -173.47
+        ],
+        "lookAt": [
+          -466.5,
+          10.15,
+          -173.75
+        ],
+        "near": 0.12,
+        "far": 260,
+        "verticalFovDeg": 41,
+        "aspect": 1.6
+      },
+      "depthBits": [
+        24,
+        24,
+        24,
+        24
+      ],
+      "glError": 0
+    },
+    {
+      "variant": "before",
+      "tier": "high",
+      "antialiasing": "4x MSAA",
+      "pose": {
+        "phase": "air",
+        "vy": 0.75,
+        "airTime": 0.3
+      },
+      "sceneTime": 10.102000000000002,
+      "camera": {
+        "eye": [
+          -471.9,
+          11.23,
+          -173.47
+        ],
+        "lookAt": [
+          -466.5,
+          10.15,
+          -173.75
+        ],
+        "near": 0.12,
+        "far": 500,
+        "verticalFovDeg": 41,
+        "aspect": 1.6
+      },
+      "depthBits": [
+        24,
+        24,
+        24,
+        24
+      ],
+      "glError": 0
+    },
+    {
+      "variant": "before",
+      "tier": "balanced",
+      "antialiasing": "FXAA",
+      "pose": {
+        "phase": "slide",
+        "progress": 0.52
+      },
+      "sceneTime": 10.102000000000002,
+      "camera": {
+        "eye": [
+          -469.18,
+          3.64,
+          -162.72
+        ],
+        "lookAt": [
+          -466.54,
+          3.01,
+          -161.74
+        ],
+        "near": 0.12,
+        "far": 260,
+        "verticalFovDeg": 42,
+        "aspect": 1.6
+      },
+      "depthBits": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "glError": 0,
+      "file": "before-slide.jpg",
+      "jpegSha256": "c1a0bfd24458c505a336f296af98b6c3f211beb59b9fcf91e2ad569993df7183"
+    },
+    {
+      "variant": "after",
+      "tier": "balanced",
+      "antialiasing": "FXAA",
+      "pose": {
+        "phase": "air",
+        "vy": 0.75,
+        "airTime": 0.3
+      },
+      "sceneTime": 10.102000000000002,
+      "camera": {
+        "eye": [
+          -471.9,
+          11.23,
+          -173.47
+        ],
+        "lookAt": [
+          -466.5,
+          10.15,
+          -173.75
+        ],
+        "near": 0.12,
+        "far": 260,
+        "verticalFovDeg": 41,
+        "aspect": 1.6
+      },
+      "depthBits": [
+        24,
+        24,
+        24,
+        24
+      ],
+      "glError": 0
+    },
+    {
+      "variant": "after",
+      "tier": "high",
+      "antialiasing": "4x MSAA",
+      "pose": {
+        "phase": "air",
+        "vy": 0.75,
+        "airTime": 0.3
+      },
+      "sceneTime": 10.102000000000002,
+      "camera": {
+        "eye": [
+          -471.9,
+          11.23,
+          -173.47
+        ],
+        "lookAt": [
+          -466.5,
+          10.15,
+          -173.75
+        ],
+        "near": 0.12,
+        "far": 500,
+        "verticalFovDeg": 41,
+        "aspect": 1.6
+      },
+      "depthBits": [
+        24,
+        24,
+        24,
+        24
+      ],
+      "glError": 0
+    },
+    {
+      "variant": "after",
+      "tier": "balanced",
+      "antialiasing": "FXAA",
+      "pose": {
+        "phase": "slide",
+        "progress": 0.52
+      },
+      "sceneTime": 10.102000000000002,
+      "camera": {
+        "eye": [
+          -469.18,
+          3.64,
+          -162.72
+        ],
+        "lookAt": [
+          -466.54,
+          3.01,
+          -161.74
+        ],
+        "near": 0.12,
+        "far": 260,
+        "verticalFovDeg": 42,
+        "aspect": 1.6
+      },
+      "depthBits": [
+        24,
+        24,
+        24,
+        24
+      ],
+      "glError": 0,
+      "file": "after-slide.jpg",
+      "jpegSha256": "feef54baf58a0778490e6764f9cf2a7add43317ada0bf361a533bb72b53f6792"
+    }
+  ]
+}

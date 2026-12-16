@@ -1,0 +1,57 @@
+{
+  "method": "World document and initial resources relative to Blue Loft at 279de65, derived from the response ledger and file deltas in its review. All baseline file hashes checked against that commit. Changes use local Brotli quality 3 compression, measured per file. This estimate covers the World document, static imports, styles, data and initial assets. HTTP headers, the desktop shell, deferred population, field caches and live services are outside scope. Files are unique paths. A visitor receives one set of assets according to tier.",
+  "summary": {
+    "performance": {
+      "before": {
+        "files": 185,
+        "raw": 6603326,
+        "estimatedBody": 2901697
+      },
+      "after": {
+        "files": 200,
+        "raw": 6679940,
+        "estimatedBody": 2933328
+      },
+      "deltaEstimated": 31631
+    },
+    "balanced": {
+      "before": {
+        "files": 187,
+        "raw": 8988388,
+        "estimatedBody": 5275853
+      },
+      "after": {
+        "files": 202,
+        "raw": 9065002,
+        "estimatedBody": 5307484
+      },
+      "deltaEstimated": 31631
+    },
+    "high": {
+      "before": {
+        "files": 187,
+        "raw": 8988388,
+        "estimatedBody": 5275853
+      },
+      "after": {
+        "files": 202,
+        "raw": 9065002,
+        "estimatedBody": 5307484
+      },
+      "deltaEstimated": 31631
+    },
+    "ultra": {
+      "before": {
+        "files": 187,
+        "raw": 8988388,
+        "estimatedBody": 5275853
+      },
+      "after": {
+        "files": 202,
+        "raw": 9065002,
+        "estimatedBody": 5307484
+      },
+      "deltaEstimated": 31631
+    }
+  }
+}
