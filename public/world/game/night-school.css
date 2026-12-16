@@ -32,6 +32,7 @@
 #night-school footer { justify-content: flex-end }
 #night-school .ns-primary { background: #ffda5b }
 #night-school #ns-task { min-height: 1.4em; margin: 10px 0; font-size: 13px; font-weight: 600 }
+#night-school #ns-task a { display: inline-block; line-height: 24px; white-space: nowrap }
 @media (max-width: 540px) {
   #night-school header { font-size: 11px; padding: 5px 8px }
   #night-school .ns-tools { justify-content: space-between }

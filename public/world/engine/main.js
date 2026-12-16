@@ -1185,11 +1185,12 @@ async function boot() {
   world.riverStop = riverLanding(data.world)
   const landing = riverArrival(data.world, query, slots)
   const school = query.fromSchool && !query.to
-    ? data.world.activityPlaces.find(place => place.id === 'garage-school') : null
-  const arrival = landing || (school && { ...school.at, yaw: Math.PI }) || windowArrival(data.world, query, slots)
+    ? data.world.activityPlaces.find(place => place.kind === 'mural' && place.id === query.schoolWall)
+      ?? data.world.activityPlaces.find(place => place.id === 'garage-school') : null
+  const arrival = landing || (school && { ...school.at, yaw: school.yaw - Math.PI }) || windowArrival(data.world, query, slots)
   if (arrival && !pendingCheat) {
     const start = collisionSafeArrival(arrival)
-    if (school) world.atSchool = true
+    if (school) world.atSchool = school
     else if (landing) world.atLanding = true
     else world.promenade = start
     teleportPlayer(start.x, start.z, arrival.yaw)
@@ -1342,7 +1343,7 @@ function startGame() {
   if (!query.auto) toast(device.touch ? 'Left thumb: move · Drag the view: look · Pinch: zoom' : 'WASD move · Drag to look · E interact · R radio · P phone', 4.5)
   if (world.atSchool) {
     setWaypoint(null)
-    setObjective('NIGHT SCHOOL · PAINT THE GARAGE WALL')
+    setObjective('NIGHT SCHOOL · ' + world.atSchool.short.toUpperCase())
   } else if (world.atLanding) {
     setWaypoint(null)
     setObjective('')

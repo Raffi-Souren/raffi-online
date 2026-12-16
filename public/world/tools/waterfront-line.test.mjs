@@ -41,6 +41,18 @@ function tick(frames = 1) {
   }
 }
 
+test('Jules’s starting ring cannot intercept a visit to Mae’s print table', () => {
+  const world = JSON.parse(readFileSync(new URL('../data/world.json', import.meta.url), 'utf8'))
+  const mae = world.activityPlaces.find(place => place.kind === 'print').at
+  const ring = gigContext()
+  assert.equal(ring.target, 'skate-line')
+  assert.ok(Math.hypot(ring.x - mae.x, ring.z - mae.z) > ring.radius + 3.5)
+  for (const position of [mae, { x: -331, z: -404 }, { x: -333, z: -405 }]) {
+    Object.assign(state.player, position)
+    assert.equal(gigContext(), null)
+  }
+})
+
 test('Waterfront Line counts the delivered board at the gate and keeps the run alive', () => {
   assert.equal(startGig(gigContext().target), null)
   assert.equal(state.player.vehicle, line.ride)

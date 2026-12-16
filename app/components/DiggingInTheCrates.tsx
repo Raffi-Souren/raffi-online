@@ -6,6 +6,7 @@ import { useAudio } from "../context/AudioContext"
 import { GRAIL_MIX, GRAIL_STORY, SOUNDCLOUD_TRACKS, getRandomTrackIndex, type Track } from "@/data/audio-library"
 import { SKIPPED_REPORT, type DigReport } from "@/lib/crate-run-engine"
 import { unlockGrail } from "@/lib/grail"
+import { unlockLecture } from "@/lib/lectures"
 import { hasCratePass, subscribeCratePass } from "@/lib/crate-pass"
 import worldCheats from "../../public/world/data/cheats.json"
 import WindowShell from "../../components/ui/WindowShell"
@@ -65,6 +66,7 @@ export default function DiggingInTheCrates({ isOpen, onClose, onWorldCheat }: Di
       const grail = track.id === GRAIL_MIX.id
       // The grail is yours from here: a gold tape on the radio deck.
       if (grail) unlockGrail()
+      unlockLecture("crates")
       setPulledGrail(grail)
       setPlaylist(SOUNDCLOUD_TRACKS)
       playTrack(track, "crate")

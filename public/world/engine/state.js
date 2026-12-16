@@ -126,6 +126,7 @@ const params = new URLSearchParams(location.search)
 export const query = {
   fromWindow: params.get('entry') === 'window',
   fromSchool: params.get('entry') === 'school',
+  schoolWall: params.get('wall'),
   fromRiver: params.get('entry') === 'river',
   debug: params.get('debug') === '1',
   seed: params.get('seed') || null,

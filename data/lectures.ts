@@ -1,0 +1,200 @@
+export type LectureId =
+  | "free-game"
+  | "games"
+  | "crates"
+  | "studio"
+  | "replay"
+  | "garage-school"
+  | "rail-wall"
+  | "hicks-wall"
+
+export interface LectureSession {
+  id: LectureId
+  title: string
+  hint: string
+  app: "blogroll" | "world" | "crates" | "games" | "lab" | "replay"
+  prompt: string
+  items: {
+    title: string
+    source: string
+    url: string
+    kind: "Talk" | "Interview" | "Set" | "Exhibition" | "Course"
+  }[]
+}
+
+export const LECTURES: readonly LectureSession[] = [
+  {
+    id: "free-game",
+    title: "From street sign to shirt",
+    hint: "Collect the study card beside FREE GAME in Blogroll.",
+    app: "blogroll",
+    prompt: "Find a sign in Raffi World. Sketch it on a shirt. How much can you leave out before you lose the block it came from?",
+    items: [
+      {
+        title: "Naomi Campbell Meets Virgil Abloh",
+        source: "Vogue",
+        url: "https://www.youtube.com/watch?v=DdRcWYiJecs",
+        kind: "Interview",
+      },
+      {
+        title: "Virgil Abloh: The Codes",
+        source: "The Shed",
+        url: "https://www.theshed.org/program/602-virgil-abloh-the-codes",
+        kind: "Exhibition",
+      },
+    ],
+  },
+  {
+    id: "games",
+    title: "The turn you chose",
+    hint: "Open Snake, Brick Breaker, Minesweeper or a Willow Arcade cabinet.",
+    app: "games",
+    prompt: "Play Snake twice. On the second run, keep a path back to the center open. Which turn changed the ending?",
+    items: [
+      {
+        title: "Games · A short talk by Stuart Lee",
+        source: "University of Oxford",
+        url: "https://podcasts.ox.ac.uk/games-short-talk-stuart-lee",
+        kind: "Talk",
+      },
+    ],
+  },
+  {
+    id: "crates",
+    title: "The next record",
+    hint: "Pull a record in Digging in the Crates.",
+    app: "crates",
+    prompt: "Pull two records. Find a sound they share and count the beats to the spot where you’d bring in the second one.",
+    items: [
+      {
+        title: "Making Music with Sound Archives",
+        source: "University of Oxford · X and Rawz at the Pitt Rivers Museum",
+        url: "https://podcasts.ox.ac.uk/making-music-sound-archives",
+        kind: "Talk",
+      },
+      {
+        title: "Stretch Armstrong at 214 Mulberry",
+        source: "Aimé Leon Dore",
+        url: "https://www.youtube.com/watch?v=_hYIWAxNTC4",
+        kind: "Set",
+      },
+      {
+        title: "Classic Never Get Old!",
+        source: "mindspray",
+        url: "https://www.youtube.com/watch?v=olajGopdELY",
+        kind: "Set",
+      },
+      {
+        title: "paris vol. 6",
+        source: "aprtment life",
+        url: "https://www.youtube.com/watch?v=y0KlhFlMpE4",
+        kind: "Set",
+      },
+    ],
+  },
+  {
+    id: "studio",
+    title: "Inside the machine",
+    hint: "Open Architecture Studio in the Lab.",
+    app: "lab",
+    prompt: "Pull a machine apart in the Studio. Pick one layer, jump ahead an era and find the part that took over its job.",
+    items: [
+      {
+        title: "Steve Jobs’ 2005 Stanford Commencement Address",
+        source: "Stanford University",
+        url: "https://www.youtube.com/watch?v=UF8uR6Z6KLc",
+        kind: "Talk",
+      },
+      {
+        title: "Onur Mutlu · Computer Architecture, Lecture 1",
+        source: "Carnegie Mellon University · 2015",
+        url: "https://www.youtube.com/watch?v=zLP_X4wyHbY&list=PL5PHm2jkkXmi5CxxI7b3JCL1TWybTDtKq",
+        kind: "Course",
+      },
+    ],
+  },
+  {
+    id: "replay",
+    title: "Two takes, one question",
+    hint: "Choose “To the split” in REPLAY.EXE.",
+    app: "replay",
+    prompt: "Stop the mix at the split. Write one question for the DJ about that move. Play both takes and see if your question changes.",
+    items: [
+      {
+        title: "Kanye West · 2013",
+        source: "The Breakfast Club",
+        url: "https://www.youtube.com/watch?v=zOHhaMvk-XM",
+        kind: "Interview",
+      },
+      {
+        title: "Kanye West · 2015",
+        source: "The Breakfast Club",
+        url: "https://www.youtube.com/watch?v=toWk6mybzVE",
+        kind: "Interview",
+      },
+      {
+        title: "Charlamagne Tha God Interviews Kanye West",
+        source: "Charlamagne Tha God",
+        url: "https://www.youtube.com/watch?v=zxwfDlhJIpw",
+        kind: "Interview",
+      },
+    ],
+  },
+  {
+    id: "garage-school",
+    title: "A beat for the stoop",
+    hint: "Trace every mark at Crib Garage and sign your wall.",
+    app: "world",
+    prompt: "Tap out the stairs you painted. Add a dot on each step where you hear the kick drum. How does the climb sound now?",
+    items: [
+      {
+        title: "Virgil Abloh · Insert Complicated Title Here",
+        source: "Harvard Graduate School of Design",
+        url: "https://www.youtube.com/watch?v=qie5VITX6eQ",
+        kind: "Talk",
+      },
+    ],
+  },
+  {
+    id: "rail-wall",
+    title: "A rail in two inks",
+    hint: "At the Skate Park, hit all marks, use two inks and sign.",
+    app: "world",
+    prompt: "Trace the rail twice. Let the second color lift off where you’d pop an ollie and meet the first line again at the landing.",
+    items: [
+      {
+        title: "Virgil Abloh · Theoretically Speaking",
+        source: "Rhode Island School of Design",
+        url: "https://digitalcommons.risd.edu/visitingartistsandspeakers_video/5/",
+        kind: "Talk",
+      },
+      {
+        title: "Kerwin Frost Talks to Tremaine Emory, Bloody Osiris and A$AP Nast",
+        source: "Complex",
+        url: "https://www.youtube.com/watch?v=JBHQUatDe5E",
+        kind: "Interview",
+      },
+    ],
+  },
+  {
+    id: "hicks-wall",
+    title: "Hicks at two speeds",
+    hint: "At Hicks Lookout, hit all marks, use two cap sizes and sign.",
+    app: "world",
+    prompt: "Paint the turn with the Fat cap. Hide a word inside it with the Fine cap. Ride past, then walk back and see when you can read it.",
+    items: [
+      {
+        title: "Virgil Abloh · Everything in Quotes",
+        source: "Columbia GSAPP",
+        url: "https://www.youtube.com/watch?v=nkMWMBsCd9k",
+        kind: "Talk",
+      },
+      {
+        title: "Jay-Z in Conversation with Dean Baquet",
+        source: "The New York Times",
+        url: "https://www.youtube.com/watch?v=XbuQAbG2AZ0",
+        kind: "Interview",
+      },
+    ],
+  },
+]

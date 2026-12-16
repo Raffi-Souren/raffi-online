@@ -8,6 +8,7 @@ import { useMotionPreference } from "@/app/context/MotionContext"
 import { DEFAULT_LAB_SLUG, getLabPost, isArchivedLabPost, LAB_POSTS, type LabSlug } from "@/data/lab"
 import type { ResearchArchitectureId } from "@/data/research-architectures"
 import type { ProjectRoom } from "@/data/projects"
+import { unlockLecture } from "@/lib/lectures"
 
 const loading = () => <p role="status" style={{ padding: 24, color: "#454c56", fontSize: 13 }}>Opening experiment…</p>
 const TapeShelf = dynamic(() => import("./lab/TapeShelf"), { ssr: false, loading })
@@ -42,6 +43,10 @@ export default function LabWindow({ isOpen, active, slug, onSelect, onClose, onO
   const [studioSearch, setStudioSearch] = useState("")
   const [pageVisible, setPageVisible] = useState(true)
   const [shareState, setShareState] = useState<"idle" | "copied" | "fallback">("idle")
+
+  useEffect(() => {
+    if (studio && isOpen && active) unlockLecture("studio")
+  }, [studio, isOpen, active])
 
   useEffect(() => {
     const stage = stageRef.current

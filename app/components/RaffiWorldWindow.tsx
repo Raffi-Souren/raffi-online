@@ -10,6 +10,8 @@ import GameShelfNav from "./GameShelfNav"
 import { useAudio } from "../context/AudioContext"
 import { BADCOMPANY_MIXES } from "@/data/audio-library"
 import { getLabPost, type LabSlug } from "@/data/lab"
+import { isWall, selectLecture, unlockLecture } from "@/lib/lectures"
+import type { LectureId } from "@/data/lectures"
 import { validateSprintChallenge, type SprintChallenge, type SprintResult } from "@/lib/kart-race"
 
 const CrateQuestGame = dynamic(() => import("./CrateQuestGame"), {
@@ -24,6 +26,7 @@ const CrateQuestGame = dynamic(() => import("./CrateQuestGame"), {
 interface RaffiWorldWindowProps {
   inRoom: boolean
   fromWindow?: boolean
+  firstWall?: LectureId
   /** The iframe stays mounted when hidden so reopening preserves the run. */
   isOpen: boolean
   onClose: () => void
@@ -32,12 +35,13 @@ interface RaffiWorldWindowProps {
   cheatRequest?: { id: number; code: string | null } | null
   /** The World's phone opens a Lab room in the desktop's Lab window. */
   onOpenLab?: (slug: LabSlug) => void
+  onOpenLectures?: () => void
 }
 
 const WORLD_SRC = "/world/index.html"
-const FORWARDED_WORLD_PARAMS = ["entry", "debug", "auto", "seed", "to", "grade", "district", "hour", "lowfi", "quality", "tier"]
+const FORWARDED_WORLD_PARAMS = ["entry", "wall", "debug", "auto", "seed", "to", "grade", "district", "hour", "lowfi", "quality", "tier"]
 
-function resolveWorldSrc(fromWindow: boolean) {
+function resolveWorldSrc(fromWindow: boolean, firstWall?: LectureId) {
   if (typeof window === "undefined") return WORLD_SRC
   const incoming = new URLSearchParams(window.location.search)
   const forwarded = new URLSearchParams()
@@ -46,6 +50,10 @@ function resolveWorldSrc(fromWindow: boolean) {
     const value = incoming.get(key)
     if (value !== null) forwarded.set(key, value)
   }
+  if (isWall(firstWall)) {
+    forwarded.set("entry", "school")
+    forwarded.set("wall", firstWall)
+  }
   const query = forwarded.toString()
   return query ? `${WORLD_SRC}?${query}` : WORLD_SRC
 }
@@ -53,9 +61,9 @@ function resolveWorldSrc(fromWindow: boolean) {
 // The strip above an immersive World that holds the floating Back and window controls.
 const IMMERSIVE_STRIP = "calc(env(safe-area-inset-top, 0px) + 60px)"
 
-export default function RaffiWorldWindow({ isOpen, onClose, onOpenShelf, cheatRequest, onOpenLab, inRoom, fromWindow = false }: RaffiWorldWindowProps) {
+export default function RaffiWorldWindow({ isOpen, onClose, onOpenShelf, cheatRequest, onOpenLab, onOpenLectures, inRoom, fromWindow = false, firstWall }: RaffiWorldWindowProps) {
   // Resolve once: changing iframe src would restart the game.
-  const [src] = useState(() => resolveWorldSrc(fromWindow))
+  const [src] = useState(() => resolveWorldSrc(fromWindow, firstWall))
   const [compact, setCompact] = useState(false)
   // A phone held sideways: the window's title bar, shelf bar and the taskbar left the
   // game about 250px of height, and its touch buttons ran into each other. There the
@@ -92,6 +100,9 @@ export default function RaffiWorldWindow({ isOpen, onClose, onOpenShelf, cheatRe
   openShelfRef.current = onOpenShelf
   const questRef = useRef<HTMLDivElement>(null)
   const { active } = useWindowActivity()
+  useEffect(() => {
+    if (active && isOpen && isArcadeId(arcade)) unlockLecture("games")
+  }, [active, isOpen, arcade])
   const { isPlaying, isLoading, needsTap, pauseTrack, resumeTrack, currentTrack, playTrack, setPlaylist, volume, setVolume } = useAudio()
   // BADCO FM in the World plays real mixes through this shared player. Only a
   // mix the World started is stopped when it tunes away.
@@ -199,6 +210,11 @@ export default function RaffiWorldWindow({ isOpen, onClose, onOpenShelf, cheatRe
         }
       }
       if (isOpen && active && !questOpen && !arcade) {
+        if (event.data.type === "raffi-world:lecture" && isWall(event.data.id)) unlockLecture(event.data.id)
+        if (event.data.type === "raffi-world:open-lectures" && isWall(event.data.id)) {
+          selectLecture(event.data.id)
+          onOpenLectures?.()
+        }
         if (event.data.type === "raffi-world:arcade" && event.data.game === "menu") enterBar()
         else if (event.data.type === "raffi-world:arcade" && isArcadeId(event.data.game)) setArcade(event.data.game)
         if (event.data.type === "raffi-world:crate-quest" && event.data.action === "open") setQuestOpen(true)
@@ -211,7 +227,7 @@ export default function RaffiWorldWindow({ isOpen, onClose, onOpenShelf, cheatRe
     }
     window.addEventListener("message", receive)
     return () => window.removeEventListener("message", receive)
-  }, [isOpen, active, questOpen, arcade, enterBar, inRoom, pauseTrack, playTrack, setPlaylist, setVolume])
+  }, [isOpen, active, questOpen, arcade, enterBar, inRoom, pauseTrack, playTrack, setPlaylist, setVolume, onOpenLectures])
 
   // A different desktop track takes ownership back, with its original volume.
   useEffect(() => {

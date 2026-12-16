@@ -52,7 +52,7 @@
     {
       "id": "skate-line", "name": "WATERFRONT LINE", "kind": "line", "giver": "Jules", "skill": "board", "hustle": 1, "ride": "skateboard", "offRideSeconds": 5,
       "pitch": "One loop of the Heights on a board. Stay on it. Kickflips between gates pay extra.",
-      "start": { "x": -331, "z": -404 }, "seconds": 120, "radius": 7,
+      "start": { "x": -323, "z": -403 }, "seconds": 120, "radius": 7,
       "stops": [
         { "x": -260, "z": -380, "label": "CLINTON ST" },
         { "x": -260, "z": -250, "label": "FULTON ST" },

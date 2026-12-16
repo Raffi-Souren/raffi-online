@@ -1,6 +1,7 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useSyncExternalStore } from "react"
+import { hasLecture, selectLecture, subscribeLectures, unlockLecture } from "@/lib/lectures"
 import WindowShell from "../../components/ui/WindowShell"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
@@ -136,9 +137,11 @@ const blogrollItems: BlogrollItem[] = [
 interface BlogrollWindowProps {
   isOpen: boolean
   onClose: () => void
+  onOpenLectures: () => void
 }
 
-export default function BlogrollWindow({ isOpen, onClose }: BlogrollWindowProps) {
+export default function BlogrollWindow({ isOpen, onClose, onOpenLectures }: BlogrollWindowProps) {
+  const found = useSyncExternalStore(subscribeLectures, () => hasLecture("free-game"), () => false)
   const [searchTerm, setSearchTerm] = useState("")
   const [selectedCategory, setSelectedCategory] = useState("All")
 
@@ -261,6 +264,7 @@ export default function BlogrollWindow({ isOpen, onClose }: BlogrollWindowProps)
                 )}
                 <a
                   href={item.url}
+                  onClick={item.id === 15 ? () => unlockLecture("free-game") : undefined}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="tap-target inline-flex items-center text-sm font-medium hover:underline gap-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-700"
@@ -268,6 +272,13 @@ export default function BlogrollWindow({ isOpen, onClose }: BlogrollWindowProps)
                 >
                   Visit Site <ExternalLink className="h-3 w-3" />
                 </a>
+                {item.id === 15 && (
+                  <button type="button" className="tap-target hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-700"
+                    style={{ display: "block", minHeight: 44, padding: "6px 12px", borderLeft: "4px solid #153994", color: "#10285a", background: "#ffdf75", textAlign: "left", fontSize: 14, fontWeight: 700 }}
+                    onClick={() => { unlockLecture("free-game"); selectLecture("free-game"); onOpenLectures() }}>
+                    {found ? "Open Virgil’s study card in NOTES" : "Collect study card · Virgil Abloh"}
+                  </button>
+                )}
               </CardContent>
             </Card>
           ))}

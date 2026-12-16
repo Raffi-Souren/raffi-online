@@ -4,6 +4,7 @@ import { Fragment, useEffect, useMemo, useState } from "react"
 import { ArrowUpRight, Pause, Play, RotateCcw, Rows3, SkipForward, Split } from "lucide-react"
 import WindowShell from "../../components/ui/WindowShell"
 import { REPLAYS, type Replay } from "@/data/replay"
+import { unlockLecture } from "@/lib/lectures"
 import { agreement, alignRuns, describeSplit, samePath, type ReplayRun, type ReplayStep } from "@/lib/replay"
 
 interface ReplayWindowProps {
@@ -202,6 +203,7 @@ export default function ReplayWindow({ isOpen, onClose }: ReplayWindowProps) {
     setAtSplit(false)
   }
   const toSplit = () => {
+    unlockLecture("replay")
     setPlaying(false)
     setAtSplit(true)
   }
