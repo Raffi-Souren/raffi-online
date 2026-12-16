@@ -1,0 +1,342 @@
+{
+  "name": "Willow Place Arcade Bar",
+  "version": 1,
+  "root": "public",
+  "kit": "https://github.com/TheDudeCommits/playable-portfolio/tree/3b870e0e798f6abee550a0c4e09019917151d820/src",
+  "licenses": [
+    "arcade/kit/LICENSE.txt",
+    "world/vendor/LICENSE-three.txt",
+    "arcade/surfaces/CREDITS.txt"
+  ],
+  "provenance": "Original art created for Raffi World is offered under MIT. The room uses the MIT renderer and lighting with CC0 material scans. No external game assets, clips, audio, sample projects or poster archives are included.",
+  "sources": [
+    {
+      "path": "arcade/kit/RoundedBoxGeometry.js",
+      "author": "Three.js authors",
+      "license": "MIT",
+      "notes": "Three.js v0.183.2 examples/jsm/geometries/RoundedBoxGeometry.js. See world/vendor/LICENSE-three.txt",
+      "bytes": 6476,
+      "sha256": "c1b7c9bd2cddff2e3f3a0723f618a3d364a47450e3d25771d21faed88410bec8"
+    },
+    {
+      "path": "arcade/kit/art.js",
+      "author": "Playable Portfolio at 3b870e0e798f6abee550a0c4e09019917151d820",
+      "license": "MIT",
+      "notes": "Room construction and materials adapted for Willow Place. See arcade/kit/LICENSE.txt",
+      "bytes": 25857,
+      "sha256": "17278839b87f5e390fa1d77cbbb3c881ceb7b9a9dbc0a4d76cc0e5bdfe4d502e"
+    },
+    {
+      "path": "arcade/kit/design.js",
+      "author": "Playable Portfolio at 3b870e0e798f6abee550a0c4e09019917151d820",
+      "license": "MIT",
+      "notes": "Room construction and materials adapted for Willow Place. See arcade/kit/LICENSE.txt",
+      "bytes": 9186,
+      "sha256": "7399d10031ff4494494920f51ef0552fc9a756f7afc51ed6282ba706851a21b7"
+    },
+    {
+      "path": "arcade/kit/finish.js",
+      "author": "Playable Portfolio at 3b870e0e798f6abee550a0c4e09019917151d820",
+      "license": "MIT",
+      "notes": "Room construction and materials adapted for Willow Place. See arcade/kit/LICENSE.txt",
+      "bytes": 9034,
+      "sha256": "e637aff218a160f29e3820c758ac2874b94558fd4ca4899e9e317df68e6f3796"
+    },
+    {
+      "path": "arcade/kit/geometry.js",
+      "author": "Original Willow Place artwork",
+      "license": "MIT",
+      "notes": "Original geometry budgets for the existing World tiers.",
+      "bytes": 1901,
+      "sha256": "27889f09f75b2e54ed71cec47028342507aa29507afd1c32ff07a8a43d8209cc"
+    },
+    {
+      "path": "arcade/kit/keepsakes.js",
+      "author": "Playable Portfolio at 3b870e0e798f6abee550a0c4e09019917151d820",
+      "license": "MIT",
+      "notes": "Room construction and materials adapted for Willow Place. See arcade/kit/LICENSE.txt",
+      "bytes": 9814,
+      "sha256": "94794fbb2e9718711c994e694459b75efb2176941a2480c9033ab1c8ba462783"
+    },
+    {
+      "path": "arcade/kit/lens.js",
+      "author": "Playable Portfolio at 3b870e0e798f6abee550a0c4e09019917151d820",
+      "license": "MIT",
+      "notes": "Room construction and materials adapted for Willow Place. See arcade/kit/LICENSE.txt",
+      "bytes": 4835,
+      "sha256": "c09f0053838626027732e1110042c478405dc47771bcf5ed580f302f0293cea3"
+    },
+    {
+      "path": "arcade/kit/plan.js",
+      "author": "Playable Portfolio at 3b870e0e798f6abee550a0c4e09019917151d820",
+      "license": "MIT",
+      "notes": "Room construction and materials adapted for Willow Place. See arcade/kit/LICENSE.txt",
+      "bytes": 50804,
+      "sha256": "b13a31fa3a42feb68dbd505699f02d77ca5734983ebb50bf17a0969b62373b41"
+    },
+    {
+      "path": "arcade/kit/shop.js",
+      "author": "Playable Portfolio at 3b870e0e798f6abee550a0c4e09019917151d820",
+      "license": "MIT",
+      "notes": "Room construction and materials adapted for Willow Place. See arcade/kit/LICENSE.txt",
+      "bytes": 37164,
+      "sha256": "1c824dc237ef1a05d0c097f1612ab97718daacf3dc505adae38b1d7cd3344902"
+    },
+    {
+      "path": "arcade/kit/stage.js",
+      "author": "Playable Portfolio at 3b870e0e798f6abee550a0c4e09019917151d820",
+      "license": "MIT",
+      "notes": "Room construction and materials adapted for Willow Place. See arcade/kit/LICENSE.txt",
+      "bytes": 23012,
+      "sha256": "4c58b95e2d2b4a1388fa07b1d7447fef1f0c2b54634188693a72b34d5f178d92"
+    },
+    {
+      "path": "arcade/screens/block-party-brawl.webp",
+      "author": "Original Willow Place artwork",
+      "license": "MIT",
+      "notes": "Staged view from the Raffi World game block-party-brawl with its own game artwork. Rendered from project source at f46c7ed.",
+      "bytes": 25186,
+      "sha256": "b9970a639c2090492c525e7f2826da1a2708c0100a73d7414b239e86e8c1aa1a"
+    },
+    {
+      "path": "arcade/screens/borough-gp.mp4",
+      "author": "Original Willow Place artwork",
+      "license": "MIT",
+      "notes": "Silent 5 s preview of a 60 Hz Borough GP simulation, sampled at 20 Hz with the game renderer.",
+      "bytes": 432622,
+      "sha256": "214fd70db0843a99afc93b9b25501d66cdcb9fe370ecd9a7d10acb426042f911"
+    },
+    {
+      "path": "arcade/screens/borough-gp.webp",
+      "author": "Original Willow Place artwork",
+      "license": "MIT",
+      "notes": "Staged view from the Raffi World game borough-gp with its own game artwork. Rendered from project source at f46c7ed.",
+      "bytes": 32874,
+      "sha256": "f920c5eb8f786065cf1533ba7ce89b03d926ec86c20b06618b487b1a0f370fd0"
+    },
+    {
+      "path": "arcade/screens/dead-wax.webp",
+      "author": "Original Willow Place artwork",
+      "license": "MIT",
+      "notes": "Staged view from the Raffi World game dead-wax with its own game artwork. Rendered from project source at f46c7ed.",
+      "bytes": 14236,
+      "sha256": "fef3ab7720569b1fc1e08a116b874b7f4c5d68d7bc6bf04c08338758933609f8"
+    },
+    {
+      "path": "arcade/screens/dockyard.webp",
+      "author": "Original Willow Place artwork",
+      "license": "MIT",
+      "notes": "Staged view from the Raffi World game dockyard with its own game artwork. Rendered from project source at f46c7ed.",
+      "bytes": 35518,
+      "sha256": "f4335ae3cb96cb8a6c1df0ef14850cf7b38c9b59f9f842ca1e4217859141c7a8"
+    },
+    {
+      "path": "arcade/screens/overtime.webp",
+      "author": "Original Willow Place artwork",
+      "license": "MIT",
+      "notes": "Staged view from the Raffi World game overtime with its own game artwork. Rendered from project source at f46c7ed.",
+      "bytes": 28182,
+      "sha256": "4ff233a646797f99ab7f6fcb64b5396e07a99caff261837423ac3d5a0b0146f0"
+    },
+    {
+      "path": "arcade/screens/signal-lost.webp",
+      "author": "Original Willow Place artwork",
+      "license": "MIT",
+      "notes": "Staged view from the Raffi World game signal-lost with its own game artwork. Rendered from project source at f46c7ed.",
+      "bytes": 25172,
+      "sha256": "3c8d7b8e387e66415a3e2d1d31b44f424c76121aef3993c3475f49a690b93fd3"
+    },
+    {
+      "path": "arcade/surfaces/asakusa.webp",
+      "author": "Original Willow Place artwork",
+      "license": "MIT",
+      "notes": "RAF RADIO. Original drawn type and procedural illustration. Surface keys match the room lighting plan.",
+      "bytes": 30890,
+      "sha256": "bd581473207b3a64e6724179d7a12f4a525774e17a5da3e05e7f16c66552a116"
+    },
+    {
+      "path": "arcade/surfaces/brick.webp",
+      "author": "Poly Haven and ambientCG via Playable Portfolio at 3b870e0e798f6abee550a0c4e09019917151d820",
+      "license": "CC0-1.0",
+      "notes": "See arcade/surfaces/CREDITS.txt",
+      "bytes": 264432,
+      "sha256": "80835698e86100ac4c440e3779be3b05cefb9f663df65980a0c54d39c3a08d28"
+    },
+    {
+      "path": "arcade/surfaces/brickN.webp",
+      "author": "Poly Haven and ambientCG via Playable Portfolio at 3b870e0e798f6abee550a0c4e09019917151d820",
+      "license": "CC0-1.0",
+      "notes": "See arcade/surfaces/CREDITS.txt",
+      "bytes": 132860,
+      "sha256": "c41f40dab5d8071e73013c7ed88fc9271f980fbf800bb60b8e81ff718ec8cd9e"
+    },
+    {
+      "path": "arcade/surfaces/carp.webp",
+      "author": "Original Willow Place artwork",
+      "license": "MIT",
+      "notes": "Brooklyn Open. Original drawn type and procedural illustration. Surface keys match the room lighting plan.",
+      "bytes": 19072,
+      "sha256": "b79242e1bb81a3d471a9d7b34aae87bb9dcd3fee303867b4c74501b3afe2a55e"
+    },
+    {
+      "path": "arcade/surfaces/club.webp",
+      "author": "Original Willow Place artwork",
+      "license": "MIT",
+      "notes": "Coney Island. Original drawn type and procedural illustration. Surface keys match the room lighting plan.",
+      "bytes": 31524,
+      "sha256": "882d6a431f4598b0fd8c4db6639165dfdc7ecfecee335b28e60727ecc25ebdba"
+    },
+    {
+      "path": "arcade/surfaces/district.webp",
+      "author": "Original Willow Place artwork",
+      "license": "MIT",
+      "notes": "Rain on the window opposite a Brooklyn deli. Original drawn type and procedural illustration. Surface keys match the room lighting plan.",
+      "bytes": 48604,
+      "sha256": "faf15a1f6c4f94a6857374ea90de046ffb8d608e5503f9084416acd5df123267"
+    },
+    {
+      "path": "arcade/surfaces/grain.webp",
+      "author": "Poly Haven and ambientCG via Playable Portfolio at 3b870e0e798f6abee550a0c4e09019917151d820",
+      "license": "CC0-1.0",
+      "notes": "See arcade/surfaces/CREDITS.txt",
+      "bytes": 85896,
+      "sha256": "9a6ea355b64896c248590f174ad6fd55e8cff499374dbbd8aac18ff9f9a22e29"
+    },
+    {
+      "path": "arcade/surfaces/kobe.webp",
+      "author": "Original Willow Place artwork",
+      "license": "MIT",
+      "notes": "Spin Cycle. Original drawn type and procedural illustration. Surface keys match the room lighting plan.",
+      "bytes": 26966,
+      "sha256": "e1b9942573ac461353b07c4a6f468b9764b3742d4c483cbea1d6de8d8956d882"
+    },
+    {
+      "path": "arcade/surfaces/light.webp",
+      "author": "Playable Portfolio at 3b870e0e798f6abee550a0c4e09019917151d820",
+      "license": "MIT",
+      "notes": "Cycles light bake, original kart and poster imagery excluded.",
+      "bytes": 731112,
+      "sha256": "e9952894be5e7a72232cd9ed273cd6aa824f40e05271f00a48b5e74b74a68a2c"
+    },
+    {
+      "path": "arcade/surfaces/metal.webp",
+      "author": "Poly Haven and ambientCG via Playable Portfolio at 3b870e0e798f6abee550a0c4e09019917151d820",
+      "license": "CC0-1.0",
+      "notes": "See arcade/surfaces/CREDITS.txt",
+      "bytes": 8230,
+      "sha256": "bdeb98f4a347b88fde108e2ec6195cd71167f065e69e9fe4bdbca3ff014176fe"
+    },
+    {
+      "path": "arcade/surfaces/oil.webp",
+      "author": "Poly Haven and ambientCG via Playable Portfolio at 3b870e0e798f6abee550a0c4e09019917151d820",
+      "license": "CC0-1.0",
+      "notes": "See arcade/surfaces/CREDITS.txt",
+      "bytes": 49050,
+      "sha256": "50b4c37602bab1dbaf360b2cac37b7b31127728dcf687775783cbcf03f4ad84d"
+    },
+    {
+      "path": "arcade/surfaces/plaster.webp",
+      "author": "Poly Haven and ambientCG via Playable Portfolio at 3b870e0e798f6abee550a0c4e09019917151d820",
+      "license": "CC0-1.0",
+      "notes": "See arcade/surfaces/CREDITS.txt",
+      "bytes": 64600,
+      "sha256": "51e8df20ee0b87462e143fb94daa3ea0b9ca323c5922910335c27323e19af60c"
+    },
+    {
+      "path": "arcade/surfaces/rain.webp",
+      "author": "Original Willow Place artwork",
+      "license": "MIT",
+      "notes": "Willow Place Homing Club. Original drawn type and procedural illustration. Surface keys match the room lighting plan.",
+      "bytes": 23538,
+      "sha256": "b2048890c9b0fac91123c9029838f1a69c2922910fcfa5751fad1c2e3d6148a2"
+    },
+    {
+      "path": "arcade/surfaces/stone.webp",
+      "author": "Poly Haven and ambientCG via Playable Portfolio at 3b870e0e798f6abee550a0c4e09019917151d820",
+      "license": "CC0-1.0",
+      "notes": "See arcade/surfaces/CREDITS.txt",
+      "bytes": 59616,
+      "sha256": "9c95f12719376af62971de6596ac435e80200f5194dd2b8a80f6c985aaea1493"
+    },
+    {
+      "path": "arcade/surfaces/stoneN.webp",
+      "author": "Poly Haven and ambientCG via Playable Portfolio at 3b870e0e798f6abee550a0c4e09019917151d820",
+      "license": "CC0-1.0",
+      "notes": "See arcade/surfaces/CREDITS.txt",
+      "bytes": 85490,
+      "sha256": "00072dd01438c83be63f3b232d7b0ea720dc057468e3e03f189cc522e61fb0cb"
+    },
+    {
+      "path": "arcade/surfaces/takashimaya.webp",
+      "author": "Original Willow Place artwork",
+      "license": "MIT",
+      "notes": "Borough Grand Prix. Original drawn type and procedural illustration. Surface keys match the room lighting plan.",
+      "bytes": 30748,
+      "sha256": "19e1487c9235bdb6e522fa46d4c2da466501fbe43fa632b0b871962392588ffe"
+    },
+    {
+      "path": "arcade/surfaces/tile.webp",
+      "author": "Poly Haven and ambientCG via Playable Portfolio at 3b870e0e798f6abee550a0c4e09019917151d820",
+      "license": "CC0-1.0",
+      "notes": "See arcade/surfaces/CREDITS.txt",
+      "bytes": 306652,
+      "sha256": "bc2412fe7e73b87ecbf8ff1c0e3be08f3c2abbadc64e7b63a393511d6c74ab4c"
+    },
+    {
+      "path": "arcade/surfaces/vinyl.webp",
+      "author": "Poly Haven and ambientCG via Playable Portfolio at 3b870e0e798f6abee550a0c4e09019917151d820",
+      "license": "CC0-1.0",
+      "notes": "See arcade/surfaces/CREDITS.txt",
+      "bytes": 348676,
+      "sha256": "24976cae6bd72d657ffd7ed15ce0624aa6bcb52dab14ecb1b62a5c144f319743"
+    },
+    {
+      "path": "arcade/surfaces/vinylN.webp",
+      "author": "Poly Haven and ambientCG via Playable Portfolio at 3b870e0e798f6abee550a0c4e09019917151d820",
+      "license": "CC0-1.0",
+      "notes": "See arcade/surfaces/CREDITS.txt",
+      "bytes": 74604,
+      "sha256": "5fe38e78d73949638ff9bdf0a3e73546df249b938cd9159f64f7c8d190c9b4ae"
+    },
+    {
+      "path": "arcade/surfaces/wear.webp",
+      "author": "Poly Haven and ambientCG via Playable Portfolio at 3b870e0e798f6abee550a0c4e09019917151d820",
+      "license": "CC0-1.0",
+      "notes": "See arcade/surfaces/CREDITS.txt",
+      "bytes": 85350,
+      "sha256": "614ac509d6c6db91c44b5b23e8562dcff20311877c688c83479da89d0e65511f"
+    },
+    {
+      "path": "arcade/surfaces/wood.webp",
+      "author": "Poly Haven and ambientCG via Playable Portfolio at 3b870e0e798f6abee550a0c4e09019917151d820",
+      "license": "CC0-1.0",
+      "notes": "See arcade/surfaces/CREDITS.txt",
+      "bytes": 200076,
+      "sha256": "0c8128b985eda4c672ed48d4f09d1cc22f010e11942271fe69835ecd6d3e2621"
+    },
+    {
+      "path": "arcade/surfaces/woodN.webp",
+      "author": "Poly Haven and ambientCG via Playable Portfolio at 3b870e0e798f6abee550a0c4e09019917151d820",
+      "license": "CC0-1.0",
+      "notes": "See arcade/surfaces/CREDITS.txt",
+      "bytes": 39282,
+      "sha256": "8cbdab8dc5b64f02a43e49368ba8f2090ecae60ef9b73baadb7c467c85e0befa"
+    },
+    {
+      "path": "world/game/arcade.js",
+      "author": "Original Willow Place artwork",
+      "license": "MIT",
+      "notes": "Original Spin Cycle door and signage. License applies to the new artwork only.",
+      "bytes": 5315,
+      "sha256": "ba8be4dd22067bc39eafb7c56fae856a837f49134ae285f3e6bd33dd2cacbf8d"
+    },
+    {
+      "path": "world/game/arcade-front.js",
+      "author": "Original Willow Place artwork",
+      "license": "MIT",
+      "notes": "Original Spin Cycle door and signage. License applies to the new artwork only.",
+      "bytes": 3716,
+      "sha256": "ce8a2ad36fee86210b430224fcce40cca365786a16a39f3a78580c863659d36f"
+    }
+  ]
+}

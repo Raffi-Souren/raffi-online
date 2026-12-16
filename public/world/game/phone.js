@@ -15,7 +15,7 @@ import { setObjective, setWaypoint } from './hud.js'
 import { openMissions } from './missions.js'
 import { tapesSnapshot } from './tapes.js'
 import { dropGig, gigBoard, gigSnapshot, startGig } from './gigs.js'
-import { ARCADE } from './arcade-core.js'
+import { ARCADE, ARCADE_DOOR } from './arcade-core.js'
 import { lifeSnapshot, markTextsRead, noteTapeTip, pay, textThread } from './life.js'
 import { wardrobeSnapshot } from './wardrobe.js'
 import { resolveLook } from '../engine/player-look-core.js'
@@ -195,13 +195,15 @@ function lab() {
 function arcade() {
   const job = state.mission.active || gigSnapshot()
   const busy = Boolean(job || state.interior)
-  heading('Willow Place Arcade', job ? 'Finish your job to use the arcade.' :
-    state.interior ? 'Step outside to play.' : 'Play now or follow a route to a street cabinet.')
+  heading(ARCADE_DOOR.name, job ? 'Finish your job to use the arcade.' :
+    state.interior ? 'Step outside to play.' : 'Walk in through Spin Cycle or pick a game below.')
   const route = (point, label) => {
     setWaypoint(point, label, 'map')
     setObjective('GO TO · ' + label.toUpperCase())
     deps.close()
   }
+  row('Enter the arcade bar', 'All six machines on free play', () => deps.openArcade('menu'), { disabled: busy })
+  row('Route to the arcade bar', 'Spin Cycle on Willow Place', () => route(ARCADE_DOOR, ARCADE_DOOR.name), { disabled: busy })
   for (const stop of ARCADE) {
     const pair = document.createElement('div')
     pair.className = 'phone-arcade'

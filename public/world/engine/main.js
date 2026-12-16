@@ -599,11 +599,12 @@ function openLabRoom(slug) {
 
 /** Stepping up to Tess's cabinet challenges her at once; the phone opens her ready card. */
 function openArcade(id, atCabinet = false) {
-  const stop = arcadeStop(id)
-  if (!embedded || !hostActive || !stop || state.mission.active) return
+  if (!embedded || !hostActive || state.mission.active || state.interior) return
+  if (id !== 'menu' && !arcadeStop(id)) return
+  if (id === 'menu' && gigSnapshot()) { toast('Finish your gig to use the arcade.', 2); return }
   resetInput()
-  if (stop.id === 'borough-gp' && requestRace(atCabinet)) return
-  window.parent.postMessage({ type: 'raffi-world:arcade', game: stop.id }, location.origin)
+  if (id === 'borough-gp' && requestRace(atCabinet)) return
+  window.parent.postMessage({ type: 'raffi-world:arcade', game: id }, location.origin)
 }
 
 function tuneStation(index) {
