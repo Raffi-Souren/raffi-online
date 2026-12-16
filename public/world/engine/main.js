@@ -16,7 +16,7 @@ import {
   state, data, query, device, bus, loadData, initState,
   districtAt, gradeForHour, currentHour, clamp,
 } from './state.js'
-import { initRenderer, initMaterials, applyGrade, resize, renderFrame, gfx, getQuality, cycleQuality, setQuality, feedQualityGovernor } from './render.js'
+import { initRenderer, initMaterials, applyGrade, refreshDusk, resize, renderFrame, gfx, getQuality, cycleQuality, setQuality, feedQualityGovernor } from './render.js'
 import {
   initCamera, updateCamera, rotateView, setPinch, cam,
   cycleCameraMode, getCameraMode, setCameraMode, orbitView, getDrivingView, setDrivingView, setReducedMotion,
@@ -572,7 +572,7 @@ function openPhotoMode() {
 function renderView(camera) {
   camera.updateMatrixWorld(true)
   if (world.cityRoot) updateOpaqueFogCull(camera, world.cityRoot)
-  nearCharacters?.update(0, state, camera)
+  nearCharacters?.update(0, state, camera, cam.reducedMotion)
   actorBatcher?.update(camera)
   renderFrame(camera)
 }
@@ -862,6 +862,8 @@ async function boot() {
   world.graph = built.graph
   world.districts = built.districts
   world.cityRoot = built.root
+  world.fogCards = built.fogCards
+  gfx.city = world
 
   setBoot(0.78, 'building collision…')
   const collision = new CollisionWorld()
@@ -1206,7 +1208,7 @@ async function boot() {
     actorBatchStats: () => actorBatcher?.stats,
     renderAuditView: (camera) => {
       updateOpaqueFogCull(camera, world.cityRoot)
-      nearCharacters?.update(0, state, camera)
+      nearCharacters?.update(0, state, camera, cam.reducedMotion)
       actorBatcher?.update(camera)
       renderFrame(camera)
       return { ...state.stats }
@@ -1605,6 +1607,7 @@ function loop(now) {
       hourCheck += dt
       if (hourCheck > 10) {
         hourCheck = 0
+        refreshDusk()
         if (!state.grade.forced && !state.radio.on) requestGrade(gradeForHour(currentHour()))
       }
 
@@ -1646,7 +1649,7 @@ function loop(now) {
     try {
       const presentationState = { ...state, player: displayedPlayer }
       playerCharacter?.update(state.paused ? 0 : dt, presentationState)
-      nearCharacters?.update(state.paused ? 0 : dt, presentationState, view)
+      nearCharacters?.update(state.paused ? 0 : dt, presentationState, view, cam.reducedMotion)
       actorBatcher?.update(view)
       renderFrame(view, now)
     } finally { renderPoses.restore() }

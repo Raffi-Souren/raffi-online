@@ -1104,9 +1104,10 @@ body:has(#crib-garage:not([hidden]):not(.hidden)) #side-activities {
 @keyframes photo-flash { 0% { background-color: rgba(255, 255, 255, 0.85); } 100% { background-color: transparent; } }
 #photo-stamp { position: absolute; right: 22px; bottom: 20px; font: 700 13px Tahoma, Verdana, sans-serif; color: rgba(255, 255, 255, 0.92); text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.45); pointer-events: none; }
 #photo-date { position: absolute; left: 22px; bottom: 20px; font: 700 15px "Courier New", monospace; color: #ff9a2e; pointer-events: none; }
-#photo-bar { position: absolute; left: 50%; bottom: calc(52px + var(--safe-b)); transform: translateX(-50%); display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; padding: 6px; border-radius: 8px; border: 1px solid #e9eef5; background: linear-gradient(160deg, #cfd6df, #8d97a5); box-shadow: 0 10px 30px #0008; max-width: calc(100% - 24px); }
+#photo-bar { position: absolute; left: 50%; bottom: calc(52px + var(--safe-b)); transform: translateX(-50%); display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; padding: 6px; border-radius: 8px; border: 1px solid #e9eef5; background: linear-gradient(160deg, #cfd6df, #8d97a5); box-shadow: 0 10px 30px #0008; width: max-content; max-width: calc(100% - 24px); }
 #photo-bar button { min-height: 44px; min-width: 58px; padding: 0 12px; font: inherit; font-size: 12px; color: #10213d; background: linear-gradient(#fff, #d8d4c4); border: 1px solid #8a8670; border-radius: 4px; cursor: pointer; }
 #photo-bar button:focus-visible { outline: 3px solid #f2bd45; outline-offset: 1px; }
+#photo-bar #photo-lens { min-width: 108px; }
 #photo-snap { font-weight: 700; background: linear-gradient(#ffe7a1, #f2bd45) !important; border-color: #8a5a00 !important; }
 #photo-note { position: absolute; left: 50%; bottom: calc(18px + var(--safe-b)); transform: translateX(-50%); margin: 0; padding: 4px 10px; border-radius: 4px; font-size: 11px; color: #f0ece0; background: rgba(8, 12, 20, 0.7); white-space: nowrap; max-width: calc(100% - 24px); overflow: hidden; text-overflow: ellipsis; }
 #photo-note:empty { display: none; }

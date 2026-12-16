@@ -1,0 +1,100 @@
+{
+  "name": "Raffi World city light and street life",
+  "version": 1,
+  "author": "Raffi World project",
+  "provenance": "Original procedural artwork and effects created for this city. No external downloads. Existing textures, vehicle kit, typefaces and character rigs retain their previous licenses and provenance.",
+  "license": "CC0-1.0",
+  "scope": "Only the new original artwork described here. Hashes cover whole generating files, including unrelated code which remains under repository terms.",
+  "sources": [
+    {
+      "path": "engine/atmosphere-core.js",
+      "art": "Day, sunset, twilight and rain palettes with five district tints",
+      "bytes": 3448,
+      "sha256": "bb685ab90848bf72ff106111d236449deb12d1d15d5a0155d904c8b2a2465207"
+    },
+    {
+      "path": "engine/atmosphere-post.js",
+      "art": "Avenue sunlight and low haze",
+      "bytes": 2933,
+      "sha256": "618972056bad7d94bbdec72d94b658302928dad4660b7142c313efb121b44bf1"
+    },
+    {
+      "path": "engine/river-sky.js",
+      "art": "Horizon, water tanks, lit windows, beacons and drifting cloud field",
+      "bytes": 6140,
+      "sha256": "1219785d8601d00a9ba378c9b6932f946af3d9267693d4390682c860fe558939"
+    },
+    {
+      "path": "engine/render.js",
+      "art": "Rippled reflection and darkened asphalt shaders",
+      "bytes": 48684,
+      "sha256": "68b1048a25e7b19f55512097d6d39104f4a1ecff9911948e18ff7d9ef535fb10"
+    },
+    {
+      "path": "engine/puddles.js",
+      "art": "Street puddle shapes",
+      "bytes": 864,
+      "sha256": "976b9cb1d951e9d53ecfd681e836c6543d94f1a4411ba0bd9945dd2993dc382e"
+    },
+    {
+      "path": "engine/optics.js",
+      "art": "Wet reflections and photographic lens shaders",
+      "bytes": 3979,
+      "sha256": "e141441ba9a23d93978ccb47adafb5b7497dc9fd0232c90700776757bf07171b"
+    },
+    {
+      "path": "engine/rain-core.js",
+      "art": "Wiper strokes and tire spray trajectories",
+      "bytes": 2259,
+      "sha256": "357af5bc7f0adaf9ce12524b460fe688e648b8e2b14a415de3ee6e664453319a"
+    },
+    {
+      "path": "engine/rain.js",
+      "art": "Falling rain, tire mist, and moving blades",
+      "bytes": 9355,
+      "sha256": "b364f3895ef391ac94bcecfe059ecb988be3bc3594675777987b64594a0dc018"
+    },
+    {
+      "path": "gen/street-details-core.js",
+      "art": "Placement and detail rules for street props",
+      "bytes": 1244,
+      "sha256": "828baa7edf7ee8f6964469ec1258e7bd25c64743e234513e90e29b0ae348b890"
+    },
+    {
+      "path": "gen/street-details.js",
+      "art": "Stoops, stores, bins, life rings and distant parked cars",
+      "bytes": 11264,
+      "sha256": "8f25417e065d13072074cc42b8be0262cc9252ea70e857ac92bb29e8dac9b10f"
+    },
+    {
+      "path": "gen/street-details-atlas.js",
+      "art": "Street signs, painted shop displays, plants and vehicle silhouettes",
+      "bytes": 5627,
+      "sha256": "b4e06ed9d0d69e3094a4c7f86b3d592fe536146cb81e4eb629d344e302d07447"
+    },
+    {
+      "path": "engine/resident-material.js",
+      "art": "Facial and garment detail",
+      "bytes": 2515,
+      "sha256": "094184343331bddaf5235435bb37c21cf57d79f64887d5c1979adaa6a02fea8e"
+    },
+    {
+      "path": "engine/resident-core.js",
+      "art": "Resident clothing and silhouettes",
+      "bytes": 2270,
+      "sha256": "81f5ebfe1968db3b7838d3e545216bfc6c3e337db23948829ca8d7b911cb45b4"
+    },
+    {
+      "path": "engine/resident-pose.js",
+      "art": "Phone checks, gestures, walking terrier and lead",
+      "bytes": 5364,
+      "sha256": "7a8dc54baa8ea2606fa994c588cb953015c584dd44e58b4073f76f0bbbf70117"
+    },
+    {
+      "path": "engine/character-accessories.js",
+      "art": "Handheld phone geometry",
+      "bytes": 2674,
+      "sha256": "a2ad7a0726dbd6a8c4aa4f19f1faa9bc77c844fa62d8860ed80cada0afadae06"
+    }
+  ]
+}

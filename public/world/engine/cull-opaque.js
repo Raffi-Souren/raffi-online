@@ -6,7 +6,15 @@
  * shares these bounds; alpha, actors, water and no-fog interiors are untouched.
  */
 
-import { gfx } from './render.js'
+import { Box3 } from 'three'
+import { gfx, sunDirection } from './render.js'
+import { state } from './state.js'
+import { feelState } from '../game/feel.js'
+import { CSM_FAR, behindWall, cityFrustum, shadowCanReach, shadowEnvelope, staticChunkBox } from './city-visibility-core.js'
+
+const walls = []
+const distant = []
+const sweptBox = new Box3()
 
 /**
  * @param {import('three').Camera} camera
@@ -25,6 +33,14 @@ export function updateOpaqueFogCull(camera, root) {
   // Cap the cull horizon so haze/night long fogFar cannot re-pull the whole
   // city into the free-camera budget. Geometry past this is fully fogged.
   const far = Math.min(fog.far, 520)
+  // High / Ultra only. Keep the original distance test during any vertex
+  // deformation, for close-ups with an unusual clip plane and in interiors.
+  const occlude = gfx.quality?.csm && !state.interior && !feelState.wobbles.length &&
+    camera.isPerspectiveCamera && camera.near <= 0.25 && !camera.parent
+  // The lowest exterior surface is at −4 m. Keep 20 m below that and
+  // widen for any deeper city chunks without scanning their vertices.
+  let floor = -24
+  walls.length = distant.length = 0
   // Camera forward in world (Three: -Z).
   const e = camera.matrixWorld.elements
   const fx = -e[8]
@@ -55,5 +71,37 @@ export function updateOpaqueFogCull(camera, root) {
     const r = sphere.radius
     const detailVisible = !obj.userData.opaqueDetail || radial - r < (obj.visible ? 120 : 110)
     obj.visible = detailVisible && (depth - r < far - 8) && (radial - r < far + 12)
+    if (!occlude || !obj.visible || obj.userData.opaqueDetail) return
+    const box = staticChunkBox(obj)
+    if (!box) return
+    floor = Math.min(floor, box.min.y - 20)
+    if (box.distanceToPoint(camera.position) > 36) {
+      distant.push(obj)
+      return
+    }
+    const material = obj.material
+    if (!obj.userData.walls || !camera.layers.test(obj.layers) || material !== gfx.materials.opaque ||
+        !material.visible || material.transparent || material.alphaTest || material.wireframe) return
+    for (let group = obj.parent; group; group = group.parent) if (!group.visible) return
+    for (const wall of obj.userData.walls) {
+      const front = (camera.position[wall.axis] - wall.plane) * wall.sign
+      if (front > 2 && front < 36) walls.push(wall)
+    }
   })
+
+  if (!walls.length) return
+  const view = cityFrustum(camera)
+  for (const obj of distant) {
+    if (!view.intersectsSphere(obj.geometry.boundingSphere)) continue
+    const box = obj.geometry.boundingBox
+    // Keep off-screen casters unless the *entire* shadow is behind the
+    // same wall as its source. Include the last cascade's fade.
+    const casts = obj.material !== gfx.materials.emissive &&
+      shadowCanReach(box, view.planes, sunDirection, 0, CSM_FAR * 1.125)
+    const bounds = casts ? shadowEnvelope(box, sunDirection, floor, sweptBox) : box
+    if (!bounds) continue
+    for (const wall of walls) {
+      if (behindWall(camera.position, bounds, wall)) { obj.visible = false; break }
+    }
+  }
 }

@@ -139,18 +139,47 @@ try {
   {
     const { page } = tiered
     const seen = tiered.complaints.length
+    const depth = {}
     for (const preset of ['balanced', 'high']) {
       await page.evaluate((preset) => window.RAFFI_WORLD.setQuality(preset), preset)
       const until = await page.evaluate(() => window.__GFX__.state.time + 0.3)
       await page.waitForFunction((until) => window.__GFX__.state.time >= until, until, { timeout: 180_000 })
+      depth[preset] = await page.evaluate(() => {
+        const { renderer, rt } = window.__GFX__.gfx
+        const previous = renderer.getRenderTarget()
+        const gl = renderer.getContext()
+        renderer.setRenderTarget(rt)
+        try { return gl.getParameter(gl.DEPTH_BITS) }
+        finally { renderer.setRenderTarget(previous) }
+      })
+      if (depth[preset] < 16) problems.push(preset + ' lost its depth buffer after switching MSAA')
     }
     const cascades = await page.evaluate(() => {
       const { gfx } = window.__GFX__
       const props = gfx.renderer.properties.get(gfx.materials.opaque)
       return { uniforms: !!props.uniforms?.CSM_cascades, maps: window.RAFFI_WORLD.getQuality().activeShadowMaps }
     })
-    report.roundTrip = { ...cascades, complaints: tiered.complaints.slice(seen) }
+    report.roundTrip = { ...cascades, depth, complaints: tiered.complaints.slice(seen) }
     if (!cascades.uniforms || cascades.maps.length !== 3 || report.roundTrip.complaints.length) problems.push('High → Balanced → High lost its cascades · ' + JSON.stringify(report.roundTrip))
+  }
+  // Use the actual camera and shutter so the lens and its depth input must
+  // work on a freshly rebuilt High target. Keep the scene and look fixed.
+  {
+    const { page } = tiered
+    const seen = tiered.complaints.length
+    await page.evaluate(() => window.RAFFI_WORLD.openPhotoMode())
+    const lens = page.locator('#photo-lens')
+    assert.ok(await lens.isVisible(), 'High camera should offer lenses')
+    const sizes = []
+    for (const expected of ['Sharp', 'Portrait', 'Pan']) {
+      if (sizes.length) await lens.click({ timeout: 90_000 })
+      assert.equal(await page.evaluate(() => window.RAFFI_WORLD.photo().lens), expected)
+      const shot = await page.evaluate(() => window.RAFFI_WORLD.snapPhoto({ download: false }))
+      assert.ok(shot?.bytes > 20_000, expected + ' photo looks blank')
+      sizes.push(shot.bytes)
+    }
+    report.lenses = { sizes, complaints: tiered.complaints.slice(seen) }
+    if (new Set(sizes).size !== 3 || report.lenses.complaints.length) problems.push('photo lens render · ' + JSON.stringify(report.lenses))
   }
   await tiered.context.close()
 

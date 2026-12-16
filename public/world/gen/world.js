@@ -424,7 +424,8 @@ export function buildWorld(ctx) {
   // Backdrop last so it never fights the city for the depth buffer.
   const cardSet = makeBuilderSet(data.blocks.vertexLighting, atlas)
   buildFogCards(cardSet, atlas, data.world)
-  root.add(meshesFrom(cardSet, materials, 'fogcards'))
+  const fogCards = meshesFrom(cardSet, materials, 'fogcards')
+  root.add(fogCards)
 
-  return { root, graph, districts, collision, triangles }
+  return { root, graph, districts, collision, triangles, fogCards }
 }

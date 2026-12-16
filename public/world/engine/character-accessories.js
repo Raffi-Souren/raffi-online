@@ -2,7 +2,7 @@
 import * as THREE from 'three'
 
 export function createCharacterAccessory(kind) {
-  if(!['records','groceries','parcel'].includes(kind))return null
+  if(!['records','groceries','parcel','phone'].includes(kind))return null
   const positions=[],normals=[],colors=[]
   function add(geometry,color,x=0,y=0,z=0,rotateZ=0){
     geometry.rotateZ(rotateZ);geometry.translate(x,y,z)
@@ -12,7 +12,11 @@ export function createCharacterAccessory(kind) {
   }
   const box=(w,h,d,color,x,y,z=0)=>add(new THREE.BoxGeometry(w,h,d),color,x,y,z)
   function handles(width,depth,color){for(const z of[-depth/2,depth/2]){for(const side of[-1,1])box(.018,.22,.018,color,side*width/2,-.12,z);box(width+.018,.018,.018,color,0,-.009,z)}}
-  if(kind==='records'){
+  if(kind==='phone'){
+    box(.079,.153,.013,'#223342',0,0)
+    box(.069,.137,.002,'#96e8f5',0,0,-.007)
+    box(.025,.023,.003,'#101827',-.02,.054,.007)
+  }else if(kind==='records'){
     box(.30,.32,.105,'#bbaa79',0,-.38)
     handles(.20,.085,'#716449')
     // A square sleeve protrudes from the canvas opening; it is not a branded cover.
