@@ -7,6 +7,8 @@ import { traversalPose } from './loft-poses-core.js'
 import { loadPopulationTemplate } from './population.js'
 import { HUMAN_GAIT, gaitPhaseRate, gaitWeights } from '../game/locomotion-core.js'
 import { bus, data } from './state.js'
+import { detailResident } from './resident-material.js'
+import { residentDetails } from './resident-core.js'
 import { applyPlayerLook } from './player-look.js'
 import { lookKey, normalizeLook } from './player-look-core.js'
 
@@ -35,6 +37,7 @@ function createRig(template, low, look) {
     object.material.userData.authoredCharacter = true
     object.material.envMapIntensity = 0.55
     if (low) { object.material.normalMap = null; object.material.metalnessMap = null }
+    else detailResident(object)
     ownedMaterials.add(object.material)
   })
   // Raf's look: the baked outfit repainted and a cap fitted, before anything animates.
@@ -54,7 +57,7 @@ function createRig(template, low, look) {
 /** Await during the real loading screen; a failed asset load remains observable. */
 export async function createPlayerCharacter(player, { tier = 'medium', surfaceRoot = null, look = null } = {}) {
   if (!player.group?.parent || !player.ped) throw new Error('Player simulation must be initialized before loading its character')
-  let low = tier === 'low' || tier === 'performance'
+  let low = !residentDetails(tier)
   const template = await loadCharacterTemplate(low)
   let currentLook = look
   let { model, dressed, boardPose, loftPose, ownedMaterials, ownedSkeletons, meshCount, triangleCount, mixer, actions, spine } = createRig(template, low, currentLook)
@@ -220,7 +223,7 @@ export async function createPlayerCharacter(player, { tier = 'medium', surfaceRo
     stats,
     refreshGroundSurfaces,
     async setQuality(nextTier) {
-      const version = ++qualityVersion, nextLow = nextTier === 'low' || nextTier === 'performance'
+      const version = ++qualityVersion, nextLow = !residentDetails(nextTier)
       if (disposed || nextLow === low) return stats
       const template = await loadCharacterTemplate(nextLow)
       if (disposed || version !== qualityVersion) return stats

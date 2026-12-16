@@ -2,6 +2,7 @@
 import * as THREE from 'three'
 import { MeshBuilder } from '../gen/builder.js'
 import { ARCADE, arcadeCabinet } from './arcade-core.js'
+import { addArcadeFront, paintArcadeFront, SCREEN_HEIGHT } from './arcade-front.js'
 
 function paintIcon(c, id) {
   c.lineWidth = 6
@@ -60,6 +61,9 @@ function screenTexture() {
   canvas.height = 512
   const c = canvas.getContext('2d')
   c.textAlign = 'center'
+  // Keep one 960 × 512 sheet. The bottom band now lights the bar entrance.
+  c.save()
+  c.scale(1, SCREEN_HEIGHT / canvas.height)
   ARCADE.forEach((stop, i) => {
     c.save()
     c.translate(i % 3 * 320, Math.floor(i / 3) * 256)
@@ -82,6 +86,8 @@ function screenTexture() {
     for (let y = 64; y < 256; y += 4) c.fillRect(0, y, 320, 1)
     c.restore()
   })
+  c.restore()
+  paintArcadeFront(c)
   const texture = new THREE.CanvasTexture(canvas)
   texture.colorSpace = THREE.SRGBColorSpace
   texture.anisotropy = 4
@@ -91,15 +97,17 @@ function screenTexture() {
 export function initArcade({ scene, atlas, materials, collision }) {
   const cases = new MeshBuilder({}, atlas)
   const screens = new MeshBuilder({}, {
-    uvAt: ([left, top, height], u, v) => [(left + 312 * u) / 960, 1 - (top + height * (1 - v)) / 512],
+    uvAt: ([left, top, width, height], u, v) => [(left + width * u) / 960, 1 - (top + height * (1 - v)) / 512],
   })
   ARCADE.forEach((stop, i) => {
     const { x, z, facing } = arcadeCabinet(stop)
-    const box = (dx, y, dz, w, h, d, color) => cases.box({
-      x: x + dx * facing, y: y + .22, z: z + dz * facing, w, h, d, color,
+    const box = (dx, y, dz, w, h, d, color, faces) => cases.box({
+      x: x + dx * facing, y: y + .22, z: z + dz * facing, w, h, d, color, faces,
     })
-    box(0, .48, 0, .91, .96, .66, '#162038')
-    box(0, .07, 0, .97, .14, .71, '#080d14')
+    // The bases meet the pavement. Spend those hidden faces on the entrance.
+    const standing = ['north', 'south', 'east', 'west', 'up']
+    box(0, .48, 0, .91, .96, .66, '#162038', standing)
+    box(0, .07, 0, .97, .14, .71, '#080d14', standing)
     box(0, 1.31, -.08, .94, .75, .48, '#12141e')
     box(0, 1.82, -.01, 1.03, .28, .65, '#1d2130')
     for (const side of [-1, 1]) {
@@ -119,12 +127,14 @@ export function initArcade({ scene, atlas, materials, collision }) {
 
     const face = (y, dz, w, h, top, height) => screens.billboard({
       x, y: y + .22, z: z + dz * facing, w, h, ry: facing === 1 ? 0 : Math.PI,
-      rect: [i % 3 * 320 + 4, Math.floor(i / 3) * 256 + top, height], emissive: true,
+      rect: [i % 3 * 320 + 4, (Math.floor(i / 3) * 256 + top) * SCREEN_HEIGHT / 512, 312, height * SCREEN_HEIGHT / 512],
+      emissive: true,
     })
     face(1.82, .32, .95, .2, 4, 56)
     face(1.34, .165, .84, .52, 68, 184)
     collision.add({ type: 'box', x, z, hx: .52, hz: .36, height: 2.18, tag: 'arcade' })
   })
+  addArcadeFront(cases, screens)
   const bodies = new THREE.Mesh(cases.build(), materials.opaque)
   const displays = new THREE.Mesh(screens.build(), new THREE.MeshBasicMaterial({ map: screenTexture() }))
   bodies.name = 'arcade-cabinets'

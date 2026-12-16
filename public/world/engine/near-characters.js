@@ -3,13 +3,18 @@ import * as THREE from 'three'
 import { clone } from '../vendor/utils/SkeletonUtils.js'
 import { loadPopulation, loadPopulationTemplate, appearanceForActor } from './population.js'
 import { createCharacterAccessory } from './character-accessories.js'
+import { detailResident } from './resident-material.js'
+import { createResidentPose } from './resident-pose.js'
+import { residentDetails, residentStyle } from './resident-core.js'
 import { createFightPose } from './fight-pose.js'
 import { createKnockdownPose } from './knockdown-pose.js'
 import { scrapPose } from '../game/scrap-core.js'
 import { knockdownPose } from '../game/knockdown-core.js'
 
 const ALLOWED = new Set(['commuter', 'raver', 'tailgater', 'dockworker', 'jogger'])
-const LOW = new Set(['low', 'performance'])
+function nearCapacity(tier) {
+  return !residentDetails(tier) ? 0 : ['high', 'ultra', 'cinematic'].includes(tier) ? 6 : 4
+}
 const FAR_REQUESTS = 2
 const fallAxis = new THREE.Vector3(), fallTurn = new THREE.Quaternion(), rollTurn = new THREE.Quaternion(), hipLift = new THREE.Vector3()
 const UP = new THREE.Vector3(0, 1, 0)
@@ -33,7 +38,7 @@ export function selectNearActors(candidates, assigned, position, capacity = 2, e
     .sort((a, b) => distance(a) - priority(a) - (assigned.includes(a) ? 1 : 0) - distance(b) + priority(b) + (assigned.includes(b) ? 1 : 0)).slice(0, capacity)
 }
 
-function createRig(template, identity, lod) {
+function createRig(template, identity, lod, style = null) {
   const model = clone(template.scene), materials = new Set(), skeletons = new Set()
   model.name = `population:${identity.id}:${lod}`
   let triangles = 0, draws = 0, bones = 0
@@ -45,13 +50,17 @@ function createRig(template, identity, lod) {
     object.castShadow = lod === 'near'; object.receiveShadow = true; object.frustumCulled = false
     object.material = object.material.clone(); object.material.userData.authoredCharacter = true
     object.material.envMapIntensity = .5; materials.add(object.material)
+    if (style) detailResident(object, style.dye)
   })
   const mixer = new THREE.AnimationMixer(model)
   const actions = new Map(template.animations.map(clip => [clip.name, mixer.clipAction(clip)]))
-  return { model, mixer, actions, materials, skeletons, triangles, draws, bones, lod, current: null, elapsed: 0 }
+  const resident = style && createResidentPose(model, style)
+  if (style) { model.scale.x *= style.width; model.scale.z *= style.depth }
+  return { model, mixer, actions, materials, skeletons, triangles, draws, bones, lod, resident, current: null, elapsed: 0 }
 }
 function disposeRig(rig) {
   if (!rig) return
+  rig.resident?.dispose()
   rig.mixer.stopAllAction(); rig.mixer.uncacheRoot(rig.model); rig.model.removeFromParent()
   for (const material of rig.materials) material.dispose()
   for (const skeleton of rig.skeletons) skeleton.dispose()
@@ -71,7 +80,7 @@ export async function createNearCharacters(scene, { tier = 'medium', surfaceRoot
   const catalog = await loadPopulation(), entries = new Map(), farTemplates = new Map()
   const surfaces = [], ray = new THREE.Raycaster(), normal = new THREE.Vector3(), projection = new THREE.Matrix4(), frustum = new THREE.Frustum(), sphere = new THREE.Sphere()
   const stats = { ready: true, enabled: true, active: 0, near: 0, far: 0, proxies: 0, slots: 0, triangles: 0, draws: 0, bones: 0, mixerUpdates: 0, groundQueries: 0, groundCandidates: 0, sources: [], error: null }
-  let disposed = false, capacity = LOW.has(tier) ? 0 : ['high', 'ultra', 'cinematic'].includes(tier) ? 6 : 4, farDistance = LOW.has(tier) ? 70 : 120
+  let disposed = false, capacity = nearCapacity(tier), farDistance = capacity ? 120 : 70
   surfaceRoot?.updateMatrixWorld(true)
   surfaceRoot?.traverse(object => {
     if (!object.isMesh || object.userData.urbanProp || object.material?.transparent) return
@@ -130,6 +139,7 @@ export async function createNearCharacters(scene, { tier = 'medium', surfaceRoot
   function swap(entry, rig) {
     if (entry.rig === rig) return
     const old = entry.rig, action = old.actions.get(old.current)
+    old.resident?.restore()
     const phase = action ? action.time / action.getClip().duration % 1 : 0
     selectAction(rig, old.current || 'idle', phase)
     rig.model.position.copy(old.model.position); rig.model.quaternion.copy(old.model.quaternion)
@@ -140,8 +150,9 @@ export async function createNearCharacters(scene, { tier = 'medium', surfaceRoot
     if (entry.near) { swap(entry, entry.near); return }
     if (entry.pending || failedNear.has(entry.identity.id)) return
     entry.pending = loadTemplate(entry.identity.id, 'near').then(template => {
-      if (disposed || entries.get(entry.source) !== entry || !entry.wantNear) return
-      entry.near = createRig(template, entry.identity, 'near'); entry.near.model.visible = false; root.add(entry.near.model)
+      if (disposed || !capacity || entries.get(entry.source) !== entry || !entry.wantNear) return
+      entry.near = createRig(template, entry.identity, 'near', residentStyle(entry.source.userData))
+      entry.near.model.visible = false; root.add(entry.near.model)
       swap(entry, entry.near)
     }).catch(error => {
       failedNear.add(entry.identity.id)
@@ -166,10 +177,10 @@ export async function createNearCharacters(scene, { tier = 'medium', surfaceRoot
   return {
     stats,
     async setQuality(nextTier) {
-      capacity = LOW.has(nextTier) ? 0 : ['high', 'ultra', 'cinematic'].includes(nextTier) ? 6 : 4
-      farDistance = LOW.has(nextTier) ? 70 : ['high', 'ultra', 'cinematic'].includes(nextTier) ? 160 : 120
+      capacity = nearCapacity(nextTier)
+      farDistance = !capacity ? 70 : ['high', 'ultra', 'cinematic'].includes(nextTier) ? 160 : 120
     },
-    update(dt, state, camera = null) {
+    update(dt, state, camera = null, reducedMotion = false) {
       dt = Number.isFinite(dt) ? Math.max(0, Math.min(.1, dt)) : 0
       stats.active = stats.near = stats.far = stats.proxies = stats.triangles = stats.draws = stats.bones = stats.mixerUpdates = 0; stats.sources = []
       root.visible = !state.interior && !disposed
@@ -246,6 +257,7 @@ export async function createNearCharacters(scene, { tier = 'medium', surfaceRoot
           rig.model.position.sub(hipLift)
         }
         if(rig.flinchBone && rig.flinchRest)rig.flinchBone.quaternion.copy(rig.flinchRest)
+        rig.resident?.restore()
         rig.knockPose?.restore()
         rig.fightPose?.restore()
         rig.elapsed += dt
@@ -261,6 +273,10 @@ export async function createNearCharacters(scene, { tier = 'medium', surfaceRoot
         const scrap=source.userData.scrap
         if(floored){rig.knockPose ||= createKnockdownPose(rig.model);rig.knockPose.update(knock,groundFrame)}
         else if(scrap){rig.fightPose ||= createFightPose(rig.model);rig.fightPose.update(scrapPose(scrap,state.time))}
+        if (rig.resident) {
+          const extra = rig.resident.update(animation, entry.speed, state.time || 0, dt, reducedMotion, floored || scrap || rig.flinchRest)
+          if (extra) { stats.triangles += extra; stats.draws++ }
+        }
         if (entry.accessory) {
           rig.model.updateMatrixWorld(true)
           const hand = rig.model.getObjectByName('hand_l')

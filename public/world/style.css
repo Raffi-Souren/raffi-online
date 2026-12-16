@@ -1043,6 +1043,10 @@ body:has(#crib-garage:not([hidden]):not(.hidden)) #side-activities {
   #boot-start, #boot-continue { min-height: 44px; margin-top: 8px; }
 }
 
+#river-boarding { padding: 20px; background: #112b38; color: #ffe6b7; border: 2px solid #6ed5c7; border-radius: 8px; }
+#river-boarding::backdrop { background: #071019c9; }
+#river-boarding button { display: block; margin: 14px auto 0; min-height: 44px; padding: 0 16px; background: #ffe6b7; color: #112b38; cursor: pointer; border: 0; border-radius: 5px; }
+
 /* ---------------------------------------------------------- flip phone --- */
 #btn-phone { position: absolute; top: calc(128px + var(--safe-t)); right: calc(14px + var(--safe-r)); width: 68px; height: 44px; border-radius: 3px; border-color: rgba(119, 214, 255, 0.72); color: #9fe3ff; background: rgba(8, 12, 20, 0.76); font-size: 9px; pointer-events: auto; }
 #phone { position: absolute; inset: 0; z-index: 54; display: grid; place-items: center; padding: max(16px, env(safe-area-inset-top)) 16px; background: #071019c9; }
@@ -1054,6 +1058,8 @@ body:has(#crib-garage:not([hidden]):not(.hidden)) #side-activities {
 .phone-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 44px; padding: 0 6px 0 12px; color: #fff; }
 .phone-title h2 { margin: 0; font-size: 15px; text-shadow: 0 1px 0 #0006; }
 #phone button { min-height: 44px; font: inherit; cursor: pointer; }
+#phone #phone-river { padding: 0 8px; font-size: 12px; font-weight: 700; color: #ffe6b7; background: #112b38; border: 1px solid #6ed5c7; border-radius: 6px; }
+#phone #phone-river[aria-pressed="true"] { color: #112b38; background: #ffe6b7; }
 #phone-close { min-width: 64px; padding: 0 12px; color: #fff; background: linear-gradient(#e5826b, #c0412b); border: 1px solid #fff9; border-radius: 6px; font-size: 12px; font-weight: 700; }
 #phone-tabs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; padding: 8px 8px 4px; }
 #phone-tabs button { padding: 0 2px; font-size: 11px; color: #10213d; background: linear-gradient(#fff, #d8d4c4); border: 1px solid #8a8670; border-radius: 4px; }
@@ -1104,9 +1110,10 @@ body:has(#crib-garage:not([hidden]):not(.hidden)) #side-activities {
 @keyframes photo-flash { 0% { background-color: rgba(255, 255, 255, 0.85); } 100% { background-color: transparent; } }
 #photo-stamp { position: absolute; right: 22px; bottom: 20px; font: 700 13px Tahoma, Verdana, sans-serif; color: rgba(255, 255, 255, 0.92); text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.45); pointer-events: none; }
 #photo-date { position: absolute; left: 22px; bottom: 20px; font: 700 15px "Courier New", monospace; color: #ff9a2e; pointer-events: none; }
-#photo-bar { position: absolute; left: 50%; bottom: calc(52px + var(--safe-b)); transform: translateX(-50%); display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; padding: 6px; border-radius: 8px; border: 1px solid #e9eef5; background: linear-gradient(160deg, #cfd6df, #8d97a5); box-shadow: 0 10px 30px #0008; max-width: calc(100% - 24px); }
+#photo-bar { position: absolute; left: 50%; bottom: calc(52px + var(--safe-b)); transform: translateX(-50%); display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; padding: 6px; border-radius: 8px; border: 1px solid #e9eef5; background: linear-gradient(160deg, #cfd6df, #8d97a5); box-shadow: 0 10px 30px #0008; width: max-content; max-width: calc(100% - 24px); }
 #photo-bar button { min-height: 44px; min-width: 58px; padding: 0 12px; font: inherit; font-size: 12px; color: #10213d; background: linear-gradient(#fff, #d8d4c4); border: 1px solid #8a8670; border-radius: 4px; cursor: pointer; }
 #photo-bar button:focus-visible { outline: 3px solid #f2bd45; outline-offset: 1px; }
+#photo-bar #photo-lens { min-width: 108px; }
 #photo-snap { font-weight: 700; background: linear-gradient(#ffe7a1, #f2bd45) !important; border-color: #8a5a00 !important; }
 #photo-note { position: absolute; left: 50%; bottom: calc(18px + var(--safe-b)); transform: translateX(-50%); margin: 0; padding: 4px 10px; border-radius: 4px; font-size: 11px; color: #f0ece0; background: rgba(8, 12, 20, 0.7); white-space: nowrap; max-width: calc(100% - 24px); overflow: hidden; text-overflow: ellipsis; }
 #photo-note:empty { display: none; }

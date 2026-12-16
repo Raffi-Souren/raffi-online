@@ -20,6 +20,20 @@ interface BlogrollItem {
 
 const blogrollItems: BlogrollItem[] = [
   {
+    id: 14,
+    title: "The Arcade",
+    description: "The Dude put his games on cabinets you can walk up to. His arcade inspired the one behind Spin Cycle in Raffi World.",
+    url: "https://arcade.dude.work/",
+    category: "Inspiration",
+  },
+  {
+    id: 13,
+    title: "Vibe2Vibe",
+    description: "The 3D room that made me want to zoom out of my desktop and let you explore my room in Brooklyn.",
+    url: "https://www.vibe2vibe.it/",
+    category: "Inspiration",
+  },
+  {
     id: 12,
     title: "Silky Road",
     description: "Sami's world.",

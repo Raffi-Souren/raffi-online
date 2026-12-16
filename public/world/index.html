@@ -253,7 +253,11 @@
     <section class="phone-body">
       <div class="phone-lid" aria-hidden="true"><span class="phone-speaker"></span><span id="phone-clock">00:00</span><span class="phone-carrier">BADCO</span></div>
       <div class="phone-screen">
-        <div class="phone-title"><h2 id="phone-title">Raf’s phone</h2><button type="button" id="phone-close" aria-label="Close phone">Close</button></div>
+        <div class="phone-title">
+          <h2 id="phone-title">Raf’s phone</h2>
+          <button type="button" id="phone-river" data-phone-app="river" aria-pressed="false">East River</button>
+          <button type="button" id="phone-close" aria-label="Close phone">Close</button>
+        </div>
         <nav id="phone-tabs" aria-label="Phone apps"></nav>
         <div id="phone-panel" aria-live="polite"></div>
       </div>
@@ -265,6 +269,7 @@
     <div id="photo-frame"><span id="photo-date" aria-hidden="true"></span><span id="photo-stamp" aria-hidden="true">raffi.computer</span></div>
     <div id="photo-bar">
       <button type="button" id="photo-look">Look: Street</button>
+      <button type="button" id="photo-lens" hidden>Lens: Sharp</button>
       <button type="button" id="photo-wide" aria-label="Wider lens">Wide</button>
       <button type="button" id="photo-tight" aria-label="Tighter lens">Tight</button>
       <button type="button" id="photo-snap">Snap</button>

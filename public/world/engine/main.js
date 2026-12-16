@@ -5,6 +5,8 @@ import { buildBlueLoft, buildFlock } from '../gen/blue-loft.js'
 import { LOFT } from '../game/loft-layout-core.js'
 import { initLoftKeeper, loftKeeperContext, talkToKeeper, updateLoftKeeper, isKeeperOpen, keeperPoseChanged, closeKeeper, loftSnapshot } from '../game/loft-keeper.js'
 import { loftHint, onUpperLevel, windowArrival } from '../game/loft-controls-core.js'
+import { riverLanding, riverArrival, riverContext } from '../game/landing-core.js'
+import { createRiverTrip } from '../game/landing.js'
 /**
  * RAFFI WORLD — boot and main loop.
  *
@@ -16,7 +18,7 @@ import {
   state, data, query, device, bus, loadData, initState,
   districtAt, gradeForHour, currentHour, clamp,
 } from './state.js'
-import { initRenderer, initMaterials, applyGrade, resize, renderFrame, gfx, getQuality, cycleQuality, setQuality, feedQualityGovernor } from './render.js'
+import { initRenderer, initMaterials, applyGrade, refreshDusk, resize, renderFrame, gfx, getQuality, cycleQuality, setQuality, feedQualityGovernor } from './render.js'
 import {
   initCamera, updateCamera, rotateView, setPinch, cam,
   cycleCameraMode, getCameraMode, setCameraMode, orbitView, getDrivingView, setDrivingView, setReducedMotion,
@@ -137,7 +139,7 @@ window.addEventListener('message', (event) => {
     if (Object.keys(value).length !== 4 || value.action !== 'open' || !Number.isSafeInteger(value.requestId) || value.requestId <= lastCheatRequest || (value.code !== null && (typeof value.code !== 'string' || value.code.length > 24))) return
     lastCheatRequest = value.requestId
     pendingCheat = { code: value.code }
-    if (state.ready) {
+    if (state.ready && !river.active) {
       if (!gameStarted) startGame()
       else { openCheatMenu(pendingCheat.code); pendingCheat = null }
     }
@@ -163,6 +165,8 @@ const els = {}
 const world = {
   loft: null,
   promenade: null,
+  riverStop: null,
+  atLanding: false,
   flight: null,
   flockUntil: 0,
   collision: null,
@@ -176,6 +180,32 @@ const world = {
   /** When the player last got into a ride, and whether it is under way (the exit prompt hides). */
   mountedAt: null,
   cruising: false,
+}
+
+const river = createRiverTrip({
+  canStart: () => hostActive && !document.hidden && !graphicsFailed,
+  pause() {
+    hidePhone()
+    setPaused(true)
+    els.pause?.classList.add('hidden')
+    document.getElementById('stage').inert = true
+  },
+  resume() {
+    document.getElementById('stage').inert = false
+    if (graphicsFailed) {
+      document.querySelector('#graphics-error button:not([hidden])')?.focus()
+      return
+    }
+    setPaused(false)
+    if (pendingCheat) { openCheatMenu(pendingCheat.code); pendingCheat = null }
+  },
+  failed: () => toast('Boat interrupted. Try again from the landing or phone.', 4),
+})
+
+function boardRiver() {
+  if (!hostActive || !state.ready || state.interior || world.transitBusy || river.active) return
+  if (state.mission.active || gigSnapshot()) { toast('Finish the job first.', 2.5); return }
+  void river.board()
 }
 
 function recordShopQuest() {
@@ -572,7 +602,7 @@ function openPhotoMode() {
 function renderView(camera) {
   camera.updateMatrixWorld(true)
   if (world.cityRoot) updateOpaqueFogCull(camera, world.cityRoot)
-  nearCharacters?.update(0, state, camera)
+  nearCharacters?.update(0, state, camera, cam.reducedMotion)
   actorBatcher?.update(camera)
   renderFrame(camera)
 }
@@ -599,11 +629,12 @@ function openLabRoom(slug) {
 
 /** Stepping up to Tess's cabinet challenges her at once; the phone opens her ready card. */
 function openArcade(id, atCabinet = false) {
-  const stop = arcadeStop(id)
-  if (!embedded || !hostActive || !stop || state.mission.active) return
+  if (!embedded || !hostActive || state.mission.active || state.interior) return
+  if (id !== 'menu' && !arcadeStop(id)) return
+  if (id === 'menu' && gigSnapshot()) { toast('Finish your gig to use the arcade.', 2); return }
   resetInput()
-  if (stop.id === 'borough-gp' && requestRace(atCabinet)) return
-  window.parent.postMessage({ type: 'raffi-world:arcade', game: stop.id }, location.origin)
+  if (id === 'borough-gp' && requestRace(atCabinet)) return
+  window.parent.postMessage({ type: 'raffi-world:arcade', game: id }, location.origin)
 }
 
 function tuneStation(index) {
@@ -862,6 +893,8 @@ async function boot() {
   world.graph = built.graph
   world.districts = built.districts
   world.cityRoot = built.root
+  world.fogCards = built.fogCards
+  gfx.city = world
 
   setBoot(0.78, 'building collision…')
   const collision = new CollisionWorld()
@@ -991,6 +1024,7 @@ async function boot() {
   initCheats({ close: () => setPaused(false), apply: applyCheat, station: tuneStation })
   initPhone({
     close: () => setPaused(false),
+    boardRiver,
     tune: tuneStation,
     radioOff: () => {
       state.radio.on = false
@@ -1104,6 +1138,7 @@ async function boot() {
   playerCharacter?.refreshGroundSurfaces()
   const slots = initSaves({ scene: gfx.scene, materials, atlas, vehicles: world.vehicles, collision, world, onLoad: () => {
     endArrivalFlight()
+    world.atLanding = false
     cam.bridgeView = 0
     world.flockUntil = 0
     if (isKeeperOpen()) closeKeeper()
@@ -1125,13 +1160,17 @@ async function boot() {
   parkBoard.id='park-board';parkBoard.y=data.world.skatePark.ground.height;parkBoard.mesh.position.y=parkBoard.y;world.vehicles.push(parkBoard)
   nearCharacters = await createNearCharacters(gfx.scene, { tier: presentationTier, surfaceRoot: world.cityRoot })
   actorBatcher = createActorBatcher(gfx.scene)
-  const arrival = windowArrival(data.world, query, slots)
+  world.riverStop = riverLanding(data.world)
+  const landing = riverArrival(data.world, query, slots)
+  const arrival = landing || windowArrival(data.world, query, slots)
   if (arrival && !pendingCheat) {
-    world.promenade = collisionSafeArrival(arrival)
-    teleportPlayer(world.promenade.x, world.promenade.z, arrival.yaw)
-    cam.target.set(world.promenade.x, data.world.camera.footFocusHeight ?? 1.45, world.promenade.z)
+    const start = collisionSafeArrival(arrival)
+    if (landing) world.atLanding = true
+    else world.promenade = start
+    teleportPlayer(start.x, start.z, arrival.yaw)
+    cam.target.set(start.x, data.world.camera.footFocusHeight ?? 1.45, start.z)
     setCameraMode('chase')
-    cam.bridgeView = 1
+    if (!landing) cam.bridgeView = 1
   }
   initDebug({ root: els.debugRoot, readout: els.debugReadout, buttons: els.debugButtons }, collision)
 
@@ -1206,7 +1245,7 @@ async function boot() {
     actorBatchStats: () => actorBatcher?.stats,
     renderAuditView: (camera) => {
       updateOpaqueFogCull(camera, world.cityRoot)
-      nearCharacters?.update(0, state, camera)
+      nearCharacters?.update(0, state, camera, cam.reducedMotion)
       actorBatcher?.update(camera)
       renderFrame(camera)
       return { ...state.stats }
@@ -1274,7 +1313,10 @@ function startGame() {
   const d = districtAt(state.player.x, state.player.z)
   if (d) bus.emit('district', d)
   if (!query.auto) toast(device.touch ? 'Left thumb: move · Drag the view: look · Pinch: zoom' : 'WASD move · Drag to look · E interact · R radio · P phone', 4.5)
-  if (world.promenade) {
+  if (world.atLanding) {
+    setWaypoint(null)
+    setObjective('')
+  } else if (world.promenade) {
     setWaypoint(LOFT.starts.stairs, 'Blue Loft', 'map')
     setObjective('BLUE LOFT · BEHIND CRIB GARAGE')
     queueDialogue('promenade-arrival', { duration: 6 })
@@ -1353,7 +1395,7 @@ function loop(now) {
   last = now
   // Every frame, paused or not: tuning BADCO FM on the phone plays at once, and a hidden World stops it.
   syncHostedMix()
-  if (!hostActive || graphicsFailed || document.hidden || world.crateQuestActive) { simulation.reset(); previousPlayer = null; renderPoses.reset(); return }
+  if (!hostActive || graphicsFailed || document.hidden || world.crateQuestActive || river.active) { simulation.reset(); previousPlayer = null; renderPoses.reset(); return }
   state.stats.frameMs = realDt * 1000
   frameElapsed += realDt
   frameCount++
@@ -1445,7 +1487,7 @@ function loop(now) {
     const aboveStreet = onUpperLevel(state)
     const ctx = aboveStreet
       ? contextAction([], player.traversal.grounded ? [loftKeeperContext()] : [])
-      : contextAction(world.vehicles, [recordShopQuest(), storyContext(), sportsContext(), printStudioContext(), missionContext(), transitAction(), interiorDoorContext(), labFrontContext(), newsstandContext(), storefrontContext(), shopContext(), digContext(), boothContext(), gigContext(), coffeeContext(), streetStoryContext(), lastRecordContext(), raceCabinetContext(arcadeContext(state, embedded))])
+      : contextAction(world.vehicles, [recordShopQuest(), storyContext(), sportsContext(), printStudioContext(), missionContext(), transitAction(), interiorDoorContext(), labFrontContext(), newsstandContext(), storefrontContext(), shopContext(), digContext(), boothContext(), gigContext(), coffeeContext(), streetStoryContext(), lastRecordContext(), raceCabinetContext(arcadeContext(state, embedded)), riverContext(state, world.riverStop)])
     const controls = player.vehicle?.controls
     const dialogueBlocking = isDialogueBlocking()
     const missionAction = missionActionLabel()
@@ -1525,6 +1567,7 @@ function loop(now) {
         else if (ctx.kind === 'interior-exit') exitInterior()
         else if (ctx.kind === 'lab-door') openLabRoom(ctx.target)
         else if (ctx.kind === 'arcade') openArcade(ctx.target, true)
+        else if (ctx.kind === 'river') boardRiver()
         else if (ctx.kind === 'tag-flyer') openFlyerTag()
         else if (ctx.kind === 'newsstand') openPhone('news')
         else if (ctx.kind === 'gig') { const problem = startGig(ctx.target); if (problem) toast(problem, 3) }
@@ -1541,7 +1584,7 @@ function loop(now) {
     }
 
     // The parent now owns input; do not advance actors or mission clocks on this frame.
-    if (world.crateQuestActive || isStoryOpen() || isSportsOpen() || isPrintStudioOpen() || isKeeperOpen()) {
+    if (world.crateQuestActive || river.active || isStoryOpen() || isSportsOpen() || isPrintStudioOpen() || isKeeperOpen()) {
       endInputFrame()
       return
     }
@@ -1605,6 +1648,7 @@ function loop(now) {
       hourCheck += dt
       if (hourCheck > 10) {
         hourCheck = 0
+        refreshDusk()
         if (!state.grade.forced && !state.radio.on) requestGrade(gradeForHour(currentHour()))
       }
 
@@ -1646,7 +1690,7 @@ function loop(now) {
     try {
       const presentationState = { ...state, player: displayedPlayer }
       playerCharacter?.update(state.paused ? 0 : dt, presentationState)
-      nearCharacters?.update(state.paused ? 0 : dt, presentationState, view)
+      nearCharacters?.update(state.paused ? 0 : dt, presentationState, view, cam.reducedMotion)
       actorBatcher?.update(view)
       renderFrame(view, now)
     } finally { renderPoses.restore() }
@@ -1673,6 +1717,10 @@ function showGraphicsError(error, contextLost = false) {
   try { if(data.world && data.missions && data.conversations){validSave=saveSlots().some(slot=>slot.valid);saveChecked=true} } catch {}
   const recovery=recoveryFor(error,{contextLost,validSave,saveChecked})
   graphicsFailed = true
+  if (river.active) {
+    river.abort()
+    document.getElementById('stage').inert = false
+  }
   if (isKeeperOpen()) closeKeeper()
   state.ready = false
   resetInput()

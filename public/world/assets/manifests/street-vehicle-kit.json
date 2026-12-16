@@ -9,8 +9,8 @@
   "sources": [
     {
       "path": "gen/vehicle-kit.js",
-      "bytes": 20766,
-      "sha256": "8f2dab286e0e63c7cfd55c6522f5d348d2ad36a9bbf17d98c813f3024809ad4a"
+      "bytes": 21434,
+      "sha256": "9e4a862b6d8ee4e090773b07104e57528962988f1fe503137c4910ede734aa0a"
     },
     {
       "path": "gen/vehicles.js",

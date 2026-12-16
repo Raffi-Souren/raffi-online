@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>Willow Place Arcade Bar</title>
+  <style>
+    body { margin:0; background:#0e1016; overflow:hidden }
+    canvas { display:block; width:100vw; height:100dvh; touch-action:none; cursor:grab }
+    canvas:active { cursor:grabbing }
+    canvas:focus-visible { outline:2px solid #ffcc7a; outline-offset:-3px }
+  </style>
+  <script type="importmap">{"imports":{"three":"../world/vendor/three.module.js"}}</script>
+  <script defer src="kit/art.js"></script>
+  <script defer src="kit/plan.js"></script>
+  <script defer src="kit/lens.js"></script>
+  <script defer src="kit/finish.js"></script>
+  <script defer src="kit/design.js"></script>
+  <script defer src="kit/shop.js"></script>
+  <script defer src="kit/keepsakes.js"></script>
+  <script defer src="kit/geometry.js"></script>
+  <script defer src="kit/stage.js"></script>
+  <script type="module" src="room.js"></script>
+</head>
+<body>
+  <canvas tabindex="0" aria-label="Arcade floor. Drag to look, tap to walk, or use W A S D. Left and right choose a cabinet. Enter plays. Home returns to the entrance."></canvas>
+</body>
+</html>

@@ -86,6 +86,7 @@ export function initNpcSim({ scene, materials, atlas, collision, seed }) {
     )
     ped.userData.npcId = 'npc-' + i
     ped.userData.appearanceSeed = worldSeed + ':ambient:' + i
+    ped.userData.activityId = activity?.id || null
     ped.userData.activityRole = activity?.role || 'neighborhood-resident'
     ped.userData.locomotionStyle = activity?.locomotion || 'relaxed'
     ped.userData.carriedItem = activity?.carriedItem || null
