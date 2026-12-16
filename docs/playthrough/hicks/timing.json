@@ -14,7 +14,7 @@
       "afterCpuMs": 133.3,
       "afterPeakCalls": 78,
       "afterPeakTris": 37180,
-      "afterStartupB": 3619051
+      "afterStartupB": 3619122
     },
     {
       "viewport": "desktop",
@@ -29,7 +29,7 @@
       "afterCpuMs": 1299.4,
       "afterPeakCalls": 99,
       "afterPeakTris": 48529,
-      "afterStartupB": 6004113
+      "afterStartupB": 6004184
     },
     {
       "viewport": "desktop",
@@ -44,7 +44,7 @@
       "afterCpuMs": 1890.4,
       "afterPeakCalls": 138,
       "afterPeakTris": 60086,
-      "afterStartupB": 6004113
+      "afterStartupB": 6004184
     },
     {
       "viewport": "desktop",
@@ -59,7 +59,7 @@
       "afterCpuMs": 1962.9,
       "afterPeakCalls": 152,
       "afterPeakTris": 66601,
-      "afterStartupB": 6004113
+      "afterStartupB": 6004184
     },
     {
       "viewport": "phone",
@@ -74,7 +74,7 @@
       "afterCpuMs": 84.2,
       "afterPeakCalls": 58,
       "afterPeakTris": 28848,
-      "afterStartupB": 3619051
+      "afterStartupB": 3619122
     },
     {
       "viewport": "phone",
@@ -89,7 +89,7 @@
       "afterCpuMs": 308.9,
       "afterPeakCalls": 72,
       "afterPeakTris": 38271,
-      "afterStartupB": 6004113
+      "afterStartupB": 6004184
     },
     {
       "viewport": "phone",
@@ -104,7 +104,7 @@
       "afterCpuMs": 429,
       "afterPeakCalls": 103,
       "afterPeakTris": 46774,
-      "afterStartupB": 6004113
+      "afterStartupB": 6004184
     },
     {
       "viewport": "phone",
@@ -119,7 +119,7 @@
       "afterCpuMs": 441.5,
       "afterPeakCalls": 111,
       "afterPeakTris": 51653,
-      "afterStartupB": 6004113
+      "afterStartupB": 6004184
     }
   ],
   "rows": [

@@ -876,7 +876,9 @@ button:focus-visible { outline: 3px solid var(--paper); outline-offset: 4px; }
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
 
-#side-activities { position: absolute; right: 12px; top: 175px; z-index: 15; display: grid; gap: 6px; max-width: min(300px, 55vw); font: 12px Tahoma, sans-serif; }
+/* The touch phone and zoom row ends at 128 + 44 px. Keep the garage
+   and the race panel below the entire row, including the safe inset. */
+#side-activities { position: absolute; right: calc(12px + var(--safe-r)); top: calc(182px + var(--safe-t)); z-index: 15; display: grid; gap: 6px; max-width: min(300px, 55vw); font: 12px Tahoma, sans-serif; }
 #side-activities button, #sprint-status:not(:empty) { border: 1px solid #75a39b; border-radius: 4px; padding: 10px; background: #10292ee8; color: #d8f9dc; }
 #side-activities [hidden] { display: none; }
 #hicks { width: min(214px, 55vw); box-sizing: border-box; padding: 9px; color: #fff9e6; background: #0c2028f2; border: 1px solid #617373; border-top: 3px solid #ffb347; border-radius: 5px; font: bold 12px/1.4 Tahoma, sans-serif; font-variant-numeric: tabular-nums; }
@@ -892,7 +894,7 @@ button:focus-visible { outline: 3px solid var(--paper); outline-offset: 4px; }
 #side-activities #hicks button:first-child { background: #89e5cc; color: #052b2b; }
 #side-activities #hicks button:focus-visible { outline: 2px solid #fff; }
 @media (orientation: landscape) and (max-height: 540px) {
-  body:has(#touch:not(.hidden)) #side-activities:has(#hicks:not([hidden])) { top: calc(6px + var(--safe-t)); left: 50%; right: auto; transform: translateX(-50%); }
+  body:has(#touch:not(.hidden)) #side-activities:has(#hicks:not([hidden])) { top: calc(6px + var(--safe-t)); left: min(50%, calc(100% - 344px - var(--safe-r))); right: auto; transform: translateX(-50%); }
   #hicks { width: 195px; padding: 5px; }
   #hicks small { display: none; }
 }
@@ -910,7 +912,7 @@ button:focus-visible { outline: 3px solid var(--paper); outline-offset: 4px; }
 .pocket-label { font: 11px monospace; letter-spacing: .15em; text-align: center; margin-bottom: 10px; color: #9ca9b2; }
 .pocket-console canvas { width: 100%; height: auto; display: block; border: 5px solid #04070c; border-radius: 5px; }
 .pocket-controls { display: flex; justify-content: space-between; gap: 6px; }
-@media (max-width: 600px) { #side-activities { top: 150px; right: 8px; font-size: 10px; } #crib-garage { padding: 14px; } .pocket-console { padding: 10px; } }
+@media (max-width: 600px) { #side-activities { font-size: 10px; } #crib-garage { padding: 14px; } .pocket-console { padding: 10px; } }
 
 /* The pause map uses the same road graph as the playable city. */
 #world-map { position: absolute; inset: 0; z-index: 52; display: grid; place-items: center; padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); background: rgba(7, 18, 27, 0.92); }
@@ -1043,7 +1045,6 @@ button:focus-visible { outline: 3px solid var(--paper); outline-offset: 4px; }
   #hud:has(#touch:not(.hidden)) #minimap-canvas { width: 112px; height: 112px; }
   #hud:has(#touch:not(.hidden)) #minimap-distance { top: 86px; font-size: 11px; }
   #hud:has(#touch:not(.hidden)) #minimap-label { font-size: 11px; }
-  #hud:has(#touch:not(.hidden)) #side-activities { top: 126px; right: 12px; }
   #hud:has(#touch:not(.hidden)) #buttons #btn-zoom-in { right: 52px; }
   #hud:has(#touch:not(.hidden)) #interaction-prompt { bottom: 155px; max-width: 240px; }
   #touch.dialogue #buttons { bottom: 12px; }
