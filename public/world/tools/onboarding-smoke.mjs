@@ -816,8 +816,23 @@ assert.ok(
     mobilePauseBox.x + mobilePauseBox.width <= 390 && mobilePauseBox.y + mobilePauseBox.height <= 844,
   `touch pause control is out of bounds (${JSON.stringify(mobilePauseBox)})`
 )
-await mobile.locator('#btn-pause').tap()
+// A thumb rests on the glass for a tenth of a second, and PAUSE acts on
+// touch-down. The browser's click for the tap comes after the lift. It must
+// not reach the page, where it would land on the menu that just opened.
+await mobile.evaluate(() => {
+  window.__strayClicks = []
+  document.addEventListener('click', (event) => window.__strayClicks.push(event.target.id || event.target.className || event.target.tagName), true)
+})
+const thumb = await mobileContext.newCDPSession(mobile)
+await thumb.send('Input.dispatchTouchEvent', {
+  type: 'touchStart', touchPoints: [{ x: mobilePauseBox.x + mobilePauseBox.width / 2, y: mobilePauseBox.y + mobilePauseBox.height / 2, id: 1 }],
+})
+await mobile.waitForTimeout(110)
+await thumb.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+await thumb.detach()
 await waitPaused(mobile, true)
+await mobile.waitForTimeout(400)
+assert.deepEqual(await mobile.evaluate(() => window.__strayClicks), [], 'the PAUSE tap fell through to what was under the thumb')
 assert.equal(
   await mobile.evaluate(async () => (await import('/world/engine/state.js')).state.paused),
   true,
