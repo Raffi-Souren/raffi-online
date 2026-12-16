@@ -91,11 +91,17 @@
       "delivery": "talk",
       "text": "Board, scooter, car, or subway. Explore if you want. Follow the pin when you’re ready."
     },
+    "promenade-arrival": {
+      "voice": "narrator",
+      "speaker": "mentor",
+      "delivery": "talk",
+      "text": "See that bridge? Same one from your window. Hagop keeps his pigeons behind Crib Garage. I marked the stairs for you."
+    },
     "garage-choice": {
       "voice": "narrator",
       "speaker": "mentor",
       "delivery": "talk",
-      "text": "Your keys are here. Take the board for a lap, borrow the car, or catch the train. No rush."
+      "text": "Take the board, the car or the train. On foot? Follow the blue arrows behind the garage to Hagop’s pigeon loft."
     },
     "ride-board": {
       "voice": "narrator",

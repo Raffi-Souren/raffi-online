@@ -4,10 +4,10 @@ import { sportsProgressSnapshot, restoreSportsProgress } from './sports.js'
 import { printProgressSnapshot, restorePrintProgress } from './print-studio.js'
 import { storySnapshot, restoreStory, focusStory } from './story.js'
 import { resetInput } from '../engine/input.js'
-import { cam, updateCamera } from '../engine/camera.js'
+import { cam, getCameraMode, updateCamera } from '../engine/camera.js'
 import { applyGrade } from '../engine/render.js'
 import { resolveCircle } from '../engine/physics.js'
-import { player, teleportPlayer, spawnVehicle, enterVehicle } from './player.js'
+import { player, teleportPlayer, restoreLoftSurface, spawnVehicle, enterVehicle } from './player.js'
 import { missionSnapshot, restoreMissionProgress, focusFirstMission } from './missions.js'
 import { dismissDialogue } from './dialogue.js'
 import { setComplianceTier } from './compliance.js'
@@ -52,9 +52,14 @@ export function captureSave() {
     : state.interior?.exit ? { ...state.interior.exit, yaw: 0 }
       : state.player
   const currentStation = data.radio.stations[state.radio.stationIndex] || data.radio.stations[0]
+  const position = { x: pose.x, z: pose.z, yaw: pose.yaw || 0 }
+  if (pose.traversal?.grounded && pose.traversal.phase === 'ground' && pose.traversal.surface) {
+    position.loftSurface = pose.traversal.surface
+    position.loftRoute = pose.traversal.route
+  }
   return validateSaveRecord({
     version: SAVE_VERSION, seed: state.seed, savedAt: Date.now(), playSeconds: state.time,
-    player: { x: pose.x, z: pose.z, yaw: pose.yaw || 0 },
+    player: position,
     completed: mission.completed,
     story: storySnapshot(),
     sports: sportsProgressSnapshot(),
@@ -110,6 +115,17 @@ function safePose(pose, radius = 0.45) {
   return { ...pose, x: resolved.x, z: resolved.z }
 }
 
+/** Loading can change only the floor. Reset the old spring and head bob
+ * before rendering the first frame, even when X and Z have not changed. */
+export function restoreSavedView(aspect, collision) {
+  const { x, y, z } = state.player
+  const lift = state.mode === 'vehicle' ? 1.4 : data.world.camera.footFocusHeight ?? 1.45
+  cam.aimY = null
+  cam.followVelocityX = cam.followVelocityZ = cam.bob = 0
+  cam.target.set(x, getCameraMode().kind === 'persp' ? y + lift : y, z)
+  updateCamera(0, state.player, { x: 0, z: 0 }, aspect, collision)
+}
+
 export function loadGame(slot = 'auto') {
   if (!SAVE_SLOTS.includes(slot) || !deps || !state.ready) return { ok: false, error: 'This save cannot be loaded yet.' }
   let parsed
@@ -138,8 +154,10 @@ export function loadGame(slot = 'auto') {
   restoreStory(save.story)
   restoreSportsProgress(save.sports)
   restorePrintProgress(save.printing)
-  const pose = safePose(save.player, save.vehicle ? 2 : 0.45)
-  teleportPlayer(pose.x, pose.z, pose.yaw)
+  const { loftSurface, x, z, yaw, loftRoute } = save.player
+  const landed = loftSurface && restoreLoftSurface(loftSurface, x, z, yaw, loftRoute)
+  const pose = landed ? save.player : safePose(save.player, save.vehicle ? 2 : 0.45)
+  if (!landed) teleportPlayer(pose.x, pose.z, pose.yaw)
   state.time = save.playSeconds
   // The clock just moved; drop feel cooldowns and sways from the session before.
   resetFeel()
@@ -186,8 +204,7 @@ export function loadGame(slot = 'auto') {
   else if (save.story.branch) focusStory()
   else focusFirstMission()
   beginRecordingRun()
-  cam.target.set(pose.x, 0, pose.z)
-  updateCamera(0, state.player, { x: 0, z: 0 }, innerWidth / innerHeight, deps.collision || deps.world?.collision)
+  restoreSavedView(innerWidth / innerHeight, deps.collision || deps.world?.collision)
   autoElapsed = 0
   lastError = null
   deps.onLoad?.(save)

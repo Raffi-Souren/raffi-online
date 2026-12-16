@@ -8,6 +8,10 @@
  */
 import * as THREE from 'three'
 import { FXAAShader } from '../vendor/shaders/FXAAShader.js'
+import { cinematicQuality } from './quality-core.js'
+import { AERIAL, aerialUniforms, setAerial } from './atmosphere-post.js'
+import { lensIndex, reflectionAmount } from './optics-core.js'
+import { OPTICS } from './optics.js'
 
 const VERT = /* glsl */ `
 varying vec2 vUv;
@@ -95,10 +99,23 @@ float ambientOcclusion() {
   }
   return total / weight;
 }
+#if WORLD_CINEMA > 0
+${AERIAL}
+#endif
+#if WORLD_CINEMA > 1
+${OPTICS}
+#endif
 void main() {
   vec3 c = texture2D(tDiffuse, vUv).rgb;
+#if WORLD_CINEMA > 1
+  if (uLens > 0) c = throughLens(c);
+  if (uRainMirror > 0.0) c = streetMirror(c);
+#endif
   c *= ambientOcclusion();
   c += texture2D(tBloom, vUv).rgb * uBloomStrength;
+#if WORLD_CINEMA > 0
+  c = aerial(c, vUv);
+#endif
   float luma = dot(c, vec3(0.2126, 0.7152, 0.0722));
   c = max(mix(vec3(luma), c, uSaturation), vec3(0.0)) * uExposure;
   // Tone mapping happens exactly once, after all linear light operations.
@@ -240,7 +257,11 @@ void main() {
 `)
 
 export function createPostPass({ hdr = true, bloom = true } = {}) {
+  let cinematic = { tier: 'performance' }
   const uniforms = {
+    ...aerialUniforms(),
+    uCameraWorld: { value: new THREE.Matrix4() }, uSceneProjection: { value: new THREE.Matrix4() },
+    uRainMirror: { value: 0 }, uFocus: { value: 0 }, uLens: { value: 0 }, uPixel: { value: new THREE.Vector2() },
     tDiffuse: { value: null }, tBloom: { value: null }, tAO: { value: null }, tDepth: { value: null }, tLUT: { value: null },
     uInvProjection: { value: new THREE.Matrix4() }, uAOTexel: { value: new THREE.Vector2(1, 1) }, uAOFilter: { value: 0 },
     uBloomStrength: { value: 0.16 },
@@ -252,6 +273,7 @@ export function createPostPass({ hdr = true, bloom = true } = {}) {
   }
   const material = new THREE.ShaderMaterial({
     name: 'world:linear-hdr-output', uniforms, vertexShader: VERT, fragmentShader: FRAG,
+    defines: { WORLD_CINEMA: 0 },
     depthTest: false, depthWrite: false, toneMapped: false,
   })
   const scene = new THREE.Scene()
@@ -370,6 +392,7 @@ export function createPostPass({ hdr = true, bloom = true } = {}) {
     scene, camera, material, uniforms,
     /** Post passes drawn last frame, for the budget readout. */
     get passes() { return passes },
+    setCinematic(options) { cinematic = options },
     render(renderer, renderTarget, worldCamera) {
       const prev = renderer.getRenderTarget()
       passes = 0
@@ -378,15 +401,40 @@ export function createPostPass({ hdr = true, bloom = true } = {}) {
       uniforms.tAO.value = white
       uniforms.uAOFilter.value = 0
       const strength = uniforms.uBloomStrength.value
-      if (aoEnabled && worldCamera?.isPerspectiveCamera && renderTarget.depthTexture) {
+      const depth = worldCamera?.isPerspectiveCamera && renderTarget.depthTexture
+      const quality = cinematicQuality(cinematic.tier)
+      // Compile out the more expensive code on lower tiers, including after
+      // a governor step. Reuse the same program between High and Ultra.
+      const mode = depth ? Math.min(2, quality.details) : 0
+      if (material.defines.WORLD_CINEMA !== mode) {
+        material.defines.WORLD_CINEMA = mode
+        material.needsUpdate = true
+      }
+      if (depth && (mode || aoEnabled)) {
+        uniforms.tDepth.value = renderTarget.depthTexture
+        uniforms.uInvProjection.value.copy(worldCamera.projectionMatrixInverse)
+      } else uniforms.tDepth.value = null
+      if (mode) setAerial(uniforms, cinematic, worldCamera)
+      if (mode === 2) {
+        const photo = worldCamera.userData?.photo
+        uniforms.uLens.value = lensIndex(cinematic.tier, cinematic.reducedMotion, photo)
+        uniforms.uFocus.value = uniforms.uLens.value ? photo.focus : 0
+        uniforms.uRainMirror.value = reflectionAmount(cinematic)
+        if (uniforms.uLens.value || uniforms.uRainMirror.value) {
+          uniforms.uCameraWorld.value.copy(worldCamera.matrixWorld)
+          uniforms.uSceneProjection.value.copy(worldCamera.projectionMatrix)
+          uniforms.uPixel.value.set(1 / renderTarget.width, 1 / renderTarget.height)
+        }
+      } else {
+        uniforms.uLens.value = uniforms.uFocus.value = uniforms.uRainMirror.value = 0
+      }
+      if (aoEnabled && depth) {
         aoMaterial.uniforms.tDepth.value = renderTarget.depthTexture
         aoMaterial.uniforms.uInvProjection.value.copy(worldCamera.projectionMatrixInverse)
         aoMaterial.uniforms.uProjection.value.copy(worldCamera.projectionMatrix)
         aoMaterial.uniforms.uTexel.value.set(1 / renderTarget.width, 1 / renderTarget.height)
         draw(renderer, aoTarget, aoMaterial)
         uniforms.tAO.value = aoTarget.texture
-        uniforms.tDepth.value = renderTarget.depthTexture
-        uniforms.uInvProjection.value.copy(worldCamera.projectionMatrixInverse)
         uniforms.uAOTexel.value.set(1 / aoTarget.width, 1 / aoTarget.height)
         uniforms.uAOFilter.value = 1
       }

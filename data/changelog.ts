@@ -36,6 +36,11 @@ export const CHANGELOG: readonly ChangeDay[] = [
       { kind: "new", open: "room", text: "The room TV has a third channel. Turn to 09 for MTV Teenage Angst: music videos from I’m Just a Kid to Holiday." },
       { kind: "fix", open: "room", text: "Swipe all the way around the room in either direction, past the fireplace and the Ronaldinho jersey." },
       { kind: "fix", open: "world", text: "Waterfront Line recognizes your board, tricks pay on clean landings, and passengers wait in the car you picked them up in. Performance loads fewer textures and the higher settings draw fewer shadows." },
+      { kind: "new", open: "world", text: "Find the Blue Loft behind Crib Garage. Take the stairs, climb the fire escape or jump from the garden roof, then ask Hagop how to call his pigeons." },
+      { kind: "new", open: "world", text: "Catch the last light on Willow Place, then watch the bridge turn blue and the rain roll through the Strip. Choose Balanced or higher for the new city lighting." },
+      { kind: "new", open: "world", text: "Step through Spin Cycle on Willow Place. Six cabinets are on free play in the arcade bar. Watch each machine play, then zoom straight through the glass." },
+      { kind: "new", open: "world", text: "Board at East River Landing. Race the orange buoys, cut the engine under the bridge and cast for striped bass. The piers and open water have different catches." },
+      { kind: "new", open: "blogroll", text: "Two new stops on the Blogroll. The Arcade inspired the cabinets behind Spin Cycle, and Vibe2Vibe inspired the view beyond my desktop." },
     ],
   },
   {

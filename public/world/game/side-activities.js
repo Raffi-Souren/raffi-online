@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { state, data } from '../engine/state.js'
 import { player, enterVehicle, teleportPlayer } from './player.js'
+import { onUpperLevel } from './loft-controls-core.js'
 import { resetInput, input } from '../engine/input.js'
 import { paintVehicle } from '../gen/vehicles.js'
 import { setCameraMode } from '../engine/camera.js'
@@ -204,6 +205,7 @@ export function initSideActivities(scene, vehicles) {
 function canVisit() {
   return (
     garagePoint &&
+    !onUpperLevel(state) &&
     !state.paused &&
     !state.interior &&
     !state.mission.active &&

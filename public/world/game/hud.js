@@ -37,10 +37,11 @@ export function initHud(elements, graph = null, collision = null) {
   els.root?.classList.remove('hidden')
   bus.on('district', (d) => showDistrict(d))
   bus.on('toast', (msg) => toast(msg))
-  // Toasts step aside only for a line the player must read; a passing
-  // subtitle sits at the bottom and does not collide with them.
+  // Short phones only have room for one line of UI between the map and
+  // the thumb controls. Queue the tip there even for a passing subtitle.
   bus.on('dialogue-state', (open, blocking) => {
-    dialogueOpen = !!open && !!blocking
+    const shortPhone = matchMedia('(orientation: portrait) and (max-height: 640px)').matches
+    dialogueOpen = !!open && (!!blocking || shortPhone)
     if (dialogueOpen && toastTimer > 0 && els.toast?.textContent) {
       pendingToasts.unshift({ msg: els.toast.textContent, seconds: toastTimer, at: state.time })
       toastTimer = 0
@@ -125,7 +126,7 @@ export function setInteractionPrompt(action) {
   if (!visible) return
   if (els.interactionKey) {
     els.interactionKey.textContent = device.touch
-      ? action.kind === 'movement-hint' ? 'MOVE' : 'TAP'
+      ? action.kind === 'movement-hint' ? 'MOVE' : action.kind === 'loft-hint' ? action.key : 'TAP'
       : action.key || 'SPACE'
   }
   if (els.interactionLabel) els.interactionLabel.textContent = action.prompt || action.label || 'INTERACT'

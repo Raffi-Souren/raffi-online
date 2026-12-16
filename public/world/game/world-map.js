@@ -1,6 +1,7 @@
 /** Full city navigator. All roads, districts and destinations use world data. */
 import { state, data } from '../engine/state.js'
 import { mapPlaces } from './minimap-details.js'
+import { LOFT } from './loft-layout-core.js'
 import { getWaypoint, setWaypoint, setObjective } from './hud.js'
 
 let graph, root, canvas, context, notice, places = [], onClose
@@ -14,6 +15,7 @@ export function initWorldMap(roadGraph, close) {
   context = canvas.getContext('2d')
   notice = document.getElementById('world-map-notice')
   places = mapPlaces(data.world)
+  places.push({ ...LOFT.starts.stairs, kind: 'loft', label: 'Blue Loft' })
   const list = document.getElementById('world-map-places')
   for (const place of places) {
     const button = document.createElement('button')
@@ -123,7 +125,7 @@ function draw() {
     ctx.fillText(d.name, x((d.bounds.minX + d.bounds.maxX) / 2), y(d.bounds.minZ + 24))
   }
   for (const place of places) {
-    ctx.fillStyle = place.kind === 'paint' ? '#a6dbab' : '#efc978'
+    ctx.fillStyle = place.kind === 'loft' ? '#8ed5ff' : place.kind === 'paint' ? '#a6dbab' : '#efc978'
     ctx.beginPath(); ctx.arc(x(place.x), y(place.z), Math.max(3, canvas.width / 180), 0, Math.PI * 2); ctx.fill()
   }
   for (const tape of state.tapeMarkers || []) {

@@ -97,6 +97,9 @@ export function partitionOpaqueGeometry(pos, uvs, colors, indices, opts = {}) {
       bucket.lightAt[bucket.indices.length / 3] = opts.lightAt[t]
     }
     appendTri(bucket, pos, uvs, colors, i0, i1, i2, opts.normals)
+    // Check only potential upper halves during the existing partition pass.
+    // A split, sloping or incomplete wall must never hide another street.
+    if (ay === 0 && by === cy && cy >= 4) recordWall(bucket)
     triCount++
   }
 
@@ -195,6 +198,27 @@ function appendTri(bucket, pos, uvs, colors, i0, i1, i2, normals) {
     if (normals) bucket.normals.push(normals[i * 3], normals[i * 3 + 1], normals[i * 3 + 2])
   }
   bucket.indices.push(base, base + 1, base + 2)
+}
+
+// A-B-C, A-C-D in one bucket. Require the same two shared corners, vertical
+// sides, a level top and a level base. Winding gives the visible side.
+function recordWall(bucket) {
+  const p = bucket.positions, i = p.length - 18
+  if (i < 0 || p[i + 1] !== 0 || p[i + 4] !== 0) return
+  for (let j = 0; j < 3; j++) {
+    if (p[i + j] !== p[i + 9 + j] || p[i + 6 + j] !== p[i + 12 + j]) return
+  }
+  if (p[i] !== p[i + 15] || p[i + 2] !== p[i + 17] ||
+      p[i + 3] !== p[i + 6] || p[i + 5] !== p[i + 8]) return
+  const x = p[i] === p[i + 3]
+  if (!x && p[i + 2] !== p[i + 5]) return
+  const a = p[i + (x ? 2 : 0)], b = p[i + (x ? 5 : 3)]
+  if (Math.abs(b - a) < 5) return
+  bucket.walls ??= []
+  bucket.walls.push({
+    axis: x ? 'x' : 'z', plane: p[i + (x ? 0 : 2)], sign: Math.sign(x ? a - b : b - a),
+    lo: Math.min(a, b), hi: Math.max(a, b), top: p[i + 7],
+  })
 }
 
 function packV(pos, i) {

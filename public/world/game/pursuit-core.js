@@ -208,6 +208,12 @@ export function distance2d(ax, az, bx, bz) {
   return Math.hypot(ax - bx, az - bz)
 }
 
+/** Match the 2.2 m separation used by actor collisions. A street jump
+ * stays in reach, but a patrol below a scaffold cannot hold contact. */
+export function canReachForArrest(slot, unitY, playerY) {
+  return slot.canCatch && slot.interceptRadius > 0 && Math.abs(playerY - unitY) <= 2.2
+}
+
 /** Roster summary for snapshots / tests. */
 /** True when an officer on foot or a patrol car is within `r` of a spot.
  * Bystanders clear out of their way. Drones fly over the street and frighten

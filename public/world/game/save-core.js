@@ -3,6 +3,7 @@ import { validateSportsProgress } from './sports-core.js'
 import { validatePrintProgress } from './print-core.js'
 import { validateStoryState } from './story-core.js'
 import { missionPrerequisitesMet } from './mission-core.js'
+import { LOFT } from './loft-layout-core.js'
 
 export const SAVE_VERSION = 1
 export const SAVE_SLOTS = ['auto', 'slot-1', 'slot-2', 'slot-3']
@@ -81,13 +82,22 @@ export function validateSaveRecord(source, catalog) {
   if (printing.state.invited && stations.some(station => station.id === 'KFLP') && !radioUnlocked.includes('KFLP')) radioUnlocked.push('KFLP')
   const story = validateStoryState(value.story, catalog.conversations)
   if (!story.ok) return fail(story.error)
+  // Keep old saves valid. A surface is only a hint, never a stored altitude.
+  // Rides and mission briefings always use their existing ground checkpoint.
+  const position = { x: p.x, z: p.z, yaw: ((p.yaw % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI) }
+  if (!vehicle && !activeMission && p.loftSurface && LOFT.surfaces.some(surface =>
+    surface.id === p.loftSurface && Math.abs(p.x - surface.x) <= surface.hx && Math.abs(p.z - surface.z) <= surface.hz
+  )) {
+    position.loftSurface = p.loftSurface
+    if (typeof p.loftRoute === 'string' && Object.hasOwn(LOFT.starts, p.loftRoute)) position.loftRoute = p.loftRoute
+  }
   return {
     ok: true,
     error: null,
     save: {
       version: SAVE_VERSION, seed: value.seed, savedAt: value.savedAt,
       playSeconds: Math.min(value.playSeconds, 31_536_000),
-      player: { x: p.x, z: p.z, yaw: ((p.yaw % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI) },
+      player: position,
       completed, unlocked, activeMission, story: story.state, sports: sports.state, printing: printing.state,
       radio: { on: value.radio.on, station: radioStation, unlocked: radioUnlocked },
       grade, vehicle: activeMission ? null : vehicle,

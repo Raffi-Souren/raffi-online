@@ -30,6 +30,7 @@ import { canBeArrested, arrestReach, cooledHeat, CALLOUT, calloutSituation, pick
 import { sayCallout, clearPoliceCallouts } from './police-callouts.js'
 import {
   compilePursuitRoster,
+  canReachForArrest,
   reconcileRoster,
   spawnScore,
   pickSpawn,
@@ -513,8 +514,8 @@ export function updatePursuit(dt) {
     if (!actor.slot) continue
     stepActor(actor, px, pz, dt)
 
-    const dist = distance2d(actor.x, actor.z, px, pz)
-    if (actor.slot.canCatch && actor.slot.interceptRadius > 0) {
+    if (canReachForArrest(actor.slot, actor.y, state.player.y)) {
+      const dist = distance2d(actor.x, actor.z, px, pz)
       // A patrol car pulled up beside you reaches further: the officers get out.
       const reach = arrestReach({ kind: actor.kind, interceptRadius: actor.slot.interceptRadius, unitSpeed: actor.speed })
       if (dist - reach < bestGap) {

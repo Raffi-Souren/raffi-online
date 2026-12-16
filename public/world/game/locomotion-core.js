@@ -220,3 +220,67 @@ export function consumeBuffered(buffer, now, legal) {
 export function withinCoyote(leftAt, now, windowMs = DEFAULT_MOVEMENT.coyoteMs) {
   return Number.isFinite(leftAt) && now - leftAt >= 0 && now - leftAt <= windowMs / 1000 + 1e-9
 }
+
+/** A full jump clears 1.17 m and covers four metres at running speed. */
+export const JUMP = {
+  speed: 7, gravity: 21, releaseSpeed: 3.6, driftAfter: 0.4, driftSpeed: 2.45,
+}
+
+export function createFootJump() {
+  return {
+    phase: 'ground', grounded: true, groundY: 0, takeoffY: 0,
+    time: 0, leftAt: -Infinity, jumpBuffer: createActionBuffer(), jumpHeld: false,
+    vy: 0, airTime: 0, squash: 0,
+  }
+}
+
+function takeOff(s, y) {
+  s.phase = 'air'
+  s.grounded = false
+  s.leftAt = -Infinity
+  s.takeoffY = y
+  s.airTime = s.squash = 0
+  s.vy = JUMP.speed
+}
+
+/**
+ * Resolve feet after the horizontal sweep. A walk off a lip arms grace once.
+ * A jump consumes it immediately, even on the last possible buffered tick.
+ * Holding the jacket out slows a drop to a lower level, never an ordinary hop.
+ */
+export function stepFootJump(s, y, { jump, jumpPressed, floor }, dt, tuning = DEFAULT_MOVEMENT) {
+  if (!(dt > 0)) return y
+  s.time += dt
+  s.squash = Math.max(0, s.squash - dt / 0.19)
+  s.groundY = floor
+  if (jumpPressed || (jump && !s.jumpHeld)) bufferPress(s.jumpBuffer, s.time)
+  s.jumpHeld = jump
+  if (s.grounded && y - floor > 0.25) {
+    s.grounded = false
+    s.leftAt = s.time
+    s.takeoffY = y
+  }
+  s.jumpBuffer.window = tuning.inputBufferMs / 1000
+  if (consumeBuffered(s.jumpBuffer, s.time, s.grounded || withinCoyote(s.leftAt, s.time, tuning.coyoteMs))) {
+    takeOff(s, y)
+  }
+  if (s.grounded) return floor
+
+  const drift = jump && y <= s.takeoffY && s.airTime + 1e-9 >= JUMP.driftAfter && s.takeoffY - floor > 0.8
+  s.phase = drift ? 'drift' : 'air'
+  const speed = jump ? s.vy : Math.min(s.vy, JUMP.releaseSpeed)
+  const terminal = drift ? JUMP.driftSpeed : 20
+  s.vy = Math.max(-terminal, speed - JUMP.gravity * dt)
+  s.airTime += dt
+  const next = y + (Math.max(speed, -terminal) + s.vy) * dt / 2
+  if (next > floor || s.vy > 0) return next
+  s.squash = Math.min(1, -s.vy / JUMP.speed)
+  s.phase = 'ground'
+  s.grounded = true
+  s.leftAt = -Infinity
+  s.airTime = s.vy = 0
+  // Check on the landing tick too. At 30 Hz waiting a tick could lose
+  // nearly a third of the buffer before the next jump becomes legal.
+  if (consumeBuffered(s.jumpBuffer, s.time, true)) takeOff(s, floor)
+  return floor
+}

@@ -1,6 +1,12 @@
 import { recoveryFor } from './boot-recovery.js'
 import { createStreetCombat } from '../game/street-combat.js'
 import { buildSkateRails } from '../gen/skate-park.js'
+import { buildBlueLoft, buildFlock } from '../gen/blue-loft.js'
+import { LOFT } from '../game/loft-layout-core.js'
+import { initLoftKeeper, loftKeeperContext, talkToKeeper, updateLoftKeeper, isKeeperOpen, keeperPoseChanged, closeKeeper, loftSnapshot } from '../game/loft-keeper.js'
+import { loftHint, onUpperLevel, windowArrival } from '../game/loft-controls-core.js'
+import { riverLanding, riverArrival, riverContext } from '../game/landing-core.js'
+import { createRiverTrip } from '../game/landing.js'
 /**
  * RAFFI WORLD — boot and main loop.
  *
@@ -12,12 +18,12 @@ import {
   state, data, query, device, bus, loadData, initState,
   districtAt, gradeForHour, currentHour, clamp,
 } from './state.js'
-import { initRenderer, initMaterials, applyGrade, resize, renderFrame, gfx, getQuality, cycleQuality, setQuality, feedQualityGovernor } from './render.js'
+import { initRenderer, initMaterials, applyGrade, refreshDusk, resize, renderFrame, gfx, getQuality, cycleQuality, setQuality, feedQualityGovernor } from './render.js'
 import {
   initCamera, updateCamera, rotateView, setPinch, cam,
   cycleCameraMode, getCameraMode, setCameraMode, orbitView, getDrivingView, setDrivingView, setReducedMotion,
 } from './camera.js'
-import { initInput, updateInput, endInputFrame, input, consume, resetInput, setActionLabel, setSecondLabel, setCamLabel } from './input.js'
+import { initInput, updateInput, updateTraversalInput, endInputFrame, input, consume, resetInput, setActionLabel, setSecondLabel, setCamLabel } from './input.js'
 import { CollisionWorld, resolveCircle, moveCircle, clampToBounds, slideStats } from './physics.js'
 import { bufferPress, consumeBuffered, createActionBuffer } from '../game/locomotion-core.js'
 import { feelSnapshot, feelState, setFeelIntensity, updateFeel, feelPunch } from '../game/feel.js'
@@ -37,7 +43,7 @@ import {
   tryKickflip, isBoardTrickActive,
 } from '../game/player.js'
 import {
-  initHud, updateHud, streetSnapshot, setCompliance, setRadio, setWaypoint, getWaypoint, currentRoute,
+  initHud, updateHud, streetSnapshot, setCompliance, setRadio, setWaypoint, setObjective, getWaypoint, currentRoute,
   setInteractionPrompt, toast,
 } from '../game/hud.js'
 import { initHudContext, updateHudContext } from '../game/hud-context.js'
@@ -133,7 +139,7 @@ window.addEventListener('message', (event) => {
     if (Object.keys(value).length !== 4 || value.action !== 'open' || !Number.isSafeInteger(value.requestId) || value.requestId <= lastCheatRequest || (value.code !== null && (typeof value.code !== 'string' || value.code.length > 24))) return
     lastCheatRequest = value.requestId
     pendingCheat = { code: value.code }
-    if (state.ready) {
+    if (state.ready && !river.active) {
       if (!gameStarted) startGame()
       else { openCheatMenu(pendingCheat.code); pendingCheat = null }
     }
@@ -157,6 +163,12 @@ window.addEventListener('message', (event) => {
 
 const els = {}
 const world = {
+  loft: null,
+  promenade: null,
+  riverStop: null,
+  atLanding: false,
+  flight: null,
+  flockUntil: 0,
   collision: null,
   graph: null,
   vehicles: [],
@@ -168,6 +180,32 @@ const world = {
   /** When the player last got into a ride, and whether it is under way (the exit prompt hides). */
   mountedAt: null,
   cruising: false,
+}
+
+const river = createRiverTrip({
+  canStart: () => hostActive && !document.hidden && !graphicsFailed,
+  pause() {
+    hidePhone()
+    setPaused(true)
+    els.pause?.classList.add('hidden')
+    document.getElementById('stage').inert = true
+  },
+  resume() {
+    document.getElementById('stage').inert = false
+    if (graphicsFailed) {
+      document.querySelector('#graphics-error button:not([hidden])')?.focus()
+      return
+    }
+    setPaused(false)
+    if (pendingCheat) { openCheatMenu(pendingCheat.code); pendingCheat = null }
+  },
+  failed: () => toast('Boat interrupted. Try again from the landing or phone.', 4),
+})
+
+function boardRiver() {
+  if (!hostActive || !state.ready || state.interior || world.transitBusy || river.active) return
+  if (state.mission.active || gigSnapshot()) { toast('Finish the job first.', 2.5); return }
+  void river.board()
 }
 
 function recordShopQuest() {
@@ -238,6 +276,10 @@ function grab() {
     base: $('stick-base'),
     knob: $('stick-knob'),
     action: $('btn-action'),
+    jump: $('btn-jump'),
+    slide: $('btn-slide'),
+    grip: $('loft-grip'),
+    gripLeft: $('grip-left'),
     second: $('btn-second'),
     punch: $('btn-punch'),
     handbrake: $('btn-handbrake'),
@@ -560,7 +602,7 @@ function openPhotoMode() {
 function renderView(camera) {
   camera.updateMatrixWorld(true)
   if (world.cityRoot) updateOpaqueFogCull(camera, world.cityRoot)
-  nearCharacters?.update(0, state, camera)
+  nearCharacters?.update(0, state, camera, cam.reducedMotion)
   actorBatcher?.update(camera)
   renderFrame(camera)
 }
@@ -587,11 +629,12 @@ function openLabRoom(slug) {
 
 /** Stepping up to Tess's cabinet challenges her at once; the phone opens her ready card. */
 function openArcade(id, atCabinet = false) {
-  const stop = arcadeStop(id)
-  if (!embedded || !hostActive || !stop || state.mission.active) return
+  if (!embedded || !hostActive || state.mission.active || state.interior) return
+  if (id !== 'menu' && !arcadeStop(id)) return
+  if (id === 'menu' && gigSnapshot()) { toast('Finish your gig to use the arcade.', 2); return }
   resetInput()
-  if (stop.id === 'borough-gp' && requestRace(atCabinet)) return
-  window.parent.postMessage({ type: 'raffi-world:arcade', game: stop.id }, location.origin)
+  if (id === 'borough-gp' && requestRace(atCabinet)) return
+  window.parent.postMessage({ type: 'raffi-world:arcade', game: id }, location.origin)
 }
 
 function tuneStation(index) {
@@ -850,12 +893,15 @@ async function boot() {
   world.graph = built.graph
   world.districts = built.districts
   world.cityRoot = built.root
+  world.fogCards = built.fogCards
+  gfx.city = world
 
   setBoot(0.78, 'building collision…')
   const collision = new CollisionWorld()
   collision.addAll(built.collision)
   world.collision = collision
   const streamUrbanProps = addUrbanProps(world.cityRoot, collision)
+  world.loft = buildBlueLoft(world.cityRoot, collision, atlas, materials)
 
   setBoot(0.85, 'parking cars…')
   const aspect = els.canvas.clientWidth / Math.max(els.canvas.clientHeight, 1)
@@ -873,6 +919,7 @@ async function boot() {
   initDjGig({ close: () => setPaused(false) })
   initSetTime()
   initLife({ collision, textArrived: setPhoneUnread })
+  initLoftKeeper({ scene: gfx.scene, materials, atlas, onCall: () => { world.flockUntil = state.time + 9 } })
   initGigs({ scene: gfx.scene, deliverRide: (archetype) => deliverVehicle(archetype, 'gig:' + archetype).error || null })
   initPhoto({
     close: () => setPaused(false),
@@ -977,6 +1024,7 @@ async function boot() {
   initCheats({ close: () => setPaused(false), apply: applyCheat, station: tuneStation })
   initPhone({
     close: () => setPaused(false),
+    boardRiver,
     tune: tuneStation,
     radioOff: () => {
       state.radio.on = false
@@ -1088,7 +1136,12 @@ async function boot() {
     playerCharacter?.playInteraction()
   }, onClose: () => setPaused(false) })
   playerCharacter?.refreshGroundSurfaces()
-  initSaves({ scene: gfx.scene, materials, atlas, vehicles: world.vehicles, collision, world, onLoad: () => {
+  const slots = initSaves({ scene: gfx.scene, materials, atlas, vehicles: world.vehicles, collision, world, onLoad: () => {
+    endArrivalFlight()
+    world.atLanding = false
+    cam.bridgeView = 0
+    world.flockUntil = 0
+    if (isKeeperOpen()) closeKeeper()
     streetCombat?.reset()
     world.transitBusy = false
     world.crateQuestActive = false
@@ -1101,11 +1154,24 @@ async function boot() {
   } })
   initSaveMenu({ close: () => { hideSaveMenu(); setPaused(true) }, start: startGame })
   presentationTier = getQuality().tier
+  updateLoftScene(presentationTier)
   buildSkateRails(world.cityRoot, materials, atlas, data.blocks.vertexLighting, collision, data.world.skatePark)
   const parkBoard=spawnVehicle(gfx.scene,materials,atlas,'skateboard',data.world.skatePark.board.x,data.world.skatePark.board.z,data.world.skatePark.board.yaw,state.seed+':park-board')
   parkBoard.id='park-board';parkBoard.y=data.world.skatePark.ground.height;parkBoard.mesh.position.y=parkBoard.y;world.vehicles.push(parkBoard)
   nearCharacters = await createNearCharacters(gfx.scene, { tier: presentationTier, surfaceRoot: world.cityRoot })
   actorBatcher = createActorBatcher(gfx.scene)
+  world.riverStop = riverLanding(data.world)
+  const landing = riverArrival(data.world, query, slots)
+  const arrival = landing || windowArrival(data.world, query, slots)
+  if (arrival && !pendingCheat) {
+    const start = collisionSafeArrival(arrival)
+    if (landing) world.atLanding = true
+    else world.promenade = start
+    teleportPlayer(start.x, start.z, arrival.yaw)
+    cam.target.set(start.x, data.world.camera.footFocusHeight ?? 1.45, start.z)
+    setCameraMode('chase')
+    if (!landing) cam.bridgeView = 1
+  }
   initDebug({ root: els.debugRoot, readout: els.debugReadout, buttons: els.debugButtons }, collision)
 
   applyGrade(state.grade.current, 1)
@@ -1121,6 +1187,8 @@ async function boot() {
   exposeAuditApi({
     ready: true,
     stats: () => state.stats,
+    traversal: () => ({ ...player.traversal }),
+    loftSnapshot,
     /** Read-only game-feel evidence: last bump, pole sways, impacts, shake. */
     feel: () => ({ ...feelSnapshot(), stuckEvents: slideStats.stuckEvents }),
     setFeelIntensity,
@@ -1177,7 +1245,7 @@ async function boot() {
     actorBatchStats: () => actorBatcher?.stats,
     renderAuditView: (camera) => {
       updateOpaqueFogCull(camera, world.cityRoot)
-      nearCharacters?.update(0, state, camera)
+      nearCharacters?.update(0, state, camera, cam.reducedMotion)
       actorBatcher?.update(camera)
       renderFrame(camera)
       return { ...state.stats }
@@ -1226,6 +1294,7 @@ function startGame() {
     canvas: els.canvas,
     zone: els.zone, base: els.base, knob: els.knob,
     action: els.action, second: els.second, radio: els.btnRadio, cam: els.cam,
+    jump: els.jump, slide: els.slide,
     exit: els.exit, punch: els.punch, handbrake: els.handbrake,
     pauseButton: els.pauseButton,
     phoneButton: els.phoneButton,
@@ -1244,7 +1313,18 @@ function startGame() {
   const d = districtAt(state.player.x, state.player.z)
   if (d) bus.emit('district', d)
   if (!query.auto) toast(device.touch ? 'Left thumb: move · Drag the view: look · Pinch: zoom' : 'WASD move · Drag to look · E interact · R radio · P phone', 4.5)
-  if (query.to) {
+  if (world.atLanding) {
+    setWaypoint(null)
+    setObjective('')
+  } else if (world.promenade) {
+    setWaypoint(LOFT.starts.stairs, 'Blue Loft', 'map')
+    setObjective('BLUE LOFT · BEHIND CRIB GARAGE')
+    queueDialogue('promenade-arrival', { duration: 6 })
+    if (presentationTier !== 'performance' && !cam.reducedMotion) {
+      world.flight = buildFlock(world.atlas, gfx.materials.opaque)
+      gfx.scene.add(world.flight.mesh)
+    }
+  } else if (query.to) {
     queueDialogue(['greeter-hello', 'greeter-brief', 'greeter-quest'], {
       substitutions: { name: query.to },
       duration: 4.5,
@@ -1264,6 +1344,49 @@ let hourCheck = 0
 let frameElapsed = 0
 let frameCount = 0
 
+function endArrivalFlight() {
+  if (!world.flight) return
+  world.flight.mesh.removeFromParent()
+  world.flight.mesh.geometry.dispose()
+  world.flight = null
+}
+
+function updateLoftScene(tier) {
+  if (world.flight) {
+    const t = state.time
+    if (t > 7 || tier === 'performance' || cam.reducedMotion || state.interior) endArrivalFlight()
+    else {
+      const { mesh, animate } = world.flight
+      mesh.position.set(world.promenade.x - 8 - t * 1.9, 7 + 0.4 * t, world.promenade.z - 21 + 3.8 * t)
+      mesh.rotation.y = -0.46
+      animate(t)
+    }
+  }
+  const { x, z } = state.player
+  world.loft.update({
+    x, z, tier, time: state.time, reducedMotion: cam.reducedMotion,
+    called: state.time < world.flockUntil, hidden: Boolean(state.interior),
+  })
+}
+
+// Keep JUMP in one thumb position. The other slot is SLIDE only when
+// there is no conversation, ride or other interaction to offer.
+function updateFootControls(enabled, ctx) {
+  const motion = player.traversal
+  const grip = enabled && motion && (motion.phase === 'climb' || motion.grip < 0.99)
+  els.grip.classList.toggle('hidden', !grip)
+  if (grip) els.gripLeft.value = motion.grip
+  if (!device.touch) return
+  const slide = enabled && ctx.kind === 'none'
+  els.touchRoot.classList.toggle('on-foot', enabled)
+  els.jump.classList.toggle('hidden', !enabled)
+  els.slide.classList.toggle('hidden', !slide)
+  els.action.classList.toggle('hidden', slide)
+  const label = motion?.phase === 'climb' || motion?.nearClimb ? 'CLIMB'
+    : motion?.phase === 'drift' ? 'COAST' : motion?.phase === 'grab' ? 'PULL' : 'JUMP'
+  if (els.jump.textContent !== label) els.jump.textContent = label
+}
+
 function loop(now) {
   requestAnimationFrame(loop)
 
@@ -1272,7 +1395,7 @@ function loop(now) {
   last = now
   // Every frame, paused or not: tuning BADCO FM on the phone plays at once, and a hidden World stops it.
   syncHostedMix()
-  if (!hostActive || graphicsFailed || document.hidden || world.crateQuestActive) { simulation.reset(); previousPlayer = null; renderPoses.reset(); return }
+  if (!hostActive || graphicsFailed || document.hidden || world.crateQuestActive || river.active) { simulation.reset(); previousPlayer = null; renderPoses.reset(); return }
   state.stats.frameMs = realDt * 1000
   frameElapsed += realDt
   frameCount++
@@ -1283,6 +1406,20 @@ function loop(now) {
   let displayedPlayer = state.player
 
   const aspect = els.canvas.clientWidth / Math.max(els.canvas.clientHeight, 1)
+
+  updateLoftKeeper(state.paused ? 0 : dt, player.traversal?.route)
+  if (isKeeperOpen()) {
+    simulation.reset()
+    updateAudio({ dialogue: true, vehicle: null })
+    // The city is paused. Keep the main thread free for the two taps
+    // between changes to the keeper's demonstration.
+    if (keeperPoseChanged()) {
+      actorBatcher?.update(cam.camera)
+      renderFrame(cam.camera)
+    }
+    endInputFrame()
+    return
+  }
 
   if (sideActivityOpen()) {
     simulation.reset()
@@ -1347,10 +1484,15 @@ function loop(now) {
 
     // Context priority: dialogue → mission/transit → nearby ride. Touch GAS
     // is a distinct input from keyboard E, so it can never eject the rider.
-    const ctx = contextAction(world.vehicles, [recordShopQuest(), storyContext(), sportsContext(), printStudioContext(), missionContext(), transitAction(), interiorDoorContext(), labFrontContext(), newsstandContext(), storefrontContext(), shopContext(), digContext(), boothContext(), gigContext(), coffeeContext(), streetStoryContext(), lastRecordContext(), raceCabinetContext(arcadeContext(state, embedded))])
+    const aboveStreet = onUpperLevel(state)
+    const ctx = aboveStreet
+      ? contextAction([], player.traversal.grounded ? [loftKeeperContext()] : [])
+      : contextAction(world.vehicles, [recordShopQuest(), storyContext(), sportsContext(), printStudioContext(), missionContext(), transitAction(), interiorDoorContext(), labFrontContext(), newsstandContext(), storefrontContext(), shopContext(), digContext(), boothContext(), gigContext(), coffeeContext(), streetStoryContext(), lastRecordContext(), raceCabinetContext(arcadeContext(state, embedded)), riverContext(state, world.riverStop)])
     const controls = player.vehicle?.controls
     const dialogueBlocking = isDialogueBlocking()
     const missionAction = missionActionLabel()
+    const canTraverse = state.mode === 'foot' && !state.interior && !dialogueBlocking && !world.transitBusy && !missionWantsAction() && !pursuitBlocksControl()
+    updateFootControls(canTraverse, ctx)
     setActionLabel(
       dialogueBlocking ? 'NEXT'
         : missionAction || (state.mode === 'vehicle' ? controls?.action || 'GAS' : ctx.label)
@@ -1358,7 +1500,7 @@ function loop(now) {
     setSecondLabel(state.mode === 'vehicle' ? controls?.second || 'BRAKE' : 'RUN')
     setCamLabel(getCameraMode().label.split(' ')[0] || 'CAM')
     els.exit?.classList.toggle('hidden', state.mode !== 'vehicle')
-    els.punch?.classList.toggle('hidden',state.mode !== 'foot' || dialogueBlocking || !!state.interior)
+    els.punch?.classList.toggle('hidden',state.mode !== 'foot' || dialogueBlocking || !!state.interior || aboveStreet)
     els.handbrake?.classList.toggle('hidden',state.mode !== 'vehicle' || player.vehicle?.riderVisible || dialogueBlocking)
     els.touchRoot?.classList.toggle('mounted', state.mode === 'vehicle')
     els.touchRoot?.classList.toggle('dialogue', dialogueBlocking)
@@ -1370,7 +1512,8 @@ function loop(now) {
     const rideSpeed = Math.abs(player.vehicle?.speed || 0)
     if (state.mode !== 'vehicle' || rideSpeed < 1) world.cruising = false
     else if (rideSpeed > 3 && state.time - (world.mountedAt ?? -Infinity) > 3) world.cruising = true
-    setInteractionPrompt(dialogueBlocking || world.transitBusy || (device.touch && state.mode === 'vehicle') || world.cruising ? null : movementPrompt(ctx))
+    const hint = canTraverse && ctx.kind === 'none' ? loftHint(state.player, device.touch, input.padActive) : null
+    setInteractionPrompt(dialogueBlocking || world.transitBusy || (device.touch && state.mode === 'vehicle') || world.cruising ? null : hint || movementPrompt(ctx))
     els.action?.classList.toggle('hint', !dialogueBlocking && state.mode !== 'vehicle' && ctx.kind !== 'none')
 
     const keyboardAction = consume('action')
@@ -1378,7 +1521,8 @@ function loop(now) {
     const spacePressed = consume('space')
     const secondPressed = consume('second')
     const punchPressed = consume('punch')
-    if (punchPressed && !dialogueBlocking && !world.transitBusy) streetCombat?.punch()
+    if (punchPressed && !aboveStreet && !dialogueBlocking && !world.transitBusy) streetCombat?.punch()
+    updateTraversalInput(canTraverse, spacePressed && ctx.kind === 'none')
     const spaceAction = state.mode !== 'vehicle' && spacePressed
     const spaceMicroExit = state.mode === 'vehicle' &&
       (player.vehicle?.kind === 'skateboard' || player.vehicle?.kind === 'scooter') &&
@@ -1411,7 +1555,8 @@ function loop(now) {
           exitVehicle(world.collision)
         }
       } else if ((keyboardAction || touchPrimary || spaceAction) && state.mode !== 'vehicle') {
-        if (ctx.kind === 'enter' && enterVehicle(ctx.target)) onRideMounted(ctx.target)
+        if (ctx.kind === 'loft') talkToKeeper(ctx.target)
+        else if (ctx.kind === 'enter' && enterVehicle(ctx.target)) onRideMounted(ctx.target)
         else if (ctx.kind === 'transit') void beginFastTravel(ctx.target)
         else if (ctx.kind === 'story') openStory(ctx.target)
         else if (ctx.kind === 'sports') openSports()
@@ -1422,6 +1567,7 @@ function loop(now) {
         else if (ctx.kind === 'interior-exit') exitInterior()
         else if (ctx.kind === 'lab-door') openLabRoom(ctx.target)
         else if (ctx.kind === 'arcade') openArcade(ctx.target, true)
+        else if (ctx.kind === 'river') boardRiver()
         else if (ctx.kind === 'tag-flyer') openFlyerTag()
         else if (ctx.kind === 'newsstand') openPhone('news')
         else if (ctx.kind === 'gig') { const problem = startGig(ctx.target); if (problem) toast(problem, 3) }
@@ -1438,7 +1584,7 @@ function loop(now) {
     }
 
     // The parent now owns input; do not advance actors or mission clocks on this frame.
-    if (world.crateQuestActive || isStoryOpen() || isSportsOpen() || isPrintStudioOpen()) {
+    if (world.crateQuestActive || river.active || isStoryOpen() || isSportsOpen() || isPrintStudioOpen() || isKeeperOpen()) {
       endInputFrame()
       return
     }
@@ -1453,10 +1599,14 @@ function loop(now) {
       updateTransport(dt)
       if (!world.transitBusy && !state.interior) updateTraffic(dt)
       if (!flying && !world.transitBusy && !isDialogueBlocking()) {
-        streetCombat?.update(dt)
+        if (!onUpperLevel(state)) streetCombat?.update(dt)
         updatePlayer(dt, input, world.collision, state.radio.beatPhase)
-        updateTapes()
-        updateStreetStories(dt)
+        input.jumpPressed = false
+        input.slidePressed = false
+        if (!onUpperLevel(state)) {
+          updateTapes()
+          updateStreetStories(dt)
+        }
         updateLife(dt, state.mode === 'vehicle' ? player.vehicle?.kind || 'car' : null)
         updateGigs(dt)
       }
@@ -1498,6 +1648,7 @@ function loop(now) {
       hourCheck += dt
       if (hourCheck > 10) {
         hourCheck = 0
+        refreshDusk()
         if (!state.grade.forced && !state.radio.on) requestGrade(gradeForHour(currentHour()))
       }
 
@@ -1529,6 +1680,7 @@ function loop(now) {
 
   if (!state.paused || pausedFrameDirty) {
     const tier = getQuality().tier
+    updateLoftScene(tier)
     if (tier !== presentationTier) {
       presentationTier = tier
       void nearCharacters?.setQuality(tier).catch(() => toast('Nearby character detail could not load. Street activity continues.', 4))
@@ -1538,7 +1690,7 @@ function loop(now) {
     try {
       const presentationState = { ...state, player: displayedPlayer }
       playerCharacter?.update(state.paused ? 0 : dt, presentationState)
-      nearCharacters?.update(state.paused ? 0 : dt, presentationState, view)
+      nearCharacters?.update(state.paused ? 0 : dt, presentationState, view, cam.reducedMotion)
       actorBatcher?.update(view)
       renderFrame(view, now)
     } finally { renderPoses.restore() }
@@ -1550,7 +1702,7 @@ function loop(now) {
   updateShops()
   updateDjGig(dt)
   updateHud(dt)
-  updateRideCue(view, world.vehicles, Boolean(photoCamera()) || isDialogueBlocking() || world.transitBusy || sideActivityOpen())
+  updateRideCue(view, world.vehicles, onUpperLevel(state) || Boolean(photoCamera()) || isDialogueBlocking() || world.transitBusy || sideActivityOpen())
   updatePoliceCallouts(view, state.paused ? 0 : dt, Boolean(photoCamera()) || isDialogueBlocking() || world.transitBusy || sideActivityOpen() || Boolean(state.interior))
   updateHudContext()
   if (!state.paused) updateDialogue(dt)
@@ -1565,6 +1717,11 @@ function showGraphicsError(error, contextLost = false) {
   try { if(data.world && data.missions && data.conversations){validSave=saveSlots().some(slot=>slot.valid);saveChecked=true} } catch {}
   const recovery=recoveryFor(error,{contextLost,validSave,saveChecked})
   graphicsFailed = true
+  if (river.active) {
+    river.abort()
+    document.getElementById('stage').inert = false
+  }
+  if (isKeeperOpen()) closeKeeper()
   state.ready = false
   resetInput()
   setAudioActive(false)

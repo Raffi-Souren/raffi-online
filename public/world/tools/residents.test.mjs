@@ -1,0 +1,177 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import * as THREE from 'three'
+import { GLTFLoader } from '../vendor/loaders/GLTFLoader.js'
+import { MeshoptDecoder } from '../vendor/utils/meshopt_decoder.module.js'
+import { residentDetails, residentStyle, residentGesture } from '../engine/resident-core.js'
+import { createNearCharacters } from '../engine/near-characters.js'
+import { createResidentPose } from '../engine/resident-pose.js'
+import { detailResident } from '../engine/resident-material.js'
+
+const seed = i => ({ npcId: 'npc-' + i, appearanceSeed: 'FIXED:ambient:' + i })
+const phone = residentStyle({ ...seed(8), activityId: 'willow-neighbor' })
+const dog = residentStyle({ ...seed(7), activityId: 'willow-stroll' })
+const rest = { stride: 0, raise: 0 }
+
+test('resident details follow the active tier including legacy names and startup', () => {
+  for (const tier of ['low', 'performance', undefined, 'unknown']) assert.equal(residentDetails(tier), false)
+  for (const tier of ['balanced', 'high', 'ultra', 'medium', 'cinematic']) assert.equal(residentDetails(tier), true)
+})
+
+test('seeded presentation preserves recurring identities and occupied hands', () => {
+  const styles = Array.from({ length: 16 }, (_, i) => residentStyle(seed(i)))
+  assert.deepEqual(styles[7], residentStyle(seed(7)))
+  assert.ok(styles.every(({ width, depth }) => width >= .96 && width <= 1.04 && depth >= .97 && depth <= 1.03))
+  assert.ok(new Set(styles.map(style => style.dye.join())).size >= 3)
+  assert.ok(Math.abs(styles[5].phase - styles[6].phase) > .3, 'the two friends should not nod in sync')
+  assert.equal(phone.activity, 'phone')
+  assert.equal(dog.activity, 'walk-dog')
+  assert.equal(residentStyle({ ...seed(12), activityId: 'waterfront-walk' }).activity, 'walk-dog')
+  assert.equal(residentStyle({ ...seed(13), activityId: 'waterfront-friend' }).activity, 'phone')
+  assert.equal(residentStyle({ ...seed(8), activityId: 'willow-neighbor', carriedItem: 'parcel' }).activity, null)
+  for (const data of [{ conversationCharacter: true }, { appearanceId: 'ari' }, { npcId: 'tess' }]) {
+    const style = residentStyle({ ...seed(7), activityId: 'willow-stroll', ...data })
+    assert.deepEqual([style.width, style.depth, style.activity, ...style.dye], [1, 1, null, 1, 1, 1])
+  }
+})
+
+test('distance controls gait, reading is for stops and reduced motion keeps idle poses still', () => {
+  const simulate = hz => {
+    let pose = rest
+    for (let i = 0; i < hz; i++) pose = residentGesture(dog, 'walk', 1.3, i / hz, false, 1 / hz, pose)
+    return pose.stride
+  }
+  for (const hz of [60, 120]) assert.ok(Math.abs(simulate(hz) - simulate(30)) < 1e-9)
+  const reading = residentGesture(phone, 'idle', 0, 1, false, .5, rest)
+  assert.ok(reading.raise > .95 && reading.nod > .34)
+  assert.ok(residentGesture(phone, 'walk', 1, 2, false, .5, reading).raise < .04)
+  const chat = residentGesture(residentStyle(seed(6)), 'talk', 0, 3, false, .1, rest)
+  assert.notEqual(chat.turn, 0)
+  for (const animation of ['idle', 'talk']) {
+    assert.deepEqual(residentGesture(dog, animation, 0, 1, true, .1, rest),
+      { raise: 0, nod: 0, turn: 0, stride: 0, wag: 0, sniff: 0 })
+  }
+})
+
+// Run the authored clip and skeleton in Node. Pixel decoding belongs to the browser smoke.
+async function idleRig() {
+  const bytes = await readFile(new URL('../assets/population/mae-near.glb', import.meta.url))
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
+  loader.register(parser => ({
+    name: 'test-texture',
+    beforeRoot() { parser.loadTextureImage = () => Promise.resolve(new THREE.Texture()) },
+  }))
+  const { scene, animations } = await loader.parseAsync(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length), '')
+  scene.animations = animations
+  const mixer = new THREE.AnimationMixer(scene)
+  mixer.clipAction(animations.find(clip => clip.name === 'idle')).play()
+  mixer.update(.33)
+  scene.rotation.y = 1.67
+  scene.position.set(-427, 0, -152)
+  return scene
+}
+
+test('phone follows the palm in front of a turned, animated rig and returns the exact clip when interrupted', async () => {
+  const model = await idleRig()
+  const pose = createResidentPose(model, phone)
+  const bones = ['head', 'upperarm_r', 'lowerarm_r'].map(name => model.getObjectByName(name))
+  const before = bones.map(b => b.quaternion.toArray())
+  const prop = model.getObjectByName('character-accessory:phone')
+  for (let i = 0; i < 40; i++) {
+    assert.equal(pose.update('idle', 0, i / 30, 1 / 30, false, false), 36)
+    pose.restore()
+    assert.deepEqual(bones.map(b => b.quaternion.toArray()), before)
+  }
+  assert.ok(prop.position.y > 1.15 && prop.position.y < 1.5 && prop.position.z > .25)
+  assert.equal(prop.children[0].castShadow, false)
+  assert.equal(pose.update('idle', 0, 2, .03, false, true), 0)
+  assert.equal(prop.visible, false)
+  pose.dispose()
+  assert.equal(prop.parent, null)
+})
+
+test('the terrier and leash share one unshadowed mesh and yield to the reaction clip', async () => {
+  const model = await idleRig()
+  const pose = createResidentPose(model, dog)
+  const prop = model.getObjectByName('sidewalk-terrier')
+  assert.ok(prop.isInstancedMesh && !prop.castShadow)
+  assert.equal(pose.update('walk', 1.2, 1, .05, false, false), 320)
+  assert.ok(prop.instanceMatrix.array.every(Number.isFinite))
+  const start = prop.instanceMatrix.array.slice()
+  pose.restore()
+  pose.update('walk', 1.2, 1.05, .05, false, false)
+  assert.notDeepEqual(prop.instanceMatrix.array, start)
+  pose.restore()
+  assert.equal(pose.update('walk', 1.2, 1.1, .05, false, true), 0)
+  assert.equal(prop.visible, false)
+  pose.dispose()
+  assert.equal(prop.parent, null)
+})
+
+test('the fabric shader uses real joint indices and preserves the baked map and original material', async () => {
+  const model = await idleRig()
+  const mesh = model.getObjectByProperty('isSkinnedMesh', true)
+  let body = null, hair = null
+  model.traverse(child => {
+    if (/baked skin and clothes/.test(child.material?.name)) body = child
+    if (child.material?.alphaTest > 0) hair = child
+  })
+  assert.ok(mesh && body && hair)
+  const shader = THREE.ShaderLib.standard
+  for (const actor of [body, hair]) {
+    const original = actor.material
+    actor.material = original.clone()
+    const source = { vertexShader: shader.vertexShader, fragmentShader: shader.fragmentShader, uniforms: {} }
+    detailResident(actor, phone.dye)
+    actor.material.onBeforeCompile(source)
+    assert.equal(actor.material.map, original.map)
+    assert.notEqual(actor.material.onBeforeCompile, original.onBeforeCompile)
+    assert.doesNotMatch(source.fragmentShader, /#include <map_fragment>/)
+    if (actor === body) {
+      assert.deepEqual(source.uniforms.coatDye.value.toArray(), phone.dye)
+      assert.equal(body.skeleton.bones[source.uniforms.bodyJoints.value.w].name, 'head')
+      assert.match(source.vertexShader, /vFabricFace/)
+    }
+  }
+})
+
+test('the active tier removes both vignettes without replacing identities or collision proxies', async t => {
+  const catalog = JSON.parse(await readFile(new URL('../data/population.json', import.meta.url), 'utf8'))
+  t.mock.method(globalThis, 'fetch', async () => Response.json(catalog))
+  // Hold the base rig constant so the whole difference in cost is the vignettes.
+  const template = await idleRig()
+  const scene = new THREE.Scene()
+  const actors = ['willow-stroll', 'willow-neighbor'].map((activityId, i) => {
+    const actor = new THREE.Group()
+    actor.position.x = i
+    actor.userData = { ...seed(7 + i), activityId, rig: 'biped' }
+    scene.add(actor)
+    return actor
+  })
+  const cast = await createNearCharacters(scene, {
+    tier: 'performance', loadTemplate: async () => ({ scene: template, animations: template.animations }),
+  })
+  const frame = () => ({ ...cast.update(.1, { player: { x: 0, z: 0 }, seed: 'FIXED', time: 1 }) })
+  frame()
+  await new Promise(resolve => setImmediate(resolve))
+  const base = frame()
+  assert.equal(base.far, 2)
+  assert.equal(scene.getObjectByName('sidewalk-terrier'), undefined)
+  await cast.setQuality('balanced')
+  frame()
+  await new Promise(resolve => setImmediate(resolve))
+  const detailed = frame()
+  assert.equal(detailed.error, null)
+  assert.equal(detailed.near, 2)
+  assert.equal(detailed.triangles - base.triangles, 356)
+  assert.equal(detailed.draws - base.draws, 2)
+  await cast.setQuality('performance')
+  const low = frame()
+  assert.equal(low.draws, base.draws)
+  assert.equal(low.triangles, base.triangles)
+  assert.deepEqual(low.sources.map(s => s.identity), detailed.sources.map(s => s.identity))
+  cast.dispose()
+  assert.deepEqual(scene.children.map(child => child.uuid), actors.map(actor => actor.uuid))
+  assert.ok(actors.every(actor => actor.layers.mask === 1))
+})

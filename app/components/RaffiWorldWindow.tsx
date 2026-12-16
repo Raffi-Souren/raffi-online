@@ -23,6 +23,7 @@ const CrateQuestGame = dynamic(() => import("./CrateQuestGame"), {
 
 interface RaffiWorldWindowProps {
   inRoom: boolean
+  fromWindow?: boolean
   /** The iframe stays mounted when hidden so reopening preserves the run. */
   isOpen: boolean
   onClose: () => void
@@ -34,12 +35,13 @@ interface RaffiWorldWindowProps {
 }
 
 const WORLD_SRC = "/world/index.html"
-const FORWARDED_WORLD_PARAMS = ["debug", "auto", "seed", "to", "grade", "district", "hour", "lowfi", "quality", "tier"]
+const FORWARDED_WORLD_PARAMS = ["entry", "debug", "auto", "seed", "to", "grade", "district", "hour", "lowfi", "quality", "tier"]
 
-function resolveWorldSrc() {
+function resolveWorldSrc(fromWindow: boolean) {
   if (typeof window === "undefined") return WORLD_SRC
   const incoming = new URLSearchParams(window.location.search)
   const forwarded = new URLSearchParams()
+  if (fromWindow) forwarded.set("entry", "window")
   for (const key of FORWARDED_WORLD_PARAMS) {
     const value = incoming.get(key)
     if (value !== null) forwarded.set(key, value)
@@ -51,15 +53,16 @@ function resolveWorldSrc() {
 // The strip above an immersive World that holds the floating Back and window controls.
 const IMMERSIVE_STRIP = "calc(env(safe-area-inset-top, 0px) + 60px)"
 
-export default function RaffiWorldWindow({ isOpen, onClose, onOpenShelf, cheatRequest, onOpenLab, inRoom }: RaffiWorldWindowProps) {
+export default function RaffiWorldWindow({ isOpen, onClose, onOpenShelf, cheatRequest, onOpenLab, inRoom, fromWindow = false }: RaffiWorldWindowProps) {
   // Resolve once: changing iframe src would restart the game.
-  const [src] = useState(resolveWorldSrc)
+  const [src] = useState(() => resolveWorldSrc(fromWindow))
   const [compact, setCompact] = useState(false)
   // A phone held sideways: the window's title bar, shelf bar and the taskbar left the
   // game about 250px of height, and its touch buttons ran into each other. There the
   // window fills the screen like the shelf games, with its controls floating above.
   const [immersive, setImmersive] = useState(false)
   const [arcade, setArcade] = useState<ArcadeId | "menu" | null>(null)
+  const [entry, setEntry] = useState<{ tier: string; cabinet?: ArcadeId }>({ tier: "auto" })
   const [questOpen, setQuestOpen] = useState(false)
   // Tess's challenge from the city, and the request the arcade menu sent for one.
   const [raceChallenge, setRaceChallenge] = useState<SprintChallenge | null>(null)
@@ -68,6 +71,21 @@ export default function RaffiWorldWindow({ isOpen, onClose, onOpenShelf, cheatRe
   arcadeRef.current = arcade
   const sentResults = useRef(new Set<string>())
   const iframeRef = useRef<HTMLIFrameElement>(null)
+  const enterBar = useCallback(() => {
+    const tier = iframeRef.current?.contentDocument?.querySelector<HTMLCanvasElement>("canvas[data-world-tier]")?.dataset.worldTier
+    const current = arcadeRef.current
+    const requested = new URLSearchParams(location.search).get("tier")
+    setEntry({ tier: tier || requested || "auto", cabinet: isArcadeId(current) ? current : undefined })
+    raceRequested.current = false
+    setRaceChallenge(null)
+    setArcade("menu")
+  }, [])
+  const directVisit = useRef(false)
+  useEffect(() => {
+    if (!isOpen || directVisit.current) return
+    directVisit.current = true
+    if (new URLSearchParams(location.search).get("arcade") === "1") enterBar()
+  }, [isOpen, enterBar])
   const openLabRef = useRef(onOpenLab)
   openLabRef.current = onOpenLab
   const openShelfRef = useRef(onOpenShelf)
@@ -181,7 +199,8 @@ export default function RaffiWorldWindow({ isOpen, onClose, onOpenShelf, cheatRe
         }
       }
       if (isOpen && active && !questOpen && !arcade) {
-        if (event.data.type === "raffi-world:arcade" && isArcadeId(event.data.game)) setArcade(event.data.game)
+        if (event.data.type === "raffi-world:arcade" && event.data.game === "menu") enterBar()
+        else if (event.data.type === "raffi-world:arcade" && isArcadeId(event.data.game)) setArcade(event.data.game)
         if (event.data.type === "raffi-world:crate-quest" && event.data.action === "open") setQuestOpen(true)
       }
       if (event.data.type === "raffi-world:open-shelf" && event.data.action === "open") openShelfRef.current?.()
@@ -192,7 +211,7 @@ export default function RaffiWorldWindow({ isOpen, onClose, onOpenShelf, cheatRe
     }
     window.addEventListener("message", receive)
     return () => window.removeEventListener("message", receive)
-  }, [isOpen, active, questOpen, arcade, inRoom, pauseTrack, playTrack, setPlaylist, setVolume])
+  }, [isOpen, active, questOpen, arcade, enterBar, inRoom, pauseTrack, playTrack, setPlaylist, setVolume])
 
   // A different desktop track takes ownership back, with its original volume.
   useEffect(() => {
@@ -260,7 +279,7 @@ export default function RaffiWorldWindow({ isOpen, onClose, onOpenShelf, cheatRe
   const arcadeLink = !questOpen && arcade !== "menu" && (
     <button
       type="button"
-      onClick={() => setArcade("menu")}
+      onClick={enterBar}
       className="game-touch hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-500"
       style={{
         display: "inline-flex", alignItems: "center", gap: 6, minHeight: 44, padding: "0 13px",
@@ -325,7 +344,7 @@ export default function RaffiWorldWindow({ isOpen, onClose, onOpenShelf, cheatRe
         }}
       />
       {arcade && (
-        <WorldArcade game={arcade} onPlay={playArcade} raceChallenge={raceChallenge} onRaceResult={sendRaceResult} onExit={back} />
+        <WorldArcade entry={entry} active={isOpen && active} game={arcade} onPlay={playArcade} raceChallenge={raceChallenge} onRaceResult={sendRaceResult} onExit={back} />
       )}
       {questOpen && (
         <div

@@ -15,15 +15,71 @@ globalThis.screen = { width: 390, height: 844 }
 globalThis.matchMedia = () => ({ matches: true })
 window.devicePixelRatio = 2
 const { state } = await import('../engine/state.js')
-const { input, initInput, updateInput, resetInput } = await import('../engine/input.js')
+const { input, initInput, updateInput, updateTraversalInput, endInputFrame, resetInput } = await import('../engine/input.js')
 const elements = Object.fromEntries(['canvas', 'zone', 'base', 'knob', 'action', 'second', 'handbrake', 'touchRoot'].map(name => [name, new Surface()]))
 elements.canvas.clientWidth = 390
+elements.jump = new Surface()
+elements.slide = new Surface()
 initInput(elements)
 function emit(target, type, properties = {}) {
   return target.dispatchEvent(Object.assign(new Event(type, { cancelable: true }), { button: 0, clientX: 60, clientY: 80, ...properties }))
 }
 function pointer(target, type, pointerId, clientX = 60, clientY = 80) { emit(target, type, { pointerId, clientX, clientY }) }
 function keyboard(type, code) { emit(window, type, { code, key: code }) }
+
+test('a jump tap survives a display frame without physics and loses its edge on reset', () => {
+  pointer(elements.jump, 'pointerdown', 21)
+  pointer(elements.jump, 'pointerup', 21)
+  updateTraversalInput(true, false)
+  endInputFrame()
+  updateTraversalInput(true, false)
+  assert.equal(input.jumpPressed, true)
+  assert.equal(input.jump, false)
+  resetInput()
+  assert.equal(input.jumpPressed, false)
+})
+
+test('a quick slide survives a frame with no physics tick, but never carries into a vehicle', () => {
+  pointer(elements.slide, 'pointerdown', 22)
+  pointer(elements.slide, 'pointerup', 22)
+  updateTraversalInput(true, false)
+  endInputFrame()
+  updateTraversalInput(true, false)
+  assert.equal(input.slidePressed, true)
+  assert.equal(input.slide, false)
+  updateTraversalInput(false, false)
+  assert.equal(input.slidePressed, false)
+})
+
+test('Space stays owned by its original action through a change of context', () => {
+  keyboard('keydown', 'Space')
+  updateTraversalInput(false, false)
+  endInputFrame()
+  updateTraversalInput(true, false)
+  assert.equal(input.jump, false)
+  keyboard('keyup', 'Space')
+  keyboard('keydown', 'Space')
+  updateTraversalInput(true, true)
+  endInputFrame()
+  updateTraversalInput(true, false)
+  assert.equal(input.jump, true)
+  keyboard('keyup', 'Space')
+  updateTraversalInput(true, false)
+  assert.equal(input.jump, false)
+})
+
+test('cancelling a held climb releases its thumb without taking another input', () => {
+  pointer(elements.jump, 'pointerdown', 14)
+  pointer(elements.slide, 'pointerdown', 15)
+  updateTraversalInput(true, false)
+  assert.ok(input.jump && input.slide)
+  endInputFrame()
+  pointer(elements.jump, 'pointercancel', 14)
+  updateTraversalInput(true, false)
+  assert.ok(!input.jump && input.slide)
+  emit(window, 'blur')
+  assert.ok(!input.slide && !input.jump)
+})
 test.beforeEach(() => { resetInput(); state.ready = true; state.paused = false; document.hidden = false })
 
 test('Tab and activation keys stay native on the recovery screen, and Tab pauses during play', () => {

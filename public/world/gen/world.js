@@ -14,6 +14,8 @@ import { layoutLots, findOpenSpots } from './blocks.js'
 import { buildDistrictBuildings } from './buildings.js'
 import { emitProp, placeStreetFurniture, placeRoofProps } from './props.js'
 import { buildBrownstoneRow, buildBrooklynBlock, buildMusicVenue } from './brooklyn.js'
+import { buildPromenadeBridge } from './promenade-bridge.js'
+import { buildLanding } from './landing.js'
 import { buildFoliage } from './foliage.js'
 import { RESIDENTIAL_LOTS, buildResidentialLot } from './residential.js'
 
@@ -69,8 +71,10 @@ function buildFogCards(set, atlas, world) {
       const w = rng.range(18, 36)
       const x = facingZ ? card.at.x + along : card.at.x
       const z = facingZ ? card.at.z : card.at.z + along
+      // Keep the painted skyline rooted in the water below street level.
       set.opaque.box({
-        x, y: h / 2, z, w: facingZ ? w : 8, h, d: facingZ ? 8 : w,
+        x, y: (h + world.seaLevel) / 2, z, w: facingZ ? w : 8,
+        h: h - world.seaLevel, d: facingZ ? 8 : w,
         color: '#2a3348', rect: atlas.uv('white'),
         faces: facingZ ? ['south', 'north', 'up'] : ['east', 'west', 'up'],
       })
@@ -276,52 +280,18 @@ export function buildLandmarks(set, atlas, propsData, world, districtId) {
         const posts = Math.floor(w / 4)
         for (let i = 0; i <= posts; i++) {
           const x = k.minX + (w * i) / posts
-          set.opaque.box({ x, y: 0.85, z: k.minZ + 0.6, w: 0.16, h: 1.1, d: 0.16, color: '#3a3e42', rect: white })
+          // The pavement covers the underside of every post.
+          set.opaque.box({ x, y: 0.85, z: k.minZ + 0.6, w: 0.16, h: 1.1, d: 0.16, color: '#3a3e42', rect: white, faces: ['north', 'east', 'south', 'west', 'up'] })
         }
         set.opaque.box({ x: cx, y: 1.35, z: k.minZ + 0.6, w, h: 0.12, d: 0.12, color: '#3a3e42', rect: white })
+        buildLanding(set, atlas, world, k.minZ + .6)
         colliders.push({ type: 'box', x: cx, z: k.minZ + 0.4, hx: w / 2, hz: 0.6, tag: 'railing' })
         break
       }
 
-      case 'suspension-bridge': {
-        const span = lm.span
-        const deckY = lm.deckY
-        const startZ = lm.keepout.maxZ
-        const endZ = lm.keepout.minZ
-        const len = startZ - endZ
-        set.opaque.box({
-          x: lm.at.x, y: deckY, z: (startZ + endZ) / 2, w: 22, h: 1.2, d: len,
-          color: '#8e8b82', rect: atlas.uv('road'), faces: ['up', 'down', 'east', 'west'],
-        })
-        for (const tz of [startZ - len * 0.25, startZ - len * 0.7]) {
-          for (const sx of [-1, 1]) {
-            set.opaque.box({
-              x: lm.at.x + sx * 11, y: deckY + 22, z: tz, w: 3, h: 46, d: 3,
-              color: '#7a4a3a', rect: white,
-            })
-          }
-        }
-        // Cable sag, approximated with straight segments — correct for the era.
-        for (const sx of [-1, 1]) {
-          const segs = 10
-          for (let i = 0; i < segs; i++) {
-            const t0 = i / segs
-            const t1 = (i + 1) / segs
-            const z0 = startZ - len * t0
-            const z1 = startZ - len * t1
-            const sag = (t) => 18 * Math.abs(Math.sin(t * Math.PI))
-            const y0 = deckY + 40 - sag(t0)
-            const y1 = deckY + 40 - sag(t1)
-            set.opaque.box({
-              x: lm.at.x + sx * 11, y: (y0 + y1) / 2, z: (z0 + z1) / 2,
-              w: 0.4, h: Math.max(0.4, Math.abs(y1 - y0) + 0.4), d: Math.abs(z1 - z0),
-              color: '#5a5e62', rect: white,
-            })
-          }
-        }
-        void span
+      case 'suspension-bridge':
+        buildPromenadeBridge(set.opaque, atlas, lm)
         break
-      }
 
       case 'gantry-cranes': {
         for (let i = 0; i < (lm.count || 3); i++) {
@@ -459,7 +429,8 @@ export function buildWorld(ctx) {
   // Backdrop last so it never fights the city for the depth buffer.
   const cardSet = makeBuilderSet(data.blocks.vertexLighting, atlas)
   buildFogCards(cardSet, atlas, data.world)
-  root.add(meshesFrom(cardSet, materials, 'fogcards'))
+  const fogCards = meshesFrom(cardSet, materials, 'fogcards')
+  root.add(fogCards)
 
-  return { root, graph, districts, collision, triangles }
+  return { root, graph, districts, collision, triangles, fogCards }
 }
