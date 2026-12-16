@@ -1,0 +1,64 @@
+{
+  "name": "East River Landing",
+  "version": 1,
+  "root": "public/world",
+  "provenance": "Original procedural artwork created for Raffi World. CC0 applies to the new river artwork only. Hashes cover each full source file including shared map and atlas code. No downloaded textures, clips, audio or external meshes.",
+  "sources": [
+    {
+      "path": "game/river-banks.js",
+      "notes": "Bridge structures, lights, roof tanks, waterfront, gulls and skyline including generated facade maps.",
+      "license": "CC0-1.0",
+      "bytes": 18926,
+      "sha256": "5125a903a48ab62eb945646691a7d9c773202cd2aa2d8a292f11aefc353c0002"
+    },
+    {
+      "path": "game/river-water.js",
+      "notes": "Wave displacement, wakes, spray, ripples and skyline reflections.",
+      "license": "CC0-1.0",
+      "bytes": 17362,
+      "sha256": "566449c74523d016edc4f48943a0816e55b8d5a38db90c5c2f97ffbea7b871e7"
+    },
+    {
+      "path": "game/river-launch.js",
+      "notes": "Original launch, fittings and seated pilot.",
+      "license": "CC0-1.0",
+      "bytes": 12861,
+      "sha256": "57075585f246dadc3b5cb00fd8ab0a9a42fa98a1d8c4ddd80e5ef75d767abcc3"
+    },
+    {
+      "path": "game/river-fish.js",
+      "notes": "Spinning rod, float and three original fish models.",
+      "license": "CC0-1.0",
+      "bytes": 14418,
+      "sha256": "71436435172eb2827e6d9f26ed20979e246916b8e6cebbd5862b1030c31720ed"
+    },
+    {
+      "path": "game/river-scene.js",
+      "notes": "Sky, buoy gates and light rig.",
+      "license": "CC0-1.0",
+      "bytes": 5961,
+      "sha256": "8cba7100036aeb105ce0b73cbd631f5fa486cca2f9cf6dc851d81b3f156086e0"
+    },
+    {
+      "path": "gen/landing.js",
+      "notes": "Promenade landing sign and rail fittings.",
+      "license": "CC0-1.0",
+      "bytes": 2042,
+      "sha256": "82bcb1d40285f377a60a1a70ca6436d64a201778e4ed1d9037b53215a8e3a2f3"
+    },
+    {
+      "path": "game/minimap-details.js",
+      "notes": "East River landing marker.",
+      "license": "CC0-1.0",
+      "bytes": 5474,
+      "sha256": "58d04f7e7dd221a83f42e403bd63770ca80bc2366e1cb3acfdc2628279208fc6"
+    },
+    {
+      "path": "gen/atlas.js",
+      "notes": "Landing sign lettering and sun artwork in the shared atlas.",
+      "license": "CC0-1.0",
+      "bytes": 28122,
+      "sha256": "5c9618b60c7649058f05052e2c7bae36f84fbc926d59e5bcabfa1b27af848bf5"
+    }
+  ]
+}

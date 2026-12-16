@@ -10,6 +10,10 @@ export const ARCADE = [
 
 export const arcadeStop = id => ARCADE.find(stop => stop.id === id)
 
+// One stride outside the recessed door at Spin Cycle. This is a place to
+// visit, separate from the six game IDs and their existing street shortcuts.
+export const ARCADE_DOOR = { name: 'Willow Place Arcade Bar', x: -442.772, z: -139.65, radius: 1.4 }
+
 export function arcadeCabinet(stop) {
   const facing = stop.z < -145 ? 1 : -1
   return { x: stop.x, z: stop.z - facing * 1.2, facing }
@@ -19,6 +23,12 @@ export function arcadeContext(state, embedded) {
   if (!embedded || state.mode !== 'foot' || state.interior || state.mission.active) return null
   const { x, z } = state.player
   if (!Number.isFinite(x) || !Number.isFinite(z)) return null
+  if ((x - ARCADE_DOOR.x) ** 2 + (z - ARCADE_DOOR.z) ** 2 <= ARCADE_DOOR.radius ** 2) {
+    return {
+      ...ARCADE_DOOR, kind: 'arcade', key: 'E', label: 'ENTER',
+      prompt: 'ENTER ' + ARCADE_DOOR.name.toUpperCase(), target: 'menu',
+    }
+  }
   const radius = 2.3
   for (const stop of ARCADE) {
     if ((x - stop.x) ** 2 + (z - stop.z) ** 2 > radius ** 2) continue

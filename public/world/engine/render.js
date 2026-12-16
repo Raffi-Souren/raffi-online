@@ -665,6 +665,8 @@ export function applyGrade(id, blend = 1, fromId = null) {
 }
 
 export function resize() {
+  // The separate arcade room inherits this frame's tier when the city pauses.
+  if (gfx.canvas.dataset) gfx.canvas.dataset.worldTier = gfx.quality.tier
   const w = gfx.canvas.clientWidth || window.innerWidth
   const h = gfx.canvas.clientHeight || window.innerHeight
   gfx.renderer.setSize(w, h, false)
