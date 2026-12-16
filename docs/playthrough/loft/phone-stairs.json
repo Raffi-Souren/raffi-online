@@ -1,0 +1,505 @@
+{
+  "route": "stairs",
+  "viewport": {
+    "width": 390,
+    "height": 844
+  },
+  "browser": "151.0.7922.34",
+  "input": "Chromium touch emulation",
+  "rendering": "SwiftShader software WebGL",
+  "hour": 14,
+  "camera": "Chase",
+  "video": "phone-stairs.webm",
+  "checkpoints": [
+    {
+      "label": "Willow Place",
+      "elapsed": 10.743,
+      "frame": 3,
+      "frameMs": 200,
+      "seconds": 0.19999999999999998,
+      "tier": "performance",
+      "visible": true,
+      "x": -450,
+      "y": 0,
+      "z": -151,
+      "speed": 0,
+      "phase": "ground",
+      "surface": null,
+      "route": null,
+      "keeper": {
+        "called": false,
+        "found": [],
+        "open": false,
+        "stage": "closed",
+        "route": null,
+        "near": null
+      },
+      "yaw": 3.141592653589793,
+      "pitch": 0.24,
+      "basis": {
+        "fx": 0,
+        "fz": 1,
+        "rx": -1,
+        "rz": 0
+      }
+    },
+    {
+      "label": "foot of stairs",
+      "elapsed": 103.045,
+      "frame": 155,
+      "frameMs": 649.9000000000087,
+      "seconds": 19.51666666666684,
+      "tier": "performance",
+      "visible": true,
+      "x": -478.1113803641178,
+      "y": 0,
+      "z": -155.88737780691875,
+      "speed": 0,
+      "phase": "ground",
+      "surface": null,
+      "route": null,
+      "keeper": {
+        "called": false,
+        "found": [],
+        "open": false,
+        "stage": "closed",
+        "route": null,
+        "near": null
+      },
+      "yaw": 0.0015926535897933247,
+      "pitch": 0.3414998931884765,
+      "basis": {
+        "fx": -0.0015926594626190262,
+        "fz": -0.9999987317171137,
+        "rx": 0.9999987317171137,
+        "rz": -0.0015926594626190262
+      }
+    },
+    {
+      "label": "roof",
+      "elapsed": 144.912,
+      "frame": 220,
+      "frameMs": 666.6000000000058,
+      "seconds": 27.73333333333304,
+      "tier": "performance",
+      "visible": true,
+      "x": -478.14476767833827,
+      "y": 8.25,
+      "z": -176.8506845530384,
+      "speed": 0,
+      "phase": "ground",
+      "surface": "loft",
+      "route": "stairs",
+      "keeper": {
+        "called": false,
+        "found": [],
+        "open": false,
+        "stage": "closed",
+        "route": "stairs",
+        "near": null
+      },
+      "yaw": 0.0015926535897933247,
+      "pitch": 0.3414998931884765,
+      "basis": {
+        "fx": -0.0015926529164861213,
+        "fz": -0.9999987317275397,
+        "rx": 0.9999987317275397,
+        "rz": -0.0015926529164861213
+      }
+    },
+    {
+      "label": "folded note",
+      "elapsed": 162.146,
+      "frame": 559,
+      "frameMs": 16.70000000001164,
+      "seconds": 29.433333333332943,
+      "tier": "performance",
+      "visible": true,
+      "x": -479.9280987499194,
+      "y": 8.25,
+      "z": -176.84784432200382,
+      "speed": 0,
+      "phase": "ground",
+      "surface": "loft",
+      "route": "stairs",
+      "keeper": {
+        "called": false,
+        "found": [
+          "note"
+        ],
+        "open": true,
+        "stage": "read",
+        "route": "stairs",
+        "near": null
+      },
+      "yaw": 0.0015926535897933247,
+      "pitch": 0.3414998931884765,
+      "basis": {
+        "fx": -0.0015926529164861213,
+        "fz": -0.9999987317275397,
+        "rx": 0.9999987317275397,
+        "rz": -0.0015926529164861213
+      }
+    },
+    {
+      "label": "conversation",
+      "elapsed": 186.743,
+      "frame": 982,
+      "frameMs": 16.599999999976717,
+      "seconds": 33.133333333332736,
+      "tier": "performance",
+      "visible": true,
+      "x": -477.0667759468303,
+      "y": 8.25,
+      "z": -178.6357370169803,
+      "speed": 0,
+      "phase": "ground",
+      "surface": "loft",
+      "route": "stairs",
+      "keeper": {
+        "called": false,
+        "found": [
+          "note"
+        ],
+        "open": true,
+        "stage": "greet",
+        "route": "stairs",
+        "near": null
+      },
+      "yaw": 0.0015926535897933247,
+      "pitch": 0.3414998931884765,
+      "basis": {
+        "fx": -0.0015926529164861213,
+        "fz": -0.9999987317275397,
+        "rx": 0.9999987317275397,
+        "rz": -0.0015926529164861213
+      }
+    },
+    {
+      "label": "pigeon call",
+      "elapsed": 190.843,
+      "frame": 1196,
+      "frameMs": 16.60000000000582,
+      "seconds": 33.133333333332736,
+      "tier": "performance",
+      "visible": true,
+      "x": -477.0667759468303,
+      "y": 8.25,
+      "z": -178.6357370169803,
+      "speed": 0,
+      "phase": "ground",
+      "surface": "loft",
+      "route": "stairs",
+      "keeper": {
+        "called": true,
+        "found": [
+          "note"
+        ],
+        "open": true,
+        "stage": "won",
+        "route": "stairs",
+        "near": null
+      },
+      "yaw": 0.0015926535897933247,
+      "pitch": 0.3414998931884765,
+      "basis": {
+        "fx": -0.0015926529164861213,
+        "fz": -0.9999987317275397,
+        "rx": 0.9999987317275397,
+        "rz": -0.0015926529164861213
+      }
+    },
+    {
+      "label": "miss caught by awning",
+      "elapsed": 243.62,
+      "frame": 1394,
+      "frameMs": 583.3000000000175,
+      "seconds": 44.98333333333206,
+      "tier": "performance",
+      "visible": true,
+      "x": -469.0770724702804,
+      "y": 6.25,
+      "z": -173.58846236994253,
+      "speed": 0,
+      "phase": "ground",
+      "surface": "awning",
+      "route": "stairs",
+      "keeper": {
+        "called": true,
+        "found": [
+          "note"
+        ],
+        "open": false,
+        "stage": "closed",
+        "route": "stairs",
+        "near": null
+      },
+      "yaw": 3.141592653589793,
+      "pitch": 0.5514998931884765,
+      "basis": {
+        "fx": -5.893262498881665e-11,
+        "fz": 1,
+        "rx": -1,
+        "rz": -5.893262498881665e-11
+      }
+    },
+    {
+      "label": "retry from awning",
+      "elapsed": 281.732,
+      "frame": 1449,
+      "frameMs": 1716.7000000000116,
+      "seconds": 52.28333333333165,
+      "tier": "performance",
+      "visible": true,
+      "x": -469.08059490209007,
+      "y": 8.25,
+      "z": -176.94333169080662,
+      "speed": 0,
+      "phase": "ground",
+      "surface": "loft",
+      "route": "stairs",
+      "keeper": {
+        "called": true,
+        "found": [
+          "note"
+        ],
+        "open": false,
+        "stage": "closed",
+        "route": "stairs",
+        "near": null
+      },
+      "yaw": 0.0015926535897933247,
+      "pitch": 0.3414998931884765,
+      "basis": {
+        "fx": -0.0015927170389393682,
+        "fz": -0.9999987316254125,
+        "rx": 0.9999987316254125,
+        "rz": -0.0015927170389393682
+      }
+    },
+    {
+      "label": "returned to sidewalk",
+      "elapsed": 358.416,
+      "frame": 1586,
+      "frameMs": 983.3999999999651,
+      "seconds": 70.1999999999973,
+      "tier": "performance",
+      "visible": true,
+      "x": -481.08644629747397,
+      "y": 0,
+      "z": -162.13455000000386,
+      "speed": 0,
+      "phase": "ground",
+      "surface": null,
+      "route": null,
+      "keeper": {
+        "called": true,
+        "found": [
+          "note"
+        ],
+        "open": false,
+        "stage": "closed",
+        "route": null,
+        "near": null
+      },
+      "yaw": 3.141592653589793,
+      "pitch": 0.5200001068115233,
+      "basis": {
+        "fx": 0,
+        "fz": 1,
+        "rx": -1,
+        "rz": 0
+      }
+    },
+    {
+      "label": "save on the street",
+      "elapsed": 358.419,
+      "frame": 1586,
+      "frameMs": 983.3999999999651,
+      "seconds": 70.1999999999973,
+      "tier": "performance",
+      "visible": true,
+      "x": -481.08644629747397,
+      "y": 0,
+      "z": -162.13455000000386,
+      "speed": 0,
+      "phase": "ground",
+      "surface": null,
+      "route": null,
+      "keeper": {
+        "called": true,
+        "found": [
+          "note"
+        ],
+        "open": false,
+        "stage": "closed",
+        "route": null,
+        "near": null
+      },
+      "yaw": 3.141592653589793,
+      "pitch": 0.5200001068115233,
+      "basis": {
+        "fx": 0,
+        "fz": 1,
+        "rx": -1,
+        "rz": 0
+      }
+    },
+    {
+      "label": "continued after reload",
+      "elapsed": 384.508,
+      "frame": 22,
+      "frameMs": 66.70000000000073,
+      "seconds": 72.69999999999716,
+      "tier": "performance",
+      "visible": true,
+      "x": -481.08644629747397,
+      "y": 0,
+      "z": -162.13455000000386,
+      "speed": 0,
+      "phase": "ground",
+      "surface": null,
+      "route": null,
+      "keeper": {
+        "called": true,
+        "found": [
+          "note"
+        ],
+        "open": false,
+        "stage": "closed",
+        "route": null,
+        "near": null
+      },
+      "yaw": 3.141592653589793,
+      "pitch": 0.24,
+      "basis": {
+        "fx": 0,
+        "fz": 1,
+        "rx": -1,
+        "rz": 0
+      }
+    }
+  ],
+  "errors": [],
+  "motion": [
+    {
+      "frame": 2,
+      "time": 0.06666666666666667,
+      "x": -450,
+      "y": 0,
+      "z": -151,
+      "phase": "ground",
+      "surface": null
+    },
+    {
+      "frame": 170,
+      "time": 21.26666666666674,
+      "x": -478.11676884006323,
+      "y": 0.1395832191515165,
+      "z": -159.27070684926355,
+      "phase": "ground",
+      "surface": "stairs"
+    },
+    {
+      "frame": 214,
+      "time": 26.933333333333085,
+      "x": -478.14203893300777,
+      "y": 8.25,
+      "z": -175.13735339267816,
+      "phase": "ground",
+      "surface": "loft"
+    },
+    {
+      "frame": 1388,
+      "time": 44.18333333333211,
+      "x": -469.0770724675097,
+      "y": 8.996666666666663,
+      "z": -174.92846236994222,
+      "phase": "air",
+      "surface": null
+    },
+    {
+      "frame": 1394,
+      "time": 44.98333333333206,
+      "x": -469.0770724702804,
+      "y": 6.25,
+      "z": -173.58846236994253,
+      "phase": "ground",
+      "surface": "awning"
+    },
+    {
+      "frame": 1440,
+      "time": 51.083333333331716,
+      "x": -469.0785336729668,
+      "y": 6.923750000000002,
+      "z": -174.41262772746953,
+      "phase": "grab",
+      "surface": null
+    },
+    {
+      "frame": 1441,
+      "time": 51.21666666666504,
+      "x": -469.0785336729668,
+      "y": 7.018807999668221,
+      "z": -174.41262772746953,
+      "phase": "pull",
+      "surface": null
+    },
+    {
+      "frame": 1445,
+      "time": 51.749999999998344,
+      "x": -469.0790546332446,
+      "y": 8.25,
+      "z": -175.97666625125885,
+      "phase": "ground",
+      "surface": "loft"
+    },
+    {
+      "frame": 1544,
+      "time": 64.64999999999762,
+      "x": -481.0864201988533,
+      "y": 8.996666666666663,
+      "z": -177.1442128145422,
+      "phase": "air",
+      "surface": null
+    },
+    {
+      "frame": 1549,
+      "time": 65.31666666666425,
+      "x": -481.0864455110299,
+      "y": 8.25,
+      "z": -175.2775461481819,
+      "phase": "ground",
+      "surface": "loft"
+    },
+    {
+      "frame": 1550,
+      "time": 65.44999999999757,
+      "x": -481.0864459038347,
+      "y": 8.223750000000003,
+      "z": -174.90748333333337,
+      "phase": "air",
+      "surface": null
+    },
+    {
+      "frame": 1553,
+      "time": 65.84999999999755,
+      "x": -481.0864462495463,
+      "y": 6.447500000000007,
+      "z": -173.78788333333378,
+      "phase": "drift",
+      "surface": null
+    },
+    {
+      "frame": 1573,
+      "time": 68.51666666666407,
+      "x": -481.08644629747397,
+      "y": 0,
+      "z": -166.32121666666936,
+      "phase": "ground",
+      "surface": null
+    }
+  ],
+  "passed": true,
+  "elapsedSeconds": 390.781
+}

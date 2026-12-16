@@ -1,0 +1,667 @@
+{
+  "side": "before",
+  "project": "touch109",
+  "sources": {
+    "game/river-banks.js": "5125a903a48ab62eb945646691a7d9c773202cd2aa2d8a292f11aefc353c0002",
+    "game/river-core.js": "0f05d9ce566f444bdfaa3a4e500623541f5e84d03796e0053dce9aa33dcc35a0",
+    "game/river-fish.js": "71436435172eb2827e6d9f26ed20979e246916b8e6cebbd5862b1030c31720ed",
+    "game/river-launch.js": "57075585f246dadc3b5cb00fd8ab0a9a42fa98a1d8c4ddd80e5ef75d767abcc3",
+    "game/river-scene.js": "8cba7100036aeb105ce0b73cbd631f5fa486cca2f9cf6dc851d81b3f156086e0",
+    "game/river-water.js": "566449c74523d016edc4f48943a0816e55b8d5a38db90c5c2f97ffbea7b871e7",
+    "vendor/three.core.js": "6a7fc83437818534d5e30ce8c8e0ce76230ca2245446ea24744bb3d88c436583",
+    "vendor/three.module.js": "e8ac51bc2f6b7eb17bc88c6540eb0a1fee872f848949373de39d55f34b5c5a8f",
+    "engine/quality-core.js": "2530940c600f51d9290bf0331d7000fa35e3e5d438c1622b6a3c5b767758e797"
+  },
+  "routeSha256": "2283b03d234fefc80a3f6218a0a54a18a35c82991b7a60915a905e7bad0aeee3",
+  "setupMs": 221.04588,
+  "hour": 18,
+  "hardware": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1)",
+  "tier": "ultra",
+  "device": "phone",
+  "viewport": [
+    390,
+    844
+  ],
+  "renderSize": [
+    390,
+    844
+  ],
+  "three": "183",
+  "samples": 0,
+  "integratorHz": 60,
+  "reduced": false,
+  "disposed": true,
+  "records": [
+    {
+      "filename": "phone-ultra-18-dock.jpg",
+      "bytes": 114773,
+      "sha256": "023c0025bc58f9e1f649ed8fd7deecf6978bb895dd7ae109202c40c98b2462fc",
+      "rgbaHash": "b9dbf5daf29fb4f31054166645adbf3d45c547fdbffd07df5298303929136026",
+      "name": "dock",
+      "cold": {
+        "boat": {
+          "x": 0,
+          "z": 312.58912141911134,
+          "yaw": 0,
+          "yawRate": 0,
+          "speed": 8.505981480633178,
+          "cruise": true,
+          "gate": 0,
+          "elapsed": 0,
+          "best": null,
+          "turn": 0,
+          "flash": 0,
+          "time": 1.3999999999999975
+        },
+        "fish": null,
+        "time": 1.4,
+        "dt": 0.016666666666666666,
+        "step": 84,
+        "simMs": 0.03210200000000896,
+        "calls": 30,
+        "triangles": 91402,
+        "points": 0,
+        "lines": 0,
+        "geometries": 30,
+        "textures": 6,
+        "renderMs": 290.884761,
+        "glError": 0,
+        "camera": {
+          "position": [
+            0,
+            5.3,
+            325.2633846042592
+          ],
+          "quaternion": [
+            -0.12325628639450924,
+            0,
+            0,
+            0.9923748726485544
+          ],
+          "fov": 70.72191407380262,
+          "aspect": 0.46208530805687204,
+          "near": 0.045,
+          "far": 1650
+        }
+      },
+      "warm": [
+        {
+          "boat": {
+            "x": 0,
+            "z": 312.44680833150306,
+            "yaw": 0,
+            "yawRate": 0,
+            "speed": 8.549655550930062,
+            "cruise": true,
+            "gate": 0,
+            "elapsed": 0,
+            "best": null,
+            "turn": 0,
+            "flash": 0,
+            "time": 1.416666666666664
+          },
+          "fish": null,
+          "time": 1.4166666666666667,
+          "dt": 0.016666666666666666,
+          "step": 85,
+          "simMs": 0.17747300000019095,
+          "calls": 30,
+          "triangles": 91402,
+          "points": 0,
+          "lines": 0,
+          "geometries": 30,
+          "textures": 6,
+          "renderMs": 43.44855099999995,
+          "glError": 0,
+          "camera": {
+            "position": [
+              0,
+              5.3,
+              325.122993175744
+            ],
+            "quaternion": [
+              -0.12323974866994294,
+              0,
+              0,
+              0.9923769265494685
+            ],
+            "fov": 70.73588977629763,
+            "aspect": 0.46208530805687204,
+            "near": 0.045,
+            "far": 1650
+          }
+        },
+        {
+          "boat": {
+            "x": 0,
+            "z": 312.3037769167928,
+            "yaw": 0,
+            "yawRate": 0,
+            "speed": 8.592564821606778,
+            "cruise": true,
+            "gate": 0,
+            "elapsed": 0,
+            "best": null,
+            "turn": 0,
+            "flash": 0,
+            "time": 1.4333333333333307
+          },
+          "fish": null,
+          "time": 1.4333333333333333,
+          "dt": 0.016666666666666666,
+          "step": 86,
+          "simMs": 0.2836099999999533,
+          "calls": 30,
+          "triangles": 91402,
+          "points": 0,
+          "lines": 0,
+          "geometries": 30,
+          "textures": 6,
+          "renderMs": 35.22404699999993,
+          "glError": 0,
+          "camera": {
+            "position": [
+              0,
+              5.3,
+              324.9818497689435
+            ],
+            "quaternion": [
+              -0.12322350476761729,
+              0,
+              0,
+              0.9923789436867275
+            ],
+            "fov": 70.74962074291417,
+            "aspect": 0.46208530805687204,
+            "near": 0.045,
+            "far": 1650
+          }
+        },
+        {
+          "boat": {
+            "x": 0,
+            "z": 312.1600397539843,
+            "yaw": 0,
+            "yawRate": 0,
+            "speed": 8.63472268547181,
+            "cruise": true,
+            "gate": 0,
+            "elapsed": 0,
+            "best": null,
+            "turn": 0,
+            "flash": 0,
+            "time": 1.4499999999999973
+          },
+          "fish": null,
+          "time": 1.45,
+          "dt": 0.016666666666666666,
+          "step": 87,
+          "simMs": 0.12256900000011228,
+          "calls": 30,
+          "triangles": 91426,
+          "points": 0,
+          "lines": 0,
+          "geometries": 30,
+          "textures": 6,
+          "renderMs": 39.849922000000106,
+          "glError": 0,
+          "camera": {
+            "position": [
+              0,
+              5.3,
+              324.839967552145
+            ],
+            "quaternion": [
+              -0.12320754939416735,
+              0,
+              0,
+              0.9923809247321735
+            ],
+            "fov": 70.76311125935098,
+            "aspect": 0.46208530805687204,
+            "near": 0.045,
+            "far": 1650
+          }
+        }
+      ]
+    },
+    {
+      "filename": "phone-ultra-18-turn.jpg",
+      "bytes": 119303,
+      "sha256": "01eb3a5e22e88a17e412f944de4ec81d9c8050e7b14c80b2e6e97165597e178c",
+      "rgbaHash": "687195dab8389a9801fed11f76fe52cca35670cd61f7ddded5f96bd5761bb0b2",
+      "name": "turn",
+      "cold": {
+        "boat": {
+          "x": 38.313908307332035,
+          "z": 110.51712926482435,
+          "yaw": 0.14439748290100246,
+          "yawRate": 0.8123387089516532,
+          "speed": 21.999659179431564,
+          "cruise": false,
+          "gate": 2,
+          "elapsed": 6.566666666666783,
+          "best": null,
+          "turn": 0,
+          "flash": 0.7416666666666691,
+          "time": 11.483333333333322
+        },
+        "fish": null,
+        "time": 11.483333333333333,
+        "dt": 0.016666666666666666,
+        "step": 689,
+        "simMs": 0.03128700000002027,
+        "calls": 22,
+        "triangles": 94102,
+        "points": 0,
+        "lines": 0,
+        "geometries": 32,
+        "textures": 6,
+        "renderMs": 43.65163600000005,
+        "glError": 0,
+        "camera": {
+          "position": [
+            38.57067744989765,
+            5.3,
+            123.78262946915167
+          ],
+          "quaternion": [
+            -0.11823595396715784,
+            0.010809831103496459,
+            0.01122720765221613,
+            0.9928632113988938
+          ],
+          "fov": 75.03989093741811,
+          "aspect": 0.46208530805687204,
+          "near": 0.045,
+          "far": 1650
+        }
+      },
+      "warm": [
+        {
+          "boat": {
+            "x": 38.2574600908965,
+            "z": 110.15484155436772,
+            "yaw": 0.15796028288995717,
+            "yawRate": 0.8142312873474817,
+            "speed": 21.99966514771983,
+            "cruise": false,
+            "gate": 2,
+            "elapsed": 6.58333333333345,
+            "best": null,
+            "turn": 0,
+            "flash": 0.7250000000000025,
+            "time": 11.499999999999988
+          },
+          "fish": null,
+          "time": 11.5,
+          "dt": 0.016666666666666666,
+          "step": 690,
+          "simMs": 0.10773200000016914,
+          "calls": 22,
+          "triangles": 94078,
+          "points": 0,
+          "lines": 0,
+          "geometries": 32,
+          "textures": 6,
+          "renderMs": 82.318176,
+          "glError": 0,
+          "camera": {
+            "position": [
+              38.68083923535833,
+              5.3,
+              123.41607012234313
+            ],
+            "quaternion": [
+              -0.11816270164440829,
+              0.017048300150256646,
+              0.011993080695443796,
+              0.9927754516593943
+            ],
+            "fov": 75.03989284727035,
+            "aspect": 0.46208530805687204,
+            "near": 0.045,
+            "far": 1650
+          }
+        },
+        {
+          "boat": {
+            "x": 38.19609547498649,
+            "z": 109.79335402268794,
+            "yaw": 0.17155272103052957,
+            "yawRate": 0.8159725308161038,
+            "speed": 21.99967101149426,
+            "cruise": false,
+            "gate": 2,
+            "elapsed": 6.600000000000118,
+            "best": null,
+            "turn": 0,
+            "flash": 0.7083333333333359,
+            "time": 11.516666666666653
+          },
+          "fish": null,
+          "time": 11.516666666666666,
+          "dt": 0.016666666666666666,
+          "step": 691,
+          "simMs": 0.2622679999999491,
+          "calls": 22,
+          "triangles": 94078,
+          "points": 0,
+          "lines": 0,
+          "geometries": 32,
+          "textures": 6,
+          "renderMs": 39.141583999999966,
+          "glError": 0,
+          "camera": {
+            "position": [
+              38.787256229583456,
+              5.3,
+              123.04816329482453
+            ],
+            "quaternion": [
+              -0.11808394098558597,
+              0.02333224154772667,
+              0.01276211409004249,
+              0.9926474287629137
+            ],
+            "fov": 75.03989472367816,
+            "aspect": 0.46208530805687204,
+            "near": 0.045,
+            "far": 1650
+          }
+        },
+        {
+          "boat": {
+            "x": 38.129815739840645,
+            "z": 109.43273523092782,
+            "yaw": 0.1851724273778497,
+            "yawRate": 0.8175745396528474,
+            "speed": 21.999676772585055,
+            "cruise": false,
+            "gate": 2,
+            "elapsed": 6.616666666666785,
+            "best": null,
+            "turn": 0,
+            "flash": 0.6916666666666693,
+            "time": 11.533333333333319
+          },
+          "fish": null,
+          "time": 11.533333333333333,
+          "dt": 0.016666666666666666,
+          "step": 692,
+          "simMs": 0.09478800000010779,
+          "calls": 22,
+          "triangles": 94102,
+          "points": 0,
+          "lines": 0,
+          "geometries": 32,
+          "textures": 6,
+          "renderMs": 39.515957999999955,
+          "glError": 0,
+          "camera": {
+            "position": [
+              38.8898216163335,
+              5.3,
+              122.67893610788649
+            ],
+            "quaternion": [
+              -0.11799963915517454,
+              0.02965842832648357,
+              0.013534061347763679,
+              0.9924783584400653
+            ],
+            "fov": 75.03989656722722,
+            "aspect": 0.46208530805687204,
+            "near": 0.045,
+            "far": 1650
+          }
+        }
+      ]
+    },
+    {
+      "filename": "phone-ultra-18-catch.jpg",
+      "bytes": 94995,
+      "sha256": "d388aedae199e74984f6cc3b94d1f93e549bddbbd7b0d45d539e5857d922fd74",
+      "rgbaHash": "8bb0aa55843603729c41e6343a70ffdcfb7a7ffd2aeaf7a80231597416b2475e",
+      "name": "catch",
+      "cold": {
+        "boat": {
+          "x": 34.72436861749607,
+          "z": 100.58285114877637,
+          "yaw": 0.5386648807381357,
+          "yawRate": 0,
+          "speed": 0,
+          "cruise": false,
+          "gate": 2,
+          "elapsed": 7.05000000000014,
+          "best": null,
+          "turn": 0,
+          "flash": 0,
+          "time": 23.616666666665967
+        },
+        "fish": {
+          "phase": "caught",
+          "age": 0,
+          "power": 0.7499999999999998,
+          "cast": 1,
+          "progress": 1,
+          "tension": 0.5334166666666549,
+          "pull": 0,
+          "spot": 1,
+          "species": "Striped bass",
+          "wait": 1.1800000000000008,
+          "length": 86,
+          "reason": ""
+        },
+        "time": 23.616666666666667,
+        "dt": 0.016666666666666666,
+        "step": 1417,
+        "simMs": 0.04711300000008123,
+        "calls": 21,
+        "triangles": 88900,
+        "points": 0,
+        "lines": 22,
+        "geometries": 38,
+        "textures": 6,
+        "renderMs": 48.66124300000001,
+        "glError": 0,
+        "camera": {
+          "position": [
+            36.069592283086486,
+            2,
+            101.17688253644498
+          ],
+          "quaternion": [
+            0.04772397721244219,
+            0.9293271938740088,
+            0.1294932819398935,
+            -0.3424979980346193
+          ],
+          "fov": 68,
+          "aspect": 0.46208530805687204,
+          "near": 0.045,
+          "far": 1650
+        }
+      },
+      "warm": [
+        {
+          "boat": {
+            "x": 34.72436861749607,
+            "z": 100.58285114877637,
+            "yaw": 0.5386648807381357,
+            "yawRate": 0,
+            "speed": 0,
+            "cruise": false,
+            "gate": 2,
+            "elapsed": 7.05000000000014,
+            "best": null,
+            "turn": 0,
+            "flash": 0,
+            "time": 23.633333333332633
+          },
+          "fish": {
+            "phase": "caught",
+            "age": 0,
+            "power": 0.7499999999999998,
+            "cast": 1,
+            "progress": 1,
+            "tension": 0.5334166666666549,
+            "pull": 0,
+            "spot": 1,
+            "species": "Striped bass",
+            "wait": 1.1800000000000008,
+            "length": 86,
+            "reason": ""
+          },
+          "time": 23.633333333333333,
+          "dt": 0.016666666666666666,
+          "step": 1418,
+          "simMs": 0.16038299999991068,
+          "calls": 21,
+          "triangles": 88900,
+          "points": 0,
+          "lines": 22,
+          "geometries": 38,
+          "textures": 6,
+          "renderMs": 30.870957999999973,
+          "glError": 0,
+          "camera": {
+            "position": [
+              36.069592283086486,
+              2,
+              101.17688253644498
+            ],
+            "quaternion": [
+              0.04772397721244219,
+              0.9293271938740088,
+              0.1294932819398935,
+              -0.3424979980346193
+            ],
+            "fov": 68,
+            "aspect": 0.46208530805687204,
+            "near": 0.045,
+            "far": 1650
+          }
+        },
+        {
+          "boat": {
+            "x": 34.72436861749607,
+            "z": 100.58285114877637,
+            "yaw": 0.5386648807381357,
+            "yawRate": 0,
+            "speed": 0,
+            "cruise": false,
+            "gate": 2,
+            "elapsed": 7.05000000000014,
+            "best": null,
+            "turn": 0,
+            "flash": 0,
+            "time": 23.6499999999993
+          },
+          "fish": {
+            "phase": "caught",
+            "age": 0,
+            "power": 0.7499999999999998,
+            "cast": 1,
+            "progress": 1,
+            "tension": 0.5334166666666549,
+            "pull": 0,
+            "spot": 1,
+            "species": "Striped bass",
+            "wait": 1.1800000000000008,
+            "length": 86,
+            "reason": ""
+          },
+          "time": 23.65,
+          "dt": 0.016666666666666666,
+          "step": 1419,
+          "simMs": 0.5252100000000155,
+          "calls": 21,
+          "triangles": 88900,
+          "points": 0,
+          "lines": 22,
+          "geometries": 38,
+          "textures": 6,
+          "renderMs": 33.2555319999999,
+          "glError": 0,
+          "camera": {
+            "position": [
+              36.069592283086486,
+              2,
+              101.17688253644498
+            ],
+            "quaternion": [
+              0.04772397721244219,
+              0.9293271938740088,
+              0.1294932819398935,
+              -0.3424979980346193
+            ],
+            "fov": 68,
+            "aspect": 0.46208530805687204,
+            "near": 0.045,
+            "far": 1650
+          }
+        },
+        {
+          "boat": {
+            "x": 34.72436861749607,
+            "z": 100.58285114877637,
+            "yaw": 0.5386648807381357,
+            "yawRate": 0,
+            "speed": 0,
+            "cruise": false,
+            "gate": 2,
+            "elapsed": 7.05000000000014,
+            "best": null,
+            "turn": 0,
+            "flash": 0,
+            "time": 23.666666666665964
+          },
+          "fish": {
+            "phase": "caught",
+            "age": 0,
+            "power": 0.7499999999999998,
+            "cast": 1,
+            "progress": 1,
+            "tension": 0.5334166666666549,
+            "pull": 0,
+            "spot": 1,
+            "species": "Striped bass",
+            "wait": 1.1800000000000008,
+            "length": 86,
+            "reason": ""
+          },
+          "time": 23.666666666666668,
+          "dt": 0.016666666666666666,
+          "step": 1420,
+          "simMs": 0.14005300000007992,
+          "calls": 21,
+          "triangles": 88900,
+          "points": 0,
+          "lines": 22,
+          "geometries": 38,
+          "textures": 6,
+          "renderMs": 24.606967999999824,
+          "glError": 0,
+          "camera": {
+            "position": [
+              36.069592283086486,
+              2,
+              101.17688253644498
+            ],
+            "quaternion": [
+              0.04772397721244219,
+              0.9293271938740088,
+              0.1294932819398935,
+              -0.3424979980346193
+            ],
+            "fov": 68,
+            "aspect": 0.46208530805687204,
+            "near": 0.045,
+            "far": 1650
+          }
+        }
+      ]
+    }
+  ]
+}

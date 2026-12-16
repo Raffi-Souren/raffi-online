@@ -1,0 +1,8 @@
+before #btn-pause [["touchend","btn-pause",false],["click","pause-panel",false]]
+before #btn-phone [["touchend","btn-phone",false],["click","BUTTON",false]]
+before #btn-action [["touchend","btn-action",false],["click","CANVAS",false]]
+before Pause, phone, board, fish and return passed
+after #btn-pause [["touchend","btn-pause",true]]
+after #btn-phone [["touchend","btn-phone",true]]
+after #btn-action [["touchend","btn-action",true]]
+after Pause, phone, board, fish and return passed

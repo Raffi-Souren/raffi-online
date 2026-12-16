@@ -1,0 +1,20 @@
+{
+  "before": {
+    "warmSamples": 27,
+    "individualMediansMs": [
+      24.01,
+      23.32,
+      24.44
+    ],
+    "pooledMedianMs": 24.01
+  },
+  "after": {
+    "warmSamples": 27,
+    "individualMediansMs": [
+      47.5,
+      23.08,
+      21.22
+    ],
+    "pooledMedianMs": 23.7
+  }
+}
