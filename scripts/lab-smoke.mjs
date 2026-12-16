@@ -9,6 +9,14 @@ const origin = new URL(base).origin
 const out = process.env.RAFFI_QA_OUTPUT_DIR || "/tmp/raffi-lab-qa"
 await fs.mkdir(out, { recursive: true })
 
+// The shelf's mixes in order, read from the library as the other smokes do.
+// The site radio plays these same mixes, so a check that needs a stream the
+// player has not loaded yet looks its address up here.
+const library = await fs.readFile(new URL("../data/audio-library.ts", import.meta.url), "utf8")
+const mixList = library.slice(library.indexOf("export const BADCOMPANY_MIXES"))
+const BADCO_MIXES = [...mixList.slice(0, mixList.indexOf("\n]")).matchAll(/id:\s*"([^"]+)"[\s\S]*?url:\s*"([^"]+)"/g)]
+  .map(([, id, url]) => ({ id, url }))
+
 const report = {
   checks: [], failures: [], errors: [], screenshots: [], gear: [], architecture: [], limits: [], interceptedScoreWrites: 0, interceptedRafOsWrites: 0,
   audio: "SoundCloud widget API is stubbed. This checks shared-player integration, not external stream availability or audible playback.",
@@ -433,12 +441,20 @@ try {
     await check("blocked-playback-recovery-tap", viewport, page, async () => {
       await openLab(page)
       await tape(page).waitFor()
-      // Let the existing idle warm-up load its silent fixture, then choose a
-      // different mix so the normal stream-load callback requests playback.
-      await page.waitForFunction(() => Boolean(window.__labSoundCloudFixture))
+      // The idle warm-up preloads whatever is on the site radio, and several
+      // times a week that is tape 05. Play then starts the stream inside the
+      // tap rather than loading it. Let the warm-up finish, then choose a mix
+      // it did not load, so the normal stream-load callback requests playback.
+      await page.waitForFunction(() => Boolean(window.__labSoundCloudFixture?.lastUrl))
+      const warmed = await page.evaluate(() => window.__labSoundCloudFixture.lastUrl)
+      const spines = await tape(page).locator("[data-tape-id]").evaluateAll((buttons) => buttons.map((button) => button.getAttribute("data-tape-id")))
+      assert.deepEqual(spines, BADCO_MIXES.map(({ id }) => id), "The shelf and data/audio-library.ts list different mixes")
+      const from = Math.max(0, BADCO_MIXES.findIndex(({ id }) => id === "bc-2"))
+      const pick = [...BADCO_MIXES.slice(from), ...BADCO_MIXES.slice(0, from)].find(({ url }) => url !== warmed)
       await page.evaluate(() => { window.__labSoundCloudFixture.blockPlayback = true })
-      await tape(page).locator('[data-tape-id="bc-2"]').click()
+      await tape(page).locator(`[data-tape-id="${pick.id}"]`).click()
       await tape(page).getByRole("button", { name: "Play selected mix", exact: true }).click()
+      await page.waitForFunction((url) => window.__labSoundCloudFixture.lastUrl === url, pick.url)
       const tapToPlay = tape(page).getByRole("button", { name: "Tap to play selected mix", exact: true })
       await tapToPlay.waitFor()
       const selected = await tape(page).getAttribute("data-selected-tape")
