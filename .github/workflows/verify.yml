@@ -132,3 +132,41 @@ jobs:
             /tmp/raffi-desktop-extras
           if-no-files-found: ignore
           retention-days: 14
+
+  # Exercise loaner cars, passenger handoff, collisions and damage outside
+  # the production gate's time budget. Both suites target the static World.
+  world-driving:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      - name: Check campaign and street driving
+        shell: bash
+        run: |
+          python3 -m http.server 3100 --bind 127.0.0.1 --directory public > /tmp/world-server.log 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          export RAFFI_WORLD_URL=http://127.0.0.1:3100/world/index.html?tier=low
+          curl --retry 6 --retry-connrefused --fail --silent "$RAFFI_WORLD_URL" > /dev/null
+          failed=0
+          pnpm run test:world:missions || failed=1
+          pnpm run test:world:crime || failed=1
+          exit "$failed"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: world-driving-evidence
+          path: |
+            /tmp/raffi-mission-campaign
+            /tmp/raffi-street-crime
+            /tmp/world-server.log
+          retention-days: 14
