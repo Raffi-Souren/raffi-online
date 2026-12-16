@@ -1,0 +1,224 @@
+{
+  "tiers": {
+    "low": {
+      "preset": "performance",
+      "tier": "performance",
+      "gpu": "software",
+      "ceiling": null,
+      "scale": 1,
+      "samples": 0,
+      "antialias": true,
+      "bloom": false,
+      "bloomLevels": 5,
+      "ao": false,
+      "shadows": [],
+      "shadowRadius": 2.5,
+      "drawDistance": 180,
+      "render": [
+        965,
+        543
+      ],
+      "drawCalls": 89,
+      "postDrawCalls": 2,
+      "visibleTriangles": 71327,
+      "bytes": 909823,
+      "complaints": []
+    },
+    "medium": {
+      "preset": "balanced",
+      "tier": "balanced",
+      "gpu": "software",
+      "ceiling": null,
+      "scale": 1,
+      "samples": 0,
+      "antialias": true,
+      "bloom": true,
+      "bloomLevels": 4,
+      "ao": false,
+      "shadows": [
+        2048
+      ],
+      "shadowRadius": 2,
+      "drawDistance": 260,
+      "render": [
+        1280,
+        720
+      ],
+      "drawCalls": 189,
+      "postDrawCalls": 9,
+      "visibleTriangles": 100104,
+      "bytes": 1133000,
+      "complaints": []
+    },
+    "high": {
+      "preset": "high",
+      "tier": "high",
+      "gpu": "software",
+      "ceiling": null,
+      "scale": 1,
+      "samples": 4,
+      "antialias": false,
+      "bloom": true,
+      "bloomLevels": 5,
+      "ao": true,
+      "shadows": [
+        1024,
+        1024,
+        1024
+      ],
+      "shadowRadius": 2.5,
+      "drawDistance": 500,
+      "render": [
+        1280,
+        720
+      ],
+      "drawCalls": 338,
+      "postDrawCalls": 11,
+      "visibleTriangles": 113655,
+      "bytes": 1166947,
+      "complaints": []
+    },
+    "ultra": {
+      "preset": "ultra",
+      "tier": "ultra",
+      "gpu": "software",
+      "ceiling": null,
+      "scale": 1,
+      "samples": 4,
+      "antialias": false,
+      "bloom": true,
+      "bloomLevels": 5,
+      "ao": true,
+      "shadows": [
+        2048,
+        2048,
+        2048
+      ],
+      "shadowRadius": 3,
+      "drawDistance": 620,
+      "render": [
+        1280,
+        720
+      ],
+      "drawCalls": 338,
+      "postDrawCalls": 11,
+      "visibleTriangles": 113775,
+      "bytes": 1194483,
+      "complaints": []
+    }
+  },
+  "auto": {
+    "start": {
+      "preset": "auto",
+      "tier": "performance",
+      "gpu": "software",
+      "ceiling": "performance",
+      "scale": 1,
+      "samples": 0,
+      "antialias": true,
+      "bloom": false,
+      "bloomLevels": 5,
+      "ao": false,
+      "shadows": [],
+      "shadowRadius": 2.5,
+      "drawDistance": 180,
+      "render": [
+        965,
+        543
+      ],
+      "drawCalls": 91,
+      "postDrawCalls": 2,
+      "visibleTriangles": 71883
+    },
+    "label": "Graphics: Auto (Performance)",
+    "slow": [
+      {
+        "scale": 0.9
+      },
+      {
+        "scale": 0.8
+      },
+      {
+        "scale": 0.7
+      }
+    ],
+    "lowered": {
+      "preset": "auto",
+      "tier": "performance",
+      "gpu": "software",
+      "ceiling": "performance",
+      "scale": 0.7,
+      "samples": 0,
+      "antialias": true,
+      "bloom": false,
+      "bloomLevels": 5,
+      "ao": false,
+      "shadows": [],
+      "shadowRadius": 2.5,
+      "drawDistance": 180,
+      "render": [
+        676,
+        380
+      ],
+      "drawCalls": 91,
+      "postDrawCalls": 2,
+      "visibleTriangles": 71883
+    },
+    "fast": [
+      {
+        "scale": 0.8
+      },
+      {
+        "scale": 0.9
+      },
+      {
+        "scale": 1
+      }
+    ],
+    "restored": {
+      "preset": "auto",
+      "tier": "performance",
+      "gpu": "software",
+      "ceiling": "performance",
+      "scale": 1,
+      "samples": 0,
+      "antialias": true,
+      "bloom": false,
+      "bloomLevels": 5,
+      "ao": false,
+      "shadows": [],
+      "shadowRadius": 2.5,
+      "drawDistance": 180,
+      "render": [
+        965,
+        543
+      ],
+      "drawCalls": 91,
+      "postDrawCalls": 2,
+      "visibleTriangles": 71883
+    },
+    "complaints": []
+  },
+  "roundTrip": {
+    "uniforms": true,
+    "maps": [
+      1024,
+      1024,
+      1024
+    ],
+    "depth": {
+      "balanced": 24,
+      "high": 24
+    },
+    "complaints": []
+  },
+  "lenses": {
+    "sizes": [
+      1814699,
+      1692164,
+      1745754
+    ],
+    "complaints": []
+  },
+  "problems": []
+}

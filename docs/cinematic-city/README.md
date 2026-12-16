@@ -65,7 +65,17 @@ First load grew by **30,727 bytes per tier**. I measured compressed HTTP respons
 
 [Per-scene table](comparison.md) · [224 frame records](frames.csv) · [Poses and hashes](samples.json) · [Camera coordinates](views.json) · [HTTP measurements](transfer.csv) · [Transfer totals](transfer.json) · [Source hashes and separate compression estimate](boot.csv) · [Estimate method](boot.json)
 
+## In the browser at Crib Garage
+
+![A cab crosses the wet road as a neighbor walks a terrier past the garage](browser/tier-high.png)
+
+[Performance](browser/tier-low.png) · [Balanced](browser/tier-medium.png) · [High](browser/tier-high.png) · [Ultra](browser/tier-ultra.png)
+
+Chromium drew these four frames on the local production build using SwiftShader at 1280 × 720. The graphics smoke switched tiers during one session, so the cab and pedestrian move between frames. The developer overlay and HUD are visible. The frame rate in that overlay reflects the software renderer.
+
 ### Production browser checks
+
+The [graphics smoke](browser/report.json) verified that both settings retained 24-bit depth on the return to Balanced and then High. The phone camera produced three distinct, nonblank PNGs for Sharp, Portrait and Pan. Automatic quality lowered resolution during simulated slow frames and restored it on recovery.
 
 The phone-size campaign check completed all eight missions. The three street crime checks passed. With WebGL disabled, keyboard focus landed on the game shelf button. With a required city file unavailable, the recovery screen offered a retry instead. Both paths returned to the game shelf.
 
