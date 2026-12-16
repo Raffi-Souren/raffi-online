@@ -68,6 +68,9 @@ export function validTagStroke(stroke) {
 
 export const tagPointCount = tags => tags.reduce((sum, stroke) => sum + stroke.p.length / 2, 0)
 
+// Count every dot across strokes, including a short last stroke before saving.
+export const tagPaintPercent = points => Math.ceil(Math.max(0, TAG_POINT_LIMIT - points) * 100 / TAG_POINT_LIMIT)
+
 export const canStartTagStroke = tags => tags.length < TAG_STROKE_LIMIT && tagPointCount(tags) < TAG_POINT_LIMIT
 
 function validTags(tags) {

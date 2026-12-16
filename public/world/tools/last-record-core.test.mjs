@@ -5,7 +5,7 @@ import * as THREE from 'three'
 import {
   LAST_RECORD_KEY, RACE_RESULT, TESS_CRATE, FLYER_BOARD, TAG_SPOT, TESS_SPOT, RACE_STOP, TAG_POINT_LIMIT, TAG_STROKE_LIMIT, canStartTagStroke,
   emptyLastRecord, validateLastRecord, loadLastRecord, storeLastRecord, createChallenge, raceChallengePrompt,
-  checkRaceResult, applyRaceResult, raceSessionNews, flyerGain, hangFlyer, tagFlyer, chooseStake,
+  checkRaceResult, applyRaceResult, raceSessionNews, flyerGain, hangFlyer, tagFlyer, chooseStake, tagPaintPercent, tagPointCount,
 } from '../game/last-record-core.js'
 import { SAVE_SLOTS, SAVE_PREFIX, SAVE_VERSION, validateSaveRecord } from '../game/save-core.js'
 import { arcadeContext } from '../game/arcade-core.js'
@@ -34,6 +34,18 @@ class MemoryStorage {
 }
 
 const layers = () => [0, 1].map(i => ({ offset: { x: i ? -2 : 3, y: 1 }, coverage: Array(48).fill(.94) }))
+
+test('the last dot in a short stroke counts toward the same paint percentage on reload', () => {
+  const tags = [{ c: 5, s: 0, p: Array(138).fill(100) }]
+  const remaining = strokes => tagPaintPercent(tagPointCount(strokes))
+  assert.equal(remaining([]), 100)
+  assert.equal(remaining(tags), 96)
+  tags.push({ c: 5, s: 0, p: [90, 110] })
+  assert.equal(remaining(tags), 95)
+  assert.equal(remaining(JSON.parse(JSON.stringify(tags))), 95)
+  assert.equal(tagPaintPercent(TAG_POINT_LIMIT - 1), 1)
+  assert.equal(tagPaintPercent(TAG_POINT_LIMIT), 0)
+})
 
 test('Tess races for three playable records from the featured crate, never the grail', () => {
   const audio = fs.readFileSync(new URL('../../../data/audio-library.ts', import.meta.url), 'utf8')
