@@ -1,0 +1,26 @@
+{
+  "base": "f46c7ed",
+  "totals": {
+    "performance": {
+      "before": 2921260,
+      "after": 2923408,
+      "delta": 2148
+    },
+    "balanced": {
+      "before": 5293612,
+      "after": 5295760,
+      "delta": 2148
+    },
+    "high": {
+      "before": 5293612,
+      "after": 5295760,
+      "delta": 2148
+    },
+    "ultra": {
+      "before": 5293612,
+      "after": 5295760,
+      "delta": 2148
+    }
+  },
+  "roomBytes": 2967050
+}

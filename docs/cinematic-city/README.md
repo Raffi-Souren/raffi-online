@@ -8,6 +8,14 @@ Start with the bridge. As the light fades from peach to blue, apartment lights a
 
 ![Before and after on High at Willow Place, the bridge and Union Street](desktop-high.jpg)
 
+## Follow Myrtle home
+
+[Watch the 13-second camera study](https://raw.githubusercontent.com/Raffi-Souren/raffi-online/astra/world-review/docs/cinematic-city/myrtle.mp4) · [Shot sequence](myrtle.jpg) · [Uncut walks with ordinary controls](../blue-loft/)
+
+The station exit, bikes and plaza around 5:57–6:22 in [this street sequence](https://x.com/arrakis_ai/status/2132947747968073738) show how the next thing to do can come into view before you finish the last one. On Willow Place the board and the mural share a sightline. The stairs beside the painted bird lead up to Hagop, and his flock shows you where the garden is. Across the street, the glow between the washers points to [the arcade](../willow-arcade/).
+
+The short uses four scripted camera shots on the Balanced build at 18:00. It triggers the real pigeon call animation at 7.25 seconds. The camera, cuts and hidden HUD are for this study only. All 312 images were rendered individually at 960 × 540 and encoded at 24 fps without sound. No outside footage is included. Visible geometry peaked at 132,240 triangles. Two of the aerial frames went above the 250 draw target, peaking at 253. The frame rate is the playback rate.
+
 ## Play the preview
 
 [Blue hour on the promenade](https://v0-raffisourenkhatchado-git-8a7eb3-raffi-notgoodcompas-projects.vercel.app/world/index.html?entry=window&tier=balanced&hour=19) · [A rainy night on High](https://v0-raffisourenkhatchado-git-8a7eb3-raffi-notgoodcompas-projects.vercel.app/world/index.html?tier=high&hour=22)

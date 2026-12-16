@@ -1,0 +1,184 @@
+{
+  "viewport": [
+    390,
+    844
+  ],
+  "tier": "performance",
+  "method": "Room module with local GLES WebGL adapter and synthetic touch, keyboard and parent messages. Tests only the embedded stage side of the interface. Browser-level event dispatch and physical touch were outside this check. The two consecutive Dockyard play messages come from separate inputs, one focused screen tap and one Enter key press.",
+  "taps": [
+    {
+      "label": "ceiling",
+      "x": 195,
+      "y": 143,
+      "selected": []
+    },
+    {
+      "label": "hanging poster",
+      "x": 94,
+      "y": 287,
+      "selected": []
+    },
+    {
+      "label": "fountain sign",
+      "x": 195,
+      "y": 376,
+      "selected": [
+        "bar"
+      ]
+    },
+    {
+      "label": "counter",
+      "x": 195,
+      "y": 422,
+      "selected": [
+        "bar"
+      ]
+    },
+    {
+      "label": "front left cabinet",
+      "x": 21,
+      "y": 414,
+      "selected": [
+        "borough-gp"
+      ]
+    },
+    {
+      "label": "front right cabinet",
+      "x": 367,
+      "y": 414,
+      "selected": [
+        "overtime"
+      ]
+    },
+    {
+      "label": "floor",
+      "x": 195,
+      "y": 633,
+      "selected": []
+    }
+  ],
+  "focusedTap": {
+    "x": 195,
+    "y": 422,
+    "events": [
+      {
+        "type": "willow:room",
+        "action": "play",
+        "value": "dockyard"
+      }
+    ]
+  },
+  "events": [
+    {
+      "type": "willow:room",
+      "action": "select",
+      "value": "borough-gp"
+    },
+    {
+      "type": "willow:room",
+      "action": "ready"
+    },
+    {
+      "type": "willow:room",
+      "action": "select",
+      "value": "borough-gp"
+    },
+    {
+      "type": "willow:room",
+      "action": "select",
+      "value": "borough-gp"
+    },
+    {
+      "type": "willow:room",
+      "action": "select",
+      "value": "borough-gp"
+    },
+    {
+      "type": "willow:room",
+      "action": "select",
+      "value": "bar"
+    },
+    {
+      "type": "willow:room",
+      "action": "select",
+      "value": "borough-gp"
+    },
+    {
+      "type": "willow:room",
+      "action": "select",
+      "value": "bar"
+    },
+    {
+      "type": "willow:room",
+      "action": "select",
+      "value": "borough-gp"
+    },
+    {
+      "type": "willow:room",
+      "action": "select",
+      "value": "borough-gp"
+    },
+    {
+      "type": "willow:room",
+      "action": "select",
+      "value": "borough-gp"
+    },
+    {
+      "type": "willow:room",
+      "action": "select",
+      "value": "overtime"
+    },
+    {
+      "type": "willow:room",
+      "action": "select",
+      "value": "borough-gp"
+    },
+    {
+      "type": "willow:room",
+      "action": "select",
+      "value": "borough-gp"
+    },
+    {
+      "type": "willow:room",
+      "action": "select",
+      "value": "bar"
+    },
+    {
+      "type": "willow:room",
+      "action": "select",
+      "value": "dockyard"
+    },
+    {
+      "type": "willow:room",
+      "action": "play",
+      "value": "dockyard"
+    },
+    {
+      "type": "willow:room",
+      "action": "play",
+      "value": "dockyard"
+    },
+    {
+      "type": "willow:room",
+      "action": "select",
+      "value": "borough-gp"
+    },
+    {
+      "type": "willow:room",
+      "action": "select",
+      "value": "dead-wax"
+    },
+    {
+      "type": "willow:room",
+      "action": "select",
+      "value": "borough-gp"
+    }
+  ],
+  "scripts": {
+    "index.html": "f42de3445c9967d5bb13a26f4ed70bbc6ad8ddc437deea1bdb0c48cd74897696",
+    "kit/stage.js": "4c58b95e2d2b4a1388fa07b1d7447fef1f0c2b54634188693a72b34d5f178d92",
+    "room.js": "f99280e2c0379867b18a6c940acb185789d947f279e7bfad5ccc5034e309cd07",
+    "catalog.js": "7b687f629e9df918f3d9b857f7c253707889977c440928fd14a1da577206f7f4"
+  },
+  "complete": true
+}
