@@ -19,6 +19,12 @@ Walk to the orange sun on the Brooklyn Heights Promenade, west of the courts. Pr
 - **Fish the shade.** Select Fish and cast in the gold. When the float goes under, tap to set the hook. Hold to reel during a lull and release when the tension bar turns orange. Bluefish favor open water, striped bass shelter under the bridges and summer flounder are out by the piers.
 - **Come back.** Drive lifts the anchor. Shore or Escape returns to the same spot in the city. Times, fish and personal bests last for the current outing.
 
+## One trip through the phone window
+
+<img src="browser/host-shore.png" width="23%" alt="The boarding sign on the promenade"> <img src="browser/host-cruise.png" width="23%" alt="Driving under the bridge"> <img src="browser/host-arcade.png" width="23%" alt="The arcade inside the World window"> <img src="browser/host-resume.png" width="23%" alt="Returning to the original fishing session">
+
+This 390 × 844 pass used the full site on the local production server with motion enabled. The player boarded, turned by dragging on the water, started fishing and switched to the arcade. The camera moved through the racing cabinet into Borough Grand Prix. **Back to city** resumed the same fishing session. **Shore** returned to the promenade.
+
 ## Phone and desktop
 
 <img src="browser/phone-cruise.png" width="30%" alt="Cruising below the bridge"> <img src="browser/phone-float.png" width="30%" alt="Fishing over the stern"> <img src="browser/phone-caught.png" width="30%" alt="A bluefish on the line">
