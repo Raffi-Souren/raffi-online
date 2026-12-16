@@ -28,7 +28,8 @@ test("every mural earns its own lecture, including existing signed editions and 
   const sites = wallSites(JSON.parse(readFileSync("public/world/data/world.json", "utf-8")))
   const ids = sites.map((site: { id: string }) => site.id)
   assert.deepEqual(ids, LECTURES.filter(s => s.app === "world").map(s => s.id))
-  for (const [i, id] of ids.entries()) {
+  for (let i = 0; i < ids.length; i++) {
+    const id: string = ids[i]
     assert.ok(isWall(id))
     const edition = { issue: 1, name: 0, strokes: [{ ink: 0, cap: 1, points: [3, 4] }] }
     for (const bad of [null, "{}", "{", JSON.stringify(edition), '{"credit":true}', JSON.stringify({ ...edition, credit: "true" })]) {

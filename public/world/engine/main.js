@@ -214,7 +214,8 @@ function boardRiver() {
 function recordShopQuest() {
   if (window.parent === window || world.transitBusy) return null
   const point = data.world.districts.find((district) => district.id === 'strip')?.spawnPoints.find((spawn) => spawn.id === 'record-store')
-  return crateQuestContext(state, point, world.crateQuestActive, missionSnapshot().completed.includes('crate-quest'))
+  const { completed, available } = missionSnapshot()
+  return crateQuestContext(state, point, world.crateQuestActive, completed.includes('crate-quest'), available)
 }
 
 function openCrateQuest() {
