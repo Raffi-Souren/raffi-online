@@ -1,0 +1,145 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import test from 'node:test'
+import * as THREE from 'three'
+import { catchGrind, stepGrind } from '../game/skate-core.js'
+
+globalThis.location = { search: '' }
+globalThis.matchMedia = () => ({ matches: false })
+globalThis.window = { devicePixelRatio: 1 }
+globalThis.screen = { width: 1280, height: 720 }
+
+const { bus, state, data } = await import('../engine/state.js')
+const { CollisionWorld } = await import('../engine/physics.js')
+const { player, enterVehicle, tryKickflip, updatePlayer, teleportPlayer } = await import('../game/player.js')
+const { initLife, lifeProfile } = await import('../game/life.js')
+const { initGigs, startGig, dropGig, gigSnapshot } = await import('../game/gigs.js')
+for (const name of ['life', 'world', 'vehicles']) {
+  data[name] = JSON.parse(readFileSync(new URL(`../data/${name}.json`, import.meta.url), 'utf8'))
+}
+const rail = data.world.skatePark.rails[0]
+const dt = 1 / 60
+const xp = data.life.skills.board.xpPerFlip
+
+// Exercise both reward listeners. Only the HUD and models are stand-ins.
+globalThis.document = { getElementById: () => null, querySelector: () => null }
+initLife()
+player.group = new THREE.Group()
+initGigs({
+  scene: new THREE.Scene(),
+  deliverRide(id) {
+    enterVehicle({
+      ...data.vehicles.archetypes[id], archetypeId: id, mesh: new THREE.Group(), riderVisible: false,
+      x: 0, y: 0, z: 0, yaw: 0, speed: 6, lateral: 0, angularVel: 0,
+    })
+  },
+})
+
+function setup(t) {
+  dropGig()
+  teleportPlayer(0, 0)
+  assert.equal(startGig('skate-line'), null)
+  const world = new CollisionWorld()
+  const before = lifeProfile().xp.board
+  const score = player.trickScore
+  const messages = []
+  t.after(bus.on('toast', message => messages.push(message)))
+  return {
+    world, messages,
+    rewards: () => [lifeProfile().xp.board - before, gigSnapshot().flips],
+    points: () => player.trickScore - score,
+    roll(frames, steer = 0) {
+      for (let i = 0; i < frames; i++) {
+        state.time += dt
+        updatePlayer(dt, { move: { x: steer, y: 0 }, throttle: 0, brake: 0 }, world)
+      }
+    },
+  }
+}
+
+test('a kickflip pays board XP and the Waterfront Line bonus once, on landing', t => {
+  const { roll, rewards } = setup(t)
+  assert.ok(tryKickflip())
+  roll(55)
+  assert.ok(player.trick)
+  assert.deepEqual(rewards(), [0, 0])
+  roll(1)
+  assert.deepEqual(rewards(), [xp, 1])
+  roll(60)
+  assert.deepEqual(rewards(), [xp, 1])
+})
+
+test('a wall stopping the board mid-flip earns neither XP nor a bonus', t => {
+  const { world, roll, rewards, messages } = setup(t)
+  world.add({ type: 'box', x: 0, z: 4, hx: 3, hz: 0.2 })
+  assert.ok(tryKickflip())
+  roll(60)
+  assert.match(messages.at(-1), /ROUGH LANDING/)
+  assert.deepEqual(rewards(), [0, 0])
+})
+
+test('teleporting during the flip discards the attempt', t => {
+  const { roll, rewards } = setup(t)
+  assert.ok(tryKickflip())
+  roll(15)
+  teleportPlayer(0, 0)
+  assert.deepEqual(rewards(), [0, 0])
+})
+
+function flatbar() {
+  return catchGrind({ x: rail.x1, z: rail.z1 + 1, speed: 6, yaw: 0 }, { t: 0.7, duration: 0.92 }, [rail])
+}
+
+test('a long enough slide can still fail on balance or speed', () => {
+  for (const [steer, brake] of [[1, 0], [0, 0.75]]) {
+    const grind = flatbar()
+    let result
+    for (let i = 0; i < 180 && !result?.done; i++) result = stepGrind(grind, dt, steer, brake)
+    assert.ok(result.done && grind.distance >= 2)
+    assert.equal(result.points, 0)
+  }
+})
+
+function flipOntoRail(roll) {
+  Object.assign(player.vehicle, { x: rail.x1, z: rail.z1 - 3 })
+  assert.ok(tryKickflip())
+  roll(40)
+  assert.ok(player.grind)
+  return player.grind
+}
+
+test('losing balance on the waterfront flatbar earns no clean grind credit', t => {
+  const { roll, rewards, points, messages } = setup(t)
+  const grind = flipOntoRail(roll)
+  roll(60, 1)
+  assert.ok(grind.balance > 1 && grind.distance > 2)
+  assert.equal(player.grind, null)
+  assert.equal(points(), 0)
+  assert.doesNotMatch(messages.at(-1), /CLEAN GRIND/)
+  assert.deepEqual(rewards(), [0, 0])
+})
+
+for (const exit of ['hop off', 'ride to the end']) {
+  test(`a clean rail pays for the slide and its entry flip once on exit (${exit})`, t => {
+    const { roll, rewards, points, messages } = setup(t)
+    const grind = flipOntoRail(roll)
+    roll(15)
+    assert.ok(grind.distance >= 2)
+    assert.deepEqual(rewards(), [0, 0])
+    if (exit === 'hop off') assert.ok(tryKickflip())
+    roll(180)
+    assert.equal(points(), Math.floor(grind.distance) * 25)
+    assert.match(messages.at(-1), /CLEAN GRIND/)
+    assert.deepEqual(rewards(), [xp, 1])
+  })
+}
+
+test('leaving a rail before two metres earns no points or bonus', t => {
+  const { roll, rewards, points } = setup(t)
+  const grind = flipOntoRail(roll)
+  assert.ok(grind.distance < 2)
+  assert.ok(tryKickflip())
+  roll(40)
+  assert.equal(points(), 0)
+  assert.deepEqual(rewards(), [0, 0])
+})

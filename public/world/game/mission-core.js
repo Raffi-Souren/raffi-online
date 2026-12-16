@@ -68,6 +68,8 @@ export function createMissionRun(mission) {
     avoidShuffleAt: 0,
     activeCells: [],
     escortBoarded: false,
+    escortCar: null,
+    escortWaiting: false,
     lastSpeedAt: -999,
     evadeArmed: false,
     customState: {},
@@ -287,12 +289,38 @@ function stepEscort(run, actor, events) {
   const spec = run.escort
   if (!spec || kindDone(run, 'escort')) return
   const radius = spec.radius || 8
+  const inCar = actor.mode === 'vehicle' && (actor.vehicleKind ?? 'car') === 'car'
   if (!run.escortBoarded) {
-    if (actor.mode === 'vehicle' && Math.hypot(spec.from.x - actor.x, spec.from.z - actor.z) <= radius) {
+    if (inCar && Math.hypot(spec.from.x - actor.x, spec.from.z - actor.z) <= radius) {
       run.escortBoarded = true
+      run.escortCar = { id: actor.vehicleId, x: actor.x, z: actor.z }
       events.push({ type: 'escort-board', passenger: spec.passenger || null })
     }
     return
+  }
+  const compliance = actor.compliance ?? 0
+  if (spec.failIfComplianceAtLeast != null && compliance >= spec.failIfComplianceAtLeast) {
+    run.status = 'failed'
+    events.push({ type: 'failed', line: spec.failLine || 'm-escort-fail' })
+    return
+  }
+  // A delivered car can be retired by the valet. Keep the mission clock,
+  // but make pickup available again instead of pointing to a vanished car.
+  if (actor.escortCarRemoved) {
+    run.escortBoarded = run.escortWaiting = false
+    run.escortCar = null
+    events.push({ type: 'escort-pickup' })
+    return
+  }
+  const waiting = !inCar || actor.vehicleId !== run.escortCar?.id
+  if (waiting !== run.escortWaiting) {
+    run.escortWaiting = waiting
+    events.push({ type: waiting ? 'escort-return' : 'escort-resume' })
+  }
+  if (waiting) return
+  if (run.escortCar) {
+    run.escortCar.x = actor.x
+    run.escortCar.z = actor.z
   }
   const speed = actor.speed || 0
   if (speed > (spec.speedLimit || 22)) {
@@ -305,12 +333,6 @@ function stepEscort(run, actor, events) {
         complianceDelta: spec.onSpeed?.complianceDelta || 0,
       })
     }
-  }
-  const compliance = actor.compliance ?? 0
-  if (spec.failIfComplianceAtLeast != null && compliance >= spec.failIfComplianceAtLeast) {
-    run.status = 'failed'
-    events.push({ type: 'failed', line: spec.failLine || 'm-escort-fail' })
-    return
   }
   if (Math.hypot(spec.to.x - actor.x, spec.to.z - actor.z) <= radius) {
     markKind(run, 'escort')
@@ -468,6 +490,10 @@ export function nextMissionPoint(run, actor) {
     return remaining[0]
   }
   if (run.escort && !kindDone(run, 'escort')) {
+    if (run.escortWaiting) {
+      const { x, z } = run.escortCar
+      return { point: { x, z }, index: 0, kind: 'escort' }
+    }
     const point = run.escortBoarded ? run.escort.to : run.escort.from
     return { point, index: run.escortBoarded ? 1 : 0, kind: 'escort' }
   }
@@ -526,6 +552,7 @@ export function formatObjective(run, templates = {}) {
       .replace('{bars}', String(run.rhythm.bars || 0)))
   }
   if (run.escort && !kindDone(run, 'escort')) {
+    if (run.escortWaiting) return withClock('RETURN TO YOUR CAR')
     const verb = run.escortBoarded ? (templates.escort || 'DELIVER YOUR PASSENGER') : 'PICK UP YOUR PASSENGER'
     return withClock(verb)
   }

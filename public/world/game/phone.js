@@ -15,7 +15,8 @@ import { setObjective, setWaypoint } from './hud.js'
 import { openMissions } from './missions.js'
 import { tapesSnapshot } from './tapes.js'
 import { dropGig, gigBoard, gigSnapshot, startGig } from './gigs.js'
-import { ARCADE } from './arcade-core.js'
+import { ARCADE, ARCADE_DOOR } from './arcade-core.js'
+import { riverLanding } from './landing-core.js'
 import { lifeSnapshot, markTextsRead, noteTapeTip, pay, textThread } from './life.js'
 import { wardrobeSnapshot } from './wardrobe.js'
 import { resolveLook } from '../engine/player-look-core.js'
@@ -61,6 +62,11 @@ export function initPhone(options) {
     nav.append(button)
     return button
   })
+  const shortcut = document.getElementById('phone-river')
+  if (shortcut) {
+    shortcut.addEventListener('click', () => show('river'))
+    tabs.push(shortcut)
+  }
   document.getElementById('phone-close')?.addEventListener('click', () => deps.close())
   root.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); deps.close(); return }
@@ -100,7 +106,7 @@ function show(id) {
   }
   panel.replaceChildren()
   panel.dataset.phoneApp = id
-  ;({ radio, tapes, contacts, lab, arcade, map, gigs, texts, me, camera, news })[id]()
+  ;({ radio, river, tapes, contacts, lab, arcade, map, gigs, texts, me, camera, news })[id]()
 }
 
 function heading(text, note) {
@@ -144,6 +150,19 @@ function radio() {
     row(`${station.id} · ${station.name}`, tuned ? 'On air' : station.tagline, () => { deps.tune(index); show('radio') }, { pressed: tuned })
   })
   if (state.radio.on) row('Radio off', null, () => { deps.radioOff(); show('radio') })
+}
+
+function river() {
+  const job = state.mission.active || gigSnapshot()
+  const busy = Boolean(job || state.interior)
+  heading('East River', job ? 'Finish the job first.' :
+    state.interior ? 'Step outside first.' : 'Look for the orange sun on the promenade, west of the courts.')
+  row('Board the boat', 'Take a ride or cast a line. Come back to this spot.', deps.boardRiver, { disabled: busy })
+  row('Route to the landing', 'Brooklyn Heights Promenade', () => {
+    setWaypoint(riverLanding(data.world), 'East River Landing', 'map')
+    setObjective('EAST RIVER · BOARD AT THE SIGN')
+    deps.close()
+  }, { disabled: busy })
 }
 
 function tapes() {
@@ -195,13 +214,15 @@ function lab() {
 function arcade() {
   const job = state.mission.active || gigSnapshot()
   const busy = Boolean(job || state.interior)
-  heading('Willow Place Arcade', job ? 'Finish your job to use the arcade.' :
-    state.interior ? 'Step outside to play.' : 'Play now or follow a route to a street cabinet.')
+  heading(ARCADE_DOOR.name, job ? 'Finish your job to use the arcade.' :
+    state.interior ? 'Step outside to play.' : 'Walk in through Spin Cycle or pick a game below.')
   const route = (point, label) => {
     setWaypoint(point, label, 'map')
     setObjective('GO TO · ' + label.toUpperCase())
     deps.close()
   }
+  row('Enter the arcade bar', 'All six machines on free play', () => deps.openArcade('menu'), { disabled: busy })
+  row('Route to the arcade bar', 'Spin Cycle on Willow Place', () => route(ARCADE_DOOR, ARCADE_DOOR.name), { disabled: busy })
   for (const stop of ARCADE) {
     const pair = document.createElement('div')
     pair.className = 'phone-arcade'

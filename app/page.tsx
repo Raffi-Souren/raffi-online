@@ -120,6 +120,7 @@ export default function Home() {
   // Keep World and terminal sessions in stable slots, including after closing.
   // A close removes their taskbar entry; a minimize keeps it available to restore.
   const [worldLaunched, setWorldLaunched] = useState(false)
+  const [worldFromWindow, setWorldFromWindow] = useState(false)
   const [worldCheatRequest, setWorldCheatRequest] = useState<{ id: number; code: string | null } | null>(null)
   // Closing the terminal ends its request, while its mounted session survives.
   // Minimizing only hides the shell, so a running request can still finish.
@@ -382,6 +383,7 @@ export default function Home() {
       case "world":
         return (
           <RaffiWorldWindow
+            fromWindow={worldFromWindow}
             inRoom={inRoom}
             isOpen={openWindows.world}
             cheatRequest={worldCheatRequest}
@@ -487,8 +489,9 @@ export default function Home() {
     setShowStartMenu(!showStartMenu)
   }
 
-  const leaveRoom = (to: RoomDestination) => {
+  const leaveRoom = (to: RoomDestination, fromWindow = false) => {
     setInRoom(false)
+    if (to === "world" && !worldLaunched) setWorldFromWindow(fromWindow)
     const url = new URL(window.location.href)
     if (url.searchParams.get("app") === "room") {
       url.searchParams.delete("app")

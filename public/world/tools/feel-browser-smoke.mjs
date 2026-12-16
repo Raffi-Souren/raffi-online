@@ -2,7 +2,7 @@
 
 /**
  * Feel pass smoke: wall slide, corner hold, pedestrian bump, pole sway, car
- * impact and reduced motion, all driven by real held keys in a production
+ * impact, reduced motion and a standing jump, driven by real held keys in a production
  * build. Every wait and measurement is in simulation time (state.time /
  * state.frame), so a CPU-only CI renderer at a few frames per second measures
  * the same thing as a laptop GPU. Test walls are placed in an open, off-road
@@ -23,6 +23,7 @@ if (process.env.RAFFI_FUNCTIONAL_TIER) url.searchParams.set('tier', process.env.
 
 const browser = await chromium.launch({
   headless: true,
+  executablePath: process.env.RAFFI_AUDIT_CHROME || undefined,
   args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
 })
 const errors = []
@@ -362,6 +363,26 @@ try {
   assert.equal(report.reducedMotion.maxShake, 0, 'shake under reduced motion: ' + JSON.stringify(report.reducedMotion))
   assert.equal(report.reducedMotion.maxBob, 0, 'head bob under reduced motion: ' + JSON.stringify(report.reducedMotion))
   assert.equal(report.reducedMotion.wobbles, 0, 'pole sway under reduced motion: ' + JSON.stringify(report.reducedMotion))
+
+  // Hold past touchdown. One Space edge must give one full jump, then let Raf
+  // stand still. Start at the middle of the open site, clear of both walls.
+  await place({ x: site.x, z: site.z, yaw: 0 })
+  stop = await record('jump', `
+    const p = ctx.state.player
+    return { y: p.y, phase: p.traversal?.phase, grounded: p.traversal?.grounded }`)
+  await hold(['Space'], 1.25)
+  await simWait(0.2)
+  samples = await stop()
+  const flights = samples.filter((s, i) => s.phase === 'air' && samples[i - 1]?.phase !== 'air')
+  report.jump = {
+    flights: flights.length,
+    height: Math.max(...samples.map((s) => s.y)) - samples[0].y,
+    landing: samples.at(-1),
+  }
+  assert.equal(report.jump.flights, 1, 'holding jump should launch once: ' + JSON.stringify(report.jump))
+  assert.ok(report.jump.height > 0.9, 'held jump missed its crest: ' + JSON.stringify(report.jump))
+  assert.equal(report.jump.landing.grounded, true, 'failed to land: ' + JSON.stringify(report.jump))
+  assert.ok(Math.abs(report.jump.landing.y - samples[0].y) < 0.01, 'ground height changed after landing')
 
   assert.deepEqual(errors, [])
   report.passed = true

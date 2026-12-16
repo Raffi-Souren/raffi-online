@@ -95,6 +95,18 @@ async function finishRewardDialogue(page) {
   assert.fail('The mission-complete dialogue never released control through normal E/touch input')
 }
 
+// Closing the decks and reaching the exit both resolve on a simulation tick.
+// Require the on-foot reward to appear before sending the player's NEXT input.
+async function readMissionReward(page, id) {
+  await page.waitForFunction(
+    (missionId) => window.RAFFI_WORLD.missionSnapshot().completed.includes(missionId)
+      && window.__CAMPAIGN_DIALOGUE__.isDialogueBlocking(),
+    id,
+    { timeout: 15_000 },
+  )
+  await finishRewardDialogue(page)
+}
+
 async function startOfferedAndAccept(page, id) {
   const spec = missions.missions.find((mission) => mission.id === id)
   if (await page.evaluate(() => Boolean(window.RAFFI_WORLD.getState().player.vehicle))) await pressKey(page, 'e')
@@ -229,8 +241,7 @@ try {
   assert.equal(played.status, 'cleared', 'set-time: ' + JSON.stringify(played))
   await page.click('#st-continue')
   await page.waitForFunction(() => !window.RAFFI_WORLD.missionSnapshot().setOpen)
-  await page.waitForTimeout(80)
-  await finishDialogue(page)
+  await readMissionReward(page, 'set-time')
   snap = await page.evaluate(() => window.RAFFI_WORLD.missionSnapshot())
   assert.ok(snap.completed.includes('set-time'), 'set-time: ' + JSON.stringify(snap))
   assert.equal(snap.interior, null)
@@ -241,8 +252,7 @@ try {
   snap = await page.evaluate(() => window.RAFFI_WORLD.missionSnapshot())
   assert.equal(snap.interior, 'mainframe')
   await page.evaluate(({ x, z }) => window.RAFFI_WORLD.teleport(x, z), { x: 0, z: -48 })
-  await page.waitForTimeout(280)
-  await finishDialogue(page)
+  await readMissionReward(page, 'cold-boot')
   snap = await page.evaluate(() => window.RAFFI_WORLD.missionSnapshot())
   assert.ok(snap.completed.includes('cold-boot'), 'cold-boot: ' + JSON.stringify(snap))
 

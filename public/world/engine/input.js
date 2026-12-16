@@ -28,6 +28,10 @@ export const input = {
    */
   drive: { x: 0, y: 0 },
   run: false,
+  jump: false,
+  jumpPressed: false,
+  slide: false,
+  slidePressed: false,
   handbrake: false,
   throttle: 0,
   brake: 0,
@@ -51,6 +55,8 @@ const keyMap = {
   KeyE: 'action', Enter: 'action',
   KeyF: 'second',
   KeyJ: 'punch',
+  KeyK: 'jump',
+  KeyZ: 'slide',
   KeyR: 'radio',
   KeyM: 'map',
   KeyP: 'phone',
@@ -71,16 +77,33 @@ function keyHeld(name) {
 }
 let lastForwardTap = -Infinity
 let forwardRun = false
+let jumpingWithSpace = false
+let triggerSlide = false
 
 // ------------------------------------------------------------- gamepad ---
 
 let padHeld = new Set()
 
-/** Reads the first standard gamepad and turns its buttons into presses and releases. */
-function pollPad() {
+function currentPad() {
   let pads = null
   try { pads = typeof navigator !== 'undefined' && navigator.getGamepads ? navigator.getGamepads() : null } catch { pads = null }
-  const pad = readPad(firstPad(pads))
+  return readPad(firstPad(pads))
+}
+
+/** Share held buttons across the dialog boundary so opening and closing
+ * presses fire once. Keep all gameplay effects, including zoom, suspended. */
+export function pollDialogPad() {
+  const previous = padHeld
+  padHeld = currentPad().held
+  for (const name of ['second', 'pause', 'action', 'punch']) {
+    if (padHeld.has(name) && !previous.has(name)) return name
+  }
+  return null
+}
+
+/** Reads the first standard gamepad and turns its buttons into presses and releases. */
+function pollPad() {
+  const pad = currentPad()
   for (const name of pad.held) {
     if (padHeld.has(name)) continue
     // The D-pad's zoom steps the camera out, and wraps back in.
@@ -104,6 +127,21 @@ export function consume(name) {
 }
 
 export function isHeld(name) { return input.held.has(name) }
+
+// Decide what Space does on keydown, once. Moving through a ride prompt
+// mid-jump must not cut a climb short, and braking must not launch a jump.
+// Keep a quick tap until the first physics tick, even on a 120 Hz display.
+export function updateTraversalInput(enabled, freeSpacePress) {
+  if (!enabled) {
+    input.jump = input.jumpPressed = input.slide = input.slidePressed = jumpingWithSpace = false
+    return
+  }
+  jumpingWithSpace = (jumpingWithSpace || freeSpacePress) && isHeld('space')
+  input.jump = jumpingWithSpace || isHeld('jump') || isHeld('handbrake')
+  input.jumpPressed ||= freeSpacePress || input.pressed.has('jump') || input.pressed.has('handbrake')
+  input.slide = isHeld('slide') || triggerSlide
+  input.slidePressed ||= input.slide || input.pressed.has('slide')
+}
 
 function press(name, owner) {
   if (!actionOwners.has(name)) actionOwners.set(name, new Set())
@@ -307,6 +345,8 @@ export function resetInput() {
   input.throttle = 0
   input.brake = 0
   input.run = false
+  updateTraversalInput(false, false)
+  triggerSlide = false
   input.handbrake = false
   stick.id = null
   stick.x = 0
@@ -343,6 +383,8 @@ export function initInput(elements) {
   bindButton(els.action, 'primary')
   bindButton(els.second, 'second')
   bindButton(els.punch, 'punch')
+  bindButton(els.jump, 'jump')
+  bindButton(els.slide, 'slide')
   bindButton(els.handbrake, 'handbrake')
   bindButton(els.radio, 'radio')
   bindButton(els.cam, 'cam')
@@ -364,6 +406,7 @@ export function initInput(elements) {
  */
 export function updateInput(mode, vehicleKind = null) {
   const pad = pollPad()
+  triggerSlide = pad.brake > 0.55
   let mx = 0
   let my = 0
 

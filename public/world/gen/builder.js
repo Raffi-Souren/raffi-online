@@ -521,6 +521,7 @@ function buildChunkedOpaque(builder, material, name, kind = 'opaque') {
     // Tag for runtime fog depth cull (opaque city only).
     mesh.userData.opaqueChunk = true
     mesh.userData.chunkKey = part.key
+    if (kind === 'opaque' && part.walls) mesh.userData.walls = part.walls
     meshes.push(mesh)
   }
   return meshes

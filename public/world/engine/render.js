@@ -10,8 +10,16 @@ import { CSM } from '../vendor/csm/CSM.js'
 import { applyUrbanSurfaceShader } from './urban-assets.js'
 import { createFoliageMaterial, addFoliageMotion, updateFoliageCell, foliageTime, foliageWind } from '../gen/foliage.js'
 import { addPropWobble } from './prop-wobble.js'
-import { data, state, device, query, lerp, clamp, makeRng } from './state.js'
-import { TIERS, classifyGpu, startPlan, applyLearnedCeiling, readLearnedCeiling, createGovernor, stepGovernor } from './quality-core.js'
+import { data, state, device, query, currentHour, lerp, clamp, makeRng } from './state.js'
+import { TIERS, cinematicQuality, canShadowCascade, classifyGpu, startPlan, applyLearnedCeiling, readLearnedCeiling, createGovernor, stepGovernor } from './quality-core.js'
+
+import { cam } from './camera.js'
+import { cityGrade, blueHour, outdoorLight, districtLook } from './atmosphere-core.js'
+import { createRiverSky, riverTexture, RIVER } from './river-sky.js'
+import { createRain } from './rain.js'
+import { createStreetDetails } from '../gen/street-details.js'
+import { CSM_FAR, cascadeBoxVisible } from './city-visibility-core.js'
+import { PUDDLES } from './puddles.js'
 
 export const gfx = {
   renderer: null, scene: null, rt: null, post: null,
@@ -21,7 +29,7 @@ export const gfx = {
 
 const gradeColorA = new THREE.Color()
 const gradeColorB = new THREE.Color()
-const sunDirection = new THREE.Vector3(-0.45, 0.78, -0.44).normalize()
+export const sunDirection = new THREE.Vector3(-0.45, 0.78, -0.44).normalize()
 const cameraPosition = new THREE.Vector3()
 const trackedMeshes = new WeakSet()
 let lastShadowTime = -Infinity
@@ -29,6 +37,12 @@ let environmentGrade = null
 let pmrem = null
 let waterTime = null
 let sky = null
+let simpleSky, riverSky, streetDetails, rainfall, gradeState
+let daylight = outdoorLight('haze', null, 1, 0, false)
+const river = {
+  uRiver: { value: null }, uEvening: { value: 0 }, uRiverHaze: { value: new THREE.Color() },
+}
+const rainFilm = { value: 0 }
 let csm = null
 let csmProjection = ''
 /**
@@ -122,6 +136,9 @@ export function setQuality(preset, { automatic = false } = {}) {
   if (gfx.rt.samples !== q.samples) {
     gfx.rt.samples = q.samples
     gfx.rt.dispose()
+    // Invalidate the cached framebuffer binding too. Reusing a stale MSAA
+    // binding on the way back to Balanced can leave the scene without depth.
+    gfx.renderer.resetState()
   }
   gfx.post.setBloomEnabled(q.bloom)
   gfx.post.setBloomLevels(q.bloomLevels)
@@ -138,6 +155,9 @@ export function setQuality(preset, { automatic = false } = {}) {
     })
   }
   applyMaterialTier()
+  if (gradeState && previous.tier !== q.tier) {
+    applyGrade(gradeState.id, gradeState.t, gradeState.fromId)
+  }
   lastShadowTime = -Infinity
   resize()
   if (!automatic) { try { localStorage.setItem('raffi-world-graphics', preset) } catch {} }
@@ -257,6 +277,10 @@ export function initRenderer(canvas) {
   sun.shadow.autoUpdate = false
   scene.add(hemi, sun, sun.target)
   sky = createSky()
+  simpleSky = sky.material
+  riverSky = streetDetails = gradeState = null
+  gfx.city = null
+  rainfall = createRain(scene)
   scene.add(sky)
 
   gfx.renderer = renderer
@@ -328,6 +352,7 @@ function createVertexLitMaterial(base, role, surfaces = null) {
 function applyMaterialTier() {
   if (!gfx.materialSets) return
   const next = gfx.quality.tier === 'performance' ? gfx.materialSets.low : gfx.materialSets.physical
+  if (next === gfx.materialSets.physical) void gfx.ensureSurfaceDetail?.()
   for (const key of ['opaque', 'actor', 'water', 'foliage']) gfx.materials[key] = next[key]
   gfx.scene.traverse((object) => {
     const role = object.material?.userData?.worldRole
@@ -343,12 +368,13 @@ function createWaterMaterial() {
   waterTime = { value: 0 }
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uWaterTime = waterTime
+    Object.assign(shader.uniforms, river)
     shader.vertexShader = 'varying vec3 vWaterWorld;\n' + shader.vertexShader
     shader.vertexShader = shader.vertexShader.replace('#include <worldpos_vertex>', `
       #include <worldpos_vertex>
       vWaterWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;
     `)
-    shader.fragmentShader = 'uniform float uWaterTime;\nvarying vec3 vWaterWorld;\n' + shader.fragmentShader
+    shader.fragmentShader = RIVER + 'uniform float uWaterTime;\nvarying vec3 vWaterWorld;\n' + shader.fragmentShader
     shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_maps>', `
       #include <normal_fragment_maps>
       vec2 p = vWaterWorld.xz;
@@ -360,14 +386,22 @@ function createWaterMaterial() {
                + sin(p.y * 1.37 + p.x * 0.71 - t * 1.09) * 0.045;
       normal = normalize(mat3(viewMatrix) * vec3(nx, 1.0, nz));
     `)
+    shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
+      // Ripple the same skyline that rises above the horizon.
+      vec3 ray = reflect(normalize(vWaterWorld - cameraPosition), normalize(vec3(nx * 0.32, 1.0, nz * 0.38)));
+      float graze = pow(1.0 - clamp(ray.y, 0.0, 1.0), 3.0);
+      outgoingLight = mix(outgoingLight, distantShore(uRiverHaze, ray), 0.54 * graze);
+      #include <opaque_fragment>
+    `)
   }
-  material.customProgramCacheKey = () => 'world-water-waves-v1'
+  material.customProgramCacheKey = () => 'world-water-waves-v2'
   return material
 }
 
 /** Shared physical materials retain original geometry, vertex AO and atlas. */
 export function initMaterials(atlasTexture, channels = {}) {
   gfx.atlas = atlasTexture
+  gfx.ensureSurfaceDetail = channels.urbanSurfaces?.ensureDetail
   localLightSources = channels.lightSources || atlasTexture.userData.lightSources || []
   windowLights = channels.windowLights || []
   lightSelection = createLightSelector()
@@ -408,22 +442,28 @@ export function initMaterials(atlasTexture, channels = {}) {
   const city = gfx.materials.opaque
   city.onBeforeCompile = (shader) => {
     shader.uniforms.uWetness = wetness
+    shader.uniforms.uRainFilm = rainFilm
     shader.vertexShader = 'varying vec3 vSurfaceWorld;\nvarying float vSurfaceUp;\n' + shader.vertexShader
     shader.vertexShader = shader.vertexShader.replace('#include <worldpos_vertex>', `
       #include <worldpos_vertex>
       vSurfaceWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;
       vSurfaceUp = max(0.0, (mat3(modelMatrix) * normal).y);
     `)
-    shader.fragmentShader = 'uniform float uWetness;\nvarying vec3 vSurfaceWorld;\nvarying float vSurfaceUp;\n' + shader.fragmentShader
+    shader.fragmentShader = PUDDLES + 'uniform float uWetness, uRainFilm;\nvarying vec3 vSurfaceWorld;\nvarying float vSurfaceUp;\n' + shader.fragmentShader
     shader.fragmentShader = shader.fragmentShader.replace('#include <roughnessmap_fragment>', `
       #include <roughnessmap_fragment>
       float surfaceWet = uWetness * vSurfaceUp * (1.0 - smoothstep(0.45, 1.6, vSurfaceWorld.y));
       roughnessFactor = mix(roughnessFactor, 0.14, surfaceWet);
       diffuseColor.rgb *= 1.0 - surfaceWet * 0.18;
+      if (uRainFilm > 0.01 && vSurfaceUp > 0.9 && abs(vSurfaceWorld.y) < 0.09) {
+        float pool = uRainFilm * puddleMask(vSurfaceWorld.xz);
+        roughnessFactor = mix(roughnessFactor, 0.068, pool);
+        diffuseColor.rgb *= 1.0 - 0.16 * uRainFilm - 0.26 * pool;
+      }
     `)
     applyUrbanSurfaceShader(shader, channels.urbanSurfaces)
   }
-  city.customProgramCacheKey = () => 'world-wet-ground-v1:' + !!channels.urbanSurfaces
+  city.customProgramCacheKey = () => 'world-wet-ground-v2:' + !!channels.urbanSurfaces
   gfx.materials.actor.onBeforeCompile = (shader) => {
     shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>', `
       #include <emissivemap_fragment>
@@ -463,6 +503,10 @@ function blendGrade(from, to, amount) {
     y: lerp(from.keyDir.y, to.keyDir.y, amount),
     z: lerp(from.keyDir.z, to.keyDir.z, amount),
   }
+  if (from.lighting && to.lighting) {
+    blended.lighting = {}
+    for (const key of Object.keys(to.lighting)) blended.lighting[key] = lerp(from.lighting[key], to.lighting[key], amount)
+  }
   for (const key of Object.keys(to.post || {})) blended.post[key] = lerp(from.post?.[key] ?? to.post[key], to.post[key], amount)
   return blended
 }
@@ -471,8 +515,8 @@ function blendGrade(from, to, amount) {
  * Colour textures enter as sRGB; PMREM's output remains linear HDR. Besides
  * the sky it carries the sun's glow and a ring of city skyline, lit windows
  * after dark, so car paint, glass and wet streets reflect a city. */
-function updateEnvironment(grade, id) {
-  if (!pmrem || environmentGrade === id) return
+function updateEnvironment(grade, id, key) {
+  if (!pmrem || environmentGrade === key) return
   const W = 512, H = 256, horizon = H / 2
   const canvas = document.createElement('canvas')
   canvas.width = W
@@ -531,7 +575,7 @@ function updateEnvironment(grade, id) {
   gfx.scene.environment = environment.texture
   gfx.environment?.dispose()
   gfx.environment = environment
-  environmentGrade = id
+  environmentGrade = key
 }
 
 const LIGHT_LEVELS = {
@@ -543,23 +587,43 @@ const LIGHT_LEVELS = {
   mainframe: { sun: 0.65, sky: 1.7, env: 0.55, disk: 0 },
 }
 
-function lightLevels(id) {
-  return { ...(LIGHT_LEVELS[id] || LIGHT_LEVELS.dusk), ...data.world.grades[id]?.lighting }
+function duskMix(leavingDusk = false) {
+  const now = new Date()
+  const minute = query.clock === 'local' ? now.getMinutes() : now.getUTCMinutes()
+  return blueHour(currentHour(now), query.hour == null ? minute : 0, leavingDusk)
+}
+
+// Dusk stays the same game grade all evening. Refresh its daylight once a
+// minute, including when the grade has been pinned in the pause menu.
+export function refreshDusk() {
+  if (gradeState?.id !== 'dusk' || gradeState.t < 1 || !gradeState.enabled) return
+  if (duskMix() !== gradeState.blue) applyGrade('dusk')
+}
+
+function outdoorGrade(id, enabled, blue) {
+  const base = data.world.grades[id] || data.world.grades.dusk
+  if (!enabled) return base
+  const gold = cityGrade(base, id)
+  if (!blue || id !== 'dusk') return gold
+  return blendGrade(gold, cityGrade(base, id, true), blue)
 }
 
 export function applyGrade(id, blend = 1, fromId = null) {
-  const grades = data.world.grades
-  const g = grades[id] || grades.dusk
-  const from = fromId ? grades[fromId] || g : g
   const t = clamp(blend, 0, 1)
+  const enabled = cinematicQuality(gfx.quality.tier).atmosphere && !state.interior && id !== 'mainframe'
+  const blue = enabled && (id === 'dusk' || fromId === 'dusk') ? duskMix(id !== 'dusk') : 0
+  gradeState = { id, t, fromId, blue, enabled }
+  daylight = outdoorLight(id, fromId, t, blue, enabled)
+  const g = outdoorGrade(id, enabled, blue)
+  const from = fromId ? outdoorGrade(fromId, enabled, blue) : g
   const fog = gfx.scene.fog
   fog.color.set(from.fogColor).lerp(gradeColorA.set(g.fogColor), t)
   fog.near = lerp(from.fogNear, g.fogNear, t)
   fog.far = lerp(from.fogFar, g.fogFar, t)
   if (state.interior?.fog === false) { fog.near = 1000; fog.far = 4000 }
   const blended = blendGrade(from, g, t)
-  const level = lightLevels(id)
-  const previous = fromId ? lightLevels(fromId) : level
+  const level = { ...(LIGHT_LEVELS[id] || LIGHT_LEVELS.dusk), ...g.lighting }
+  const previous = fromId ? { ...(LIGHT_LEVELS[fromId] || LIGHT_LEVELS.dusk), ...from.lighting } : level
   const { sun, hemi } = gfx.lighting
   sun.color.set(blended.key)
   sun.intensity = lerp(previous.sun, level.sun, t)
@@ -584,21 +648,25 @@ export function applyGrade(id, blend = 1, fromId = null) {
   }
   lowLightUniforms.uLowKey.value.copy(sun.color)
   lowLightUniforms.uLowFill.value.copy(hemi.color)
-  const nightAmount = (grade) => grade === 'night' || grade === 'mainframe' ? 1 : grade === 'dusk' ? 0.5 : 0
-  localLightMix = lerp(nightAmount(fromId || id), nightAmount(id), t)
+  localLightMix = daylight.lamps
+  river.uEvening.value = localLightMix
+  river.uRiverHaze.value.copy(fog.color)
+  rainFilm.value = daylight.rain
   for (const update of windowLights) update(localLightMix)
   // Daytime glass bulbs remain visible, but no longer read as white light balls.
   // Emission and pooled lights follow the same sun/night transition.
   gfx.materials.emissive?.color.setScalar(lerp(0.32, 2.7, localLightMix))
   if (gfx.materialSets?.physical.actor) gfx.materialSets.physical.actor.emissiveIntensity = lerp(0.12, 2.7, localLightMix)
-  const districtWetness = data.blocks.districts[state.district]?.wetness ?? (state.district === 'strip' ? 0.94 : 0.52)
-  wetness.value = state.interior ? 0 : (blended.post?.wetness ?? localLightMix * districtWetness)
+  gradeState.wetness = blended.post?.wetness
+  refreshWetness()
   // Avoid allocating/regenerating PMREM on every frame of a transition.
-  if (!gfx.environment || t >= 1) updateEnvironment(blended, id)
+  if (!gfx.environment || t >= 1) updateEnvironment(blended, id, id + ':' + enabled + ':' + Math.floor(blue * 4))
   lastShadowTime = -Infinity
 }
 
 export function resize() {
+  // The separate arcade room inherits this frame's tier when the city pauses.
+  if (gfx.canvas.dataset) gfx.canvas.dataset.worldTier = gfx.quality.tier
   const w = gfx.canvas.clientWidth || window.innerWidth
   const h = gfx.canvas.clientHeight || window.innerHeight
   gfx.renderer.setSize(w, h, false)
@@ -619,13 +687,59 @@ function syncPresent(w, h, internal) {
   gfx.post.setPresent({ antialias: gfx.quality.antialias, sharpen: (gfx.quality.antialias ? 0.08 : 0) + recover })
 }
 
+function refreshWetness() {
+  const districtWetness = data.blocks.districts[state.district]?.wetness ?? (state.district === 'strip' ? 0.94 : 0.52)
+  wetness.value = state.interior ? 0 : (gradeState.wetness ?? localLightMix * districtWetness)
+  gradeState.district = state.district
+  gradeState.bounds = data.world.districts.find(d => d.id === state.district)?.bounds
+}
+
+const options = {}
+function updateCity(camera) {
+  const tier = gfx.quality.tier
+  const quality = cinematicQuality(tier)
+  const interior = !!state.interior || gradeState?.id === 'mainframe'
+  const active = quality.atmosphere && !interior
+  const reducedMotion = cam.reducedMotion
+  if (gradeState && gradeState.district !== state.district) refreshWetness()
+  Object.assign(options, quality, daylight)
+  options.tier = tier
+  options.interior = interior
+  options.reducedMotion = reducedMotion
+  options.time = state.time
+  options.vehicles = gfx.city?.vehicles
+  options.sun = sunDirection
+  options.haze = gfx.scene.fog.color
+  if (active) {
+    options.tint = districtLook(state.district, gradeState?.bounds, state.player.x, state.player.z)
+    if (!riverSky) {
+      river.uRiver.value ??= riverTexture()
+      riverSky = createRiverSky(simpleSky, river)
+    }
+    const uniforms = riverSky.uniforms
+    uniforms.uGold.value = daylight.golden
+    uniforms.uBlue.value = daylight.blue
+    uniforms.uNight.value = daylight.night
+    uniforms.uDrift.value = reducedMotion ? 0 : state.time
+    if (!streetDetails && gfx.city?.districts) streetDetails = createStreetDetails(gfx.city, gfx.scene)
+  }
+  // The old geometric backdrop is still the cheapest option on phones.
+  // The panorama already contains the far towers, so never stack the two.
+  sky.material = active && camera.isPerspectiveCamera ? riverSky : simpleSky
+  if (gfx.city?.fogCards) gfx.city.fogCards.visible = sky.material === simpleSky
+  streetDetails?.update(camera, options)
+  rainfall.update(camera, options)
+  gfx.post.setCinematic(options)
+}
+
 function updateLighting(camera) {
   const { sun } = gfx.lighting
   camera.getWorldPosition(cameraPosition)
   sky.position.copy(cameraPosition)
   sky.scale.setScalar(camera.isPerspectiveCamera ? Math.min(1200, camera.far * 0.94) : 1200)
   sky.visible = !state.interior
-  if (waterTime) waterTime.value = state.time
+  updateCity(camera)
+  if (waterTime) waterTime.value = cam.reducedMotion && gfx.quality.tier !== 'performance' ? 0 : state.time
   foliageTime.value = state.time
   foliageWind.value = gfx.quality.tier === 'performance' ? 0 : 1
   gfx.scene.traverse((object) => {
@@ -724,6 +838,32 @@ function removeCascades() {
   lastShadowTime = -Infinity
 }
 
+// Each directional shadow camera sees a much larger volume than its slice
+// of the picture. Keep Three's light-space test, then reject only rigid
+// casters whose shadows cannot reach the slice, even from off screen.
+function restrictCascadeCasters(cascades, index) {
+  const frustum = cascades.lights[index].shadow.getFrustum()
+  const intersects = frustum.intersectsObject.bind(frustum)
+  const sphere = new THREE.Sphere()
+  frustum.intersectsObject = object => {
+    if (!intersects(object)) return false
+    const bounds = object.boundingSphere || object.geometry?.boundingSphere
+    if (!bounds || object.isSkinnedMesh || object.isInstancedMesh || object.customDepthMaterial ||
+        object.morphTargetInfluences || object.userData.actorBatch || object.userData.foliage) return true
+
+    const camera = cascades.camera
+    if (!cascadeBoxVisible(object, frustum, camera, sunDirection,
+      cascades.breaks[index - 1] || 0, cascades.breaks[index], cascades.maxFar)) return false
+    sphere.copy(bounds).applyMatrix4(object.matrixWorld).applyMatrix4(camera.matrixWorldInverse)
+    const view = camera.matrixWorldInverse.elements
+    // Depth increases along camera -Z. The shadow travels away from the sun.
+    const travel = view[2] * sunDirection.x + view[6] * sunDirection.y + view[10] * sunDirection.z
+    const span = Math.min(camera.far, cascades.maxFar) - camera.near
+    return canShadowCascade(-sphere.center.z, sphere.radius, travel, span,
+      cascades.breaks[index - 1] || 0, cascades.breaks[index])
+  }
+}
+
 function updateCascades(camera) {
   const enabled = gfx.quality.csm && camera.isPerspectiveCamera && !state.interior
   if (!enabled) { removeCascades(); return false }
@@ -732,7 +872,7 @@ function updateCascades(camera) {
     gfx.lighting.sun.shadow.map?.dispose()
     gfx.lighting.sun.shadow.map = null
     csm = new CSM({
-      camera, parent: gfx.scene, cascades: 3, maxFar: 230,
+      camera, parent: gfx.scene, cascades: 3, maxFar: CSM_FAR,
       shadowMapSize: gfx.quality.cascadeShadowSize, lightDirection: sunDirection.clone().negate(),
       lightIntensity: gfx.lighting.sun.intensity, lightMargin: 250,
       lightNear: 1, lightFar: 700, shadowBias: -0.000035,
@@ -741,6 +881,7 @@ function updateCascades(camera) {
     csmGeneration++
     csm.updateFrustums()
     csm.lights.forEach((light, index) => {
+      restrictCascadeCasters(csm, index)
       light.shadow.normalBias = 0.018 + index * 0.012
       // Far cascades cover more ground per texel, so they need less radius for the same softness.
       light.shadow.radius = gfx.quality.shadowRadius / (1 + index * 0.5)

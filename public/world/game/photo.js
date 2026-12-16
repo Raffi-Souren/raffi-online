@@ -9,6 +9,8 @@
 import * as THREE from 'three'
 import { state } from '../engine/state.js'
 import { penetrationDepth } from '../engine/physics.js'
+import { cam } from '../engine/camera.js'
+import { photoLenses } from '../engine/optics-core.js'
 
 export const PHOTO_LOOKS = [
   { id: 'street', name: 'Street', filter: 'none', vignette: 0 },
@@ -21,7 +23,7 @@ const MAX_DISTANCE = 12, MIN_DISTANCE = 1.8
 const MIN_FOV = 24, MAX_FOV = 78
 
 let deps = null
-let root = null, note = null, lookButton = null, frame = null, dateEl = null
+let root = null, note = null, lookButton = null, lensButton = null, frame = null, dateEl = null
 let camera = null
 let open = false
 let look = 0
@@ -39,6 +41,13 @@ export function initPhoto(options) {
   dateEl = document.getElementById('photo-date')
   camera = new THREE.PerspectiveCamera(view.fov, 16 / 9, 0.15, 1400)
   camera.name = 'photo-camera'
+  camera.userData.photo = { lens: 'Sharp', focus: 0 }
+  lensButton = document.getElementById('photo-lens')
+  lensButton.addEventListener('click', () => {
+    const lenses = photoLenses(state.stats.quality, cam.reducedMotion)
+    camera.userData.photo.lens = lenses[(lenses.indexOf(camera.userData.photo.lens) + 1) % lenses.length]
+    applyLook()
+  })
   lookButton.addEventListener('click', () => { look = (look + 1) % PHOTO_LOOKS.length; applyLook() })
   document.getElementById('photo-wide').addEventListener('click', () => zoom(6))
   document.getElementById('photo-tight').addEventListener('click', () => zoom(-6))
@@ -95,6 +104,7 @@ export function showPhoto() {
   view.pitch = 0.22
   view.distance = 6
   view.fov = 50
+  camera.userData.photo.lens = 'Sharp'
   root.classList.remove('hidden')
   root.setAttribute('aria-hidden', 'false')
   document.body.classList.add('photo-mode')
@@ -119,7 +129,15 @@ function applyLook() {
   deps.canvas().style.filter = current.filter === 'none' ? '' : current.filter
   frame.style.setProperty('--vignette', String(current.vignette))
   dateEl.textContent = current.date ? dateStamp() : ''
-  note.textContent = 'Drag to look around. Scroll or pinch to move in.'
+  const lenses = photoLenses(state.stats.quality, cam.reducedMotion)
+  const photo = camera.userData.photo
+  if (!lenses.includes(photo.lens)) photo.lens = 'Sharp'
+  lensButton.hidden = lenses.length === 1
+  lensButton.textContent = 'Lens: ' + photo.lens
+  lensButton.setAttribute('aria-label', lensButton.textContent + '. Change lens')
+  note.textContent = photo.lens === 'Pan' ? 'A slow pan streaks lights behind you.'
+    : photo.lens === 'Portrait' ? 'Your face stays sharp. The street softens.'
+      : 'Drag to look around. Scroll or pinch to move in.'
   place()
 }
 
@@ -152,6 +170,7 @@ function place() {
     }
   }
   camera.position.set(focus.x + dx * distance, Math.max(0.5, focus.y + dy * distance), focus.z + dz * distance)
+  camera.userData.photo.focus = camera.position.distanceTo(focus)
   camera.lookAt(focus)
   camera.fov = view.fov
   const canvas = deps.canvas()
@@ -234,4 +253,4 @@ export async function snapPhoto({ download = true } = {}) {
 }
 
 /** Read-only, for smokes. */
-export const photoSnapshot = () => ({ open, look: PHOTO_LOOKS[look].id, ...view })
+export const photoSnapshot = () => ({ open, look: PHOTO_LOOKS[look].id, lens: camera?.userData.photo.lens, ...view })

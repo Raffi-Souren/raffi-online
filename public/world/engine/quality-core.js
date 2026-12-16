@@ -12,6 +12,27 @@
 
 export const TIERS = ['performance', 'balanced', 'high', 'ultra']
 
+// Resolve the *active* tier, including each change the governor makes. An
+// absent tier (early boot) must never opt a small device into a shader.
+const CITY_TIERS = TIERS.map((_, details) => Object.freeze({
+  details, atmosphere: details > 0, lens: details >= 2, reflections: details >= 2,
+}))
+export function cinematicQuality(tier) {
+  return CITY_TIERS[TIERS.indexOf(tier)] || CITY_TIERS[0]
+}
+
+// Test the swept depth of a caster, not just the caster itself. A ray
+// travelling towards the camera can cast into every nearer slice and vice
+// versa. Allow the CSM shader's half fade (0.25 * split² / 2) plus four
+// metres for filtering, small prop motion and movement between shadow ticks.
+export function canShadowCascade(depth, radius, travel, span, start, end) {
+  const near = span * (start - 0.125 * start * start)
+  const far = span * (end + 0.125 * end * end)
+  if (travel <= 0 && depth + radius + 4 < near) return false
+  if (travel >= 0 && depth - radius - 4 > far) return false
+  return true
+}
+
 export const GOVERNOR = {
   /** Frames to ignore after any change: shader compiles and resizes. */
   warmup: 90,

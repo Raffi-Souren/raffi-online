@@ -30,28 +30,44 @@ function surfaceArray(packed) {
   return texture
 }
 
+// Keep a valid texel for every material layer while a quality upgrade loads.
+// Shared uniforms update already compiled shaders, including shadow variants.
+function detailMap(loader, file, pixel) {
+  const fallback = new THREE.DataArrayTexture(new Uint8Array([...pixel, ...pixel, ...pixel, ...pixel]), 1, 1, 4)
+  fallback.needsUpdate = true
+  const uniform = { value: fallback }
+  let request
+  function load() {
+    request ??= loader.loadAsync(new URL(file, SURFACE_ROOT).href).then(packed => {
+      packed.colorSpace = THREE.NoColorSpace
+      uniform.value = surfaceArray(packed)
+      fallback.dispose()
+    }).catch(error => {
+      request = null // A later tier change can retry just this map.
+      throw error
+    })
+    return request
+  }
+  return { uniform, load }
+}
+
 /** Load the shared photographic sheets, then annotate existing atlas UV cells.
  * Geometry continues to use the same atlas and the same merged city meshes. */
-export async function prepareUrbanSurfaces(atlas) {
+export async function prepareUrbanSurfaces(atlas, tier) {
   urbanSignSources.length = 0
   atlas.signSources = urbanSignSources
   const loader = new THREE.TextureLoader()
-  const [config, albedo, normal, roughness] = await Promise.all([
+  const normal = detailMap(loader, 'normal.webp', [128, 128, 255, 255])
+  const roughness = detailMap(loader, 'roughness.webp', [192, 192, 192, 255])
+  const [config, albedo] = await Promise.all([
     fetch(new URL('surfaces.json', SURFACE_ROOT)).then((response) => {
       if (!response.ok) throw new Error('Urban material palette unavailable')
       return response.json()
     }),
     loader.loadAsync(new URL('albedo.webp', SURFACE_ROOT).href),
-    loader.loadAsync(new URL('normal.webp', SURFACE_ROOT).href),
-    loader.loadAsync(new URL('roughness.webp', SURFACE_ROOT).href),
+    ...(tier === 'performance' ? [] : [normal.load(), roughness.load()]),
   ])
   albedo.colorSpace = THREE.SRGBColorSpace
-  normal.colorSpace = roughness.colorSpace = THREE.NoColorSpace
-  for (const texture of [albedo, normal, roughness]) {
-    texture.minFilter = THREE.LinearMipmapLinearFilter
-    texture.magFilter = THREE.LinearFilter
-    texture.anisotropy = 8
-  }
   const maskSize = atlas.canvas.width
   const maskData = new Uint8Array(maskSize * maskSize * 4)
   const atlasContext = atlas.canvas.getContext('2d')
@@ -94,7 +110,9 @@ export async function prepareUrbanSurfaces(atlas) {
   mask.needsUpdate = true
   atlas.texture.needsUpdate = true
   atlas.urbanSurfaces = {
-    albedo: surfaceArray(albedo), normal: surfaceArray(normal), roughness: surfaceArray(roughness), mask,
+    albedo: surfaceArray(albedo), normal: normal.uniform, roughness: roughness.uniform, mask,
+    // A failed mid-game upgrade leaves its usable flat fallback in place.
+    ensureDetail: () => Promise.allSettled([normal.load(), roughness.load()]),
     scales: new THREE.Vector4(...config.materials.map((material) => material.metersPerRepeat)),
   }
   return atlas.urbanSurfaces
@@ -104,8 +122,8 @@ export async function prepareUrbanSurfaces(atlas) {
 export function applyUrbanSurfaceShader(shader, surfaces) {
   if (!surfaces) return
   Object.assign(shader.uniforms, {
-    uSurfaceAlbedo: { value: surfaces.albedo }, uSurfaceNormal: { value: surfaces.normal },
-    uSurfaceRoughness: { value: surfaces.roughness }, uSurfaceMask: { value: surfaces.mask },
+    uSurfaceAlbedo: { value: surfaces.albedo }, uSurfaceNormal: surfaces.normal,
+    uSurfaceRoughness: surfaces.roughness, uSurfaceMask: { value: surfaces.mask },
     uSurfaceScales: { value: surfaces.scales },
   })
   shader.vertexShader = 'varying vec3 vUrbanNormal;\n' + shader.vertexShader

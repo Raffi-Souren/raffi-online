@@ -313,6 +313,49 @@ test('ESCORT boards in-vehicle, tickets speed, and fails at the compliance cap',
   assert.equal(finish.status, 'complete')
 })
 
+test('ESCORT keeps the passenger in their original car until that car reaches the drop-off', () => {
+  const run = of(escort)
+  const { from, to, speedLimit } = run.escort
+  const car = { mode: 'vehicle', vehicleKind: 'car', vehicleId: 17 }
+  const parked = { x: to.x + 12, z: to.z }
+  stepMissionRun(run, { ...car, ...from }, 0.1)
+  stepMissionRun(run, { ...car, ...parked }, 0.1)
+  const walk = stepMissionRun(run, { mode: 'foot', ...to }, 1)
+  assert.equal(run.status, 'active', 'walking home leaves the passenger in the parked car')
+  assert.deepEqual(walk.map(event => event.type), ['escort-return'])
+  assert.deepEqual(nextMissionPoint(run).point, parked)
+  assert.match(formatObjective(run), /RETURN TO YOUR CAR/)
+  const otherCar = { ...car, vehicleId: 18, ...to, speed: speedLimit + 1 }
+  assert.deepEqual(stepMissionRun(run, otherCar, 1), [], 'no reward, repeated prompt or speeding ticket in a different car')
+  assert.equal(run.status, 'active')
+  assert.equal(run.escortBoarded, true)
+  const resume = stepMissionRun(run, { ...car, ...parked }, 1)
+  assert.deepEqual(resume.map(event => event.type), ['escort-resume'])
+  assert.deepEqual(nextMissionPoint(run).point, to)
+  assert.match(formatObjective(run), /DELIVER YOUR PASSENGER/)
+  const arrival = stepMissionRun(run, { ...car, ...to }, 1)
+  assert.deepEqual(arrival.map(event => event.type), ['escort-complete', 'complete'])
+  assert.deepEqual(stepMissionRun(run, { ...car, ...to }, 1), [])
+})
+
+test('ESCORT requires a passenger seat and recovers a removed ride at the pickup', () => {
+  const run = of(escort)
+  const { from, to } = run.escort
+  for (const vehicleKind of ['skateboard', 'scooter']) {
+    stepMissionRun(run, { mode: 'vehicle', vehicleKind, vehicleId: 23, ...from }, 0.1)
+    assert.equal(run.escortBoarded, false)
+  }
+  const car = { mode: 'vehicle', vehicleKind: 'car', vehicleId: 26 }
+  stepMissionRun(run, { ...car, ...from }, 0.1)
+  const replacement = { ...car, vehicleId: 27 }
+  stepMissionRun(run, { ...replacement, ...to, escortCarRemoved: true }, 0.1)
+  assert.equal(run.escortBoarded, false)
+  assert.deepEqual(nextMissionPoint(run).point, from)
+  stepMissionRun(run, { ...replacement, ...from }, 0.1)
+  stepMissionRun(run, { ...replacement, ...to }, 0.1)
+  assert.equal(run.status, 'complete')
+})
+
 test('SHOOTOUT is best-of-five to three with an honest-tell keeper', () => {
   const spec = shootout.objectives[0]
   const state = beginShootoutRound(createShootoutState(spec), spec, () => 0.1)

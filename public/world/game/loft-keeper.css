@@ -1,0 +1,64 @@
+/* The roof stays in view above the conversation. Native modal focus keeps
+   the stick and window shortcuts out of the two-tap call. */
+body:has(#loft-keeper[open]) :is(#hud, #side-activities) { visibility: hidden; }
+#loft-keeper {
+  position: fixed;
+  inset: auto 0 calc(16px + var(--safe-b));
+  margin: 0 auto;
+  width: min(425px, calc(100% - 24px - var(--safe-l) - var(--safe-r)));
+  max-height: calc(100dvh - 28px - var(--safe-b) - var(--safe-t));
+  padding: 14px 18px 18px;
+  background: #102338f5;
+  color: #fff4dc;
+  border: 1px solid #adcfe3;
+  border-top: 4px solid #7bc5f2;
+  border-radius: 6px;
+  box-shadow: 0 10px 40px #050b1666;
+  overflow: auto;
+  touch-action: pan-y;
+}
+#loft-keeper::backdrop { background: linear-gradient(transparent 25%, #06122360); }
+#loft-keeper header, #loft-keeper footer { display: flex; align-items: center; gap: 10px; justify-content: space-between; }
+#loft-keeper small { color: #aad9f7; font-size: 11px; font-weight: 750; letter-spacing: 0.12em; }
+#loft-keeper h2 { font-size: clamp(16px, 4vw, 20px); margin: 2px 0 0; }
+#loft-keeper p { margin: 10px 0 15px; font-size: 16px; line-height: 1.36; }
+#loft-keeper button {
+  flex: 0 0 auto;
+  min-height: 44px;
+  min-width: 44px;
+  touch-action: manipulation;
+  background: #1c3853;
+  color: #f1f6ff;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.2;
+  font-family: inherit;
+  border: 1px solid #62829d;
+  border-radius: 4px;
+  padding: 8px 12px;
+}
+#loft-keeper button:focus-visible { outline: 2px solid #fff9e5; outline-offset: 2px; }
+#loft-keeper #loft-primary { flex: 1 1 auto; border-color: var(--amber); background: var(--amber); color: var(--ink); }
+#loft-keeper #loft-close { font-size: 23px; padding: 0; border: 0; background: transparent; }
+#loft-keeper #loft-rhythm:not([hidden]) { display: flex; align-items: center; margin: 0 auto 14px; width: min(84%, 244px); }
+#loft-rhythm svg { height: 40px; margin-right: 14px; color: #b7dcf9; }
+#loft-rhythm i { flex: 1; background: #6892af; height: 2px; }
+#loft-rhythm b {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 2px solid #6892af;
+  border-radius: 50%;
+  color: #b7dcf9;
+}
+#loft-keeper[data-beat="1"] b:first-of-type,
+#loft-keeper[data-beat="2"] b:last-of-type { background: var(--amber); border-color: var(--amber); color: var(--ink); }
+@media (prefers-reduced-motion: no-preference) {
+  #loft-keeper[data-beat="1"] svg { transform: rotate(-13deg); }
+  #loft-keeper[data-beat="2"] svg { transform: rotate(13deg); }
+}
+@media (max-height: 440px) {
+  #loft-keeper { bottom: calc(6px + var(--safe-b)); padding: 8px 12px 12px; }
+  #loft-keeper p { margin: 6px 0 10px; font-size: 14px; }
+}

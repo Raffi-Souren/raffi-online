@@ -1,0 +1,42 @@
+/** Presentation rules only. The crowd simulation still owns the route, verb and facing. */
+import { cinematicQuality } from './quality-core.js'
+
+export function residentDetails(tier) {
+  return cinematicQuality(tier === 'medium' ? 'balanced' : tier === 'cinematic' ? 'ultra' : tier).details > 0
+}
+
+// Linear multipliers keep the texture and seams of the original garment.
+const DYES = [[1, 1, 1], [1.1, .77, .58], [.65, .99, 1.1], [.95, .72, .93], [.76, .95, .67]]
+const ORIGINAL = { width: 1, depth: 1, dye: DYES[0], activity: null, phase: 0 }
+
+export function residentStyle({ npcId, appearanceSeed, appearanceId, conversationCharacter, activityId, carriedItem }) {
+  // Keep the player's custom clothes and recurring hosts exactly as dressed.
+  if (appearanceId || conversationCharacter || !/^npc-\d+$/.test(npcId)) return ORIGINAL
+  let hash = 2166136261
+  for (const letter of String(appearanceSeed || npcId)) hash = Math.imul(hash ^ letter.charCodeAt(0), 16777619) >>> 0
+  const activity = carriedItem ? null
+    : ['willow-stroll', 'waterfront-walk'].includes(activityId) ? 'walk-dog'
+    : ['willow-neighbor', 'waterfront-friend'].includes(activityId) ? 'phone'
+    : null
+  return {
+    width: .96 + hash % 9 * .01, depth: .97 + hash % 7 * .01,
+    dye: DYES[hash % DYES.length], phase: (hash >>> 10) % 628 * .01, activity,
+  }
+}
+
+/** Arm eases into reading position only at stops. A stride stays tied to distance walked. */
+export function residentGesture(style, animation, speed, time, reducedMotion, dt, previous) {
+  const reading = style.activity === 'phone' && animation === 'idle'
+  const raise = reducedMotion ? Number(reading) : previous.raise + (Number(reading) - previous.raise) * (1 - Math.exp(-7 * dt))
+  const moving = ['walk', 'purposeful', 'run', 'sprint'].includes(animation)
+  const t = time + style.phase
+  const talking = animation === 'talk' && !reducedMotion
+  return {
+    raise,
+    nod: .38 * raise + (talking ? .08 * Math.sin(5 * t) * Math.sin(1.8 * t) : 0),
+    turn: talking ? .16 * Math.sin(1.6 * t) : 0,
+    stride: moving ? (previous.stride + speed * dt * 9) % (2 * Math.PI) : previous.stride,
+    wag: reducedMotion ? 0 : .068 * Math.sin(t * 8),
+    sniff: moving || reducedMotion ? 0 : .11 * Math.max(0, Math.sin(t * 2)),
+  }
+}

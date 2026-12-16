@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { GOVERNOR, TIERS, applyLearnedCeiling, classifyGpu, createGovernor, readLearnedCeiling, startPlan, stepGovernor } from '../engine/quality-core.js'
+import { GOVERNOR, TIERS, canShadowCascade, applyLearnedCeiling, classifyGpu, createGovernor, readLearnedCeiling, startPlan, stepGovernor } from '../engine/quality-core.js'
 
 test('GPUs are recognised from what WebGL reports', () => {
   const cases = [
@@ -185,4 +185,17 @@ test('120 Hz displays count as fast; one long frame does not trigger a change', 
   assert.deepEqual(run(steady, 16.6, 10, steadyClock), [])
   // Nonsense frame times are ignored outright.
   for (const bad of [0, -5, NaN, 5000]) assert.equal(stepGovernor(steady, bad, 100), null)
+})
+
+test('cascade culling preserves off-screen casters that can shadow the slice', () => {
+  const included = (depth, direction, radius = 1) => canShadowCascade(depth, radius, direction, 200, 0.25, 0.5)
+  assert.equal(included(10, -1), false)
+  assert.equal(included(10, 1), true)
+  assert.equal(included(160, 1), false)
+  assert.equal(included(160, -1), true)
+  assert.equal(included(160, 0), false)
+  assert.equal(included(75, 0), true)
+  assert.equal(included(160, 1, 55), true, 'a large building spans the boundary')
+  assert.equal(included(44, -1), true, 'near fade and filter padding')
+  assert.equal(included(111, 1), true, 'far fade and filter padding')
 })

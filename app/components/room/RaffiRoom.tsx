@@ -47,7 +47,7 @@ export type RoomDestination =
   "desktop" | "world" | "radio" | "ipod" | "studio" | "startup" | "about" | "projects" | "scores" | "research" | "articles"
 interface Props {
   desktop: RefObject<HTMLDivElement>
-  onLeave: (to: RoomDestination) => void
+  onLeave: (to: RoomDestination, fromWindow?: boolean) => void
 }
 
 const fullTour: Place[] = ["overview", "window", "bench", "mini", "ipod", "parking", "cap", "badco", "posters", "mainstage", "spw", "decks", "speakers", "crate", "books", "radio", "tv", "keys", "door",
@@ -78,6 +78,7 @@ export default function RaffiRoom({ desktop, onLeave }: Props) {
   const tour = failed ? stillTour : fullTour
   const [attempt, setAttempt] = useState(0)
   const [leaving, setLeaving] = useState(false)
+  const fromWindow = useRef(false)
   const { reducedMotion } = useMotionPreference()
   const audio = useAudio()
   const grail = useGrail()
@@ -167,7 +168,7 @@ export default function RaffiRoom({ desktop, onLeave }: Props) {
   }
   function leave(to: RoomDestination) {
     if (leaving) return
-    if (failed || !ready || !scene.current) return onLeave(to)
+    if (failed || !ready || !scene.current) return onLeave(to, fromWindow.current)
     if (to === "world") {
       // Fetch only the window shell during the door swing. The desktop owns
       // the World iframe and decides whether to resume it or start it once.
@@ -175,7 +176,7 @@ export default function RaffiRoom({ desktop, onLeave }: Props) {
       foley.tap("latch", 0.6, volume)
     }
     setLeaving(true)
-    scene.current.move(to === "world" ? "outside" : "computer", () => onLeave(to))
+    scene.current.move(to === "world" ? "outside" : "computer", () => onLeave(to, fromWindow.current))
   }
   function visit(next: Place): void {
     if (leaving) return
@@ -199,6 +200,7 @@ export default function RaffiRoom({ desktop, onLeave }: Props) {
       if (next === "books") return leave("research")
       if (next === "posters") return leave("about")
     }
+    fromWindow.current = next === "door" && place === "window"
     setPlace(next)
     setChannel("scores")
     setTVReady(false)

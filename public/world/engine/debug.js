@@ -14,7 +14,7 @@ import * as THREE from 'three'
 import { state, data, districtAt, query } from './state.js'
 import { gfx, applyGrade } from './render.js'
 import { cam } from './camera.js'
-import { syncPlayerVisual } from '../game/player.js'
+import { syncPlayerVisual, teleportPlayer } from '../game/player.js'
 
 let els = {}
 let overlay = null
@@ -194,9 +194,14 @@ export function updateDebugReadout(dt) {
 
 /** The audit harness drives the camera through this. */
 export function teleport(x, z, y = null) {
-  state.player.x = x
-  state.player.z = z
-  syncPlayerVisual()
+  const motion = state.player.traversal
+  if (state.mode === 'foot' && motion && (motion.phase !== 'ground' || motion.surface)) {
+    teleportPlayer(x, z)
+  } else {
+    state.player.x = x
+    state.player.z = z
+    syncPlayerVisual()
+  }
   cam.target.set(x, 0, z)
   if (y !== null) {
     debugState.fly = true
