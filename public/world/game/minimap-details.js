@@ -115,6 +115,16 @@ export function drawMapDetails(ctx, places, view) {
       ctx.lineTo(x + 6, y - 4)
       ctx.moveTo(x + 1, y + 4)
       ctx.ellipse(x - 2, y + 4, 3, 2, -0.3, 0, Math.PI * 2)
+    } else if (place.kind === "boat") {
+      ctx.moveTo(x - 7, y + 1)
+      ctx.lineTo(x + 7, y + 1)
+      ctx.lineTo(x + 4, y + 5)
+      ctx.lineTo(x - 4, y + 5)
+      ctx.closePath()
+      ctx.moveTo(x - 3, y)
+      ctx.lineTo(x - 3, y - 4)
+      ctx.lineTo(x + 2, y - 4)
+      ctx.lineTo(x + 4, y)
     } else if (place.kind === "sports") {
       ctx.rect(x - 6, y - 6, 12, 12)
       ctx.moveTo(x - 6, y); ctx.lineTo(x + 6, y)

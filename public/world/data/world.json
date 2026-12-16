@@ -17,6 +17,15 @@
         "x": -333,
         "z": -403
       }
+    },
+    {
+      "id": "east-river-landing",
+      "kind": "boat",
+      "name": "East River Landing",
+      "at": {
+        "x": -370,
+        "z": -437.4
+      }
     }
   ],
   "$schema": "world",
@@ -53,7 +62,7 @@
       "id": "far-skyline",
       "at": {
         "x": 0,
-        "z": -620
+        "z": -565
       },
       "width": 1400,
       "height": 130,

@@ -16,6 +16,7 @@
 
 import * as THREE from 'three'
 import { makeRng } from '../engine/state.js'
+import { paintLanding } from './landing.js'
 
 export const ATLAS_SIZE = 2560
 export const CELL = 256
@@ -651,6 +652,7 @@ export function buildAtlas(blocks, dialogue, seed = 'atlas') {
     ctx.textAlign = 'left'
   }
 
+  paintLanding(ctx, nextCell('east-river'))
   const texture = new THREE.CanvasTexture(canvas)
   texture.colorSpace = THREE.SRGBColorSpace
   // Trilinear sampling plus anisotropy preserves oblique pavement detail.
