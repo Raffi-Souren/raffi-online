@@ -326,6 +326,11 @@ function bindButton(el, name) {
     press(name, event.pointerId)
   })
   for (const event of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(event, up)
+  // These controls act on touch-down, so the press can open a panel under
+  // the finger: Hagop's note, the boat, the pause menu or the phone. The
+  // browser sends the tap's click after the lift, to whatever is under the
+  // finger by then, such as that panel's close button. Cancel it here.
+  el.addEventListener('touchend', (event) => { if (event.cancelable) event.preventDefault() }, { passive: false })
 }
 
 // ---------------------------------------------------------------- init ---

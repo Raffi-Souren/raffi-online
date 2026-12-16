@@ -20,6 +20,8 @@ const elements = Object.fromEntries(['canvas', 'zone', 'base', 'knob', 'action',
 elements.canvas.clientWidth = 390
 elements.jump = new Surface()
 elements.slide = new Surface()
+elements.pauseButton = new Surface()
+elements.phoneButton = new Surface()
 initInput(elements)
 function emit(target, type, properties = {}) {
   return target.dispatchEvent(Object.assign(new Event(type, { cancelable: true }), { button: 0, clientX: 60, clientY: 80, ...properties }))
@@ -66,6 +68,19 @@ test('Space stays owned by its original action through a change of context', () 
   keyboard('keyup', 'Space')
   updateTraversalInput(true, false)
   assert.equal(input.jump, false)
+})
+
+test('a tap on a touch control keeps its click from landing on the panel it opens', () => {
+  // The press happens on touch-down. The browser's click arrives after the
+  // lift, at whatever opened under the finger, such as Hagop's close button.
+  for (const name of ['action', 'second', 'jump', 'slide', 'handbrake', 'pauseButton', 'phoneButton']) {
+    pointer(elements[name], 'pointerdown', 31)
+    pointer(elements[name], 'pointerup', 31)
+    assert.equal(emit(elements[name], 'touchend'), false, name + ' let its tap through')
+  }
+  // The view and the stick keep the browser's own tap handling.
+  assert.equal(emit(elements.canvas, 'touchend'), true)
+  assert.equal(emit(elements.zone, 'touchend'), true)
 })
 
 test('cancelling a held climb releases its thumb without taking another input', () => {
