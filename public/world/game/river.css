@@ -1,0 +1,77 @@
+/* The glass and controls are local to the boat. Leave the city HUD alone. */
+#east-river {
+  --glass: #0a2334db;
+  --buoy: #ffb459;
+  position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none;
+  margin: 0; border: 0; padding: 0; color: #fff6dd; background: #072441;
+  overflow: hidden; font: 600 14px/1.32 system-ui, sans-serif; font-variant-numeric: tabular-nums;
+  text-align: center; touch-action: none; user-select: none; -webkit-touch-callout: none;
+}
+#east-river [hidden] { display: none !important }
+#east-river canvas { position: absolute; inset: 0; width: 100%; height: 100%; outline: none }
+#east-river button {
+  appearance: none; font: inherit; color: inherit; background: var(--glass); border-radius: 22px;
+  padding: 0 16px; min-width: 44px; min-height: 44px; border: 1px solid #fff5dc73; touch-action: none;
+  box-shadow: 0 2px 8px #03162636; white-space: nowrap;
+}
+#east-river button:is([data-do="reel"], [data-do="fish"], [data-do="resume"], [data-do="fast"]) {
+  background: var(--buoy); color: #132c36; border-color: #ffd29c;
+}
+#east-river button:is(:active,[data-held],[aria-pressed="true"]) { background: #9fe3d3; color: #112835 }
+#east-river button:focus-visible { outline: 3px solid #fff; outline-offset: 2px }
+#east-river header, #east-river footer {
+  position: absolute; left: max(var(--safe-l), 12px); right: max(var(--safe-r), 12px);
+  display: flex; align-items: center; justify-content: space-between;
+}
+#east-river header { top: calc(var(--safe-t) + 10px) }
+#east-river header div, #river-guide, #river-log:not(:empty) {
+  text-shadow: 0 1px 3px #071d31; background: var(--glass); padding: 5px 14px; border-radius: 13px;
+}
+#east-river header strong, #river-guide b, #river-break strong {
+  display: block; font: 700 18px/1.1 var(--display); letter-spacing: .05em;
+}
+#east-river header span, #river-guide span, #river-log { font-size: 12px }
+#river-guide, #river-log { position: absolute; top: calc(var(--safe-t) + 72px); pointer-events: none }
+#river-guide { left: max(var(--safe-l), 12px) }
+#river-log { right: max(var(--safe-r), 12px) }
+#east-river footer { bottom: calc(var(--safe-b) + 14px); justify-content: center }
+#river-sail { width: min(100%, 850px); display: flex; align-items: end; justify-content: space-between }
+#east-river :is(.choices,.helm) { display: flex; align-items: center; justify-content: center; gap: 8px }
+#east-river .helm button { min-width: 58px; height: 58px; border-radius: 50%; padding: 0 4px }
+#east-river .helm:first-child button { font: 34px/1 system-ui }
+#river-tackle, #river-break {
+  width: min(100%, 370px); background: var(--glass); border: 1px solid #fff5dc47; padding: 12px;
+  border-radius: 17px; display: grid; gap: 10px;
+}
+#river-tackle button[data-do="reel"] { min-width: 138px }
+#river-meter, #river-line { position: relative; height: 9px; background: #030c19; overflow: hidden; border-radius: 8px }
+#river-meter i, #river-line i { display: block; height: 100%; background: #88dbc4 }
+#river-meter[data-alert="true"] i { background: #ff7748 }
+#east-river[data-phase="aim"] #river-meter::after { content: ""; position: absolute; inset: 0 17% 0 67%; background: #ffbf4dc9; border-inline: 1px solid white }
+#river-line { height: 5px }
+#river-line i { background: var(--buoy) }
+#east-river[data-phase="bite"] #river-tip { font-size: 18px; color: var(--buoy) }
+#river-break {
+  position: absolute; inset: 0; margin: auto; height: fit-content; max-height: 94%; overflow: auto;
+  padding: 18px; background: #092333fa; box-shadow: 0 0 0 100vmax #03182991;
+}
+#river-break strong { font-size: 25px; color: var(--buoy) }
+#river-break small { color: #bcdded }
+#east-river:has(#river-break:not([hidden])) :is(header,footer) { visibility: hidden }
+@media (max-width: 530px) {
+  #east-river .choices { gap: 4px }
+  #east-river #river-sail .choices { position: absolute; bottom: 65px; left: 0; right: 0 }
+  #east-river .helm button { min-width: 54px; height: 54px }
+  #east-river header button { padding-inline: 11px }
+  #east-river header div { padding-inline: 8px }
+  #river-guide span { font-size: 11px }
+  #river-log:not(:empty) { padding-inline: 6px }
+}
+@media (max-height: 450px) {
+  #east-river header { top: calc(var(--safe-t) + 4px) }
+  #east-river footer { bottom: calc(var(--safe-b) + 6px) }
+  #river-tackle { padding: 6px; gap: 5px }
+  #river-guide { top: 60px }
+  #river-break { width: min(94%, 600px); gap: 5px; padding: 9px }
+  #river-break small { display: none }
+}

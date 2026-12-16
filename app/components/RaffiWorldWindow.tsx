@@ -35,7 +35,7 @@ interface RaffiWorldWindowProps {
 }
 
 const WORLD_SRC = "/world/index.html"
-const FORWARDED_WORLD_PARAMS = ["debug", "auto", "seed", "to", "grade", "district", "hour", "lowfi", "quality", "tier"]
+const FORWARDED_WORLD_PARAMS = ["entry", "debug", "auto", "seed", "to", "grade", "district", "hour", "lowfi", "quality", "tier"]
 
 function resolveWorldSrc(fromWindow: boolean) {
   if (typeof window === "undefined") return WORLD_SRC

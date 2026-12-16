@@ -39,6 +39,7 @@ export const CHANGELOG: readonly ChangeDay[] = [
       { kind: "new", open: "world", text: "Find the Blue Loft behind Crib Garage. Take the stairs, climb the fire escape or jump from the garden roof, then ask Hagop how to call his pigeons." },
       { kind: "new", open: "world", text: "Catch the last light on Willow Place, then watch the bridge turn blue and the rain roll through the Strip. Choose Balanced or higher for the new city lighting." },
       { kind: "new", open: "world", text: "Step through Spin Cycle on Willow Place. Six cabinets are on free play in the arcade bar. Watch each machine play, then zoom straight through the glass." },
+      { kind: "new", open: "world", text: "Board at East River Landing. Race the orange buoys, cut the engine under the bridge and cast for striped bass. The piers and open water have different catches." },
       { kind: "new", open: "blogroll", text: "Two new stops on the Blogroll. The Arcade inspired the cabinets behind Spin Cycle, and Vibe2Vibe inspired the view beyond my desktop." },
     ],
   },

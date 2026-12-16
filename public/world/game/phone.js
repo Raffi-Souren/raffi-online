@@ -16,6 +16,7 @@ import { openMissions } from './missions.js'
 import { tapesSnapshot } from './tapes.js'
 import { dropGig, gigBoard, gigSnapshot, startGig } from './gigs.js'
 import { ARCADE, ARCADE_DOOR } from './arcade-core.js'
+import { riverLanding } from './landing-core.js'
 import { lifeSnapshot, markTextsRead, noteTapeTip, pay, textThread } from './life.js'
 import { wardrobeSnapshot } from './wardrobe.js'
 import { resolveLook } from '../engine/player-look-core.js'
@@ -61,6 +62,11 @@ export function initPhone(options) {
     nav.append(button)
     return button
   })
+  const shortcut = document.getElementById('phone-river')
+  if (shortcut) {
+    shortcut.addEventListener('click', () => show('river'))
+    tabs.push(shortcut)
+  }
   document.getElementById('phone-close')?.addEventListener('click', () => deps.close())
   root.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); deps.close(); return }
@@ -100,7 +106,7 @@ function show(id) {
   }
   panel.replaceChildren()
   panel.dataset.phoneApp = id
-  ;({ radio, tapes, contacts, lab, arcade, map, gigs, texts, me, camera, news })[id]()
+  ;({ radio, river, tapes, contacts, lab, arcade, map, gigs, texts, me, camera, news })[id]()
 }
 
 function heading(text, note) {
@@ -144,6 +150,19 @@ function radio() {
     row(`${station.id} · ${station.name}`, tuned ? 'On air' : station.tagline, () => { deps.tune(index); show('radio') }, { pressed: tuned })
   })
   if (state.radio.on) row('Radio off', null, () => { deps.radioOff(); show('radio') })
+}
+
+function river() {
+  const job = state.mission.active || gigSnapshot()
+  const busy = Boolean(job || state.interior)
+  heading('East River', job ? 'Finish the job first.' :
+    state.interior ? 'Step outside first.' : 'Look for the orange sun on the promenade, west of the courts.')
+  row('Board the boat', 'Take a ride or cast a line. Come back to this spot.', deps.boardRiver, { disabled: busy })
+  row('Route to the landing', 'Brooklyn Heights Promenade', () => {
+    setWaypoint(riverLanding(data.world), 'East River Landing', 'map')
+    setObjective('EAST RIVER · BOARD AT THE SIGN')
+    deps.close()
+  }, { disabled: busy })
 }
 
 function tapes() {
