@@ -588,6 +588,41 @@ try {
       assert.ok(await handle.evaluate((node) => node.isConnected), "World close destroyed persistent iframe")
       await dialog.waitFor({ state: "hidden" })
     })
+    if (name === "phone") await check("phone-arcade-before-city-start", page, async () => {
+      // A fast runner can paint the whole city before the first Arcade tap.
+      // Hold only the real map request until the player has covered the city.
+      const map = "**/world/data/world.json"
+      let release, mapHeld = false
+      const covered = new Promise(resolve => { release = resolve })
+      await page.route(map, async route => {
+        mapHeld = true
+        await covered
+        await route.continue()
+      })
+      try {
+        const world = await open(page, "world", "&lowfi=1&seed=FIXED")
+        const city = await world.locator('iframe[title="RAFFI WORLD"]').elementHandle()
+        const frame = await city.contentFrame()
+        await frame.waitForFunction(() => document.getElementById("boot-progress")?.style.width,
+          null, { polling: 100, timeout: 60000 })
+        await world.getByRole("button", { name: "Arcade", exact: true }).click()
+        await world.getByRole("button", { name: "Play Signal Lost", exact: true }).waitFor()
+        assert.equal(await city.getAttribute("aria-hidden"), "true")
+        assert.ok(mapHeld, "cold launch must exercise the pending map request")
+        release()
+        // The hidden iframe can still build the menus, but has no RAF clock.
+        await frame.waitForFunction(() => parseFloat(document.getElementById("boot-progress").style.width) >= 94,
+          null, { polling: 100, timeout: 120000 })
+        await requireLiveFrames(page, "phone-cold-arcade")
+        assert.equal(await frame.locator("#boot.scene-ready").count(), 0, "city drew under the Arcade")
+        await world.getByRole("button", { name: "Back to city", exact: true }).click()
+        await frame.locator("#boot.scene-ready").waitFor({ state: "attached", timeout: 120000 })
+        assert.equal(await city.evaluate(node => node.isConnected && !node.hasAttribute("aria-hidden")), true)
+      } finally {
+        release()
+        await page.unroute(map)
+      }
+    })
     await context.close()
   }
   if (report.failures.length || report.errors.length) process.exitCode = 1

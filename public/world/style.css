@@ -935,6 +935,11 @@ button:focus-visible { outline: 3px solid var(--paper); outline-offset: 4px; }
     flex: none;
   }
   body:has(#hicks:not([hidden])) #subtitle.caption { order: -1; }
+  /* The departing line leaves the column immediately. Don't let its old
+     absolute position flash through the line taking its place. */
+  body:has(#hicks:not([hidden])) #hud:has(#touch:not(.hidden)) :is(#subtitle, #toast):not(.show) {
+    transition: none;
+  }
 }
 @media (orientation: landscape) and (max-height: 540px) {
   body:has(#touch:not(.hidden)) #side-activities:has(#hicks:not([hidden])) { top: calc(6px + var(--safe-t)); left: min(50%, calc(100% - 344px - var(--safe-r))); right: auto; transform: translateX(-50%); }

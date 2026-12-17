@@ -94,13 +94,18 @@ async function capture(name) {
 async function checkHookMessages() {
   const { width, height } = page.viewportSize()
   const line = 'Stay wide past the amber marks, then straighten up for the ride home.'
-  await page.evaluate(async text => {
+  const outgoingOpacity = await page.evaluate(async text => {
     const dialogue = await import('/world/game/dialogue.js')
     const hud = await import('/world/game/hud.js')
     dialogue.dismissDialogue()
     hud.toast('RUN CAPTURED · REWIND AVAILABLE', 30)
-    dialogue.queueDialogue([{ speaker: 'jules', text }], { duration: 30 })
+    const notice = document.getElementById('toast')
+    await Promise.all(notice.getAnimations().map(animation => animation.finished))
+    if (getComputedStyle(notice).opacity !== '1') throw new Error('expected a fully visible notice before dialogue')
+    dialogue.queueDialogue([{ label: 'Jules', text }], { duration: 30 })
     dialogue.advanceDialogue()
+    // Check on the handoff frame. Removing .show can leave a fade in progress.
+    return getComputedStyle(notice).opacity
   }, line)
   const caption = page.locator('#subtitle.caption.show')
   const toast = page.locator('#toast.show')
@@ -117,13 +122,21 @@ async function checkHookMessages() {
   await separate(card, caption)
   if (height <= 640 && height > width) {
     assert.equal(await toast.count(), 0, 'short portrait should defer the notice')
+    assert.equal(outgoingOpacity, '0', 'the previous notice is still painted behind the caption')
   } else {
     await separate(card, toast)
     await separate(caption, toast)
   }
+  await caption.evaluate(node => Promise.all(node.getAnimations().map(animation => animation.finished)))
   await capture('phone-hicks-dialogue-' + width)
-  await page.evaluate(() => window.RAFFI_WORLD.dismissDialogue())
+  const captionOpacity = await page.evaluate(() => {
+    window.RAFFI_WORLD.dismissDialogue()
+    return getComputedStyle(document.getElementById('subtitle')).opacity
+  })
+  if (height > width) assert.equal(captionOpacity, '0', 'the caption is still painted over the returning notice')
   await toast.waitFor()
+  await toast.evaluate(node => Promise.all(node.getAnimations().map(animation => animation.finished)))
+  assert.equal(await toast.textContent(), 'RUN CAPTURED · REWIND AVAILABLE')
   await separate(card, toast)
   await capture('phone-hicks-notice-' + width)
 }
