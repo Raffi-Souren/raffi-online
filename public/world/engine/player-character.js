@@ -2,9 +2,10 @@
 import * as THREE from 'three'
 import { clone } from '../vendor/utils/SkeletonUtils.js'
 import { createBoardPose } from './humanoid-pose.js'
+import { driverScale } from '../gen/vehicle-kit.js'
 import { createGaitPose } from './gait-pose.js'
 import { createLoftPose } from '../game/loft-poses.js'
-import { createJumpFrame, traversalPose } from './loft-poses-core.js'
+import { createJumpFrame, stairPose, traversalPose } from './loft-poses-core.js'
 import { loadPopulationTemplate } from './population.js'
 import { HUMAN_GAIT, gaitPhaseRate, gaitWeights } from '../game/locomotion-core.js'
 import { bus, data } from './state.js'
@@ -14,6 +15,19 @@ import { applyPlayerLook } from './player-look.js'
 import { lookKey, normalizeLook } from './player-look-core.js'
 
 const ONE_SHOTS = new Set(['interact', 'enter', 'exit', 'jab'])
+
+/** Local wrist and shoe targets in metres relative to the tread. */
+export function scooterPose(ride) {
+  const { bar } = ride.mesh.userData
+  const brace = Math.min(1, Math.abs(ride.speed) / 6) * (ride.brakePressure || 0)
+  const hand = [bar.grip, bar.y - ride.riderHeight + .017, bar.z - .04]
+  return {
+    phase: 'scooter', plant: 1, grip: 1,
+    drop: .085 + .075 * brace + .05 * Math.abs(ride.lean || 0),
+    arch: -.19 + .10 * brace, nod: .12,
+    feet: [[.115, .04], [-.158, .04]], hands: [hand, hand],
+  }
+}
 
 export function loadCharacterTemplate(detail) {
   return loadPopulationTemplate('player', detail ? 'far' : 'near')
@@ -291,18 +305,27 @@ export async function createPlayerCharacter(player, { tier = 'medium', surfaceRo
       const move = state.mode === 'foot' && !state.interior ? p.traversal : null
       const car = vehicle && !vehicle.riderVisible
       const skating = vehicle?.kind === 'skateboard'
+      const bar = vehicle?.kind === 'scooter' && vehicle.mesh.userData.bar
       model.rotation.y = skating ? Math.PI / 2 : 0
       const seat = car && vehicle.mesh.userData.driverSeat
       // Both drive clips put the head at (0, 1.209, -.245). Keep the shoes
       // above the chassis and leave clearance for Raf's cap in low coupes.
-      const seatedScale = seat ? Math.min(1, (seat.y - .04) / 1.209, (seat.roof - seat.y - .09) / .20) : car ? .89 : 1
+      if (player.handoff && (!seat || player.handoff.ride !== vehicle || state.interior || reducedMotion || !player.handoff.update(state.time))) {
+        player.handoff.dispose()
+        player.handoff = null
+      }
+      const boarding = player.handoff && state.time < player.handoff.controlsAt
+      const seatedScale = seat ? driverScale(seat) : car ? .89 : 1
       if (seat) model.scale.setScalar(seatedScale)
       else model.scale.lerp(scaleTarget.setScalar(seatedScale), 1 - Math.exp(-18 * dt))
       if (state.mode !== previousMode) {
         // The controller mounts immediately. Start at the tucked part of
         // the entry clip so the standing figure never crosses a roof or bed.
         transition = { time: 0, duration: seat ? .2 : car ? .42 : .32, from: seat || inCabin ? null : visual.position.clone() }
-        if (seat) {
+        if (boarding) {
+          interactionTime = 0
+          transition = null
+        } else if (seat) {
           interactionTime = 0
           mixer.stopAllAction()
           current = null
@@ -310,7 +333,8 @@ export async function createPlayerCharacter(player, { tier = 'medium', surfaceRo
           const duration = enter.getClip().duration
           enter.time = duration * .8
           enter.setEffectiveTimeScale(duration * .2 / transition.duration)
-        } else select(vehicle ? 'enter' : 'exit', .08)?.setEffectiveTimeScale(2.8)
+        } else if (bar) select('idle', .08)
+        else select(vehicle ? 'enter' : 'exit', .08)?.setEffectiveTimeScale(2.8)
         previousMode = state.mode
       }
       inCabin = !!seat
@@ -323,6 +347,7 @@ export async function createPlayerCharacter(player, { tier = 'medium', surfaceRo
         if (body) target.applyMatrix4(body)
         target.applyQuaternion(rotation).add(vehicle.mesh.position)
         if (body) rotation.multiply(cabinTilt.setFromRotationMatrix(body))
+        if (boarding) player.handoff.board(state.time, model, target, rotation, select)
       } else if (car) {
         const width = vehicle.mesh.userData.width || 1.8
         const length = vehicle.mesh.userData.length || 4.1
@@ -333,6 +358,11 @@ export async function createPlayerCharacter(player, { tier = 'medium', surfaceRo
           position.z - x * Math.sin(yaw) + z * Math.cos(yaw))
         turn.set(0, yaw, 0)
         rotation.setFromEuler(turn)
+      } else if (bar) {
+        // The same interpolated frame carries the ring motors, shoes and
+        // grips through a bank. The scooter pivots at the contact patch.
+        rotation.copy(vehicle.mesh.quaternion)
+        target.set(0, vehicle.riderHeight, 0).applyQuaternion(rotation).add(vehicle.mesh.position)
       } else if (vehicle) {
         target.copy(player.group.position)
         if (skating) target.y += .022 + Math.max(0, (player.skatePose?.riderHop || 0) - (player.skatePose?.boardHop || 0))
@@ -340,10 +370,10 @@ export async function createPlayerCharacter(player, { tier = 'medium', surfaceRo
       } else {
         // Once above street level the controller already owns the floor. A
         // ray near a ledge must never lift the hanging actor onto the roof.
-        const height = move && (!move.grounded || move.surface) ? 0 : surfaceOffset(p, state.interior)
+        const height = move && (!move.grounded || move.surface || move.stair) ? 0 : surfaceOffset(p, state.interior)
         groundOffset += (height - groundOffset) * (1 - Math.exp(-18 * dt))
         stats.groundOffset = groundOffset
-        target.set(p.x, (p.y || 0) + groundOffset, p.z)
+        target.set(p.x, (move?.stair?.height ?? p.y ?? 0) + groundOffset, p.z)
         // Lean into turns and tip forward when accelerating (locomotion-core).
         turn.set(p.pitch || 0, p.yaw, -(p.lean || 0), 'YXZ')
         rotation.setFromEuler(turn)
@@ -356,7 +386,7 @@ export async function createPlayerCharacter(player, { tier = 'medium', surfaceRo
         else visual.position.copy(target)
         if (fraction === 1) transition = null
       } else visual.position.copy(target)
-      if (seat) visual.quaternion.copy(rotation)
+      if (seat || bar) visual.quaternion.copy(rotation)
       else visual.quaternion.slerp(rotation, 1 - Math.exp(-18 * dt))
       updateLensVisibility(state.mode, camera)
       interactionTime = Math.max(0, interactionTime - dt)
@@ -365,7 +395,8 @@ export async function createPlayerCharacter(player, { tier = 'medium', surfaceRo
       jump.speed = Math.abs(p.speed || 0)
       jump.reduced = reducedMotion
       const pose = traversalPose(walking ? move : null, p.y, jump)
-      if (!transition && interactionTime === 0) {
+      const step = walking && !pose && move?.stair && stairPose(move.stair, p.yaw, jump.speed, reducedMotion)
+      if (!boarding && !transition && interactionTime === 0) {
         if (car) select('drive')
         else if (vehicle) select('idle')
         else updateGait(Math.abs(p.speed || 0) * (pose ? 1 - (pose.plant ?? 1) : 1), dt)
@@ -380,10 +411,12 @@ export async function createPlayerCharacter(player, { tier = 'medium', surfaceRo
       loftPose.restore()
       locomotion.gaitPose.restore()
       mixer.update(dt)
+      if (boarding) player.handoff.reach(state.time, model, visual)
       if (walking && !reducedMotion && (!move || move.phase === 'ground' || move.phase === 'air')) {
         const blend = gaitIn * (1 - (pose?.plant ?? 0))
         locomotion.gaitPose.update(gaitPhase, jump.speed, p.stride || 0, blend)
       }
+      if (step) loftPose.update(step, false)
       if (walking && !pose) detectFootfalls(Math.abs(p.speed || 0), dt, state.time || 0)
       else feet = null
       if (pose) {
@@ -397,10 +430,11 @@ export async function createPlayerCharacter(player, { tier = 'medium', surfaceRo
         stats.animation = move.phase === 'ground' ? 'land' : move.phase
       }
       if (skating) boardPose.update(player.skatePose || {}, Math.abs(p.speed || 0), state.time || 0)
+      if (bar) loftPose.update(scooterPose(vehicle), false)
       // Small upper-body anticipation makes stationary turns legible while
       // respecting the authored lower-body locomotion and collision heading.
       const yawDelta = Math.atan2(Math.sin(p.yaw - previousYaw), Math.cos(p.yaw - previousYaw))
-      if (spine && !car) {
+      if (spine && !car && !bar) {
         spineRest.copy(spine.quaternion)
         spineApplied = true
         spine.rotation.z += Math.max(-0.07, Math.min(0.07, -yawDelta * 0.16))
@@ -409,6 +443,8 @@ export async function createPlayerCharacter(player, { tier = 'medium', surfaceRo
     },
     dispose() {
       disposed = true; qualityVersion++
+      player.handoff?.dispose()
+      player.handoff = null
       mixer.stopAllAction()
       mixer.uncacheRoot(model)
       visual.removeFromParent()

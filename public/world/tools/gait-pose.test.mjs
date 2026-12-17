@@ -245,3 +245,122 @@ test('jump follows the leading knee, opens both arms, then absorbs the landing w
     assert.equal(lastPose, null)
   }
 })
+
+test('taking a stopped cab keeps one driver, makes hand contact, recovers and releases the rig', async t => {
+  t.mock.method(globalThis, 'fetch', localAsset)
+  const { prepareDriver, beginDriverHandoff } = await import('../engine/driver-handoff.js')
+  const { CollisionWorld } = await import('../engine/physics.js')
+  const { state } = await import('../engine/state.js')
+  const { initPlayer, player, enterVehicle, exitVehicle, updatePlayer, teleportPlayer } = await import('../game/player.js')
+  const { initTraffic, updateTraffic, trafficSnapshot } = await import('../game/traffic.js')
+  const { buildRoadGraph } = await import('../gen/roads.js')
+  for (const name of ['world', 'blocks', 'npcs', 'vehicles', 'traffic']) data[name] = json(name)
+  const scene = new THREE.Scene(), collision = new CollisionWorld()
+  const materials = { actor: new THREE.MeshStandardMaterial() }
+  const atlas = { uv: () => ({ u0: 0, u1: 1, v0: 0, v1: 1 }), uvAt: (_, u, v) => [u, v] }
+  Object.assign(state, { mode: 'foot', time: 0, paused: false, seed: 'FIXED' })
+  initPlayer(scene, materials, atlas)
+  const hero = await createPlayerCharacter(player, { tier: 'performance' })
+  const vehicles = []
+  initTraffic({ scene, materials, atlas, graph: buildRoadGraph(data.world), vehicles, collision })
+  const ride = vehicles.find(v => v.id === 'traffic-0')
+  t.after(() => {
+    hero.dispose()
+    scene.traverse(o => o.geometry?.dispose())
+    materials.actor.dispose()
+  })
+  const approach = () => teleportPlayer(ride.x + Math.cos(ride.yaw) * 2.5, ride.z - Math.sin(ride.yaw) * 2.5, ride.yaw - Math.PI / 2)
+  approach()
+  hero.update(1 / 60, state)
+  const residents = scene.children.length
+  const { driverSeat: seat } = ride.mesh.userData
+  const joint = (model, name) => model.getObjectByName(name).getWorldPosition(new THREE.Vector3())
+  const start = (vehicle = ride, world = collision) => beginDriverHandoff(vehicle, state.player, world, state.time)
+  const loading = prepareDriver(ride)
+  assert.equal(start(), null, 'a late template never blocks entry')
+  await loading
+  for (const changes of [{ traffic: false }, { occupied: true }, { automatic: true }, { speed: 2 }]) {
+    assert.equal(start({ ...ride, ...changes }), null)
+  }
+  const wall = new CollisionWorld()
+  wall.add({ type: 'circle', x: ride.x + Math.cos(ride.yaw) * 1.6, z: ride.z - Math.sin(ride.yaw) * 1.6, r: .3 })
+  assert.equal(start(ride, wall), null, 'no pulling the driver into a wall')
+  const parked = new THREE.Object3D()
+  parked.userData = { width: 1.8, length: 4.4 }
+  parked.position.set(state.player.x, 0, state.player.z)
+  scene.add(parked)
+  assert.equal(start(), null, 'adjacent parked car blocks the exit')
+  parked.removeFromParent()
+  const interrupted = start()
+  assert.ok(interrupted)
+  scene.add(parked)
+  assert.equal(interrupted.update(state.time + .1), false, 'moving traffic can interrupt the reach')
+  interrupted.dispose()
+  parked.removeFromParent()
+  const handoff = start()
+  assert.ok(handoff)
+  assert.ok(enterVehicle(ride, handoff))
+  assert.equal(state.mode, 'vehicle')
+  updateTraffic(1 / 60)
+  assert.equal(trafficSnapshot().cars.find(c => c.id === ride.id).claimed, true)
+  assert.equal(scene.children.length, residents + 1)
+  let draws = 0, triangles = 0, released = 0
+  handoff.model.traverse(mesh => {
+    if (!mesh.isMesh) return
+    draws++
+    triangles += mesh.geometry.index.count / 3
+    mesh.material.addEventListener('dispose', () => released++)
+  })
+  assert.ok(draws <= 4 && triangles < 6500)
+  let contact = 0, low = Infinity, stood = false, jogged = false
+  const controls = { throttle: 1, brake: 0, move: { x: 0, y: 1 } }
+  const startPose = ride.mesh.position.clone()
+  for (let i = 1; i <= 312; i++) {
+    state.time = i / 60
+    const elapsed = state.time - handoff.controlsAt
+    updatePlayer(1 / 60, controls, collision, 0)
+    hero.update(1 / 60, state)
+    if (!player.handoff) break
+    const head = joint(handoff.model, 'head')
+    if (i === 1) {
+      const initial = ride.mesh.worldToLocal(head.clone())
+      assert.ok(initial.distanceTo(new THREE.Vector3(seat.x, seat.y, seat.z)) < .01)
+    }
+    if (i === 60) assert.ok(ride.speed > 0, 'a held throttle starts the cab within a second')
+    if (elapsed < -.16) {
+      assert.ok(ride.mesh.position.distanceTo(startPose) < .01)
+      const arm = joint(handoff.model, 'lowerarm_l').lerp(joint(handoff.model, 'upperarm_l'), .68)
+      if (joint(hero.model, 'hand_l').distanceTo(arm) < .08) contact++
+    }
+    if (elapsed > .3) assert.equal(hero.stats.animation, 'drive')
+    low = Math.min(low, head.y)
+    if (elapsed > .74 && head.y > 1.3) stood = true
+    if (elapsed > 2 && head.distanceTo(startPose) > 8) jogged = true
+  }
+  assert.ok(contact >= 3 && low < .3 && stood && jogged, JSON.stringify({ contact, low, stood, jogged }))
+  assert.ok(ride.speed > 2)
+  assert.equal(player.handoff, null)
+  assert.equal(scene.children.length, residents)
+  assert.equal(released, draws)
+  assert.ok(exitVehicle(collision))
+  assert.equal(ride.traffic, false)
+  // Exit, fast travel and a reduced-motion change must each clean up mid-reach.
+  for (const interrupt of ['exit', 'warp', 'reduced']) {
+    approach()
+    const copy = { ...ride, traffic: true }
+    const active = start(copy)
+    assert.ok(active && enterVehicle(copy, active))
+    state.time = active.controlsAt - .55
+    hero.update(1 / 60, state)
+    const before = active.model.position.clone()
+    hero.update(0, state)
+    assert.ok(active.model.position.equals(before), 'paused rig stays in place')
+    if (interrupt === 'exit') exitVehicle(collision)
+    if (interrupt === 'warp') teleportPlayer(1, 1)
+    if (interrupt === 'reduced') hero.update(1 / 60, state, true)
+    assert.equal(player.handoff, null)
+    assert.equal(scene.children.length, residents)
+    if (player.vehicle) exitVehicle(collision)
+    hero.update(1 / 60, state)
+  }
+})

@@ -133,10 +133,15 @@ function wheel(builder, { x, z, radius, width, side, detail, atlas }) {
   return { start, end: builder.vertCount, front: z > 0, pivot: { x, y: radius, z } }
 }
 
+// Size the wheel and both kinds of driver to the same headroom and footwell.
+export function driverScale(seat) {
+  return Math.min(1, (seat.y - .04) / 1.209, (seat.roof - seat.y - .09) / .20)
+}
+
 export function appendSteeringWheel(b, seat) {
   // The drive clip curls both index fingers around the rim, 43 cm in
   // front of the head. Use the same seated scale as player-character.
-  const scale = Math.min(1, (seat.y - .04) / 1.209, (seat.roof - seat.y - .09) / .20)
+  const scale = driverScale(seat)
   const x = seat.x, y = seat.y - .23 * scale, z = seat.z + .43 * scale
   const rubber = b.atlas.uv('car-rubber'), chrome = b.atlas.uv('car-chrome')
   const rim = new THREE.TorusGeometry(.17 * scale, .022 * scale, 4, 12)

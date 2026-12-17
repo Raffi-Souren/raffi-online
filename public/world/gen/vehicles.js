@@ -20,12 +20,6 @@ function addBox(builder, options) {
   return { start, end: builder.vertCount }
 }
 
-function addPlane(builder, options) {
-  const start = builder.vertCount
-  builder.plane(options)
-  return { start, end: builder.vertCount }
-}
-
 function rangeWithShade(builder, range, baseHex) {
   const rgb = hexToRgb(baseHex)
   const channels = [rgb.r, rgb.g, rgb.b]
@@ -82,103 +76,106 @@ function deformWheel(attribute, base, wheel, spin, steer, normals, baseNormals, 
   }
 }
 
-function makeMicroVehicle(vehData, archetypeId, arch, seed, material, atlas, lighting) {
-  const rng = makeRng('veh:' + archetypeId + ':' + seed)
-  const S = arch.silhouette
-  const shared = vehData.shared
+// Arc 22. The two annular motors have open centres. A split fork lands at
+// each rim bearing and the pressure bars stay fixed while the front ring
+// steers. Keep the rider targets and visible grips in the same coordinates.
+function makeScooter(arch, seed, material, atlas, lighting) {
+  const s = arch.silhouette
+  const [shell, accent] = makeRng('veh:scooter:' + seed).pick(arch.colors)
+  const b = new MeshBuilder(lighting, atlas)
   const white = atlas.uv('white')
-  const builder = new MeshBuilder(lighting, atlas)
-  const [paintA, paintB] = rng.pick(arch.colors)
-  const deckY = S.deckHeight
+  const carbon = '#15202b', rubber = '#0b111b', chrome = '#b9d0d4'
+  const hull = [], cabin = [], wheels = []
+  const axle = s.wheelbase / 2, radius = s.wheelRadius
+  const bar = { y: s.deckHeight + s.stemHeight, z: axle - .19, grip: s.handleWidth / 2 - .068 }
 
-  const deckRaw = addBox(builder, {
-    x: 0, y: deckY, z: 0,
-    w: S.width, h: 0.12, d: S.length,
-    color: paintA, rect: atlas.uv('car-paint'),
-  })
-  const deck = rangeWithShade(builder, deckRaw, paintA)
-
-  // Bright edge pieces make the tiny silhouette readable at the fixed camera.
-  for (const z of [-S.length / 2 + 0.1, S.length / 2 - 0.1]) {
-    addBox(builder, {
-      x: 0, y: deckY + 0.08, z,
-      w: S.width * 0.92, h: 0.08, d: 0.18,
-      color: paintB, rect: atlas.uv('car-paint'), emissive: true,
-    })
-  }
-
-  if (arch.kind === 'scooter') {
-    const frontZ = S.wheelbase / 2
-    addBox(builder, {
-      x: 0, y: deckY + S.stemHeight / 2, z: frontZ - 0.04,
-      w: 0.11, h: S.stemHeight, d: 0.11,
-      color: paintB, rect: atlas.uv('car-paint'),
-    })
-    addBox(builder, {
-      x: 0, y: deckY + S.stemHeight, z: frontZ - 0.04,
-      w: S.handleWidth, h: 0.1, d: 0.1,
-      color: paintA, rect: atlas.uv('car-paint'),
-    })
-  } else {
-    for (const z of [-S.wheelbase * 0.36, S.wheelbase * 0.36]) {
-      addBox(builder, {
-        x: 0, y: deckY - 0.08, z,
-        w: S.width * 0.84, h: 0.07, d: 0.09,
-        color: '#9ba2aa', rect: white,
-      })
+  // A strut follows its two endpoints in side view. Transform its normals
+  // too so the polished shoulders catch light as the whole ride banks.
+  function strut(x, y0, z0, y1, z1, w, d, color) {
+    const h = Math.hypot(z1 - z0, y1 - y0)
+    const c = (y1 - y0) / h, sn = (z1 - z0) / h
+    const range = addBox(b, { x, y: 0, z: 0, w, h, d, color, rect: white, emissive: color === accent })
+    for (let i = range.start; i < range.end; i++) {
+      const k = i * 3 + 1, y = b.pos[k], z = b.pos[k + 1]
+      b.pos[k] = (y0 + y1) / 2 + c * y - sn * z
+      b.pos[k + 1] = (z0 + z1) / 2 + sn * y + c * z
+      const ny = b.normals[k], nz = b.normals[k + 1]
+      b.normals[k] = c * ny - sn * nz
+      b.normals[k + 1] = sn * ny + c * nz
     }
+    if (color === shell) hull.push(rangeWithShade(b, range, shell))
+    if (color === accent) cabin.push(rangeWithShade(b, range, accent))
   }
 
-  const wheels = []
-  const wheelXs = arch.kind === 'scooter' ? [0] : [-S.width * 0.43, S.width * 0.43]
-  for (const x of wheelXs) {
-    for (const z of [-S.wheelbase / 2, S.wheelbase / 2]) {
-      const start = builder.vertCount
-      addBox(builder, {
-        x, y: S.wheelRadius, z,
-        w: arch.kind === 'scooter' ? S.width * 0.34 : 0.12,
-        h: S.wheelRadius * 2,
-        d: S.wheelRadius * 2,
-        color: shared.wheel.color,
-        rect: white,
-      })
-      wheels.push({
-        start,
-        end: builder.vertCount,
-        front: z > 0,
-        pivot: { x, y: S.wheelRadius, z },
-      })
+  // Recessed battery tray, inset tread and a thin lit seam along both sills.
+  const y = s.deckHeight, edge = s.width / 2
+  strut(0, y - .022, -.31, y - .022, .31, s.width - .052, .085, carbon)
+  strut(0, y + .039, -.33, y + .039, .33, s.width - .04, .042, rubber)
+  for (const side of [-1, 1]) {
+    const x = (edge - .026) * side
+    strut(x, y, -.323, y, .323, .054, .096, shell)
+    strut(x + side * .028, y + .012, -.26, y + .012, .26, .005, .015, accent)
+    for (const end of [-1, 1]) {
+      // Forks run outboard of the tyre, leaving clearance at full lock.
+      strut(side * .136, y, end * .297, radius + .072, end * .461, .063, .082, shell)
+      strut(side * .122, radius + .063, end * .447, radius + .219, end * .577, .042, .043, chrome)
+      strut(side * .095, radius + .119, end * .48, radius + .166, end * .521, .094, .045, carbon)
     }
+    strut(side * .122, radius + .205, -.565, radius + .26, -.69, .047, .044, carbon)
+    strut(side * .122, radius + .204, .566, radius + .277, .532, .046, .046, carbon)
+    // The split mast leaves daylight between the blades.
+    strut(side * .055, .496, .532, bar.y, bar.z, .046, .075, shell)
+    strut(side * .055, .583, .555, bar.y - .064, bar.z + .049, .022, .009, accent)
+    strut(side * .055, .604, .473, bar.y - .087, bar.z - .026, .022, .009, accent)
+    strut(side * bar.grip, bar.y, bar.z - .025, bar.y, bar.z + .025, .137, .05, rubber)
+  }
+  strut(0, .512, .489, .512, .567, .292, .039, carbon)
+  strut(0, .517, .567, .517, .574, .211, .014, accent)
+  strut(0, bar.y, bar.z - .02, bar.y, bar.z + .02, s.handleWidth - .15, .039, chrome)
+  strut(0, bar.y - .011, bar.z - .053, bar.y + .012, bar.z + .072, .184, .05, carbon)
+  strut(0, bar.y + .017, bar.z - .047, bar.y + .021, bar.z - .02, .11, .006, accent)
+  const head = addBox(b, { y: bar.y + .01, z: bar.z + .074, w: .158, h: .022, d: .009, color: '#d9fbff', rect: white, emissive: true })
+  strut(0, radius + .255, -.716, radius + .255, -.651, .29, .055, carbon)
+  const tail = addBox(b, { y: radius + .255, z: -.717, w: .26, h: .029, d: .009, color: '#ff3a2e', rect: white, emissive: true })
+
+  for (const z of [-axle, axle]) {
+    const start = b.vertCount
+    // Sweep a closed, bevelled cross-section around the axle. Offset
+    // registration marks on the luminous rim show the direction of spin.
+    const profile = [
+      [-.034, 1, rubber], [.034, 1, carbon], [.058, .91, rubber],
+      [.058, .78, chrome], [.058, .73, accent], [.058, .65, carbon],
+      [.046, .59, carbon], [-.046, .59, carbon], [-.058, .65, accent],
+      [-.058, .73, chrome], [-.058, .78, rubber], [-.058, .91, carbon],
+    ]
+    const point = (i, angle) => {
+      const [x, r] = profile[i]
+      return { x, y: radius * (1 + r * Math.cos(angle)), z: z + radius * r * Math.sin(angle) }
+    }
+    const segments = 24, step = 2 * Math.PI / segments
+    for (let i = 0; i < profile.length; i++) {
+      const j = (i + 1) % profile.length
+      for (let k = 0; k < segments; k++) {
+        const u = k * step, v = u + step
+        const color = profile[i][2] === accent && k % 8 < 2 ? '#ebfcff' : profile[i][2]
+        b.quad([point(i, u), point(i, v), point(j, v), point(j, u)], color, white, 1, 1, { emissive: color === accent })
+      }
+    }
+    wheels.push({ start, end: b.vertCount, front: z > 0, pivot: { x: 0, y: radius, z } })
   }
 
-  addPlane(builder, {
-    x: 0, y: 0.035, z: 0,
-    w: Math.max(0.9, S.width * 1.35),
-    d: S.length * 1.18,
-    color: '#ffffff', rect: atlas.uv('blob'), emissive: true,
-  })
-
-  const geometry = builder.build()
-  geometry.computeVertexNormals()
+  const geometry = b.build()
   const mesh = new THREE.Mesh(geometry, material)
-  mesh.name = 'vehicle:' + archetypeId
-  mesh.frustumCulled = true
+  mesh.name = 'vehicle:scooter'
+  mesh.castShadow = mesh.receiveShadow = true
   mesh.userData = {
-    archetype: archetypeId,
-    kind: arch.kind,
-    handling: arch.handling,
-    length: S.length,
-    width: S.width,
-    paint: [paintA, paintB],
-    paintRanges: { hull: deck, cabin: null },
-    wheels,
-    wheelRadius: S.wheelRadius,
-    wheelSpin: 0,
-    lights: { head: [], tail: [] },
-    strobe: null,
-    strobeOn: false,
-    basePositions: new Float32Array(geometry.getAttribute('position').array),
-    baseNormals: new Float32Array(geometry.getAttribute('normal').array),
+    archetype: 'scooter', kind: 'scooter', handling: arch.handling,
+    length: s.length, width: s.width, bar,
+    paint: [shell, accent], paintRanges: { hull, cabin },
+    wheels, wheelRadius: radius, wheelSpin: 0,
+    lights: { head: [head], tail: [tail] },
+    basePositions: new Float32Array(geometry.attributes.position.array),
+    baseNormals: new Float32Array(geometry.attributes.normal.array),
   }
   return mesh
 }
@@ -188,9 +185,7 @@ export function makeVehicle(vehData, archetypeId, seed, material, atlas, lightin
   const arch = vehData.archetypes[archetypeId]
   if (!arch) return null
   if (arch.kind === 'skateboard') return makeSkateboard(arch, material, atlas, lighting)
-  if (arch.kind === 'scooter') {
-    return makeMicroVehicle(vehData, archetypeId, arch, seed, material, atlas, lighting)
-  }
+  if (arch.kind === 'scooter') return makeScooter(arch, seed, material, atlas, lighting)
   const rng = makeRng('veh:' + archetypeId + ':' + seed)
   const S = arch.silhouette
   const J = arch.jitter || {}

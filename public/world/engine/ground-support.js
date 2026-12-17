@@ -72,6 +72,19 @@ function supportAt(near, x, z, radius, bumpers, index) {
   return lip
 }
 
+/** Two contacts set the deck pitch. Sample the tire before its centre
+ * rolls over each lip and bound the pitch at the end of a ramp. */
+export function settleScooter(v, world) {
+  const { wheels, wheelRadius } = v.mesh.userData
+  const half = wheels[1].pivot.z
+  const dx = half * Math.sin(v.yaw), dz = half * Math.cos(v.yaw)
+  const near = world.query(v.x, v.z, half + wheelRadius, scratch)
+  const front = supportAt(near, v.x + dx, v.z + dz, wheelRadius)
+  const rear = supportAt(near, v.x - dx, v.z - dz, wheelRadius)
+  v.groundPitch = -Math.atan2(Math.max(-half, Math.min(half, front - rear)), 2 * half)
+  v.y = (front + rear) / 2
+}
+
 /** Fit the chassis to the wheels, including the load from a step against
  * a long overhang. Wheel locations are the same pivots that animate the
  * rendered model. One spatial query per car, even on long sidewalks. */

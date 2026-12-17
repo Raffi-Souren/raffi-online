@@ -26,7 +26,7 @@ export const LOFT = {
   surfaces: [
     { id: 'loft', kind: 'roof', x: -472.5, z: -181.5, hx: 9.5, hz: 6.5, y: roof },
     { id: 'garden', kind: 'roof', x: -466.5, z: -168.15, hx: 3.5, hz: 4.15, y: roof, route: 'pipe' },
-    { id: 'stairs', kind: 'stairs', x: -478, z: -167, hx: 1.9, hz: 8, fromY: 0, y: roof, axis: 'z', sign: -1, route: 'stairs' },
+    { id: 'stairs', kind: 'stairs', x: -478, z: -167, hx: 1.9, hz: 8, steps: 45, fromY: 0, y: roof, axis: 'z', sign: -1, route: 'stairs' },
     { id: 'escape', kind: 'platform', x: -473, z: -170, hx: 2, hz: 5, y: landing, route: 'escape' },
     { id: 'awning', kind: 'awning', x: -466.5, z: -173.65, hx: 4.5, hz: 1.35, y: landing },
     { id: 'scaffold', kind: 'scaffold', x: -466.5, z: -161.85, hx: 1.9, hz: 2.15, y: scaffold, route: 'pipe' },

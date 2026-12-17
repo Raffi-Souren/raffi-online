@@ -4,6 +4,31 @@ import { LOFT } from '../game/loft-layout-core.js'
 import { nearLoft, traversalFloor } from '../game/traversal-core.js'
 
 const unit = (v) => Math.max(0, Math.min(v, 1))
+
+/** Hold one shoe on a tread while the other clears the riser. Reversing
+ * travel plays the same path backwards, lowering the toe after the edge. */
+export function stairPose(stair, yaw, speed, reduced = false) {
+  const { along, rise, run, count, height, base, sin, cos } = stair
+  const alignment = Math.sin(yaw) * sin - Math.cos(yaw) * cos
+  const step = Math.floor(along), t = along - step
+  const moving = unit(speed / .7)
+  const weight = smooth((Math.abs(alignment) - .35) / .5) * smooth(along + .2) * smooth(count + .2 - along)
+  const floor = i => base + rise * Math.max(0, Math.min(count, i + 1))
+  const planted = floor(step) - height
+  const travel = smooth(t)
+  const lift = smooth(t * 1.55)
+  const swing = floor(step - 1) * (1 - lift) + floor(step + 1) * lift - height
+  const arc = Math.sin(Math.PI * t)
+  const stance = [.5 - t, 2 * travel - .5 - t]
+  const feet = [
+    [stance[0] * run * alignment, planted],
+    [stance[1] * run * alignment * moving, planted + moving * (swing - planted + arc * (reduced ? .04 : .1))],
+  ]
+  if (step % 2) feet.reverse()
+  const up = alignment > 0
+  return { feet, grip: 0, plant: weight, arch: (up ? -.12 : -.025) * moving * weight,
+    nod: .075 * moving * weight, drop: (.04 + (reduced ? 0 : .028 * arc)) * weight }
+}
 function smooth(v) {
   const t = unit(v)
   return t * t * (3 - 2 * t)

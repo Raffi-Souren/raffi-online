@@ -8,6 +8,7 @@ export const LIFE_KEY = 'raffi-world:life:v1'
 export const LIFE_VERSION = 1
 export const SKILLS = ['legs', 'wheels', 'board', 'hustle']
 export const MAX_CASH = 999_999
+export const POINTS_PER_DOLLAR = 100
 const MAX_XP = 99_999
 
 const object = (value) => value !== null && typeof value === 'object' && !Array.isArray(value)
@@ -15,7 +16,7 @@ const whole = (value, max) => (typeof value === 'number' && Number.isFinite(valu
 const strings = (value, allowed, max) => (Array.isArray(value) ? [...new Set(value.filter((id) => typeof id === 'string' && allowed.has(id)))].slice(-max) : [])
 
 export function emptyProfile() {
-  return { version: LIFE_VERSION, cash: 0, earned: 0, xp: { legs: 0, wheels: 0, board: 0, hustle: 0 }, gigs: {}, texts: [], read: [], tips: [], coffees: 0, photos: 0 }
+  return { version: LIFE_VERSION, cash: 0, earned: 0, skatePoints: 0, xp: { legs: 0, wheels: 0, board: 0, hustle: 0 }, gigs: {}, texts: [], read: [], tips: [], coffees: 0, photos: 0 }
 }
 
 /**
@@ -32,6 +33,7 @@ export function readProfile(source, catalog) {
   if (!object(value) || value.version !== LIFE_VERSION) return emptyProfile()
   const profile = emptyProfile()
   profile.cash = whole(value.cash, MAX_CASH)
+  profile.skatePoints = whole(value.skatePoints, Number.MAX_SAFE_INTEGER)
   profile.earned = Math.max(profile.cash, whole(value.earned, 99_999_999))
   profile.coffees = whole(value.coffees, 99_999)
   profile.photos = whole(value.photos, 99_999)
@@ -84,6 +86,15 @@ export function levels(profile, thresholds) {
 }
 
 // --------------------------------------------------------------- cash ---
+
+// Credit only newly completed hundreds. Short grinds carry across runs,
+// and restoring the profile never pays out the same points twice.
+export function scoreTrick(profile, points) {
+  if (!Number.isSafeInteger(points) || points <= 0 || !Number.isSafeInteger(profile.skatePoints + points)) return 0
+  const carry = profile.skatePoints % POINTS_PER_DOLLAR
+  profile.skatePoints += points
+  return Math.min(MAX_CASH - profile.cash, Math.floor((carry + points) / POINTS_PER_DOLLAR))
+}
 
 export function addCash(profile, amount) {
   const gain = whole(amount, MAX_CASH)

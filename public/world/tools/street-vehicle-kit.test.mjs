@@ -140,3 +140,65 @@ test('mixed traffic seats one human at the left wheel or a roof pod, both retire
   cabins.dispose()
   assert.equal(scene.children.length, rides.length)
 })
+
+test('smooth traffic drivers follow chassis pitch, touch the actual wheel and clear the roof', async () => {
+  const { createTrafficCabins, driverAppearance } = await import('../gen/traffic-cabins.js')
+  const { identities, reservedConversationIdentities } = JSON.parse(fs.readFileSync(new URL('../data/population.json', import.meta.url)))
+  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera()
+  const cabins = createTrafficCabins(scene, atlas, 1)
+  const [drivers, pods] = scene.children
+  const { geometry } = drivers
+  assert.ok(drivers.isInstancedMesh && geometry.groups.length === 0 && geometry.index.count <= 3000)
+  const { position, normal, driverSkin, driverShirt } = geometry.attributes
+  let rounded = 0
+  for (let i = 0; i < position.count; i++) {
+    const n = new THREE.Vector3().fromBufferAttribute(normal, i)
+    assert.ok(Math.abs(n.length() - 1) < 1e-5)
+    if (position.getY(i) > -.11 && Math.abs(n.x * n.y * n.z) > .03) rounded++
+  }
+  assert.ok(rounded > 50, 'oblique, interpolated face and hair normals')
+  const face = new THREE.Mesh(geometry, drivers.material)
+  const probe = (x, y) => new THREE.Raycaster(new THREE.Vector3(x, y, .3), new THREE.Vector3(0, 0, -1))
+    .intersectObject(face)[0]?.point.z
+  assert.ok(probe(0, -.027) > probe(.047, -.027) + .025, 'nose projects ahead of both cheeks')
+  assert.ok(probe(.072, -.011) && !probe(.072, -.098), 'jaw narrows below the cheek')
+  geometry.computeBoundingBox()
+  for (const [i, id] of traffic.archetypes.entries()) {
+    const car = makeVehicle(data, id, i, material, atlas, {})
+    scene.add(car)
+    car.position.set(-4, .1, -12)
+    car.rotation.set(.02, .77, -.07)
+    car.updateMatrixWorld()
+    const { driverSeat: seat, bodyMatrix } = car.userData
+    bodyMatrix.makeRotationFromEuler(new THREE.Euler(.025, 0, -.05)).setPosition(0, -.023, 0)
+    const ride = { mesh: car, traffic: true, automatic: id === 'rideshare-sedan', driverLook: i % 4 }
+    cabins.update([ride], camera)
+    assert.equal(drivers.count, +!ride.automatic)
+    assert.equal(pods.count, +ride.automatic)
+    if (!ride.automatic) {
+      const look = driverAppearance(ride.driverLook), actual = identities.find(identity => identity.id === look.id)
+      assert.ok(actual && !reservedConversationIdentities.includes(look.id))
+      for (const [attribute, color] of [[driverSkin, actual.skin], [driverShirt, actual.colors[0]]]) {
+        assert.equal(new THREE.Color().fromBufferAttribute(attribute, 0).getHexString(), color.slice(1))
+      }
+      const local = new THREE.Matrix4()
+      drivers.getMatrixAt(0, local)
+      local.premultiply(car.matrixWorld.clone().multiply(bodyMatrix).invert())
+      const bounds = geometry.boundingBox.clone().applyMatrix4(local)
+      assert.ok(bounds.max.y < seat.roof - .05 && bounds.max.z < seat.cabFront && bounds.min.z > seat.cabRear)
+      const shell = new THREE.Mesh(car.geometry, material)
+      for (const side of [-1, 1]) {
+        const angle = side === 1 ? .32 : .19
+        const grip = new THREE.Vector3(side * .17 * Math.cos(angle), -.23 + .17 * Math.sin(angle) * Math.cos(.38), .43 + .17 * Math.sin(angle) * Math.sin(.38))
+        const ray = new THREE.Raycaster(grip.clone().add(new THREE.Vector3(0, 0, .08)), new THREE.Vector3(0, 0, -1))
+        const knuckles = ray.intersectObject(face)[0]?.point
+        assert.ok(knuckles && knuckles.distanceTo(grip) < .05, id + ' hand encloses rim')
+        const contact = new THREE.Raycaster(knuckles.applyMatrix4(local), ray.ray.direction, 0, .02)
+        assert.ok(contact.intersectObject(shell).length, id + ' grip touches wheel')
+      }
+    }
+    scene.remove(car)
+    car.geometry.dispose()
+  }
+  cabins.dispose()
+})

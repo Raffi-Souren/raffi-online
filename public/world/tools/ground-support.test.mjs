@@ -97,6 +97,32 @@ function initPlayer() {
   state.mode = 'foot'
 }
 
+test('Crate Dig has a continuous walk from the street through the lobby to the plaza and back', () => {
+  initPlayer()
+  const downtown = data.world.districts.find(d => d.id === 'downtown')
+  const { colliders } = buildDistrict(downtown, { data, atlas, graph, materials: new Proxy({}, { get: () => material }) })
+  const campus = new CollisionWorld()
+  campus.addAll(colliders)
+  const record = read('missions').missions[1].objectives[0].points.find(p => p.z === -246)
+  for (const x of [record.x, 60, 48, 72]) {
+    for (const direction of [-1, 1]) {
+      teleportPlayer(x, direction < 0 ? -193 : -251, direction < 0 ? Math.PI : 0)
+      const move = { x: 0, y: -direction }
+      for (let i = 0; i < 60 * 30; i++) {
+        updatePlayer(1 / 60, { move, jump: false, run: false }, campus, 0)
+        settlePlayerContacts(campus)
+        if (direction < 0 ? state.player.z <= record.z : state.player.z >= -193) break
+      }
+      assert.ok(direction < 0 ? state.player.z <= record.z : state.player.z >= -193, 'blocked at ' + state.player.z)
+      close(state.player.x, x)
+    }
+  }
+  for (const x of [36, 84]) {
+    for (const dz of [-26, 26]) assert.ok(moveCircle(campus, x, -220, 0, dz, .45).hit)
+  }
+  assert.ok(moveCircle(campus, record.x, -250, 0, -35, .45).hit, 'tower remains solid')
+})
+
 // Exercise the actual movement, jump and post-NPC contact passes, with
 // pavement present, on the same flight checked against the mesh above.
 function walkHenry(hz, run, x, offset, yaw = Math.PI / 2) {

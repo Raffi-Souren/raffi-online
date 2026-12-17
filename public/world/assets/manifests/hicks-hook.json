@@ -9,8 +9,8 @@
     {
       "path": "game/hicks.js",
       "art": "Hicks Hook timing stripes, fork and painted island",
-      "bytes": 7351,
-      "sha256": "c2b5e2396ad286309c04092d0c1042c1df44bda9317c20261f6703d38db047cf"
+      "bytes": 9062,
+      "sha256": "24a64dcbce34a30e1dd336a6907955fabae955cf6c83762bc46122813e02ab4a"
     },
     {
       "path": "gen/shoreline.js",

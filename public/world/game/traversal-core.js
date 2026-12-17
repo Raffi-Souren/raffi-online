@@ -12,7 +12,7 @@ const inside = (b, x, z, extra = 0) => Math.abs(b.x - x) <= b.hx + extra && Math
 
 export function createTraversal() {
   return {
-    ...createFootJump(), surface: null, route: null, grip: 1, progress: 0,
+    ...createFootJump(), surface: null, route: null, stair: null, grip: 1, progress: 0,
     nearClimb: false, nearBarrier: null, move: null, sliding: false, disarm: false,
   }
 }
@@ -55,6 +55,35 @@ export function nearLoft(layout, p) {
 }
 
 const nearby = []
+// The controller stays on the exact physical tread. The hips and camera
+// travel along a continuous line between successive planted shoes.
+export function stairStride(c, p) {
+  const sin = Math.sin(c.ry || 0), cos = Math.cos(c.ry || 0)
+  const dx = p.x - c.x, dz = p.z - c.z
+  const depth = c.d / 2 + dx * sin - dz * cos
+  if (depth < 0 || depth > c.d || Math.abs(dx * cos + dz * sin) > c.w / 2) return null
+  const rise = c.h / c.steps, run = c.d / c.steps
+  const along = depth / run, base = c.baseHeight || 0
+  const height = base + Math.min(c.steps, along + .5) * rise
+  if (Math.abs(p.y - height) > rise + .01) return null
+  return { along, run, rise, height, count: c.steps, base, sin, cos }
+}
+
+export function footStairs(s, p, world, loft) {
+  s.stair = null
+  if (!s.grounded || s.phase !== 'ground') return
+  if (s.surface === 'stairs') {
+    const b = loft.surfaces.find(f => f.id === s.surface)
+    s.stair = stairStride({ x: b.x, z: b.z, w: b.hx * 2, d: b.hz * 2, h: b.y, steps: b.steps }, p)
+  } else if (!s.surface && p.y > 0) {
+    for (const c of world.query(p.x, p.z, .05, nearby)) {
+      if (c.type !== 'ramp' || !c.steps) continue
+      s.stair = stairStride(c, p)
+      if (s.stair) break
+    }
+  }
+}
+
 // Keep the existing spatial hash and ordering. Only the actor's sweep
 // sees a step face, so tires and smooth slopes keep their own support.
 export function traversalCollision(world, layout, p, s, bodies) {

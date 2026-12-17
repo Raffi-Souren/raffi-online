@@ -84,8 +84,8 @@ function sashDetails(b) {
 }
 
 function stairs(b) {
-  const { x, z, y, hx, hz } = floor('stairs')
-  const count = 45, tread = 2 * hz / count, rise = y / count
+  const { x, z, y, hx, hz, steps: count } = floor('stairs')
+  const tread = 2 * hz / count, rise = y / count
   for (let i = 0; i < count; i++) {
     b.box({ x, z: z + hz - (i + .5) * tread, y: (i + .5) * rise,
       w: hx * 2, d: tread, h: rise, faces: ['up', 'south'], topColor: '#92877b',

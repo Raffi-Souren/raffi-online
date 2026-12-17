@@ -151,7 +151,7 @@ export function cycleCameraMode(dir = 1) {
       : (mode.id === 'free' ? 0.24 : data.world.camera.footPitch ?? 0.24)
     cam.pitch = cam.desiredPitch
     // Street-level chase pullback; rides need more room than foot.
-    cam.chaseDistance = mounted ? (state.player.vehicle === 'skateboard' ? 7.2 : 13) : data.world.camera.footDistance ?? 6.2
+    cam.chaseDistance = mounted ? (['skateboard', 'scooter'].includes(state.player.vehicle) ? 7.2 : 13) : data.world.camera.footDistance ?? 6.2
     cam.boomDistance = cam.chaseDistance
   }
   return mode
@@ -259,7 +259,7 @@ export function updateCamera(dt, focus, velocity, aspect, collisionWorld = null)
     }, dt, aspect, cam.feelIntensity) : null
   cam.drive = drive
   const distance = drive ? drive.distance : mounted
-    ? (ride === 'skateboard' ? 7.2 + Math.min(1.6, speed * .08) : 13 + Math.min(4, speed * 0.12))
+    ? (ride === 'skateboard' || ride === 'scooter' ? 7.2 + Math.min(1.6, speed * .08) : 13 + Math.min(4, speed * 0.12))
     : footDistance
   cam.chaseDistance = damp(cam.chaseDistance, distance * cam.pinch, frame && traversing ? 8 : 4, dt)
 
@@ -330,7 +330,7 @@ export function updateCamera(dt, focus, velocity, aspect, collisionWorld = null)
   state.camera.yaw = cam.currentYaw
   state.camera.mode = mode.id
 
-  const focusY = focus.y || 0
+  const focusY = (!mounted && focus.traversal?.stair?.height) || focus.y || 0
   // Stick hard to the actor in 3D so the mount never races past the lens.
   const follow = mode.id === 'chase'
     ? Math.max(c.followLerp, mounted ? 16 : 12)

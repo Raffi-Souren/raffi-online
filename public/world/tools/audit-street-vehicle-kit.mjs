@@ -15,7 +15,7 @@ const traffic = JSON.parse(await fs.readFile(new URL('data/traffic.json', root))
 const atlas = { uv: () => ({ u0: 0, v0: 0, u1: 1, v1: 1 }), uvAt: (_, u, v) => [u, v] }
 const sha = bytes => crypto.createHash('sha256').update(bytes).digest('hex')
 const sources = []
-for (const path of ['gen/vehicle-kit.js', 'gen/vehicles.js', 'gen/atlas.js', 'engine/actor-batching.js', 'engine/audio-core.js', 'data/vehicles.json', 'data/traffic.json']) {
+for (const path of ['gen/vehicle-kit.js', 'gen/traffic-cabins.js', 'gen/vehicles.js', 'gen/atlas.js', 'engine/actor-batching.js', 'engine/audio-core.js', 'data/vehicles.json', 'data/traffic.json']) {
   const file = await fs.readFile(new URL(path, root))
   sources.push({ path, bytes: file.length, sha256: sha(file) })
 }
@@ -37,7 +37,7 @@ const manifest = {
   license: 'Project-owned original source; distributed under the repository terms. Not represented as a third-party CC0 download.',
   units: 'metres', axes: '+Y up, +Z forward', sources,
   fleet: { traffic: traffic.archetypes, parkedFirstPass: data.parked.curated, rareTrackWeight: data.archetypes['track-coupe'].weight },
-  presentation: ['Curved body panels with open wheel arches', 'Separate sloped glazing, pillars and roof', 'Recessed grille, lights, door handles and mirrors', '24-segment tires with alloy spokes in the near mesh', '10-segment wheels and omitted small fittings in the far mesh', 'Original physical car-paint/glass/rubber/chrome atlas tiles', 'Per-instance body/roof palette, GPU wheel spin and steering, independent brake lamps'],
+  presentation: ['Instanced seated residents with shaped profiles, independent clothing and skin palettes, and grips fitted to the wheel', 'Curved body panels with open wheel arches', 'Separate sloped glazing, pillars and roof', 'Recessed grille, lights, door handles and mirrors', '24-segment tires with alloy spokes in the near mesh', '10-segment wheels and omitted small fittings in the far mesh', 'Original physical car-paint/glass/rubber/chrome atlas tiles', 'Per-instance body/roof palette, GPU wheel spin and steering, independent brake lamps'],
   runtime: { loader: 'Local deterministic generator; no separate fleet-model download', extraNetworkAssetBytes: 0, batches: 'One InstancedMesh per archetype/detail level/material; shared geometry and atlas channels', lodSwitchMetres: 36, hysteresisMetres: 5, simulation: 'Existing handles, dimensions, IDs, ownership, AI and collision remain authoritative' },
   reproducibility: { inventory: 'node public/world/tools/audit-street-vehicle-kit.mjs --write', verify: 'node --test public/world/tools/street-vehicle-kit.test.mjs public/world/tools/actor-batching.test.mjs', fingerprint: 'fleet-audit seed, neutral 0..1 atlas UV rectangle; physical runtime atlas coordinates differ' },
   archetypes,

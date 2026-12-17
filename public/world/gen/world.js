@@ -163,24 +163,24 @@ export function buildLandmarks(set, atlas, propsData, world, districtId) {
       case 'lobby': {
         const w = 76
         const d = 44
-        set.opaque.box({
-          x: lm.at.x, y: 7, z: lm.at.z, w, h: 14, d,
-          color: '#ffffff', rect: atlas.uv('wall/glass-smoke'),
-          faces: ['east', 'west', 'north'],
-        })
-        // Open south face so the lobby can be entered.
-        for (const sx of [-1, 1]) {
+        // Through-lobby between the street and the tower plaza. Give both
+        // faces the same doorway. The old single-sided back wall vanished
+        // from inside, leaving a solid barrier across the route to the record.
+        function glass(x, z, width, depth) {
           set.opaque.box({
-            x: lm.at.x + sx * (w / 2 - 12), y: 7, z: lm.at.z + d / 2, w: 24, h: 14, d: 1.4,
+            x, y: 7, z, w: width, h: 14, d: depth,
             color: '#ffffff', rect: atlas.uv('wall/glass-smoke'),
             faces: ['east', 'west', 'south', 'north', 'up'],
           })
-          colliders.push({ type: 'box', x: lm.at.x + sx * (w / 2 - 12), z: lm.at.z + d / 2, hx: 12, hz: 0.8, tag: 'lobby' })
+          colliders.push({ type: 'box', x, z, hx: width / 2, hz: depth / 2, tag: 'lobby' })
+        }
+        for (const side of [-1, 1]) {
+          glass(lm.at.x + side * (w / 2 - .7), lm.at.z, 1.4, d - 1.4)
+          for (const end of [-1, 1]) {
+            glass(lm.at.x + side * (w / 2 - 12), lm.at.z + end * d / 2, 24, 1.4)
+          }
         }
         set.opaque.plane({ x: lm.at.x, y: 14, z: lm.at.z, w, d, color: '#6e7276', rect: white })
-        colliders.push({ type: 'box', x: lm.at.x, z: lm.at.z - d / 2, hx: w / 2, hz: 1, tag: 'lobby' })
-        colliders.push({ type: 'box', x: lm.at.x - w / 2, z: lm.at.z, hx: 1, hz: d / 2, tag: 'lobby' })
-        colliders.push({ type: 'box', x: lm.at.x + w / 2, z: lm.at.z, hx: 1, hz: d / 2, tag: 'lobby' })
         break
       }
 

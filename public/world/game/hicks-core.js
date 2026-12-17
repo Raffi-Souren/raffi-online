@@ -1,3 +1,5 @@
+import { trafficBodiesOverlap } from './traffic-core.js'
+
 /** Hicks Hook. Metres in world space, seconds on the simulation clock.
  * Race along the public spur and around either side of its painted bulb. */
 export function hicksCourse(stop, halfWidth) {
@@ -6,7 +8,7 @@ export function hicksCourse(stop, halfWidth) {
 
 export function startHook(course, best = null) {
   return {
-    course, best, stage: 'ready', side: 0, elapsed: 0, split: null,
+    course, best, stage: 'ready', side: 0, elapsed: 0, split: null, braking: false,
     x: course.x, z: course.grid, reason: '', personalBest: false,
   }
 }
@@ -52,6 +54,11 @@ export function stepHook(run, car, dt) {
   }
   run.x = car.x
   run.z = car.z
+  if (run.stage === 'approach' && car.handling) {
+    // The predicted stopping distance shrinks as the driver brakes. Hold
+    // the cue until the car really reaches the recommended turn speed.
+    run.braking = run.braking ? car.speed > 9.2 : brakeForHook(c, car)
+  }
   const crossingX = beam => x + dx * (beam - z) / dz - c.x
   const crossingTime = beam => run.elapsed + dt * (beam - z) / dz
   if (run.stage === 'approach' && z < c.z && car.z >= c.z) {
@@ -89,4 +96,43 @@ export function brakeForHook(course, car) {
   const brake = Math.max(4, Math.min(car.handling.brake, car.handling.grip))
   const distance = speed * .32 + Math.max(0, speed ** 2 - 81) / (2 * brake)
   return speed > 10 && car.z + distance >= course.z - 20
+}
+
+// Two rows on either side of the junction. Fill from the road outwards.
+export function hookBays(c) {
+  const bays = []
+  for (let column = 0; column < 4; column++) {
+    for (const dz of [8, 3.5]) for (const side of [-1, 1]) {
+      bays.push({ x: c.x + side * (15.5 + column * 12), z: c.startZ + dz, yaw: -side * Math.PI / 2 })
+    }
+  }
+  return bays
+}
+
+/** Plan the entire swap before moving anything. Only cars the player
+ * left on the course can be parked. Keep residents and traffic in place. */
+export function hookParking(c, ride, current, vehicles, clear) {
+  const placements = []
+  const grid = { ...ride, x: c.x, z: c.grid, yaw: 0 }
+  const occupied = vehicles.filter(v => v !== ride)
+  const bays = hookBays(c)
+  for (const v of occupied) {
+    const radius = Math.hypot(v.mesh?.userData?.length || 4.5, v.mesh?.userData?.width || 1.8) / 2
+    const dz = v.z - Math.max(c.grid, Math.min(c.z, v.z))
+    const blocks = Math.hypot(v.x - c.x, dz) <= c.halfWidth + radius ||
+      Math.hypot(v.x - c.x, v.z - c.z) <= c.radius + radius
+    if (!blocks) continue
+    if (v !== current && (v.occupied || v.traffic || !v.driven)) {
+      if (trafficBodiesOverlap(grid, v)) return null
+      continue
+    }
+    const place = bays.find(bay => {
+      const parked = { ...bay, mesh: v.mesh }
+      return !occupied.some(o => o !== v && trafficBodiesOverlap(parked, o)) &&
+        !placements.some(o => trafficBodiesOverlap(parked, o)) && clear(parked)
+    })
+    if (!place) return null
+    placements.push({ ...place, vehicle: v, mesh: v.mesh })
+  }
+  return placements
 }

@@ -32,7 +32,7 @@ export function sideActivityOpen() {
   return !!garage?.open
 }
 
-export function initSideActivities(scene, vehicles, { graph, freeDrive, resetClock }) {
+export function initSideActivities(scene, vehicles, { graph, freeDrive, resetClock, collision }) {
   cars = vehicles
   const skidGeometry = new THREE.BufferGeometry()
   skidGeometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(120 * 18), 3))
@@ -68,7 +68,7 @@ export function initSideActivities(scene, vehicles, { graph, freeDrive, resetClo
     '<button type="button" id="garage-open" hidden aria-keyshortcuts="G">Crib Garage<span class="kbd-hint"> · G</span></button><div id="sprint-status" role="status"></div><button type="button" id="sprint-cancel" hidden>End sprint</button>'
   document.body.append(panel)
   const available = () => !sprint && !onUpperLevel(state) && !state.mission.active && !state.interior && freeDrive()
-  const hicks = initHicks({ scene, graph, vehicles, panel, available, resetClock })
+  const hicks = initHicks({ scene, graph, vehicles, panel, available, resetClock, collision })
   panel.querySelector('#garage-open').addEventListener('click', openGarage)
   panel.querySelector('#sprint-cancel').addEventListener('click', () => {
     sprint = null
