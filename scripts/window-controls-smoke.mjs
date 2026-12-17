@@ -39,6 +39,8 @@ async function check(name, page, run) {
         },
         minesweeperBounds: card?.getBoundingClientRect().toJSON(),
         activeApp: dialog?.dataset.windowId,
+        cityBoot: dialog?.querySelector('iframe[title="RAFFI WORLD"]')?.contentDocument?.getElementById("boot-status")?.textContent,
+        arcadeFloor: !!dialog?.querySelector('iframe[title="Walk around Willow Place Arcade Bar"]'),
         gameTaskState: document.querySelector(`[data-window-task="${dialog?.dataset.windowId}"]`)?.getAttribute("data-window-state"),
         gameShellModal: dialog?.getAttribute("aria-modal"),
         gameButtonLabels: Array.from(dialog?.querySelectorAll("button") ?? []).map((button) => button.getAttribute("aria-label") ?? button.textContent?.trim()),
@@ -490,6 +492,9 @@ try {
       await world.getByRole("button", { name: "Arcade", exact: true }).click()
       const cabinet = world.getByRole("button", { name: "Play Signal Lost", exact: true })
       await cabinet.waitFor()
+      const city = await world.locator('iframe[title="RAFFI WORLD"]').elementHandle()
+      const painted = () => city.evaluate(node => !!node.contentDocument?.querySelector("#boot.scene-ready"))
+      const alreadyPainted = await painted()
       await requireLiveFrames(page, `${name}-signal-lost-launcher`)
       await cabinet.click()
       // Let the camera finish entering the cabinet. Frames from the floor
@@ -510,6 +515,15 @@ try {
       assert.equal(await game.getAttribute("data-phase"), "paused")
       await game.getByRole("button", { name: "Resume transmission", exact: true }).click()
       await game.getByRole("button", { name: "Pause Signal Lost", exact: true }).waitFor()
+      assert.equal(await painted(), alreadyPainted, "the hidden city submitted its first frame under Signal Lost")
+      if (name === "phone") {
+        await world.getByRole("button", { name: "Back to city", exact: true }).click()
+        const frame = await city.contentFrame()
+        await frame.locator("#boot.scene-ready").waitFor({ state: "attached", timeout: 120000 })
+        assert.equal(await city.evaluate(node => node.isConnected && !node.hasAttribute("aria-hidden")), true,
+          "Back to city must resume the same visible iframe")
+        console.info("PASS phone city return", alreadyPainted ? "warm" : "deferred first frame")
+      }
     })
     await check(`${name}-minesweeper-timer-on-hide`, page, async () => {
       const dialog = await open(page, "games")

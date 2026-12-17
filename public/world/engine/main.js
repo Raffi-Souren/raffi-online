@@ -1,6 +1,7 @@
 import { initNightSchool } from '../game/night-school.js'
 import { waterfrontMap } from '../game/waterfront-map.js'
 import { recoveryFor } from './boot-recovery.js'
+import { createHostActivity } from './host-activity-core.js'
 import { createStreetCombat } from '../game/street-combat.js'
 import { buildSkateRails } from '../gen/skate-park.js'
 import { buildBlueLoft, buildFlock } from '../gen/blue-loft.js'
@@ -120,8 +121,8 @@ import {
 } from '../game/replay.js'
 
 let hicks
-let hostActive = true
 const embedded = window.parent !== window
+const host = createHostActivity(!embedded || window.frameElement?.getAttribute('aria-hidden') !== 'true')
 let graphicsFailed = false
 let actorBatcher = null
 let playerCharacter = null
@@ -158,12 +159,12 @@ window.addEventListener('message', (event) => {
     return
   }
   if (!value || typeof value !== 'object' || Array.isArray(value) || Object.keys(value).length !== 2 || value.type !== 'raffi-world:activity' || typeof value.active !== 'boolean') return
-  if (hostActive !== value.active) resetFrameClock()
-  hostActive = value.active
-  setAudioActive(hostActive && !document.hidden && (!state.paused || state.storyPlayingMusic || state.sportsPlayingSound))
+  if (host.active !== value.active) resetFrameClock()
+  host.setActive(value.active)
+  setAudioActive(host.active && !document.hidden && (!state.paused || state.storyPlayingMusic || state.sportsPlayingSound))
   // A hidden iframe may stop receiving animation frames entirely.
   syncHostedMix()
-  if (!hostActive) resetInput()
+  if (!host.active) resetInput()
 })
 
 const els = {}
@@ -188,7 +189,7 @@ const world = {
 }
 
 const river = createRiverTrip({
-  canStart: () => hostActive && !document.hidden && !graphicsFailed,
+  canStart: () => host.active && !document.hidden && !graphicsFailed,
   pause() {
     hidePhone()
     setPaused(true)
@@ -208,7 +209,7 @@ const river = createRiverTrip({
 })
 
 function boardRiver() {
-  if (!hostActive || !state.ready || state.interior || world.transitBusy || river.active) return
+  if (!host.active || !state.ready || state.interior || world.transitBusy || river.active) return
   if (state.mission.active || gigSnapshot()) { toast('Finish the job first.', 2.5); return }
   hicks?.clear()
   void river.board()
@@ -235,7 +236,7 @@ function openCrateQuest() {
 window.addEventListener('message', (event) => {
   if (!isCrateQuestReturn(event, window.parent, location.origin, world.crateQuestActive)) return
   world.crateQuestActive = false
-  setAudioActive(hostActive && !document.hidden)
+  setAudioActive(host.active && !document.hidden)
   resetInput()
   state.paused = false
   if (event.data.action === 'complete') completeCrateQuest()
@@ -422,7 +423,7 @@ let hostedMix = false
 let hostedVolume = null
 function syncHostedMix() {
   const station = data.radio?.stations[state.radio.stationIndex]
-  const want = hostActive && !document.hidden && !graphicsFailed && !world.crateQuestActive && state.radio.on && hostPlaysStation(station, { hosted: window.parent !== window, storyPlayingMusic: state.storyPlayingMusic })
+  const want = host.active && !document.hidden && !graphicsFailed && !world.crateQuestActive && state.radio.on && hostPlaysStation(station, { hosted: window.parent !== window, storyPlayingMusic: state.storyPlayingMusic })
   if (want !== hostedMix) {
     hostedMix = want
     hostedVolume = null
@@ -481,7 +482,7 @@ function setPaused(paused) {
   renderPoses.reset()
   pausedFrameDirty = true
   resetInput()
-  setAudioActive(!state.paused && hostActive && !document.hidden)
+  setAudioActive(!state.paused && host.active && !document.hidden)
   els.pause?.classList.toggle('hidden', !state.paused)
   els.pause?.setAttribute('aria-hidden', String(!state.paused))
   if (!state.paused) hideWorldMap()
@@ -637,7 +638,7 @@ function openLabRoom(slug) {
 
 /** Stepping up to Tess's cabinet challenges her at once; the phone opens her ready card. */
 function openArcade(id, atCabinet = false) {
-  if (!embedded || !hostActive || state.mission.active || state.interior) return
+  if (!embedded || !host.active || state.mission.active || state.interior) return
   if (id !== 'menu' && !arcadeStop(id)) return
   if (id === 'menu' && gigSnapshot()) { toast('Finish your gig to use the arcade.', 2); return }
   resetInput()
@@ -1026,7 +1027,7 @@ async function boot() {
   hicks = initSideActivities(gfx.scene, world.vehicles, {
     collision,
     graph: world.graph,
-    freeDrive: () => hostActive && state.ready && !graphicsFailed && !document.hidden &&
+    freeDrive: () => host.active && state.ready && !graphicsFailed && !document.hidden &&
       !world.transitBusy && !world.crateQuestActive && !river.active && !state.compliance.tier &&
       !isDialogueBlocking() && !isBoardTrickActive() && !gigSnapshot() && getReplayPhase() !== 'comparing',
     resetClock: () => { endArrivalFlight(); resetFrameClock() },
@@ -1193,7 +1194,13 @@ async function boot() {
   buildSkateRails(world.cityRoot, materials, atlas, data.blocks.vertexLighting, collision, data.world.skatePark)
   const parkBoard=spawnVehicle(gfx.scene,materials,atlas,'skateboard',data.world.skatePark.board.x,data.world.skatePark.board.z,data.world.skatePark.board.yaw,state.seed+':park-board')
   parkBoard.id='park-board';parkBoard.y=data.world.skatePark.ground.height;parkBoard.mesh.position.y=parkBoard.y;world.vehicles.push(parkBoard)
+  // Keep the race bridge above live for Tess. Defer character work, shader
+  // warmup and the first draw when the player is already in the Arcade.
+  if (!host.active) await host.whenActive()
+  if (graphicsFailed) return
   nearCharacters = await createNearCharacters(gfx.scene, { tier: presentationTier, surfaceRoot: world.cityRoot })
+  if (!host.active) await host.whenActive()
+  if (graphicsFailed) return
   actorBatcher = createActorBatcher(gfx.scene)
   world.riverStop = riverLanding(data.world)
   const landing = riverArrival(data.world, query, slots)
@@ -1447,7 +1454,7 @@ function loop(now) {
   last = now
   // Every frame, paused or not: tuning BADCO FM on the phone plays at once, and a hidden World stops it.
   syncHostedMix()
-  if (!hostActive || graphicsFailed || document.hidden || world.crateQuestActive || river.active) { simulation.reset(); previousPlayer = null; renderPoses.reset(); return }
+  if (!host.active || graphicsFailed || document.hidden || world.crateQuestActive || river.active) { simulation.reset(); previousPlayer = null; renderPoses.reset(); return }
   state.stats.frameMs = realDt * 1000
   frameElapsed += realDt
   frameCount++
@@ -1761,7 +1768,7 @@ function loop(now) {
     } finally { renderPoses.restore() }
     pausedFrameDirty = false
   }
-  setAudioActive(hostActive && !document.hidden && (!state.paused || state.storyPlayingMusic || state.sportsPlayingSound))
+  setAudioActive(host.active && !document.hidden && (!state.paused || state.storyPlayingMusic || state.sportsPlayingSound))
   updateAudio({ dialogue: els.subtitle?.classList.contains('show'), vehicle: player.vehicle })
   updateStorefronts(dt)
   updateShops()
@@ -1814,7 +1821,7 @@ document.getElementById('graphics-shelf')?.addEventListener('click', () => {
 document.getElementById('graphics-retry')?.addEventListener('click', () => location.reload())
 document.addEventListener('visibilitychange', () => {
   resetFrameClock()
-  setAudioActive(!document.hidden && hostActive && (!state.paused || state.storyPlayingMusic || state.sportsPlayingSound))
+  setAudioActive(!document.hidden && host.active && (!state.paused || state.storyPlayingMusic || state.sportsPlayingSound))
   syncHostedMix()
 })
 window.addEventListener('pointerdown', () => { if (state.paused) pausedFrameDirty = true; if (state.ready && !state.paused) void unlockAudio() })
