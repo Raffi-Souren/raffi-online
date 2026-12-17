@@ -133,6 +133,20 @@ export function platterSeconds(position: number, radians: number, duration: numb
   return Math.max(0, Math.min(duration - 0.05, position + radians * 1.8 / (2 * Math.PI)))
 }
 
+export type DeckSide = 0 | 1
+
+// The booth uses metres. Measure the two keys from the spindle and the
+// master fader from the middle of the mixer, independent of camera zoom.
+export function deckKey(x: number, z: number) {
+  if (Math.abs(z - 0.21) > 0.046) return
+  if (x >= -0.132 && x < -0.025) return "play"
+  if (x >= -0.025 && x <= 0.082) return "stop"
+}
+
+export function mixerVolume(x: number) {
+  return Math.max(0, Math.min(100, Math.round(50 + 50 * x / 0.071)))
+}
+
 export function wheelKey(x: number, y: number) {
   const r = Math.hypot(x, y)
   if (r > 1.1) return

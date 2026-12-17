@@ -12,6 +12,7 @@ import { buildCorner } from "./corner"
 import { marni, MARNI_SEAT } from "./marni"
 import { buildEntry } from "./entry"
 import { instruments, type InstrumentControls } from "./instruments"
+import { recordTransfer } from "./record-transfer"
 import { buildFireplace } from "./fireplace"
 import { buildSectional } from "./sectional"
 import { college } from "./college"
@@ -284,7 +285,7 @@ function furnishings(root: THREE.Group, requestFrame: () => void) {
   const platters = root.getObjectsByProperty("name", "platter")
   const lamp = root.getObjectByName("deskBulb")!.getWorldPosition(new THREE.Vector3())
   face(root, screen.x, screen.y, screen.z + 0.001, 0.426, 0.32, new THREE.MeshBasicMaterial({ color: 0x537caf })).name = "computer"
-  bake(root, [...Object.keys(places), "startStop"])
+  bake(root, Object.keys(places))
   return { details: art.details, vista, scores, sleeve, jacket, door, platters, lamp, fire, court, cat }
 }
 
@@ -316,8 +317,7 @@ export function createScene(
   let start = -1,
     duration = 0,
     done: (() => void) | undefined
-  let playing = false,
-    flip = -Infinity,
+  let flip = -Infinity,
     last = 0,
     lastDraw = 0
   const requestFrame = () => {
@@ -332,6 +332,8 @@ export function createScene(
   }
   let models: ReturnType<typeof furnishings>
   let gear: ReturnType<typeof instruments>
+  let records: ReturnType<typeof recordTransfer>
+  const mounted: Track[] = []
   let game: ReturnType<typeof hoops>
   let light: ReturnType<typeof lighting>
   let hand: ReturnType<typeof ghostHand>
@@ -364,6 +366,7 @@ export function createScene(
     light = lighting(scene, models.lamp, renderer)
     game = hoops(models.court, reportRound, requestFrame, reduced)
     gear = instruments(root.getObjectByName("clickwheel")!, models.platters, getControls, requestFrame, reduced)
+    records = recordTransfer(root, reduced)
   } catch (error) {
     release()
     throw error
@@ -484,7 +487,8 @@ export function createScene(
     }
     projectDesktop(desktop, camera, width, height, near)
     frustum.setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
-    const spinning = playing && !reduced && frustum.intersectsSphere(boothArea)
+    const controls = getControls()
+    const spinning = controls.playing !== null && !reduced && frustum.intersectsSphere(boothArea)
     const burning = !reduced && frustum.intersectsSphere(fireArea)
     // Keep bridge traffic moving while someone is at the window. Elsewhere
     // let the room settle unless an animated object is actually in view.
@@ -504,6 +508,8 @@ export function createScene(
     const lift = Math.sin(Math.min(1, (now - flip) / 410) * Math.PI)
     jacket.position.y = 0.225 + 0.113 * lift
     jacket.rotation.x = -0.17 + 0.29 * lift
+    records.update(controls.master, controls.playing)
+    const transferring = records.tick(now)
     if (target === "outside") door.rotation.y = 1.59 * Math.min(1, t * 2.2)
     const density = roomPixelRatio(width, height, devicePixelRatio, moving || shooting)
     if (canvas.width !== Math.floor(width * density) || canvas.height !== Math.floor(height * density)) {
@@ -523,7 +529,7 @@ export function createScene(
     const gesturing = hand.draw(now, width, height)
     renderer.render(scene, camera)
     lastDraw = now
-    if (moving || shooting || now - flip < 410 || scratching || gesturing) requestFrame()
+    if (moving || shooting || now - flip < 410 || scratching || gesturing || transferring) requestFrame()
     else {
       if (!loaded) {
         loaded = true
@@ -554,7 +560,7 @@ export function createScene(
   }
   function pick(event: PointerEvent) {
     pointerRay(event)
-    return ray.intersectObjects(meshes, false)[0]?.object.name as Place | "startStop" | undefined
+    return ray.intersectObjects(meshes, false)[0]?.object.name as Place | undefined
   }
   function down(event: PointerEvent) {
     if (!event.isPrimary || event.button !== 0 || !loaded || done || drag) return
@@ -586,9 +592,9 @@ export function createScene(
       if (event.pointerType !== "mouse") return
       const over = pick(event)
       const interactive = (target === "decks" || target === "ipod") && gear.hover(ray.ray, target === "ipod")
-      canvas.style.cursor = interactive ? (target === "decks" ? "grab" : "pointer") :
-        over && (over !== target || (target !== "ipod" && target !== "decks")) ? "pointer" : "default"
-      onHover(over === "startStop" ? "decks" : over)
+      canvas.style.cursor = interactive ||
+        (over && (over !== target || (target !== "ipod" && target !== "decks")) ? "pointer" : "default")
+      onHover(over)
       return
     }
     if (drag.id !== event.pointerId) return
@@ -647,8 +653,7 @@ export function createScene(
       return
     } else if (!drag.moved) {
       const place = pick(event)
-      if (place === "startStop") onPick("decks")
-      else if (place && !(place === target && (place === "ipod" || place === "decks"))) onPick(place)
+      if (place && !(place === target && (place === "ipod" || place === "decks"))) onPick(place)
     } else if (target === "crate" || target === "decks") {
       const dx = event.clientX - drag.x
       if (Math.abs(dx) > 30) onFlip(dx < 0 ? 1 : -1)
@@ -711,11 +716,13 @@ export function createScene(
     newRound: game.reset,
     cancel,
     illuminate,
-    play(value: boolean) {
-      if (value !== playing) {
-        playing = value
-        requestFrame()
-      }
+    updateDecks: requestFrame,
+    load(track: Track, side: 0 | 1, fromCrate = false) {
+      if (!fromCrate && mounted[side] === track) return
+      mounted[side] = track
+      if (fromCrate) flip = -Infinity
+      records.load(track, side, fromCrate)
+      requestFrame()
     },
     cover(track: Track) {
       sleeve.refresh(track)

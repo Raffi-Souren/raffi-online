@@ -1,13 +1,16 @@
 import * as THREE from "three"
-import { rotationDelta, wheelKey } from "@/lib/room-engine"
+import { deckKey, mixerVolume, rotationDelta, wheelKey, type DeckSide as Side } from "@/lib/room-engine"
 import { POD_WHEEL, podControls, type PodDisplay, type PodKey } from "./ipod"
 import { makeScratch } from "./scratch"
 
-type Side = 0 | 1
 type Finger = { x: number; y: number }
 
 export interface InstrumentControls {
   volume: number
+  master: number
+  playing: Side | null
+  transport(side: Side, key: "play" | "stop"): void
+  fader(volume: number): void
   key(key: PodKey): void
   turn(steps: number): void
   hold(side: Side): (radians: number) => void
@@ -27,7 +30,9 @@ export function instruments(
   const scratch = makeScratch()
   const wheelPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), -POD_WHEEL.z).applyMatrix4(player.matrixWorld)
   const centers = discs.map((d) => d.getWorldPosition(new THREE.Vector3()))
-  const vinylPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -centers[0].y - 0.0017)
+  const vinylPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -centers[0].y - 0.004)
+  const keysPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -centers[0].y + 0.021)
+  const mixerX = (centers[0].x + centers[1].x) / 2 + 0.05
   const point = new THREE.Vector3()
   function wheel(ray: THREE.Ray) {
     if (!ray.intersectPlane(wheelPlane, point)) return
@@ -40,6 +45,18 @@ export function instruments(
     if (!ray.intersectPlane(vinylPlane, point)) return
     const c = centers[side]
     return { x: (point.x - c.x) / 0.151, y: (point.z - c.z) / 0.151 }
+  }
+  function transport(ray: THREE.Ray) {
+    if (!ray.intersectPlane(keysPlane, point)) return
+    for (const side of [0, 1] as const) {
+      const key = deckKey(point.x - centers[side].x, point.z - centers[side].z)
+      if (key) return { side, key } as const
+    }
+  }
+  function fader(ray: THREE.Ray, held = false) {
+    if (!ray.intersectPlane(vinylPlane, point)) return
+    const x = point.x - mixerX
+    if (held || (Math.abs(x) <= 0.1 && Math.abs(point.z - centers[0].z - 0.187) <= 0.047)) return mixerVolume(x)
   }
   function hit(ray: THREE.Ray) {
     for (const side of [0, 1] as const) {
@@ -59,7 +76,9 @@ export function instruments(
   }
   type Dial = { kind: "wheel"; key: PodKey; swept: number; remainder: number }
   type RecordGrip = { kind: "record"; side: Side; turn: number; linear: boolean; release: (turn: number) => void }
-  let grip: ((Dial | RecordGrip) & { p: Finger; time: number; moved: boolean }) | undefined
+  type Transport = { kind: "transport"; side: Side; key: "play" | "stop"; over: boolean }
+  type Fader = { kind: "fader"; volume: number }
+  let grip: ((Dial | RecordGrip) & { p: Finger; time: number; moved: boolean }) | Transport | Fader | undefined
   let stroke: { side: Side; start: number; previous: number } | undefined
 
   function endStroke() {
@@ -79,8 +98,19 @@ export function instruments(
       highlight(key, true)
       grip = { kind: "wheel", p, time, key, moved: false, swept: 0, remainder: 0 }
     } else {
+      const volume = fader(ray)
+      if (volume !== undefined) {
+        grip = { kind: "fader", volume }
+        controls().fader(volume)
+        return true
+      }
       const vinylHit = hit(ray)
-      if (!vinylHit) return false
+      if (!vinylHit) {
+        const button = transport(ray)
+        if (!button) return false
+        grip = { kind: "transport", ...button, over: true }
+        return true
+      }
       const { p, side } = vinylHit
       const release = controls().hold(side)
       scratch.grab(side, controls().volume)
@@ -93,6 +123,19 @@ export function instruments(
   function drag(ray: THREE.Ray, time: number) {
     if (!grip) return
     const g = grip
+    if (g.kind === "transport") {
+      const button = transport(ray)
+      g.over = button?.side === g.side && button.key === g.key
+      return
+    }
+    if (g.kind === "fader") {
+      const volume = fader(ray, true)
+      if (volume !== undefined && volume !== g.volume) {
+        g.volume = volume
+        controls().fader(volume)
+      }
+      return
+    }
     const p = g.kind === "wheel" ? wheel(ray) : vinyl(ray, g.side)
     if (!p) return
     const dt = Math.max(4, time - g.time)
@@ -144,11 +187,20 @@ export function instruments(
     grip = undefined
     highlight()
     if (!g) return
+    if (g.kind === "fader") return
+    if (g.kind === "transport") {
+      if (!cancelled && g.over) controls().transport(g.side, g.key)
+      return
+    }
     if (g.kind === "wheel") {
       if (!cancelled && !g.moved) controls().key(g.key)
       return
     }
-    g.release(g.turn)
+    if (cancelled) {
+      discs[g.side].rotation.y += g.turn
+      redraw()
+    }
+    g.release(cancelled ? 0 : g.turn)
     controls().cue()
     if (!cancelled && !g.moved && !reduced) {
       stroke = { side: g.side, start: performance.now(), previous: 0 }
@@ -157,9 +209,8 @@ export function instruments(
   }
 
   function tick(now: number, spin: number, elapsed: number) {
-    if (spin) discs.forEach((disc, i) => {
-      if (grip?.kind !== "record" || grip.side !== i) disc.rotation.y -= spin
-    })
+    const side = controls().playing
+    if (spin && side !== null && (grip?.kind !== "record" || grip.side !== side)) discs[side].rotation.y -= spin
     if (!stroke) return false
     const t = THREE.MathUtils.clamp((now - stroke.start) / 260, 0, 1)
     const offset = Math.sin(t * Math.PI) * 0.88
@@ -178,11 +229,16 @@ export function instruments(
   return {
     begin, drag, finish, tick, cancel,
     hover(ray: THREE.Ray, pod: boolean) {
-      if (!pod) return !!hit(ray)
+      if (!pod) {
+        if (fader(ray) !== undefined) return "ew-resize"
+        if (hit(ray)) return "grab"
+        if (transport(ray)) return "pointer"
+        return
+      }
       const p = wheel(ray)
       const key = p && wheelKey(p.x, p.y)
       highlight(key)
-      return !!key
+      if (key) return "pointer"
     },
     clearHover: () => highlight(),
     screen(display: PodDisplay) {

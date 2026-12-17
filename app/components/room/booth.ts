@@ -129,7 +129,9 @@ function decks(booth: THREE.Group) {
     cylinder(bearing, 0, .021, 0, .037, .009, brass, 32)
     cylinder(bearing, 0, .027, 0, .023, .006, ink, 24)
     cylinder(bearing, 0, .034, 0, .018, .012, brass)
-    const pivot = group(bearing, 0, .05, 0)
+    const arm = group(bearing, 0, .05, 0, "tonearm")
+    arm.userData.joint = true
+    const pivot = group(arm)
     pivot.rotation.y = -.09
     cylinder(pivot, 0, 0, -.02, .007, .071, rubber, 16).rotation.x = Math.PI / 2
     for (const [z, len, radius, finish] of [
@@ -152,7 +154,9 @@ function decks(booth: THREE.Group) {
     cylinder(bearing, .034, .042, .006, .011, .005, ink, 20)
     box(bearing, .03, .045, .006, .007, .001, .0014, cream)
     wire(bearing, [[.015, .025, .028], [.028, .034, .046], [.032, .037, .059]], .0023, rubber)
-    wire(deck, [
+    // Keep the tube and headshell on the same gimbal as the counterweight.
+    const tube = group(arm, -.156, -.145, .092)
+    wire(tube, [
       [.156, .145, -.092], [.150, .145, -.043], [.151, .145, -.008],
       [.16, .145, .045], [.159, .145, .063], [.151, .144, .082], [.135, .143, .104],
     ], .0048, brass)
@@ -162,7 +166,7 @@ function decks(booth: THREE.Group) {
     box(deck, .158, .145, -.032, .003, .014, .008, rubber)
     cylinder(deck, .151, .145, -.049, .006, .015, rubber, 12).rotation.x = Math.PI / 2
 
-    const shell = group(deck, .135, .143, .104)
+    const shell = group(tube, .135, .143, .104)
     shell.rotation.y = -.59
     cylinder(shell, 0, 0, 0, .006, .011, brass, 16).rotation.x = Math.PI / 2
     cylinder(shell, 0, 0, .006, .0063, .003, chrome, 16).rotation.x = Math.PI / 2
@@ -213,15 +217,21 @@ function decks(booth: THREE.Group) {
     box(deck, -.209, .1205, .099, .0015, .001, .006, cream)
     box(deck, -.195, .106, .104, .004, .009, .011, red)
 
-    // Both faces belong to the same start/stop hit area.
-    const start = group(deck, -.187, .104, .148, "startStop")
-    box(start, 0, -.005, 0, .057, .008, .04, "#0d1410")
-    box(start, 0, .001, 0, .053, .006, .036, brass, .001)
-    face(start, 0, .0042, 0, .041, .008, keyLabel).rotation.x = -Math.PI / 2
-    for (const speed of [-.145, -.119]) {
+    for (const speed of [-.18, -.15]) {
       box(deck, speed, .097, .164, .026, .004, .011, rubber)
       box(deck, speed, .1, .164, .023, .004, .008, brass)
-      box(deck, speed, .1025, .164, .006, .001, .0018, speed === -.145 ? red : ink)
+      box(deck, speed, .1025, .164, .006, .001, .0018, speed === -.18 ? red : ink)
+    }
+
+    // The transport sits on the front lip, clear of a hand on the platter.
+    box(deck, -.075, .048, .21, .218, .074, .074, rubber, .005)
+    box(deck, -.075, .086, .21, .218, .011, .074, greenBody, .003)
+    for (const [x, key] of [[-.125, playPause], [-.025, stop]] as const) {
+      box(deck, x, .092, .21, .098, .004, .064, "#081310", .002)
+      const cap = group(deck, x, .1, .21, key === playPause ? "playKey" : "")
+      if (key === playPause) cap.userData.joint = true
+      box(cap, 0, -.002, 0, .092, .009, .058, brass, .003)
+      face(cap, 0, .0027, 0, .085, .051, key).rotation.x = -Math.PI / 2
     }
 
     // Pitch rail, brass knurled slider, zero detent and cue light.
@@ -235,13 +245,27 @@ function decks(booth: THREE.Group) {
     cylinder(deck, .034, .106, .162, .006, .022, brass, 16)
     cylinder(deck, .034, .118, .162, .004, .003, amber, 12)
   }
-  const keyLabel = print(256, 48, c => {
-    c.fillStyle = "#2e2416"
-    c.font = "bold 36px Arial"
-    c.textAlign = "center"
-    c.fillText("START • STOP", 128, 37)
+  const playPause = print(240, 144, c => {
+    c.fillStyle = "#a5e9bd"
+    c.fillRect(0, 0, 240, 144)
+    c.fillStyle = "#09281a"
+    c.beginPath()
+    c.moveTo(48, 25)
+    c.lineTo(119, 72)
+    c.lineTo(48, 119)
+    c.fill()
+    for (const x of [139, 175]) c.fillRect(x, 29, 23, 86)
   })
-  keyLabel.alphaTest = .45
+  const stop = print(240, 144, c => {
+    c.fillStyle = "#ff8268"
+    c.fillRect(0, 0, 240, 144)
+    c.fillStyle = "#3a1515"
+    c.fillRect(78, 30, 84, 84)
+  })
+  for (const key of [playPause, stop]) {
+    key.emissiveMap = key.map
+    key.emissive.setScalar(.32)
+  }
   turntable(-.392)
   turntable(.392)
 
@@ -266,8 +290,26 @@ function decks(booth: THREE.Group) {
     }
     box(mixer, x, 0.007, 0.151, 0.029, 0.008, 0.014, n === 1 ? amber : "#92897f")
   }
-  box(mixer, 0, 0.004, 0.187, 0.16, 0.006, 0.012, rubber)
-  box(mixer, -0.016, 0.015, 0.187, 0.018, 0.021, 0.038, cream)
+  const scale = print(960, 160, c => {
+    c.fillStyle = "#121418"
+    c.fillRect(0, 0, 960, 160)
+    c.fillStyle = cream
+    c.font = "900 60px Arial"
+    c.fillText("VOL", 10, 103)
+    c.fillText("−", 145, 103)
+    c.fillText("+", 811, 103)
+    for (let i = -5; i <= 5; i++) c.fillRect(477 + i * 51, 16, 6, i % 5 ? 15 : 28)
+    c.fillStyle = gold
+    for (let i = 1; i <= 3; i++) c.fillRect(850 + i * 21, 112 - i * 22, 15, i * 22)
+  })
+  scale.emissiveMap = scale.map
+  scale.emissive.setScalar(.35)
+  face(mixer, 0, .003, .187, .267, .0445, scale).rotation.x = -Math.PI / 2
+  box(mixer, 0, .005, .187, .16, .006, .012, "#060709")
+  const fader = group(mixer, 0, .017, .187, "volumeFader")
+  fader.userData.joint = true
+  box(fader, 0, 0, 0, .03, .02, .041, gold, .003)
+  box(fader, 0, .0105, 0, .004, .001, .037, ink)
   for (const side of [-1, 1]) {
     wire(
       setup,

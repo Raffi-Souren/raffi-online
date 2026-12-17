@@ -38,6 +38,7 @@ export const CHANGELOG: readonly ChangeDay[] = [
       { kind: "fix", text: "Jules moved the skateboard start down the plaza so you can reach Mae’s print table without starting a race.", open: "world" },
       { kind: "new", text: "Night School meets on three Brooklyn walls. Take a field lesson, spray your piece and bring home a print.", open: "world" },
       { kind: "new", text: "Virgil Abloh’s FREE GAME is on the Blogroll.", open: "blogroll" },
+      { kind: "fix", text: "The TV in Raffi’s Room starts with sound and remembers when you mute it. Pick a sleeve, load a deck, scratch the vinyl and set the volume at the mixer.", open: "room" },
       { kind: "fix", text: "The chase camera clears lamp posts, headlights dim near walls and the yellow question mark shows how to sprint.", open: "world" },
       { kind: "tweak", text: "Drivers sit in their cabs and wheels climb curbs and stoops. Follow Hicks to the water or beat your longest rally at the park.", open: "world" },
     ],

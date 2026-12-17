@@ -38,7 +38,7 @@ export default function RoomTV({ channel, tune, news, pauseMusic }: Props) {
   const [guide, setGuide] = useState(false)
   const [playing, setPlaying] = useState(true)
   const [failed, setFailed] = useState("")
-  const [muted, setMuted] = useState(true)
+  const [muted, setMuted] = useState(false)
   const player = useRef<YouTubePlayer>(null)
   const guideButton = useRef<HTMLButtonElement>(null)
   const current = useRef<HTMLButtonElement>(null)
@@ -48,6 +48,21 @@ export default function RoomTV({ channel, tune, news, pauseMusic }: Props) {
   const index = show ? spots[show] : 0
   const film = films[index] ?? films[0]
 
+  // The iframe owns its mute button. Sample it before changing clips or
+  // tuning away, including when the room handles the channel keys.
+  function rememberMute() {
+    const choice = player.current?.getInternalPlayer()?.isMuted?.()
+    if (typeof choice === "boolean") setMuted(choice)
+  }
+
+  useEffect(() => {
+    function beforeTune(event: KeyboardEvent) {
+      if (!guide && (event.key === "ArrowUp" || event.key === "ArrowDown")) rememberMute()
+    }
+    window.addEventListener("keydown", beforeTune, true)
+    return () => window.removeEventListener("keydown", beforeTune, true)
+  }, [guide])
+
   useEffect(() => {
     if (guide) {
       current.current?.focus({ preventScroll: true })
@@ -56,12 +71,9 @@ export default function RoomTV({ channel, tune, news, pauseMusic }: Props) {
   }, [guide])
 
   useEffect(() => {
-    // Each channel starts with its guide closed; leaving the video channels
-    // for Scores also mutes the next clip again.
     setGuide(false)
     setPlaying(true)
     setFailed("")
-    if (!show) setMuted(true)
   }, [show])
 
   useEffect(() => {
@@ -89,8 +101,7 @@ export default function RoomTV({ channel, tune, news, pauseMusic }: Props) {
 
   function select(i: number) {
     if (!show) return
-    // Retain a listener's explicit unmute while flipping between clips.
-    setMuted(player.current?.getInternalPlayer()?.isMuted?.() ?? muted)
+    rememberMute()
     setSpots(all => ({ ...all, [show]: wrap(i, films.length) }))
     setPlaying(true)
     setFailed("")
@@ -143,6 +154,12 @@ export default function RoomTV({ channel, tune, news, pauseMusic }: Props) {
                 playing={playing && !guide}
                 muted={muted}
                 config={{ playerVars: { rel: 0 } }}
+                onReady={() => {
+                  // YouTube can restore a previous session's mute even when
+                  // its URL requests sound. Apply this tuning choice once.
+                  const video = player.current?.getInternalPlayer()
+                  if (!muted && video?.isMuted?.()) video.unMute()
+                }}
                 onPlay={() => { setPlaying(true); pauseMusic() }}
                 onPause={() => { if (!guide) setPlaying(false) }}
                 onEnded={() => select(index + 1)}
@@ -177,7 +194,7 @@ export default function RoomTV({ channel, tune, news, pauseMusic }: Props) {
         ))}
         <div className={styles.channels} role="group" aria-label="Channels">
           {TV_CHANNELS.map(id => (
-            <button type="button" key={id} aria-pressed={channel === id} onClick={() => tune(id)}
+            <button type="button" key={id} aria-pressed={channel === id} onClick={() => { rememberMute(); tune(id) }}
               disabled={id !== "scores" && !lists[id].length}>
               <b>{DIAL[id].number}</b> {DIAL[id].name}
             </button>

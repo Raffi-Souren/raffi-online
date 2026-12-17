@@ -5,7 +5,7 @@ import { test } from "node:test"
 import { BADCOMPANY_MIXES, FEATURED_RAFS_CRATE, GRAIL_MIX } from "../data/audio-library"
 import { BADCO_FILMS } from "../data/badco-films"
 import { ANGST_VIDEOS } from "../data/teenage-angst"
-import { detailScale, printIds, brooklynLight, tvFraming, glassSize, petMarni, platterSeconds, roomPan, roomPixelRatio, rotationDelta, stepChannel, wheelKey, wrap } from "./room-engine"
+import { deckKey, detailScale, printIds, brooklynLight, mixerVolume, tvFraming, glassSize, petMarni, platterSeconds, roomPan, roomPixelRatio, rotationDelta, stepChannel, wheelKey, wrap } from "./room-engine"
 
 test("Marni flicks his tail before scratching and extra taps cannot extend his break", () => {
   const one = petMarni(undefined, 0)
@@ -156,6 +156,20 @@ test("dragging a record across the angle boundary preserves the short turn in ei
   ]) {
     assert.ok(Math.abs(rotationDelta(from, to) - expected) < 1e-10, `turn from ${from} to ${to}`)
   }
+})
+
+test("the two front keys have separate touch targets clear of the vinyl", () => {
+  assert.equal(deckKey(-0.075, 0.21), "play")
+  assert.equal(deckKey(0.025, 0.21), "stop")
+  assert.equal(deckKey(-0.0251, 0.205), "play")
+  assert.equal(deckKey(-0.0249, 0.205), "stop")
+  assert.equal(deckKey(0, 0.158), undefined)
+  assert.equal(deckKey(0.2, 0.21), undefined)
+  assert.equal(deckKey(0, 0.3), undefined)
+})
+
+test("the master fader reaches mute, centre and full volume and clamps drags off the rail", () => {
+  assert.deepEqual([-1, -0.071, -0.0355, 0, 0.0355, 0.071, 1].map(mixerVolume), [0, 0, 25, 50, 75, 100, 100])
 })
 
 test("a 33⅓ rpm platter scrubs 1.8 seconds per turn and stops just short of track end", () => {
