@@ -158,8 +158,8 @@ export function platterSeconds(position: number, radians: number, duration: numb
 
 export type DeckSide = 0 | 1
 
-export function deckTransport(deck: DeckSide, loaded: DeckSide | null, key: "play" | "stop", failed: boolean) {
-  if (key === "stop") return deck === loaded ? "stop" : null
+export function deckTransport(deck: DeckSide, loaded: DeckSide | null, key: "start-stop" | "rewind", failed: boolean) {
+  if (key === "rewind") return deck === loaded ? "rewind" : null
   if (deck !== loaded) return "load"
   return failed ? "retry" : "toggle"
 }
@@ -185,12 +185,17 @@ export function scratchTurn(from: Finger, to: Finger, axis?: "x" | "y") {
   return rotationDelta(Math.atan2(from.y, from.x), Math.atan2(to.y, to.x)) * Math.min(1, radius * 3)
 }
 
-// The booth uses metres. Measure the two keys from the spindle and the
-// master fader from the middle of the mixer, independent of camera zoom.
+// Metres from the centre of the top plate. The cap sits below the power
+// dial and to the left of 33/45, on the same plane on both decks.
+export const SPINDLE_X = -0.05
+export const START_STOP = { x: -0.2, z: 0.155, width: 0.042, depth: 0.033 } as const
+
+// The ray is relative to the spindle. Bias the extra finger room toward
+// the clear outer corner, away from the platter, speed keys and mixer.
 export function deckKey(x: number, z: number) {
-  if (Math.abs(z - 0.21) > 0.046) return
-  if (x >= -0.132 && x < -0.025) return "play"
-  if (x >= -0.025 && x <= 0.082) return "stop"
+  const dx = x + SPINDLE_X - START_STOP.x
+  const dz = z - START_STOP.z
+  if (dx >= -0.078 && dx <= 0.025 && dz >= -0.026 && dz <= 0.043) return "start-stop"
 }
 
 export function mixerVolume(x: number) {

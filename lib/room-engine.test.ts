@@ -5,7 +5,7 @@ import { test } from "node:test"
 import { BADCOMPANY_MIXES, FEATURED_RAFS_CRATE, GRAIL_MIX } from "../data/audio-library"
 import { BADCO_FILMS } from "../data/badco-films"
 import { ANGST_VIDEOS } from "../data/teenage-angst"
-import { deckKey, deckTransport, detailScale, faderOffset, printIds, brooklynLight, mixerVolume, tvFraming, glassSize, petMarni, platterSeconds, roomPan, roomPixelRatio, roomTVSound, rotationDelta, scratchTurn, sleeveGesture, stepChannel, wheelKey, wrap } from "./room-engine"
+import { deckKey, deckTransport, detailScale, faderOffset, printIds, brooklynLight, mixerVolume, tvFraming, glassSize, petMarni, platterSeconds, roomPan, roomPixelRatio, roomTVSound, rotationDelta, scratchTurn, sleeveGesture, SPINDLE_X, START_STOP, stepChannel, wheelKey, wrap } from "./room-engine"
 
 test("native mute survives a new iframe and a trip through Scores, independently in each room", () => {
   const remote = roomTVSound()
@@ -51,15 +51,17 @@ test("a fast swipe across the spindle cannot seek half a turn, diagonal label pu
   }
 })
 
-test("the shared transport ignores Stop on an idle deck and retries only the loaded stream", () => {
+test("the gold key toggles in place, retries the loaded stream and never rewinds it", () => {
   for (const deck of [0, 1] as const) {
     const other = deck === 0 ? 1 : 0
-    assert.equal(deckTransport(deck, null, "stop", false), null)
-    assert.equal(deckTransport(deck, other, "stop", false), null)
-    assert.equal(deckTransport(deck, deck, "stop", false), "stop")
-    assert.equal(deckTransport(deck, other, "play", true), "load")
-    assert.equal(deckTransport(deck, deck, "play", true), "retry")
-    assert.equal(deckTransport(deck, deck, "play", false), "toggle")
+    assert.equal(deckTransport(deck, null, "rewind", false), null)
+    assert.equal(deckTransport(deck, other, "rewind", false), null)
+    assert.equal(deckTransport(deck, deck, "rewind", false), "rewind")
+    assert.equal(deckTransport(deck, null, "start-stop", false), "load")
+    assert.equal(deckTransport(deck, other, "start-stop", false), "load")
+    assert.equal(deckTransport(deck, other, "start-stop", true), "load")
+    assert.equal(deckTransport(deck, deck, "start-stop", true), "retry")
+    assert.equal(deckTransport(deck, deck, "start-stop", false), "toggle")
   }
 })
 
@@ -226,14 +228,36 @@ test("dragging a record across the angle boundary preserves the short turn in ei
   }
 })
 
-test("the two front keys have separate touch targets clear of the vinyl", () => {
-  assert.equal(deckKey(-0.075, 0.21), "play")
-  assert.equal(deckKey(0.025, 0.21), "stop")
-  assert.equal(deckKey(-0.0251, 0.205), "play")
-  assert.equal(deckKey(-0.0249, 0.205), "stop")
+test("the single Start/Stop target covers the gold cap and all four corners of its face", () => {
+  assert.equal(deckKey(-0.150, 0.155), "start-stop")
+  for (const x of [-1, 1]) for (const z of [-1, 1]) {
+    assert.equal(deckKey(START_STOP.x - SPINDLE_X + x * START_STOP.width / 2,
+      START_STOP.z + z * START_STOP.depth / 2), "start-stop")
+  }
+  assert.equal(deckKey(-0.227, 0.197), "start-stop")
+  assert.equal(deckKey(-0.229, 0.197), undefined)
+  assert.equal(deckKey(-0.124, 0.155), undefined)
+  assert.equal(deckKey(-0.15, 0.128), undefined)
+  assert.equal(deckKey(-0.15, 0.199), undefined)
+})
+
+test("the old front keys, power dial, speed switches, platter and mixer never trigger Start/Stop", () => {
+  assert.equal(deckKey(-0.075, 0.21), undefined)
+  assert.equal(deckKey(0.025, 0.21), undefined)
+  assert.equal(deckKey(-0.0251, 0.205), undefined)
+  assert.equal(deckKey(-0.0249, 0.205), undefined)
   assert.equal(deckKey(0, 0.158), undefined)
   assert.equal(deckKey(0.2, 0.21), undefined)
   assert.equal(deckKey(0, 0.3), undefined)
+  for (const x of [-0.161, -0.135]) assert.equal(deckKey(x - SPINDLE_X, 0.167), undefined)
+  assert.equal(deckKey(-0.209 - SPINDLE_X, 0.107), undefined)
+  for (let i = 0; i < 360; i++) {
+    const angle = i * Math.PI / 180
+    assert.equal(deckKey(0.158 * Math.cos(angle), 0.158 * Math.sin(angle)), undefined)
+  }
+  for (const deck of [-0.392, 0.392]) {
+    for (const x of [-0.1, 0, 0.1]) assert.equal(deckKey(x - deck - SPINDLE_X, 0.187), undefined)
+  }
 })
 
 test("the master fader reaches mute, centre and full volume and clamps drags off the rail", () => {

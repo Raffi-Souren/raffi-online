@@ -1,0 +1,51 @@
+{
+  "dimensions": [
+    390,
+    844
+  ],
+  "swipes": 1,
+  "loads": 1,
+  "holdCount": 1,
+  "clicked": [
+    {
+      "side": 1,
+      "action": "play"
+    }
+  ],
+  "levels": [
+    76,
+    72,
+    68,
+    64,
+    60,
+    56,
+    53,
+    49,
+    45,
+    41,
+    37,
+    33,
+    29,
+    25
+  ],
+  "initialMaster": 80,
+  "startMaster": 80,
+  "endMaster": 25,
+  "seeks": [
+    {
+      "side": 1,
+      "delta": 0
+    }
+  ],
+  "maxDelta": 1.0399173716741634,
+  "frames": 10,
+  "glError": 0,
+  "aOrigin": [
+    27.07462013341819,
+    455.1054596338159
+  ],
+  "bOrigin": [
+    249.4622853621347,
+    455.1054596338159
+  ]
+}

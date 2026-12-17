@@ -81,12 +81,13 @@ export function recordTransfer(root: THREE.Group, reduced: boolean) {
     platter.add(disc)
     const end = root.worldToLocal(disc.getWorldPosition(new THREE.Vector3()))
     const arm = platter.parent!.getObjectByName("tonearm")!
-    const key = platter.parent!.getObjectByName("playKey")!
-    return { platter, arm, key, map, disc, end, sweep: 0 }
+    const key = platter.parent!.getObjectByName("startStop")!
+    const marker = platter.parent!.getObjectByName("speedMarker")!
+    return { platter, arm, key, marker, map, disc, end, sweep: 0 }
   })
 
   let transfer: { side: Side; lifted: number; start?: number } | undefined
-  let playing: Side | null = null
+  let loaded: Side | null = null
   let last = 0
 
   function land(side: Side) {
@@ -109,8 +110,12 @@ export function recordTransfer(root: THREE.Group, reduced: boolean) {
     transfer = { side, lifted: clamp((sleeve.position.y - rest) / .113, 0, 1) }
   }
 
-  function update(volume: number, active: Side | null) {
-    playing = active
+  function update(volume: number, selected: Side | null, playing: Side | null, pressed: Side | null) {
+    loaded = selected
+    decks.forEach((deck, side) => {
+      deck.key.position.y = pressed === side ? .097 : .1
+      deck.marker.visible = playing === side
+    })
     fader.position.x = lerp(-.071, .071, clamp(volume / 100, 0, 1))
   }
 
@@ -140,9 +145,9 @@ export function recordTransfer(root: THREE.Group, reduced: boolean) {
     }
     let moving = !!transfer
     decks.forEach((deck, side) => {
-      const active = playing === side && transfer?.side !== side
+      // Stopping the motor leaves the needle on the record for the next start.
+      const active = loaded === side && transfer?.side !== side
       const target = active ? 1 : 0
-      deck.key.position.y = active ? .097 : .1
       if (deck.sweep === target) return
       deck.sweep = clamp(deck.sweep + (active ? step : -step), 0, 1)
       const swing = smoothstep(deck.sweep, .06, .94)

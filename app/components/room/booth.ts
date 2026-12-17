@@ -1,4 +1,5 @@
 import * as THREE from "three"
+import { SPINDLE_X, START_STOP } from "@/lib/room-engine"
 import { box, cylinder, face, group, paint, random, shadow, wire, wood } from "./kit"
 import { signature, slipmat, technics } from "./slipmat"
 
@@ -192,7 +193,7 @@ function decks(booth: THREE.Group) {
 
     cylinder(deck, -.05, .097, 0, .172, .004, "#090a0a", 80)
     cylinder(deck, -.05, .1, 0, .169, .002, chrome, 80)
-    const disc = group(deck, -.05, .121, 0, "platter")
+    const disc = group(deck, SPINDLE_X, .121, 0, "platter")
     const studs = new THREE.Mesh(new THREE.CylinderGeometry(.155, .169, .017, 80, 1, true), strobe)
     studs.position.y = -.0115
     disc.add(studs)
@@ -217,22 +218,20 @@ function decks(booth: THREE.Group) {
     box(deck, -.209, .1205, .099, .0015, .001, .006, cream)
     box(deck, -.195, .106, .104, .004, .009, .011, red)
 
-    for (const speed of [-.18, -.15]) {
-      box(deck, speed, .097, .164, .026, .004, .011, rubber)
-      box(deck, speed, .1, .164, .023, .004, .008, brass)
-      box(deck, speed, .1025, .164, .006, .001, .0018, speed === -.18 ? red : ink)
+    const { x: startX, z, width, depth } = START_STOP
+    box(deck, startX, .096, z, width + .004, .003, depth + .004, "#081310", .002)
+    const cap = group(deck, startX, .1, z, "startStop")
+    cap.userData.joint = true
+    box(cap, 0, 0, 0, width, .006, depth, brass, .001)
+    face(cap, 0, .0031, 0, width - .002, depth - .002, startStop).rotation.x = -Math.PI / 2
+    for (const [speed, number] of [[-.161, 33], [-.135, 45]] as const) {
+      box(deck, speed, .097, .167, .026, .004, .011, rubber)
+      box(deck, speed, .1, .167, .023, .004, .008, brass)
+      face(deck, speed, .1021, .167, .023, .008, speeds[number]).rotation.x = -Math.PI / 2
     }
-
-    // The transport sits on the front lip, clear of a hand on the platter.
-    box(deck, -.075, .048, .21, .218, .074, .074, rubber, .005)
-    box(deck, -.075, .086, .21, .218, .011, .074, greenBody, .003)
-    for (const [x, key] of [[-.125, playPause], [-.025, stop]] as const) {
-      box(deck, x, .092, .21, .098, .004, .064, "#081310", .002)
-      const cap = group(deck, x, .1, .21, key === playPause ? "playKey" : "")
-      if (key === playPause) cap.userData.joint = true
-      box(cap, 0, -.002, 0, .092, .009, .058, brass, .003)
-      face(cap, 0, .0027, 0, .085, .051, key).rotation.x = -Math.PI / 2
-    }
+    const marker = group(deck, -.155, .1032, .167, "speedMarker")
+    marker.userData.joint = true
+    box(marker, 0, 0, 0, .006, .0008, .0018, red)
 
     // Pitch rail, brass knurled slider, zero detent and cue light.
     box(deck, .194, .096, .074, .005, .002, .119, "#080908")
@@ -245,27 +244,30 @@ function decks(booth: THREE.Group) {
     cylinder(deck, .034, .106, .162, .006, .022, brass, 16)
     cylinder(deck, .034, .118, .162, .004, .003, amber, 12)
   }
-  const playPause = print(240, 144, c => {
-    c.fillStyle = "#a5e9bd"
-    c.fillRect(0, 0, 240, 144)
-    c.fillStyle = "#09281a"
-    c.beginPath()
-    c.moveTo(48, 25)
-    c.lineTo(119, 72)
-    c.lineTo(48, 119)
-    c.fill()
-    for (const x of [139, 175]) c.fillRect(x, 29, 23, 86)
+  const startStop = print(320, 248, c => {
+    const finish = c.createLinearGradient(0, 0, 320, 248)
+    finish.addColorStop(0, "#e9ae46")
+    finish.addColorStop(.52, "#ffda83")
+    finish.addColorStop(1, "#daa23e")
+    c.fillStyle = finish
+    c.fillRect(0, 0, 320, 248)
+    c.fillStyle = "#21180b"
+    c.font = "bold 29px Arial"
+    c.textAlign = "center"
+    c.textBaseline = "middle"
+    c.fillText("START • STOP", 160, 124)
   })
-  const stop = print(240, 144, c => {
-    c.fillStyle = "#ff8268"
-    c.fillRect(0, 0, 240, 144)
-    c.fillStyle = "#3a1515"
-    c.fillRect(78, 30, 84, 84)
+  startStop.emissiveMap = startStop.map
+  startStop.emissive.setScalar(.36)
+  const speedLegend = (rpm: number) => print(230, 80, c => {
+    c.fillStyle = "#efc46c"
+    c.fillRect(0, 0, 230, 80)
+    c.fillStyle = "#241d18"
+    c.font = "bold 42px Arial"
+    c.fillText(String(rpm), 18, 57)
+    c.fillRect(145, 31, 60, 18)
   })
-  for (const key of [playPause, stop]) {
-    key.emissiveMap = key.map
-    key.emissive.setScalar(.32)
-  }
+  const speeds = { 33: speedLegend(33), 45: speedLegend(45) }
   turntable(-.392)
   turntable(.392)
 

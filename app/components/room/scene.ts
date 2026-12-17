@@ -508,7 +508,7 @@ export function createScene(
     const lift = drag?.lift || Math.sin(Math.min(1, (now - flip) / 410) * Math.PI)
     jacket.position.y = 0.225 + 0.113 * lift
     jacket.rotation.x = -0.17 + (drag?.lift ? 0.16 : 0.29) * lift
-    records.update(controls.master, controls.playing)
+    records.update(controls.master, controls.loaded, controls.playing, gear.pressedDeck())
     const transferring = records.tick(now)
     if (target === "outside") door.rotation.y = 1.59 * Math.min(1, t * 2.2)
     const density = roomPixelRatio(width, height, devicePixelRatio, moving || shooting)
