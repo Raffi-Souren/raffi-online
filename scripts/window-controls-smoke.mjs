@@ -488,7 +488,14 @@ try {
     await check(`${name}-signal-lost-pause-on-hide`, page, async () => {
       const world = await open(page, "world")
       await world.getByRole("button", { name: "Arcade", exact: true }).click()
-      await world.getByRole("button", { name: "Play Signal Lost", exact: true }).click()
+      const cabinet = world.getByRole("button", { name: "Play Signal Lost", exact: true })
+      await cabinet.waitFor()
+      await requireLiveFrames(page, `${name}-signal-lost-launcher`)
+      await cabinet.click()
+      // Let the camera finish entering the cabinet. Frames from the floor
+      // don't establish that the new game surface is painting.
+      await cabinet.waitFor({ state: "detached" })
+      await requireLiveFrames(page, `${name}-signal-lost-board`)
       const game = world.locator('[data-game="signal-lost"]')
       await game.getByRole("button", { name: "Enter the substation", exact: true }).click()
       await page.waitForTimeout(200)

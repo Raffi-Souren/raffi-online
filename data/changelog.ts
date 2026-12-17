@@ -31,6 +31,12 @@ export const CHANGE_KINDS: Record<ChangeKind, { mark: string; label: string }> =
 
 export const CHANGELOG: readonly ChangeDay[] = [
   {
+    date: "2026-12-17",
+    changes: [
+      { kind: "fix", text: "The Hicks Hook timer leaves room for street conversations and rewind notices on phones.", open: "world" },
+    ],
+  },
+  {
     date: "2026-12-16",
     changes: [
       { kind: "new", text: "Land kickflips and grinds to earn $1 per 100 points. Check your total in Me on the new phone, or take the Arc 22 scooter for a ride.", open: "world" },

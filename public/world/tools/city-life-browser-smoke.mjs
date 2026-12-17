@@ -89,6 +89,45 @@ async function capture(name) {
   try { await page.screenshot({ path: `${out}/${name}.png`, timeout: 120_000 }) } finally { await setActive(true) }
 }
 
+// Exercise the game's actual caption queue, including phones that hold a
+// notification until the speaker finishes. Check the whole line, not its centre.
+async function checkHookMessages() {
+  const { width, height } = page.viewportSize()
+  const line = 'Stay wide past the amber marks, then straighten up for the ride home.'
+  await page.evaluate(async text => {
+    const dialogue = await import('/world/game/dialogue.js')
+    const hud = await import('/world/game/hud.js')
+    dialogue.dismissDialogue()
+    hud.toast('RUN CAPTURED · REWIND AVAILABLE', 30)
+    dialogue.queueDialogue([{ speaker: 'jules', text }], { duration: 30 })
+    dialogue.advanceDialogue()
+  }, line)
+  const caption = page.locator('#subtitle.caption.show')
+  const toast = page.locator('#toast.show')
+  const card = page.locator('#hicks')
+  async function separate(first, second) {
+    const [a, b] = await Promise.all([first.boundingBox(), second.boundingBox()])
+    assert.ok(a && b && b.width > 0 && b.height > 0 && b.x >= 0 && b.y >= 0 &&
+      b.x + b.width <= width && b.y + b.height <= height &&
+      (a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y),
+      'Hicks message clipped or covered: ' + JSON.stringify({ width, height, a, b }))
+  }
+  await caption.waitFor()
+  assert.equal(await caption.locator('#subtitle-text').textContent(), line)
+  await separate(card, caption)
+  if (height <= 640 && height > width) {
+    assert.equal(await toast.count(), 0, 'short portrait should defer the notice')
+  } else {
+    await separate(card, toast)
+    await separate(caption, toast)
+  }
+  await capture('phone-hicks-dialogue-' + width)
+  await page.evaluate(() => window.RAFFI_WORLD.dismissDialogue())
+  await toast.waitFor()
+  await separate(card, toast)
+  await capture('phone-hicks-notice-' + width)
+}
+
 const phoneOpen = () => page.evaluate(() => window.RAFFI_WORLD.phone().open && !document.getElementById('phone').classList.contains('hidden'))
 const paused = () => page.evaluate(() => window.__CITY__.state.paused)
 const badco = () => page.evaluate(() => {
@@ -242,6 +281,7 @@ try {
   const hookRect = await page.locator('#hicks').boundingBox()
   assert.ok(hookRect && hookRect.y >= phoneRect.y + phoneRect.height, 'trial covers the phone row')
   await capture('phone-hicks-ready')
+  await checkHookMessages()
   await page.locator('#hicks button').first().tap()
 
   // Choose real parked cars by touch. The old car must vacate the lane
@@ -277,6 +317,7 @@ try {
     })
     assert.deepEqual(after, { ...grid, id: next, speed: 0, occupied: true })
     await capture('phone-hicks-swap-' + width)
+    await checkHookMessages()
     // A visible Gas button can still be under Free drive. Check the full
     // pedal rectangles, then launch the selected car with a held touch.
     const card = await page.locator('#hicks').boundingBox()

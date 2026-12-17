@@ -895,12 +895,16 @@ button:focus-visible { outline: 3px solid var(--paper); outline-offset: 4px; }
 #side-activities #hicks button { flex: 1; cursor: pointer; padding: 4px; min-height: 44px; font: inherit; }
 #side-activities #hicks button:first-child { background: #89e5cc; color: #052b2b; }
 #side-activities #hicks button:focus-visible { outline: 2px solid #fff; }
-/* Short portrait screens need the space between the phone row and the pedals.
-   Keep both pedals together in the first row, even after leaving the trial. */
+/* Keep the pedals together on short screens, even after leaving the trial. */
 @media (orientation: portrait) and (max-width: 600px) and (max-height: 700px) {
   #buttons:has(#btn-handbrake:not(.hidden)) #btn-second { grid-area: 1 / 1; }
+  #hicks small { display: none; }
+}
+/* The map ends at 204px. Put the timer below it, with Retry and Free drive
+   beside the cue so a passing line never has to cover the controls. */
+@media (orientation: portrait) and (max-width: 700px) {
   body:has(#touch:not(.hidden)) #side-activities:has(#hicks:not([hidden])) {
-    top: calc(176px + var(--safe-t));
+    top: calc(204px + var(--safe-t));
     width: min(376px, calc(100% - 24px - var(--safe-l) - var(--safe-r)));
     max-width: none;
   }
@@ -913,13 +917,30 @@ button:focus-visible { outline: 3px solid var(--paper); outline-offset: 4px; }
     padding: 5px;
     line-height: 1.2;
   }
-  #hicks small { display: none; }
-  #hicks div { grid-area: 1 / 2 / 3 / 3; margin-top: 0; }
+  #hicks div { grid-area: 1 / 2 / 4 / 3; margin-top: 0; }
+  /* Only the two passing messages participate in this column. The map,
+     stick, pedals and blocking conversations keep their absolute positions. */
+  body:has(#hicks:not([hidden])) #hud:has(#touch:not(.hidden)) {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    padding-top: calc(304px + var(--safe-t));
+    gap: 6px;
+  }
+  body:has(#hicks:not([hidden])) #hud:has(#touch:not(.hidden)) :is(#subtitle.caption.show, #toast.show) {
+    position: static;
+    transform: none;
+    transition-property: opacity;
+    margin-left: calc(14px + var(--safe-l));
+    flex: none;
+  }
+  body:has(#hicks:not([hidden])) #subtitle.caption { order: -1; }
 }
 @media (orientation: landscape) and (max-height: 540px) {
   body:has(#touch:not(.hidden)) #side-activities:has(#hicks:not([hidden])) { top: calc(6px + var(--safe-t)); left: min(50%, calc(100% - 344px - var(--safe-r))); right: auto; transform: translateX(-50%); }
   #hicks { width: 195px; padding: 5px; }
   #hicks small { display: none; }
+  body:has(#hicks:not([hidden])) #hud:has(#touch:not(.hidden)) #toast { top: calc(158px + var(--safe-t)); }
 }
 #crib-garage { color: #dfede6; background: #111d25; border: 1px solid #668f94; border-radius: 12px; padding: 22px; width: min(640px, 94vw); max-height: 90dvh; overflow: auto; touch-action: pan-y; }
 #crib-garage::backdrop { background: #030b19b8; }
