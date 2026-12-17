@@ -464,6 +464,43 @@ try {
     await context.close()
   }
 
+  // A phone visit to the booth, using this suite's silent SoundCloud widget.
+  // The canvas shortcut also works in the still room when WebGL is unavailable.
+  {
+    const { context, page } = await open(
+      { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, reducedMotion: "reduce" },
+      { storage: { "raffi-world-muted": "1" } },
+    )
+    await page.goto(`${base}/?app=room`, { waitUntil: "domcontentloaded", timeout: 120_000 })
+    const room = page.getByRole("dialog", { name: "Raffi’s room", exact: true })
+    const button = (name) => room.getByRole("button", { name, exact: true })
+    await button("Desktop").waitFor({ timeout: 90_000 })
+    const canvas = room.locator("canvas[tabindex]").first()
+    const still = (await canvas.getAttribute("aria-label")).startsWith("Still view")
+    await canvas.press("Enter")
+    await button("Vinyl crate").tap()
+    await button("Next record").tap()
+    await button("Load & play").tap()
+    const deck = button("Deck B, records")
+    await page.waitForFunction(el => el.dataset.playing === "true", await deck.elementHandle(), { timeout: 30_000 })
+    assert.equal(await deck.getAttribute("aria-pressed"), "true")
+    assert.equal(await button("Deck A, mixes").getAttribute("data-playing"), "false")
+    const mixer = room.getByRole("slider", { name: "Mixer volume" })
+    await mixer.press("End")
+    await mixer.press("ArrowLeft")
+    assert.equal(await mixer.inputValue(), "99")
+    await button("Mute mixer").tap()
+    assert.equal(await mixer.inputValue(), "0")
+    await button("Unmute mixer").tap()
+    assert.equal(await mixer.inputValue(), "99")
+    await page.screenshot({ path: `${out}/room-phone-vinyl.png` })
+    await button("Stop").tap()
+    await page.waitForFunction(el => el.dataset.playing === "false", await deck.elementHandle())
+    assert.equal(await page.evaluate(() => localStorage.getItem("raffi-world-muted")), "1")
+    check(`room (${still ? "still" : "3D"}): load a sleeve on B, adjust and recall the mixer, stop, preserve World mute`)
+    await context.close()
+  }
+
   assert.deepEqual(report.errors, [], "page errors")
   report.ok = true
 } finally {

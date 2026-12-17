@@ -1,5 +1,5 @@
 import * as THREE from "three"
-import { deckKey, mixerVolume, rotationDelta, wheelKey, type DeckSide as Side } from "@/lib/room-engine"
+import { deckKey, faderOffset, mixerVolume, rotationDelta, scratchTurn, wheelKey, type DeckSide as Side } from "@/lib/room-engine"
 import { POD_WHEEL, podControls, type PodDisplay, type PodKey } from "./ipod"
 import { makeScratch } from "./scratch"
 
@@ -53,10 +53,10 @@ export function instruments(
       if (key) return { side, key } as const
     }
   }
-  function fader(ray: THREE.Ray, held = false) {
+  function faderX(ray: THREE.Ray, held = false) {
     if (!ray.intersectPlane(vinylPlane, point)) return
     const x = point.x - mixerX
-    if (held || (Math.abs(x) <= 0.1 && Math.abs(point.z - centers[0].z - 0.187) <= 0.047)) return mixerVolume(x)
+    if (held || (Math.abs(x) <= 0.1 && Math.abs(point.z - centers[0].z - 0.187) <= 0.047)) return x
   }
   function hit(ray: THREE.Ray) {
     for (const side of [0, 1] as const) {
@@ -75,9 +75,9 @@ export function instruments(
     redraw()
   }
   type Dial = { kind: "wheel"; key: PodKey; swept: number; remainder: number }
-  type RecordGrip = { kind: "record"; side: Side; turn: number; linear: boolean; release: (turn: number) => void }
+  type RecordGrip = { kind: "record"; side: Side; turn: number; linear: boolean; axis?: "x" | "y"; release: (turn: number) => void }
   type Transport = { kind: "transport"; side: Side; key: "play" | "stop"; over: boolean }
-  type Fader = { kind: "fader"; volume: number }
+  type Fader = { kind: "fader"; volume: number; offset: number }
   let grip: ((Dial | RecordGrip) & { p: Finger; time: number; moved: boolean }) | Transport | Fader | undefined
   let stroke: { side: Side; start: number; previous: number } | undefined
 
@@ -98,10 +98,13 @@ export function instruments(
       highlight(key, true)
       grip = { kind: "wheel", p, time, key, moved: false, swept: 0, remainder: 0 }
     } else {
-      const volume = fader(ray)
-      if (volume !== undefined) {
-        grip = { kind: "fader", volume }
-        controls().fader(volume)
+      const x = faderX(ray)
+      if (x !== undefined) {
+        const { master, fader } = controls()
+        const offset = faderOffset(x, master)
+        const volume = mixerVolume(x - offset)
+        grip = { kind: "fader", volume, offset }
+        if (volume !== master) fader(volume)
         return true
       }
       const vinylHit = hit(ray)
@@ -129,8 +132,10 @@ export function instruments(
       return
     }
     if (g.kind === "fader") {
-      const volume = fader(ray, true)
-      if (volume !== undefined && volume !== g.volume) {
+      const x = faderX(ray, true)
+      if (x === undefined) return
+      const volume = mixerVolume(x - g.offset)
+      if (volume !== g.volume) {
         g.volume = volume
         controls().fader(volume)
       }
@@ -167,12 +172,17 @@ export function instruments(
       }
       return
     }
-    const dx = p.x - before.x
-    const dy = p.y - before.y
-    // Dragging the paper label through the spindle has no well-defined
-    // bearing. Treat it as a linear push, avoiding a sudden half turn.
-    const delta = g.linear ? (dx - dy) * 1.45 :
-      rotationDelta(angle(before), angle(p)) * Math.min(1, Math.hypot(before.x, before.y) * 3, Math.hypot(p.x, p.y) * 3)
+    // A push across the label has no bearing. Lock the dominant axis for
+    // the stroke so a diagonal drag can't cancel its own return movement.
+    if (g.linear && !g.axis) {
+      const dx = Math.abs(p.x - before.x), dy = Math.abs(p.y - before.y)
+      if (Math.max(dx, dy) < .02) {
+        g.p = before
+        return
+      }
+      g.axis = dx >= dy ? "x" : "y"
+    }
+    const delta = scratchTurn(before, p, g.axis)
     if (Math.abs(delta) < 0.0001) return
     g.turn += delta
     if (Math.abs(g.turn) > 0.035) g.moved = true
@@ -230,7 +240,7 @@ export function instruments(
     begin, drag, finish, tick, cancel,
     hover(ray: THREE.Ray, pod: boolean) {
       if (!pod) {
-        if (fader(ray) !== undefined) return "ew-resize"
+        if (faderX(ray) !== undefined) return "ew-resize"
         if (hit(ray)) return "grab"
         if (transport(ray)) return "pointer"
         return

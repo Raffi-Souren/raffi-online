@@ -1,7 +1,7 @@
 import * as THREE from "three"
 import { ballStart } from "@/lib/hoops-engine"
 import { ghostHand } from "./ghost-hand"
-import { BADCO_PRINTS, isPrint, printIds, detailScale, glassSize, places, roomPan, roomPixelRatio, tvFraming, rotationDelta, type Lighting, type Place } from "@/lib/room-engine"
+import { BADCO_PRINTS, isPrint, printIds, detailScale, glassSize, places, roomPan, roomPixelRatio, sleeveGesture, tvFraming, rotationDelta, type Lighting, type Place } from "@/lib/room-engine"
 import { apartment, bedroomPrints, screen } from "./apartment"
 import { bake, disposeScene, face, group, paint, radial, random, type Point } from "./kit"
 import { recordSleeve, scoreScreen } from "./prints"
@@ -337,7 +337,7 @@ export function createScene(
   let game: ReturnType<typeof hoops>
   let light: ReturnType<typeof lighting>
   let hand: ReturnType<typeof ghostHand>
-  let drag: { x: number; y: number; id: number; shot: Shot; moved: boolean; instrument: boolean; pet: boolean } | undefined
+  let drag: { x: number; y: number; id: number; shot: Shot; moved: boolean; instrument: boolean; pet: boolean; sleeve: boolean; lift: number } | undefined
   let shots = 0, finished = false, airborne = false
   function grip(aimX = width / 2) {
     if (airborne || finished) return
@@ -505,9 +505,9 @@ export function createScene(
     }
     const scratching = gear.tick(now, spinning ? elapsed * 0.00349 : 0, elapsed)
     last = now
-    const lift = Math.sin(Math.min(1, (now - flip) / 410) * Math.PI)
+    const lift = drag?.lift || Math.sin(Math.min(1, (now - flip) / 410) * Math.PI)
     jacket.position.y = 0.225 + 0.113 * lift
-    jacket.rotation.x = -0.17 + 0.29 * lift
+    jacket.rotation.x = -0.17 + (drag?.lift ? 0.16 : 0.29) * lift
     records.update(controls.master, controls.playing)
     const transferring = records.tick(now)
     if (target === "outside") door.rotation.y = 1.59 * Math.min(1, t * 2.2)
@@ -558,9 +558,12 @@ export function createScene(
     ray.setFromCamera(new THREE.Vector2((event.clientX / width) * 2 - 1, 1 - (event.clientY / height) * 2), camera)
     return ray.ray
   }
-  function pick(event: PointerEvent) {
+  function pickedMesh(event: PointerEvent) {
     pointerRay(event)
-    return ray.intersectObjects(meshes, false)[0]?.object.name as Place | undefined
+    return ray.intersectObjects(meshes, false)[0]?.object
+  }
+  function pick(event: PointerEvent) {
+    return pickedMesh(event)?.name as Place | undefined
   }
   function down(event: PointerEvent) {
     if (!event.isPrimary || event.button !== 0 || !loaded || done || drag) return
@@ -571,7 +574,8 @@ export function createScene(
     const pet = target === "marni" && pick(event) === "marni"
     // A second swipe can start before the last move reaches the screen.
     const shot = target === "overview" && duration === 0 ? to : current
-    drag = { x: event.clientX, y: event.clientY, id: event.pointerId, shot, moved: false, instrument, pet }
+    const sleeve = target === "crate" && pickedMesh(event)?.parent === jacket
+    drag = { x: event.clientX, y: event.clientY, id: event.pointerId, shot, moved: false, instrument, pet, sleeve, lift: 0 }
     if (target === "hoops") grip(event.clientX)
     if (pet) {
       canvas.style.cursor = "none"
@@ -606,6 +610,10 @@ export function createScene(
     onHover(undefined)
     drag.moved = true
     canvas.style.cursor = "grabbing"
+    if (drag.sleeve && !reduced) {
+      drag.lift = sleeveGesture(dx, dy, true).lift
+      requestFrame()
+    }
     if (target !== "overview") return
     const { eye, aim } = drag.shot
     const home = view("overview", camera.aspect, near, height)
@@ -622,6 +630,7 @@ export function createScene(
     requestFrame()
   }
   function cancel() {
+    if (drag?.lift) requestFrame()
     drag = undefined
     hand.cancel()
     gear.cancel()
@@ -651,11 +660,16 @@ export function createScene(
       canvas.style.cursor = "pointer"
       drag = undefined
       return
+    }
+    const dx = event.clientX - drag.x, dy = event.clientY - drag.y
+    if (target === "crate" && (drag.moved || Math.hypot(dx, dy) >= 6)) {
+      const gesture = sleeveGesture(dx, dy, drag.sleeve)
+      if (gesture.lift === 1) onPick("crate")
+      else if (gesture.flip) onFlip(gesture.flip)
     } else if (!drag.moved) {
       const place = pick(event)
       if (place && !(place === target && (place === "ipod" || place === "decks"))) onPick(place)
-    } else if (target === "crate" || target === "decks") {
-      const dx = event.clientX - drag.x
+    } else if (target === "decks") {
       if (Math.abs(dx) > 30) onFlip(dx < 0 ? 1 : -1)
     } else if (target !== "overview" && event.clientY - drag.y > 60) onPick("overview")
     cancel()

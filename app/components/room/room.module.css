@@ -112,6 +112,7 @@
 }
 .readout small {
   color: #ffe4b6;
+  font-variant-numeric: tabular-nums;
   font-size: 12px;
   margin-top: 2px;
 }
@@ -150,6 +151,12 @@
 }
 .mixer input:focus-visible {
   outline: 2px solid #ffca65;
+}
+.mixer span {
+  width: 5ch;
+  color: #ffcb7c;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
 }
 @media (max-width: 925px) {
   .readout {

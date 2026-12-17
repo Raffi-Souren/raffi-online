@@ -100,6 +100,29 @@ export function stepChannel(channel: TVChannel, step: number): TVChannel {
   return TV_CHANNELS[wrap(TV_CHANNELS.indexOf(channel) + step, TV_CHANNELS.length)]
 }
 
+// One remote per room. Native YouTube controls own the current clip's mute
+// choice. A new iframe may restore a different choice from another visit.
+interface TVPlayer {
+  isMuted?(): boolean
+  mute?(): void
+  unMute?(): void
+}
+export function roomTVSound() {
+  let muted = false
+  return {
+    get muted() { return muted },
+    remember(player?: TVPlayer | null) {
+      const choice = player?.isMuted?.()
+      if (typeof choice === "boolean") muted = choice
+    },
+    restore(player?: TVPlayer | null) {
+      if (!player || player.isMuted?.() === muted) return
+      if (muted) player.mute?.()
+      else player.unMute?.()
+    },
+  }
+}
+
 // Match the glass to the viewport at the near end of the reveal. As the
 // camera moves back, converge on the tube's physical 4:3 proportions.
 export function glassSize(aspect: number, pullback: number) {
@@ -135,6 +158,33 @@ export function platterSeconds(position: number, radians: number, duration: numb
 
 export type DeckSide = 0 | 1
 
+export function deckTransport(deck: DeckSide, loaded: DeckSide | null, key: "play" | "stop", failed: boolean) {
+  if (key === "stop") return deck === loaded ? "stop" : null
+  if (deck !== loaded) return "load"
+  return failed ? "retry" : "toggle"
+}
+
+// Up pulls the front sleeve, sideways browses. Never load a different
+// record just because a sideways swipe ended slightly above its start.
+export function sleeveGesture(dx: number, dy: number, onSleeve: boolean) {
+  if (Math.abs(dx) > Math.abs(dy)) {
+    return { lift: 0, flip: Math.abs(dx) > 30 ? (dx < 0 ? 1 : -1) : 0 }
+  }
+  return { lift: onSleeve ? Math.max(0, Math.min(1, -dy / 64)) : 0, flip: 0 }
+}
+
+type Finger = { x: number; y: number }
+
+export function scratchTurn(from: Finger, to: Finger, axis?: "x" | "y") {
+  const dx = to.x - from.x, dy = to.y - from.y
+  if (axis) return (axis === "x" ? dx : -dy) * 1.45
+  // A diameter swipe across the spindle isn't a half-turn. Fade the
+  // angular change near the centre, even between sparse touch samples.
+  const t = Math.max(0, Math.min(1, -(from.x * dx + from.y * dy) / (dx * dx + dy * dy || 1)))
+  const radius = Math.hypot(from.x + dx * t, from.y + dy * t)
+  return rotationDelta(Math.atan2(from.y, from.x), Math.atan2(to.y, to.x)) * Math.min(1, radius * 3)
+}
+
 // The booth uses metres. Measure the two keys from the spindle and the
 // master fader from the middle of the mixer, independent of camera zoom.
 export function deckKey(x: number, z: number) {
@@ -145,6 +195,13 @@ export function deckKey(x: number, z: number) {
 
 export function mixerVolume(x: number) {
   return Math.max(0, Math.min(100, Math.round(50 + 50 * x / 0.071)))
+}
+
+// Grabbing the handle keeps its initial offset under the finger. Tapping
+// the bare rail still jumps straight to that position.
+export function faderOffset(x: number, volume: number) {
+  const offset = x - (volume / 50 - 1) * 0.071
+  return Math.abs(offset) <= 0.015 ? offset : 0
 }
 
 export function wheelKey(x: number, y: number) {

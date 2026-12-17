@@ -85,7 +85,7 @@ export function recordTransfer(root: THREE.Group, reduced: boolean) {
     return { platter, arm, key, map, disc, end, sweep: 0 }
   })
 
-  let transfer: { side: Side; start?: number } | undefined
+  let transfer: { side: Side; lifted: number; start?: number } | undefined
   let playing: Side | null = null
   let last = 0
 
@@ -105,7 +105,8 @@ export function recordTransfer(root: THREE.Group, reduced: boolean) {
     printRecord(map, side, track)
     if (reduced || !fromCrate) return
     root.add(disc)
-    transfer = { side }
+    // Continue from the hand's height on a pull, or lift from rest on a tap.
+    transfer = { side, lifted: clamp((sleeve.position.y - rest) / .113, 0, 1) }
   }
 
   function update(volume: number, active: Side | null) {
@@ -123,7 +124,7 @@ export function recordTransfer(root: THREE.Group, reduced: boolean) {
       const t = (now - start) / 1040
       // The camera leaves the crate in 850 ms. Pull the sleeve with it,
       // clear the open top, then roll the record flat over the spindle.
-      const lift = smoothstep(t, 0, .19)
+      const lift = lerp(transfer.lifted, 1, smoothstep(t, 0, .19))
       const peel = .321 * smoothstep(t, .08, .32)
       const carry = smoothstep(t, .3, .78)
       const bank = Math.sin(Math.PI * carry)
