@@ -172,6 +172,38 @@ test('all southbound avenues meeting Prospect have a supported, signed opposite 
   }
 })
 
+test('the Hicks approach frames the tug and both signal flags in the existing park decal batch', () => {
+  const { x, startZ } = hicksTurnaround(world)
+  const marks = city.collision.filter(post => post.tag === 'bollard' && Math.abs(post.x - x) === 13.5 && post.z > startZ)
+  assert.equal(marks.length, 2)
+  const targets = [
+    new THREE.Vector3(x + 30.1, world.seaLevel + 7, world.bounds.maxZ + 40), // wheelhouse
+    ...marks.map(mark => new THREE.Vector3(mark.x - .3, 3.3, mark.z + .5)),
+  ]
+  const prior = state.mode
+  state.mode = 'vehicle'
+  try {
+    for (const aspect of [390 / 844, 1280 / 800]) {
+      const p = { ...state.player, x: x + 2.6, y: 0, z: startZ + 55, speed: 14, yaw: 0, vehicle: 'grand-tourer' }
+      initCamera(aspect)
+      setCameraMode('chase')
+      for (let frame = 0; frame < 20; frame++) updateCamera(1 / 60, p, { x: 0, z: p.speed }, aspect, collision)
+      cam.camera.updateMatrixWorld(true)
+      const ray = new THREE.Raycaster()
+      for (const target of targets) {
+        const screen = target.clone().project(cam.camera)
+        assert.ok(Math.abs(screen.x) < 1 && Math.abs(screen.y) < 1 && Math.abs(screen.z) < 1)
+        ray.setFromCamera(screen, cam.camera)
+        const hit = ray.intersectObject(scene)[0]
+        assert.equal(hit?.object.name, 'district:bowl:alpha')
+        assert.ok(hit.point.distanceTo(target) < .04)
+      }
+    }
+  } finally {
+    state.mode = prior
+  }
+})
+
 test('a visible wall stops every shoreline approach, including the two harbor cuts', () => {
   const down = new THREE.Raycaster(new THREE.Vector3(), new THREE.Vector3(0, -1, 0))
   for (const [x, z, dx, dz] of [
@@ -209,7 +241,7 @@ test('quays and signs stay in local opaque cells, with no geometry in the global
 
 const { stepVehicle } = await import('../engine/physics.js')
 const { makeVehicle } = await import('../gen/vehicles.js')
-const { hicksCourse, startHook, stepHook, brakeForHook } = await import('../game/hicks-core.js')
+const { hicksCourse, startHook, stepHook, brakeForHook, hookClearance, hookParking } = await import('../game/hicks-core.js')
 const { createFixedClock } = await import('../engine/fixed-step.js')
 const vehicles = JSON.parse(fs.readFileSync(new URL('../data/vehicles.json', import.meta.url)))
 const course = hicksCourse(hicksTurnaround(world), world.roadGraph.laneWidth)
@@ -269,4 +301,28 @@ test('Hicks rewards carrying speed, punishes overdriving, and times on simulatio
   const late = drive('box-truck', 1, 60, 14)
   assert.equal(late.stage, 'miss')
   assert.equal(late.personalBest, false)
+})
+
+test('swap every chassis twice on the real Hicks grid, holding still with the lane clear', () => {
+  const fleet = Object.entries(vehicles.archetypes).filter(([, spec]) => !spec.kind || spec.kind === 'car')
+    .map(([id, spec], i) => ({
+      mesh: makeVehicle(vehicles, id, 'hicks', new THREE.MeshStandardMaterial(), atlas, {}),
+      x: i * 10, z: 40, yaw: 0, kind: 'car', speed: 0, lateral: 0, angularVel: 0, handling: spec.handling,
+    }))
+  const clear = pose => hookClearance(pose, collision.query(pose.x, pose.z, 8))
+  let current
+  for (const car of [...fleet, ...fleet]) {
+    const plan = hookParking(course, car, current, fleet, clear)
+    assert.ok(plan)
+    assert.equal(plan.length, current ? 1 : 0)
+    for (const { vehicle, x, z, yaw } of plan) Object.assign(vehicle, { x, z, yaw, occupied: false })
+    Object.assign(car, { x: course.x, z: course.grid, yaw: 0, driven: true, occupied: true })
+    const run = startHook(course)
+    for (let i = 0; i < 60; i++) {
+      stepVehicle(car, car.handling, { throttle: 0, brake: 0, steer: 0, serviceBrake: true }, 1/60, collision)
+      stepHook(run, car, 1/60)
+    }
+    assert.deepEqual([run.stage, car.x, car.z, car.speed], ['ready', course.x, course.grid, 0])
+    current = car
+  }
 })

@@ -8,15 +8,15 @@
   "sources": [
     {
       "path": "game/hicks.js",
-      "art": "Hicks Hook timing stripes, fork and painted island",
-      "bytes": 7351,
-      "sha256": "c2b5e2396ad286309c04092d0c1042c1df44bda9317c20261f6703d38db047cf"
+      "art": "Hicks Hook timing stripes, braking references, painted island and gold record stencil",
+      "bytes": 11617,
+      "sha256": "6e3ea4e31992edbcb009a49cd23222b1c2b9bd9aef7b17fc7403202ee3724df5"
     },
     {
       "path": "gen/shoreline.js",
-      "art": "Hicks lane markings",
-      "bytes": 12295,
-      "sha256": "b5901280694e0070a0c482f3c4e373cc234b75765197003b2c24e749f08e2b91"
+      "art": "Hicks lane markings, East River tug and signal pennants",
+      "bytes": 15721,
+      "sha256": "10fff5764abf832ca97fad31b3191927d53017773274d84c877ef15f5e5851e3"
     },
     {
       "path": "gen/roads.js",

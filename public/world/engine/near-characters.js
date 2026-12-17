@@ -65,6 +65,9 @@ function disposeRig(rig) {
   for (const material of rig.materials) material.dispose()
   for (const skeleton of rig.skeletons) skeleton.dispose()
 }
+// A single temporary driver shares the same clone and disposal paths.
+export { createRig as createResidentRig, disposeRig as disposeResidentRig }
+
 function selectAction(rig, name, phase = null) {
   if (name === rig.current) return rig.actions.get(name)
   const action = rig.actions.get(name) || rig.actions.get('idle'), previous = rig.actions.get(rig.current)

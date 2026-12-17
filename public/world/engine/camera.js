@@ -151,7 +151,7 @@ export function cycleCameraMode(dir = 1) {
       : (mode.id === 'free' ? 0.24 : data.world.camera.footPitch ?? 0.24)
     cam.pitch = cam.desiredPitch
     // Street-level chase pullback; rides need more room than foot.
-    cam.chaseDistance = mounted ? (state.player.vehicle === 'skateboard' ? 7.2 : 13) : data.world.camera.footDistance ?? 6.2
+    cam.chaseDistance = mounted ? (['skateboard', 'scooter'].includes(state.player.vehicle) ? 7.2 : 13) : data.world.camera.footDistance ?? 6.2
     cam.boomDistance = cam.chaseDistance
   }
   return mode
@@ -259,7 +259,7 @@ export function updateCamera(dt, focus, velocity, aspect, collisionWorld = null)
     }, dt, aspect, cam.feelIntensity) : null
   cam.drive = drive
   const distance = drive ? drive.distance : mounted
-    ? (ride === 'skateboard' ? 7.2 + Math.min(1.6, speed * .08) : 13 + Math.min(4, speed * 0.12))
+    ? (ride === 'skateboard' || ride === 'scooter' ? 7.2 + Math.min(1.6, speed * .08) : 13 + Math.min(4, speed * 0.12))
     : footDistance
   cam.chaseDistance = damp(cam.chaseDistance, distance * cam.pinch, frame && traversing ? 8 : 4, dt)
 
@@ -330,7 +330,8 @@ export function updateCamera(dt, focus, velocity, aspect, collisionWorld = null)
   state.camera.yaw = cam.currentYaw
   state.camera.mode = mode.id
 
-  const focusY = focus.y || 0
+  const stair = !mounted && focus.traversal?.stair
+  const focusY = stair?.height ?? focus.y ?? 0
   // Stick hard to the actor in 3D so the mount never races past the lens.
   const follow = mode.id === 'chase'
     ? Math.max(c.followLerp, mounted ? 16 : 12)
@@ -355,7 +356,7 @@ export function updateCamera(dt, focus, velocity, aspect, collisionWorld = null)
   }
   cam.aimY = damp(cam.aimY ?? cam.target.y, focusY + aimLift, follow, dt)
   // A small head bob locked to footfalls: two dips per stride, scaled by gait.
-  const bobAllowed = persp && !mounted && !traversing && !cam.reducedMotion && cam.feelIntensity > 0 && speed > 0.3
+  const bobAllowed = persp && !mounted && !traversing && !stair && !cam.reducedMotion && cam.feelIntensity > 0 && speed > 0.3
   const bob = data.movement?.headBob || { walk: 0.012, run: 0.025 }
   const amplitude = (bob.walk + (bob.run - bob.walk) * (state.player.runBlend || 0)) * cam.feelIntensity
   // Stopping eases the bob out; reduced motion or zero intensity removes it at once.
@@ -376,7 +377,7 @@ export function updateCamera(dt, focus, velocity, aspect, collisionWorld = null)
   }
 
   if (persp) {
-    updatePerspRig(dt, sx, sy, focus, collisionWorld)
+    updatePerspRig(dt, sx, sy, focus, focusY, collisionWorld)
   } else {
     updateOrthoRig(mode, c, sx, sy)
   }
@@ -410,7 +411,20 @@ const boomOrigin = new THREE.Vector3()
 const boomEnd = new THREE.Vector3()
 const boomCandidates = []
 
-function updatePerspRig(dt, sx, sy, focus, collisionWorld) {
+// The open-backed stairs are absent from the street collision hash. Keep
+// the lens above the exposed tread edges even with a low manual pitch.
+const loftStairs = LOFT.surfaces.find(s => s.kind === 'stairs')
+function stairBoomFraction(origin, end) {
+  const { x, z, hx, hz, y, steps } = loftStairs
+  const clearance = point => point.y - (z + hz - point.z) * y / (2 * hz) - y / steps - .24
+  const start = clearance(origin), finish = clearance(end)
+  if (start <= 0 || finish >= 0) return 1
+  const t = start / (start - finish)
+  return Math.abs(lerp(origin.x, end.x, t) - x) < hx + .24 &&
+    Math.abs(lerp(origin.z, end.z, t) - z) < hz + .24 ? t : 1
+}
+
+function updatePerspRig(dt, sx, sy, focus, focusY, collisionWorld) {
   const mounted = state.mode === 'vehicle'
   // Hood is a deliberate preference for car chase mode, never a speed trigger.
   // Boards/scooters retain their readable third-person rider view.
@@ -432,7 +446,7 @@ function updatePerspRig(dt, sx, sy, focus, collisionWorld) {
   const distance = cam.chaseDistance
   // Shoulder-height focus makes the street and horizon visible. The collision
   // sweep pulls the lens in before a wall can cover the player.
-  boomOrigin.set(focus.x, (focus.y || 0) + (mounted ? 1.7 : 1.5), focus.z)
+  boomOrigin.set(focus.x, focusY + (mounted ? 1.7 : 1.5), focus.z)
   const pitch = cam.pitch * (1 - cam.bridgeView) + 0.06 * cam.bridgeView
   const horizontal = Math.cos(pitch) * distance
   boomEnd.set(
@@ -447,9 +461,10 @@ function updatePerspRig(dt, sx, sy, focus, collisionWorld) {
     // walker uses up here so the coop or tank can't swallow the lens.
     if (!mounted && nearLoft(LOFT, focus)) {
       for (const item of LOFT.obstacles) if (item.kind === 'solid') boomCandidates.push(item)
+      fraction = stairBoomFraction(boomOrigin, boomEnd)
     }
     const driving = mounted && !['skateboard', 'scooter'].includes(state.player.vehicle)
-    fraction = cameraBoomFraction(boomOrigin, boomEnd, boomCandidates, .32, driving)
+    fraction = Math.min(fraction, cameraBoomFraction(boomOrigin, boomEnd, boomCandidates, .32, driving))
   }
   const safeDistance = Math.max(0.2, distance * fraction - (fraction < 1 ? 0.12 : 0))
   // Snap inward for safety, ease outward to avoid pumping along doorways.

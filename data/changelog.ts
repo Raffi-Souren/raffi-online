@@ -33,6 +33,8 @@ export const CHANGELOG: readonly ChangeDay[] = [
   {
     date: "2026-12-16",
     changes: [
+      { kind: "new", text: "Land kickflips and grinds to earn $1 per 100 points. Check your total in Me on the new phone, or take the Arc 22 scooter for a ride.", open: "world" },
+      { kind: "fix", text: "Walk through the Downtown lobby to the record and take the stairs one step at a time. At East River, pick a car, brake at the amber marks and finish Hicks Hook both ways to earn a gold record.", open: "world" },
       { kind: "new", text: "Hicks Hook times your run to the water and back. Start from East River on your phone or the Crib Garage. Each car keeps its best time.", open: "world" },
       { kind: "tweak", text: "Cars lean into the road and settle under braking. The chase camera looks into bends. Release the brake and press again to reverse.", open: "world" },
       { kind: "fix", text: "Henry Street steps have solid sides, tennis taps line up with the court and you can finish a Night School brief after signing.", open: "world" },

@@ -84,14 +84,13 @@ function sashDetails(b) {
 }
 
 function stairs(b) {
-  const { x, z, y, hx, hz } = floor('stairs')
-  const count = 45, tread = 2 * hz / count, rise = y / count
+  const { x, z, y, hx, hz, steps: count } = floor('stairs')
+  const tread = 2 * hz / count, rise = y / count
   for (let i = 0; i < count; i++) {
     b.box({ x, z: z + hz - (i + .5) * tread, y: (i + .5) * rise,
       w: hx * 2, d: tread, h: rise, faces: ['up', 'south'], topColor: '#92877b',
       color: i % 9 === 0 ? brass : i % 2 ? '#54555b' : '#374753' })
   }
-  b.box({ x, z: -159.36, y: .46, w: 3.75, d: .08, h: .6, color: navy })
   for (const sign of [-1, 1]) {
     const edge = x + sign * (hx - .05)
     const p = (t, lift) => point(edge, y * t + lift, z + hz * (1 - 2 * t))

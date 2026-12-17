@@ -43,6 +43,7 @@ function bindRig(geometry, source) {
     markRange(rig, ud.parts.head, ud.parts.head.pivot, 6)
   } else {
     if (ud.suspension) markRange(rig, { start: 0, end: ud.wheels[0].start }, { x: 0, y: ud.wheelRadius, z: 0 }, 12)
+    if (ud.driverDoor) for (const range of ud.driverDoor.ranges) markRange(rig, range, ud.driverDoor.pivot, 13)
     for (const wheel of ud.wheels || []) markRange(rig, wheel, wheel.pivot, wheel.front ? 11 : 10)
   }
   geometry.setAttribute('actorRig', new THREE.Float32BufferAttribute(rig, 4))
@@ -107,13 +108,20 @@ vec3 poseActor(vec3 p, bool isDirection) {
   vec4 body = readActor(7.0);
   vec3 local = isDirection ? p : p - actorRig.xyz;
   if (part > 11.5) {
-    if (all(equal(body.xyz, vec3(0.0)))) return p;
+    // Swing the door about its post, then apply the chassis tilt about
+    // axle height. Normals turn with the panel in both render passes.
+    if (part > 12.5) {
+      float angle = readActor(0.0).a;
+      float sn = sin(angle), cs = cos(angle);
+      local.xz = vec2(local.x * cs - local.z * sn, local.x * sn + local.z * cs);
+      if (!isDirection) local.xz += actorRig.xz;
+    } else if (all(equal(body.xyz, vec3(0.0)))) return p;
     // Chassis rotates around the axle line. The same rig also feeds the
     // shadow pass, and normals receive only the rotational component.
     vec2 s = body.xy, c = sqrt(max(vec2(0.0), vec2(1.0) - s * s));
     local.xy = vec2(local.x * c.y - local.y * s.y, local.y * c.y + local.x * s.y);
     local.yz = vec2(local.y * c.x - local.z * s.x, local.z * c.x + local.y * s.x);
-    return isDirection ? local : local + actorRig.xyz + vec3(0.0, body.z, 0.0);
+    return isDirection ? local : local + vec3(0.0, actorRig.y + body.z, 0.0);
   }
   vec4 pose = readActor(6.0);
   if (part > 9.5) {
@@ -151,7 +159,7 @@ function patchMaterial(material, texture, capacity, depth = false) {
       shader.vertexShader = shader.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\nif (actorRegion.x > -0.5) vColor.rgb = readActor(actorRegion.x).rgb * actorRegion.y;')
     }
   }
-  material.customProgramCacheKey = () => `${cacheKey}:raffi-instanced-pose-v2:${depth ? 'depth' : 'colour'}`
+  material.customProgramCacheKey = () => `${cacheKey}:raffi-instanced-pose-v3:${depth ? 'depth' : 'colour'}`
   material.needsUpdate = true
 }
 
@@ -217,6 +225,8 @@ function writeInstance(batch, mesh, index) {
     const color = palette[slot] || { r: 1, g: 1, b: 1 }
     batch.values.set([color.r, color.g, color.b, 1], offset + slot * 4)
   }
+  // Paint uses RGB. The spare body alpha drives only this car's hinge.
+  if (ud.driverDoor) batch.values[offset + 3] = ud.driverDoor.angle
   // Cars use the spare sixth palette texel for four corner offsets.
   // Two-wheel rigs keep the texture's initial zeros.
   if (ud.suspension) batch.values.set(ud.suspension.travel, offset + 20)

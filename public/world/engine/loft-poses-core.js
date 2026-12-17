@@ -4,6 +4,51 @@ import { LOFT } from '../game/loft-layout-core.js'
 import { nearLoft, traversalFloor } from '../game/traversal-core.js'
 
 const unit = (v) => Math.max(0, Math.min(v, 1))
+
+/** Hold one shoe on a tread while the other clears the riser. Reversing
+ * travel plays the same path backwards, lowering the toe after the edge. */
+export function stairPose(stair, yaw, speed, reduced = false, phase = 0) {
+  const { along, rise, run, count, height, base, sin, cos } = stair
+  const alignment = Math.sin(yaw) * sin - Math.cos(yaw) * cos
+  // The limb solver places each ankle 11 cm either side of a 95 cm hip.
+  // At a turn the two shoes can be over completely different treads.
+  const side = (Math.cos(yaw) * sin + Math.sin(yaw) * cos) * .11 / .95
+  const step = Math.floor(along), t = along - step
+  const moving = unit(speed / .7)
+  // When stopping astride a riser, leave the feet on adjacent treads.
+  // Ease them together only as the body comes over the middle of a step.
+  const transfer = 1 - (1 - moving) * smooth(3 * Math.min(t, 1 - t))
+  const weight = smooth((Math.abs(alignment) - .3) / .38)
+  const floor = i => base + rise * Math.max(0, Math.min(count, i + 1))
+  const lift = smooth(t * 1.8)
+  const swing = floor(step - 1) * (1 - lift) + floor(step + 1) * lift + Math.sin(Math.PI * t) * (reduced ? .04 : .085)
+  const cycle = phase * Math.PI * 2
+  function shoe(index) {
+    const sign = index ? -1 : 1
+    const planted = index === step % 2
+    const reach = .5 - t + (planted ? 0 : (2 * smooth((t - .16) / .84) - 1) * transfer)
+    // Project the travel back into the body's forward axis. A diagonal
+    // stride is longer. Ease back into a normal walk across the flight.
+    const stride = (reach * run - sign * side) * Math.sign(alignment) / Math.max(.65, Math.abs(alignment))
+    const cross = sign * .24 * Math.cos(cycle) * moving
+    // Centre the sole. The shipped shoe extends 21 cm forward and 9 cm
+    // behind the ankle, with 10 cm between the heel and ankle.
+    const forward = weight * stride + (1 - weight) * cross - .065
+    const toe = Math.abs(alignment) * .15 + Math.abs(side) * .5
+    const depth = along + ((forward + .065) * alignment + sign * side + toe) / run
+    const tread = Math.floor(depth)
+    const support = floor(tread + smooth((depth - tread - .97) / .03))
+    const arc = Math.max(0, -sign * Math.sin(cycle)) * moving * (reduced ? .045 : .11)
+    const level = planted ? floor(step) : support + (swing - support) * moving
+    return [forward, Math.max(support, level * weight + (support + arc) * (1 - weight)) - height + .04]
+  }
+  const feet = [shoe(0), shoe(1)]
+  // Lower the hip far enough to keep the trailing heel within reach of
+  // the two-bone solve. Keep both ankles level through the weight transfer.
+  const drop = ([forward, up]) => .035 - up + .65 * forward * forward
+  return { feet, grip: 0, plant: 1, arch: (alignment > 0 ? -.12 : -.025) * moving * weight,
+    nod: .075 * moving * weight, drop: Math.max(.085, drop(feet[0]), drop(feet[1])) }
+}
 function smooth(v) {
   const t = unit(v)
   return t * t * (3 - 2 * t)
@@ -34,16 +79,19 @@ export function predictTouchdown(p, vx, vz) {
   const duration = fallTime(Math.max(0, top))
   // A running jump advances at most 30 cm between samples.
   const steps = Math.max(1, Math.min(96, Math.ceil(duration * Math.hypot(vx, vz) / 0.3)))
-  let lastY = top
+  let lastY = top, lastX = p.x + vx * apex, lastZ = p.z + vz * apex
   for (let i = 1; i <= steps; i++) {
     const t = duration * i / steps
     const y = top - down * t - (drifting ? 0 : JUMP.gravity * t * t * 0.5)
-    const floor = traversalFloor(LOFT, p.x + vx * (apex + t), p.z + vz * (apex + t), lastY, 0)
+    const x = p.x + vx * (apex + t), z = p.z + vz * (apex + t)
+    const floor = traversalFloor(LOFT, x, z, lastY, 0, lastX, lastZ)
     if (floor >= y - 1e-5 || i === steps) {
       const flight = apex + fallTime(Math.max(0, rise + (p.y - floor)))
       return { x: p.x + vx * flight, y: floor, z: p.z + vz * flight }
     }
+    lastX = x
     lastY = y
+    lastZ = z
   }
 }
 
@@ -70,6 +118,12 @@ export function traversalFrame(p, velocity, yaw, aspect) {
       pitch: 0.18 + 0.44 * fall,
       pullback: 0.6 + 1.15 * fall + Math.min(3, across * 0.8) * narrow,
     }
+  }
+  if (move.phase === 'ground' && move.stair) {
+    // Keep the landing visible at either end of a flight. The camera can
+    // face uphill even while the player is backing down the steps.
+    const facing = Math.cos(yaw) * move.stair.cos - Math.sin(yaw) * move.stair.sin
+    return { x: 0, z: 0, lift: -.08, pitch: .1 * (1 - facing), pullback: .35 }
   }
   if (move.phase === 'ground' && move.surface) {
     return { x: 0, z: 0, lift: -0.15, pitch: 0.16, pullback: 0.45 }

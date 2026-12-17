@@ -9,14 +9,14 @@
     {
       "path": "game/loft-layout-core.js",
       "art": "Willow Place routes and rooftop placements",
-      "bytes": 2627,
-      "sha256": "3a2ec19e8584fa7cb1666fdbad834065b5ba17448b80c95210a782950eaa7328"
+      "bytes": 2638,
+      "sha256": "22ae0447b5bcb844f4da59ddc9d27fd39a9ec05d2bb2f386201130d81733d5c4"
     },
     {
       "path": "gen/blue-loft.js",
       "art": "Courtyard, loft, flock, garden and water tank geometry",
-      "bytes": 20666,
-      "sha256": "c4a1e238569b1e692432e41295df14c473bae01e43a83004f19e851d1dea153e"
+      "bytes": 20596,
+      "sha256": "b8ce207b7e02588d11eede8b91747bb6eea7852e16c426fffab5a687a9c296de"
     },
     {
       "path": "gen/loft-mural.js",

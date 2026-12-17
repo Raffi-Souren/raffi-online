@@ -30,7 +30,7 @@ export function integrateCar(v, h, ctl, dt) {
   const handbrake = !!ctl.handbrake
   // The player's first squeeze holds a stop. Release and press again for
   // reverse. Scripted drivers use a continuous signed pedal to back out.
-  const brakeHold = !!(ctl.serviceBrake && brake && (v.brakeHold || speed > .01))
+  const brakeHold = !!(ctl.serviceBrake && brake && (v.brakeHold || speed > 0))
   const steering = clamp(ctl.steer, -1, 1)
   const target = steering * (.72 + .28 * steering * steering)
   const rackRate = h.steerIn ?? (h.steerRate ?? 2.5) * 2

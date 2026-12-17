@@ -5,6 +5,7 @@ import * as THREE from 'three'
 import { predictTouchdown, traversalFrame, traversalPose } from '../engine/loft-poses-core.js'
 import { createLoftPose } from '../game/loft-poses.js'
 import { LOFT, loftColliders } from '../game/loft-layout-core.js'
+import { footStairs, traversalFloor } from '../game/traversal-core.js'
 import { JUMP } from '../game/locomotion-core.js'
 import { windowArrival } from '../game/loft-controls-core.js'
 
@@ -42,6 +43,40 @@ test('touchdown follows the jump arc to the opposite roof, awning or street', ()
 const world = new CollisionWorld()
 for (const collider of loftColliders()) world.add(collider)
 const velocity = { x: 0, z: -speed }
+
+test('the chase lens clears the stairs on descent and keeps the roof in view uphill', () => {
+  const flight = LOFT.surfaces.find(s => s.id === 'stairs')
+  const p = state.player
+  for (const aspect of [390 / 844, 1.6]) for (const reduced of [false, true]) for (const dir of [1, -1]) {
+    Object.assign(p, { x: flight.x, z: flight.z + dir * flight.hz, y: dir > 0 ? 0 : flight.y,
+      yaw: dir > 0 ? Math.PI : 0, speed: 4, traversal: { phase: 'ground', grounded: true, surface: 'stairs' } })
+    initCamera(aspect)
+    setCameraMode('chase')
+    setReducedMotion(reduced)
+    const yaw = cam.currentYaw
+    for (let i = -45; i < 240; i++) {
+      p.z = flight.z + dir * (flight.hz - Math.max(i, 0) * p.speed / 60)
+      p.y = traversalFloor(LOFT, p.x, p.z, flight.y)
+      p.stride = i * p.speed / 90
+      footStairs(p.traversal, p, world, LOFT)
+      updateCamera(1 / 60, p, { x: 0, z: -dir * p.speed }, aspect, world)
+      if (i < 0) continue
+      assert.equal(cam.currentYaw, yaw)
+      assert.equal(cam.bob, 0)
+      const lens = cam.camera.position
+      const tread = Math.floor((flight.z + flight.hz - lens.z) * flight.steps / (2 * flight.hz)) + 1
+      if (tread > 0 && tread <= flight.steps) assert.ok(lens.y > tread * flight.y / flight.steps + .2)
+      cam.camera.updateMatrixWorld(true)
+      const foot = new THREE.Vector3(p.x, p.traversal.stair.height, p.z)
+      const points = [foot, foot.clone().setY(foot.y + 1.9)]
+      if (dir > 0) points.push(new THREE.Vector3(p.x, flight.y, flight.z - flight.hz))
+      for (const point of points) {
+        point.project(cam.camera)
+        assert.ok(Math.abs(point.x) < .95 && Math.abs(point.y) < .95 && Math.abs(point.z) < 1)
+      }
+    }
+  }
+})
 
 function runningStart(aspect, dt, yaw) {
   const p = state.player

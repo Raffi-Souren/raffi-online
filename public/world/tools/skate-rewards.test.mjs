@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import * as THREE from 'three'
-import { catchGrind, stepGrind } from '../game/skate-core.js'
+import { catchGrind, stepGrind, gradeKickflip } from '../game/skate-core.js'
 
 globalThis.location = { search: '' }
 globalThis.matchMedia = () => ({ matches: false })
@@ -13,6 +13,7 @@ const { bus, state, data, device } = await import('../engine/state.js')
 const { CollisionWorld } = await import('../engine/physics.js')
 const { player, enterVehicle, tryKickflip, updatePlayer, teleportPlayer } = await import('../game/player.js')
 const { initLife, lifeProfile } = await import('../game/life.js')
+const { scoreTrick, readProfile, emptyProfile, MAX_CASH } = await import('../game/life-core.js')
 const { initGigs, startGig, dropGig, gigSnapshot } = await import('../game/gigs.js')
 for (const name of ['life', 'world', 'vehicles']) {
   data[name] = JSON.parse(readFileSync(new URL(`../data/${name}.json`, import.meta.url), 'utf8'))
@@ -58,8 +59,25 @@ function setup(t) {
   }
 }
 
+test('points carry across reloads without replaying a payout or changing old wallets', () => {
+  const legacy = { ...emptyProfile(), cash: 40, earned: 90 }
+  delete legacy.skatePoints
+  const profile = readProfile(legacy, {})
+  assert.equal(profile.skatePoints, 0)
+  assert.equal(scoreTrick(profile, 75), 0)
+  const next = readProfile(JSON.stringify(profile), {})
+  assert.equal(next.cash, 40)
+  assert.equal(scoreTrick(next, 50), 1)
+  assert.equal(scoreTrick(next, 500), 5)
+  for (const bad of [-5, 0, .5, NaN, Infinity, '100']) assert.equal(scoreTrick(next, bad), 0)
+  assert.equal(next.skatePoints, 625)
+  next.cash = MAX_CASH
+  assert.equal(scoreTrick(next, 100), 0)
+})
+
 test('a kickflip pays board XP and the Waterfront Line bonus once, on landing', t => {
   const { roll, rewards } = setup(t)
+  const cash = lifeProfile().cash
   assert.ok(tryKickflip())
   roll(55)
   assert.ok(player.trick)
@@ -68,22 +86,111 @@ test('a kickflip pays board XP and the Waterfront Line bonus once, on landing', 
   assert.deepEqual(rewards(), [xp, 1])
   roll(60)
   assert.deepEqual(rewards(), [xp, 1])
+  assert.equal(lifeProfile().cash, cash + 1)
+})
+
+test('a second clean flip banks the chain once without turning the pop into a motor', t => {
+  const { roll, rewards, points } = setup(t)
+  const { cash, skatePoints } = lifeProfile()
+  const start = player.vehicle.speed
+  for (let i = 0; i < 2; i++) {
+    assert.ok(tryKickflip())
+    roll(56)
+  }
+  assert.ok(player.vehicle.speed < start)
+  assert.equal(points(), 300)
+  assert.equal(lifeProfile().skatePoints, skatePoints + 300)
+  assert.equal(lifeProfile().cash, cash + 3)
+  assert.deepEqual(rewards(), [xp * 2, 2])
+})
+
+test('the world edge cannot pay for popping on the spot', t => {
+  const { roll, rewards, points } = setup(t)
+  const { cash, skatePoints } = lifeProfile()
+  player.vehicle.z = data.world.bounds.maxZ - 6
+  assert.ok(tryKickflip())
+  roll(60)
+  assert.equal(player.vehicle.z, data.world.bounds.maxZ - 6)
+  assert.equal(points(), 0)
+  assert.equal(lifeProfile().skatePoints, skatePoints)
+  assert.equal(lifeProfile().cash, cash)
+  assert.deepEqual(rewards(), [0, 0])
+})
+
+test('speed and catch timing distinguish a clean landing, a scrape and a fall', () => {
+  const flat = { speed: 6, yaw: 0, lateral: 0, spin: 0, descent: 3.7, impact: 0, caught: true }
+  assert.equal(gradeKickflip(flat).grade, 'clean')
+  assert.equal(gradeKickflip({ ...flat, yaw: .5 }).grade, 'rough')
+  assert.equal(gradeKickflip({ ...flat, speed: 12, yaw: .5 }).grade, 'bail')
+  assert.equal(gradeKickflip({ ...flat, caught: false }).grade, 'bail')
+})
+
+test('steering sideways turns the deck, preserves airborne momentum and breaks the chain', t => {
+  const { roll, rewards, messages, points } = setup(t)
+  const cash = lifeProfile().cash
+  assert.ok(tryKickflip())
+  roll(12)
+  const { speed, yaw } = player.vehicle
+  roll(20, 1)
+  assert.equal(player.vehicle.speed, speed)
+  assert.equal(player.vehicle.yaw, yaw)
+  assert.ok(Math.abs(player.skatePose.yaw) > .3)
+  roll(20, 1)
+  assert.match(messages.at(-1), /LANDED SIDEWAYS/)
+  assert.ok(player.skateLanding.bail)
+  assert.equal(tryKickflip(), false)
+  roll(60)
+  assert.equal(player.skateLanding, null)
+  assert.equal(player.trickChain, 0)
+  assert.equal(points(), 0)
+  assert.equal(lifeProfile().cash, cash)
+  assert.deepEqual(rewards(), [0, 0])
 })
 
 test('a wall stopping the board mid-flip earns neither XP nor a bonus', t => {
   const { world, roll, rewards, messages } = setup(t)
+  const cash = lifeProfile().cash
   world.add({ type: 'box', x: 0, z: 4, hx: 3, hz: 0.2 })
   assert.ok(tryKickflip())
   roll(60)
   assert.match(messages.at(-1), /ROUGH LANDING/)
+  assert.equal(lifeProfile().cash, cash)
   assert.deepEqual(rewards(), [0, 0])
+})
+
+test('even a slow wall contact during rollout spoils the landing and recovery allows a fresh try', t => {
+  const { world, roll, rewards, points } = setup(t)
+  const { cash } = lifeProfile()
+  player.vehicle.speed = 2
+  world.add({ type: 'box', x: 0, z: 2.7, hx: 3, hz: .2 })
+  assert.ok(tryKickflip())
+  roll(47)
+  assert.equal(player.trick.contact.grade, 'clean')
+  roll(10)
+  assert.equal(player.vehicle.speed, 0)
+  assert.equal(player.skateLanding?.bail, false)
+  assert.equal(tryKickflip(), false)
+  assert.equal(lifeProfile().cash, cash)
+  assert.deepEqual(rewards(), [0, 0])
+  roll(20)
+  assert.equal(player.skateLanding, null)
+  world.clear()
+  player.vehicle.speed = 6
+  assert.ok(tryKickflip())
+  roll(60)
+  assert.equal(points(), 100)
+  assert.equal(lifeProfile().cash, cash + 1)
+  assert.deepEqual(rewards(), [xp, 1])
 })
 
 test('teleporting during the flip discards the attempt', t => {
   const { roll, rewards } = setup(t)
+  const cash = lifeProfile().cash
   assert.ok(tryKickflip())
   roll(15)
   teleportPlayer(0, 0)
+  assert.equal(lifeProfile().cash, cash)
+  assert.equal(player.trick, null)
   assert.deepEqual(rewards(), [0, 0])
 })
 
@@ -132,6 +239,8 @@ test('losing balance on the waterfront flatbar earns no clean grind credit', t =
   roll(60, 1)
   assert.ok(grind.balance > 1 && grind.distance > 2)
   assert.equal(player.grind, null)
+  assert.ok(player.skateLanding?.fromRail)
+  assert.equal(tryKickflip(), false, 'a balance loss must not enable the rail exit grace period')
   assert.equal(points(), 0)
   assert.doesNotMatch(messages.at(-1), /CLEAN GRIND/)
   assert.match(messages.at(-1), /LOST BALANCE/)
@@ -139,9 +248,26 @@ test('losing balance on the waterfront flatbar earns no clean grind credit', t =
   assert.deepEqual(rewards(), [0, 0])
 })
 
+test('a clean rail exit still allows a quick pop and pays each landing once', t => {
+  const { roll, rewards, points } = setup(t)
+  const { cash, skatePoints } = lifeProfile()
+  const grind = flipOntoRail(roll)
+  while (player.grind && grind.time < 4) roll(1)
+  assert.equal(player.grind, null)
+  const slide = Math.floor(grind.distance) * 25
+  assert.equal(points(), slide)
+  assert.ok(tryKickflip())
+  assert.equal(tryKickflip(), false)
+  roll(60)
+  assert.equal(points(), slide + 100)
+  assert.equal(lifeProfile().cash, cash + Math.floor((skatePoints % 100 + slide) / 100) + 1)
+  assert.deepEqual(rewards(), [2 * xp, 2])
+})
+
 for (const exit of ['hop off', 'ride to the end']) {
   test(`a clean rail pays for the slide and its entry flip once on exit (${exit})`, t => {
     const { roll, rewards, points, messages } = setup(t)
+    const { cash, skatePoints } = lifeProfile()
     const grind = flipOntoRail(roll)
     roll(15)
     assert.ok(grind.distance >= 2)
@@ -149,6 +275,8 @@ for (const exit of ['hop off', 'ride to the end']) {
     if (exit === 'hop off') assert.ok(tryKickflip())
     roll(180)
     assert.equal(points(), Math.floor(grind.distance) * 25)
+    assert.equal(lifeProfile().skatePoints, skatePoints + points())
+    assert.equal(lifeProfile().cash, cash + Math.floor((skatePoints % 100 + points()) / 100))
     assert.match(messages.at(-1), /CLEAN GRIND/)
     assert.deepEqual(rewards(), [xp, 1])
   })

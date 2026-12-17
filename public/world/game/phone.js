@@ -1,7 +1,7 @@
 /**
- * RAFFI WORLD — Raf's flip phone (P, or the PHONE button on touch).
+ * RAFFI WORLD — Raf's phone (P, or the PHONE button on touch).
  *
- * A small XP-styled phone that pauses the street like the other overlays:
+ * The phone pauses the street like the other overlays.
  * Radio tunes any unlocked station, Tapes lists your finds, Contacts routes
  * you to whoever has work, Lab opens a Lab room on the desktop, Map opens the
  * neighborhood map. Gigs lists paid work, Texts is what people sent you, Me is
@@ -25,19 +25,20 @@ import { djSnapshot } from './dj-gig.js'
 import { clock as setLength } from './dj-gig-core.js'
 import { dailyEdition, dailyHeadlines, dailyScores } from './daily-core.js'
 import { daily, readDaily } from './daily-feed.js'
+import { POINTS_PER_DOLLAR } from './life-core.js'
 
 const APPS = [
-  { id: 'radio', label: 'Radio' },
-  { id: 'tapes', label: 'Tapes' },
-  { id: 'contacts', label: 'Contacts' },
-  { id: 'lab', label: 'Lab' },
-  { id: 'arcade', label: 'Arcade' },
-  { id: 'map', label: 'Map' },
-  { id: 'gigs', label: 'Gigs' },
-  { id: 'texts', label: 'Texts' },
-  { id: 'me', label: 'Me' },
-  { id: 'camera', label: 'Camera' },
-  { id: 'news', label: 'News' },
+  { id: 'radio', label: 'Radio', icon: 'M3 9h18v11H3zM4 9l14-6M6 13h5m-5 3h3m5-1.5a2 2 0 1 0 4 0 2 2 0 1 0-4 0' },
+  { id: 'tapes', label: 'Tapes', icon: 'M3 5h18v14H3zM7 19l1-4h8l1 4M7 10h.5m9 0h.5M7 8h10a2 2 0 1 1 0 4H7a2 2 0 1 1 0-4Z' },
+  { id: 'contacts', label: 'Contacts', icon: 'M5 3h15v18H5zM3 7h4m-4 5h4m-4 5h4M11 9a2 2 0 1 0 4 0 2 2 0 1 0-4 0m-1 7c0-4 6-4 6 0' },
+  { id: 'lab', label: 'Lab', icon: 'M8 3h8m-6 0v6L4 19q-1 2 1 2h14q2 0 1-2L14 9V3M8 13h8' },
+  { id: 'arcade', label: 'Arcade', icon: 'M4 15h16l2 5H2zM10 6a3 3 0 1 0 6 0 3 3 0 1 0-6 0m3 3-2 6m5-3h2' },
+  { id: 'map', label: 'Map', icon: 'M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15m6-12v15' },
+  { id: 'gigs', label: 'Gigs', icon: 'M3 7h18v13H3zM9 7V4h6v3M3 12q9 4 18 0m-9 1v3' },
+  { id: 'texts', label: 'Texts', icon: 'M7 4h10q4 0 4 4v6q0 4-4 4H9l-5 3v-5q-1-1-1-3V8q0-4 4-4ZM8 11h.2m3.8 0h.2m3.8 0h.2' },
+  { id: 'me', label: 'Me', icon: 'M8 7a4 4 0 1 0 8 0 4 4 0 1 0-8 0M4 21c0-9 16-9 16 0' },
+  { id: 'camera', label: 'Camera', icon: 'M3 7h5l2-3h4l2 3h5v13H3zM8.5 13a3.5 3.5 0 1 0 7 0 3.5 3.5 0 1 0-7 0' },
+  { id: 'news', label: 'News', icon: 'M6 4h15v15q0 2-2 2H5q-2 0-2-2V9h3v10M10 8h7m-7 4h7m-7 4h4' },
 ]
 
 let root = null, panel = null, clock = null, tabs = []
@@ -55,8 +56,15 @@ export function initPhone(options) {
   tabs = APPS.filter(app => app.id !== 'arcade' || deps.openArcade).map((app) => {
     const button = document.createElement('button')
     button.type = 'button'
-    button.textContent = app.label
+    const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+    icon.setAttribute('viewBox', '0 0 24 24')
+    icon.setAttribute('aria-hidden', 'true')
+    const path = document.createElementNS(icon.namespaceURI, 'path')
+    path.setAttribute('d', app.icon)
+    icon.append(path)
+    button.append(icon, app.label)
     button.dataset.phoneApp = app.id
+    button.setAttribute('aria-controls', 'phone-panel')
     button.setAttribute('aria-pressed', 'false')
     button.addEventListener('click', () => show(app.id))
     nav.append(button)
@@ -69,10 +77,27 @@ export function initPhone(options) {
   }
   document.getElementById('phone-close')?.addEventListener('click', () => deps.close())
   root.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); deps.close(); return }
+    if (event.key === 'Escape') {
+      event.preventDefault()
+      event.stopPropagation()
+      if (panel.dataset.phoneApp === 'cars') backToRiver()
+      else deps.close()
+      return
+    }
+    const tab = tabs.indexOf(event.target)
+    if (tab >= 0 && ['ArrowLeft', 'ArrowRight'].includes(event.key)) {
+      event.preventDefault()
+      event.stopPropagation()
+      const next = tabs[(tab + (event.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length]
+      next.focus()
+      show(next.dataset.phoneApp)
+      return
+    }
+    // Let the scrollable app handle these before the game's movement keys.
+    if (event.key.startsWith('Arrow') || event.code === 'Space') event.stopPropagation()
     if (event.key !== 'Tab') return
-    const buttons = Array.from(root.querySelectorAll('button:not(:disabled)'))
-    const first = buttons[0], last = buttons.at(-1)
+    const controls = Array.from(root.querySelectorAll('button:not(:disabled), [tabindex="0"]'))
+    const first = controls[0], last = controls.at(-1)
     if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus() }
     else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus() }
   })
@@ -88,7 +113,7 @@ export function showPhone(app = current) {
   root.classList.remove('hidden')
   root.setAttribute('aria-hidden', 'false')
   show(app)
-  root.querySelector(`[data-phone-app="${current}"]`)?.focus({ preventScroll: true })
+  root.querySelector(`[data-phone-app="${current}"]`)?.focus()
 }
 
 export function hidePhone() {
@@ -105,12 +130,14 @@ function show(id) {
     clock.textContent = clockText()
   }
   panel.replaceChildren()
+  panel.scrollTop = 0
   panel.dataset.phoneApp = id
   ;({ radio, river, tapes, contacts, lab, arcade, map, gigs, texts, me, camera, news })[id]()
 }
 
 function heading(text, note) {
   const title = document.createElement('h3')
+  if (!panel.firstChild) title.id = 'phone-app-title'
   title.textContent = text
   panel.append(title)
   if (note) {
@@ -140,37 +167,83 @@ function row(label, detail, onClick, options = {}) {
 }
 
 function radio() {
-  heading('Radio', state.radio.on ? 'Tuned in. Pick a frequency.' : 'Off. Pick a frequency.')
-  data.radio.stations.forEach((station, index) => {
+  heading('Radio', state.radio.on ? null : 'Pick a station to tune in.')
+  // Keep the real station index when putting available frequencies first.
+  const stations = data.radio.stations.map((station, index) => ({ station, index }))
+  stations.sort((a, b) => Number(b.station.unlocked) - Number(a.station.unlocked))
+  for (const { station, index } of stations) {
     const tuned = state.radio.on && state.radio.stationIndex === index
     if (!station.unlocked) {
       row(`${station.id} · ${station.name}`, station.hostMixes ? 'Find a tape out on the street to tune in' : station.unlockHint || 'Locked for now', () => {}, { disabled: true })
-      return
+      continue
     }
-    row(`${station.id} · ${station.name}`, tuned ? 'On air' : station.tagline, () => { deps.tune(index); show('radio') }, { pressed: tuned })
-  })
-  if (state.radio.on) row('Radio off', null, () => { deps.radioOff(); show('radio') })
+    const stationRow = row(`${station.id} · ${station.name}`, tuned ? 'On air' : station.tagline, () => {
+      deps.tune(index)
+      show('radio')
+      panel.querySelector(`[data-station="${index}"]`)?.focus()
+    }, { pressed: tuned })
+    stationRow.dataset.station = index
+  }
+  if (state.radio.on) {
+    const off = row('Radio off', null, () => {
+      deps.radioOff()
+      show('radio')
+      panel.focus()
+    })
+    off.classList.add('phone-off')
+    panel.firstElementChild.after(off)
+  }
 }
 
 function river() {
   const job = state.mission.active || gigSnapshot()
   const busy = Boolean(job || state.interior)
-  heading('East River', job ? 'Finish the job first.' :
-    state.interior ? 'Step outside first.' : 'Look for the orange sun on the promenade, west of the courts.')
-  row('Board the boat', 'Take a ride or cast a line. Come back to this spot.', deps.boardRiver, { disabled: busy })
+  heading('East River', job ? 'Finish the job first.' : state.interior ? 'Step outside first.' : deps.hicks?.progress().detail)
   if (deps.hicks) {
     const ready = deps.hicks.available()
-    row(deps.hicks.active() ? 'Retry Hicks Hook' : 'Run Hicks Hook', ready ?
-      'Take your car or the Grand Tourer to Hicks. Loop the amber island and race back.' : 'Start from street level in free roam with no Heat.', () => {
-        deps.close()
-        deps.hicks.start()
-      }, { disabled: !ready })
+    const cars = ready ? deps.hicks.choices() : []
+    const ride = cars.find(car => car.current)
+    row(deps.hicks.active() ? 'Retry Hicks Hook' : 'Run Hicks Hook',
+      !ready ? 'Start on the street in free roam with no Heat.' :
+        ride ? ride.label + ' · ' + bestLabel(ride) : 'Choose a running car below.',
+      () => { deps.close(); ride.start() }, { disabled: !ride })
+    if (cars.length) {
+      row('Switch car', 'Pick a car and start at the line.', () => pickCar(cars)).id = 'phone-cars'
+    }
   }
-  row('Route to the landing', 'Brooklyn Heights Promenade', () => {
+  row('Board the boat', 'Ride or fish, then return to this spot.', deps.boardRiver, { disabled: busy })
+  row('Route to the landing', 'Find the orange sun on Brooklyn Heights Promenade, west of the courts.', () => {
     setWaypoint(riverLanding(data.world), 'East River Landing', 'map')
     setObjective('EAST RIVER · BOARD AT THE SIGN')
     deps.close()
   }, { disabled: busy })
+}
+
+function bestLabel(car) {
+  return car.best ? 'Best ' + car.best.toFixed(2) + 's' : 'No time yet'
+}
+
+function backToRiver() {
+  show('river')
+  document.getElementById('phone-cars')?.focus()
+}
+
+function pickCar(cars) {
+  panel.replaceChildren()
+  panel.dataset.phoneApp = 'cars'
+  heading('Hicks Hook', 'Choose a car to start a new run. Your best time stays with each model.')
+  const back = row('Back to East River', null, backToRiver)
+  for (const car of cars) {
+    const detail = [car.mph + ' mph', bestLabel(car)]
+    if (car.current) detail.unshift('Selected')
+    const button = row(car.label, detail.join(' · '), () => {
+      deps.close()
+      car.start()
+    })
+    button.dataset.hicksCar = car.id
+  }
+  panel.scrollTop = 0
+  back.focus({ preventScroll: true })
 }
 
 function tapes() {
@@ -269,7 +342,7 @@ function gigs() {
   const board = gigBoard()
   const active = board.find((gig) => gig.active)
   heading('Gigs', active ? `You’re on ${active.name}. The timer is running.` : 'Paid work. Gold rings on the street mark where each one starts.')
-  if (active) row('Drop this gig', 'No pay, no hard feelings', () => { dropGig(); show('gigs') })
+  if (active) row('Drop this gig', 'No pay, no hard feelings', () => { dropGig(); show('gigs'); panel.focus() })
   for (const gig of board) {
     if (gig.active) continue
     if (!gig.open) { row(gig.name, `${gig.giver} wants Hustle ${gig.hustle} first`, () => {}, { disabled: true }); continue }
@@ -319,6 +392,11 @@ function me() {
     label.textContent = `${info.name} ${skill.level}`
     const detail = document.createElement('span')
     detail.textContent = skill.max ? `${info.perk} · maxed` : `${info.grows} · ${skill.toNext} to level ${skill.level + 1}`
+    if (id === 'board') {
+      const points = life.skatePoints || 0
+      const next = POINTS_PER_DOLLAR - points % POINTS_PER_DOLLAR
+      detail.textContent += ` · ${points.toLocaleString('en-US')} pts · ${next} to next $1`
+    }
     const bar = document.createElement('i')
     bar.style.setProperty('--fill', String(skill.fraction))
     meter.append(label, detail, bar)
@@ -355,6 +433,7 @@ function camera() {
 
 function news() {
   const paint = (loading) => {
+    if (panel.contains(document.activeElement)) panel.focus({ preventScroll: true })
     panel.replaceChildren()
     const headlines = dailyHeadlines(daily.news), scores = dailyScores(daily.sports)
     heading('RAF DAILY', dailyEdition(daily.news) || (loading ? 'Fetching today’s paper…' : 'The paper didn’t come in. Try again in a bit.'))
@@ -380,5 +459,9 @@ export function setPhoneUnread(count) {
     if (button) button.toggleAttribute('data-unread', count > 0)
   }
   const tab = tabs.find((entry) => entry.dataset.phoneApp === 'texts')
-  if (tab) tab.textContent = count > 0 ? `Texts (${count})` : 'Texts'
+  if (tab) {
+    if (count > 0) tab.dataset.unread = String(count)
+    else delete tab.dataset.unread
+    tab.setAttribute('aria-label', count > 0 ? `Texts (${count})` : 'Texts')
+  }
 }

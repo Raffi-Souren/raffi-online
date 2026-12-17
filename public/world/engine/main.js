@@ -61,6 +61,7 @@ import {
 } from '../game/missions.js'
 import { initSideActivities, updateSideActivities, sideActivityOpen } from '../game/side-activities.js'
 import { initTraffic, updateTraffic, updateTrafficCabins, trafficSnapshot } from '../game/traffic.js'
+import { prepareDriver, beginDriverHandoff } from './driver-handoff.js'
 import { CRATE_QUEST_MESSAGE, crateQuestContext, isCrateQuestReturn } from '../game/crate-quest-core.js'
 import {
   initInteriors, enterInterior, exitInterior, interiorDoorContext, interiorSnapshot,
@@ -1023,6 +1024,7 @@ async function boot() {
   spawnParkedCars(gfx.scene, materials, atlas)
   spawnMobilityHub(gfx.scene, materials, atlas)
   hicks = initSideActivities(gfx.scene, world.vehicles, {
+    collision,
     graph: world.graph,
     freeDrive: () => hostActive && state.ready && !graphicsFailed && !document.hidden &&
       !world.transitBusy && !world.crateQuestActive && !river.active && !state.compliance.tier &&
@@ -1545,6 +1547,11 @@ function loop(now) {
     const missionAction = missionActionLabel()
     const canTraverse = state.mode === 'foot' && !state.interior && !dialogueBlocking && !world.transitBusy && !missionWantsAction() && !pursuitBlocksControl()
     updateFootControls(canTraverse, ctx)
+    if (canTraverse && !cam.reducedMotion) {
+      for (const ride of world.vehicles) {
+        if (ride.traffic && (ride.x - state.player.x) ** 2 + (ride.z - state.player.z) ** 2 < 81) prepareDriver(ride)
+      }
+    }
     setActionLabel(
       dialogueBlocking ? 'NEXT'
         : missionAction || (state.mode === 'vehicle' ? controls?.action || 'GAS' : ctx.label)
@@ -1608,7 +1615,10 @@ function loop(now) {
         }
       } else if ((keyboardAction || touchPrimary || spaceAction) && state.mode !== 'vehicle') {
         if (ctx.kind === 'loft') talkToKeeper(ctx.target)
-        else if (ctx.kind === 'enter' && enterVehicle(ctx.target)) onRideMounted(ctx.target)
+        else if (ctx.kind === 'enter') {
+          const handoff = cam.reducedMotion || !playerCharacter ? null : beginDriverHandoff(ctx.target, state.player, world.collision, state.time)
+          if (enterVehicle(ctx.target, handoff)) onRideMounted(ctx.target)
+        }
         else if (ctx.kind === 'transit') void beginFastTravel(ctx.target)
         else if (ctx.kind === 'story') openStory(ctx.target)
         else if (ctx.kind === 'sports') openSports()

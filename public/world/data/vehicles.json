@@ -809,13 +809,13 @@
       ]
     },
     "scooter": {
-      "$comment": "Crib mobility option. A compact stand-up scooter: faster than the board, easier to thread through side streets than a car.",
-      "label": "Scooter",
+      "$comment": "Arc 22. Twin ring motors, split mast and fixed pressure grips. Brake to a stop, then press again to back out.",
+      "label": "Arc 22 scooter",
       "kind": "scooter",
       "weight": 0,
       "spawnable": false,
       "riderVisible": true,
-      "riderHeight": 0.3,
+      "riderHeight": 0.26,
       "cameraHeight": 60,
       "mapRadius": 155,
       "collisionRadius": 0.78,
@@ -828,39 +828,45 @@
       },
       "silhouette": {
         "length": 1.65,
-        "width": 0.52,
+        "width": 0.39,
         "deckHeight": 0.2,
         "wheelRadius": 0.24,
         "wheelbase": 1.16,
-        "stemHeight": 1.05,
+        "stemHeight": 1.14,
         "handleWidth": 0.64
       },
       "handling": {
         "accel": 9.2,
         "topSpeed": 16.0,
         "reverse": 4.5,
-        "grip": 11.2,
-        "handbrakeGrip": 4.2,
-        "steerRate": 3.8,
-        "steerFalloff": 0.4,
-        "steerSpeed": 1.7,
-        "brake": 13,
+        "grip": 16,
+        "cornerAccel": 10.8,
+        "steerRate": 13,
+        "brake": 11,
         "mass": 125,
         "drag": 0.3,
-        "coastFriction": 1.8
+        "coastFriction": 1.45
+      },
+      "sound": {
+        "wave": "triangle",
+        "idleHz": 84,
+        "speedHz": 8,
+        "throttleHz": 10,
+        "cutoff": 440,
+        "gain": 0
       },
       "colors": [
         [
-          "#39E6FF",
-          "#FF3D8A"
+          "#D3E3E0",
+          "#2AFCE5"
         ],
         [
-          "#FFE347",
-          "#3DFF9E"
+          "#FF7C37",
+          "#B8FFF1"
         ],
         [
-          "#B14BFF",
-          "#39E6FF"
+          "#A790FF",
+          "#C4FF5B"
         ]
       ]
     },

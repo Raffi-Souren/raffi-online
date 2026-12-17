@@ -243,6 +243,65 @@ try {
   assert.ok(hookRect && hookRect.y >= phoneRect.y + phoneRect.height, 'trial covers the phone row')
   await capture('phone-hicks-ready')
   await page.locator('#hicks button').first().tap()
+
+  // Choose real parked cars by touch. The old car must vacate the lane
+  // before the next physics step, even after rotating the phone.
+  const grid = await page.evaluate(() => {
+    const v = window.__CITY__.playerModule.player.vehicle
+    return { id: v.archetypeId, x: v.x, z: v.z }
+  })
+  const pedals = await context.newCDPSession(page)
+  for (const [width, height] of [[320, 568], [844, 390]]) {
+    await page.setViewportSize({ width, height })
+    await page.locator('#btn-phone').tap()
+    await page.waitForSelector('#phone:not(.hidden)')
+    assert.equal(await page.locator('#hicks').isVisible(), false, 'race card covers the phone')
+    await page.locator('#phone-river').tap()
+    await page.locator('#phone-cars').tap()
+    await page.locator('[data-hicks-car]').first().waitFor()
+    const choices = await page.locator('[data-hicks-car]').evaluateAll(rows => rows.map(el => {
+      const { left, right, height } = el.getBoundingClientRect()
+      return { id: el.dataset.hicksCar, left, right, height }
+    }))
+    assert.ok(choices.length >= 2 && choices.every(c => c.left >= 0 && c.right <= width && c.height >= 44))
+    assert.equal(new Set(choices.map(c => c.id)).size, choices.length)
+    await capture('phone-hicks-cars-' + width)
+    const next = width === 320 ? choices.find(c => c.id !== grid.id).id : grid.id
+    await page.locator('[data-hicks-car="' + next + '"]').tap()
+    await page.waitForSelector('#hicks[data-stage="ready"]')
+    assert.equal(await phoneOpen(), false)
+    await simWait(.2)
+    const after = await page.evaluate(() => {
+      const v = window.__CITY__.playerModule.player.vehicle
+      return { id: v.archetypeId, x: v.x, z: v.z, speed: v.speed, occupied: v.occupied }
+    })
+    assert.deepEqual(after, { ...grid, id: next, speed: 0, occupied: true })
+    await capture('phone-hicks-swap-' + width)
+    // A visible Gas button can still be under Free drive. Check the full
+    // pedal rectangles, then launch the selected car with a held touch.
+    const card = await page.locator('#hicks').boundingBox()
+    for (const id of ['btn-action', 'btn-second', 'btn-handbrake']) {
+      const pedal = await page.locator('#' + id).boundingBox()
+      assert.ok(card && pedal && (card.y + card.height <= pedal.y || card.x + card.width <= pedal.x ||
+        pedal.x + pedal.width <= card.x || pedal.y + pedal.height <= card.y), id + ' obscured at ' + width)
+    }
+    const gas = await page.locator('#btn-action').boundingBox()
+    await pedals.send('Input.dispatchTouchEvent', {
+      type: 'touchStart', touchPoints: [{ x: gas.x + gas.width / 2, y: gas.y + gas.height / 2, id: 1 }],
+    })
+    try {
+      await page.waitForFunction(z => {
+        const v = window.__CITY__.playerModule.player.vehicle
+        return v?.speed > 0 && v.z > z + .25 && document.querySelector('#hicks')?.dataset.stage === 'approach'
+      }, grid.z, { timeout: 30_000 })
+    } finally {
+      await pedals.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    }
+    await capture('phone-hicks-moving-' + width)
+    await page.locator('#hicks button').first().tap()
+    await page.waitForSelector('#hicks[data-stage="ready"]')
+  }
+  await pedals.detach()
   await page.locator('#hicks button').last().tap()
   await page.waitForSelector('#hicks', { state: 'hidden' })
   assert.equal(await page.evaluate(() => window.__CITY__.state.mode), 'vehicle')

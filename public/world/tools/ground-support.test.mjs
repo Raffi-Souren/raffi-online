@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import test from 'node:test'
 import * as THREE from 'three'
+import { cameraBoomFraction } from '../engine/camera-obstruction.js'
+import { activateMissionRun, createMissionRun, nextMissionPoint, stepMissionRun } from '../game/mission-core.js'
 
 globalThis.location = { search: '' }
 globalThis.matchMedia = () => ({ matches: false })
@@ -96,6 +98,86 @@ function initPlayer() {
   cam.camera = new THREE.PerspectiveCamera()
   state.mode = 'foot'
 }
+
+test('Crate Dig has a continuous walk from the street through the lobby to the plaza and back', () => {
+  initPlayer()
+  const downtown = data.world.districts.find(d => d.id === 'downtown')
+  const { group, colliders } = buildDistrict(downtown, { data, atlas, graph, materials: new Proxy({}, { get: () => material }) })
+  group.updateMatrixWorld(true)
+  const campus = new CollisionWorld()
+  campus.addAll(colliders)
+  const mission = read('missions').missions.find(m => m.id === 'crate-dig')
+  const records = mission.objectives.find(o => o.kind === 'collect').points
+  const index = records.findIndex(p => p.z === -246)
+  const record = records[index]
+
+  // Start on Atlantic Ave. The gap between the buildings is west of the
+  // record. Turn toward it once clear, then retrace the route without a reset.
+  for (const hz of [24, 30, 60, 120]) {
+    const dt = 1 / hz, p = state.player
+    const run = activateMissionRun(createMissionRun(mission))
+    const pickups = []
+    function walkTo(x, z) {
+      for (let i = 0; i < 30 * hz; i++) {
+        const dx = x - p.x, dz = z - p.z, distance = Math.hypot(dx, dz)
+        if (distance < 1) return
+        state.time += dt
+        updatePlayer(dt, { move: { x: dx / distance, y: -dz / distance }, jump: false, run: false }, campus, 0)
+        settlePlayerContacts(campus)
+        assert.equal(player.wallContact, false)
+        const events = stepMissionRun(run, { mode: state.mode, x: p.x, z: p.z }, dt)
+        for (const event of events) if (event.type === 'collect') pickups.push(event.index)
+      }
+      assert.fail(`blocked at (${p.x}, ${p.z}) approaching (${x}, ${z}) at ${hz} Hz`)
+    }
+    teleportPlayer(48, -120, Math.PI)
+    assert.equal(nextMissionPoint(run, p).index, index)
+    walkTo(48, -180)
+    walkTo(record.x, record.z)
+    assert.deepEqual(run.collectedIndexes, [index])
+    assert.notEqual(nextMissionPoint(run, p).index, index)
+    walkTo(record.x, -251)
+    walkTo(48, -180)
+    walkTo(48, -120)
+    assert.deepEqual(pickups, [index])
+    assert.equal(run.status, 'active')
+  }
+
+  // The full width of the openings works in either direction.
+  for (const x of [record.x, 60, 48, 72]) {
+    for (const direction of [-1, 1]) {
+      teleportPlayer(x, direction < 0 ? -193 : -251, direction < 0 ? Math.PI : 0)
+      const move = { x: 0, y: -direction }
+      for (let i = 0; i < 60 * 30; i++) {
+        updatePlayer(1 / 60, { move, jump: false, run: false }, campus, 0)
+        settlePlayerContacts(campus)
+        if (direction < 0 ? state.player.z <= record.z : state.player.z >= -193) break
+      }
+      assert.ok(direction < 0 ? state.player.z <= record.z : state.player.z >= -193, 'blocked at ' + state.player.z)
+      close(state.player.x, x)
+    }
+  }
+  // A wall seen from inside should stop both the walker and a tilted camera.
+  for (const x of [36, 84]) for (const side of [-1, 1]) {
+    const contact = moveCircle(campus, x, -220, 0, side * 26, .45)
+    assert.ok(contact.hit)
+    const ray = new THREE.Raycaster(new THREE.Vector3(x, 1.5, -220), new THREE.Vector3(0, 0, side), 0, 26)
+    close(Math.abs(contact.z - ray.intersectObject(group, true)[0]?.point.z), .45)
+    const eye = { x, y: 1.5, z: -220 + side * 18 }
+    const lens = { x, y: 6, z: -220 + side * 22.25 }
+    assert.ok(cameraBoomFraction(eye, lens, colliders) < 1, 'lens clips lobby wall')
+  }
+  const through = new THREE.Raycaster(new THREE.Vector3(record.x, 1.5, -193), new THREE.Vector3(0, 0, -1), 0, -193 - record.z)
+  assert.equal(through.intersectObject(group, true).length, 0, 'record visible through both doors')
+  const { pitchDeg, birdsPitchDeg, yawDeg } = data.world.camera
+  for (const pitch of [pitchDeg, birdsPitchDeg]) {
+    const dir = new THREE.Vector3().setFromSphericalCoords(1, (90 - pitch) * Math.PI / 180, yawDeg * Math.PI / 180)
+    const origin = new THREE.Vector3(record.x, 1.5, -220).addScaledVector(dir, 30)
+    const above = new THREE.Raycaster(origin, dir.negate(), 0, 30)
+    assert.equal(above.intersectObject(group, true).length, 0, 'overhead view of the route stays clear')
+  }
+  assert.ok(moveCircle(campus, record.x, -250, 0, -35, .45).hit, 'tower remains solid')
+})
 
 // Exercise the actual movement, jump and post-NPC contact passes, with
 // pavement present, on the same flight checked against the mesh above.

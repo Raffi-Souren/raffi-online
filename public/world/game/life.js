@@ -9,7 +9,7 @@ import { state, data, bus } from '../engine/state.js'
 import { toast } from './hud.js'
 import {
   LIFE_KEY, SKILLS, addCash, addXp, canSprint, createStamina, emptyProfile, levels, readProfile, receiveTexts,
-  skillLevel, skillProgress, spend, stepStamina, textsFor, unreadTexts,
+  scoreTrick, skillLevel, skillProgress, spend, stepStamina, textsFor, unreadTexts,
 } from './life-core.js'
 
 let profile = emptyProfile()
@@ -143,6 +143,13 @@ export function resetLifeClock() {
 
 // --------------------------------------------------------------- cash ---
 
+export function bankTrick(points) {
+  const payout = scoreTrick(profile, points)
+  if (payout) return earn(payout, { quiet: true })
+  touch(true)
+  return 0
+}
+
 export function earn(amount, { quiet = false } = {}) {
   const gain = addCash(profile, amount)
   if (gain && !quiet) bus.emit('sfx', 'pickup')
@@ -253,6 +260,7 @@ export function lifeSnapshot() {
     key: LIFE_KEY,
     cash: profile.cash,
     earned: profile.earned,
+    skatePoints: profile.skatePoints,
     coffees: profile.coffees,
     photos: profile.photos,
     stamina: { value: stamina.value, winded: stamina.winded, wired },

@@ -163,24 +163,26 @@ export function buildLandmarks(set, atlas, propsData, world, districtId) {
       case 'lobby': {
         const w = 76
         const d = 44
-        set.opaque.box({
-          x: lm.at.x, y: 7, z: lm.at.z, w, h: 14, d,
-          color: '#ffffff', rect: atlas.uv('wall/glass-smoke'),
-          faces: ['east', 'west', 'north'],
-        })
-        // Open south face so the lobby can be entered.
-        for (const sx of [-1, 1]) {
+        const h = 14
+        const panel = 24
+        const thickness = 1.4
+        // Both doors lead through to the plaza. Match the glass on both
+        // sides to the volumes used by the walker and the camera.
+        function glass(x, z, width, depth) {
           set.opaque.box({
-            x: lm.at.x + sx * (w / 2 - 12), y: 7, z: lm.at.z + d / 2, w: 24, h: 14, d: 1.4,
+            x, y: h / 2, z, w: width, h, d: depth,
             color: '#ffffff', rect: atlas.uv('wall/glass-smoke'),
-            faces: ['east', 'west', 'south', 'north', 'up'],
+            faces: ['east', 'west', 'south', 'north'],
           })
-          colliders.push({ type: 'box', x: lm.at.x + sx * (w / 2 - 12), z: lm.at.z + d / 2, hx: 12, hz: 0.8, tag: 'lobby' })
+          colliders.push({ type: 'box', x, z, hx: width / 2, hz: depth / 2, height: h, tag: 'lobby' })
         }
-        set.opaque.plane({ x: lm.at.x, y: 14, z: lm.at.z, w, d, color: '#6e7276', rect: white })
-        colliders.push({ type: 'box', x: lm.at.x, z: lm.at.z - d / 2, hx: w / 2, hz: 1, tag: 'lobby' })
-        colliders.push({ type: 'box', x: lm.at.x - w / 2, z: lm.at.z, hx: 1, hz: d / 2, tag: 'lobby' })
-        colliders.push({ type: 'box', x: lm.at.x + w / 2, z: lm.at.z, hx: 1, hz: d / 2, tag: 'lobby' })
+        for (const side of [-1, 1]) {
+          const x = lm.at.x + side * (w - panel) / 2
+          glass(lm.at.x + side * (w - thickness) / 2, lm.at.z, thickness, d - thickness)
+          for (const end of [-1, 1]) glass(x, lm.at.z + end * d / 2, panel, thickness)
+          // Leave the central passage open to the overhead views.
+          set.opaque.plane({ x, y: h, z: lm.at.z, w: panel, d: d + thickness, color: '#6e7276', rect: white })
+        }
         break
       }
 

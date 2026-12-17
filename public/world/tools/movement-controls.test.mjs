@@ -403,6 +403,105 @@ test('a driven car stops before a pedestrian; its own mesh and presentation clon
   assert.ok(driver.speed < 0.1)
 })
 
+test('scooter steering is independent of the motor and a held brake parks before reverse', t => {
+  const { scene, world } = setup(t)
+  const ride = spawnVehicle(scene, materials, atlas, 'scooter', 0, 0, 0, 'arc')
+  enterVehicle(ride)
+  for (let i = 0; i < 60; i++) frame(world, input(1, 0))
+  assert.equal(ride.speed, 0)
+  assert.equal(ride.yaw, 0)
+  assert.ok(cam.chaseDistance < 8)
+  for (let i = 0; i < 60; i++) frame(world, input(.4, .8, { drive: { x: .4 }, throttle: .8 }))
+  assert.ok(ride.speed > 6 && ride.yaw < 0 && ride.lean > 0)
+  assert.equal(ride.mesh.rotation.z, player.group.rotation.z)
+  assert.equal(ride.mesh.userData.instancePose[1], ride.steeringAngle)
+  for (let i = 0; i < 120; i++) frame(world, input(0, -1, { brake: 1 }))
+  assert.equal(ride.speed, 0)
+  assert.ok(ride.brakeHold)
+  frame(world, input(0, 0))
+  for (let i = 0; i < 90; i++) frame(world, input(-1, -1, { brake: 1 }))
+  assert.equal(ride.speed, -ride.handling.reverse)
+  assert.ok(ride.lean < 0)
+  assert.ok(exitVehicle())
+  assert.equal(ride.mesh.rotation.z, 0)
+  assert.equal(ride.mesh.userData.instancePose[1], 0)
+  assert.equal(ride.mesh.userData.instancePose[2], .35)
+})
+
+test('scooter stays within steering and speed limits at 30, 60 and 120 Hz with a single mesh', t => {
+  const { scene, world } = setup(t)
+  for (const hz of [30, 60, 120]) {
+    const ride = spawnVehicle(scene, materials, atlas, 'scooter', 0, 0, 0, 'turn-' + hz)
+    const { mesh, handling } = ride
+    assert.equal(mesh.children.length, 0)
+    assert.equal(mesh.geometry.groups.length, 0)
+    assert.ok(mesh.geometry.index.count / 3 <= 1700)
+    const { wheels, lights, wheelRadius, basePositions } = mesh.userData
+    assert.equal(wheels.length, 2)
+    assert.ok(lights.head.length && lights.tail.length)
+    for (const wheel of wheels) {
+      for (let i = wheel.start; i < wheel.end; i++) {
+        const distance = Math.hypot(basePositions[i * 3 + 1] - wheelRadius, basePositions[i * 3 + 2] - wheel.pivot.z)
+        assert.ok(distance >= wheelRadius * .58 && distance <= wheelRadius + .0001)
+      }
+    }
+    for (let i = 0; i < hz * 4; i++) {
+      stepVehicle(ride, handling, { throttle: 1, brake: 0, steer: 1 }, 1 / hz, world)
+      assert.ok(ride.speed <= handling.topSpeed)
+      assert.ok(Math.abs(ride.speed * ride.angularVel) <= handling.cornerAccel + 1e-6)
+      assert.ok(Math.abs(ride.lean) < .47)
+    }
+    assert.ok(ride.speed > handling.topSpeed * .98)
+    assert.ok(ride.steeringAngle < .06)
+  }
+})
+
+test('both authored scooter riders plant their soles and reach the bars in a bank and under braking', async t => {
+  const { scene } = setup(t)
+  const ride = spawnVehicle(scene, materials, atlas, 'scooter', 0, 0, 0, 'rider-fit')
+  const { GLTFLoader } = await import('../vendor/loaders/GLTFLoader.js')
+  const { MeshoptDecoder } = await import('../vendor/utils/meshopt_decoder.module.js')
+  const { createLoftPose } = await import('../game/loft-poses.js')
+  const { scooterPose } = await import('../engine/player-character.js')
+  const { bar } = ride.mesh.userData
+  for (const lod of ['near', 'far']) {
+    const bytes = fs.readFileSync(new URL('../assets/population/player-' + lod + '.glb', import.meta.url))
+    const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
+    loader.register(parser => ({
+      name: 'test-texture',
+      beforeRoot() { parser.loadTextureImage = () => Promise.resolve(new THREE.Texture()) },
+    }))
+    const { scene: model, animations } = await loader.parseAsync(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length), '')
+    const body = model.getObjectByName('player_body_clothing')
+    const pose = createLoftPose(model)
+    const mixer = new THREE.AnimationMixer(model)
+    mixer.clipAction(animations.find(clip => clip.name === 'idle')).play()
+    ride.speed = 9
+    for (const brake of [0, 1]) {
+      pose.restore()
+      mixer.update(.6)
+      ride.brakePressure = brake
+      ride.lean = brake ? -.3 : .34
+      model.rotation.set(.156, 1.3, ride.lean, 'YXZ')
+      pose.update(scooterPose(ride), false)
+      model.updateMatrixWorld(true)
+      const vertex = new THREE.Vector3()
+      const soles = [Infinity, Infinity], palms = [Infinity, Infinity]
+      for (let i = 0; i < body.geometry.attributes.position.count; i++) {
+        body.getVertexPosition(i, vertex)
+        model.worldToLocal(body.localToWorld(vertex))
+        const side = vertex.x < 0 ? 0 : 1
+        soles[side] = Math.min(soles[side], vertex.y)
+        palms[side] = Math.min(palms[side], Math.hypot(Math.abs(vertex.x) - bar.grip, vertex.y + ride.riderHeight - bar.y, vertex.z - bar.z))
+      }
+      assert.ok(soles.every(y => Math.abs(y) < .012), lod + ' shoe heights: ' + soles)
+      assert.ok(palms.every(d => d < .035), lod + ' grip gaps: ' + palms)
+    }
+    pose.restore()
+    pose.dispose()
+  }
+})
+
 test('car and rider visuals retain ramp height and ignore street actors below', (t) => {
   const { scene, world } = setup(t)
   world.add({ type: 'ramp', x: 0, z: 0, w: 20, d: 30, h: 12, ry: 0 })
@@ -414,4 +513,5 @@ test('car and rider visuals retain ramp height and ignore street actors below', 
   assert.ok(driver.z > 2.5, 'street pedestrian blocked a raised rider')
   assert.ok(driver.y > 3); assert.equal(driver.mesh.position.y, driver.y); assert.equal(state.player.y, driver.y)
   assert.ok(Math.abs(player.group.position.y - driver.y - driver.riderHeight) < 0.001)
+  assert.ok(Math.abs(driver.mesh.rotation.x - Math.atan(12 / 30)) < .001, 'both scooter tires should follow the slope')
 })

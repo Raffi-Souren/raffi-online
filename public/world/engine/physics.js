@@ -11,7 +11,7 @@
  * the rewind visualises. Do not "fix" it by sorting.
  */
 
-import { settleChassis, surfaceHeight } from './ground-support.js'
+import { settleChassis, settleScooter, surfaceHeight } from './ground-support.js'
 import { clamp } from './state.js'
 import { integrateCar, bumperResponse } from './handling-core.js'
 export { carYawTarget } from './handling-core.js'
@@ -417,7 +417,40 @@ function sweepBumpers(v, oldYaw, radius, res, world, bodies) {
   if (normalLength) { res.normalX /= normalLength; res.normalZ /= normalLength }
 }
 
-/** Boards and scooters pivot and can kick off in either direction. */
+/** A steering angle steers the front ring. Limit lateral acceleration at
+ * speed so a full key press still makes a rideable arc. At walking pace
+ * the same input can turn tightly to thread a gap. */
+function stepScooter(v, h, throttle, brake, steer, dt) {
+  const speed = v.speed
+  if (brake < .05) v.brakeHold = false
+  else if (speed > 0) v.brakeHold = true
+  if (brake > .05) {
+    // Hold a stop until the rider releases, then allow a slow reverse.
+    v.speed = v.brakeHold ? Math.max(0, speed - brake * h.brake * dt)
+      : Math.max(-h.reverse, speed - brake * h.accel * .45 * dt)
+  } else if (throttle > .01) {
+    const torque = clamp((h.topSpeed - speed) / (h.topSpeed * .28), 0, 1)
+    v.speed = Math.min(h.topSpeed, speed + throttle * h.accel * torque * dt)
+  } else {
+    const drag = h.coastFriction + Math.abs(speed) * h.drag * .12
+    v.speed = Math.sign(speed) * Math.max(0, Math.abs(speed) - drag * dt)
+  }
+  const axles = v.mesh?.userData?.wheels
+  const base = axles ? axles[1].pivot.z - axles[0].pivot.z : 1.16
+  const limit = Math.min(.5, Math.atan2(base * h.cornerAccel, v.speed ** 2))
+  const angle = v.steeringAngle || 0
+  v.steeringAngle = clamp(angle + (steer * limit - angle) * (1 - Math.exp(-h.steerRate * dt)), -limit, limit)
+  v.wheel = v.steeringAngle * 2
+  v.angularVel = v.speed * Math.tan(v.steeringAngle) / base
+  v.yaw += v.angularVel * dt
+  v.lateral *= Math.exp(-h.grip * dt)
+  v.slip = Math.min(1, Math.abs(v.lateral) / 6)
+  const bank = -.55 * Math.atan(v.speed * v.angularVel / 9.81)
+  v.lean = (v.lean || 0) + (bank - (v.lean || 0)) * (1 - Math.exp(-9 * dt))
+  v.brakePressure = brake
+}
+
+/** Boards pivot and can kick off in either direction. */
 function stepRide(v, h, throttle, brake, steer, handbrake, dt) {
   let accel = throttle * h.accel
   if (brake > 0) {
@@ -494,7 +527,11 @@ export function stepVehicle(v, h, ctl, dt, world, bodies = []) {
     v.brakeHold = motion.brakeHold
     v.slip = motion.slip
   } else {
-    stepRide(v, h, throttle, brake, clamp(ctl.steer, -1, 1), ctl.handbrake, dt)
+    const steer = clamp(ctl.steer, -1, 1)
+    if (v.kind === 'scooter') stepScooter(v, h, throttle, brake, steer, dt)
+    // A popped deck can turn under the rider, but has no traction to
+    // redirect the rider's flight. Keep sweeping that path for collisions.
+    else if (!ctl.boardAirborne) stepRide(v, h, throttle, brake, steer, ctl.handbrake, dt)
     const fx = Math.sin(v.yaw), fz = Math.cos(v.yaw)
     nx = v.x + (fx * v.speed + fz * v.lateral) * dt
     nz = v.z + (fz * v.speed - fx * v.lateral) * dt
@@ -550,6 +587,7 @@ export function stepVehicle(v, h, ctl, dt, world, bodies = []) {
   v.x = res.x
   v.z = res.z
   if (car && v.mesh?.userData?.wheels?.length === 4) settleChassis(v, world, dt)
+  else if (v.kind === 'scooter' && v.mesh?.userData?.wheels?.length === 2) settleScooter(v, world)
   else v.y = res.y
   return v
 }

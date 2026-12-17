@@ -111,6 +111,78 @@ function prospectTurns(b, atlas, world, district, graph, colliders) {
   }
 }
 
+function rimPost(stop, side, offset) {
+  return {
+    x: stop.x + side * offset,
+    z: stop.z + Math.sqrt((stop.radius + .7) ** 2 - offset ** 2),
+  }
+}
+
+/** A distant harbor tug seen broadside from Hicks. Paint from back to front
+ * in the district's two-sided decal batch, like a cutout in the skyline.
+ * No offshore cell, new material, light, shadow draw or collision body. */
+function workTug(b, x, sea, z) {
+  const ink = '#172b36', rust = '#b94628', cream = '#ffdda0', glass = '#143943'
+  const point = (u, h) => ({ x: x + u, y: sea + h, z })
+  const panel = (color, a, c, d, e) => b.quad([point(...e), point(...d), point(...c), point(...a)], color)
+  const stripe = (left, right, bottom, top, color) => {
+    panel(color, [left, bottom], [right, bottom], [right, top], [left, top])
+  }
+  // A dark waterline and two broken glints tie the hull to the river.
+  b.plane({ x, y: sea + .025, z, w: 18, d: 3.4, color: '#304651' })
+  for (const side of [-1, 1]) {
+    b.plane({ x: x + side * 8, y: sea + .03, z: z - 1.3, w: 5, d: .32, color: '#dbc49b' })
+  }
+  // Raked stack, signal band and black cap.
+  panel(rust, [-5, 2], [-2.6, 2], [-3.7, 7.8], [-5.8, 7.8])
+  panel(cream, [-5.65, 6.5], [-3.44, 6.5], [-3.55, 7.1], [-5.75, 7.1])
+  stripe(-6, -3.4, 7.55, 8.15, ink)
+  // Wheelhouse over the deckhouse, with eyebrows above the outsloping glass.
+  stripe(-4, 6.4, 2, 4.8, '#b7492f')
+  stripe(-4.3, 6.6, 4.63, 5.03, cream)
+  for (let i = 0; i < 5; i++) stripe(-3 + i * 1.85, -2 + i * 1.85, 3.2, 4, glass)
+  stripe(-1, 5, 5, 6.1, '#e69b46')
+  panel(cream, [-1, 6.1], [5, 6.1], [5.5, 7.94], [-1.5, 7.94])
+  for (let i = 0; i < 4; i++) {
+    const a = -.8 + i * 1.48
+    panel(i === 2 ? '#ffb64a' : glass, [a, 6.35], [a + 1.22, 6.35], [a + 1.49, 7.76], [a - .04, 7.76])
+  }
+  stripe(-1.85, 5.85, 7.93, 8.35, ink)
+  stripe(.55, .85, 8.35, 11.55, ink)
+  stripe(-.6, 2, 9.85, 10.12, ink)
+  stripe(.42, .98, 11.4, 11.95, '#ffe6ad')
+  // Rising sheer at the bow, waterline paint and rubber rubbing strake.
+  panel(rust, [-9, -.05], [8.7, -.05], [11, 3.55], [-10.5, 2.55])
+  panel('#21424b', [-9.45, .65], [9.18, .65], [10.85, 3.4], [-10.32, 2.4])
+  panel(cream, [-10.4, 2.13], [10.9, 3.1], [11, 3.34], [-10.44, 2.37])
+  panel(ink, [-10.7, 2.35], [11.16, 3.35], [11.3, 3.78], [-10.8, 2.78])
+  for (const u of [-7, -1, 5.8]) {
+    const h = 1.64 + u * .045
+    stripe(u - .1, u + .1, h, h + 1.71, ink)
+    const tire = (i, r) => [u + r * Math.cos(i * Math.PI / 4), h + r * Math.sin(i * Math.PI / 4)]
+    for (let i = 0; i < 8; i++) {
+      panel(i === 1 || i === 2 ? '#434b46' : '#101d24', tire(i, 1), tire(i + 1, 1), tire(i + 1, .47), tire(i, .47))
+    }
+  }
+}
+
+/** Two wind-stretched signal pennants flank the amber boards. Their masts
+ * sit inside the existing outer bollards, clear of both driving lines. */
+export function buildHarborView(set, world, stop) {
+  workTug(set.alpha, stop.x + 27, world.seaLevel, world.bounds.maxZ + 40)
+  for (const side of [-1, 1]) {
+    const post = rimPost(stop, side, 13.5)
+    set.opaque.cylinder({ ...post, y: 2.49, r: .096, rTop: .067, h: 3.1, seg: 3, caps: false, color: '#37413c' })
+    const edge = (t, s) => ({
+      x: post.x - 1.84 * t, z: post.z + 2.26 * t + .2 * Math.sin(t * 6),
+      y: 3.35 - .23 * t + s * .6 * (1 - .92 * t),
+    })
+    for (const [a, c, color] of [[0, .23, '#c6412f'], [.23, .43, '#ffedc9'], [.43, 1, '#c6412f']]) {
+      set.alpha.quad([edge(a, -1), edge(c, -1), edge(c, 1), edge(a, 1)], color)
+    }
+  }
+}
+
 function buildTurnaround(b, atlas, world, graph, colliders) {
   const stop = hicksTurnaround(world)
   if (!stop) return
@@ -137,7 +209,7 @@ function buildTurnaround(b, atlas, world, graph, colliders) {
     }
     chevron(b, colliders, x + side * 4.1, z + radius + 1.3, side)
     for (const offset of [8.5, 13.5]) {
-      const post = { x: x + side * offset, z: z + Math.sqrt((radius + .7) ** 2 - offset ** 2) }
+      const post = rimPost(stop, side, offset)
       b.box({ ...post, y: .47, w: .38, h: .94, d: .38, color: '#373d3a', topColor: '#ffbe44', faces: capped })
       b.billboard({ ...post, z: post.z - .2, y: .72, w: .38, h: .15, ry: Math.PI, color: '#ffbe44' })
       colliders.push({ ...post, type: 'circle', tag: 'bollard', r: .22, height: .94 })

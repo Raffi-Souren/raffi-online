@@ -1,3 +1,5 @@
+import { trafficBodiesOverlap } from './traffic-core.js'
+
 /** Hicks Hook. Metres in world space, seconds on the simulation clock.
  * Race along the public spur and around either side of its painted bulb. */
 export function hicksCourse(stop, halfWidth) {
@@ -6,20 +8,37 @@ export function hicksCourse(stop, halfWidth) {
 
 export function startHook(course, best = null) {
   return {
-    course, best, stage: 'ready', side: 0, elapsed: 0, split: null,
+    course, best, stage: 'ready', side: 0, elapsed: 0, split: null, braking: false,
     x: course.x, z: course.grid, reason: '', personalBest: false,
   }
 }
+
+const validTime = (time, split) =>
+  Number.isFinite(time) && Number.isFinite(split) && split > 0 && split < time && time <= 90
 
 // Per chassis, outside the four campaign slots. Corrupt records and blocked
 // storage must never interfere with a drive.
 export function readHookBest(raw) {
   try {
     const { time, split } = JSON.parse(raw)
-    if (Number.isFinite(time) && Number.isFinite(split) && split > 0 && split < time && time <= 90)
-      return { time, split }
+    if (validTime(time, split)) return { time, split }
   } catch { /* no local record */ }
   return null
+}
+
+/** The two sides of a single record, shared across cars. Facing south
+ * from the grid (+Z), the driver's left is +X at the entry beam. */
+export function hookProgress(saved, run) {
+  const finish = run?.stage === 'finish' && validTime(run.elapsed, run.split)
+  const left = saved === 'left' || saved === 'both' || (finish && run.side === 1)
+  const right = saved === 'right' || saved === 'both' || (finish && run.side === -1)
+  const unlocked = left && right
+  const sides = unlocked ? 'both' : left ? 'left' : right ? 'right' : ''
+  const missing = left === right ? '' : left ? 'right' : 'left'
+  const detail = unlocked ? '2/2 · Gold record on the grid.' : missing
+    ? '1/2 · Enter on the ' + missing + ' for gold.'
+    : 'Finish both ways for a gold record on the grid.'
+  return { sides, left, right, unlocked, missing, detail }
 }
 
 function miss(run, reason) {
@@ -52,6 +71,11 @@ export function stepHook(run, car, dt) {
   }
   run.x = car.x
   run.z = car.z
+  if (run.stage === 'approach' && car.handling) {
+    // The predicted stopping distance shrinks as the driver brakes. Hold
+    // the cue until the car really reaches the recommended turn speed.
+    run.braking = run.braking ? car.speed > hookTurnSpeed(car.handling) + .2 : brakeForHook(c, car)
+  }
   const crossingX = beam => x + dx * (beam - z) / dz - c.x
   const crossingTime = beam => run.elapsed + dt * (beam - z) / dz
   if (run.stage === 'approach' && z < c.z && car.z >= c.z) {
@@ -83,10 +107,81 @@ export function stepHook(run, car, dt) {
   if (run.elapsed > 90) miss(run, 'Time up')
 }
 
+// Leave grip for the turn-in and the change of direction on exit. A
+// ten-metre arc midway round the island has room for a truck on either side.
+export function hookTurnSpeed(handling) {
+  const grip = handling.lateralGrip ?? handling.grip * 1.3
+  return Math.min(9, Math.sqrt(10 * grip * .68))
+}
+
 /** Early enough to bleed speed before steering. A slower car can go deeper. */
 export function brakeForHook(course, car) {
   const speed = Math.max(0, car.speed)
   const brake = Math.max(4, Math.min(car.handling.brake, car.handling.grip))
-  const distance = speed * .32 + Math.max(0, speed ** 2 - 81) / (2 * brake)
-  return speed > 10 && car.z + distance >= course.z - 20
+  const goal = hookTurnSpeed(car.handling)
+  const distance = speed * .32 + Math.max(0, speed ** 2 - goal ** 2) / (2 * brake)
+  return speed > goal + 1 && car.z + distance >= course.z - 20
+}
+
+// Two rows on either side of the junction. Fill from the road outwards.
+export function hookBays(c) {
+  const bays = []
+  for (let column = 0; column < 4; column++) {
+    for (const dz of [8, 3.5]) for (const side of [-1, 1]) {
+      bays.push({ x: c.x + side * (15.5 + column * 12), z: c.startZ + dz, yaw: -side * Math.PI / 2 })
+    }
+  }
+  return bays
+}
+
+/** Plan the entire swap before moving anything. Only cars the player
+ * left on the course can be parked. Keep residents and traffic in place. */
+export function hookParking(c, ride, current, vehicles, clear) {
+  const placements = []
+  const grid = { ...ride, x: c.x, z: c.grid, yaw: 0 }
+  if (!clear(grid)) return null
+  const occupied = vehicles.filter(v => v !== ride)
+  const bays = hookBays(c)
+  for (const v of occupied) {
+    const radius = Math.hypot(v.mesh?.userData?.length || 4.5, v.mesh?.userData?.width || 1.8) / 2
+    const dz = v.z - Math.max(c.grid, Math.min(c.z, v.z))
+    const blocks = Math.hypot(v.x - c.x, dz) <= c.halfWidth + radius ||
+      Math.hypot(v.x - c.x, v.z - c.z) <= c.radius + radius
+    if (!blocks) continue
+    if (v !== current && (v.occupied || v.traffic || v.missionId || !v.driven)) {
+      if (trafficBodiesOverlap(grid, v)) return null
+      continue
+    }
+    const place = bays.find(bay => {
+      const parked = { ...bay, mesh: v.mesh }
+      return !occupied.some(o => o !== v && trafficBodiesOverlap(parked, o)) &&
+        !placements.some(o => trafficBodiesOverlap(parked, o)) && clear(parked)
+    })
+    if (!place) return null
+    placements.push({ ...place, vehicle: v, mesh: v.mesh })
+  }
+  return placements
+}
+
+/** One physical car per chassis. Prefer the driver's own ride (including
+ * its paint and tyres), then previous drives and finally parked loaners.
+ * Don't pull cars from moving traffic or interrupt a mission. */
+export function hookFleet(vehicles, current) {
+  const cars = new Map()
+  for (const car of vehicles) {
+    if (car.kind !== 'car' || car.damage >= 1 || car.missionId ||
+        (car !== current && (car.occupied || car.traffic || Math.abs(car.speed) > .01))) continue
+    const previous = cars.get(car.archetypeId)
+    if (!previous || car === current ||
+        (previous !== current && !previous.driven && car.driven)) cars.set(car.archetypeId, car)
+  }
+  return [...cars.values()].sort((a, b) => b.handling.topSpeed - a.handling.topSpeed)
+}
+
+/** The same footprint has to clear the start and every parking space. */
+export function hookClearance(car, obstacles) {
+  return obstacles.every(o => !trafficBodiesOverlap(car, {
+    x: o.x, z: o.z, yaw: -(o.ry || 0),
+    width: o.w || 2 * (o.hx || o.r), length: o.d || 2 * (o.hz || o.r),
+  }))
 }

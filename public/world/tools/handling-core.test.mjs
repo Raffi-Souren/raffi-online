@@ -141,3 +141,16 @@ test('opposite bumper hits twist opposite ways and a heavier obstacle absorbs mo
   assert.ok(light.spin < truck.spin && truck.retained < light.retained)
   assert.equal(bumperResponse(gt, { bumper: 1 }, 18, 0, 1, 0).spin, 0)
 })
+
+test('a last inch of forward roll still engages the brake, never reverse on the same press', () => {
+  for (const [id, { handling }] of fleet) {
+    for (const hz of [30, 60, 120]) {
+      const vehicle = car(.008)
+      for (let frame = 0; frame < hz; frame++) stepVehicle(vehicle, handling, brake, 1 / hz, road)
+      assert.equal(vehicle.speed, 0, id)
+      stepVehicle(vehicle, handling, coast, 1 / hz, road)
+      stepVehicle(vehicle, handling, brake, 1 / hz, road)
+      assert.ok(vehicle.speed < 0, id)
+    }
+  }
+})

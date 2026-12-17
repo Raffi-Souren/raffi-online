@@ -1,13 +1,16 @@
 import * as THREE from 'three'
 import { resetInput } from '../engine/input.js'
-import { setCameraMode } from '../engine/camera.js'
+import { cam, setCameraMode } from '../engine/camera.js'
+import { actorCollisionBodies } from '../engine/actor-collisions.js'
 import { data, state } from '../engine/state.js'
 import { animateVehicle } from '../gen/vehicles.js'
 import { hicksTurnaround } from '../gen/shoreline.js'
 import { ROAD_Y } from '../gen/roads.js'
 import { toast } from './hud.js'
 import { player, enterVehicle, teleportPlayer } from './player.js'
-import { hicksCourse, startHook, stepHook, readHookBest, brakeForHook } from './hicks-core.js'
+import { hicksCourse, startHook, stepHook, readHookBest, hookBays, hookParking, hookFleet, hookClearance, hookTurnSpeed, hookProgress } from './hicks-core.js'
+
+const VINYL_KEY = 'raffi-world:hicks:vinyl:v1'
 
 // One opaque, unlit road marking. No texture, shadow pass or idle draw.
 export function makeHookChalk(c) {
@@ -34,9 +37,47 @@ export function makeHookChalk(c) {
       quad([x, z], [x + side * .6, z], [x + side * 1.4, z + 2], [x + side * .8, z + 2], amber)
     }
   }
+  // Three, two, one. Use the same pair of kerbs to learn the braking
+  // point in a van, then push one set deeper in a coupe.
+  for (const side of [-1, 1]) {
+    const edge = side * (c.halfWidth - .18), inside = edge - side * .85
+    for (let n = 3; n > 0; n--) {
+      for (let i = 0; i < n; i++) {
+        const z = c.exit - 10 * n + i * .85
+        quad([edge, z], [inside, z], [inside, z + .43], [edge, z + .43], amber)
+      }
+    }
+  }
+  // Record sleeves stencilled beside the two timing lanes. All the
+  // paint is in the same batch as the clock stripes.
+  for (const bay of hookBays(c)) {
+    const x = bay.x - c.x, z = bay.z, side = Math.sign(x)
+    for (const dz of [-2, 2]) {
+      quad([x - 5.6, z + dz], [x + 5.6, z + dz], [x + 5.6, z + dz + .12], [x - 5.6, z + dz + .12], mint)
+    }
+    if (Math.abs(x) > 16) continue
+    const point = (i, r) => [x + r * Math.cos(i * Math.PI / 8), z + r * Math.sin(i * Math.PI / 8)]
+    for (let i = 0; i < 16; i++) {
+      quad(point(i, 1.55), point(i + 1, 1.55), point(i + 1, 1.4), point(i, 1.4), mint)
+      quad(point(i, .56), point(i + 1, .56), point(i + 1, .12), point(i, .12), side < 0 ? amber : mint)
+    }
+  }
+  // Leave the gold pressing outside the draw range until both sides are
+  // earned. The dark label and two wedges of reflected light read at speed.
+  const baseCount = points.length / 3
+  const gold = new THREE.Color('#ffc338'), glint = new THREE.Color('#fff09e'), ink = new THREE.Color('#142832')
+  const disc = (i, r) => [r * Math.cos(i * Math.PI / 16), c.grid + 10 + r * Math.sin(i * Math.PI / 16)]
+  for (let i = 0; i < 32; i++) {
+    const band = (r, inner, color) => quad(disc(i, r), disc(i + 1, r), disc(i + 1, inner), disc(i, inner), color)
+    band(3.7, 3.48, gold)
+    band(3.3, 1.35, i % 16 < 3 ? glint : gold)
+    band(1.35, .32, ink)
+    band(.32, .15, glint)
+  }
   const geometry = new THREE.BufferGeometry()
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(points, 3))
   geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3))
+  geometry.setDrawRange(0, baseCount)
   const mesh = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }))
   mesh.position.x = c.x
   return mesh
@@ -45,25 +86,32 @@ export function makeHookChalk(c) {
 const seconds = n => n.toFixed(2) + 's'
 const delta = n => (n >= 0 ? '+' : '−') + seconds(Math.abs(n))
 
-function cue(run, car) {
+function cue(run, car, goal) {
   switch (run.stage) {
-    case 'ready': return 'Gas starts clock · loop either way'
-    case 'approach': return brakeForHook(run.course, car) ? 'Brake · aim for 20 mph' : 'Go wide of amber'
+    case 'ready': return 'Gas starts clock · ' + (goal.missing ? 'enter ' + goal.missing : 'loop either way')
+    case 'approach': return run.braking ? 'Brake · aim for ' + Math.round(hookTurnSpeed(car.handling) * 2.237) + ' mph' :
+      car.z >= run.course.exit - 4 ? 'Ease off · ' + (goal.missing ? 'enter ' + goal.missing : 'pick a side') : 'Go wide of amber'
     case 'round': return 'Wrap around the tip'
     case 'return': return 'Take the other side'
     case 'exit': return 'Straighten at mint'
     case 'straight': return 'Clean exit' + (run.best ? ' · ' + delta(run.split - run.best.split) : ' · gas it')
-    case 'finish': return run.personalBest ? 'New best' + (run.best ? ' · ' + delta(run.elapsed - run.best.time) : '') :
-      'Finish · ' + delta(run.elapsed - run.best.time)
+    case 'finish': {
+      const result = run.personalBest ? 'New best' + (run.best ? ' · ' + delta(run.elapsed - run.best.time) : '') :
+        'Finish · ' + delta(run.elapsed - run.best.time)
+      if (run.earnedGold) return result + ' · Gold record unlocked'
+      return goal.missing ? result + ' · Enter ' + goal.missing + ' for gold' : result
+    }
     case 'miss': return run.reason
   }
 }
 
-export function initHicks({ scene, graph, vehicles, panel, available, resetClock }) {
+export function initHicks({ scene, graph, vehicles, panel, available, resetClock, collision }) {
   const stop = hicksTurnaround(data.world)
   const lanes = graph.nodes.get(stop.x + '|' + stop.startZ).edges[0].lanes
   const c = hicksCourse(stop, graph.halfWidthAt(lanes))
   const records = new Map()
+  let goal = hookProgress()
+  try { goal = hookProgress(localStorage.getItem(VINYL_KEY)) } catch { /* session only */ }
   let run, car, paint, key, linger = 0
   const hud = document.createElement('section')
   hud.id = 'hicks'
@@ -88,41 +136,74 @@ export function initHicks({ scene, graph, vehicles, panel, available, resetClock
   }
   function display() {
     const record = records.get(key)
-    const text = cue(run, car)
+    const text = cue(run, car, goal)
     if (hint.textContent !== text) hint.textContent = text
     const pace = seconds(run.elapsed)
     if (clock.textContent !== pace) clock.textContent = pace
     const detail = (record ? 'Best ' + seconds(record.time) : 'First run') + ' · ' + car.label
     if (split.textContent !== detail) split.textContent = detail
     if (hud.dataset.stage !== run.stage) hud.dataset.stage = run.stage
+    hud.toggleAttribute('data-brake', run.stage === 'approach' && run.braking)
   }
-  function start(ride = player.vehicle?.kind === 'car' ? player.vehicle : vehicles.find(v => v.id === 'crib-car')) {
-    if (!ride || (ride.occupied && ride !== player.vehicle) || !available()) return
-    if (ride.damage >= 1) { toast('Wrecked · try a running car.'); return }
-    resetInput()
-    resetClock()
-    teleportPlayer(c.x, c.grid, 0)
-    car = ride
-    Object.assign(car, {
-      x: c.x, z: c.grid, y: 0, yaw: 0, speed: 0, lateral: 0, angularVel: 0,
+  function clearBay(parked) {
+    const { x, z } = parked
+    const near = collision.query(x, z, 8)
+    const walkers = actorCollisionBodies(scene.children, x, z, player.group, 8)
+    return hookClearance(parked, near) && hookClearance(parked, walkers.filter(o => o.type === 'circle'))
+  }
+  function place(v, x, z, yaw) {
+    Object.assign(v, {
+      x, z, y: 0, yaw, speed: 0, lateral: 0, angularVel: 0,
       slip: 0, steeringAngle: 0, wheel: 0, lastImpact: 0, stuckFrames: 0,
       groundRoll: 0, groundPitch: 0, longitudinalAccel: 0, lateralAccel: 0,
     })
-    car.tireSupport?.fill(0)
-    car.bumperSupport?.fill(0)
-    car.mesh.position.set(car.x, 0, car.z)
-    car.mesh.rotation.set(0, 0, 0)
-    animateVehicle(car.mesh, 0, 0, 0, false, car)
+    v.tireSupport?.fill(0)
+    v.bumperSupport?.fill(0)
+    v.mesh.position.set(x, 0, z)
+    v.mesh.rotation.set(0, yaw, 0)
+    animateVehicle(v.mesh, 0, 0, 0, false, v)
+  }
+  function defaultRide() {
+    return player.vehicle?.kind === 'car' ? player.vehicle : vehicles.find(v => v.id === 'crib-car')
+  }
+  function bestFor(ride) {
+    const id = 'raffi-world:hicks:v1:' + ride.archetypeId
+    try {
+      const saved = readHookBest(localStorage.getItem(id))
+      if (saved && (!records.has(id) || saved.time < records.get(id).time)) records.set(id, saved)
+    } catch { /* Private browsing can be session only. */ }
+    return { id, best: records.get(id) }
+  }
+  // The picker is rebuilt on demand. Keep live car references out of the UI.
+  function choices() {
+    const preferred = defaultRide()
+    return hookFleet(vehicles, player.vehicle).map(ride => ({
+      id: ride.archetypeId, label: ride.label, current: ride === preferred,
+      mph: Math.round(ride.handling.topSpeed * 2.237),
+      best: bestFor(ride).best?.time, start: () => start(ride),
+    }))
+  }
+  function start(ride = defaultRide()) {
+    if (!ride || (ride.occupied && ride !== player.vehicle) || !available()) return
+    if (ride.damage >= 1) { toast('Wrecked · try a running car.'); return }
+    const parking = hookParking(c, ride, player.vehicle, vehicles, clearBay)
+    if (!parking) { toast('Starting line blocked · clear the lane and try again.'); return }
+    resetInput()
+    resetClock()
+    teleportPlayer(c.x, c.grid, 0)
+    for (const bay of parking) place(bay.vehicle, bay.x, bay.z, bay.yaw)
+    car = ride
+    place(car, c.x, c.grid, 0)
     enterVehicle(car)
     setCameraMode('chase')
-    key = 'raffi-world:hicks:v1:' + car.archetypeId
-    try {
-      const saved = readHookBest(localStorage.getItem(key))
-      if (saved && (!records.has(key) || saved.time < records.get(key).time)) records.set(key, saved)
-    } catch { /* Private browsing can be session only. */ }
+    cam.target.set(c.x, 1.4, c.grid)
+    cam.shake = cam.orbitHold = 0
+    cam.aimY = null
+    key = bestFor(car).id
     run = startHook(c, records.get(key))
     linger = 0
     if (!paint) { paint = makeHookChalk(c); scene.add(paint) }
+    if (goal.unlocked) paint.geometry.setDrawRange(0, Infinity)
     paint.visible = true
     offer.hidden = true
     hud.hidden = false
@@ -157,6 +238,12 @@ export function initHicks({ scene, graph, vehicles, panel, available, resetClock
       if (run.stage === 'finish' || run.stage === 'miss') {
         paint.visible = false
         linger = 15
+        const next = hookProgress(goal.sides, run)
+        if (next.sides !== goal.sides) {
+          goal = next
+          run.earnedGold = goal.unlocked
+          try { localStorage.setItem(VINYL_KEY, goal.sides) } catch { /* keep this session's sides */ }
+        }
         if (run.personalBest) {
           const best = { time: run.elapsed, split: run.split }
           records.set(key, best)
@@ -166,5 +253,5 @@ export function initHicks({ scene, graph, vehicles, panel, available, resetClock
     }
     display()
   }
-  return { start, clear, update, active: () => !!run }
+  return { start, choices, clear, update, progress: () => ({ ...goal }), active: () => !!run }
 }
