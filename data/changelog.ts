@@ -34,6 +34,7 @@ export const CHANGELOG: readonly ChangeDay[] = [
     date: "2026-12-17",
     changes: [
       { kind: "fix", text: "The Hicks Hook timer leaves room for street conversations and rewind notices on phones.", open: "world" },
+      { kind: "tweak", text: "Pick a game as soon as the Arcade opens and skip loading the 3D bar.", open: "world" },
     ],
   },
   {

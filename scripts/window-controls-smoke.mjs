@@ -496,7 +496,11 @@ try {
       const painted = () => city.evaluate(node => !!node.contentDocument?.querySelector("#boot.scene-ready"))
       const alreadyPainted = await painted()
       await requireLiveFrames(page, `${name}-signal-lost-launcher`)
+      await cabinet.evaluate(button => button.addEventListener("click", () => {
+        window.__floorMountedAtClick = !!document.querySelector('iframe[title="Walk around Willow Place Arcade Bar"]')
+      }, { once: true, capture: true }))
       await cabinet.click()
+      console.info(name, "Arcade shortcut", await page.evaluate(() => window.__floorMountedAtClick) ? "with floor" : "before floor")
       // Let the camera finish entering the cabinet. Frames from the floor
       // don't establish that the new game surface is painting.
       await cabinet.waitFor({ state: "detached" })
@@ -613,6 +617,10 @@ try {
         // The hidden iframe can still build the menus, but has no RAF clock.
         await frame.waitForFunction(() => parseFloat(document.getElementById("boot-progress").style.width) >= 94,
           null, { polling: 100, timeout: 120000 })
+        // Staying on the floor must still open the walkable room. The six
+        // shortcuts alone are available even if WebGL never starts.
+        await world.getByRole("button", { name: "Next cabinet", exact: true }).waitFor({ timeout: 60000 })
+        await page.screenshot({ path: `${out}/phone-cold-arcade.png`, timeout: 60000 })
         await requireLiveFrames(page, "phone-cold-arcade")
         assert.equal(await frame.locator("#boot.scene-ready").count(), 0, "city drew under the Arcade")
         await world.getByRole("button", { name: "Back to city", exact: true }).click()

@@ -24,6 +24,7 @@ interface FloorProps {
 export default function ArcadeFloor({ active, entry, onPlay }: FloorProps) {
   const frame = useRef<HTMLIFrameElement>(null)
   const [status, setStatus] = useState<"loading" | "ready" | "fallback">("loading")
+  const [mountRoom, setMountRoom] = useState(false)
   const [attempt, setAttempt] = useState(0)
   const [selected, setSelected] = useState<ArcadeId | "bar">(entry.cabinet ?? "borough-gp")
   const [directory, setDirectory] = useState(false)
@@ -31,6 +32,24 @@ export default function ArcadeFloor({ active, entry, onPlay }: FloorProps) {
   const [pick, setPick] = useState(0)
   const [explored, setExplored] = useState(!!entry.cabinet)
   const onFloor = active && !directory
+  useEffect(() => {
+    if (!onFloor || mountRoom) return
+    // Give the shortcuts the first third of a second of visible frames.
+    // A single long city frame shouldn't spend the whole input window.
+    // An immediate game choice cancels the floor before it creates a second
+    // WebGL context. Browsing a directory doesn't need that context either.
+    let remaining = 350
+    let last = performance.now()
+    const step = (now: number) => {
+      remaining -= Math.min(40, Math.max(0, now - last))
+      last = now
+      if (remaining <= 0) setMountRoom(true)
+      else frameId = requestAnimationFrame(step)
+    }
+    let frameId = requestAnimationFrame(step)
+    return () => cancelAnimationFrame(frameId)
+  }, [onFloor, mountRoom])
+
   const post = useCallback((action: string, value?: string | boolean) => {
     frame.current?.contentWindow?.postMessage({ type: "willow:control", action, value }, location.origin)
   }, [])
@@ -57,10 +76,10 @@ export default function ArcadeFloor({ active, entry, onPlay }: FloorProps) {
   }, [onFloor, onPlay, status])
 
   useEffect(() => {
-    if (status !== "loading") return
+    if (!mountRoom || status !== "loading") return
     const timeout = window.setTimeout(() => setStatus("fallback"), 30000)
     return () => window.clearTimeout(timeout)
-  }, [status, attempt])
+  }, [status, attempt, mountRoom])
 
   useEffect(() => {
     post("active", onFloor)
@@ -88,7 +107,7 @@ export default function ArcadeFloor({ active, entry, onPlay }: FloorProps) {
           setDirectory(false)
         }
       }}>
-      {status !== "fallback" &&
+      {mountRoom && status !== "fallback" &&
         <iframe key={attempt} ref={frame} title="Walk around Willow Place Arcade Bar"
           src={`/arcade/index.html?${query}`} aria-hidden={directory} tabIndex={directory ? -1 : 0}
           onLoad={() => post("active", onFloor)} allow="autoplay"
