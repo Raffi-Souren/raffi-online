@@ -250,6 +250,7 @@ try {
     const v = window.__CITY__.playerModule.player.vehicle
     return { id: v.archetypeId, x: v.x, z: v.z }
   })
+  const pedals = await context.newCDPSession(page)
   for (const [width, height] of [[320, 568], [844, 390]]) {
     await page.setViewportSize({ width, height })
     await page.locator('#btn-phone').tap()
@@ -276,7 +277,31 @@ try {
     })
     assert.deepEqual(after, { ...grid, id: next, speed: 0, occupied: true })
     await capture('phone-hicks-swap-' + width)
+    // A visible Gas button can still be under Free drive. Check the full
+    // pedal rectangles, then launch the selected car with a held touch.
+    const card = await page.locator('#hicks').boundingBox()
+    for (const id of ['btn-action', 'btn-second', 'btn-handbrake']) {
+      const pedal = await page.locator('#' + id).boundingBox()
+      assert.ok(card && pedal && (card.y + card.height <= pedal.y || card.x + card.width <= pedal.x ||
+        pedal.x + pedal.width <= card.x || pedal.y + pedal.height <= card.y), id + ' obscured at ' + width)
+    }
+    const gas = await page.locator('#btn-action').boundingBox()
+    await pedals.send('Input.dispatchTouchEvent', {
+      type: 'touchStart', touchPoints: [{ x: gas.x + gas.width / 2, y: gas.y + gas.height / 2, id: 1 }],
+    })
+    try {
+      await page.waitForFunction(z => {
+        const v = window.__CITY__.playerModule.player.vehicle
+        return v?.speed > 0 && v.z > z + .25 && document.querySelector('#hicks')?.dataset.stage === 'approach'
+      }, grid.z, { timeout: 30_000 })
+    } finally {
+      await pedals.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    }
+    await capture('phone-hicks-moving-' + width)
+    await page.locator('#hicks button').first().tap()
+    await page.waitForSelector('#hicks[data-stage="ready"]')
   }
+  await pedals.detach()
   await page.locator('#hicks button').last().tap()
   await page.waitForSelector('#hicks', { state: 'hidden' })
   assert.equal(await page.evaluate(() => window.__CITY__.state.mode), 'vehicle')
