@@ -1,0 +1,17 @@
+side,viewport,tier,view,primary,image,renderSize,mainCalls,mainTris,shadowCalls,shadowTris,postCalls,totalCalls,totalTris,jpegSha256
+before,desktop,balanced,circle,true,desktop-circle-dusk-before.jpg,1280x800,33,22064,20,21800,9,62,43882,4c15e794a3482465811c50a2beae95f9d78f7d8d26bbbe3731df6e775dda0742
+before,desktop,balanced,henry,true,desktop-henry-haze-before.jpg,1280x800,99,48539,53,96924,9,161,145481,8aec6536b405b3e760fba86501ac14e55c7276071e35d42cba2ec21a1cf32ae1
+before,desktop,balanced,day,false,desktop-day-haze-before.jpg,1280x800,77,51055,43,66778,9,129,117851,8d813be8acf2fe0ade34473ad65b407034eaa94c8cab9e01931483ea056aa14b
+before,desktop,balanced,approach,false,desktop-approach-dusk-before.jpg,1280x800,47,29613,47,29283,9,103,58914,fa7dead24f0cbcd52a5bb90939038feb6f529800e792de46199a1ef3d751473c
+after,desktop,balanced,circle,true,desktop-circle-dusk-after.jpg,1280x800,33,22056,20,21792,9,62,43866,a8c87f691af2f3b6b2d6a47b9e1b528023e6074477bca8ec244110ddd10a4c0e
+after,desktop,balanced,henry,true,desktop-henry-haze-after.jpg,1280x800,99,48529,53,96916,9,161,145463,bac6139d84717ff0435047f015e40f4b62834b1430d0c246c99319737a84a565
+after,desktop,balanced,day,false,desktop-day-haze-after.jpg,1280x800,77,51047,43,66770,9,129,117835,2e7cd45adba29abd21fea1f20eaae501124c7c66da3a131558db9f0b494e1117
+after,desktop,balanced,approach,false,desktop-approach-dusk-after.jpg,1280x800,48,29554,47,29275,9,104,58847,7794fdd92d15cabb5ac83404eff864bdb63d9032dd7736fb752d92f5d4fcc4e5
+before,phone,balanced,circle,true,phone-circle-dusk-before.jpg,390x844,25,20181,20,21800,9,54,41999,b2c674707450c5c768888f8f20f803a0667caa896a369dafcc333e23962c74b8
+before,phone,balanced,henry,true,phone-henry-haze-before.jpg,390x844,72,38279,53,96924,9,134,135221,0ff6256d2df70fb2d43f47230bd9ec195cc9759785574d2f911ede8439d89a01
+before,phone,balanced,day,false,phone-day-haze-before.jpg,390x844,62,40942,0,0,9,71,40960,af9a5a9fb391e0eca3b6c8279a49fced5ac8b2f5f1f2694b1a1b5c7ff199b954
+before,phone,balanced,approach,false,phone-approach-dusk-before.jpg,390x844,46,28917,0,0,9,55,28935,c5f2ccd1746eb07f73e7e5e4a113b2957d86dfc72c3b28ca35a4741cf67126b3
+after,phone,balanced,circle,true,phone-circle-dusk-after.jpg,390x844,25,20173,20,21792,9,54,41983,b37972d8cdfbb04b2ef43d08fc2acdd3432ac44124add89516555b755e5a292b
+after,phone,balanced,henry,true,phone-henry-haze-after.jpg,390x844,72,38271,53,96916,9,134,135205,28ce850aef505ee3514ee421708c53808ae25b25ed94e9c5b7513d209203abb2
+after,phone,balanced,day,false,phone-day-haze-after.jpg,390x844,62,40934,0,0,9,71,40952,7aef93c2853489d1423bbb1e99b2cacecf75fa055fc9d3861e44150fbb8cb199
+after,phone,balanced,approach,false,phone-approach-dusk-after.jpg,390x844,47,29011,0,0,9,56,29029,b365cfd17ebc22727e536cd83604974339c65e0a0a22d11166beca38722de4c5

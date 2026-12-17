@@ -14,8 +14,11 @@ const { buildDistrictBuildings } = await import('../gen/buildings.js')
 const { buildBrownstoneRow } = await import('../gen/brooklyn.js')
 const { buildRoadGraph, buildRoadGeometry } = await import('../gen/roads.js')
 const { makeVehicle } = await import('../gen/vehicles.js')
-const { CollisionWorld, resolveCircle, moveCircle, stepVehicle } = await import('../engine/physics.js')
-const { surfaceHeight, settleChassis } = await import('../engine/ground-support.js')
+const { CollisionWorld, resolveCircle, moveCircle, stepVehicle, slideStats } = await import('../engine/physics.js')
+const { surfaceHeight, settleChassis, stairFace } = await import('../engine/ground-support.js')
+const { state, data: runtime } = await import('../engine/state.js')
+const { cam } = await import('../engine/camera.js')
+const { player, updatePlayer, settlePlayerContacts, teleportPlayer, enterVehicle, exitVehicle } = await import('../game/player.js')
 const read = name => JSON.parse(fs.readFileSync(new URL(`../data/${name}.json`, import.meta.url)))
 const data = { world: read('world'), blocks: read('blocks'), props: read('props') }
 const atlas = { uv: () => [0, 0, 1, 1], uvAt: (_, u, v) => [u, v], shopCount: 8 }
@@ -71,6 +74,134 @@ test('the actual Henry Street flight rises to its facade and the apartment stair
   close(resolveCircle(world, home.x, -152.8, .42).y, .221)
 })
 
+test('rotated stair faces block only below the lip and let a save settle on a tread', () => {
+  const apartment = stairsAt(-454.828, -155.8)
+  for (const flight of [henry, apartment, { ...apartment, ry: 2.7 }]) {
+    const dx = Math.cos(flight.ry), dz = Math.sin(flight.ry)
+    const p = { x: flight.x + dx * (flight.w / 2 + .4), z: flight.z + dz * (flight.w / 2 + .4) }
+    const world = new CollisionWorld()
+    world.add(stairFace(flight, p, .32, .45))
+    const end = moveCircle(world, p.x, p.z, -dx, -dz, .45)
+    assert.equal(end.hit, true)
+    close(Math.hypot(end.x - flight.x, end.z - flight.z), flight.w / 2 + .05)
+    assert.equal(stairFace(flight, p, flight.baseHeight + flight.h, .45), null)
+    assert.equal(stairFace(flight, { x: flight.x, z: flight.z }, .32, .45), null)
+  }
+})
+
+function initPlayer() {
+  Object.assign(runtime, { world: data.world, vehicles, movement: read('movement'), npcs: read('npcs') })
+  player.group = new THREE.Group()
+  player.ped = new THREE.Group()
+  cam.camera = new THREE.PerspectiveCamera()
+  state.mode = 'foot'
+}
+
+// Exercise the actual movement, jump and post-NPC contact passes, with
+// pavement present, on the same flight checked against the mesh above.
+function walkHenry(hz, run, x, offset, yaw = Math.PI / 2) {
+  const dt = 1 / hz, p = state.player
+  const stuck = slideStats.stuckEvents
+  teleportPlayer(x, henry.z + offset, yaw)
+  player.wallContact = false
+  const tick = (dx, dz, jump = false) => {
+    state.time += dt
+    updatePlayer(dt, { move: { x: dx, y: -dz }, jump, run }, streets, 0)
+    settlePlayerContacts(streets)
+    const floor = surfaceHeight(henry, p.x, p.z)
+    assert.ok(p.y + 1e-6 >= floor, `feet at ${p.y} inside ${floor} m tread at ${hz} Hz`)
+    assert.equal(slideStats.stuckEvents, stuck)
+  }
+  tick(0, 0)
+  return tick
+}
+
+test('Henry Street on foot', async t => {
+  initPlayer()
+  const p = state.player
+  const rates = [24, 30, 60, 120]
+
+  await t.test('walk and sprint up all five treads and back down without taking flight', () => {
+    for (const hz of rates) for (const run of [true, false]) for (const offset of [-1.55, 0, 1.55]) {
+      const tick = walkHenry(hz, run, -389.5, offset)
+      const steps = [0]
+      for (const direction of [1, -1]) {
+        for (let i = 0; i < 2 * hz; i++) {
+          tick(direction, 0)
+          assert.equal(player.traversal.grounded, true)
+          const cm = Math.round(p.y * 100)
+          if (cm !== steps.at(-1)) steps.push(cm)
+          if (direction === 1 ? cm === 110 : cm === 0) break
+        }
+      }
+      assert.deepEqual(steps, [0, 22, 44, 66, 88, 110, 88, 66, 44, 22, 0])
+    }
+  })
+
+  await t.test('both exposed sides admit a single step, never a full-flight snap or a short hop through a riser', () => {
+    for (const hz of rates) for (const side of [-1, 1]) for (const x of [-388.57, -387.97, -387.55, -386.98, -386.74]) {
+      for (const hop of [false, true]) {
+        const tick = walkHenry(hz, true, x, side * 2.85, side > 0 ? Math.PI : 0)
+        let apex = 0
+        for (let i = 0; i < .86 * hz; i++) {
+          tick(0, -side, hop && i === Math.round(.33 * hz))
+          if (!player.traversal.grounded) apex = Math.max(apex, p.y)
+        }
+        assert.equal(player.traversal.grounded, true)
+        if (x === -388.57) close(p.y, .22)
+        else if (x === -387.97 && apex >= .44) close(p.y, .44)
+        else {
+          close(p.y, 0)
+          assert.ok(Math.abs(p.z - henry.z) >= henry.w / 2)
+        }
+      }
+    }
+  })
+
+  await t.test('held jumps clear the high side and running off the opposite edge lands back on the street', () => {
+    for (const hz of rates) for (const side of [-1, 1]) for (const fromRest of [true, false]) {
+      const tick = walkHenry(hz, true, -386.74, side * 2.85, side > 0 ? Math.PI : 0)
+      if (fromRest) {
+        for (let i = 0; i < hz; i++) tick(0, -side)
+        close(p.vz, 0)
+      }
+      for (let i = 0; i < .75 * hz; i++) tick(0, -side, fromRest || i >= Math.round(.08 * hz))
+      assert.equal(player.traversal.grounded, true)
+      close(p.y, 1.1)
+      for (let i = 0; i < .65 * hz; i++) tick(0, -side)
+      assert.equal(player.traversal.grounded, true)
+      assert.ok((p.z - henry.z) * side < -henry.w / 2)
+      close(p.y, 0)
+    }
+  })
+
+  await t.test('a jump on the first riser launches from the tread and retains forward momentum', () => {
+    for (const hz of rates) {
+      const tick = walkHenry(hz, true, henry.x - henry.d / 2 - .0001, 0)
+      tick(1, 0, true)
+      assert.ok(p.y > .22)
+      close(player.traversal.takeoffY, .22)
+      for (let i = 0; i < hz; i++) tick(1, 0, true)
+      close(p.y, 1.1)
+      assert.equal(player.traversal.grounded, true)
+    }
+  })
+
+  await t.test('diagonal movement slides past the high side to the first step', () => {
+    for (const hz of rates) for (const side of [-1, 1]) {
+      const tick = walkHenry(hz, true, -386.74, side * 2.4, Math.atan2(-.65, -.76 * side))
+      let reached = false
+      for (let i = 0; i < hz; i++) {
+        tick(-.65, -.76 * side)
+        assert.ok(p.y <= .221)
+        reached ||= surfaceHeight(henry, p.x, p.z) > 0
+      }
+      assert.ok(reached)
+      assert.ok(p.x < henry.x - henry.d / 2)
+    }
+  })
+})
+
 test('round tires meet the next riser early and clear the diagonal outside its corner', () => {
   const stair = { x: 0, z: 0, w: 2, d: 2, h: .8, steps: 4, baseHeight: .1, ry: 0 }
   const radius = .35
@@ -95,6 +226,10 @@ test('the GT climbs Henry Street steps, stops, reverses and settles back onto th
     assert.ok(v.y > .32 && v.y < .7)
     assert.ok(v.groundPitch < -.14 && v.groundPitch > -.5)
     close(v.groundRoll, 0)
+    for (const index of [0, 2]) {
+      close(v.tireSupport[index], 0)
+      close(v.bumperSupport[index], .22)
+    }
     const rotation = new THREE.Euler(v.groundPitch, v.yaw, v.groundRoll, 'YXZ')
     for (const { pivot } of gt.userData.wheels) {
       const tire = new THREE.Vector3().copy(pivot).applyEuler(rotation).add(v)
@@ -104,6 +239,7 @@ test('the GT climbs Henry Street steps, stops, reverses and settles back onto th
     for (let i = 0; i < 2.5 * hz; i++) stepVehicle(v, handling, reverse, 1 / hz, streets)
     assert.ok(v.x < -397 && v.speed < 0)
     close(v.y, 0)
+    assert.deepEqual(v.bumperSupport, [0, 0, 0, 0])
     close(v.groundPitch, 0)
     close(v.groundRoll, 0)
   }
@@ -164,6 +300,32 @@ test('one-sided approaches mirror body roll, and a rear-first approach reverses 
   close(backwards.y, left.y)
 })
 
+test('suspension contacts follow each pivot on a diagonal approach, independent of bumper lift', () => {
+  const flight = new CollisionWorld()
+  flight.add(henry)
+  const v = { ...car(), x: -389.5, z: henry.z + 1.4 }
+  for (const yaw of [1.4, -1.75]) {
+    v.yaw = yaw
+    settleChassis(v, flight, 1 / 60)
+    const heights = gt.userData.wheels.map(({ pivot }) => {
+      const x = v.x + Math.cos(yaw) * pivot.x + Math.sin(yaw) * pivot.z
+      const z = v.z - Math.sin(yaw) * pivot.x + Math.cos(yaw) * pivot.z
+      return surfaceHeight(henry, x, z, pivot.y)
+    })
+    assert.equal(heights.filter(h => h > 0).length, 1)
+    assert.deepEqual(v.tireSupport, heights)
+  }
+  const contacts = v.tireSupport
+  const ledge = new CollisionWorld()
+  ledge.add({ type: 'ramp', x: 0, z: gt.userData.length / 2, w: 4, d: .4, steps: 1, h: .35 })
+  Object.assign(v, { x: 0, z: 0, yaw: 0, y: 0 })
+  settleChassis(v, ledge, 1 / 60)
+  assert.ok(v.y > 0, 'bumper is over the ledge')
+  assert.equal(v.tireSupport, contacts)
+  assert.deepEqual(contacts, [0, 0, 0, 0])
+  assert.deepEqual(v.bumperSupport, [0, .35, 0, .35])
+})
+
 test('every generated four-wheel chassis settles level on paving, including at the end of a long span', () => {
   const flat = new CollisionWorld()
   flat.add({ type: 'ramp', tag: 'pavement', x: 0, z: 0, w: 270, d: 14, baseHeight: .22, h: 0, ry: 0 })
@@ -215,5 +377,35 @@ test('curb lips support both sides of each road without filling garage cuts, jun
   for (const side of [-1, 1]) {
     close(height(-400 + side * (henry.halfWidth - .1), -165), .22)
     close(height(-400 + side * (henry.halfWidth - .15), -165), 0)
+  }
+})
+
+test('the player can hold a stop on Henry in either direction, then deliberately back out', () => {
+  initPlayer()
+  const hold = { ...reverse, move: { x: 0, y: 0 } }
+  const release = { ...hold, brake: 0 }
+  for (const hz of [24, 30, 60, 120]) for (const sign of [1, -1]) for (const offset of [0, 1.5]) {
+    const v = {
+      ...car(), handling, archetypeId: 'grand-tourer', speed: 3, yaw: sign * Math.PI / 2,
+      x: sign > 0 ? -389.55 : -389, z: henry.z + offset,
+    }
+    assert.ok(enterVehicle(v))
+    const drive = (input, seconds) => {
+      for (let i = 0; i < seconds * hz; i++) updatePlayer(1 / hz, input, streets, 0)
+    }
+    drive(hold, 1)
+    assert.ok(v.brakeHold && v.y > .25 && sign * v.groundPitch < 0)
+    if (offset) assert.ok(Math.abs(v.groundRoll) > .1)
+    const parked = v.x
+    drive(hold, 2)
+    close(v.x, parked)
+    close(v.speed, 0)
+    drive(release, 1)
+    close(v.x, parked)
+    drive(hold, .5)
+    assert.ok(v.speed < -1 && (v.x - parked) * sign < -.25)
+    assert.ok(exitVehicle(streets))
+    assert.equal(v.brakeHold, false)
+    assert.equal(v.longitudinalAccel, 0)
   }
 })

@@ -206,6 +206,13 @@ try {
   context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 })
   await boot(context)
   await page.waitForSelector('#btn-phone', { state: 'visible', timeout: 30_000 })
+  // At spawn the garage and phone are both live. A centre tap alone
+  // misses partial overlaps at the edge of a 44px touch target.
+  await page.waitForSelector('#garage-open', { state: 'visible', timeout: 30_000 })
+  const phoneRect = await page.locator('#btn-phone').boundingBox()
+  const garageRect = await page.locator('#garage-open').boundingBox()
+  assert.ok(garageRect && phoneRect && garageRect.y >= phoneRect.y + phoneRect.height,
+    'garage overlaps the phone row: ' + JSON.stringify({ phoneRect, garageRect }))
   await page.locator('#btn-phone').tap()
   await page.waitForFunction(() => window.RAFFI_WORLD.phone().open, null, { timeout: 30_000 })
   assert.equal(await paused(), true)
@@ -229,6 +236,16 @@ try {
   await page.waitForFunction(() => !window.RAFFI_WORLD.phone().open, null, { timeout: 30_000 })
   assert.equal(await phoneOpen(), false)
   assert.equal(await paused(), false)
+  await page.locator('#garage-open').tap()
+  await page.locator('#garage-hook').tap()
+  await page.waitForSelector('#hicks[data-stage="ready"]')
+  const hookRect = await page.locator('#hicks').boundingBox()
+  assert.ok(hookRect && hookRect.y >= phoneRect.y + phoneRect.height, 'trial covers the phone row')
+  await capture('phone-hicks-ready')
+  await page.locator('#hicks button').first().tap()
+  await page.locator('#hicks button').last().tap()
+  await page.waitForSelector('#hicks', { state: 'hidden' })
+  assert.equal(await page.evaluate(() => window.__CITY__.state.mode), 'vehicle')
   await context.close()
 
   // ---- real desktop host: phone tuning while paused, mute/volume, Lab bridge.

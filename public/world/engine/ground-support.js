@@ -27,18 +27,49 @@ export function surfaceHeight(c, x, z, radius = 0) {
   return support
 }
 
+/** The highest reachable tread stays walkable. Only the part above it
+ * presents a solid face to the feet, including on a sideways approach. */
+export function stairFace(c, p, clearance, radius) {
+  const base = c.baseHeight || 0
+  if (!c.steps || !(c.h > 0) || clearance >= base + c.h) return null
+  const count = Math.max(0, Math.floor((clearance - base) * c.steps / c.h))
+  const start = c.d * count / c.steps
+  const hx = c.w / 2, hz = (c.d - start) / 2
+  const cos = Math.cos(c.ry || 0), sin = Math.sin(c.ry || 0)
+  const lx = (p.x - c.x) * cos + (p.z - c.z) * sin
+  const lz = (p.z - c.z) * cos - (p.x - c.x) * sin + start / 2
+  const side = Math.abs(lx) - hx, end = Math.abs(lz) - hz
+  const gap = Math.max(side, end)
+  // Allow a restored player already on a tread to settle on it.
+  if (gap <= 0 || gap > 1) return null
+  // Feet can approach within 5 cm. Inset the facing plane further if a
+  // falling heel is already closer, so leaving the lip never adds a shove.
+  const inset = radius - Math.min(.05, gap)
+  const x = side > end ? -Math.sign(lx) * inset : 0
+  const z = -start / 2 - (side > end ? 0 : Math.sign(lz) * inset)
+  return {
+    type: 'box', tag: c.tag, ry: c.ry, hx, hz,
+    x: c.x + x * cos - z * sin, z: c.z + x * sin + z * cos,
+  }
+}
+
 const scratch = []
 // Limit the attitude at a sheer drop (e.g. one axle past a skate ramp).
 // The vehicle model stays upright and has no rollover state.
 const tilt = (rise, span) => Math.asin(Math.max(-.5, Math.min(.5, rise / span)))
 
-function supportAt(near, x, z, radius, reach) {
-  let top = 0
+function supportAt(near, x, z, radius, bumpers, index) {
+  let top = 0, lip = 0
   for (const c of near) {
-    if (c.type !== 'ramp' || (reach && !c.steps)) continue
-    top = Math.max(top, surfaceHeight(c, x, z, radius))
+    if (c.type !== 'ramp') continue
+    const height = surfaceHeight(c, x, z, radius)
+    top = Math.max(top, height)
+    if (c.steps) lip = Math.max(lip, height)
   }
-  return top
+  if (!bumpers) return top
+  // The painted body must clear paving too. Only a stair can lift an axle.
+  bumpers[index] = top
+  return lip
 }
 
 /** Fit the chassis to the wheels, including the load from a step against
@@ -53,17 +84,22 @@ export function settleChassis(v, world, dt) {
   const radius = wheels[0].pivot.y
   const sin = Math.sin(v.yaw), cos = Math.cos(v.yaw)
   const near = world.query(v.x, v.z, length * .5 + radius + halfTrack, scratch)
-  const axle = (x, z) => {
+  // Vehicle-kit pivot order. Keep contact heights separate from bumper lift
+  // so the suspension can extend when an overhang carries the chassis.
+  const contacts = v.tireSupport ||= [0, 0, 0, 0]
+  const bumpers = v.bumperSupport ||= [0, 0, 0, 0]
+  const axle = index => {
+    const { x, z } = wheels[index].pivot
     const wx = v.x + cos * x + sin * z, wz = v.z - sin * x + cos * z
-    const tire = supportAt(near, wx, wz, radius, false)
+    const tire = supportAt(near, wx, wz, radius)
+    contacts[index] = tire
     const overhang = Math.sign(z) * (length * .5 - .12 - halfBase)
-    const lip = supportAt(near, wx + sin * overhang, wz + cos * overhang, radius, true)
+    const lip = supportAt(near, wx + sin * overhang, wz + cos * overhang, radius, bumpers, index)
     // The bumper can support a chassis before its front tire reaches a
     // tall step. Project that lift back from the bumper onto its axle.
     return Math.max(tire, (lip - .17) * (2 * halfBase) / (2 * halfBase + Math.abs(overhang)))
   }
-  const fl = axle(halfTrack, halfBase), fr = axle(-halfTrack, halfBase)
-  const rl = axle(halfTrack, -halfBase), rr = axle(-halfTrack, -halfBase)
+  const rr = axle(0), fr = axle(1), rl = axle(2), fl = axle(3)
   // The wheelbase stays fixed as the axle rises. In YXZ order pitch
   // also shortens the vertical component of the roll and tire offsets.
   const pitch = -tilt(fl + fr - rl - rr, 4 * halfBase)

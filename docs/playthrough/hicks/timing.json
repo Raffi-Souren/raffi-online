@@ -1,0 +1,1430 @@
+{
+  "method": "All runs retained. Median of 10 software-render waits per viewport and tier, 20 each for phone Performance and desktop Ultra. Same 24 m/s waterfront chase, 1280 × 800 or 390 × 844, DPR 1. One warm-up per tier and five samples per run. Run 1 uses desktop before/after then phone after/before, Performance up to Ultra. Run 2 uses phone before/after then desktop after/before, Ultra down to Performance. Runs 3 and 4 boot directly into the two outlier tiers, ordered like 1 and 2 respectively. Wait includes renderFrame and GL finish. CPU sums user and system time over two llvmpipe threads plus Node. Does not measure browser frame rate, UI or gameplay. Peak main-pass counts from the separate four-scene matrix. Startup is estimated. See startup.json.",
+  "summary": [
+    {
+      "viewport": "desktop",
+      "tier": "performance",
+      "runs": 2,
+      "beforeWaitMs": 84.6,
+      "beforeCpuMs": 154.8,
+      "beforePeakCalls": 78,
+      "beforePeakTris": 37188,
+      "beforeStartupB": 3603275,
+      "afterWaitMs": 72,
+      "afterCpuMs": 133.3,
+      "afterPeakCalls": 78,
+      "afterPeakTris": 37180,
+      "afterStartupB": 3619122
+    },
+    {
+      "viewport": "desktop",
+      "tier": "balanced",
+      "runs": 2,
+      "beforeWaitMs": 503.8,
+      "beforeCpuMs": 976.2,
+      "beforePeakCalls": 99,
+      "beforePeakTris": 48539,
+      "beforeStartupB": 5988337,
+      "afterWaitMs": 670.8,
+      "afterCpuMs": 1299.4,
+      "afterPeakCalls": 99,
+      "afterPeakTris": 48529,
+      "afterStartupB": 6004184
+    },
+    {
+      "viewport": "desktop",
+      "tier": "high",
+      "runs": 2,
+      "beforeWaitMs": 852.6,
+      "beforeCpuMs": 1580.8,
+      "beforePeakCalls": 138,
+      "beforePeakTris": 60094,
+      "beforeStartupB": 5988337,
+      "afterWaitMs": 971.2,
+      "afterCpuMs": 1890.4,
+      "afterPeakCalls": 138,
+      "afterPeakTris": 60086,
+      "afterStartupB": 6004184
+    },
+    {
+      "viewport": "desktop",
+      "tier": "ultra",
+      "runs": 4,
+      "beforeWaitMs": 901.9,
+      "beforeCpuMs": 1677.1,
+      "beforePeakCalls": 152,
+      "beforePeakTris": 66609,
+      "beforeStartupB": 5988337,
+      "afterWaitMs": 1003,
+      "afterCpuMs": 1962.9,
+      "afterPeakCalls": 152,
+      "afterPeakTris": 66601,
+      "afterStartupB": 6004184
+    },
+    {
+      "viewport": "phone",
+      "tier": "performance",
+      "runs": 4,
+      "beforeWaitMs": 41.2,
+      "beforeCpuMs": 76.7,
+      "beforePeakCalls": 58,
+      "beforePeakTris": 28856,
+      "beforeStartupB": 3603275,
+      "afterWaitMs": 47.9,
+      "afterCpuMs": 84.2,
+      "afterPeakCalls": 58,
+      "afterPeakTris": 28848,
+      "afterStartupB": 3619122
+    },
+    {
+      "viewport": "phone",
+      "tier": "balanced",
+      "runs": 2,
+      "beforeWaitMs": 181.4,
+      "beforeCpuMs": 338.4,
+      "beforePeakCalls": 72,
+      "beforePeakTris": 38279,
+      "beforeStartupB": 5988337,
+      "afterWaitMs": 162.5,
+      "afterCpuMs": 308.9,
+      "afterPeakCalls": 72,
+      "afterPeakTris": 38271,
+      "afterStartupB": 6004184
+    },
+    {
+      "viewport": "phone",
+      "tier": "high",
+      "runs": 2,
+      "beforeWaitMs": 211.1,
+      "beforeCpuMs": 410.2,
+      "beforePeakCalls": 103,
+      "beforePeakTris": 46782,
+      "beforeStartupB": 5988337,
+      "afterWaitMs": 226.4,
+      "afterCpuMs": 429,
+      "afterPeakCalls": 103,
+      "afterPeakTris": 46774,
+      "afterStartupB": 6004184
+    },
+    {
+      "viewport": "phone",
+      "tier": "ultra",
+      "runs": 2,
+      "beforeWaitMs": 276,
+      "beforeCpuMs": 522.3,
+      "beforePeakCalls": 111,
+      "beforePeakTris": 51661,
+      "beforeStartupB": 5988337,
+      "afterWaitMs": 226.7,
+      "afterCpuMs": 441.5,
+      "afterPeakCalls": 111,
+      "afterPeakTris": 51653,
+      "afterStartupB": 6004184
+    }
+  ],
+  "rows": [
+    {
+      "viewport": "desktop",
+      "tier": "performance",
+      "run": 1,
+      "beforeWait": 98.9,
+      "afterWait": 77.6,
+      "beforeCpu": 189.3,
+      "afterCpu": 136.9
+    },
+    {
+      "viewport": "desktop",
+      "tier": "performance",
+      "run": 2,
+      "beforeWait": 68.7,
+      "afterWait": 68.7,
+      "beforeCpu": 130.5,
+      "afterCpu": 128.9
+    },
+    {
+      "viewport": "desktop",
+      "tier": "balanced",
+      "run": 1,
+      "beforeWait": 625.1,
+      "afterWait": 657.8,
+      "beforeCpu": 1206.7,
+      "afterCpu": 1277.9
+    },
+    {
+      "viewport": "desktop",
+      "tier": "balanced",
+      "run": 2,
+      "beforeWait": 499.5,
+      "afterWait": 679.7,
+      "beforeCpu": 971.7,
+      "afterCpu": 1339.5
+    },
+    {
+      "viewport": "desktop",
+      "tier": "high",
+      "run": 1,
+      "beforeWait": 1138.6,
+      "afterWait": 1035.2,
+      "beforeCpu": 2022.4,
+      "afterCpu": 1993.3
+    },
+    {
+      "viewport": "desktop",
+      "tier": "high",
+      "run": 2,
+      "beforeWait": 748.8,
+      "afterWait": 881.1,
+      "beforeCpu": 1470.3,
+      "afterCpu": 1723
+    },
+    {
+      "viewport": "desktop",
+      "tier": "ultra",
+      "run": 1,
+      "beforeWait": 771.8,
+      "afterWait": 997,
+      "beforeCpu": 1517.1,
+      "afterCpu": 1959
+    },
+    {
+      "viewport": "desktop",
+      "tier": "ultra",
+      "run": 2,
+      "beforeWait": 877.7,
+      "afterWait": 1131,
+      "beforeCpu": 1600.8,
+      "afterCpu": 2122.4
+    },
+    {
+      "viewport": "desktop",
+      "tier": "ultra",
+      "run": 3,
+      "beforeWait": 1029.8,
+      "afterWait": 780,
+      "beforeCpu": 2003.6,
+      "afterCpu": 1511.3
+    },
+    {
+      "viewport": "desktop",
+      "tier": "ultra",
+      "run": 4,
+      "beforeWait": 1040.2,
+      "afterWait": 1072.4,
+      "beforeCpu": 2035.1,
+      "afterCpu": 2094.9
+    },
+    {
+      "viewport": "phone",
+      "tier": "performance",
+      "run": 1,
+      "beforeWait": 38.9,
+      "afterWait": 55,
+      "beforeCpu": 73.2,
+      "afterCpu": 98.1
+    },
+    {
+      "viewport": "phone",
+      "tier": "performance",
+      "run": 2,
+      "beforeWait": 39.4,
+      "afterWait": 52.7,
+      "beforeCpu": 72.2,
+      "afterCpu": 98.9
+    },
+    {
+      "viewport": "phone",
+      "tier": "performance",
+      "run": 3,
+      "beforeWait": 40.6,
+      "afterWait": 40.4,
+      "beforeCpu": 74.1,
+      "afterCpu": 71.7
+    },
+    {
+      "viewport": "phone",
+      "tier": "performance",
+      "run": 4,
+      "beforeWait": 52.8,
+      "afterWait": 38.2,
+      "beforeCpu": 99.2,
+      "afterCpu": 70.6
+    },
+    {
+      "viewport": "phone",
+      "tier": "balanced",
+      "run": 1,
+      "beforeWait": 179.4,
+      "afterWait": 163.6,
+      "beforeCpu": 341.7,
+      "afterCpu": 311.9
+    },
+    {
+      "viewport": "phone",
+      "tier": "balanced",
+      "run": 2,
+      "beforeWait": 181.7,
+      "afterWait": 161.4,
+      "beforeCpu": 335,
+      "afterCpu": 305.8
+    },
+    {
+      "viewport": "phone",
+      "tier": "high",
+      "run": 1,
+      "beforeWait": 195.6,
+      "afterWait": 203.3,
+      "beforeCpu": 383.7,
+      "afterCpu": 391.1
+    },
+    {
+      "viewport": "phone",
+      "tier": "high",
+      "run": 2,
+      "beforeWait": 275.9,
+      "afterWait": 251.6,
+      "beforeCpu": 527.7,
+      "afterCpu": 493.9
+    },
+    {
+      "viewport": "phone",
+      "tier": "ultra",
+      "run": 1,
+      "beforeWait": 227.9,
+      "afterWait": 221.8,
+      "beforeCpu": 447.2,
+      "afterCpu": 423.9
+    },
+    {
+      "viewport": "phone",
+      "tier": "ultra",
+      "run": 2,
+      "beforeWait": 300.7,
+      "afterWait": 269.6,
+      "beforeCpu": 562.7,
+      "afterCpu": 497
+    }
+  ],
+  "flags": [],
+  "sample": [
+    {
+      "run": 1,
+      "viewport": "desktop",
+      "tier": "performance",
+      "side": "before",
+      "waits": [
+        89.3,
+        98.9,
+        95.5,
+        115.4,
+        119.1
+      ],
+      "cpu": [
+        168.1,
+        189.3,
+        182,
+        211.2,
+        214.4
+      ],
+      "waitMedianMs": 98.9,
+      "cpuMedianMs": 189.3,
+      "mainCalls": 23,
+      "mainTris": 14076,
+      "allCalls": 25,
+      "allTris": 14080,
+      "renderSize": "916x572",
+      "startedAt": "2026-12-16T21:52:42.599Z"
+    },
+    {
+      "run": 2,
+      "viewport": "desktop",
+      "tier": "performance",
+      "side": "before",
+      "waits": [
+        79.8,
+        68.7,
+        77.1,
+        68.3,
+        66.5
+      ],
+      "cpu": [
+        141.5,
+        129.7,
+        137.5,
+        130.5,
+        128.2
+      ],
+      "waitMedianMs": 68.7,
+      "cpuMedianMs": 130.5,
+      "mainCalls": 23,
+      "mainTris": 14076,
+      "allCalls": 25,
+      "allTris": 14080,
+      "renderSize": "916x572",
+      "startedAt": "2026-12-16T21:55:48.804Z"
+    },
+    {
+      "run": 1,
+      "viewport": "desktop",
+      "tier": "performance",
+      "side": "after",
+      "waits": [
+        70,
+        78.8,
+        65.9,
+        77.6,
+        91.6
+      ],
+      "cpu": [
+        131.9,
+        149.7,
+        125.9,
+        136.9,
+        176.9
+      ],
+      "waitMedianMs": 77.6,
+      "cpuMedianMs": 136.9,
+      "mainCalls": 20,
+      "mainTris": 13991,
+      "allCalls": 22,
+      "allTris": 13995,
+      "renderSize": "916x572",
+      "startedAt": "2026-12-16T21:53:05.720Z"
+    },
+    {
+      "run": 2,
+      "viewport": "desktop",
+      "tier": "performance",
+      "side": "after",
+      "waits": [
+        94.8,
+        73.9,
+        68.7,
+        66.3,
+        62.5
+      ],
+      "cpu": [
+        178.7,
+        128.9,
+        134.7,
+        125.2,
+        120
+      ],
+      "waitMedianMs": 68.7,
+      "cpuMedianMs": 128.9,
+      "mainCalls": 20,
+      "mainTris": 13991,
+      "allCalls": 22,
+      "allTris": 13995,
+      "renderSize": "916x572",
+      "startedAt": "2026-12-16T21:55:25.269Z"
+    },
+    {
+      "run": 1,
+      "viewport": "desktop",
+      "tier": "balanced",
+      "side": "before",
+      "waits": [
+        644.6,
+        484.7,
+        636.1,
+        625.1,
+        489.3
+      ],
+      "cpu": [
+        1209.2,
+        946.4,
+        1206.7,
+        1207.7,
+        961.3
+      ],
+      "waitMedianMs": 625.1,
+      "cpuMedianMs": 1206.7,
+      "mainCalls": 23,
+      "mainTris": 20407,
+      "allCalls": 54,
+      "allTris": 42022,
+      "renderSize": "1280x800",
+      "startedAt": "2026-12-16T21:52:42.599Z"
+    },
+    {
+      "run": 2,
+      "viewport": "desktop",
+      "tier": "balanced",
+      "side": "before",
+      "waits": [
+        499.5,
+        486.1,
+        492.1,
+        508.3,
+        508.1
+      ],
+      "cpu": [
+        971.7,
+        950.8,
+        968.4,
+        980.7,
+        995.5
+      ],
+      "waitMedianMs": 499.5,
+      "cpuMedianMs": 971.7,
+      "mainCalls": 23,
+      "mainTris": 20407,
+      "allCalls": 54,
+      "allTris": 42022,
+      "renderSize": "1280x800",
+      "startedAt": "2026-12-16T21:55:48.804Z"
+    },
+    {
+      "run": 1,
+      "viewport": "desktop",
+      "tier": "balanced",
+      "side": "after",
+      "waits": [
+        589.9,
+        657.8,
+        603,
+        673.4,
+        694.6
+      ],
+      "cpu": [
+        1096.6,
+        1277.9,
+        1175.6,
+        1298.7,
+        1280.1
+      ],
+      "waitMedianMs": 657.8,
+      "cpuMedianMs": 1277.9,
+      "mainCalls": 20,
+      "mainTris": 20322,
+      "allCalls": 51,
+      "allTris": 41929,
+      "renderSize": "1280x800",
+      "startedAt": "2026-12-16T21:53:05.720Z"
+    },
+    {
+      "run": 2,
+      "viewport": "desktop",
+      "tier": "balanced",
+      "side": "after",
+      "waits": [
+        752.4,
+        679.7,
+        668.2,
+        691.8,
+        658.2
+      ],
+      "cpu": [
+        1452.9,
+        1339.5,
+        1302.3,
+        1343.8,
+        1300.1
+      ],
+      "waitMedianMs": 679.7,
+      "cpuMedianMs": 1339.5,
+      "mainCalls": 20,
+      "mainTris": 20322,
+      "allCalls": 51,
+      "allTris": 41929,
+      "renderSize": "1280x800",
+      "startedAt": "2026-12-16T21:55:25.269Z"
+    },
+    {
+      "run": 1,
+      "viewport": "desktop",
+      "tier": "high",
+      "side": "before",
+      "waits": [
+        733.3,
+        1138.6,
+        1200.5,
+        1030.4,
+        1144
+      ],
+      "cpu": [
+        1437.6,
+        2220,
+        2363.5,
+        2022.4,
+        1868.9
+      ],
+      "waitMedianMs": 1138.6,
+      "cpuMedianMs": 2022.4,
+      "mainCalls": 23,
+      "mainTris": 20415,
+      "allCalls": 84,
+      "allTris": 83075,
+      "renderSize": "1280x800",
+      "startedAt": "2026-12-16T21:52:42.599Z"
+    },
+    {
+      "run": 2,
+      "viewport": "desktop",
+      "tier": "high",
+      "side": "before",
+      "waits": [
+        736.4,
+        857.2,
+        848,
+        721.7,
+        748.8
+      ],
+      "cpu": [
+        1441.2,
+        1501.3,
+        1660.2,
+        1427.1,
+        1470.3
+      ],
+      "waitMedianMs": 748.8,
+      "cpuMedianMs": 1470.3,
+      "mainCalls": 23,
+      "mainTris": 20415,
+      "allCalls": 84,
+      "allTris": 83075,
+      "renderSize": "1280x800",
+      "startedAt": "2026-12-16T21:55:48.804Z"
+    },
+    {
+      "run": 1,
+      "viewport": "desktop",
+      "tier": "high",
+      "side": "after",
+      "waits": [
+        1002.8,
+        1100,
+        1039.5,
+        1035.2,
+        1017.5
+      ],
+      "cpu": [
+        1952.6,
+        2131.3,
+        2013.1,
+        1953.8,
+        1993.3
+      ],
+      "waitMedianMs": 1035.2,
+      "cpuMedianMs": 1993.3,
+      "mainCalls": 20,
+      "mainTris": 20330,
+      "allCalls": 80,
+      "allTris": 82486,
+      "renderSize": "1280x800",
+      "startedAt": "2026-12-16T21:53:05.720Z"
+    },
+    {
+      "run": 2,
+      "viewport": "desktop",
+      "tier": "high",
+      "side": "after",
+      "waits": [
+        904.2,
+        881.1,
+        697.9,
+        719.3,
+        939.6
+      ],
+      "cpu": [
+        1739.4,
+        1723,
+        1375.9,
+        1418.6,
+        1828.1
+      ],
+      "waitMedianMs": 881.1,
+      "cpuMedianMs": 1723,
+      "mainCalls": 20,
+      "mainTris": 20330,
+      "allCalls": 80,
+      "allTris": 82486,
+      "renderSize": "1280x800",
+      "startedAt": "2026-12-16T21:55:25.269Z"
+    },
+    {
+      "run": 1,
+      "viewport": "desktop",
+      "tier": "ultra",
+      "side": "before",
+      "waits": [
+        771.8,
+        768.8,
+        786,
+        770.7,
+        776.6
+      ],
+      "cpu": [
+        1517.1,
+        1508.3,
+        1556.5,
+        1522.5,
+        1517
+      ],
+      "waitMedianMs": 771.8,
+      "cpuMedianMs": 1517.1,
+      "mainCalls": 23,
+      "mainTris": 20415,
+      "allCalls": 84,
+      "allTris": 83075,
+      "renderSize": "1280x800",
+      "startedAt": "2026-12-16T21:52:42.599Z"
+    },
+    {
+      "run": 2,
+      "viewport": "desktop",
+      "tier": "ultra",
+      "side": "before",
+      "waits": [
+        820.3,
+        877.7,
+        1091.6,
+        960.3,
+        830.4
+      ],
+      "cpu": [
+        1589.9,
+        1678.2,
+        2133.8,
+        1594.1,
+        1600.8
+      ],
+      "waitMedianMs": 877.7,
+      "cpuMedianMs": 1600.8,
+      "mainCalls": 23,
+      "mainTris": 20415,
+      "allCalls": 84,
+      "allTris": 83075,
+      "renderSize": "1280x800",
+      "startedAt": "2026-12-16T21:55:48.804Z"
+    },
+    {
+      "run": 3,
+      "viewport": "desktop",
+      "tier": "ultra",
+      "side": "before",
+      "waits": [
+        1029.8,
+        904.4,
+        1134.4,
+        1265.6,
+        776.9
+      ],
+      "cpu": [
+        2003.6,
+        1676,
+        2242.3,
+        2473,
+        1513.4
+      ],
+      "waitMedianMs": 1029.8,
+      "cpuMedianMs": 2003.6,
+      "mainCalls": 23,
+      "mainTris": 20415,
+      "allCalls": 84,
+      "allTris": 83075,
+      "renderSize": "1280x800",
+      "startedAt": "2026-12-16T21:56:09.708Z"
+    },
+    {
+      "run": 4,
+      "viewport": "desktop",
+      "tier": "ultra",
+      "side": "before",
+      "waits": [
+        1187.3,
+        899.4,
+        1040.2,
+        922.4,
+        1217.5
+      ],
+      "cpu": [
+        2294.1,
+        1767.3,
+        2035.1,
+        1812.4,
+        2368.5
+      ],
+      "waitMedianMs": 1040.2,
+      "cpuMedianMs": 2035.1,
+      "mainCalls": 23,
+      "mainTris": 20415,
+      "allCalls": 84,
+      "allTris": 83075,
+      "renderSize": "1280x800",
+      "startedAt": "2026-12-16T21:57:06.195Z"
+    },
+    {
+      "run": 1,
+      "viewport": "desktop",
+      "tier": "ultra",
+      "side": "after",
+      "waits": [
+        773.3,
+        758.2,
+        1009,
+        1031.9,
+        997
+      ],
+      "cpu": [
+        1514.8,
+        1480.4,
+        1983.1,
+        1966.7,
+        1959
+      ],
+      "waitMedianMs": 997,
+      "cpuMedianMs": 1959,
+      "mainCalls": 20,
+      "mainTris": 20330,
+      "allCalls": 80,
+      "allTris": 82486,
+      "renderSize": "1280x800",
+      "startedAt": "2026-12-16T21:53:05.720Z"
+    },
+    {
+      "run": 2,
+      "viewport": "desktop",
+      "tier": "ultra",
+      "side": "after",
+      "waits": [
+        1063.8,
+        1484.5,
+        1075.8,
+        1153.1,
+        1131
+      ],
+      "cpu": [
+        1985.7,
+        2814.7,
+        2107.4,
+        2162.4,
+        2122.4
+      ],
+      "waitMedianMs": 1131,
+      "cpuMedianMs": 2122.4,
+      "mainCalls": 20,
+      "mainTris": 20330,
+      "allCalls": 80,
+      "allTris": 82486,
+      "renderSize": "1280x800",
+      "startedAt": "2026-12-16T21:55:25.269Z"
+    },
+    {
+      "run": 3,
+      "viewport": "desktop",
+      "tier": "ultra",
+      "side": "after",
+      "waits": [
+        877.6,
+        771.3,
+        770.3,
+        802.9,
+        780
+      ],
+      "cpu": [
+        1697.6,
+        1494.8,
+        1511.3,
+        1566.8,
+        1502.1
+      ],
+      "waitMedianMs": 780,
+      "cpuMedianMs": 1511.3,
+      "mainCalls": 20,
+      "mainTris": 20330,
+      "allCalls": 80,
+      "allTris": 82486,
+      "renderSize": "1280x800",
+      "startedAt": "2026-12-16T21:56:21.363Z"
+    },
+    {
+      "run": 4,
+      "viewport": "desktop",
+      "tier": "ultra",
+      "side": "after",
+      "waits": [
+        1140.6,
+        1072.4,
+        1115.8,
+        924.3,
+        760
+      ],
+      "cpu": [
+        2227.2,
+        2094.9,
+        2120.3,
+        1821.3,
+        1488.6
+      ],
+      "waitMedianMs": 1072.4,
+      "cpuMedianMs": 2094.9,
+      "mainCalls": 20,
+      "mainTris": 20330,
+      "allCalls": 80,
+      "allTris": 82486,
+      "renderSize": "1280x800",
+      "startedAt": "2026-12-16T21:56:52.993Z"
+    },
+    {
+      "run": 1,
+      "viewport": "phone",
+      "tier": "performance",
+      "side": "before",
+      "waits": [
+        52.7,
+        41.8,
+        38.9,
+        36.8,
+        36.7
+      ],
+      "cpu": [
+        93.8,
+        79.2,
+        73.2,
+        67,
+        68
+      ],
+      "waitMedianMs": 38.9,
+      "cpuMedianMs": 73.2,
+      "mainCalls": 18,
+      "mainTris": 13254,
+      "allCalls": 20,
+      "allTris": 13258,
+      "renderSize": "390x844",
+      "startedAt": "2026-12-16T21:53:42.102Z"
+    },
+    {
+      "run": 2,
+      "viewport": "phone",
+      "tier": "performance",
+      "side": "before",
+      "waits": [
+        42.3,
+        39.4,
+        38.8,
+        40.5,
+        37.4
+      ],
+      "cpu": [
+        79.3,
+        71.6,
+        72.2,
+        73.4,
+        69.7
+      ],
+      "waitMedianMs": 39.4,
+      "cpuMedianMs": 72.2,
+      "mainCalls": 18,
+      "mainTris": 13254,
+      "allCalls": 20,
+      "allTris": 13258,
+      "renderSize": "390x844",
+      "startedAt": "2026-12-16T21:54:59.806Z"
+    },
+    {
+      "run": 3,
+      "viewport": "phone",
+      "tier": "performance",
+      "side": "before",
+      "waits": [
+        40.6,
+        39.2,
+        46.2,
+        44.4,
+        38.2
+      ],
+      "cpu": [
+        72.7,
+        74.1,
+        80.9,
+        79.8,
+        70.8
+      ],
+      "waitMedianMs": 40.6,
+      "cpuMedianMs": 74.1,
+      "mainCalls": 18,
+      "mainTris": 13254,
+      "allCalls": 20,
+      "allTris": 13258,
+      "renderSize": "390x844",
+      "startedAt": "2026-12-16T21:56:37.213Z"
+    },
+    {
+      "run": 4,
+      "viewport": "phone",
+      "tier": "performance",
+      "side": "before",
+      "waits": [
+        52.8,
+        53.2,
+        50.5,
+        56.2,
+        49.2
+      ],
+      "cpu": [
+        99.2,
+        102,
+        97.6,
+        105.8,
+        92.8
+      ],
+      "waitMedianMs": 52.8,
+      "cpuMedianMs": 99.2,
+      "mainCalls": 18,
+      "mainTris": 13254,
+      "allCalls": 20,
+      "allTris": 13258,
+      "renderSize": "390x844",
+      "startedAt": "2026-12-16T21:56:42.431Z"
+    },
+    {
+      "run": 1,
+      "viewport": "phone",
+      "tier": "performance",
+      "side": "after",
+      "waits": [
+        49.5,
+        53.4,
+        62.3,
+        55,
+        62
+      ],
+      "cpu": [
+        90.5,
+        90,
+        112.9,
+        98.1,
+        100
+      ],
+      "waitMedianMs": 55,
+      "cpuMedianMs": 98.1,
+      "mainCalls": 18,
+      "mainTris": 13242,
+      "allCalls": 20,
+      "allTris": 13246,
+      "renderSize": "390x844",
+      "startedAt": "2026-12-16T21:53:30.379Z"
+    },
+    {
+      "run": 2,
+      "viewport": "phone",
+      "tier": "performance",
+      "side": "after",
+      "waits": [
+        52.7,
+        75.7,
+        52.7,
+        76.3,
+        47
+      ],
+      "cpu": [
+        101.2,
+        98.9,
+        94.8,
+        101.6,
+        89
+      ],
+      "waitMedianMs": 52.7,
+      "cpuMedianMs": 98.9,
+      "mainCalls": 18,
+      "mainTris": 13242,
+      "allCalls": 20,
+      "allTris": 13246,
+      "renderSize": "390x844",
+      "startedAt": "2026-12-16T21:55:14.698Z"
+    },
+    {
+      "run": 3,
+      "viewport": "phone",
+      "tier": "performance",
+      "side": "after",
+      "waits": [
+        40.4,
+        40.4,
+        37.9,
+        45,
+        36.3
+      ],
+      "cpu": [
+        71.7,
+        77,
+        71.3,
+        76.2,
+        68.4
+      ],
+      "waitMedianMs": 40.4,
+      "cpuMedianMs": 71.7,
+      "mainCalls": 18,
+      "mainTris": 13242,
+      "allCalls": 20,
+      "allTris": 13246,
+      "renderSize": "390x844",
+      "startedAt": "2026-12-16T21:56:32.112Z"
+    },
+    {
+      "run": 4,
+      "viewport": "phone",
+      "tier": "performance",
+      "side": "after",
+      "waits": [
+        48.7,
+        42.2,
+        37.9,
+        37.6,
+        38.2
+      ],
+      "cpu": [
+        79.4,
+        79,
+        70.2,
+        67.1,
+        70.6
+      ],
+      "waitMedianMs": 38.2,
+      "cpuMedianMs": 70.6,
+      "mainCalls": 18,
+      "mainTris": 13242,
+      "allCalls": 20,
+      "allTris": 13246,
+      "renderSize": "390x844",
+      "startedAt": "2026-12-16T21:56:47.705Z"
+    },
+    {
+      "run": 1,
+      "viewport": "phone",
+      "tier": "balanced",
+      "side": "before",
+      "waits": [
+        216.1,
+        253.9,
+        152.7,
+        179.4,
+        154.1
+      ],
+      "cpu": [
+        415.4,
+        462.6,
+        293.8,
+        341.7,
+        288.2
+      ],
+      "waitMedianMs": 179.4,
+      "cpuMedianMs": 341.7,
+      "mainCalls": 18,
+      "mainTris": 19345,
+      "allCalls": 49,
+      "allTris": 40960,
+      "renderSize": "390x844",
+      "startedAt": "2026-12-16T21:53:42.102Z"
+    },
+    {
+      "run": 2,
+      "viewport": "phone",
+      "tier": "balanced",
+      "side": "before",
+      "waits": [
+        181.7,
+        202.1,
+        221.9,
+        181,
+        152.8
+      ],
+      "cpu": [
+        334.8,
+        364.4,
+        335,
+        345.4,
+        294.1
+      ],
+      "waitMedianMs": 181.7,
+      "cpuMedianMs": 335,
+      "mainCalls": 18,
+      "mainTris": 19345,
+      "allCalls": 49,
+      "allTris": 40960,
+      "renderSize": "390x844",
+      "startedAt": "2026-12-16T21:54:59.806Z"
+    },
+    {
+      "run": 1,
+      "viewport": "phone",
+      "tier": "balanced",
+      "side": "after",
+      "waits": [
+        163.6,
+        200.4,
+        150.6,
+        172.4,
+        152.4
+      ],
+      "cpu": [
+        311.9,
+        367.3,
+        292.6,
+        329.8,
+        292.2
+      ],
+      "waitMedianMs": 163.6,
+      "cpuMedianMs": 311.9,
+      "mainCalls": 18,
+      "mainTris": 19333,
+      "allCalls": 49,
+      "allTris": 40940,
+      "renderSize": "390x844",
+      "startedAt": "2026-12-16T21:53:30.379Z"
+    },
+    {
+      "run": 2,
+      "viewport": "phone",
+      "tier": "balanced",
+      "side": "after",
+      "waits": [
+        148.4,
+        187.4,
+        154.1,
+        178.2,
+        161.4
+      ],
+      "cpu": [
+        286.7,
+        349.3,
+        287.7,
+        338.1,
+        305.8
+      ],
+      "waitMedianMs": 161.4,
+      "cpuMedianMs": 305.8,
+      "mainCalls": 18,
+      "mainTris": 19333,
+      "allCalls": 49,
+      "allTris": 40940,
+      "renderSize": "390x844",
+      "startedAt": "2026-12-16T21:55:14.698Z"
+    },
+    {
+      "run": 1,
+      "viewport": "phone",
+      "tier": "high",
+      "side": "before",
+      "waits": [
+        202.6,
+        188.7,
+        203.6,
+        195.6,
+        188.3
+      ],
+      "cpu": [
+        383.7,
+        372,
+        396.2,
+        384.2,
+        369.2
+      ],
+      "waitMedianMs": 195.6,
+      "cpuMedianMs": 383.7,
+      "mainCalls": 18,
+      "mainTris": 19353,
+      "allCalls": 73,
+      "allTris": 80208,
+      "renderSize": "390x844",
+      "startedAt": "2026-12-16T21:53:42.102Z"
+    },
+    {
+      "run": 2,
+      "viewport": "phone",
+      "tier": "high",
+      "side": "before",
+      "waits": [
+        218.6,
+        271.1,
+        278.3,
+        275.9,
+        280.2
+      ],
+      "cpu": [
+        424.2,
+        527.7,
+        541.2,
+        519.5,
+        553.3
+      ],
+      "waitMedianMs": 275.9,
+      "cpuMedianMs": 527.7,
+      "mainCalls": 18,
+      "mainTris": 19353,
+      "allCalls": 73,
+      "allTris": 80208,
+      "renderSize": "390x844",
+      "startedAt": "2026-12-16T21:54:59.806Z"
+    },
+    {
+      "run": 1,
+      "viewport": "phone",
+      "tier": "high",
+      "side": "after",
+      "waits": [
+        223.2,
+        208.2,
+        203.3,
+        184.2,
+        186.1
+      ],
+      "cpu": [
+        408.3,
+        391.1,
+        393.6,
+        360.6,
+        363.4
+      ],
+      "waitMedianMs": 203.3,
+      "cpuMedianMs": 391.1,
+      "mainCalls": 18,
+      "mainTris": 19341,
+      "allCalls": 72,
+      "allTris": 80004,
+      "renderSize": "390x844",
+      "startedAt": "2026-12-16T21:53:30.379Z"
+    },
+    {
+      "run": 2,
+      "viewport": "phone",
+      "tier": "high",
+      "side": "after",
+      "waits": [
+        251.6,
+        253.8,
+        261.1,
+        242.5,
+        229.6
+      ],
+      "cpu": [
+        498,
+        493.9,
+        506.2,
+        478.7,
+        449.7
+      ],
+      "waitMedianMs": 251.6,
+      "cpuMedianMs": 493.9,
+      "mainCalls": 18,
+      "mainTris": 19341,
+      "allCalls": 72,
+      "allTris": 80004,
+      "renderSize": "390x844",
+      "startedAt": "2026-12-16T21:55:14.698Z"
+    },
+    {
+      "run": 1,
+      "viewport": "phone",
+      "tier": "ultra",
+      "side": "before",
+      "waits": [
+        227,
+        298.8,
+        410.7,
+        219.5,
+        227.9
+      ],
+      "cpu": [
+        447.2,
+        573,
+        800.6,
+        434.8,
+        444.7
+      ],
+      "waitMedianMs": 227.9,
+      "cpuMedianMs": 447.2,
+      "mainCalls": 18,
+      "mainTris": 19353,
+      "allCalls": 73,
+      "allTris": 80208,
+      "renderSize": "390x844",
+      "startedAt": "2026-12-16T21:53:42.102Z"
+    },
+    {
+      "run": 2,
+      "viewport": "phone",
+      "tier": "ultra",
+      "side": "before",
+      "waits": [
+        324.9,
+        253.1,
+        234.6,
+        334,
+        300.7
+      ],
+      "cpu": [
+        591.2,
+        481.8,
+        458.6,
+        650.7,
+        562.7
+      ],
+      "waitMedianMs": 300.7,
+      "cpuMedianMs": 562.7,
+      "mainCalls": 18,
+      "mainTris": 19353,
+      "allCalls": 73,
+      "allTris": 80208,
+      "renderSize": "390x844",
+      "startedAt": "2026-12-16T21:54:59.806Z"
+    },
+    {
+      "run": 1,
+      "viewport": "phone",
+      "tier": "ultra",
+      "side": "after",
+      "waits": [
+        221.8,
+        225.3,
+        213.2,
+        214.4,
+        228.1
+      ],
+      "cpu": [
+        432.2,
+        423.9,
+        416,
+        418.6,
+        450.7
+      ],
+      "waitMedianMs": 221.8,
+      "cpuMedianMs": 423.9,
+      "mainCalls": 18,
+      "mainTris": 19341,
+      "allCalls": 72,
+      "allTris": 80004,
+      "renderSize": "390x844",
+      "startedAt": "2026-12-16T21:53:30.379Z"
+    },
+    {
+      "run": 2,
+      "viewport": "phone",
+      "tier": "ultra",
+      "side": "after",
+      "waits": [
+        269.6,
+        218.8,
+        255.7,
+        296.3,
+        361
+      ],
+      "cpu": [
+        497,
+        428.4,
+        495.6,
+        583.3,
+        596.5
+      ],
+      "waitMedianMs": 269.6,
+      "cpuMedianMs": 497,
+      "mainCalls": 18,
+      "mainTris": 19341,
+      "allCalls": 72,
+      "allTris": 80004,
+      "renderSize": "390x844",
+      "startedAt": "2026-12-16T21:55:14.698Z"
+    }
+  ]
+}

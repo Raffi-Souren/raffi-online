@@ -26,6 +26,7 @@ export function createTennisMatch({ seed = 27183, target = 3, mode = 'match' } =
 // Where a shot is meant to land. A clean contact goes where you aim; a late one
 // floats short and sprays wide of it, so going for the line on a late ball misses.
 export function tennisShotTarget(s, contact, aim = s.aim, lob = false) {
+  if (contact === 'serve') return { x: clamp(aim, -1, 1) * 3.4, z: -5.75, flight: lob ? 1.85 : 1.22 }
   const side = Math.sign(aim) || Math.sign(s.player.x) || 1
   if (contact === 'late') {
     const front = s.ball ? s.player.z - s.ball.z : 0, lateness = clamp((.08 - front) / 1, 0, 1)
@@ -102,8 +103,7 @@ export function tennisRead(s) {
 export function swingTennis(s, { aim = s.aim, lob = false } = {}) {
   if (s.phase === 'done' || s.cooldown > 0) return false
   if (s.phase === 'serve' && s.server === 'player') {
-    const x = clamp(aim, -1, 1) * 3.4
-    launch(s, 'player', { x, z: -5.75, flight: lob ? 1.85 : 1.22 }, { serve: true, shot: 'serve' })
+    launch(s, 'player', tennisShotTarget(s, 'serve', aim, lob), { serve: true, shot: 'serve' })
     s.lastShot = { quality: 'serve', line: 'middle' }
     s.status = 'Get ready for the return'
     return true
@@ -242,12 +242,12 @@ function julesShot(s) {
 
 // The host gives each tap a fresh object. Keep that placement or a SET choice
 // until the shot or a new direction, so touch players can release before SWING.
-function readAim(s, input, move) {
+function readAim(s, input, move, pointerScale) {
   const pointer = input.pointerAim
   const axis = Math.abs(move.x) > .15 ? clamp(move.x, -1, 1) : 0
   const steering = Math.sign(axis)
   if (Number.isFinite(pointer?.x) && pointer !== s.pointerAim) {
-    s.heldAim = clamp(pointer.x, -1, 1)
+    s.heldAim = clamp(pointer.x * pointerScale, -1, 1)
   } else if (input.guardHeld && axis) {
     s.heldAim = axis
   } else if ((axis && steering !== s.steering) || (!pointer && s.pointerAim) || (input.guardHeld && !s.player.set)) {
@@ -271,11 +271,11 @@ function footwork(p, move, h) {
   if (p.z === 2.8 || p.z === 9.5) p.vz = 0
 }
 
-export function stepTennis(s, dt, input = {}) {
+export function stepTennis(s, dt, input = {}, pointerScale = 1) {
   if (!Number.isFinite(dt) || dt <= 0 || s.phase === 'done') return s
   s.events = []
   const move = input.move || { x: 0, z: 0 }
-  readAim(s, input, move)
+  readAim(s, input, move, pointerScale)
   if (input.primaryPressed || input.secondaryPressed) swingTennis(s, { aim: s.aim, lob: !!input.secondaryPressed })
   for (let remaining = Math.min(dt, .1); remaining > .00001 && s.phase !== 'done';) {
     const h = Math.min(1 / 120, remaining)

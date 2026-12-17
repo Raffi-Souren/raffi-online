@@ -6,6 +6,7 @@ import { cameraBoomFraction } from './camera-obstruction.js'
 const centre = new THREE.Vector4(0, 0, 0, 0)
 const body = new THREE.Vector4()
 const axles = new THREE.Vector2()
+const contacts = new THREE.Vector4()
 const cast = new THREE.Vector2()
 const slope = new THREE.Vector4()
 const forward = new THREE.Vector3()
@@ -16,6 +17,7 @@ const yaw = new THREE.Quaternion()
 const uniforms = {
   uRideCentre: { value: centre }, uRideBody: { value: body },
   uRideAxles: { value: axles }, uRideCast: { value: cast }, uRideSlope: { value: slope },
+  uRideContacts: { value: contacts },
 }
 
 const origin = new THREE.Vector3(), end = new THREE.Vector3(), beam = new THREE.Vector3()
@@ -66,8 +68,15 @@ export function updateDriverLight(light, player, silhouette, mesh, sun, low, col
   const width = mesh?.userData.width ?? silhouette.width
   const length = mesh?.userData.length ?? silhouette.length
   const nose = length * .5 + .14 // just clear of the bumper and lamp housing
-  light.position.set(0, .85, nose).applyQuaternion(rotation).add(position)
-  light.target.position.set(0, -.3, 30).applyQuaternion(rotation).add(position)
+  light.position.set(0, .85, nose)
+  light.target.position.set(0, -.3, 30)
+  const suspended = mesh?.userData.bodyMatrix
+  if (suspended) {
+    light.position.applyMatrix4(suspended)
+    light.target.position.applyMatrix4(suspended)
+  }
+  light.position.applyQuaternion(rotation).add(position)
+  light.target.position.applyQuaternion(rotation).add(position)
 
   // Invert the two projected chassis axes once. On steps the projected
   // wheelbase shortens and each corner has a different contact height.
@@ -77,6 +86,10 @@ export function updateDriverLight(light, player, silhouette, mesh, sun, low, col
   hub.set(0, radius, 0).applyQuaternion(rotation)
   centre.set(position.x + hub.x, position.y + (hub.y - radius), position.z + hub.z, 1)
   const det = Math.max(.1, right.x * forward.z - right.z * forward.x)
+  // Travel is along chassis up. Evaluating the tilted plane at the new
+  // contact XZ leaves a vertical residual of travel / dot(up, worldUp).
+  if (mesh?.userData.suspension) contacts.fromArray(mesh.userData.suspension.travel).multiplyScalar(1 / det)
+  else contacts.set(0, 0, 0, 0)
   body.set(forward.z / det, forward.x / det, width * .5, length * .5)
   slope.set(-right.z / det, right.x / det, right.y, forward.y)
   axles.set(silhouette.trackWidth * .5, silhouette.wheelbase * .5)
@@ -90,17 +103,21 @@ export function updateDriverLight(light, player, silhouette, mesh, sun, low, col
 export function applyVehicleContact(shader) {
   Object.assign(shader.uniforms, uniforms)
   shader.fragmentShader = /* glsl */ `
-    uniform vec4 uRideCentre, uRideBody, uRideSlope;
+    uniform vec4 uRideCentre, uRideBody, uRideSlope, uRideContacts;
     uniform vec2 uRideAxles, uRideCast;
     vec2 rideLocal(vec2 offset) {
       return vec2(dot(offset, uRideBody.xy * vec2(1.0, -1.0)), dot(offset, uRideSlope.xy));
     }
     float rideShade(vec3 delta) {
       vec2 local = rideLocal(delta.xz);
-      float height = abs(delta.y - dot(local, uRideSlope.zw));
+      float above = delta.y - dot(local, uRideSlope.zw);
+      float height = abs(above);
       if (height >= 0.42) return 0.0;
-      vec2 tire = (abs(local) - uRideAxles) * vec2(1.0, 0.78);
-      float contact = 1.0 - smoothstep(0.01, 0.13, dot(tire, tire));
+      vec2 tire = (abs(local) - uRideAxles) * vec2(1.0, 0.73);
+      vec2 pair = local.x > 0.0 ? uRideContacts.zw : uRideContacts.xy;
+      float lift = abs(above - (local.y > 0.0 ? pair.y : pair.x));
+      float contact = (1.0 - smoothstep(0.002, 0.09, dot(tire, tire)))
+                    * (1.0 - smoothstep(0.035, 0.19, lift));
       vec2 gap = max(abs(local) - uRideBody.zw + vec2(0.33, 0.46), 0.0);
       float shade = 0.54 * (1.0 - smoothstep(0.0, 0.74, dot(gap, gap)));
       if (dot(uRideCast, uRideCast) > 0.0) {
@@ -108,7 +125,7 @@ export function applyVehicleContact(shader) {
         gap = max(abs(projected) - uRideBody.zw + vec2(0.3, 0.36), 0.0);
         shade = max(shade, 0.36 * (1.0 - smoothstep(0.03, 1.0, dot(gap, gap))));
       }
-      return (shade + 0.28 * contact) * (1.0 - smoothstep(0.18, 0.42, height));
+      return shade * (1.0 - smoothstep(0.18, 0.42, height)) + 0.34 * contact;
     }
   ` + shader.fragmentShader
   shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', /* glsl */ `

@@ -1,0 +1,65 @@
+{
+  "build": "4bddc1f",
+  "cases": 2800,
+  "frames": 156100,
+  "failures": {
+    "clip": 364,
+    "snap": 728,
+    "stuck": 0,
+    "speed": 0
+  },
+  "worst": {
+    "clip": {
+      "value": 0.9589583333333334,
+      "spec": {
+        "x0": -387.55,
+        "z0": -2.3,
+        "dx": 0.8,
+        "dz": 0.5999999999999999,
+        "run": true,
+        "hz": 120,
+        "jumpAt": 0.99,
+        "hold": false
+      }
+    },
+    "snap": {
+      "value": 1.1,
+      "spec": {
+        "x0": -387.55,
+        "z0": -2.3,
+        "dx": 0.8,
+        "dz": 0.5999999999999999,
+        "run": false,
+        "hz": 24,
+        "jumpAt": 0,
+        "hold": false
+      }
+    },
+    "stuck": {
+      "value": 0,
+      "spec": {
+        "x0": -389.5,
+        "z0": -2.4,
+        "dx": -0.8,
+        "dz": 0.5999999999999999,
+        "run": false,
+        "hz": 24,
+        "jumpAt": 0,
+        "hold": false
+      }
+    },
+    "speed": {
+      "value": 6.000000000002046,
+      "spec": {
+        "x0": -389.5,
+        "z0": -2.4,
+        "dx": -0.8,
+        "dz": 0.5999999999999999,
+        "run": true,
+        "hz": 120,
+        "jumpAt": 0,
+        "hold": false
+      }
+    }
+  }
+}

@@ -118,6 +118,7 @@ import {
   getReplayPhase, getLastMetrics, replaySnapshot,
 } from '../game/replay.js'
 
+let hicks
 let hostActive = true
 const embedded = window.parent !== window
 let graphicsFailed = false
@@ -208,6 +209,7 @@ const river = createRiverTrip({
 function boardRiver() {
   if (!hostActive || !state.ready || state.interior || world.transitBusy || river.active) return
   if (state.mission.active || gigSnapshot()) { toast('Finish the job first.', 2.5); return }
+  hicks?.clear()
   void river.board()
 }
 
@@ -1020,7 +1022,13 @@ async function boot() {
   })
   spawnParkedCars(gfx.scene, materials, atlas)
   spawnMobilityHub(gfx.scene, materials, atlas)
-  initSideActivities(gfx.scene, world.vehicles)
+  hicks = initSideActivities(gfx.scene, world.vehicles, {
+    graph: world.graph,
+    freeDrive: () => hostActive && state.ready && !graphicsFailed && !document.hidden &&
+      !world.transitBusy && !world.crateQuestActive && !river.active && !state.compliance.tier &&
+      !isDialogueBlocking() && !isBoardTrickActive() && !gigSnapshot() && getReplayPhase() !== 'comparing',
+    resetClock: () => { endArrivalFlight(); resetFrameClock() },
+  })
   initTraffic({ scene: gfx.scene, materials, atlas, graph: world.graph, collision, vehicles: world.vehicles })
 
   setBoot(0.94, 'setting up the menus…')
@@ -1031,6 +1039,7 @@ async function boot() {
   initPhone({
     close: () => setPaused(false),
     boardRiver,
+    hicks,
     tune: tuneStation,
     radioOff: () => {
       state.radio.on = false
@@ -1159,6 +1168,7 @@ async function boot() {
   }, onClose: () => setPaused(false) })
   playerCharacter?.refreshGroundSurfaces()
   const slots = initSaves({ scene: gfx.scene, materials, atlas, vehicles: world.vehicles, collision, world, onLoad: () => {
+    hicks.clear()
     endArrivalFlight()
     world.atLanding = false
     world.atSchool = false
@@ -1667,6 +1677,7 @@ function loop(now) {
       })
 
       if (!world.transitBusy) settlePlayerContacts(world.collision)
+      hicks.update(dt)
 
       // Catch freeze owns locomotion for the invite beat.
       if (pursuitBlocksControl()) {

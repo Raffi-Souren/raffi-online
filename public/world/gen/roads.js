@@ -31,6 +31,16 @@ export function emitSurfaceTiles(builder, surface, span = 24) {
   }
 }
 
+// The paint itself is the narrow quad. Mapping a second, narrower dash onto
+// it left a bright rectangle of unrelated asphalt and turned east-west marks
+// across the road. Keep a single pair of triangles on either axis.
+export function emitLaneDash(builder, atlas, x, z, horizontal = false) {
+  builder.plane({
+    x, y: ROAD_Y + .01, z, w: horizontal ? 3 : .14, d: horizontal ? .14 : 3,
+    color: '#d8d2be', rect: atlas.uv('white'),
+  })
+}
+
 function key(x, z) { return `${x}|${z}` }
 
 function pavement({ x, y, z, w, d }) {
@@ -243,7 +253,6 @@ export function buildRoadGeometry(set, atlas, graph, world, district = null) {
   const walk = atlas.uv('sidewalk')
   const cobble = atlas.uv('cobble')
   const cross = atlas.uv('crosswalk')
-  const lane = atlas.uv('lane')
   const rg = world.roadGraph
   const curbH = rg.curbHeight
 
@@ -300,21 +309,10 @@ export function buildRoadGeometry(set, atlas, graph, world, district = null) {
         }
       }
     }
-    if (s.horizontal) {
-      // Centre dashes.
-      const dashes = Math.max(1, Math.floor(len / 9))
-      for (let i = 0; !s.local && i < dashes; i++) {
-        const t = (i + 0.5) / dashes
-        const x = s.ax + (s.bx - s.ax) * t
-        b.plane({ x, y: ROAD_Y + 0.01, z: s.az, w: 3.0, d: 0.28, color: '#ffffff', rect: lane })
-      }
-    } else {
-      const dashes = Math.max(1, Math.floor(len / 9))
-      for (let i = 0; !s.local && i < dashes; i++) {
-        const t = (i + 0.5) / dashes
-        const z = s.az + (s.bz - s.az) * t
-        b.plane({ x: s.ax, y: ROAD_Y + 0.01, z, w: 0.28, d: 3.0, color: '#ffffff', rect: lane })
-      }
+    const dashes = Math.max(1, Math.floor(len / 9))
+    for (let i = 0; !s.local && i < dashes; i++) {
+      const t = (i + .5) / dashes
+      emitLaneDash(b, atlas, s.ax + (s.bx - s.ax) * t, s.az + (s.bz - s.az) * t, s.horizontal)
     }
     if (s.local) localStreetSurfaces(b, atlas, s, curbH)
   }

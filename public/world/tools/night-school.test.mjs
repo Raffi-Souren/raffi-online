@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { LESSONS, MAX_POINTS, readEdition, wallSites, lessonProgress, muralContext } from '../game/school-core.js'
+import { LESSONS, MAX_POINTS, readEdition, wallDraft, wallSites, lessonHint, lessonProgress, muralContext } from '../game/school-core.js'
 const world = JSON.parse(readFileSync(new URL('../data/world.json', import.meta.url)))
 const walls = wallSites(world)
 const stroke = (points, ink=0, cap=1) => ({ points, ink, cap })
@@ -24,11 +24,33 @@ test('each lecture has a physical wall, reachable from the front on foot only', 
 test('paint survives JSON round trips, rejects corrupt data and keeps an upper bound on points', () => {
   const edition = { issue:1, name:0, strokes:[stroke([45,110,52,137])] }
   assert.deepEqual(readEdition(JSON.stringify(edition)),edition)
-  for (const bad of [null, { ...edition, issue:-3 }, { ...edition, name:'oops' }, ...[
+  for (const bad of [null, { ...edition, issue:-3 }, { ...edition, name:'oops' }, { ...edition, credit:true, strokes:[] }, ...[
     null, stroke([1]), stroke([2,3],7), stroke([1,2],1,-1), stroke([-1,2]),
     stroke([960,481]), stroke(Array(MAX_POINTS*2+2).fill(0)),
   ].map(broken => ({ ...edition, strokes:[broken] }))]) assert.equal(readEdition(JSON.stringify(bad)),null)
   assert.equal(readEdition('{broken'),null)
+})
+
+test('finishing a signed brief keeps the original intact and points to the missing technique', () => {
+  assert.deepEqual(wallDraft(null), { issue: 1, name: 0, strokes: [] })
+  assert.equal(wallDraft({ issue: 999999 }).issue, 999999)
+  for (const [i, { path }] of LESSONS.entries()) {
+    const signed = { issue: 4, name: 2, strokes: [stroke(path.slice(0, -1).flat())] }
+    const serialized = JSON.stringify(signed)
+    const draft = wallDraft(signed, { revise: true })
+    assert.deepEqual(draft, { ...signed, issue: 5 })
+    const hint = () => lessonHint(i, lessonProgress(i, draft.strokes))
+    assert.match(hint(), /1 mark left/)
+    draft.strokes[0].points.push(...path.at(-1))
+    if (i > 0) {
+      assert.match(hint(), i === 1 ? /ink/ : /cap/)
+      draft.strokes.push(stroke(path.at(-1), 1, 2))
+    }
+    assert.equal(hint(), '')
+    assert.equal(lessonProgress(i, readEdition(JSON.stringify(draft)).strokes).passed, true)
+    assert.equal(JSON.stringify(signed), serialized)
+    assert.deepEqual(wallDraft(signed), { issue: 5, name: 0, strokes: [] })
+  }
 })
 
 test('a straight swipe cannot complete a class and each wall awards its specific technique', () => {

@@ -3,7 +3,7 @@ import * as THREE from 'three'
 import { GLTFLoader } from '../vendor/loaders/GLTFLoader.js'
 import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js'
 import { MeshBuilder } from '../gen/builder.js'
-import { appendSteeringWheel } from '../gen/vehicle-kit.js'
+import { appendSteeringWheel, appendWheelLiners } from '../gen/vehicle-kit.js'
 
 // The original Grove mesh batches the four panes, mirror faces and lamp
 // lenses together. Tint just the panes in the existing draw at both LODs.
@@ -13,10 +13,17 @@ function tintCabin(model) {
     const positions = part.geometry.getAttribute('position')
     const colors = new Float32Array(positions.count * 4).fill(1)
     for (let i = 0; i < positions.count; i++) {
-      if (positions.getY(i) > .85 && Math.abs(positions.getX(i)) < .9) colors[i * 4 + 3] = .34
+      const y = positions.getY(i)
+      if (y > .85 && Math.abs(positions.getX(i)) < .9) {
+        const sky = THREE.MathUtils.smoothstep(y, .85, 1.36)
+        colors[i * 4 + 1] = 1 + .32 * sky
+        colors[i * 4 + 2] = 1.34 + .84 * sky
+        colors[i * 4 + 3] = .42 + .17 * sky
+      }
     }
     part.geometry.setAttribute('color', new THREE.BufferAttribute(colors, 4))
-    Object.assign(part.material, { vertexColors: true, transparent: true, depthWrite: false, forceSinglePass: true })
+    Object.assign(part.material, { vertexColors: true, transparent: true, depthWrite: false, forceSinglePass: true,
+      roughness: .095, metalness: .32 })
   })
 }
 
@@ -30,7 +37,7 @@ export async function prepareHeroVehicle(atlas) {
   atlas.heroVehicle = { high, low }
 }
 
-export function attachHeroVehicle(proxy, atlas) {
+export function attachHeroVehicle(proxy, atlas, silhouette) {
   if (proxy.userData.archetype !== 'grand-tourer' || !atlas.heroVehicle) return
   // The near model replaces the generated shell. Bake its wheel into
   // the existing dark trim once, before clones share that geometry.
@@ -38,6 +45,7 @@ export function attachHeroVehicle(proxy, atlas) {
   if (!trim.userData.hasSteeringWheel) {
     const builder = new MeshBuilder({}, atlas)
     appendSteeringWheel(builder, proxy.userData.driverSeat)
+    appendWheelLiners(builder, silhouette)
     const wheel = builder.build()
     wheel.deleteAttribute('uv')
     wheel.deleteAttribute('color')
@@ -64,25 +72,28 @@ export function attachHeroVehicle(proxy, atlas) {
   }
   proxy.add(lod)
   proxy.geometry.setDrawRange(0, 0)
-  proxy.userData.heroVehicle = { lod, wheels, bodies, materials, pitch: 0, roll: 0, lastSpeed: 0 }
-  materials.get('grove-paint')?.color.set(proxy.userData.paint[0])
+  proxy.userData.heroVehicle = { lod, wheels, bodies, materials }
+  const paint = materials.get('grove-paint')
+  if (paint) {
+    paint.color.set(proxy.userData.paint[0])
+    paint.roughness = .205
+    paint.metalness = .64
+  }
   // A save load disposes its old simulation proxy. Release only per-car
   // materials; authored geometry stays shared with all other cars.
   proxy.geometry.addEventListener('dispose', () => { for (const material of materials.values()) material.dispose() })
 }
 
-export function updateHeroVehicle(proxy, dt, speed, steer, braking) {
-  const hero = proxy.userData.heroVehicle
+export function updateHeroVehicle(proxy, braking) {
+  const { heroVehicle: hero, suspension, bodyMatrix, wheelSpin } = proxy.userData
   if (!hero) return false
-  const acceleration = dt > 0 ? (speed - hero.lastSpeed) / dt : 0
-  hero.lastSpeed = speed
-  const blend = 1 - Math.exp(-8 * Math.max(0, dt))
-  hero.pitch += (THREE.MathUtils.clamp(acceleration * .0018, -.018, .018) - hero.pitch) * blend
-  hero.roll += (THREE.MathUtils.clamp(-steer * Math.abs(speed) * .0008, -.024, .024) - hero.roll) * blend
-  for (const body of hero.bodies) { body.rotation.x = hero.pitch; body.rotation.z = hero.roll }
+  for (const body of hero.bodies) bodyMatrix.decompose(body.position, body.quaternion, body.scale)
   for (const wheel of hero.wheels) {
-    wheel.rotation.x = proxy.userData.wheelSpin
-    wheel.rotation.y = wheel.name.includes('front') ? steer * .5 : 0
+    const { x, z } = wheel.position
+    const corner = (x > 0 ? 2 : 0) + (z > 0 ? 1 : 0)
+    wheel.position.y = suspension.radius + suspension.travel[corner]
+    wheel.rotation.x = wheelSpin
+    wheel.rotation.y = z > 0 ? suspension.steer + Math.sign(x) * suspension.split : 0
   }
   hero.materials.get('grove-paint')?.color.set(proxy.userData.paint[0])
   const tail = hero.materials.get('grove-taillight')

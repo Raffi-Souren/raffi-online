@@ -13,6 +13,7 @@
 import * as THREE from 'three'
 import { data, state, damp, clamp, lerp } from './state.js'
 import { boomLookPoint, cameraBoomFraction } from './camera-obstruction.js'
+import { driveFrame, CHASE_FOLLOW, CHASE_TURN } from './drive-camera-core.js'
 import { traversalFrame } from './loft-poses-core.js'
 import { LOFT } from '../game/loft-layout-core.js'
 import { nearLoft } from '../game/traversal-core.js'
@@ -39,6 +40,7 @@ export const cam = {
   /** Chase/free pitch (radians, look-down positive in our setup). */
   pitch: 0.42,
   bridgeView: 0,
+  drive: null,
   desiredPitch: 0.42,
   pinch: 1,
   distance: 320,
@@ -72,6 +74,7 @@ function springStep(value, velocity, target, omega, dt) {
 
 export function initCamera(aspect) {
   cam.bridgeView = 0
+  cam.drive = null
   const c = data.world.camera
   cam.ortho = new THREE.OrthographicCamera(-1, 1, 1, -1, c.near, c.far)
   cam.persp = new THREE.PerspectiveCamera(58, aspect, 0.12, 1400)
@@ -122,6 +125,7 @@ export function cycleCameraMode(dir = 1) {
   cam.modeIndex = (cam.modeIndex + (dir >= 0 ? 1 : n - 1)) % n
   const mode = CAMERA_MODES[cam.modeIndex]
   cam.modeId = mode.id
+  cam.drive = null
   cam.manualFootLook = false
   state.camera.mode = mode.id
 
@@ -164,7 +168,7 @@ export function updateProjection(aspect) {
   const mode = getCameraMode()
   if (mode.kind === 'persp') {
     cam.persp.aspect = Math.max(aspect, 0.01)
-    cam.persp.fov = (aspect < 0.8 ? 68 : 58) + (state.mode === 'vehicle' ? Math.min(6, Math.abs(state.player.speed || 0) * 0.12) : 0)
+    cam.persp.fov = (aspect < 0.8 ? 68 : 58) + (state.mode === 'vehicle' ? Math.min(6, (cam.drive?.pace ?? Math.abs(state.player.speed || 0)) * 0.12) : 0)
     cam.persp.updateProjectionMatrix()
     cam.camera = cam.persp
     return
@@ -246,8 +250,16 @@ export function updateCamera(dt, focus, velocity, aspect, collisionWorld = null)
   const frame = mode.id === 'chase' && !mounted && !state.interior && !cam.reducedMotion && !cam.manualFootLook && !cam.orbitHold
     ? traversalFrame(focus, velocity, cam.currentYaw, aspect) : null
   const footDistance = (c.footDistance ?? 6.2) + (frame?.pullback ?? 0)
-  const distance = mounted
-    ? (state.player.vehicle === 'skateboard' ? 7.2 + Math.min(1.6, Math.abs(state.player.speed || 0) * .08) : 13 + Math.min(4, Math.abs(state.player.speed || 0) * 0.12))
+  const ride = state.player.vehicle
+  const speed = Math.abs(state.player.speed || 0)
+  const drive = mounted && ride && ride !== 'skateboard' && ride !== 'scooter' &&
+    mode.id === 'chase' && cam.drivingView === 'chase' && !cam.orbitHold && !cam.reducedMotion && cam.feelIntensity > 0
+    ? driveFrame(cam.drive, {
+      vehicle: ride, x: focus.x, z: focus.z, yaw: focus.yaw ?? state.player.yaw, speed,
+    }, dt, aspect, cam.feelIntensity) : null
+  cam.drive = drive
+  const distance = drive ? drive.distance : mounted
+    ? (ride === 'skateboard' ? 7.2 + Math.min(1.6, speed * .08) : 13 + Math.min(4, speed * 0.12))
     : footDistance
   cam.chaseDistance = damp(cam.chaseDistance, distance * cam.pinch, frame && traversing ? 8 : 4, dt)
 
@@ -261,8 +273,8 @@ export function updateCamera(dt, focus, velocity, aspect, collisionWorld = null)
   // car and parked the ride under the bottom of the frame ("behind the screen").
   let laScale = mounted ? c.lookAheadVehicle : c.lookAheadFoot
   if (persp) laScale = mounted ? 0.07 : 0.12
-  const ax = clamp(velocity.x * laScale + (frame?.x ?? 0), -c.lookAheadMax, c.lookAheadMax)
-  const az = clamp(velocity.z * laScale + (frame?.z ?? 0), -c.lookAheadMax, c.lookAheadMax)
+  const ax = clamp(velocity.x * laScale + (frame?.x ?? drive?.offsetX ?? 0), -c.lookAheadMax, c.lookAheadMax)
+  const az = clamp(velocity.z * laScale + (frame?.z ?? drive?.offsetZ ?? 0), -c.lookAheadMax, c.lookAheadMax)
 
   // Chase: stay behind the actor. Free: Q/X orbit on foot; while driving it
   // drifts back behind the car once you stop looking around.
@@ -271,12 +283,12 @@ export function updateCamera(dt, focus, velocity, aspect, collisionWorld = null)
       // Driving: trail the car a touch through turns, so a corner reads as the
       // car turning rather than the whole street spinning. Steering belongs to
       // the car, so a lagging lens never changes what a key does.
-      const behind = (state.player.yaw || 0) + Math.PI
+      const behind = (drive?.yaw ?? state.player.yaw ?? 0) + Math.PI + (drive?.yawLead ?? 0)
       let dy = behind - cam.desiredYaw
       while (dy > Math.PI) dy -= Math.PI * 2
       while (dy < -Math.PI) dy += Math.PI * 2
-      cam.desiredYaw += dy * (1 - Math.exp(-4.5 * dt))
-      cam.desiredPitch = 0.38
+      cam.desiredYaw += dy * (1 - Math.exp(-(drive ? CHASE_TURN : 4.5) * dt))
+      cam.desiredPitch = drive?.pitch ?? 0.38
     } else {
       // On foot: only glide behind the walker when they are (near) stopped.
       // While moving we freeze the rig yaw so the screen-relative stick keeps a
@@ -312,7 +324,7 @@ export function updateCamera(dt, focus, velocity, aspect, collisionWorld = null)
     cam.desiredPitch = (c.pitchDeg || 55) * DEG
   }
 
-  const yawFollow = mode.id === 'chase' ? (mounted ? 16 : 14) : mode.kind === 'persp' ? 8 : 7.5
+  const yawFollow = mode.id === 'chase' ? (mounted ? CHASE_FOLLOW : 14) : mode.kind === 'persp' ? 8 : 7.5
   cam.currentYaw = damp(cam.currentYaw, cam.desiredYaw, yawFollow, dt)
   cam.pitch = damp(cam.pitch, cam.desiredPitch, 9, dt)
   state.camera.yaw = cam.currentYaw
@@ -343,7 +355,6 @@ export function updateCamera(dt, focus, velocity, aspect, collisionWorld = null)
   }
   cam.aimY = damp(cam.aimY ?? cam.target.y, focusY + aimLift, follow, dt)
   // A small head bob locked to footfalls: two dips per stride, scaled by gait.
-  const speed = Math.abs(state.player.speed || 0)
   const bobAllowed = persp && !mounted && !traversing && !cam.reducedMotion && cam.feelIntensity > 0 && speed > 0.3
   const bob = data.movement?.headBob || { walk: 0.012, run: 0.025 }
   const amplitude = (bob.walk + (bob.run - bob.walk) * (state.player.runBlend || 0)) * cam.feelIntensity

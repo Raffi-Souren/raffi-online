@@ -4,6 +4,7 @@
  */
 import * as THREE from 'three'
 import { hexToRgb } from './state.js'
+import { glazeCabin } from '../gen/vehicle-kit.js'
 
 const DATA_WIDTH = 8
 const HIDDEN_LAYER = 31
@@ -41,6 +42,7 @@ function bindRig(geometry, source) {
     markRange(rig, ud.parts.tail, ud.parts.tail.pivot, 5)
     markRange(rig, ud.parts.head, ud.parts.head.pivot, 6)
   } else {
+    if (ud.suspension) markRange(rig, { start: 0, end: ud.wheels[0].start }, { x: 0, y: ud.wheelRadius, z: 0 }, 12)
     for (const wheel of ud.wheels || []) markRange(rig, wheel, wheel.pivot, wheel.front ? 11 : 10)
   }
   geometry.setAttribute('actorRig', new THREE.Float32BufferAttribute(rig, 4))
@@ -102,13 +104,28 @@ vec3 rotateActorX(vec3 p, float a) {
 vec3 poseActor(vec3 p, bool isDirection) {
   float part = actorRig.w;
   if (part < 0.5) return p;
-  vec4 pose = readActor(6.0), body = readActor(7.0);
+  vec4 body = readActor(7.0);
   vec3 local = isDirection ? p : p - actorRig.xyz;
+  if (part > 11.5) {
+    if (all(equal(body.xyz, vec3(0.0)))) return p;
+    // Chassis rotates around the axle line. The same rig also feeds the
+    // shadow pass, and normals receive only the rotational component.
+    vec2 s = body.xy, c = sqrt(max(vec2(0.0), vec2(1.0) - s * s));
+    local.xy = vec2(local.x * c.y - local.y * s.y, local.y * c.y + local.x * s.y);
+    local.yz = vec2(local.y * c.x - local.z * s.x, local.z * c.x + local.y * s.x);
+    return isDirection ? local : local + actorRig.xyz + vec3(0.0, body.z, 0.0);
+  }
+  vec4 pose = readActor(6.0);
   if (part > 9.5) {
     local = rotateActorX(local, pose.x);
-    float steer = part > 10.5 ? pose.y : 0.0;
+    float steer = part > 10.5 ? pose.y + sign(actorRig.x) * body.w : 0.0;
     float c = cos(steer), s = sin(steer);
     local = vec3(local.x * c + local.z * s, local.y, -local.x * s + local.z * c);
+    if (!isDirection) {
+      vec4 travel = readActor(5.0);
+      vec2 side = actorRig.x > 0.0 ? travel.zw : travel.xy;
+      local.y += part > 10.5 ? side.y : side.x;
+    }
   } else {
     float angle = part < 1.5 ? pose.x : part < 2.5 ? pose.y : part < 3.5 ? pose.z : part < 4.5 ? pose.w : part < 5.5 ? (body.z > 0.5 ? body.x : 0.0) : body.y;
     local = rotateActorX(local, angle);
@@ -134,7 +151,7 @@ function patchMaterial(material, texture, capacity, depth = false) {
       shader.vertexShader = shader.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\nif (actorRegion.x > -0.5) vColor.rgb = readActor(actorRegion.x).rgb * actorRegion.y;')
     }
   }
-  material.customProgramCacheKey = () => `${cacheKey}:raffi-instanced-pose-v1:${depth ? 'depth' : 'colour'}`
+  material.customProgramCacheKey = () => `${cacheKey}:raffi-instanced-pose-v2:${depth ? 'depth' : 'colour'}`
   material.needsUpdate = true
 }
 
@@ -147,6 +164,9 @@ function createBatch(source, capacity, key, lodIndex = 0) {
   const rigSource = variant ? { userData: { ...source.userData, ...variant } } : source
   bindRig(geometry, rigSource)
   bindPalette(geometry, rigSource)
+  if (variant?.panes?.length && source.material.isMeshStandardMaterial && source.material.transparent) {
+    glazeCabin(geometry, variant.panes)
+  }
   const rows = new Float32Array(capacity)
   for (let i = 0; i < capacity; i++) rows[i] = i
   geometry.setAttribute('actorDataRow', new THREE.InstancedBufferAttribute(rows, 1))
@@ -193,10 +213,13 @@ function writeInstance(batch, mesh, index) {
     palette = [hexToRgb(ud.paint?.[0] || '#ffffff'), hexToRgb(ud.paint?.[1] || '#ffffff'),
       scale(tail, pose[2] ?? 0.35), scale(strobe, litA), scale(strobeB, litB)]
   }
-  for (let slot = 0; slot < 6; slot++) {
+  for (let slot = 0; slot < (ud.rig ? 6 : 5); slot++) {
     const color = palette[slot] || { r: 1, g: 1, b: 1 }
     batch.values.set([color.r, color.g, color.b, 1], offset + slot * 4)
   }
+  // Cars use the spare sixth palette texel for four corner offsets.
+  // Two-wheel rigs keep the texture's initial zeros.
+  if (ud.suspension) batch.values.set(ud.suspension.travel, offset + 20)
   batch.values.set(pose, offset + 24)
   batch.values.set(ud.instanceBody || [0, 0, 0, 0], offset + 28)
   batch.mesh.setMatrixAt(index, mesh.matrixWorld)

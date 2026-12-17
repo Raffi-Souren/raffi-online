@@ -683,7 +683,7 @@ export function buildAtlas(blocks, dialogue, seed = 'atlas') {
     const { px: cx, py: cy } = rect
     const glass = name.includes('glass') || name === 'window-reflection' || name === 'record-window'
     const smooth = glass || name === 'water'
-    const vehicleSurface = { 'car-paint': [72,125], 'car-glass': [31,140], 'car-rubber': [224,0], 'car-chrome': [46,255] }[name]
+    const vehicleSurface = { 'car-paint': [61,162], 'car-glass': [27,87], 'car-rubber': [224,0], 'car-chrome': [46,255] }[name]
     const roughness = vehicleSurface?.[0] ?? (smooth ? 67 : name === 'white' ? 158 : name.includes('panel') ? 154 : 226)
     const metalness = vehicleSurface?.[1] ?? (name.includes('corrugated') || name.includes('panel') ? 64 : 0)
     // Three reads roughness from G and metalness from B, so both channels

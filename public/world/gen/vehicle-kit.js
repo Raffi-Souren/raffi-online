@@ -18,7 +18,7 @@ function append(builder, geometry, color, tile) {
     builder.normals.push(n.getX(i), n.getY(i), n.getZ(i))
     const uv = builder.atlas.uvAt(tile, (p.getX(i) + p.getZ(i)) % 1 * .45 + .5, p.getY(i) % 1 * .45 + .5)
     builder.uvs.push(...uv)
-    const shade = n.getY(i) < -.5 ? .82 : 1
+    const shade = (n.getY(i) < -.5 ? .82 : 1) * (.71 + .29 * THREE.MathUtils.smoothstep(p.getY(i), .2, .91))
     builder.col.push(rgb.r * shade, rgb.g * shade, rgb.b * shade)
   }
   for (const i of index) builder.idx.push(start + remap.get(i))
@@ -64,9 +64,31 @@ function panel(builder, points, color, tile, inset = 0) {
   builder.quad(points, color, tile)
 }
 
-function rod(builder, a, b, width, color, tile) {
+// Reuse the four vertices of each narrow sun strip for the near, physical
+// batch. The driver and dashboard must draw before the tinted glass in the
+// same submission. The simulation mesh retains the open sight lines.
+export function glazeCabin(geometry, panes) {
+  const { position, color } = geometry.attributes
+  const rgba = new THREE.BufferAttribute(new Float32Array(color.count * 4), 4)
+  for (let i = 0; i < color.count; i++) rgba.setXYZW(i, color.getX(i), color.getY(i), color.getZ(i), 1)
+  const indices = geometry.index.array
+  for (let i = panes.length - 1; i >= 0; i--) {
+    const { start, index, corners } = panes[i]
+    for (const [j, point] of corners.entries()) {
+      position.setXYZ(start + j, point.x, point.y, point.z)
+      const top = point.y > (corners[0].y + corners[2].y) / 2
+      rgba.setXYZW(start + j, .58, top ? 1.35 : .98, top ? 2.7 : 1.54, top ? .74 : .42)
+    }
+    const face = indices.slice(index, index + 6)
+    indices.copyWithin(index, index + 6)
+    indices.set(face, indices.length - 6)
+  }
+  geometry.setAttribute('color', rgba)
+}
+
+function rod(builder, a, b, width, color, tile, caps = true) {
   const start = builder.vertCount
-  builder.cylinder({ r: width / 2, h: Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z), seg: 6, color, rect: tile })
+  builder.cylinder({ r: width / 2, h: Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z), seg: 6, color, rect: tile, caps })
   const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(b.x - a.x, b.y - a.y, b.z - a.z).normalize())
   const p = new THREE.Vector3(), n = new THREE.Vector3()
   for (let i = start; i < builder.vertCount; i++) {
@@ -119,9 +141,21 @@ export function appendSteeringWheel(b, seat) {
   const rubber = b.atlas.uv('car-rubber'), chrome = b.atlas.uv('car-chrome')
   const rim = new THREE.TorusGeometry(.17 * scale, .022 * scale, 4, 12)
   append(b, rim.rotateX(.38).translate(x, y, z), '#232932', rubber)
-  rod(b, v(x, y, z), v(x, seat.belt - .03, seat.cabFront - .04), .058, '#30353b', rubber)
+  // Both ends of the column are inside the hub and dashboard.
+  rod(b, v(x, y, z), v(x, seat.belt - .03, seat.cabFront - .04), .058, '#30353b', rubber, false)
   b.box({ x, y, z, w: .32 * scale, h: .028, d: .024, color: '#838f98', rect: chrome })
   b.box({ x, y, z, w: .12 * scale, h: .075 * scale, d: .05, color: '#343d46', rect: rubber })
+}
+
+// Hide daylight through both wheel wells, even at full droop. Run one
+// inner sill the length of each side so oblique views never see through.
+export function appendWheelLiners(b, silhouette) {
+  const { wheelRadius: r, wheelbase, trackWidth, wheelWidth } = silhouette
+  for (const side of [-1, 1]) {
+    b.box({ x: side * (trackWidth / 2 - wheelWidth / 2 - .025), y: 1.4 * r,
+      w: .01, h: 1.35 * r + .06, d: wheelbase + 2 * r + .43, faces: [side > 0 ? 'east' : 'west'],
+      color: '#858585', rect: b.atlas.uv('car-rubber') })
+  }
 }
 
 export function buildStreetVehicle({ archetype, appearance = {}, silhouette: S, length, width, paint, atlas, lighting, detail = true }) {
@@ -209,9 +243,9 @@ export function buildStreetVehicle({ archetype, appearance = {}, silhouette: S, 
   }, bodyColor))
   box({ x: 0, y: .24, z: 0, w: width * .7, h: .14, d: S.wheelbase + .3 })
 
-  // Use a sun strip and a dark dashboard lip up close so the occupants read
-  // through the front and side windows, without sorted transparency. Distant
-  // cars keep their solid reflective glass.
+  // Performance keeps the glass strips and dark dashboard lip. The physical
+  // batch can extend each strip to a whole pane with the same triangle count.
+  const panes = []
   cabinRanges.push(range(b, () => {
     round({ x: 0, y: roof - .035, z: (roofFront + roofRear) / 2, w: roofW * 2 + .09, h: .105, d: roofFront - roofRear + .1, r: .045 }, roofColor)
     for (const side of [-1, 1]) {
@@ -225,6 +259,7 @@ export function buildStreetVehicle({ archetype, appearance = {}, silhouette: S, 
   if (detail) {
     const [a, d, e, f] = front
     panel(b, [a, d, strip(d, e, .12), strip(a, f, .12)], '#1d2931', rubber)
+    panes.push({ start: b.vertCount, index: b.idx.length, corners: [strip(a, f, .12), strip(d, e, .12), e, f] })
     panel(b, [strip(a, f, .88), strip(d, e, .88), e, f], '#b7d8e1', glass)
     // Recess the cockpit below the belt. The hood used to continue
     // through the driver and would hide the lower half of the rim.
@@ -235,6 +270,7 @@ export function buildStreetVehicle({ archetype, appearance = {}, silhouette: S, 
         faces: ['up', z === dash ? 'north' : 'south'] }, '#303b46')
     }
     appendSteeringWheel(b, driverSeat)
+    appendWheelLiners(b, S)
     // Seat backs are dark even when an empty car is seen against a bright sky.
     for (const side of [-1, 1]) {
       box({ x: side * width * .415, y: belt - .07, z: (seatBack + dash) / 2,
@@ -257,6 +293,7 @@ export function buildStreetVehicle({ archetype, appearance = {}, silhouette: S, 
       const bottom = tile === glass ? belt + .055 : belt - .01
       const points = [v(side * (cabW + .006), bottom, rearZ), v(side * (cabW + .006), bottom, frontZ), v(side * (roofW + .015), roof - .085, topFront), v(side * (roofW + .015), roof - .085, topRear)]
       if (detail && tile === glass && frontZ > roofFront - .1) {
+        panes.push({ start: b.vertCount, index: b.idx.length, corners: side > 0 ? points.toReversed() : points.slice() })
         points[2] = strip(points[1], points[2], .09)
         points[3] = strip(points[0], points[3], .09)
       }
@@ -380,6 +417,6 @@ export function buildStreetVehicle({ archetype, appearance = {}, silhouette: S, 
   // No alpha blob is embedded in the body: physical tire contact and the
   // renderer's cheap fallback shadow own grounding without translucent faces.
   const geometry = b.build()
-  return { geometry, driverSeat, windshield: front, paintRanges: { hull: hullRanges, cabin: cabinRanges }, wheels, lights: { head: heads, tail: tails }, strobe, strobeB, strobeColors, roofHeight: roof,
+  return { geometry, driverSeat, apron, panes, windshield: front, paintRanges: { hull: hullRanges, cabin: cabinRanges }, wheels, lights: { head: heads, tail: tails }, strobe, strobeB, strobeColors, roofHeight: roof,
     basePositions: new Float32Array(geometry.attributes.position.array), baseNormals: new Float32Array(geometry.attributes.normal.array) }
 }

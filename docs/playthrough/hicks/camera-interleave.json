@@ -1,0 +1,1025 @@
+{
+  "method": "Single process per World build. After one warmup group, alternate camera poses in ABBA order for 40 pairs at 390 × 844 Performance. Reconstruct both lens poses from the primary captures, holding all else including time equal within each pair. Ground culling, batching and presentation prepared before timed renderFrame + GL finish. Results show camera-dependent fill cost on this software stack. Separate from cross-compile test.",
+  "summary": [
+    {
+      "world": "before",
+      "before": {
+        "wait": 49.29,
+        "cpu": 93.6,
+        "tris": [
+          13254
+        ],
+        "draws": [
+          18
+        ]
+      },
+      "after": {
+        "wait": 49.7,
+        "cpu": 93.33,
+        "tris": [
+          13250
+        ],
+        "draws": [
+          18
+        ]
+      },
+      "pairMedianMs": -0.35,
+      "pairMedianCpuMs": -1.11,
+      "positivePairs": 19,
+      "total": 40
+    },
+    {
+      "world": "after",
+      "before": {
+        "wait": 37.46,
+        "cpu": 69.39,
+        "tris": [
+          13246
+        ],
+        "draws": [
+          18
+        ]
+      },
+      "after": {
+        "wait": 37.79,
+        "cpu": 70.45,
+        "tris": [
+          13242
+        ],
+        "draws": [
+          18
+        ]
+      },
+      "pairMedianMs": -0.52,
+      "pairMedianCpuMs": -0.71,
+      "positivePairs": 18,
+      "total": 40
+    }
+  ],
+  "samples": {
+    "before": [
+      {
+        "camera": "before",
+        "t": 10.068,
+        "wait": 50.55,
+        "cpu": 95.25
+      },
+      {
+        "camera": "after",
+        "t": 10.068,
+        "wait": 48.29,
+        "cpu": 91.65
+      },
+      {
+        "camera": "after",
+        "t": 10.102,
+        "wait": 49.95,
+        "cpu": 93.62
+      },
+      {
+        "camera": "before",
+        "t": 10.102,
+        "wait": 52.34,
+        "cpu": 98.68
+      },
+      {
+        "camera": "before",
+        "t": 10.136,
+        "wait": 50.03,
+        "cpu": 93.95
+      },
+      {
+        "camera": "after",
+        "t": 10.136,
+        "wait": 48.79,
+        "cpu": 91.36
+      },
+      {
+        "camera": "after",
+        "t": 10.17,
+        "wait": 51.69,
+        "cpu": 97.21
+      },
+      {
+        "camera": "before",
+        "t": 10.17,
+        "wait": 47.38,
+        "cpu": 90.89
+      },
+      {
+        "camera": "before",
+        "t": 10.204,
+        "wait": 48.27,
+        "cpu": 92.07
+      },
+      {
+        "camera": "after",
+        "t": 10.204,
+        "wait": 50.72,
+        "cpu": 96.3
+      },
+      {
+        "camera": "after",
+        "t": 10.238,
+        "wait": 48.44,
+        "cpu": 90.1
+      },
+      {
+        "camera": "before",
+        "t": 10.238,
+        "wait": 48.94,
+        "cpu": 95.43
+      },
+      {
+        "camera": "before",
+        "t": 10.272,
+        "wait": 61.15,
+        "cpu": 115.97
+      },
+      {
+        "camera": "after",
+        "t": 10.272,
+        "wait": 53.47,
+        "cpu": 102.36
+      },
+      {
+        "camera": "after",
+        "t": 10.306000000000001,
+        "wait": 48.5,
+        "cpu": 92.28
+      },
+      {
+        "camera": "before",
+        "t": 10.306000000000001,
+        "wait": 50.46,
+        "cpu": 95.58
+      },
+      {
+        "camera": "before",
+        "t": 10.34,
+        "wait": 52.3,
+        "cpu": 96.54
+      },
+      {
+        "camera": "after",
+        "t": 10.34,
+        "wait": 50.08,
+        "cpu": 95.33
+      },
+      {
+        "camera": "after",
+        "t": 10.374,
+        "wait": 39.49,
+        "cpu": 73.08
+      },
+      {
+        "camera": "before",
+        "t": 10.374,
+        "wait": 47.23,
+        "cpu": 89.2
+      },
+      {
+        "camera": "before",
+        "t": 10.408,
+        "wait": 44.29,
+        "cpu": 80.14
+      },
+      {
+        "camera": "after",
+        "t": 10.408,
+        "wait": 46.27,
+        "cpu": 81
+      },
+      {
+        "camera": "after",
+        "t": 10.442,
+        "wait": 43.35,
+        "cpu": 72.47
+      },
+      {
+        "camera": "before",
+        "t": 10.442,
+        "wait": 37.54,
+        "cpu": 69.77
+      },
+      {
+        "camera": "before",
+        "t": 10.476,
+        "wait": 40.43,
+        "cpu": 76.37
+      },
+      {
+        "camera": "after",
+        "t": 10.476,
+        "wait": 41.01,
+        "cpu": 75.36
+      },
+      {
+        "camera": "after",
+        "t": 10.51,
+        "wait": 36.14,
+        "cpu": 66.96
+      },
+      {
+        "camera": "before",
+        "t": 10.51,
+        "wait": 41.5,
+        "cpu": 70.11
+      },
+      {
+        "camera": "before",
+        "t": 10.544,
+        "wait": 45.16,
+        "cpu": 82.89
+      },
+      {
+        "camera": "after",
+        "t": 10.544,
+        "wait": 50.51,
+        "cpu": 93.54
+      },
+      {
+        "camera": "after",
+        "t": 10.578,
+        "wait": 49.45,
+        "cpu": 93.13
+      },
+      {
+        "camera": "before",
+        "t": 10.578,
+        "wait": 49,
+        "cpu": 92.1
+      },
+      {
+        "camera": "before",
+        "t": 10.612,
+        "wait": 47.43,
+        "cpu": 90.54
+      },
+      {
+        "camera": "after",
+        "t": 10.612,
+        "wait": 52.2,
+        "cpu": 100.13
+      },
+      {
+        "camera": "after",
+        "t": 10.646,
+        "wait": 53.68,
+        "cpu": 100.43
+      },
+      {
+        "camera": "before",
+        "t": 10.646,
+        "wait": 57.38,
+        "cpu": 98.6
+      },
+      {
+        "camera": "before",
+        "t": 10.68,
+        "wait": 49.83,
+        "cpu": 93.88
+      },
+      {
+        "camera": "after",
+        "t": 10.68,
+        "wait": 48.08,
+        "cpu": 92.1
+      },
+      {
+        "camera": "after",
+        "t": 10.714,
+        "wait": 46.23,
+        "cpu": 88.53
+      },
+      {
+        "camera": "before",
+        "t": 10.714,
+        "wait": 50.59,
+        "cpu": 96.23
+      },
+      {
+        "camera": "before",
+        "t": 10.748,
+        "wait": 48.08,
+        "cpu": 91.22
+      },
+      {
+        "camera": "after",
+        "t": 10.748,
+        "wait": 48.37,
+        "cpu": 92.16
+      },
+      {
+        "camera": "after",
+        "t": 10.782,
+        "wait": 48.02,
+        "cpu": 90.92
+      },
+      {
+        "camera": "before",
+        "t": 10.782,
+        "wait": 48.66,
+        "cpu": 93.47
+      },
+      {
+        "camera": "before",
+        "t": 10.816,
+        "wait": 50.11,
+        "cpu": 91.65
+      },
+      {
+        "camera": "after",
+        "t": 10.816,
+        "wait": 50.34,
+        "cpu": 94.47
+      },
+      {
+        "camera": "after",
+        "t": 10.85,
+        "wait": 50.44,
+        "cpu": 95.91
+      },
+      {
+        "camera": "before",
+        "t": 10.85,
+        "wait": 50.64,
+        "cpu": 95.28
+      },
+      {
+        "camera": "before",
+        "t": 10.884,
+        "wait": 48.8,
+        "cpu": 91.86
+      },
+      {
+        "camera": "after",
+        "t": 10.884,
+        "wait": 50.38,
+        "cpu": 96.48
+      },
+      {
+        "camera": "after",
+        "t": 10.918,
+        "wait": 55.05,
+        "cpu": 97
+      },
+      {
+        "camera": "before",
+        "t": 10.918,
+        "wait": 46.99,
+        "cpu": 89.44
+      },
+      {
+        "camera": "before",
+        "t": 10.952,
+        "wait": 47.02,
+        "cpu": 89.27
+      },
+      {
+        "camera": "after",
+        "t": 10.952,
+        "wait": 48.2,
+        "cpu": 91.99
+      },
+      {
+        "camera": "after",
+        "t": 10.986,
+        "wait": 54.2,
+        "cpu": 104.25
+      },
+      {
+        "camera": "before",
+        "t": 10.986,
+        "wait": 51.25,
+        "cpu": 98.24
+      },
+      {
+        "camera": "before",
+        "t": 11.02,
+        "wait": 64.49,
+        "cpu": 121.73
+      },
+      {
+        "camera": "after",
+        "t": 11.02,
+        "wait": 124.91,
+        "cpu": 200.79
+      },
+      {
+        "camera": "after",
+        "t": 11.054,
+        "wait": 45.5,
+        "cpu": 80.86
+      },
+      {
+        "camera": "before",
+        "t": 11.054,
+        "wait": 48.5,
+        "cpu": 82.36
+      },
+      {
+        "camera": "before",
+        "t": 11.088000000000001,
+        "wait": 45.68,
+        "cpu": 80.43
+      },
+      {
+        "camera": "after",
+        "t": 11.088000000000001,
+        "wait": 41.23,
+        "cpu": 77.32
+      },
+      {
+        "camera": "after",
+        "t": 11.122,
+        "wait": 50.05,
+        "cpu": 95.66
+      },
+      {
+        "camera": "before",
+        "t": 11.122,
+        "wait": 54.24,
+        "cpu": 101.85
+      },
+      {
+        "camera": "before",
+        "t": 11.156,
+        "wait": 50.25,
+        "cpu": 95.51
+      },
+      {
+        "camera": "after",
+        "t": 11.156,
+        "wait": 52.81,
+        "cpu": 93.86
+      },
+      {
+        "camera": "after",
+        "t": 11.19,
+        "wait": 50.54,
+        "cpu": 95.13
+      },
+      {
+        "camera": "before",
+        "t": 11.19,
+        "wait": 55.7,
+        "cpu": 102.17
+      },
+      {
+        "camera": "before",
+        "t": 11.224,
+        "wait": 57.81,
+        "cpu": 105.78
+      },
+      {
+        "camera": "after",
+        "t": 11.224,
+        "wait": 52.83,
+        "cpu": 99.13
+      },
+      {
+        "camera": "after",
+        "t": 11.258,
+        "wait": 47.91,
+        "cpu": 91.53
+      },
+      {
+        "camera": "before",
+        "t": 11.258,
+        "wait": 50.15,
+        "cpu": 95.69
+      },
+      {
+        "camera": "before",
+        "t": 11.292,
+        "wait": 49.55,
+        "cpu": 93.65
+      },
+      {
+        "camera": "after",
+        "t": 11.292,
+        "wait": 55.37,
+        "cpu": 99.64
+      },
+      {
+        "camera": "after",
+        "t": 11.326,
+        "wait": 47.12,
+        "cpu": 89.75
+      },
+      {
+        "camera": "before",
+        "t": 11.326,
+        "wait": 49.03,
+        "cpu": 93.55
+      },
+      {
+        "camera": "before",
+        "t": 11.36,
+        "wait": 47.89,
+        "cpu": 91.64
+      },
+      {
+        "camera": "after",
+        "t": 11.36,
+        "wait": 48.99,
+        "cpu": 92.86
+      },
+      {
+        "camera": "after",
+        "t": 11.394,
+        "wait": 52.64,
+        "cpu": 100.06
+      },
+      {
+        "camera": "before",
+        "t": 11.394,
+        "wait": 51.18,
+        "cpu": 97.2
+      }
+    ],
+    "after": [
+      {
+        "camera": "before",
+        "t": 10.068,
+        "wait": 37.27,
+        "cpu": 68.66
+      },
+      {
+        "camera": "after",
+        "t": 10.068,
+        "wait": 45.94,
+        "cpu": 86.21
+      },
+      {
+        "camera": "after",
+        "t": 10.102,
+        "wait": 42.32,
+        "cpu": 70.44
+      },
+      {
+        "camera": "before",
+        "t": 10.102,
+        "wait": 38.19,
+        "cpu": 71.29
+      },
+      {
+        "camera": "before",
+        "t": 10.136,
+        "wait": 38.88,
+        "cpu": 72.2
+      },
+      {
+        "camera": "after",
+        "t": 10.136,
+        "wait": 51.25,
+        "cpu": 96.81
+      },
+      {
+        "camera": "after",
+        "t": 10.17,
+        "wait": 39.89,
+        "cpu": 74.53
+      },
+      {
+        "camera": "before",
+        "t": 10.17,
+        "wait": 36.78,
+        "cpu": 68.73
+      },
+      {
+        "camera": "before",
+        "t": 10.204,
+        "wait": 36.99,
+        "cpu": 68.37
+      },
+      {
+        "camera": "after",
+        "t": 10.204,
+        "wait": 37.74,
+        "cpu": 72.7
+      },
+      {
+        "camera": "after",
+        "t": 10.238,
+        "wait": 36.28,
+        "cpu": 67.6
+      },
+      {
+        "camera": "before",
+        "t": 10.238,
+        "wait": 41.24,
+        "cpu": 76.23
+      },
+      {
+        "camera": "before",
+        "t": 10.272,
+        "wait": 37.1,
+        "cpu": 69.25
+      },
+      {
+        "camera": "after",
+        "t": 10.272,
+        "wait": 37.54,
+        "cpu": 73.34
+      },
+      {
+        "camera": "after",
+        "t": 10.306000000000001,
+        "wait": 36.47,
+        "cpu": 68.1
+      },
+      {
+        "camera": "before",
+        "t": 10.306000000000001,
+        "wait": 38.8,
+        "cpu": 72.9
+      },
+      {
+        "camera": "before",
+        "t": 10.34,
+        "wait": 43.59,
+        "cpu": 71.89
+      },
+      {
+        "camera": "after",
+        "t": 10.34,
+        "wait": 36.76,
+        "cpu": 69.48
+      },
+      {
+        "camera": "after",
+        "t": 10.374,
+        "wait": 46.26,
+        "cpu": 84.79
+      },
+      {
+        "camera": "before",
+        "t": 10.374,
+        "wait": 51.74,
+        "cpu": 89.57
+      },
+      {
+        "camera": "before",
+        "t": 10.408,
+        "wait": 42.97,
+        "cpu": 78.77
+      },
+      {
+        "camera": "after",
+        "t": 10.408,
+        "wait": 42.51,
+        "cpu": 78.97
+      },
+      {
+        "camera": "after",
+        "t": 10.442,
+        "wait": 35.14,
+        "cpu": 66.71
+      },
+      {
+        "camera": "before",
+        "t": 10.442,
+        "wait": 49.33,
+        "cpu": 86.61
+      },
+      {
+        "camera": "before",
+        "t": 10.476,
+        "wait": 37.16,
+        "cpu": 69.19
+      },
+      {
+        "camera": "after",
+        "t": 10.476,
+        "wait": 58.24,
+        "cpu": 103.43
+      },
+      {
+        "camera": "after",
+        "t": 10.51,
+        "wait": 48.93,
+        "cpu": 83.47
+      },
+      {
+        "camera": "before",
+        "t": 10.51,
+        "wait": 36.77,
+        "cpu": 68.92
+      },
+      {
+        "camera": "before",
+        "t": 10.544,
+        "wait": 37.8,
+        "cpu": 69.07
+      },
+      {
+        "camera": "after",
+        "t": 10.544,
+        "wait": 56.75,
+        "cpu": 102.16
+      },
+      {
+        "camera": "after",
+        "t": 10.578,
+        "wait": 43.23,
+        "cpu": 71.58
+      },
+      {
+        "camera": "before",
+        "t": 10.578,
+        "wait": 37.97,
+        "cpu": 69.53
+      },
+      {
+        "camera": "before",
+        "t": 10.612,
+        "wait": 35.09,
+        "cpu": 65.9
+      },
+      {
+        "camera": "after",
+        "t": 10.612,
+        "wait": 39.04,
+        "cpu": 70.47
+      },
+      {
+        "camera": "after",
+        "t": 10.646,
+        "wait": 35.45,
+        "cpu": 66.11
+      },
+      {
+        "camera": "before",
+        "t": 10.646,
+        "wait": 37.73,
+        "cpu": 70.81
+      },
+      {
+        "camera": "before",
+        "t": 10.68,
+        "wait": 36.17,
+        "cpu": 67.16
+      },
+      {
+        "camera": "after",
+        "t": 10.68,
+        "wait": 35.54,
+        "cpu": 66.3
+      },
+      {
+        "camera": "after",
+        "t": 10.714,
+        "wait": 35.94,
+        "cpu": 66.53
+      },
+      {
+        "camera": "before",
+        "t": 10.714,
+        "wait": 38.6,
+        "cpu": 70.55
+      },
+      {
+        "camera": "before",
+        "t": 10.748,
+        "wait": 37.57,
+        "cpu": 69.02
+      },
+      {
+        "camera": "after",
+        "t": 10.748,
+        "wait": 43.55,
+        "cpu": 77.67
+      },
+      {
+        "camera": "after",
+        "t": 10.782,
+        "wait": 38.52,
+        "cpu": 71.24
+      },
+      {
+        "camera": "before",
+        "t": 10.782,
+        "wait": 40.3,
+        "cpu": 72.49
+      },
+      {
+        "camera": "before",
+        "t": 10.816,
+        "wait": 42.76,
+        "cpu": 80.01
+      },
+      {
+        "camera": "after",
+        "t": 10.816,
+        "wait": 38.75,
+        "cpu": 67.75
+      },
+      {
+        "camera": "after",
+        "t": 10.85,
+        "wait": 35.08,
+        "cpu": 65.66
+      },
+      {
+        "camera": "before",
+        "t": 10.85,
+        "wait": 36.63,
+        "cpu": 68.16
+      },
+      {
+        "camera": "before",
+        "t": 10.884,
+        "wait": 37.33,
+        "cpu": 69.98
+      },
+      {
+        "camera": "after",
+        "t": 10.884,
+        "wait": 36.61,
+        "cpu": 67.84
+      },
+      {
+        "camera": "after",
+        "t": 10.918,
+        "wait": 37.16,
+        "cpu": 70.73
+      },
+      {
+        "camera": "before",
+        "t": 10.918,
+        "wait": 36.36,
+        "cpu": 67.9
+      },
+      {
+        "camera": "before",
+        "t": 10.952,
+        "wait": 39.55,
+        "cpu": 74.77
+      },
+      {
+        "camera": "after",
+        "t": 10.952,
+        "wait": 42.86,
+        "cpu": 78.64
+      },
+      {
+        "camera": "after",
+        "t": 10.986,
+        "wait": 39.73,
+        "cpu": 73.65
+      },
+      {
+        "camera": "before",
+        "t": 10.986,
+        "wait": 46.55,
+        "cpu": 86.84
+      },
+      {
+        "camera": "before",
+        "t": 11.02,
+        "wait": 37.13,
+        "cpu": 68.93
+      },
+      {
+        "camera": "after",
+        "t": 11.02,
+        "wait": 34.59,
+        "cpu": 64.94
+      },
+      {
+        "camera": "after",
+        "t": 11.054,
+        "wait": 35.34,
+        "cpu": 66.15
+      },
+      {
+        "camera": "before",
+        "t": 11.054,
+        "wait": 37.31,
+        "cpu": 70.07
+      },
+      {
+        "camera": "before",
+        "t": 11.088000000000001,
+        "wait": 37.35,
+        "cpu": 68.78
+      },
+      {
+        "camera": "after",
+        "t": 11.088000000000001,
+        "wait": 36.9,
+        "cpu": 68.22
+      },
+      {
+        "camera": "after",
+        "t": 11.122,
+        "wait": 34.97,
+        "cpu": 65.58
+      },
+      {
+        "camera": "before",
+        "t": 11.122,
+        "wait": 37.06,
+        "cpu": 67.97
+      },
+      {
+        "camera": "before",
+        "t": 11.156,
+        "wait": 35.01,
+        "cpu": 65.39
+      },
+      {
+        "camera": "after",
+        "t": 11.156,
+        "wait": 36.68,
+        "cpu": 66.51
+      },
+      {
+        "camera": "after",
+        "t": 11.19,
+        "wait": 36.02,
+        "cpu": 67.21
+      },
+      {
+        "camera": "before",
+        "t": 11.19,
+        "wait": 36.81,
+        "cpu": 68.7
+      },
+      {
+        "camera": "before",
+        "t": 11.224,
+        "wait": 39.85,
+        "cpu": 74.89
+      },
+      {
+        "camera": "after",
+        "t": 11.224,
+        "wait": 35.84,
+        "cpu": 66.32
+      },
+      {
+        "camera": "after",
+        "t": 11.258,
+        "wait": 45.23,
+        "cpu": 82.35
+      },
+      {
+        "camera": "before",
+        "t": 11.258,
+        "wait": 36.51,
+        "cpu": 68.28
+      },
+      {
+        "camera": "before",
+        "t": 11.292,
+        "wait": 35.39,
+        "cpu": 65.56
+      },
+      {
+        "camera": "after",
+        "t": 11.292,
+        "wait": 34.81,
+        "cpu": 65.28
+      },
+      {
+        "camera": "after",
+        "t": 11.326,
+        "wait": 91.77,
+        "cpu": 133.42
+      },
+      {
+        "camera": "before",
+        "t": 11.326,
+        "wait": 39.97,
+        "cpu": 72.05
+      },
+      {
+        "camera": "before",
+        "t": 11.36,
+        "wait": 35.98,
+        "cpu": 66.74
+      },
+      {
+        "camera": "after",
+        "t": 11.36,
+        "wait": 38.22,
+        "cpu": 71.89
+      },
+      {
+        "camera": "after",
+        "t": 11.394,
+        "wait": 37.85,
+        "cpu": 66.47
+      },
+      {
+        "camera": "before",
+        "t": 11.394,
+        "wait": 41.07,
+        "cpu": 74.31
+      }
+    ]
+  }
+}

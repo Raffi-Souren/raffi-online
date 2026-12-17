@@ -1,0 +1,107 @@
+/**
+ * The simulation owns the ground plane. Sprung mass moves relative to it,
+ * while the four hubs follow actual tire supports. No clock or renderer.
+ * [natural frequency Hz, damping ratio, pitch and roll travel in m at 1 g]
+ */
+const tuning = {
+  sedan: [1.68, .74, .045, .041],
+  compact: [1.88, .71, .039, .038],
+  wagon: [1.53, .72, .049, .043],
+  'coupe-sport': [2.16, .79, .033, .029],
+  'track-coupe': [2.55, .85, .026, .022],
+  'grand-tourer': [1.97, .78, .036, .032],
+  'compliance-sedan': [1.89, .78, .04, .036],
+  'yellow-cab': [1.45, .66, .052, .048],
+  'rideshare-sedan': [1.57, .73, .048, .044],
+  'rideshare-suv': [1.46, .74, .052, .055],
+  pickup: [1.59, .64, .057, .048],
+  van: [1.39, .69, .052, .058],
+  'delivery-truck': [1.32, .68, .056, .061],
+  'box-truck': [1.22, .65, .061, .068],
+  bus: [1.08, .73, .064, .071],
+}
+
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v))
+
+export function createSuspension(id, silhouette, length = silhouette.length, apron = .23) {
+  const [hz, damping, dive, lean] = tuning[id] || tuning.sedan
+  return {
+    omega: 2 * Math.PI * hz, damping, dive, lean,
+    halfTrack: silhouette.trackWidth / 2, halfBase: silhouette.wheelbase / 2, radius: silhouette.wheelRadius,
+    halfLength: length / 2, apron,
+    pitch: 0, roll: 0, heave: 0, pitchRate: 0, rollRate: 0, heaveRate: 0,
+    lastY: undefined, lastSpeed: undefined, travel: [0, 0, 0, 0], steer: 0, split: 0,
+  }
+}
+
+/** One fixed step. A zero step plants the wheels after parking or a retry. */
+export function stepSuspension(s, dt, speed, steer, ride) {
+  const { halfTrack, halfBase, radius, halfLength } = s
+  const y = ride?.y ?? 0
+  const rack = dt > 0 ? ride?.steeringAngle ?? steer * .5 : 0
+  // Separate inner and outer road wheels aim at a common turning centre.
+  // Positive steer points toward local +X, the left seat.
+  const tangent = Math.tan(rack), offset = tangent * halfTrack / (2 * halfBase)
+  const left = Math.atan(tangent / (1 - offset)), right = Math.atan(tangent / (1 + offset))
+  s.steer = (left + right) / 2
+  s.split = (left - right) / 2
+
+  if (dt > 0) {
+    // Traffic follows splines and has no force integrator. Use its change of
+    // speed and turn radius, avoiding a false impulse when a pool car spawns.
+    const forward = ride?.longitudinalAccel ?? (speed - (s.lastSpeed ?? speed)) / dt
+    const across = ride?.lateralAccel ?? speed * speed * tangent / (2 * halfBase)
+    // Closed-form underdamped spring for a constant load over this time step.
+    const decay = s.damping * s.omega, freq = Math.sqrt(s.omega ** 2 - decay ** 2)
+    const e = Math.exp(-decay * dt), cos = e * Math.cos(freq * dt), sin = e * Math.sin(freq * dt) / freq
+    const spring = (angle, rate, goal) => {
+      const x = s[angle] - goal, v = s[rate]
+      s[angle] = goal + x * cos + (v + decay * x) * sin
+      s[rate] = v * cos - (decay * v + s.omega ** 2 * x) * sin
+    }
+    // +Z is forward. Positive pitch lowers the nose, positive roll lifts
+    // the left sill. The body lags the upward motion of a rising road.
+    spring('pitch', 'pitchRate', -clamp(forward / 9.81, -1, 1) * s.dive / halfBase)
+    spring('roll', 'rollRate', clamp(across / 9.81, -1, 1) * s.lean / halfTrack)
+    s.heave = clamp(s.heave + (s.lastY ?? y) - y, -.05, .10)
+    spring('heave', 'heaveRate', 0)
+  } else {
+    s.pitch = s.roll = s.heave = s.pitchRate = s.rollRate = s.heaveRate = 0
+  }
+  s.lastY = y
+  s.lastSpeed = speed
+
+  // Solve hub height along the chassis up vector in YXZ order. A tire
+  // drops out at full extension if a lip or the opposite axle holds it up.
+  const pitch = ride?.groundPitch ?? 0, roll = ride?.groundRoll ?? 0
+  const vertical = Math.cos(pitch) * Math.cos(roll)
+  const side = halfTrack * Math.sin(roll) * Math.cos(pitch), end = halfBase * Math.sin(pitch)
+  const rest = y + radius * (vertical - 1)
+  let clearance = -.06
+  for (let i = 0; i < 4; i++) {
+    const x = i < 2 ? -1 : 1, z = i % 2 ? 1 : -1
+    const support = ride?.tireSupport?.[i]
+    const travel = support == null ? 0 : clamp((support - rest - x * side + z * end) / vertical, -.17, .14)
+    s.travel[i] = travel
+    // Each arch has 7 cm of bump clearance. Hitting the stop lifts the
+    // sprung mass rather than letting the tire disappear into the fender.
+    clearance = Math.max(clearance, travel - .06 - x * halfTrack * s.roll + z * halfBase * s.pitch)
+  }
+  s.heave = Math.max(clearance, s.heave)
+
+  // On a steep flight the downhill end can still meet a raised sidewalk
+  // behind the tires. Pivot toward the high axle, using its bump travel.
+  // Release through the same springs when the pavement falls away.
+  if (ride?.bumperSupport && end !== 0) {
+    const rear = end < 0, i = rear ? 0 : 1
+    const corner = side + halfTrack * s.roll * vertical
+    const lip = Math.max(ride.bumperSupport[i] + corner, ride.bumperSupport[i + 2] - corner)
+    const height = y + (s.apron + s.heave) * vertical +
+      (rear ? 1 : -1) * halfLength * (Math.sin(pitch) + s.pitch * vertical)
+    const pivot = halfBase * .7
+    const correction = clamp((lip - height) / vertical, 0, .3) / (halfLength + pivot)
+    s.heave += pivot * correction
+    s.pitch += (rear ? 1 : -1) * correction
+  }
+  return s
+}

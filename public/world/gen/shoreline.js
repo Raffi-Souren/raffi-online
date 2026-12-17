@@ -1,5 +1,5 @@
 import { riverLanding } from '../game/landing-core.js'
-import { ROAD_Y, SIDEWALK_Y, emitPavement, emitSurfaceTiles } from './roads.js'
+import { ROAD_Y, SIDEWALK_Y, emitLaneDash, emitPavement, emitSurfaceTiles } from './roads.js'
 
 /** The city base used to continue twenty metres beyond the promenade. */
 export function promenadeInlet(world) {
@@ -124,7 +124,7 @@ function buildTurnaround(b, atlas, world, graph, colliders) {
   const length = join - startZ
   emitSurfaceTiles(b, { x, z: startZ + length / 2, w: 2 * hw, d: length, y: ROAD_Y, rect: road })
   for (let s = 6; s < length - 3; s += 9) {
-    b.plane({ x, z: startZ + s, y: ROAD_Y + .01, w: .28, d: 3, rect: atlas.uv('lane') })
+    emitLaneDash(b, atlas, x, startZ + s)
   }
   for (const side of [-1, 1]) {
     const walk = { x: x + side * (hw + sw / 2), z: startZ + length / 2, w: sw, d: length }

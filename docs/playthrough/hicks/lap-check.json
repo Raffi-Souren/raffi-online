@@ -1,0 +1,85 @@
+{
+  "width": 768,
+  "height": 480,
+  "tier": "balanced",
+  "traceTicks": 975,
+  "frameCount": 488,
+  "distinct": 488,
+  "simulationHz": 60,
+  "finish": 16.24202789039858,
+  "stage": "finish",
+  "split": 14.346595959098895,
+  "peakMainCalls": 91,
+  "peakMainTriangles": 35704,
+  "elapsedWallSeconds": 157.977797396,
+  "videoBytes": 2514066,
+  "seconds": 16.24,
+  "avgFrameRate": "6100/203",
+  "codec": "h264",
+  "profile": "High",
+  "format": "yuv420p",
+  "fastStart": true,
+  "fileSha256": "d16f2655783b396c7e1dd81b49d7d92b3631c2d63b6c5b1a095f660015da413e",
+  "traceSha256": "726b705365ffa82c7fffd3a8cf7a15a6cb7fb90a4836e8d9d715bd1393dbb894",
+  "decodedFrames": 488,
+  "brightnessRange": [
+    104.68359375,
+    129.0910590277778
+  ],
+  "repeatFrames": [],
+  "maxYawDeltaDegreesPerFrame": 1.7882803986782636,
+  "maxEyeDisplacementPerFrame": 0.8659768489789333,
+  "largestLumaChanges": [
+    {
+      "frame": 437,
+      "value": 12.716883680555556
+    },
+    {
+      "frame": 110,
+      "value": 12.543923611111111
+    },
+    {
+      "frame": 111,
+      "value": 12.537717013888889
+    },
+    {
+      "frame": 112,
+      "value": 11.887934027777778
+    },
+    {
+      "frame": 109,
+      "value": 11.877473958333333
+    },
+    {
+      "frame": 26,
+      "value": 11.639670138888889
+    }
+  ],
+  "medianLumaChange": 4.898567708333333,
+  "stages": [
+    [
+      0,
+      "approach"
+    ],
+    [
+      438,
+      "round"
+    ],
+    [
+      476,
+      "return"
+    ],
+    [
+      682,
+      "exit"
+    ],
+    [
+      860,
+      "straight"
+    ],
+    [
+      974,
+      "finish"
+    ]
+  ]
+}

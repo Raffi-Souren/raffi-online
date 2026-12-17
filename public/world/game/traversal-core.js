@@ -1,5 +1,6 @@
 /** Roof routes use the same authored surfaces for movement and rendering. */
 import { createFootJump, stepFootJump } from './locomotion-core.js'
+import { stairFace } from '../engine/ground-support.js'
 
 const STEP = 0.32
 const SHOULDER_RADIUS = 0.45
@@ -53,9 +54,16 @@ export function nearLoft(layout, p) {
   return Math.abs(p.x - layout.center.x) < 24 && Math.abs(p.z - layout.center.z) < 24
 }
 
-// Keep the existing spatial hash and ordering. Only these two footprints
-// stop blocking on foot at roof height. The last stair tread overlaps the lip.
+const nearby = []
+// Keep the existing spatial hash and ordering. Only the actor's sweep
+// sees a step face, so tires and smooth slopes keep their own support.
 export function traversalCollision(world, layout, p, s, bodies) {
+  const clearance = p.y + (s.grounded ? STEP : 0.001)
+  for (const c of world.query(p.x, p.z, 1, nearby)) {
+    if (c.type !== 'ramp' || !c.steps) continue
+    const face = stairFace(c, p, clearance, SHOULDER_RADIUS)
+    if (face) bodies.push(face)
+  }
   if (!layout) return world
   // Hagop has a custom mesh, outside the pedestrian rig registry. Keep the
   // circle on his floor and let the player brush past without a street bump.
@@ -69,7 +77,6 @@ export function traversalCollision(world, layout, p, s, bodies) {
     const top = o.y + (o.kind === 'solid' ? o.height : 1.9)
     if (o.y <= p.y + 0.4 && p.y < top && o.kind !== s.phase) bodies.push(o)
   }
-  const clearance = p.y + (s.grounded ? STEP : 0.001)
   return {
     query(x, z, radius, out) {
       const items = world.query(x, z, radius, out)
@@ -216,7 +223,9 @@ export function finishTraversal(s, p, cmd, dt, layout, baseY, tuning) {
       s.phase = 'ground'
     }
   }
-  p.y = stepFootJump(s, p.y, { jump: canJump && cmd.jump, jumpPressed: canJump && cmd.jumpPressed, floor }, dt, tuning)
+  // A jump on the tick we step up launches from the new tread.
+  const from = s.grounded ? Math.max(p.y, floor) : p.y
+  p.y = stepFootJump(s, from, { jump: canJump && cmd.jump, jumpPressed: canJump && cmd.jumpPressed, floor }, dt, tuning)
   s.surface = s.grounded && b ? b.id : null
   if (s.grounded) {
     s.grip = Math.min(1, s.grip + dt * 0.55)

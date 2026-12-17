@@ -384,6 +384,38 @@ try {
   assert.equal(report.jump.landing.grounded, true, 'failed to land: ' + JSON.stringify(report.jump))
   assert.ok(Math.abs(report.jump.landing.y - samples[0].y) < 0.01, 'ground height changed after landing')
 
+  // The phone must enter the live car, pause the clock and reset the
+  // actual chassis on retry. A free-drive exit must keep the driver there.
+  await page.keyboard.press('p')
+  await page.locator('#phone-river').click()
+  await page.getByRole('button', { name: /Run Hicks Hook/ }).click()
+  await page.waitForSelector('#hicks[data-stage="ready"]')
+  const atGrid = () => page.evaluate(() => {
+    const { state, playerModule } = window.__FEEL__
+    const v = playerModule.player.vehicle
+    return { id: v?.id, x: v?.x, z: v?.z, speed: v?.speed, mode: state.mode }
+  })
+  const grid = await atGrid()
+  assert.equal(grid.id, 'crib-car')
+  assert.equal(grid.mode, 'vehicle')
+  await hold(['w'], .9)
+  assert.ok((await atGrid()).z > grid.z + 1)
+  await page.waitForSelector('#hicks[data-stage="approach"]')
+  await capture('hicks-approach')
+  await page.keyboard.press('p')
+  await page.waitForSelector('#phone:not(.hidden)')
+  const time = await page.locator('#hicks b').textContent()
+  await page.keyboard.press('t')
+  assert.equal(await page.locator('#hicks b').textContent(), time)
+  await page.locator('#phone-close').click()
+  await page.keyboard.press('t')
+  await page.waitForSelector('#hicks[data-stage="ready"]')
+  assert.deepEqual(await atGrid(), grid)
+  await page.locator('#hicks button').last().click()
+  await page.waitForSelector('#hicks', { state: 'hidden' })
+  assert.deepEqual(await atGrid(), grid)
+  report.hicks = { grid, time }
+
   assert.deepEqual(errors, [])
   report.passed = true
 } catch (error) {

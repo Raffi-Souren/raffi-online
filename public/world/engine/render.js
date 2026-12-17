@@ -19,6 +19,8 @@ import { createRiverSky, riverTexture, RIVER } from './river-sky.js'
 import { createRain } from './rain.js'
 import { applyVehicleContact, shadowDue, updateDriverLight } from './vehicle-contact.js'
 import { createStreetDetails } from '../gen/street-details.js'
+import { ROAD_Y } from '../gen/roads.js'
+import { hicksTurnaround } from '../gen/shoreline.js'
 import { CSM_FAR, cascadeBoxVisible, cityFrustum, createChunkVisibility, staticChunkBox } from './city-visibility-core.js'
 import { feelState } from '../game/feel.js'
 import { PUDDLES } from './puddles.js'
@@ -406,6 +408,31 @@ function createWaterMaterial() {
   return material
 }
 
+// Broad variations in the asphalt break up the much smaller aggregate tile.
+// At Hicks, pairs of polished wheel paths flare out into the turning circle.
+// Use the existing wet-road noise and roughness sample, no new texture reads.
+const ASPHALT = /* glsl */ `
+  if (urbanSlot == 1.0 && vSurfaceUp > 0.9 && abs(vSurfaceWorld.y - ${ROAD_Y}) < 0.008 && vViewPosition.z < 105.0) {
+    vec2 road = vSurfaceWorld.xz;
+    float variation = basinNoise(road * vec2(0.22, 0.12));
+    float detail = 1.0 - smoothstep(52.0, 105.0, vViewPosition.z);
+    vec2 local = road - uHicks.xy;
+    float wear = 0.0;
+    if (abs(local.x) < uHicks.z) {
+      float radius = uHicks.z * 0.54;
+      float width = mix(uHicks.w, radius, smoothstep(-uHicks.z, 0.0, local.y));
+      float across = length(vec2(local.x, max(local.y, 0.0))) - width;
+      float tracks = abs(abs(across + (variation - 0.5) * 0.46) - 0.81);
+      wear = (1.0 - smoothstep(0.08, 0.55, tracks)) * (0.35 + 0.65 * variation);
+    }
+    // Restore aggregate contrast lost to the distant mip levels. The asphalt
+    // roughness averages 0.79. Leave the flat fallback texel alone as it loads.
+    float grit = clamp((roughnessFactor - 0.79) * 18.0, -0.21, 0.21) * smoothstep(0.76, 0.78, roughnessFactor);
+    diffuseColor.rgb *= 1.0 + detail * (0.56 * (variation - 0.5) + grit - 0.36 * wear);
+    roughnessFactor = clamp(roughnessFactor + detail * (0.58 * grit + 0.18 * (variation - 0.5) - 0.23 * wear), 0.28, 1.0);
+  }
+`
+
 /** Shared physical materials retain original geometry, vertex AO and atlas. */
 export function initMaterials(atlasTexture, channels = {}) {
   gfx.atlas = atlasTexture
@@ -448,9 +475,14 @@ export function initMaterials(atlasTexture, channels = {}) {
     debug: new THREE.MeshBasicMaterial({ color: 0x2ec4b6, wireframe: true, transparent: true, opacity: 0.6, fog: false, depthTest: false }),
   }
   const city = gfx.materials.opaque
+  const hicks = channels.urbanSurfaces && data.world?.roadGraph && hicksTurnaround(data.world)
   city.onBeforeCompile = (shader) => {
     shader.uniforms.uWetness = wetness
     shader.uniforms.uRainFilm = rainFilm
+    if (hicks) {
+      shader.uniforms.uHicks = { value: new THREE.Vector4(hicks.x, hicks.z, hicks.radius, data.world.roadGraph.laneWidth / 2) }
+      shader.fragmentShader = 'uniform vec4 uHicks;\n' + shader.fragmentShader
+    }
     shader.vertexShader = 'varying vec3 vSurfaceWorld;\nvarying float vSurfaceUp;\n' + shader.vertexShader
     shader.vertexShader = shader.vertexShader.replace('#include <worldpos_vertex>', `
       #include <worldpos_vertex>
@@ -460,6 +492,7 @@ export function initMaterials(atlasTexture, channels = {}) {
     shader.fragmentShader = PUDDLES + 'uniform float uWetness, uRainFilm;\nvarying vec3 vSurfaceWorld;\nvarying float vSurfaceUp;\n' + shader.fragmentShader
     shader.fragmentShader = shader.fragmentShader.replace('#include <roughnessmap_fragment>', `
       #include <roughnessmap_fragment>
+      ${hicks ? ASPHALT : ''}
       float surfaceWet = uWetness * vSurfaceUp * (1.0 - smoothstep(0.45, 1.6, vSurfaceWorld.y));
       roughnessFactor = mix(roughnessFactor, 0.14, surfaceWet);
       diffuseColor.rgb *= 1.0 - surfaceWet * 0.18;
@@ -469,10 +502,18 @@ export function initMaterials(atlasTexture, channels = {}) {
         diffuseColor.rgb *= 1.0 - 0.16 * uRainFilm - 0.26 * pool;
       }
     `)
+    // On a grazing MSAA edge the pixel centre can lie outside a short strip
+    // of road. Keep the lookup inside the covered part of the triangle so it
+    // cannot read another atlas material and draw bright seams across Hicks.
+    for (const stage of ['vertex', 'fragment']) {
+      const chunk = 'uv_pars_' + stage
+      shader[stage + 'Shader'] = shader[stage + 'Shader'].replace('#include <' + chunk + '>',
+        THREE.ShaderChunk[chunk].replace('varying vec2 vMapUv;', 'centroid varying vec2 vMapUv;'))
+    }
     applyUrbanSurfaceShader(shader, channels.urbanSurfaces)
     applyVehicleContact(shader)
   }
-  city.customProgramCacheKey = () => 'world-wet-ground-v3:' + !!channels.urbanSurfaces
+  city.customProgramCacheKey = () => 'world-wet-ground-v4:' + !!channels.urbanSurfaces + ':' + !!hicks
   gfx.materials.actor.onBeforeCompile = (shader) => {
     shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>', `
       #include <emissivemap_fragment>
@@ -1008,6 +1049,14 @@ export function feedQualityGovernor(frameMs, frames) {
   return changes
 }
 
+// Begin aerial perspective across the second block, while preserving a clear
+// foreground and the authored end colour. Short draw distances need more room
+// before the fade. The low tier retains its original depth range.
+export function streetFogNear(near, far, tier) {
+  if (!cinematicQuality(tier).atmosphere) return Math.min(near, far * .5)
+  return Math.min(near * (tier === 'balanced' ? .45 : .35), far * .5)
+}
+
 export function renderFrame(camera, frameTime) {
   const renderer = gfx.renderer
   updateAutomaticQuality(frameTime)
@@ -1024,7 +1073,9 @@ export function renderFrame(camera, frameTime) {
   const fog = gfx.scene.fog
   const nearBefore = fog.near, farBefore = fog.far
   const fogOffset = camera.isOrthographicCamera ? camera.userData.fogOffset || 0 : 0
-  fog.near = camera.isPerspectiveCamera && !state.interior ? Math.min(fog.near, camera.far * 0.5) : fog.near + fogOffset
+  fog.near = camera.isPerspectiveCamera && !state.interior
+    ? streetFogNear(fog.near, camera.far, gradeState?.enabled ? gfx.quality.tier : null)
+    : fog.near + fogOffset
   fog.far = camera.isPerspectiveCamera && !state.interior ? Math.min(fog.far, camera.far * 0.92) : fog.far + fogOffset
   renderer.render(gfx.scene, camera)
   const sceneCalls = renderer.info.render.calls
