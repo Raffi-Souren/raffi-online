@@ -388,6 +388,9 @@ try {
   // actual chassis on retry. A free-drive exit must keep the driver there.
   await page.keyboard.press('p')
   await page.locator('#phone-river').click()
+  await page.locator('#phone-cars').click()
+  await page.keyboard.press('Escape')
+  assert.equal(await page.locator('#phone-cars').evaluate(el => document.activeElement === el), true)
   await page.getByRole('button', { name: /Run Hicks Hook/ }).click()
   await page.waitForSelector('#hicks[data-stage="ready"]')
   const atGrid = () => page.evaluate(() => {

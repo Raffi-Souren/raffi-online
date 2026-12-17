@@ -16,6 +16,13 @@ import { lookKey, normalizeLook } from './player-look-core.js'
 
 const ONE_SHOTS = new Set(['interact', 'enter', 'exit', 'jab'])
 
+// Measured sole heights on both player rigs, in metres. Blending rotations
+// straightens the supporting knee slightly between idle, walk and run.
+function gaitSoleOffset({ idle, walk, run, sprint = 0 }) {
+  const clip = .023 * idle + .025 * walk - .056 * run - .008 * sprint
+  return clip + .065 * idle * walk + .16 * walk * run
+}
+
 /** Local wrist and shoe targets in metres relative to the tread. */
 export function scooterPose(ride) {
   const { bar } = ride.mesh.userData
@@ -226,6 +233,7 @@ export async function createPlayerCharacter(player, { tier = 'medium', surfaceRo
       if ((weights[name] || 0) > (weights[top] || 0)) top = name
     }
     stats.animation = top
+    return weights
   }
 
   /**
@@ -375,7 +383,8 @@ export async function createPlayerCharacter(player, { tier = 'medium', surfaceRo
         stats.groundOffset = groundOffset
         target.set(p.x, (move?.stair?.height ?? p.y ?? 0) + groundOffset, p.z)
         // Lean into turns and tip forward when accelerating (locomotion-core).
-        turn.set(p.pitch || 0, p.yaw, -(p.lean || 0), 'YXZ')
+        if (move?.stair) turn.set(0, p.yaw, 0, 'YXZ')
+        else turn.set(p.pitch || 0, p.yaw, -(p.lean || 0), 'YXZ')
         rotation.setFromEuler(turn)
       }
       if (transition) {
@@ -388,19 +397,21 @@ export async function createPlayerCharacter(player, { tier = 'medium', surfaceRo
       } else visual.position.copy(target)
       if (seat || bar) visual.quaternion.copy(rotation)
       else visual.quaternion.slerp(rotation, 1 - Math.exp(-18 * dt))
-      updateLensVisibility(state.mode, camera)
       interactionTime = Math.max(0, interactionTime - dt)
       const walking = !transition && interactionTime === 0 && !car && !vehicle
       jump.phase = gaitPhase
       jump.speed = Math.abs(p.speed || 0)
       jump.reduced = reducedMotion
       const pose = traversalPose(walking ? move : null, p.y, jump)
-      const step = walking && !pose && move?.stair && stairPose(move.stair, p.yaw, jump.speed, reducedMotion)
       if (!boarding && !transition && interactionTime === 0) {
         if (car) select('drive')
         else if (vehicle) select('idle')
-        else updateGait(Math.abs(p.speed || 0) * (pose ? 1 - (pose.plant ?? 1) : 1), dt)
+        else {
+          const weights = updateGait(jump.speed * (pose ? 1 - (pose.plant ?? 1) : 1), dt)
+          if (!pose && !move?.stair) visual.position.y += gaitIn * gaitSoleOffset(weights)
+        }
       }
+      updateLensVisibility(state.mode, camera)
       // Take last frame's layers off before the clip steps: three.js rewrites a
       // bone only when its animated value changes, and the board idle holds the
       // spine still, so a lean added every frame used to stack up while
@@ -416,14 +427,25 @@ export async function createPlayerCharacter(player, { tier = 'medium', surfaceRo
         const blend = gaitIn * (1 - (pose?.plant ?? 0))
         locomotion.gaitPose.update(gaitPhase, jump.speed, p.stride || 0, blend)
       }
-      if (step) loftPose.update(step, false)
+      // Aim the shoes with the rendered heading, which trails the controller
+      // briefly through turns. Keep the stair contact during a landing bend.
+      const step = walking && move?.stair && stairPose(move.stair, turn.setFromQuaternion(visual.quaternion, 'YXZ').y,
+        jump.speed, reducedMotion, gaitPhase)
+      if (step && !pose) loftPose.update(step, false)
       if (walking && !pose) detectFootfalls(Math.abs(p.speed || 0), dt, state.time || 0)
       else feet = null
       if (pose) {
         // The leg solver blends from a clip whose pelvis is already lowered.
         // Cancel that drop on the unplanted fraction during landing recovery
         // so the soles stay on the pavement while the knees absorb the weight.
-        if (move.phase === 'ground' && pose.plant > 0) {
+        if (step) {
+          pose.drop += step.drop * (1 - pose.drop / .24)
+          pose.plant = 1
+          for (let i = 0; i < 2; i++) {
+            pose.feet[i][0] = step.feet[i][0]
+            pose.feet[i][1] = step.feet[i][1]
+          }
+        } else if (move.phase === 'ground' && pose.plant > 0) {
           pose.feet[0][1] = pose.feet[1][1] = pose.drop * (1 - pose.plant) / pose.plant
         }
         loftPose.update(pose, move.phase === 'drift')

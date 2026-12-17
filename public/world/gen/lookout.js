@@ -2,7 +2,7 @@
 import { makeRng } from '../engine/state.js'
 import { emitBranch, emitLeafCluster } from './foliage.js'
 import { emitSurfaceTiles } from './roads.js'
-import { hicksTurnaround } from './shoreline.js'
+import { buildHarborView, hicksTurnaround } from './shoreline.js'
 
 const iron = '#29443e'
 const stone = '#d0c7b2'
@@ -103,6 +103,7 @@ export function buildLookout(set, atlas, world, district, graph, existing = []) 
   if (end?.edges.length !== 1 || end.edges[0].horizontal) return []
   const curb = graph.halfWidthAt(end.edges[0].lanes) + graph.sidewalkWidth
   const colliders = []
+  buildHarborView(set, world, stop)
   // Some lot seeds place a building on the outer lawn. Preserve its
   // footprint and room around the facade, including the tree crowns.
   const clear = (x, z, hx, hz) => !existing.some(c => {

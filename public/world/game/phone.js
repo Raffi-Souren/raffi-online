@@ -77,7 +77,22 @@ export function initPhone(options) {
   }
   document.getElementById('phone-close')?.addEventListener('click', () => deps.close())
   root.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); deps.close(); return }
+    if (event.key === 'Escape') {
+      event.preventDefault()
+      event.stopPropagation()
+      if (panel.dataset.phoneApp === 'cars') backToRiver()
+      else deps.close()
+      return
+    }
+    const tab = tabs.indexOf(event.target)
+    if (tab >= 0 && ['ArrowLeft', 'ArrowRight'].includes(event.key)) {
+      event.preventDefault()
+      event.stopPropagation()
+      const next = tabs[(tab + (event.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length]
+      next.focus()
+      show(next.dataset.phoneApp)
+      return
+    }
     // Let the scrollable app handle these before the game's movement keys.
     if (event.key.startsWith('Arrow') || event.code === 'Space') event.stopPropagation()
     if (event.key !== 'Tab') return
@@ -183,14 +198,18 @@ function radio() {
 function river() {
   const job = state.mission.active || gigSnapshot()
   const busy = Boolean(job || state.interior)
-  heading('East River', job ? 'Finish the job first.' : state.interior ? 'Step outside first.' : null)
+  heading('East River', job ? 'Finish the job first.' : state.interior ? 'Step outside first.' : deps.hicks?.progress().detail)
   if (deps.hicks) {
     const ready = deps.hicks.available()
-    row(deps.hicks.active() ? 'Retry Hicks Hook' : 'Run Hicks Hook', ready ?
-      'Loop the amber island and race back in your car or the Grand Tourer.' : 'Start from street level in free roam with no Heat.', () => {
-        deps.close()
-        deps.hicks.start()
-      }, { disabled: !ready })
+    const cars = ready ? deps.hicks.choices() : []
+    const ride = cars.find(car => car.current)
+    row(deps.hicks.active() ? 'Retry Hicks Hook' : 'Run Hicks Hook',
+      !ready ? 'Start on the street in free roam with no Heat.' :
+        ride ? ride.label + ' · ' + bestLabel(ride) : 'Choose a running car below.',
+      () => { deps.close(); ride.start() }, { disabled: !ride })
+    if (cars.length) {
+      row('Switch car', 'Pick a car and start at the line.', () => pickCar(cars)).id = 'phone-cars'
+    }
   }
   row('Board the boat', 'Ride or fish, then return to this spot.', deps.boardRiver, { disabled: busy })
   row('Route to the landing', 'Find the orange sun on Brooklyn Heights Promenade, west of the courts.', () => {
@@ -198,6 +217,33 @@ function river() {
     setObjective('EAST RIVER · BOARD AT THE SIGN')
     deps.close()
   }, { disabled: busy })
+}
+
+function bestLabel(car) {
+  return car.best ? 'Best ' + car.best.toFixed(2) + 's' : 'No time yet'
+}
+
+function backToRiver() {
+  show('river')
+  document.getElementById('phone-cars')?.focus()
+}
+
+function pickCar(cars) {
+  panel.replaceChildren()
+  panel.dataset.phoneApp = 'cars'
+  heading('Hicks Hook', 'Choose a car to start a new run. Your best time stays with each model.')
+  const back = row('Back to East River', null, backToRiver)
+  for (const car of cars) {
+    const detail = [car.mph + ' mph', bestLabel(car)]
+    if (car.current) detail.unshift('Selected')
+    const button = row(car.label, detail.join(' · '), () => {
+      deps.close()
+      car.start()
+    })
+    button.dataset.hicksCar = car.id
+  }
+  panel.scrollTop = 0
+  back.focus({ preventScroll: true })
 }
 
 function tapes() {

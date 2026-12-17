@@ -107,6 +107,47 @@ function start(route) {
   assert.equal(p.traversal, player.traversal)
 }
 
+test('the rising floor can catch a short hop before its apex without a negative landing bend', () => {
+  const s = createFootJump()
+  Object.assign(s, { grounded: false, phase: 'air', vy: .8 })
+  assert.equal(stepFootJump(s, 1.01, { floor: 1.03 }, 1 / 120), 1.03)
+  assert.equal(s.grounded, true)
+  assert.equal(s.squash, 0)
+})
+
+test('stair runs limit tread cadence on diagonals while a sideways stride keeps its full speed', () => {
+  for (const hz of [24, ...rates]) for (const side of [0, .6, 1]) for (const dir of [1, -1]) {
+    const forward = dir * Math.sqrt(1 - side * side)
+    assert.ok(restoreLoftSurface('stairs', -479, -167, Math.atan2(side, -forward)))
+    for (let i = 0; i < hz / 2; i++) tick(hz, { forward, side, run: true })
+    const { run } = p.traversal.stair
+    if (side === 1) assert.ok(Math.abs(p.speed - data.movement.runSpeed) < .001)
+    else {
+      const cadence = Math.abs(p.vz) / run
+      assert.ok(cadence > 6 && cadence <= 7.51)
+    }
+  }
+})
+
+test('short and held uphill hops catch the Blue Loft flight all the way through the horizontal sweep', () => {
+  for (const hz of [24, ...rates]) for (const run of [false, true]) {
+    for (let hold = 1; hold <= hz / 2; hold++) {
+      assert.ok(restoreLoftSurface('stairs', -478, -162, Math.PI))
+      for (let i = 0; i < hz / 2; i++) tick(hz, { run })
+      for (let i = 0; i < hz; i++) {
+        tick(hz, { run, jump: i < hold })
+        const floor = traversalFloor(LOFT, p.x, p.z, 9)
+        assert.ok(p.y >= floor - 1e-6, `${hz} Hz, ${hold} ticks held, shoes at ${p.y} below ${floor}`)
+        assert.ok(p.traversal.squash >= 0 && p.traversal.squash <= 1)
+        if (i === 0) assert.equal(p.traversal.phase, 'air')
+        if (!p.traversal.grounded) assert.equal(p.traversal.stair, null)
+      }
+      assert.equal(p.traversal.surface, 'stairs')
+      assert.ok(p.traversal.stair)
+    }
+  }
+})
+
 for (const route of ['stairs', 'escape', 'pipe']) {
   test('the ' + route + ' route reaches the roof at walking and running speed at all three rates', () => {
     const stuck = slideStats.stuckEvents

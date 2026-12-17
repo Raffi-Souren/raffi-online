@@ -1616,7 +1616,7 @@ function loop(now) {
       } else if ((keyboardAction || touchPrimary || spaceAction) && state.mode !== 'vehicle') {
         if (ctx.kind === 'loft') talkToKeeper(ctx.target)
         else if (ctx.kind === 'enter') {
-          const handoff = cam.reducedMotion ? null : beginDriverHandoff(ctx.target, state.player, world.collision, state.time)
+          const handoff = cam.reducedMotion || !playerCharacter ? null : beginDriverHandoff(ctx.target, state.player, world.collision, state.time)
           if (enterVehicle(ctx.target, handoff)) onRideMounted(ctx.target)
         }
         else if (ctx.kind === 'transit') void beginFastTravel(ctx.target)

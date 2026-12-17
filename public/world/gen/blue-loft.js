@@ -91,7 +91,6 @@ function stairs(b) {
       w: hx * 2, d: tread, h: rise, faces: ['up', 'south'], topColor: '#92877b',
       color: i % 9 === 0 ? brass : i % 2 ? '#54555b' : '#374753' })
   }
-  b.box({ x, z: -159.36, y: .46, w: 3.75, d: .08, h: .6, color: navy })
   for (const sign of [-1, 1]) {
     const edge = x + sign * (hx - .05)
     const p = (t, lift) => point(edge, y * t + lift, z + hz * (1 - 2 * t))

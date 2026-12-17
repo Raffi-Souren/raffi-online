@@ -1,0 +1,9 @@
+revision,fixture,width,height,frames,distinct,peakDrawCalls,peakDrawSample,peakVisibleTriangles,peakTriangleSample,peakTotalTriangles,samplesOutsideLimits
+115,matrix,1280,800,182,182,239,heights-spawn free-Q2 dusk 5,116509,heights-spawn free-Q3 night 126,265588,0
+117,matrix,1280,800,182,182,239,heights-spawn free-Q2 dusk 5,117662,heights-spawn birds night 123,266550,0
+115,desktop,1024,576,31,31,171,stairs-still haze 70,96735,stairs-still haze 70,201015,0
+117,desktop,1024,576,31,31,171,stairs-still haze 84,96731,stairs-still haze 84,201011,0
+115,phone,390,844,31,31,121,stairs-still haze 98,42266,stairs-still haze 98,140769,0
+117,phone,390,844,31,31,125,entry-still haze 34,46983,entry-still haze 34,152565,0
+117,course,768,432,326,326,150,hook-chase dusk 798,36507,hook-chase dusk 822,65726,0
+117,highlights,768,432,294,294,192,stairs-inside haze 0,105325,stairs-inside haze 0,203983,0

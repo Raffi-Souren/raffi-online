@@ -243,6 +243,40 @@ try {
   assert.ok(hookRect && hookRect.y >= phoneRect.y + phoneRect.height, 'trial covers the phone row')
   await capture('phone-hicks-ready')
   await page.locator('#hicks button').first().tap()
+
+  // Choose real parked cars by touch. The old car must vacate the lane
+  // before the next physics step, even after rotating the phone.
+  const grid = await page.evaluate(() => {
+    const v = window.__CITY__.playerModule.player.vehicle
+    return { id: v.archetypeId, x: v.x, z: v.z }
+  })
+  for (const [width, height] of [[320, 568], [844, 390]]) {
+    await page.setViewportSize({ width, height })
+    await page.locator('#btn-phone').tap()
+    await page.waitForSelector('#phone:not(.hidden)')
+    assert.equal(await page.locator('#hicks').isVisible(), false, 'race card covers the phone')
+    await page.locator('#phone-river').tap()
+    await page.locator('#phone-cars').tap()
+    await page.locator('[data-hicks-car]').first().waitFor()
+    const choices = await page.locator('[data-hicks-car]').evaluateAll(rows => rows.map(el => {
+      const { left, right, height } = el.getBoundingClientRect()
+      return { id: el.dataset.hicksCar, left, right, height }
+    }))
+    assert.ok(choices.length >= 2 && choices.every(c => c.left >= 0 && c.right <= width && c.height >= 44))
+    assert.equal(new Set(choices.map(c => c.id)).size, choices.length)
+    await capture('phone-hicks-cars-' + width)
+    const next = width === 320 ? choices.find(c => c.id !== grid.id).id : grid.id
+    await page.locator('[data-hicks-car="' + next + '"]').tap()
+    await page.waitForSelector('#hicks[data-stage="ready"]')
+    assert.equal(await phoneOpen(), false)
+    await simWait(.2)
+    const after = await page.evaluate(() => {
+      const v = window.__CITY__.playerModule.player.vehicle
+      return { id: v.archetypeId, x: v.x, z: v.z, speed: v.speed, occupied: v.occupied }
+    })
+    assert.deepEqual(after, { ...grid, id: next, speed: 0, occupied: true })
+    await capture('phone-hicks-swap-' + width)
+  }
   await page.locator('#hicks button').last().tap()
   await page.waitForSelector('#hicks', { state: 'hidden' })
   assert.equal(await page.evaluate(() => window.__CITY__.state.mode), 'vehicle')

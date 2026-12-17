@@ -158,7 +158,13 @@ function makeScooter(arch, seed, material, atlas, lighting) {
       for (let k = 0; k < segments; k++) {
         const u = k * step, v = u + step
         const color = profile[i][2] === accent && k % 8 < 2 ? '#ebfcff' : profile[i][2]
+        const first = b.vertCount
         b.quad([point(i, u), point(i, v), point(j, v), point(j, u)], color, white, 1, 1, { emissive: color === accent })
+        if (color === accent) {
+          const band = cabin.at(-1)
+          if (band?.end === first) band.end = b.vertCount
+          else cabin.push({ start: first, end: b.vertCount })
+        }
       }
     }
     wheels.push({ start, end: b.vertCount, front: z > 0, pivot: { x: 0, y: radius, z } })
@@ -242,15 +248,36 @@ function poseBody(ud, s) {
 }
 
 const point = new THREE.Vector3()
+const hinge = new THREE.Matrix4()
 function deformShell(ud, position, normal) {
-  for (let i = 0; i < ud.wheels[0].start; i++) {
-    point.fromArray(ud.basePositions, i * 3).applyMatrix4(ud.bodyMatrix)
-    position.setXYZ(i, point.x, point.y, point.z)
-    if (normal) {
-      point.fromArray(ud.baseNormals, i * 3).transformDirection(ud.bodyMatrix)
-      normal.setXYZ(i, point.x, point.y, point.z)
+  function transform(start, end, matrix) {
+    for (let i = start; i < end; i++) {
+      point.fromArray(ud.basePositions, i * 3).applyMatrix4(matrix)
+      position.setXYZ(i, point.x, point.y, point.z)
+      if (normal) {
+        point.fromArray(ud.baseNormals, i * 3).transformDirection(matrix)
+        normal.setXYZ(i, point.x, point.y, point.z)
+      }
     }
   }
+  transform(0, ud.wheels[0].start, ud.bodyMatrix)
+  if (ud.driverDoor?.angle) {
+    const { pivot, angle, ranges } = ud.driverDoor
+    hinge.makeRotationY(-angle)
+    point.copy(pivot).applyMatrix4(hinge).negate().add(pivot)
+    hinge.setPosition(point).premultiply(ud.bodyMatrix)
+    for (const range of ranges) transform(range.start, range.end, hinge)
+  }
+}
+
+export function swingDriverDoor(mesh, angle) {
+  const ud = mesh.userData
+  if (!ud.driverDoor || ud.driverDoor.angle === angle) return
+  ud.driverDoor.angle = angle
+  if (ud.actorBatched) return
+  const { position, normal } = mesh.geometry.attributes
+  deformShell(ud, position, normal)
+  position.needsUpdate = normal.needsUpdate = true
 }
 
 /** Per-frame cosmetics without splitting the vehicle into extra draw calls. */

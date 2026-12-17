@@ -31,7 +31,7 @@ function pilotGeometry(atlas) {
 // or hairline so the entire bust still goes through one instanced draw.
 function driverGeometry(capacity) {
   const positions = [], colors = [], zones = [], indices = []
-  const skin = 0, shirt = 1, hair = 2
+  const skin = 0, shirt = 1, hair = 2, eye = 3
   function vertex(zone, x, y, z, shade = 1, nape = 0) {
     positions.push(x / 1000, y / 1000, z / 1000)
     colors.push(shade, shade, shade)
@@ -91,13 +91,13 @@ function driverGeometry(capacity) {
       previous = a
     }
   }
-  detail(skin, 2.6, [[-22, -62, 94, .41, .35], [0, -63, 100, .32], [22, -62, 94, .41, .35]])
+  detail(skin, 3.1, [[-22, -60, 94, .34, .35], [0, -63, 100, .23], [22, -60, 94, .34, .35]])
   for (const side of [-1, 1]) {
     const mirror = points => side > 0 ? points : points.map(([x, ...rest]) => [-x, ...rest]).reverse()
-    detail(hair, 3.7, mirror([[16, 20, 99, .92, .65], [37, 24, 93, .83], [54, 19, 77, .65, .38]]))
-    detail(skin, 4.4, mirror([[19, 5, 94, .66, .29], [34, 6, 90, 1.38], [48, 7, 79, .55, .24]]))
-    detail(hair, 4.2, mirror([[29, 7, 93, .75, .76], [34, 6, 92, .6], [39, 7, 88, .75, .76]]))
-    detail(hair, 1.6, mirror([[19, 7, 95, 1, .4], [35, 10, 91, .84], [49, 9, 79, .9, .6]]))
+    detail(hair, 3.5, mirror([[16, 23, 101, .92, .65], [37, 26, 93, .83], [54, 19, 77, .65, .38]]))
+    detail(eye, 6.4, mirror([[17, 5, 96, .37, .21], [34, 6, 91, .88], [50, 7, 79, .38, .19]]))
+    detail(hair, 5, mirror([[29, 7, 94, .75, .76], [34, 6, 93, .6], [39, 7, 90, .75, .76]]))
+    detail(hair, 1.5, mirror([[17, 7, 97, 1, .4], [35, 12, 92, .84], [50, 9, 80, .9, .6]]))
     const ear = side * 86
     surface(skin, 6, [
       [ear, -48, -5, .72], oval(-27, 13, 13, -23, .86, ear),
@@ -145,7 +145,7 @@ function driverGeometry(capacity) {
   geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3))
   geometry.setAttribute('driverZone', new THREE.Float32BufferAttribute(zones, 2))
   geometry.computeVertexNormals()
-  for (const [name, size] of [['driverSkin', 3], ['driverShirt', 3], ['driverHair', 4]]) {
+  for (const [name, size] of [['driverSkin', 4], ['driverShirt', 3], ['driverHair', 4]]) {
     const palette = new THREE.InstancedBufferAttribute(new Float32Array(size * capacity), size)
     geometry.setAttribute(name, palette.setUsage(THREE.DynamicDrawUsage))
   }
@@ -153,16 +153,22 @@ function driverGeometry(capacity) {
 }
 
 function dressDrivers(material) {
-  material.customProgramCacheKey = () => 'fleet-drivers-1'
+  material.customProgramCacheKey = () => 'fleet-drivers-2'
   material.onBeforeCompile = shader => {
     shader.vertexShader = `
       attribute vec2 driverZone;
-      attribute vec3 driverSkin, driverShirt;
-      attribute vec4 driverHair;
+      attribute vec3 driverShirt;
+      attribute vec4 driverSkin, driverHair;
+      vec3 lookIntoTurn(vec3 v) {
+        if (position.y < -.12) return v;
+        float sn = sin(driverSkin.w), cs = cos(driverSkin.w);
+        return vec3(v.x * cs + v.z * sn, v.y, v.z * cs - v.x * sn);
+      }
     ` + shader.vertexShader
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed.y -= driverZone.y * driverHair.w;')
+      .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal = lookIntoTurn(objectNormal);')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed = lookIntoTurn(transformed);\ntransformed.y -= driverZone.y * driverHair.w;')
       .replace('#include <color_vertex>', `#include <color_vertex>
-        vColor.rgb *= driverZone.x < .5 ? driverSkin : driverZone.x < 1.5 ? driverShirt : driverHair.rgb;
+        vColor.rgb *= driverZone.x < .5 ? driverSkin.rgb : driverZone.x < 1.5 ? driverShirt : driverZone.x < 2.5 ? driverHair.rgb : vec3(1.0, .95, .87);
       `)
   }
 }
@@ -201,7 +207,9 @@ export function createTrafficCabins(scene, atlas, capacity) {
           transform.position.set(seat.x, seat.y, seat.z)
           transform.scale.setScalar(driverScale(seat))
           const { skin, shirt, hair, nape } = palette[ride.driverLook] || palette[0]
-          driverSkin.setXYZ(drivers.count, skin.r, skin.g, skin.b)
+          // The head turns into a corner. Neck and hands stay at the wheel.
+          const glance = THREE.MathUtils.clamp((car.userData.instancePose?.[1] || 0) * 1.6, -.24, .24)
+          driverSkin.setXYZW(drivers.count, skin.r, skin.g, skin.b, glance)
           driverShirt.setXYZ(drivers.count, shirt.r, shirt.g, shirt.b)
           driverHair.setXYZW(drivers.count, hair.r, hair.g, hair.b, nape)
         }

@@ -7,12 +7,15 @@ import { createKnockdownPose } from './knockdown-pose.js'
 import { knockdownPose, KNOCKDOWN } from '../game/knockdown-core.js'
 import { driverAppearance } from '../gen/traffic-cabins.js'
 import { driverScale } from '../gen/vehicle-kit.js'
+import { swingDriverDoor } from '../gen/vehicles.js'
+import { ROAD_Y } from '../gen/roads.js'
 import { loadPopulationTemplate } from './population.js'
 import { createResidentRig, disposeResidentRig } from './near-characters.js'
 
 const up = new THREE.Vector3(0, 1, 0)
 const ease = THREE.MathUtils.smoothstep
 const lerp = THREE.MathUtils.lerp
+const swing = 1.46
 const canLeave = ride => ride?.traffic && !ride.automatic && !ride.occupied && Math.abs(ride.speed) < .55 && ride.mesh?.userData.driverSeat
 const templates = new Map()
 
@@ -32,7 +35,11 @@ export function prepareDriver(ride) {
 function plan(ride, p, world) {
   const { width, length, driverSeat: seat } = ride.mesh.userData
   const c = Math.cos(ride.yaw), s = Math.sin(ride.yaw)
-  const point = (x, z, y = 0) => new THREE.Vector3(ride.x + c * x + s * z, y, ride.z - s * x + c * z)
+  const point = (x, z) => {
+    const at = new THREE.Vector3(ride.x + c * x + s * z, 0, ride.z - s * x + c * z)
+    at.y = Math.max(ROAD_Y, resolveCircle(world, at.x, at.z, .01).y)
+    return at
+  }
   const side = width / 2 + .39
   const bodies = actorCollisionBodies(ride.mesh.parent.children, ride.x, ride.z, ride.mesh, 12)
   const landing = point(side + .76, seat.z - .95)
@@ -40,8 +47,23 @@ function plan(ride, p, world) {
   // driver catches their balance. Never extract through a wall or parked car.
   const clear = (a, b, r) => !moveCircle(world, a.x, a.z, b.x - a.x, b.z - a.z, r, bodies).hit
   if (!clear(point(side, seat.z), landing, .43) || !clear(landing, point(side + 1.6, seat.z - 1.76), .44)) return
-  const feet = new THREE.Vector3(p.x, p.y || 0, p.z)
-  const door = point(side, seat.z + .25)
+  const feet = new THREE.Vector3(p.x, Math.max(ROAD_Y, p.y || 0), p.z)
+  // Stand beside the latch while the door swings past, then step forward.
+  const door = point(side, seat.z - .58)
+  const reach = point(side, seat.z + .18)
+  const pull = point(side + .26, seat.z + Math.min(.3, seat.cabFront - seat.z - .74))
+  // Check the swept panel as well as both people. A bollard by the
+  // front fender can miss the landing entirely and still block the hinge.
+  const panel = ride.mesh.userData.driverDoor
+  if (panel) {
+    const { pivot: hinge, span } = panel
+    const post = point(hinge.x, hinge.z)
+    for (let i = 1; i <= 4; i++) {
+      const angle = swing * i / 4
+      if (!clear(post, point(hinge.x + span * Math.sin(angle), hinge.z - span * Math.cos(angle)), .24)) return
+    }
+  }
+  if (!clear(door, reach, .32) || !clear(reach, pull, .32)) return
   const route = [feet]
   // A passenger-side approach goes around the nearest bumper.
   const localX = c * (p.x - ride.x) - s * (p.z - ride.z)
@@ -61,7 +83,7 @@ function plan(ride, p, world) {
   const approach = distance / 4.7
   const path = new THREE.CurvePath()
   for (let i = 1; i < route.length; i++) path.add(new THREE.LineCurve3(route[i - 1], route[i]))
-  return { door, path, approach, landing, pull: point(side + .26, seat.z + .45), outside: point(side + .15, seat.z - .46) }
+  return { door, path, approach, landing, reach, pull, outside: point(side + .15, seat.z - .46) }
 }
 
 function groundFrame(origin, yaw, hip) {
@@ -109,8 +131,17 @@ export function beginDriverHandoff(ride, p, world, now) {
   const initialYaw = p.yaw
   const jogYaw = yaw + 2.3
   const controlsAt = start + .8
+  // The clips were authored on level ground. Bring each foot over the
+  // raised sill in turn, keeping the torso tucked under the roof.
+  function clearSill(pose, origin, angle, forward, left, right) {
+    const frame = groundFrame(origin, angle, 1)
+    const foot = lift => [forward, .04 + lift * Math.max(0, .41 - origin.y)]
+    pose.update({ plant: Math.max(left, right), grip: 0, arch: 0, nod: 0,
+      feet: [foot(left), foot(right)] }, frame)
+  }
 
   function updateDriver(t) {
+    swingDriverDoor(ride.mesh, swing * ease(t, -.08, .11) * (1 - ease(t, .71, .93)))
     fallPose.restore()
     const release = ease(t, .04, .22), out = ease(t, .1, .5)
     const stand = ease(t, .32, .56)
@@ -126,9 +157,9 @@ export function beginDriverHandoff(ride, p, world, now) {
       const moved = Math.hypot(safe.x - jog.x, safe.z - jog.z)
       if (dt > 0) rate = Math.min(1, moved / (dt * 2.7))
       stride += moved / 3
-      jog.set(safe.x, safe.y, safe.z)
+      jog.set(safe.x, Math.max(ROAD_Y, safe.y), safe.z)
       model.position.copy(jog)
-      model.rotation.y = lerp(falling, jogYaw, ease(t, 1.38, 1.86))
+      model.rotation.y = lerp(falling, jogYaw, ease(t, 1.49, 1.86))
       // Dissolve only after the run. Shared source materials are untouched.
       if (t > 4.1) for (const mat of rig.materials) {
         mat.transparent = true
@@ -141,6 +172,10 @@ export function beginDriverHandoff(ride, p, world, now) {
     sample('idle', 0, stand - running * rate)
     sample('run', stride % 1, running * rate)
     mixer.update(0)
+    if (t > .12 && t < .48) {
+      const lift = phase => ease(phase, .12, .20) * (1 - ease(phase, .31, .425))
+      clearSill(fallPose, model.position, model.rotation.y, .28 * (1 - out), lift(t), lift(t - .055))
+    }
     if (t >= .5 && t < 1.55) {
       const { land, down, rise } = KNOCKDOWN
       const phase = t < .87 ? land * (t - .5) / .37 : t < .96
@@ -180,7 +215,8 @@ export function beginDriverHandoff(ride, p, world, now) {
       const enter = ease(t, .43, .8)
       const slide = ease(t, .54, .8)
       const approach = t < 0 ? route.path.getPoint((time - now) / route.approach) : route.door
-      const standing = approach.clone().lerp(route.pull, ease(t, .14, .44))
+      const standing = approach.clone().lerp(route.reach, ease(t, 0, .16)).lerp(route.pull, ease(t, .14, .44))
+      standing.y += .04 * ease(t, -.08, .03)
       target.lerpVectors(standing, target, slide)
       const turn = new THREE.Quaternion().setFromAxisAngle(up, towardDoor)
       if (t < 0) {
@@ -198,9 +234,16 @@ export function beginDriverHandoff(ride, p, world, now) {
     reach(time, playerModel, visual) {
       const t = time - start
       const grip = ease(t, -.03, .16) * (1 - ease(t, .36, .49))
-      if (!grip) return
+      const stepping = t >= .5 && t < .8
+      if (!grip && !stepping) return
       if (heroModel !== playerModel) { heroModel = playerModel; playerPose = createKnockdownPose(playerModel) }
       visual.updateMatrixWorld(true)
+      if (stepping) {
+        const lift = phase => ease(phase, .51, .60) * (1 - ease(phase, .69, .78))
+        const angle = lerp(towardDoor, yaw, ease(t, .43, .8))
+        clearSill(playerPose, visual.position, angle, .09 + .25 * ease(t, .5, .8), lift(t - .02), lift(t + .01))
+        return
+      }
       const contact = elbow.getWorldPosition(new THREE.Vector3()).lerp(shoulder.getWorldPosition(new THREE.Vector3()), .68)
       const frame = groundFrame(visual.position, towardDoor, 1)
       const delta = contact.sub(frame.origin)
@@ -208,6 +251,10 @@ export function beginDriverHandoff(ride, p, world, now) {
       playerPose.update({ grip, plant: 0, arch: -.42 * grip, nod: -.14 * grip, feet: [[0, 0], [0, 0]],
         hands: [hold, [.25, 1, .16]] }, frame)
     },
-    dispose() { playerPose?.restore(); disposeResidentRig(rig) },
+    dispose() {
+      swingDriverDoor(ride.mesh, 0)
+      playerPose?.restore()
+      disposeResidentRig(rig)
+    },
   }
 }

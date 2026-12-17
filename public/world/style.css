@@ -888,6 +888,8 @@ button:focus-visible { outline: 3px solid var(--paper); outline-offset: 4px; }
 #hicks small { font-weight: normal; color: #bdcdcf; }
 #hicks[data-stage=finish], #hicks[data-stage=straight] { border-top-color: #70ffdb; }
 #hicks[data-stage=finish] [role=status], #hicks[data-stage=straight] [role=status] { color: #70ffdb; }
+#hicks[data-brake] { border-color: #ffb347; }
+#hicks[data-brake] [role=status] { color: #ffcf84; }
 #hicks[data-stage=miss] [role=status] { color: #ffad90; }
 #hicks div { margin-top: 6px; display: flex; gap: 5px; }
 #side-activities #hicks button { flex: 1; cursor: pointer; padding: 4px; min-height: 44px; font: inherit; }
@@ -1066,6 +1068,7 @@ body:has(#graphics-error:not(.hidden)) #side-activities,
 body:has(#cheat-menu:not(.hidden)) #side-activities,
 body:has(#save-menu:not(.hidden)) #side-activities,
 body:has(#world-map:not(.hidden)) #side-activities,
+body:has(#phone:not(.hidden)) #side-activities,
 body:has(#pause:not(.hidden)) #side-activities,
 body:has(#crib-garage[open]) #side-activities {
   visibility: hidden;
@@ -1148,6 +1151,8 @@ body:has(#crib-garage[open]) #side-activities {
 #phone button:focus-visible { outline: 3px solid #9cf4ed; outline-offset: -3px; }
 #phone-river, #phone-close { display: flex; align-items: center; justify-content: center; border: 0; }
 #phone-river { flex: none; gap: 6px; padding: 0 12px 0 6px; border-radius: 12px; font-weight: 750; font-size: 14px; color: #112d3c; background: var(--phone-gold); }
+#phone-river span { text-align: left; line-height: 1.15; }
+#phone-river small { display: block; font-size: 11px; font-weight: 600; margin-top: 2px; }
 #phone-river svg { width: 36px; height: 32px; }
 #phone-river[aria-pressed="true"] { background: #fff; }
 #phone-close { flex: 0 0 44px; color: #fff; border-radius: 50%; background: #ffffff18; }
@@ -1224,6 +1229,9 @@ body:has(#crib-garage[open]) #side-activities {
 #phone-panel .phone-off { position: absolute; top: 8px; right: 16px; width: auto; padding: 0 10px; border: 0; color: var(--phone-teal); }
 #phone-panel .phone-off::after { display: none; }
 #phone-panel[data-phone-app="river"] .phone-row:enabled:first-of-type { margin-top: 9px; padding: 12px 26px 12px 12px; background: #fff0cb; border: none; border-radius: 12px; }
+#phone-panel[data-phone-app="cars"] .phone-row { min-height: 44px; padding-block: 9px; font-variant-numeric: tabular-nums; }
+#phone-panel[data-phone-app="cars"] .phone-row:first-of-type { padding-left: 21px; color: var(--phone-teal); }
+#phone-panel[data-phone-app="cars"] .phone-row:first-of-type::after { left: 4px; transform: rotate(-135deg); }
 .phone-arcade { display: grid; grid-template-columns: minmax(0, 1fr) 31%; gap: 6px; margin-top: 8px; }
 .phone-arcade .phone-row { padding: 8px; background: #e9f1f4; border: 0; border-radius: 7px; }
 .phone-arcade .phone-row::after { display: none; }

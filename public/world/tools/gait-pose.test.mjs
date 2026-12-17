@@ -4,6 +4,9 @@ import test from 'node:test'
 import * as THREE from 'three'
 import { createFootJump, stepFootJump } from '../game/locomotion-core.js'
 import { createJumpFrame, traversalPose } from '../engine/loft-poses-core.js'
+import { surfaceHeight } from '../engine/ground-support.js'
+import { LOFT } from '../game/loft-layout-core.js'
+import { stairStride } from '../game/traversal-core.js'
 
 globalThis.location = { search: '' }
 globalThis.matchMedia = () => ({ matches: false })
@@ -52,7 +55,79 @@ async function actor(t, tier) {
   return { player, state, hero, step, joint }
 }
 
+function soleClearance(hero) {
+  const mesh = hero.model.getObjectByName('player_body_clothing')
+  const vertices = mesh.geometry.attributes.position
+  const shoes = []
+  for (let i = 0; i < vertices.count; i++) if (vertices.getY(i) < -.85) shoes.push(i)
+  const point = new THREE.Vector3()
+  return stairs => {
+    let low = Infinity
+    for (const index of shoes) {
+      mesh.getVertexPosition(index, point).applyMatrix4(mesh.matrixWorld)
+      low = Math.min(low, point.y - (stairs ? surfaceHeight(stairs, point.x, point.z) : 0))
+    }
+    return low
+  }
+}
+
 for (const tier of ['medium', 'performance']) {
+  test(tier + ' street gait makes sole contact at a walk, run and in between', async t => {
+    t.mock.method(globalThis, 'fetch', localAsset)
+    const { state, hero, step } = await actor(t, tier)
+    const measure = soleClearance(hero)
+    for (const speed of [0, .5, 1.85, 2.8, 3.2, 3.5, 4, 5, 6]) {
+      state.player.speed = speed
+      let contact = Infinity
+      for (let i = 0; i < 60; i++) {
+        step()
+        const low = measure()
+        if (speed <= 2.8) assert.ok(low < .04, 'both soles airborne at a walk')
+        contact = Math.min(contact, low)
+      }
+      assert.ok(Math.abs(contact) < .025, `sole at ${contact} m during ${speed} m/s stride`)
+    }
+  })
+
+  test(tier + ' planted soles stay on the treads through turns, landings and diagonal travel', async t => {
+    t.mock.method(globalThis, 'fetch', localAsset)
+    const { state, hero, step, joint } = await actor(t, tier)
+    const p = state.player
+    const measure = soleClearance(hero)
+    const { hx, hz, steps, y } = LOFT.surfaces.find(f => f.id === 'stairs')
+    const stoop = json('blocks').archetypes.brownstone.stoop
+    for (const c of [
+      { x: 0, z: 0, w: hx * 2, d: hz * 2, steps, h: y, ry: 0 },
+      { x: 0, z: 0, w: stoop.width, d: stoop.depth, steps: stoop.steps, h: 1.1, ry: Math.PI / 2 },
+    ]) for (const turn of [0, Math.PI / 4, Math.PI, -3 * Math.PI / 4, Math.PI / 2]) {
+      const sin = Math.sin(c.ry), cos = Math.cos(c.ry)
+      const downhill = Math.cos(turn) < 0
+      p.yaw = Math.PI - c.ry + turn
+      p.speed = 2
+      p.traversal = createFootJump()
+      step(30)
+      for (let i = 0; i < 24; i++) {
+        const along = turn === Math.PI / 2 ? 2.1 : downhill ? 3.96 - i / 12 : 2.04 + i / 12
+        const depth = (along / c.steps - .5) * c.d
+        p.x = depth * sin
+        p.z = -depth * cos
+        p.y = surfaceHeight(c, p.x, p.z)
+        p.traversal.stair = stairStride(c, p)
+        p.traversal.squash = Math.max(0, 1 - i / 6)
+        step(1, tier === 'performance')
+        const ankle = joint(Math.floor(along) % 2 ? 'foot_r' : 'foot_l')
+        if (turn !== Math.PI / 2) {
+          assert.ok(Math.abs(ankle.y - .1 - p.y) < .01)
+          assert.ok(Math.abs(ankle.x * sin - ankle.z * cos + .065 * Math.cos(turn) -
+            ((Math.floor(along) + .5) / c.steps - .5) * c.d) < .005, 'support foot slid across a tread')
+        }
+        // A correct ankle position can still leave the toe inside a riser.
+        const clearance = measure(c)
+        assert.ok(clearance > -.02 && clearance < .025, `sole clearance ${clearance} at yaw ${p.yaw}`)
+      }
+    }
+  })
+
   test(tier + ' a wall pulling the lens into the body clears the view without stopping the gait', async t => {
     t.mock.method(globalThis, 'fetch', localAsset)
     const { player, state, hero, step, joint } = await actor(t, tier)
@@ -285,6 +360,11 @@ test('taking a stopped cab keeps one driver, makes hand contact, recovers and re
   const wall = new CollisionWorld()
   wall.add({ type: 'circle', x: ride.x + Math.cos(ride.yaw) * 1.6, z: ride.z - Math.sin(ride.yaw) * 1.6, r: .3 })
   assert.equal(start(ride, wall), null, 'no pulling the driver into a wall')
+  const { driverDoor } = ride.mesh.userData
+  const post = new CollisionWorld()
+  const tip = ride.mesh.localToWorld(new THREE.Vector3(driverDoor.pivot.x + 1.1, 0, driverDoor.pivot.z - .12))
+  post.add({ type: 'circle', x: tip.x, z: tip.z, r: .05 })
+  assert.equal(start(ride, post), null, 'a bollard in the door swing blocks the handoff')
   const parked = new THREE.Object3D()
   parked.userData = { width: 1.8, length: 4.4 }
   parked.position.set(state.player.x, 0, state.player.z)
@@ -333,6 +413,16 @@ test('taking a stopped cab keeps one driver, makes hand contact, recovers and re
       if (joint(hero.model, 'hand_l').distanceTo(arm) < .08) contact++
     }
     if (elapsed > .3) assert.equal(hero.stats.animation, 'drive')
+    if (elapsed > -.58 && elapsed < -.08) assert.ok(driverDoor.angle > 1.35)
+    if (elapsed > .15) assert.equal(driverDoor.angle, 0)
+    // Both actors lift their shoes as each ankle crosses the metal sill.
+    if (elapsed > -.6 && elapsed < 0) {
+      const crossing = elapsed < -.3 ? handoff.model : hero.model
+      for (const foot of ['foot_l', 'foot_r']) {
+        const ankle = ride.mesh.worldToLocal(joint(crossing, foot))
+        if (Math.abs(ankle.x - ride.mesh.userData.width / 2) < .08) assert.ok(ankle.y > .34)
+      }
+    }
     low = Math.min(low, head.y)
     if (elapsed > .74 && head.y > 1.3) stood = true
     if (elapsed > 2 && head.distanceTo(startPose) > 8) jogged = true
@@ -353,11 +443,13 @@ test('taking a stopped cab keeps one driver, makes hand contact, recovers and re
     state.time = active.controlsAt - .55
     hero.update(1 / 60, state)
     const before = active.model.position.clone()
+    assert.ok(driverDoor.angle > 1.35)
     hero.update(0, state)
     assert.ok(active.model.position.equals(before), 'paused rig stays in place')
     if (interrupt === 'exit') exitVehicle(collision)
     if (interrupt === 'warp') teleportPlayer(1, 1)
     if (interrupt === 'reduced') hero.update(1 / 60, state, true)
+    assert.equal(driverDoor.angle, 0)
     assert.equal(player.handoff, null)
     assert.equal(scene.children.length, residents)
     if (player.vehicle) exitVehicle(collision)

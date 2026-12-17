@@ -92,6 +92,18 @@ function fixture() {
   return { root, hash, loft, birds, atlas, materials }
 }
 
+test('the centre of each Blue Loft tread stays clear from its leading to its trailing edge', () => {
+  const { root } = fixture()
+  root.updateMatrixWorld(true)
+  const { x, y, z, hz, steps } = LOFT.surfaces.find(s => s.id === 'stairs')
+  const ray = new THREE.Raycaster(), down = new THREE.Vector3(0, -1, 0)
+  for (let i = 0; i < steps; i++) for (const part of [.06, .5, .94]) {
+    ray.set(new THREE.Vector3(x, y + 1, z + hz - (i + part) * 2 * hz / steps), down)
+    const top = ray.intersectObject(root, true)[0]?.point.y
+    assert.ok(Math.abs(top - (i + 1) * y / steps) < .0001, 'obstructed tread ' + (i + 1))
+  }
+})
+
 test('both bridge towers reach the water and share the district mesh within 1,200 triangles', () => {
   const { atlas } = fixture()
   const b = new MeshBuilder({}, atlas)

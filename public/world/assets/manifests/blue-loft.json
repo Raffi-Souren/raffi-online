@@ -15,8 +15,8 @@
     {
       "path": "gen/blue-loft.js",
       "art": "Courtyard, loft, flock, garden and water tank geometry",
-      "bytes": 20668,
-      "sha256": "278c59f3dba4bb126bb540aeed12febeb47ad932794dc85a69556456764d5b41"
+      "bytes": 20596,
+      "sha256": "b8ce207b7e02588d11eede8b91747bb6eea7852e16c426fffab5a687a9c296de"
     },
     {
       "path": "gen/loft-mural.js",

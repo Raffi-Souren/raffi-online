@@ -7,7 +7,7 @@ globalThis.location = { search: '' }
 globalThis.matchMedia = () => ({ matches: false })
 globalThis.window = { devicePixelRatio: 1 }
 globalThis.screen = { width: 1280, height: 720 }
-const { makeVehicle, animateVehicle, paintVehicle } = await import('../gen/vehicles.js')
+const { makeVehicle, animateVehicle, paintVehicle, swingDriverDoor } = await import('../gen/vehicles.js')
 const { createActorBatcher } = await import('../engine/actor-batching.js')
 const data = JSON.parse(fs.readFileSync(new URL('../data/vehicles.json', import.meta.url)))
 const traffic = JSON.parse(fs.readFileSync(new URL('../data/traffic.json', import.meta.url)))
@@ -47,6 +47,69 @@ test('all spawned traffic and parked archetypes have clean shaped geometry and a
   }
   assert.ok(tiles.has('car-glass') && tiles.has('car-rubber') && tiles.has('car-chrome'))
   assert.ok(!tiles.has('blob'), 'body has no detached translucent shadow quad')
+})
+
+test('the driver opening clears a seated hip without stretching the body or opening a neighbouring cab', () => {
+  for (const id of new Set(traffic.archetypes)) {
+    const car = makeVehicle(data, id, 'hinge', material, atlas, {})
+    const { driverSeat, width, basePositions, driverDoor } = car.userData
+    const ray = new THREE.Raycaster(new THREE.Vector3(width / 2 + .18, driverSeat.belt - .25, driverSeat.z),
+      new THREE.Vector3(-1, 0, 0), 0, .46)
+    assert.ok(ray.intersectObject(car).length, id + ' has a closed door')
+    swingDriverDoor(car, 1.46)
+    assert.equal(ray.intersectObject(car).length, 0, id + ' clear seat opening')
+    const { position } = car.geometry.attributes
+    const hinge = new THREE.Vector3().copy(driverDoor.pivot)
+    for (const { start, end } of driverDoor.ranges) for (let i = start; i < end; i++) {
+      const before = new THREE.Vector3().fromArray(basePositions, i * 3)
+      const after = new THREE.Vector3().fromBufferAttribute(position, i)
+      assert.ok(Math.abs(before.distanceTo(hinge) - after.distanceTo(hinge)) < 1e-5)
+    }
+    swingDriverDoor(car, 0)
+    assert.deepEqual(position.array, basePositions, id + ' closes flush')
+    car.geometry.dispose()
+  }
+
+  const scene = new THREE.Scene(), batcher = createActorBatcher(scene)
+  const cars = [1, 2].map(seed => makeVehicle(data, 'yellow-cab', seed, material, atlas, {}))
+  scene.add(...cars)
+  batcher.update()
+  swingDriverDoor(cars[1], 1.46)
+  assert.equal(batcher.update().batches, 1)
+  const batch = scene.children.find(o => o.isInstancedMesh && o.visible)
+  const { actorRig } = batch.geometry.attributes
+  const indices = batch.geometry.index.array
+  for (let i = 0; i < indices.length; i += 3) {
+    const door = actorRig.getW(indices[i]) === 13
+    for (const k of [1, 2]) assert.equal(actorRig.getW(indices[i + k]) === 13, door, 'no face bridges the seam')
+  }
+  const pane = cars[0].userData.panes.find(p => p.corners.every(v => v.x > 0))
+  assert.equal(actorRig.getW(pane.start), 13, 'driver glass follows the hinge')
+  const shader = { uniforms: {}, vertexShader: THREE.ShaderLib.standard.vertexShader }
+  batch.material.onBeforeCompile(shader, {})
+  const { data: texels, width } = shader.uniforms.actorData.value.image
+  assert.equal(texels[3], 0)
+  assert.ok(Math.abs(texels[width * 4 + 3] - 1.46) < 1e-6)
+  batcher.dispose()
+  for (const car of cars) car.geometry.dispose()
+})
+
+test('Arc 22 ring motors take the same accent as the mast in a shared batch', () => {
+  const scene = new THREE.Scene(), batcher = createActorBatcher(scene)
+  const scooter = makeVehicle(data, 'scooter', 'ring', material, atlas, {})
+  scene.add(scooter)
+  paintVehicle(scooter, '#331122', '#2255ff')
+  assert.equal(batcher.update().batches, 1)
+  const batch = scene.children.find(o => o.isInstancedMesh)
+  const { actorRegion } = batch.geometry.attributes
+  for (const { start, end } of scooter.userData.wheels) {
+    const painted = []
+    for (let i = start; i < end; i++) if (actorRegion.getX(i) === 1) painted.push(i)
+    assert.ok(painted.length > 0 && painted.length < (end - start) / 4, 'only the inset bands take the accent')
+    for (const i of painted) assert.equal(scooter.geometry.attributes.color.getZ(i), 1)
+  }
+  batcher.dispose()
+  scooter.geometry.dispose()
 })
 
 test('distance handoff preserves one traffic instance, collision handle, paint and wheel rig', () => {
@@ -129,6 +192,10 @@ test('mixed traffic seats one human at the left wheel or a roof pod, both retire
   assert.equal(humans.count, human)
   assert.equal(pods.count, pod)
   assert.ok(human > pod && pod > 0)
+  for (const i of [0, 2]) animateVehicle(rides[i].mesh, .1, 5, i ? -1 : 1, false)
+  cabins.update(rides, camera)
+  const look = humans.geometry.attributes.driverSkin
+  assert.ok(look.getW(0) > .2 && look.getW(1) < -.2, 'drivers look into their own turns')
   rides[0].occupied = true
   rides[1].traffic = false
   cabins.update(rides, camera)

@@ -2,6 +2,7 @@
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v))
 const smooth=v=>{v=clamp(v,0,1);return v*v*(3-2*v)}
 const POP = .16, FLIGHT = .68, HEIGHT = .57
+const ROUGH_IMPACT = 1.2, BAIL_IMPACT = 3
 
 export function kickflipPose(time,duration=.92){
   const u=clamp(time/duration,0,1),air=clamp((u-POP)/FLIGHT,0,1)
@@ -20,11 +21,11 @@ export function gradeKickflip({ speed, lateral, yaw, spin, impact, descent, caug
   const skid = Math.abs(Math.sin(error)) * Math.hypot(speed, lateral)
   const angle = Math.abs(error)
   if (!caught) return { grade: 'bail', reason: 'POP EARLIER' }
-  if (impact >= 3) return { grade: 'bail', reason: 'CLEAR THE OBSTACLE' }
+  if (impact >= BAIL_IMPACT) return { grade: 'bail', reason: 'CLEAR THE OBSTACLE' }
   if (descent > 6) return { grade: 'bail', reason: 'DROP TOO HIGH' }
   if (angle > .72 || skid > 5.4) return { grade: 'bail', reason: 'LANDED SIDEWAYS' }
   if (Math.abs(speed) < 1.8) return { grade: 'rough', reason: 'BUILD MORE SPEED' }
-  if (impact > 1.2 || descent > 4.9) return { grade: 'rough', reason: 'HARD IMPACT' }
+  if (impact > ROUGH_IMPACT || descent > 4.9) return { grade: 'rough', reason: 'HARD IMPACT' }
   if (angle > .32 || skid > 2.9 || Math.abs(spin) > 1.45) {
     return { grade: 'rough', reason: 'STRAIGHTEN BEFORE LANDING' }
   }
@@ -59,8 +60,10 @@ export function stepKickflip(trick, ride, steer, ground, dt) {
       pose.balance = -air.spin * .2
       return pose
     }
+    const limit = trick.rollSpeed ?? Infinity
+    pose.rollSpeed = clamp(ride.speed, -limit, limit)
     trick.contact = gradeKickflip({
-      speed: ride.speed, lateral: ride.lateral, yaw: air.yaw, spin: air.spin,
+      speed: pose.rollSpeed, lateral: ride.lateral, yaw: air.yaw, spin: air.spin,
       impact: trick.impact, descent: 4 * HEIGHT * (2 * t - 1) / duration, caught: pose.catch,
     })
     trick.touch = trick.t
@@ -71,7 +74,10 @@ export function stepKickflip(trick, ride, steer, ground, dt) {
   pose.yaw = air.yaw * (1 - smooth(settle))
   pose.crouch = .15 * Math.sin(settle * Math.PI)
   // A crash during the roll-away still costs the attempt.
-  if (trick.impact >= 3) trick.contact = { grade: 'bail', reason: 'CLEAR THE OBSTACLE' }
+  if (trick.impact >= BAIL_IMPACT) trick.contact = { grade: 'bail', reason: 'CLEAR THE OBSTACLE' }
+  else if (trick.impact > ROUGH_IMPACT && trick.contact.grade === 'clean') {
+    trick.contact = { grade: 'rough', reason: 'HARD IMPACT' }
+  }
   if (trick.contact.grade !== 'clean' || (settle === 1 && pose.u === 1)) pose.result = trick.contact
   return pose
 }
@@ -96,7 +102,7 @@ export function railProjection(rail,x,z){
 }
 export function catchGrind(ride,trick,rails=[]){
   if(!trick||Math.abs(ride.speed)<1.8)return null
-  if (trick.contact || trick.impact > 1.2 || Math.abs(trick.air?.yaw || 0) > .45) return null
+  if (trick.contact || trick.impact > ROUGH_IMPACT || Math.abs(trick.air?.yaw || 0) > .45) return null
   const pose=kickflipPose(trick.t,trick.duration)
   if(pose.u<.65||pose.u>.82)return null
   const heading = ride.yaw + (trick.air?.yaw || 0)
@@ -105,6 +111,7 @@ export function catchGrind(ride,trick,rails=[]){
       return {
         rail, start: p.along, along: p.along, direction: Math.sign(alignment) * Math.sign(ride.speed),
         speed: Math.max(2, Math.abs(ride.speed)), distance: 0, balance: 0, time: 0,
+        rollSpeed: trick.rollSpeed ?? Math.abs(ride.speed),
         warned: false, bankShown: false,
       }
     }

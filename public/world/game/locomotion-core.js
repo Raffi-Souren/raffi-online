@@ -273,8 +273,10 @@ export function stepFootJump(s, y, { jump, jumpPressed, floor }, dt, tuning = DE
   s.vy = Math.max(-terminal, speed - JUMP.gravity * dt)
   s.airTime += dt
   const next = y + (Math.max(speed, -terminal) + s.vy) * dt / 2
-  if (next > floor || s.vy > 0) return next
-  s.squash = Math.min(1, -s.vy / JUMP.speed)
+  // Running up a steep flight can put the next tread above both shoe
+  // positions while a short hop is still rising in world space.
+  if (next > floor || (s.vy > 0 && y >= floor)) return next
+  s.squash = clamp(-s.vy / JUMP.speed, 0, 1)
   s.phase = 'ground'
   s.grounded = true
   s.leftAt = -Infinity

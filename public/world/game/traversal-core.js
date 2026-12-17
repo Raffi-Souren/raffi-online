@@ -23,12 +23,15 @@ function height(b, x, z) {
   return b.fromY + (b.y - b.fromY) * (1 + b.sign * offset) / 2
 }
 
-function support(layout, x, z, maxY, baseY) {
+function support(layout, x, z, maxY, baseY, fromX, fromZ) {
   let surface = null
   if (layout) for (const b of layout.surfaces) {
     if (!inside(b, x, z)) continue
     const y = height(b, x, z)
-    if (y <= maxY && y >= baseY) {
+    // The horizontal sweep can cross the rising stair plane before the
+    // vertical jump step runs. Catch it from above, even between ticks.
+    const crossed = b.kind === 'stairs' && fromX != null && inside(b, fromX, fromZ) && height(b, fromX, fromZ) <= maxY
+    if ((y <= maxY || crossed) && y >= baseY) {
       surface = b
       baseY = y
     }
@@ -36,8 +39,8 @@ function support(layout, x, z, maxY, baseY) {
   return surface
 }
 
-export function traversalFloor(layout, x, z, maxY, baseY = 0) {
-  const b = support(layout, x, z, maxY, baseY)
+export function traversalFloor(layout, x, z, maxY, baseY = 0, fromX, fromZ) {
+  const b = support(layout, x, z, maxY, baseY, fromX, fromZ)
   return b ? height(b, x, z) : baseY
 }
 
@@ -64,7 +67,9 @@ export function stairStride(c, p) {
   if (depth < 0 || depth > c.d || Math.abs(dx * cos + dz * sin) > c.w / 2) return null
   const rise = c.h / c.steps, run = c.d / c.steps
   const along = depth / run, base = c.baseHeight || 0
-  const height = base + Math.min(c.steps, along + .5) * rise
+  // Ease in the half-riser hip offset over the first tread so the entry
+  // and exit meet the pavement without a vertical pop.
+  const height = base + Math.min(c.steps, along + .5 * Math.min(1, along)) * rise
   if (Math.abs(p.y - height) > rise + .01) return null
   return { along, run, rise, height, count: c.steps, base, sin, cos }
 }
@@ -226,7 +231,7 @@ export function prepareTraversal(s, p, cmd, dt, layout) {
 }
 
 /** Match the actual swept position to its highest reachable landing. */
-export function finishTraversal(s, p, cmd, dt, layout, baseY, tuning) {
+export function finishTraversal(s, p, cmd, dt, layout, baseY, tuning, fromX, fromZ) {
   if (s.move) {
     if (s.progress < 1) return
     const m = s.move
@@ -242,7 +247,7 @@ export function finishTraversal(s, p, cmd, dt, layout, baseY, tuning) {
     s.move = null
     s.takeoffY = p.y
   }
-  const b = support(layout, p.x, p.z, p.y + (s.grounded ? STEP : 0.001), baseY)
+  const b = support(layout, p.x, p.z, p.y + (s.grounded ? STEP : 0.001), baseY, fromX, fromZ)
   const floor = b ? height(b, p.x, p.z) : baseY
   const canJump = s.phase !== 'slide'
   if (s.phase === 'slide') {

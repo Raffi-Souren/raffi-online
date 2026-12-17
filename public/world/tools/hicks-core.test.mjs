@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { brakeForHook, hicksCourse, readHookBest, startHook, stepHook } from '../game/hicks-core.js'
+import { brakeForHook, hicksCourse, hookClearance, hookFleet, hookParking, hookProgress, hookTurnSpeed, readHookBest, startHook, stepHook } from '../game/hicks-core.js'
 
 const course = hicksCourse({ x: 0, startZ: 300, z: 393, radius: 17 }, 5.2)
 const tick = (run, x, z, overrides = {}) => stepHook(run, {
@@ -86,4 +86,87 @@ test('local bests ignore malformed data and the brake hint adapts to the car', (
   assert.equal(brakeForHook(course, car), false)
   assert.equal(brakeForHook(course, { ...car, handling: { brake: 8, grip: 6 } }), true)
   assert.equal(brakeForHook(course, { ...car, speed: 8, z: 380 }), false)
+})
+
+test('the gold record takes two different entries, in either order, even on a slower second run', () => {
+  function finish(side, best) {
+    const run = { ...at('straight', 0, course.grid + .2), side, split: 7, best }
+    tick(run, 0, course.grid - .8)
+    return run
+  }
+  for (const [side, missing] of [[1, 'right'], [-1, 'left']]) {
+    const first = hookProgress(null, finish(side))
+    assert.equal(first.left, side === 1)
+    assert.equal(first.right, side === -1)
+    assert.equal(first.unlocked, false)
+    assert.match(first.detail, new RegExp(missing))
+    assert.deepEqual(hookProgress(first.sides, finish(side)), first)
+    const slower = finish(-side, { time: 9, split: 6 })
+    assert.equal(slower.personalBest, false)
+    const gold = hookProgress(first.sides, slower)
+    assert.ok(gold.unlocked && gold.left && gold.right)
+    assert.equal(gold.missing, '')
+    assert.deepEqual(hookProgress(gold.sides), gold)
+    assert.deepEqual(hookProgress(gold.sides, finish(side)), gold)
+  }
+})
+
+test('misses, retries, invalid splits and old best times cannot earn a side', () => {
+  const empty = hookProgress()
+  const half = hookProgress('left')
+  const run = { ...at('straight', 0, course.grid + .2), side: -1, split: 7 }
+  const finish = { ...run, stage: 'finish' }
+  for (const invalid of [startHook(course), run, { ...run, stage: 'miss' }, { ...finish, side: 0 },
+    { ...finish, split: null }, { ...finish, split: 11 }, { ...finish, elapsed: 91 }]) {
+    assert.deepEqual(hookProgress(null, invalid), empty)
+    assert.deepEqual(hookProgress(half.sides, invalid), half)
+  }
+  for (const raw of [null, '', 'wrong', 'BOTH', '{"time":12,"split":7}']) {
+    assert.deepEqual(hookProgress(raw), empty)
+  }
+})
+
+test('Hicks offers a single available example of each model, keeping the driver’s own car and tune', () => {
+  const car = (archetypeId, topSpeed = 18) => ({ kind: 'car', archetypeId, handling: { topSpeed }, speed: 0 })
+  const gt = { ...car('gt', 44), occupied: true, speed: 5 }
+  const van = { ...car('van'), driven: true }
+  const lot = [car('van'), gt, car('gt'), van, { ...car('car'), traffic: true },
+    { ...car('board'), kind: 'skateboard' }, { ...car('taxi'), occupied: true },
+    { ...car('bus'), speed: 2 }, { ...car('truck'), damage: 1 }, { ...car('job'), missionId: 'gig' }]
+  const choices = hookFleet(lot, gt)
+  assert.equal(choices.length, 2)
+  assert.equal(choices[0], gt)
+  assert.equal(choices[1], van)
+})
+
+test('a blocked grid or full bays cancel the entire swap, leaving residents and traffic alone', () => {
+  const ride = { x: -200, z: 20 }
+  const current = { x: 0, z: course.grid, occupied: true }
+  const fleet = [ride, current]
+  const person = { x: 0, z: course.grid + 1, r: .4 }
+  assert.equal(hookParking(course, ride, current, fleet, c => hookClearance(c, [person])), null)
+  assert.equal(hookParking(course, ride, current, fleet, c => c.z === course.grid), null)
+  for (const blocked of [{ traffic: true }, { missionId: 'gig', driven: true }, { occupied: true }, {}]) {
+    const parked = { x: 0, z: course.grid, ...blocked }
+    assert.equal(hookParking(course, ride, current, [...fleet, parked], () => true), null)
+    parked.z = course.z
+    const plan = hookParking(course, ride, current, [...fleet, parked], () => true)
+    assert.deepEqual(plan.map(b => b.vehicle), [current])
+  }
+  assert.deepEqual(current, { x: 0, z: course.grid, occupied: true })
+})
+
+test('a heavy car needs an earlier, slower turn and the cue releases without flashing', () => {
+  const heavy = { brake: 8, grip: 6 }, light = { brake: 18, grip: 12 }
+  assert.ok(hookTurnSpeed(heavy) < hookTurnSpeed(light))
+  assert.equal(hookTurnSpeed({ ...light, lateralGrip: 8 }), Math.sqrt(8 * 10 * .68))
+  for (const handling of [heavy, light]) {
+    const run = at('approach', 0, 364)
+    tick(run, 0, 365, { speed: 20, handling })
+    assert.equal(run.braking, true)
+    tick(run, 0, 365.5, { speed: hookTurnSpeed(handling), handling })
+    assert.equal(run.braking, false)
+    tick(run, 0, 366, { speed: hookTurnSpeed(handling) + .5, handling })
+    assert.equal(run.braking, false)
+  }
 })

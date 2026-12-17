@@ -42,7 +42,7 @@ export const player = {
   handoff: null,
   animState: 'idle',
   blockedTime: 0,
-  /** Active board trick, if any: { name, t, duration, boost }. */
+  /** Active board trick, including the speed the rider can carry out of the pop. */
   trick: null,
   grind: null,
   skateLanding: null,
@@ -241,6 +241,7 @@ export function tryKickflip() {
     duration: KICKFLIP.duration,
     hop: KICKFLIP.hop,
     boost: KICKFLIP.boost,
+    rollSpeed: Math.abs(v.speed),
   }
   // Pop forward a bit mid-trick energy.
   v.speed = Math.sign(v.speed || 1) * Math.min(
@@ -416,16 +417,23 @@ function updateWalking(dt, input, world, beatPhase) {
   const rooted = (p.rootedUntil ?? -Infinity) > state.time
   const yawBefore = loco.yaw
   const stair = player.traversal.stair
+  const run = !!input.run && !p.sprintLocked && !rooted
   // Take shorter steps on a flight. Keep full lateral motion across the
   // landing and preserve the momentum of a deliberate jump.
-  const climb = stair && !input.jump ? wantX * stair.sin - wantZ * stair.cos : 0
-  const pace = 1 - Math.min(1, Math.abs(climb)) * (climb > 0 ? .32 : .22)
+  const launch = input.jumpPressed || (input.jump && !player.traversal.jumpHeld)
+  const climb = stair && !launch ? wantX * stair.sin - wantZ * stair.cos : 0
+  let pace = 1 - Math.min(1, Math.abs(climb)) * (climb > 0 ? .32 : .22)
+  if (run && climb) {
+    // Limit full strides by treads per second, including diagonal runs.
+    // The short Blue Loft steps would otherwise demand 13 footfalls/s.
+    const cadence = climb > 0 ? 6.75 : 7.5
+    pace = Math.min(pace, cadence * stair.run / (Math.abs(climb) * tuning.runSpeed))
+  }
   stepLocomotion(loco, {
     x: mag > 0.001 ? wantX / mag : 0,
     z: mag > 0.001 ? wantZ / mag : 0,
     magnitude: mag * pace,
-    // Out of breath (game/life.js): no sprint until stamina is back.
-    run: !!input.run && !p.sprintLocked && !rooted,
+    run,
     scale: (player.stagger > 0 ? 0.5 : 1) * (player.wallContact ? tuning.wallBrush : 1) * (rooted ? 0.12 : 1),
   }, dt, tuning)
   if (rooted && Number.isFinite(p.faceYaw)) {
@@ -469,7 +477,7 @@ function updateWalking(dt, input, world, beatPhase) {
   const bounded = clampToBounds(res.x, res.z, data.world.bounds, 6)
   p.x = bounded.x
   p.z = bounded.z
-  finishTraversal(traversal, p, command, dt, layout, res.y, tuning)
+  finishTraversal(traversal, p, command, dt, layout, res.y, tuning, startX, startZ)
   footStairs(traversal, p, world, layout)
 
   p.speed = dt > 0 ? Math.hypot(p.x - startX, p.z - startZ) / dt : 0
@@ -589,8 +597,10 @@ function updateDriving(dt, input, world, beatPhase = 0) {
     boardAirborne: flying,
   }
   if (tricking || recovering) {
-    // The last push comes from rolling speed, never a free mid-air boost.
+    // The pop helps clear the rail, but only a real push before takeoff
+    // can add speed to the rollout. Chaining FLIP alone must not accelerate.
     const pushing = tricking && !player.trick.air && v.speed > 0
+    if (pushing) player.trick.rollSpeed += input.throttle * v.handling.accel * dt
     ctl.throttle = pushing ? Math.max(input.throttle, clamp((v.speed - 2) * .3, 0, .55)) : 0
     ctl.brake = 0
     ctl.handbrake = false
@@ -611,7 +621,7 @@ function updateDriving(dt, input, world, beatPhase = 0) {
   const car = v.kind !== 'skateboard' && v.kind !== 'scooter'
   const people = car && carHitsPeople(v.speed) ? nearby.filter((body) => body.tag === 'pedestrian' && canRunOver(body.source)) : null
   const bodies = people?.length ? nearby.filter((body) => !people.includes(body)) : nearby
-  const ridingAir = v.kind === 'skateboard' && (tricking || player.skateLanding?.fromRail)
+  const ridingAir = v.kind === 'skateboard' && ((tricking && !player.trick.contact) || player.skateLanding?.fromRail)
   const contactWorld=ridingAir?{query:(x,z,r,out)=>world.query(x,z,r,out).filter(c=>c.tag!=='skate-rail')}:world
   const handling = car ? damagedHandling(v) : v.handling
   stepVehicle(v, handling, car ? damagedControls(ctl, handling) : ctl, dt, contactWorld, bodies)
@@ -621,6 +631,11 @@ function updateDriving(dt, input, world, beatPhase = 0) {
   if (v.kind === 'skateboard') v.boardGround = groundHeight
 
   const bounded = clampToBounds(v.x, v.z, data.world.bounds, 6)
+  if (tricking && dt > 0 && (bounded.x !== v.x || bounded.z !== v.z)) {
+    // The map edge has no collider. Count the blocked speed as an impact
+    // so a board pressed against it can't collect points without moving.
+    v.lastImpact = Math.max(v.lastImpact, Math.hypot(v.x - bounded.x, v.z - bounded.z) / dt)
+  }
   v.x = bounded.x
   v.z = bounded.z
 
@@ -641,6 +656,7 @@ function updateDriving(dt, input, world, beatPhase = 0) {
       bus.emit('toast', `50–50 · ${best ? `BEAT ${best.toFixed(1)} M` : '2 M TO SCORE'} · STEER TO BALANCE`)
       return
     }
+    if (pose.rollSpeed != null) v.speed = pose.rollSpeed
     if (pose.result) {
       if (pose.result.grade === 'clean') {
         player.trickChain = state.time - player.lastLanding < 3 ? Math.min(5, player.trickChain + 1) : 1
@@ -808,7 +824,8 @@ function finishGrind(points) {
   }
   player.skateLanding = { height: v.y, time: 0, fromRail: true }
   player.grind = null
-  player.grindLeftAt = state.time
+  player.grindLeftAt = points ? state.time : -Infinity
+  v.speed = clamp(v.speed, -grind.rollSpeed, grind.rollSpeed)
   v.x += Math.sin(v.yaw) * 0.7
   v.z += Math.cos(v.yaw) * 0.7
 }
