@@ -1,0 +1,63 @@
+{
+  "dimensions": [
+    320,
+    568
+  ],
+  "swipes": 1,
+  "loads": 1,
+  "holdCount": 1,
+  "clicked": [
+    {
+      "side": 1,
+      "action": "start-stop"
+    },
+    {
+      "side": 1,
+      "action": "start-stop"
+    },
+    {
+      "side": 0,
+      "action": "start-stop"
+    },
+    {
+      "side": 0,
+      "action": "start-stop"
+    }
+  ],
+  "levels": [
+    76,
+    72,
+    68,
+    64,
+    60,
+    56,
+    53,
+    49,
+    45,
+    41,
+    37,
+    33,
+    29,
+    25
+  ],
+  "initialMaster": 80,
+  "startMaster": 80,
+  "endMaster": 25,
+  "seeks": [
+    {
+      "side": 1,
+      "delta": -6.661338147750939e-16
+    }
+  ],
+  "maxDelta": 1.2716319118932007,
+  "frames": 16,
+  "glError": 0,
+  "aOrigin": [
+    21.52442249522629,
+    311.2996115595861
+  ],
+  "bOrigin": [
+    204.9109981096564,
+    311.2996115595861
+  ]
+}

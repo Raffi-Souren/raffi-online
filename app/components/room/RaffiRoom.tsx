@@ -24,7 +24,8 @@ import {
 import { useMotionPreference } from "@/app/context/MotionContext"
 import { useAudio } from "@/app/context/AudioContext"
 import { BADCOMPANY_MIXES, FEATURED_RAFS_CRATE, GRAIL_MIX } from "@/data/audio-library"
-import { isPrint, petMarni, printIds, brooklynLight, places, platterSeconds, stepChannel, wrap, type Lighting, type TVChannel, type PetResponse, type Place } from "@/lib/room-engine"
+import { deckTransport, isPrint, petMarni, printIds, brooklynLight, places, platterSeconds, stepChannel, wrap, type DeckSide, type Lighting, type PetResponse, type Place } from "@/lib/room-engine"
+import { formatTime } from "@/lib/game-utils"
 import { clockNow } from "@/lib/radio-clock"
 import { newYorkClock } from "@/lib/on-air"
 import { useOnAirNow } from "../radio/presence"
@@ -38,7 +39,7 @@ import type { PodKey } from "./ipod"
 import type { Round } from "./hoops"
 import { SHOTS } from "@/lib/hoops-engine"
 import { RoomExplore, RoomLighting } from "./RoomExplore"
-import RoomTV from "./RoomTV"
+import RoomTV, { useRoomTV } from "./RoomTV"
 import TagWall from "./TagWall"
 import RoomHoopsScore from "./RoomHoopsScore"
 import styles from "./room.module.css"
@@ -56,6 +57,7 @@ const fullTour: Place[] = ["overview", "window", "bench", "mini", "ipod", "parki
 const stillTour: Place[] = ["overview", "window", "bench", "mini", "ipod", "badco", "posters", "mainstage", "spw",
   "decks", "crate", "books", "radio", "tv", "door"]
 const crate = FEATURED_RAFS_CRATE
+const libraries = [BADCOMPANY_MIXES, crate] as const
 
 function RoomStill({ place }: { place: Place }) {
   const print = isPrint(place) ? "badco/" + place : place === "mainstage" ? "spw-main-stage" : place === "spw" ? "spw" : null
@@ -84,30 +86,39 @@ export default function RaffiRoom({ desktop, onLeave }: Props) {
   const grail = useGrail()
   const [round, setRound] = useState<Round>()
   const [reaction, setReaction] = useState<PetResponse>()
-  const [channel, setChannel] = useState<TVChannel>("scores")
+  const tv = useRoomTV()
   const [tvReady, setTVReady] = useState(false)
   const [showScores, setShowScores] = useState(false)
   const [painting, setPainting] = useState(false)
   const [cue, setCue] = useState("")
+  const needle = useRef({ position: 0, duration: 0 })
   const [place, setPlace] = useState<Place>("overview")
   const pod = useRoomPod(place === "ipod" || place === "radio")
   const [hover, setHover] = useState<Place>()
   const [mode, setMode] = useState<Lighting | "auto">("auto")
   const [time, setTime] = useState(clockNow)
+  const [side, setSide] = useState<DeckSide>(0)
+  const [sleeve, setSleeve] = useState(0)
   const [record, setRecord] = useState(0)
   const [mix, setMix] = useState(0)
+  const lastLevel = useRef(80)
   const [foley] = useState(makeFoley)
   const [effects, setEffects] = useState(false)
   const { payload, status } = useSports(!failed)
   const moment = useOnAirNow(place === "radio")
   const light = mode === "auto" ? brooklynLight(time) : mode
   const volume = effects ? audio.volume : 0
+  if (audio.volume > 0) lastLevel.current = audio.volume
   const playing = Boolean(audio.currentTrack && audio.isPlaying && !audio.isLoading && !audio.needsTap && !audio.error)
   const vinyl = place === "crate"
-  const playlist = vinyl ? crate : BADCOMPANY_MIXES
-  const track = playlist[vinyl ? record : mix]
+  const playlist = libraries[vinyl ? 1 : side]
+  const index = vinyl ? sleeve : side === 0 ? mix : record
+  const track = playlist[index]
   const radio = place === "radio"
-  const selected = radio ? audio.onAir : !audio.onAir && audio.currentTrack?.url === track.url
+  const pick = audio.source === "room" && !audio.onAir ? audio.currentTrack?.url : undefined
+  const loaded = pick === BADCOMPANY_MIXES[mix].url ? 0 : pick === crate[record].url ? 1 : null
+  const spinning = playing ? loaded : null
+  const selected = radio ? audio.onAir : !vinyl && loaded === side
   const back: Place = place === "marni" ? "couch" : isPrint(place) ? "badco" : place === "spw" || place === "mainstage" || place === "bronx" || place === "runaway" ? "posters" : "overview"
 
   function pet() {
@@ -133,38 +144,103 @@ export default function RaffiRoom({ desktop, onLeave }: Props) {
     pod.press(key)
     canvas.current?.focus({ preventScroll: true })
   }
+
+  // The room shares one player with the desktop. Follow its shuffle and
+  // auto-advance without replacing the sleeve someone is browsing.
+  useEffect(() => {
+    if (!pick) return
+    const setIndex = BADCOMPANY_MIXES.findIndex(item => item.url === pick)
+    if (setIndex >= 0) {
+      setMix(setIndex)
+      setSide(0)
+    } else {
+      const recordIndex = crate.findIndex(item => item.url === pick)
+      if (recordIndex >= 0) {
+        setRecord(recordIndex)
+        setSide(1)
+      }
+    }
+  }, [pick])
+
+  function putOn(deck: DeckSide, position: number, fromCrate = false) {
+    const list = libraries[deck]
+    setSide(deck)
+    if (deck === 0) setMix(position)
+    else setRecord(position)
+    if (fromCrate) {
+      visit("decks")
+      scene.current?.load(list[position], deck, true)
+    }
+    // Start in the tap itself. Waiting for the transfer would lose the
+    // user gesture that Safari requires for playback.
+    audio.setPlaylist(list)
+    audio.playTrack(list[position], "room")
+  }
+
+  function transport(deck: DeckSide, key: "start-stop" | "rewind") {
+    const action = deckTransport(deck, loaded, key, !!audio.error)
+    if (!action) return
+    scene.current?.cancel()
+    setSide(deck)
+    foley.tap("switch", deck ? 0.35 : -0.35, volume)
+    if (action === "rewind") audio.stopTrack()
+    else if (action === "retry") audio.retryTrack()
+    else if (action === "toggle") audio.togglePlay()
+    else putOn(deck, deck ? record : mix)
+  }
+
   const instruments: InstrumentControls = {
     volume,
+    master: audio.volume,
+    loaded,
+    playing: spinning,
+    transport,
+    fader: audio.setVolume,
     key,
     turn(steps) {
       foley.tap("switch", -0.2, volume * 0.45)
       pod.turn(steps)
     },
-    hold() {
+    hold(deck) {
+      setSide(deck)
+      needle.current = { position: 0, duration: 0 }
+      if (deck !== loaded || audio.error || audio.isLoading || audio.needsTap) return () => {}
       // Snapshot the needle once. Progress events can arrive after the grab.
       const release = audio.holdPick()
       const { currentTime, duration } = audio
-      return (radians) => release?.(platterSeconds(currentTime, radians, duration))
+      if (release || !audio.isPlaying) needle.current = { position: currentTime, duration }
+      return (radians) => {
+        const seconds = platterSeconds(currentTime, radians, duration)
+        if (release) release(seconds)
+        else if (!audio.isPlaying && radians && callbacks.current.pick === pick) audio.seekTo(seconds)
+      }
     },
-    cue(side, radians = 0) {
-      const seconds = (radians * 1.8) / (2 * Math.PI)
-      setCue(side == null ? "" : (side === 0 ? "RAF" : "BADCO") + " · " + (seconds > 0 ? "+" : "") + seconds.toFixed(2) + " s")
+    cue(deck, radians = 0) {
+      const { position, duration } = needle.current
+      const seconds = platterSeconds(position, radians, duration) - position
+      setCue(deck == null ? "" : deck !== loaded ? "Press Start to cue this record" :
+        !duration ? "Waiting for the needle" :
+        (seconds > 0 ? "+" : "") + seconds.toFixed(2) + " s")
     },
   }
 
   function play() {
+    if (vinyl) return putOn(1, sleeve, true)
+    if (!radio) return transport(side, "start-stop")
     if (selected) return audio.error ? audio.retryTrack() : audio.togglePlay()
-    foley.tap("switch", radio ? 0.48 : 0, volume)
-    if (radio) audio.goLive()
-    else {
-      audio.setPlaylist(playlist)
-      audio.playTrack(track, "room")
-    }
+    foley.tap("switch", 0.48, volume)
+    audio.goLive()
   }
   function flip(delta: number) {
     foley.tap(vinyl ? "sleeve" : "switch", delta * 0.38, volume)
-    if (vinyl) setRecord((i) => wrap(i + delta, crate.length))
-    else setMix((i) => wrap(i + delta, BADCOMPANY_MIXES.length))
+    if (vinyl) return setSleeve((i) => wrap(i + delta, crate.length))
+    scene.current?.cancel()
+    if (selected && audio.isPlaying) putOn(side, wrap(index + delta, playlist.length))
+    else {
+      if (selected) audio.stopTrack()
+      if (side === 0) setMix((i) => wrap(i + delta, BADCOMPANY_MIXES.length))
+      else setRecord((i) => wrap(i + delta, crate.length))
+    }
   }
   function leave(to: RoomDestination) {
     if (leaving) return
@@ -186,13 +262,13 @@ export default function RaffiRoom({ desktop, onLeave }: Props) {
     if (next === place && next !== "overview") {
       if (next === "marni") return pet()
       if (next === "decks" || next === "radio") return play()
-      if (next === "crate") return flip(1)
+      if (next === "crate") return play()
       if (next === "speakers") return visit("decks")
       if (next === "keys") return visit("door")
       if (next === "parking") return visit("keys")
       if (next === "window") return visit("door")
       if (next === "door") return leave("world")
-      if (next === "tv") return failed ? leave("scores") : setChannel(tv => stepChannel(tv, 1))
+      if (next === "tv") return failed ? leave("scores") : tv.tune(channel => stepChannel(channel, 1))
       if (next === "bench") return leave("studio")
       if (next === "mini") return leave("startup")
       if (next === "ipod") return failed ? leave("ipod") : key("center")
@@ -201,14 +277,15 @@ export default function RaffiRoom({ desktop, onLeave }: Props) {
       if (next === "posters") return leave("about")
     }
     fromWindow.current = next === "door" && place === "window"
+    if (next === "crate") setSleeve(record)
     setPlace(next)
-    setChannel("scores")
+    tv.tune("scores")
     setTVReady(false)
     if (!failed) scene.current?.move(next, next === "tv" ? () => setTVReady(true) : undefined)
     canvas.current?.focus({ preventScroll: true })
   }
-  const callbacks = useRef({ visit, flip, instruments })
-  callbacks.current = { visit, flip, instruments }
+  const callbacks = useRef({ visit, flip, instruments, pick })
+  callbacks.current = { visit, flip, instruments, pick }
 
   useEffect(() => {
     const timer = window.setInterval(() => setTime(clockNow()), 30000)
@@ -299,8 +376,10 @@ export default function RaffiRoom({ desktop, onLeave }: Props) {
 
   useEffect(() => scene.current?.illuminate(light), [light, reducedMotion, attempt])
   useEffect(() => scene.current?.screen(pod.display), [pod.display, reducedMotion, attempt])
-  useEffect(() => scene.current?.play(playing), [playing, reducedMotion, attempt])
-  useEffect(() => scene.current?.cover(crate[record]), [record, reducedMotion, attempt])
+  useEffect(() => scene.current?.updateDecks(), [loaded, spinning, audio.volume, reducedMotion, attempt])
+  useEffect(() => scene.current?.load(BADCOMPANY_MIXES[mix], 0), [mix, reducedMotion, attempt])
+  useEffect(() => scene.current?.load(crate[record], 1), [record, reducedMotion, attempt])
+  useEffect(() => scene.current?.cover(crate[sleeve]), [sleeve, reducedMotion, attempt])
   useEffect(() => scene.current?.scores(payload?.teams, status === "error"), [payload, status, reducedMotion, attempt])
 
   function keys(event: KeyboardEvent) {
@@ -312,9 +391,15 @@ export default function RaffiRoom({ desktop, onLeave }: Props) {
       else visit(back)
       return
     }
+    if (event.target instanceof HTMLInputElement) return
+    if (place === "decks" && event.target === canvas.current && event.key.toLowerCase() === "s") {
+      event.preventDefault()
+      if (!event.repeat) transport(side, "rewind")
+      return
+    }
     if (place === "tv" && !failed && (event.key === "ArrowUp" || event.key === "ArrowDown")) {
       event.preventDefault()
-      if (!event.repeat) setChannel(tv => stepChannel(tv, event.key === "ArrowUp" ? 1 : -1))
+      if (!event.repeat) tv.tune(channel => stepChannel(channel, event.key === "ArrowUp" ? 1 : -1))
       return
     }
     if (place === "hoops" && event.target === canvas.current &&
@@ -352,6 +437,7 @@ export default function RaffiRoom({ desktop, onLeave }: Props) {
     }
     if (event.target === canvas.current && (event.key === "Enter" || event.key === " ")) {
       event.preventDefault()
+      if (event.repeat) return
       if (vinyl) play()
       else visit(place === "overview" ? (hover ?? "decks") : place)
     }
@@ -489,10 +575,53 @@ export default function RaffiRoom({ desktop, onLeave }: Props) {
             <button onClick={() => visit("decks")}>Back to the booth</button>
           </>
         )
+      case "decks": {
+        const label = selected && audio.error ? "Retry" : playing && selected ? "Stop" : "Start"
+        const status = selected && audio.error ? "Stream unavailable" :
+          selected && audio.needsTap ? "Tap Start" :
+          selected && audio.isLoading ? "Cueing…" :
+          cue || (failed ? track.artist : selected ? "Drag vinyl to scratch" : "Tap the gold Start button")
+        const progress = selected && audio.duration > 0
+          ? formatTime(Math.floor(audio.currentTime)) + " / " + formatTime(Math.floor(audio.duration))
+          : (index + 1) + "/" + playlist.length
+        return (
+          <div className={styles.booth}>
+            <div className={styles.readout}>
+              <strong aria-live="polite" title={track.title}>{track.title}</strong>
+              <small>{side === 0 ? "A" : "B"} · {progress} · {status}</small>
+            </div>
+            <div className={styles.transport} role="group" aria-label="Turntables">
+              {([0, 1] as const).map(deck => (
+                <button key={deck} aria-label={deck === 0 ? "Deck A, mixes" : "Deck B, records"}
+                  title={deck === 0 ? "Left deck · Mixes" : "Right deck · Records"}
+                  aria-pressed={side === deck} data-playing={spinning === deck} onClick={() => setSide(deck)}>
+                  {deck === 0 ? "A" : "B"}
+                </button>
+              ))}
+              <button onClick={() => flip(-1)} aria-label={side ? "Previous record" : "Previous set"}><ChevronLeft size={20} /></button>
+              <button onClick={play} className={styles.play} title="Start or stop here · S rewinds on the deck">
+                {label}
+              </button>
+              <button onClick={() => flip(1)} aria-label={side ? "Next record" : "Next set"}><ChevronRight size={20} /></button>
+            </div>
+            <div className={styles.mixer}>
+              <button onClick={() => audio.setVolume(audio.volume ? 0 : lastLevel.current)} aria-label={audio.volume ? "Mute mixer" : "Unmute mixer"}>
+                {audio.volume ? <Volume2 size={18} /> : <VolumeX size={18} />}
+              </button>
+              <input type="range" aria-label="Mixer volume" min="0" max="100" value={audio.volume}
+                aria-valuetext={Math.round(audio.volume) + "%"} onChange={event => audio.setVolume(event.currentTarget.valueAsNumber)} />
+              <span aria-hidden="true">{Math.round(audio.volume)}%</span>
+              <button onClick={() => visit("crate")} aria-label="Vinyl crate"><Disc3 size={18} />Crate</button>
+              <button onClick={() => visit("tickets")} title="Under the left deck" aria-label="Under the left deck">
+                <Ticket size={19} />
+              </button>
+            </div>
+          </div>
+        )
+      }
       case "radio":
-      case "decks":
       case "crate": {
-        const label = selected && audio.error ? "Retry" : playing && selected ? "Pause" : radio && !selected ? "Tune in" : "Play"
+        const label = vinyl ? "Load & play" : selected && audio.error ? "Retry" : playing && selected ? "Pause" : !selected ? "Tune in" : "Play"
         const title = radio ? (moment?.track.title ?? "RAF RADIO") : track.title
         const caption =
           selected && audio.error
@@ -503,15 +632,15 @@ export default function RaffiRoom({ desktop, onLeave }: Props) {
                 ? "Cueing…"
                 : radio
                   ? moment?.show.name
-                  : track.artist + " · " + (vinyl ? record + 1 : mix + 1) + " / " + playlist.length
+                  : track.artist + " · " + (index + 1) + " / " + playlist.length + (failed ? "" : " · Pull up or tap to play on B")
         return (
           <>
             <div aria-live="polite" className={styles.title}>
               <strong>{title}</strong>
-              <small>{place === "decks" && !failed ? cue || "Drag either record to scratch" : caption}</small>
+              <small>{caption}</small>
             </div>
             {!radio && (
-              <button onClick={() => flip(-1)} aria-label={vinyl ? "Previous record" : "Previous set"}>
+              <button onClick={() => flip(-1)} aria-label="Previous record">
                 <ChevronLeft />
               </button>
             )}
@@ -520,7 +649,7 @@ export default function RaffiRoom({ desktop, onLeave }: Props) {
               {label}
             </button>
             {!radio && (
-              <button onClick={() => flip(1)} aria-label={vinyl ? "Next record" : "Next set"}>
+              <button onClick={() => flip(1)} aria-label="Next record">
                 <ChevronRight />
               </button>
             )}
@@ -531,11 +660,6 @@ export default function RaffiRoom({ desktop, onLeave }: Props) {
               </a>
             )}
             {radio && !failed && <button onClick={() => { pod.openSpotify(); visit("ipod") }}>Playlists</button>}
-            {place === "decks" && (
-              <button onClick={() => visit("tickets")} title="Under the left deck" aria-label="Under the left deck">
-                <Ticket size={19} />
-              </button>
-            )}
           </>
         )
       }
@@ -634,7 +758,8 @@ export default function RaffiRoom({ desktop, onLeave }: Props) {
           place === "hoops" ? "Room Hoops. Aim with arrow keys, then press Space to shoot. Ten shots. Three for a swish, two off the rim or glass." :
           place === "marni" ? "Marni on the sectional. Stroke his fur or press Enter to pet him." :
           place === "ipod" ? "iPod. M for menu, arrows to browse or change volume, Enter to select, Space to play or pause." :
-          place === "decks" ? "Drag a record to scratch. Up and Down for the left deck, add Shift for the right. Left and Right choose sets. Space toggles play." :
+          place === "decks" ? "Tap the gold Start/Stop button or press Space. S rewinds. Drag a record to scratch. Up and Down for deck A, add Shift for B. Left and Right choose records. Drag the mixer fader for volume." :
+          place === "crate" ? "Swipe sideways or use Left and Right to browse. Pull up, tap the sleeve or press Enter to put this record on deck B and play." :
           place === "tv" ? "TV. Press up or down to change channels: Scores, MTV BADCO and MTV Teenage Angst." :
           "Raffi’s Brooklyn Heights apartment. Drag to look around or use the arrow keys. Enter to interact. Escape to go back."}
         style={{ position: "fixed", inset: 0, width: "100%", height: "100%", outline: "none", touchAction: "none" }}
@@ -653,7 +778,7 @@ export default function RaffiRoom({ desktop, onLeave }: Props) {
             </button>
             <RoomExplore places={[...tour, "computer"]} place={place} onSelect={visit} reducedMotion={reducedMotion} />
             <div style={{ flex: 1 }} />
-            {audio.isPlaying && (
+            {audio.isPlaying && !(place === "decks" && selected) && (
               <button onClick={audio.pauseTrack} title="Pause music" aria-label="Pause music">
                 <Pause size={17} />
               </button>
@@ -679,7 +804,7 @@ export default function RaffiRoom({ desktop, onLeave }: Props) {
             )}
           </header>
           {place === "tv" && !failed ? (
-            tvReady && <RoomTV channel={channel} tune={setChannel} news={() => leave("scores")} pauseMusic={audio.pauseTrack} />
+            tvReady && <RoomTV remote={tv} news={() => leave("scores")} pauseMusic={audio.pauseTrack} />
           ) : (
             <footer className={styles.bottom} data-home={home}>
               {home && <span>{hover ? places[hover] : failed ? "Still view · Choose a place" : "Drag to look around"}</span>}

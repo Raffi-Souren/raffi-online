@@ -1,11 +1,11 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useRef, useState, type SetStateAction } from "react"
 import { ArrowUpRight, ChevronLeft, ChevronRight, ListVideo, X } from "lucide-react"
 import YouTubePlayer from "react-player/youtube"
 import { BADCO_FILMS } from "@/data/badco-films"
 import { ANGST_VIDEOS } from "@/data/teenage-angst"
-import { TV_CHANNELS, wrap, type TVChannel } from "@/lib/room-engine"
+import { TV_CHANNELS, roomTVSound, wrap, type TVChannel } from "@/lib/room-engine"
 import styles from "./tv.module.css"
 
 const number = (i: number) => String(i + 1).padStart(2, "0")
@@ -25,21 +25,33 @@ const LINEUP: Record<Show, { number: string; name: string; unit: "film" | "video
 }
 const DIAL: Record<TVChannel, { number: string; name: string }> = { scores: { number: "07", name: "Scores" }, ...LINEUP }
 
+// The remote stays in the room when you step away from the TV. Capture
+// the iframe's setting before any switch, including a tap on the set itself.
+export function useRoomTV() {
+  const [channel, setChannel] = useState<TVChannel>("scores")
+  const [sound] = useState(roomTVSound)
+  const player = useRef<YouTubePlayer>(null)
+  const rememberMute = useCallback(() => sound.remember(player.current?.getInternalPlayer()), [sound])
+  const tune = useCallback((next: SetStateAction<TVChannel>) => {
+    rememberMute()
+    setChannel(next)
+  }, [rememberMute])
+  return { channel, tune, sound, player, rememberMute }
+}
+
 interface Props {
-  channel: TVChannel
-  tune: (channel: TVChannel) => void
+  remote: ReturnType<typeof useRoomTV>
   news: () => void
   pauseMusic: () => void
 }
 
-export default function RoomTV({ channel, tune, news, pauseMusic }: Props) {
+export default function RoomTV({ remote, news, pauseMusic }: Props) {
+  const { channel, tune, sound, player, rememberMute } = remote
   const [lists, setLists] = useState<Record<Show, readonly Clip[]>>({ badco: LINEUP.badco.clips, angst: LINEUP.angst.clips })
   const [spots, setSpots] = useState<Record<Show, number>>({ badco: 0, angst: 0 })
   const [guide, setGuide] = useState(false)
   const [playing, setPlaying] = useState(true)
   const [failed, setFailed] = useState("")
-  const [muted, setMuted] = useState(true)
-  const player = useRef<YouTubePlayer>(null)
   const guideButton = useRef<HTMLButtonElement>(null)
   const current = useRef<HTMLButtonElement>(null)
   const show = channel === "scores" ? null : channel
@@ -56,12 +68,9 @@ export default function RoomTV({ channel, tune, news, pauseMusic }: Props) {
   }, [guide])
 
   useEffect(() => {
-    // Each channel starts with its guide closed; leaving the video channels
-    // for Scores also mutes the next clip again.
     setGuide(false)
     setPlaying(true)
     setFailed("")
-    if (!show) setMuted(true)
   }, [show])
 
   useEffect(() => {
@@ -89,8 +98,7 @@ export default function RoomTV({ channel, tune, news, pauseMusic }: Props) {
 
   function select(i: number) {
     if (!show) return
-    // Retain a listener's explicit unmute while flipping between clips.
-    setMuted(player.current?.getInternalPlayer()?.isMuted?.() ?? muted)
+    rememberMute()
     setSpots(all => ({ ...all, [show]: wrap(i, films.length) }))
     setPlaying(true)
     setFailed("")
@@ -141,8 +149,9 @@ export default function RoomTV({ channel, tune, news, pauseMusic }: Props) {
                 controls
                 playsinline
                 playing={playing && !guide}
-                muted={muted}
+                muted={sound.muted}
                 config={{ playerVars: { rel: 0 } }}
+                onReady={() => sound.restore(player.current?.getInternalPlayer())}
                 onPlay={() => { setPlaying(true); pauseMusic() }}
                 onPause={() => { if (!guide) setPlaying(false) }}
                 onEnded={() => select(index + 1)}

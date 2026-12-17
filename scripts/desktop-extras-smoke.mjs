@@ -39,7 +39,7 @@ const soundCloudFixture = `(() => {
       },
       pause() { evidence.calls.push("pause"); stop(); },
       seekTo(value) { evidence.calls.push("seek"); position = value; emit(events.PLAY_PROGRESS, { currentPosition: value }); },
-      setVolume() {},
+      setVolume(value) { evidence.volume = value; },
       getDuration(callback) { callback(180000); },
       load(url, options) { stop(); position = 0; evidence.lastUrl = url; evidence.calls.push("load"); setTimeout(options.callback, 0); },
       // The test's hand on the stream: the song ends, as SoundCloud reports it.
@@ -461,6 +461,61 @@ try {
     await page.mouse.click(spot.x, spot.y)
     await label("Pause")
     check("radio: when the browser holds the next song, the deck says Press play, and one tap (the deck's or any) starts it")
+    await context.close()
+  }
+
+  // A phone visit to the booth, using this suite's silent SoundCloud widget.
+  // The canvas shortcut also works in the still room when WebGL is unavailable.
+  {
+    const { context, page } = await open(
+      { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, reducedMotion: "reduce" },
+      { storage: { "raffi-world-muted": "1" } },
+    )
+    await page.goto(`${base}/?app=room`, { waitUntil: "domcontentloaded", timeout: 120_000 })
+    const room = page.getByRole("dialog", { name: "Raffi’s room", exact: true })
+    const button = (name) => room.getByRole("button", { name, exact: true })
+    await button("Desktop").waitFor({ timeout: 90_000 })
+    const canvas = room.locator("canvas[tabindex]").first()
+    const still = (await canvas.getAttribute("aria-label")).startsWith("Still view")
+    await canvas.press("Enter")
+    await button("Vinyl crate").tap()
+    await button("Next record").tap()
+    await button("Load & play").tap()
+    const deck = button("Deck B, records")
+    await page.waitForFunction(el => el.dataset.playing === "true", await deck.elementHandle(), { timeout: 30_000 })
+    assert.equal(await deck.getAttribute("aria-pressed"), "true")
+    assert.equal(await button("Deck A, mixes").getAttribute("data-playing"), "false")
+    const mixer = room.getByRole("slider", { name: "Mixer volume" })
+    const output = value => page.waitForFunction(level => window.__deckFixture.volume === level, value)
+    await mixer.press("End")
+    await mixer.press("ArrowLeft")
+    assert.equal(await mixer.inputValue(), "99")
+    await output(99)
+    await button("Mute mixer").tap()
+    assert.equal(await mixer.inputValue(), "0")
+    await output(0)
+    await button("Unmute mixer").tap()
+    assert.equal(await mixer.inputValue(), "99")
+    await output(99)
+    await page.screenshot({ path: `${out}/room-phone-vinyl.png` })
+    // The platter changes state before the audio fades. Let the widget
+    // actually stop before testing that Start continues the same record.
+    const offset = await page.evaluate(() => window.__deckFixture.calls.length)
+    await button("Stop").tap()
+    await page.waitForFunction(el => el.dataset.playing === "false", await deck.elementHandle())
+    await page.waitForFunction(i => window.__deckFixture.calls.slice(i).includes("pause"), offset)
+    await button("Start").tap()
+    await page.waitForFunction(el => el.dataset.playing === "true", await deck.elementHandle(), { timeout: 30_000 })
+    await page.waitForFunction(i => window.__deckFixture.calls.slice(i).includes("play"), offset)
+    await output(99)
+    const replay = await page.evaluate(i => window.__deckFixture.calls.slice(i), offset)
+    assert.ok(replay.indexOf("play") > replay.indexOf("pause") && !replay.includes("seek") && !replay.includes("load"),
+      "Start must resume the same groove without a seek or reload")
+    assert.equal(await button("Deck A, mixes").getAttribute("data-playing"), "false")
+    await button("Stop").tap()
+    await page.waitForFunction(el => el.dataset.playing === "false", await deck.elementHandle())
+    assert.equal(await page.evaluate(() => localStorage.getItem("raffi-world-muted")), "1")
+    check(`room (${still ? "still" : "3D"}): load a sleeve on B, adjust and recall the mixer, stop and restart B, preserve World mute`)
     await context.close()
   }
 

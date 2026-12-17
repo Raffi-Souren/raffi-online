@@ -5,7 +5,77 @@ import { test } from "node:test"
 import { BADCOMPANY_MIXES, FEATURED_RAFS_CRATE, GRAIL_MIX } from "../data/audio-library"
 import { BADCO_FILMS } from "../data/badco-films"
 import { ANGST_VIDEOS } from "../data/teenage-angst"
-import { detailScale, printIds, brooklynLight, tvFraming, glassSize, petMarni, platterSeconds, roomPan, roomPixelRatio, rotationDelta, stepChannel, wheelKey, wrap } from "./room-engine"
+import { deckKey, deckTransport, detailScale, faderOffset, printIds, brooklynLight, mixerVolume, tvFraming, glassSize, petMarni, platterSeconds, roomPan, roomPixelRatio, roomTVSound, rotationDelta, scratchTurn, sleeveGesture, SPINDLE_X, START_STOP, stepChannel, wheelKey, wrap } from "./room-engine"
+
+test("native mute survives a new iframe and a trip through Scores, independently in each room", () => {
+  const remote = roomTVSound()
+  let mute = true
+  const player = { isMuted: () => mute, mute: () => { mute = true }, unMute: () => { mute = false } }
+  remote.restore(player)
+  assert.equal(mute, false)
+  player.mute()
+  remote.remember(player)
+  remote.remember(null)
+  player.unMute()
+  remote.restore(player)
+  assert.equal(mute, true)
+  assert.equal(roomTVSound().muted, false)
+  player.unMute()
+  remote.remember(player)
+  player.mute()
+  remote.restore(player)
+  assert.equal(mute, false)
+})
+
+test("only a full upward pull on the front sleeve loads a record, while swipes browse", () => {
+  assert.deepEqual(sleeveGesture(16, -64, true), { lift: 1, flip: 0 })
+  assert.deepEqual(sleeveGesture(0, -180, true), { lift: 1, flip: 0 })
+  assert.deepEqual(sleeveGesture(0, -32, true), { lift: 0.5, flip: 0 })
+  assert.deepEqual(sleeveGesture(0, -96, false), { lift: 0, flip: 0 })
+  assert.deepEqual(sleeveGesture(0, 80, true), { lift: 0, flip: 0 })
+  assert.deepEqual(sleeveGesture(-120, -80, true), { lift: 0, flip: 1 })
+  assert.deepEqual(sleeveGesture(55, 18, false), { lift: 0, flip: -1 })
+  assert.deepEqual(sleeveGesture(18, -3, true), { lift: 0, flip: 0 })
+})
+
+test("a fast swipe across the spindle cannot seek half a turn, diagonal label pushes reverse cleanly", () => {
+  const right = { x: 1, y: 0 }, bottom = { x: 0, y: 1 }
+  assert.equal(scratchTurn(right, { x: -1, y: 0 }), 0)
+  assert.equal(scratchTurn(right, bottom), Math.PI / 2)
+  assert.equal(scratchTurn(bottom, right), -Math.PI / 2)
+  const a = { x: 0, y: 0 }, b = { x: 0.5, y: 0.5 }
+  for (const axis of ["x", "y"] as const) {
+    const turn = scratchTurn(a, b, axis)
+    assert.ok(Math.abs(turn) > 0.7)
+    assert.equal(turn + scratchTurn(b, a, axis), 0)
+  }
+})
+
+test("the gold key toggles in place, retries the loaded stream and never rewinds it", () => {
+  for (const deck of [0, 1] as const) {
+    const other = deck === 0 ? 1 : 0
+    assert.equal(deckTransport(deck, null, "rewind", false), null)
+    assert.equal(deckTransport(deck, other, "rewind", false), null)
+    assert.equal(deckTransport(deck, deck, "rewind", false), "rewind")
+    assert.equal(deckTransport(deck, null, "start-stop", false), "load")
+    assert.equal(deckTransport(deck, other, "start-stop", false), "load")
+    assert.equal(deckTransport(deck, other, "start-stop", true), "load")
+    assert.equal(deckTransport(deck, deck, "start-stop", true), "retry")
+    assert.equal(deckTransport(deck, deck, "start-stop", false), "toggle")
+  }
+})
+
+test("grabbing either edge of the mixer knob preserves volume and rail taps still jump", () => {
+  for (const level of [0, 25, 50, 80, 100]) {
+    for (const edge of [-0.014, 0.014]) {
+      const x = (level / 50 - 1) * 0.071 + edge
+      const offset = faderOffset(x, level)
+      assert.equal(mixerVolume(x - offset), level)
+      assert.equal(mixerVolume(x + 0.0355 - offset), Math.min(100, level + 25))
+    }
+  }
+  assert.equal(faderOffset(-0.067, 80), 0)
+})
 
 test("Marni flicks his tail before scratching and extra taps cannot extend his break", () => {
   const one = petMarni(undefined, 0)
@@ -156,6 +226,42 @@ test("dragging a record across the angle boundary preserves the short turn in ei
   ]) {
     assert.ok(Math.abs(rotationDelta(from, to) - expected) < 1e-10, `turn from ${from} to ${to}`)
   }
+})
+
+test("the single Start/Stop target covers the gold cap and all four corners of its face", () => {
+  assert.equal(deckKey(-0.150, 0.155), "start-stop")
+  for (const x of [-1, 1]) for (const z of [-1, 1]) {
+    assert.equal(deckKey(START_STOP.x - SPINDLE_X + x * START_STOP.width / 2,
+      START_STOP.z + z * START_STOP.depth / 2), "start-stop")
+  }
+  assert.equal(deckKey(-0.227, 0.197), "start-stop")
+  assert.equal(deckKey(-0.229, 0.197), undefined)
+  assert.equal(deckKey(-0.124, 0.155), undefined)
+  assert.equal(deckKey(-0.15, 0.128), undefined)
+  assert.equal(deckKey(-0.15, 0.199), undefined)
+})
+
+test("the old front keys, power dial, speed switches, platter and mixer never trigger Start/Stop", () => {
+  assert.equal(deckKey(-0.075, 0.21), undefined)
+  assert.equal(deckKey(0.025, 0.21), undefined)
+  assert.equal(deckKey(-0.0251, 0.205), undefined)
+  assert.equal(deckKey(-0.0249, 0.205), undefined)
+  assert.equal(deckKey(0, 0.158), undefined)
+  assert.equal(deckKey(0.2, 0.21), undefined)
+  assert.equal(deckKey(0, 0.3), undefined)
+  for (const x of [-0.161, -0.135]) assert.equal(deckKey(x - SPINDLE_X, 0.167), undefined)
+  assert.equal(deckKey(-0.209 - SPINDLE_X, 0.107), undefined)
+  for (let i = 0; i < 360; i++) {
+    const angle = i * Math.PI / 180
+    assert.equal(deckKey(0.158 * Math.cos(angle), 0.158 * Math.sin(angle)), undefined)
+  }
+  for (const deck of [-0.392, 0.392]) {
+    for (const x of [-0.1, 0, 0.1]) assert.equal(deckKey(x - deck - SPINDLE_X, 0.187), undefined)
+  }
+})
+
+test("the master fader reaches mute, centre and full volume and clamps drags off the rail", () => {
+  assert.deepEqual([-1, -0.071, -0.0355, 0, 0.0355, 0.071, 1].map(mixerVolume), [0, 0, 25, 50, 75, 100, 100])
 })
 
 test("a 33⅓ rpm platter scrubs 1.8 seconds per turn and stops just short of track end", () => {
