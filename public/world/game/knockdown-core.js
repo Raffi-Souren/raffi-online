@@ -141,6 +141,14 @@ export function knockdownPose(knockdown, now) {
   const pose = {}
   for (const key of ['hip', 'tilt', 'arch', 'nod', 'roll', 'feet', 'hands', 'grip', 'plant']) pose[key] = blend(from[key], to[key], u)
   pose.phase = t < S ? 'stagger' : t < L ? 'fall' : t < L + D ? 'down' : 'rise'
+  // A bumper takes the feet off the pavement. The arc and shoulder roll
+  // both settle exactly on the existing landing beat, before the rebound.
+  if (knockdown.lift && t < L) {
+    const u = t / L
+    pose.lift = knockdown.lift * 4 * u * (1 - u)
+    pose.roll += pose.lift * 0.85
+    pose.tilt += pose.lift * 0.55
+  }
   // The hit carries them back: fast off the punch, slowing as the feet drag.
   pose.slide = KNOCKDOWN.slide * EASE.out(clamp01(t / (L + 0.1)))
   // Square up to the hit in the first instant; turn back to the street as they stand.

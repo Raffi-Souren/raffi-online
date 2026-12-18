@@ -1,0 +1,20 @@
+{
+  "name": "Raffi World foot patrol",
+  "version": 1,
+  "author": "Raffi World project",
+  "provenance": "Original procedural mesh, uniform, skeleton, stride and arrest poses. No external models, textures or insignia.",
+  "license": "CC0-1.0",
+  "scope": "New artwork only. Hashes cover the complete generating files.",
+  "sources": [
+    {
+      "path": "engine/patrol-officer.js",
+      "bytes": 12774,
+      "sha256": "dff0a17bc15d90e5b9846affba00f3655949454ec70928c5058b801402d0ba24"
+    },
+    {
+      "path": "game/officer-pose-core.js",
+      "bytes": 2171,
+      "sha256": "ecf38bfba20195a50d0f2bbe22163d8e133d0f26a1b559425334713e6f67bc95"
+    }
+  ]
+}

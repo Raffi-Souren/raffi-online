@@ -29,8 +29,8 @@
     },
     {
       "path": "engine/actor-batching.js",
-      "bytes": 17940,
-      "sha256": "555240cddf4b1fb723d6023497a787183adbbeca87d2861ab739955b08711d57"
+      "bytes": 18583,
+      "sha256": "02e26f0dad75e0bd9638aef8a9e349dba98dcc8d7a7fceae383ee15854de7704"
     },
     {
       "path": "engine/driver-handoff.js",

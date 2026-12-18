@@ -20,10 +20,14 @@ import { state, data, bus } from '../engine/state.js'
 import { setCompliance } from './hud.js'
 import { queueDialogue } from './dialogue.js'
 import { player } from './player.js'
-import { makePed, animatePed } from '../gen/peds.js'
+import { cam } from '../engine/camera.js'
+import { makeOfficer, animateOfficer, disposeOfficer } from '../engine/patrol-officer.js'
+import { officerExits } from './officer-pose-core.js'
+import { shoveFraction } from './bump-core.js'
+import { knockdownEnds, knockdownPose } from './knockdown-core.js'
 import { makeVehicle, animateVehicle } from '../gen/vehicles.js'
 import { nearestRoad } from '../gen/roads.js'
-import { resolveCircle, clampToBounds } from '../engine/physics.js'
+import { moveCircle, resolveCircle, slideCircle, clampToBounds } from '../engine/physics.js'
 import { actorCollisionBodies } from '../engine/actor-collisions.js'
 import { createPursuitNav, pursuitSpawn, stepPursuitCar } from './pursuit-drive.js'
 import { canBeArrested, arrestReach, cooledHeat, CALLOUT, calloutSituation, pickCallout, calloutGap, pickSpeaker } from './police-core.js'
@@ -56,6 +60,7 @@ let deps = null
 let tuning = null
 let pool = { drone: [], foot: [], vehicle: [] }
 let active = []
+let arrestingOfficer = null
 let contact = createContactTracker()
 let decayState = { noContactSeconds: 0, decaySeconds: 0 }
 let phase = 'idle' // idle | hunting | catching | fade-out | fade-in
@@ -90,6 +95,7 @@ export function initPursuit(options) {
 }
 
 function buildPools() {
+  for (const actor of pool.foot) disposeOfficer(actor.mesh)
   pool = { drone: [], foot: [], vehicle: [] }
   const { scene, materials, atlas } = deps
 
@@ -100,16 +106,12 @@ function buildPools() {
     pool.drone.push({ id: 'drone-' + i, mesh, kind: 'drone', active: false, slot: null, x: 0, z: 0, y: 5.5, yaw: 0 })
   }
   for (let i = 0; i < MAX_POOL.foot; i++) {
-    const mesh = makePed(data.npcs, 'suit', 'pursuer-foot-' + i, materials.actor, atlas, data.blocks.vertexLighting, {
-      includeShadow: false,
-      // A patrol officer's navy, with the cap.
-      colors: { shirt: '#22304F', pants: '#151B2C', cap: '#121826' },
-    })
+    const mesh = makeOfficer(i)
     mesh.visible = false
     scene.add(mesh)
     pool.foot.push({
       id: 'foot-' + i, mesh, kind: 'foot', active: false, slot: null,
-      x: 0, z: 0, y: 0, yaw: 0, anim: 'walk',
+      x: 0, z: 0, y: 0, yaw: 0,
     })
   }
   for (let i = 0; i < MAX_POOL.vehicle; i++) {
@@ -151,11 +153,13 @@ function makeDroneMesh(_materials) {
 }
 
 function hideAll() {
+  arrestingOfficer = null
   for (const list of Object.values(pool)) {
     for (const actor of list) {
       actor.active = false
       actor.leaving = false
       actor.slot = null
+      if (actor.kind === 'foot') resetOfficer(actor)
       if (actor.mesh) actor.mesh.visible = false
     }
   }
@@ -170,6 +174,8 @@ function hideAll() {
  */
 export function cancelPursuit(reason = 'cancel', { leave = false } = {}) {
   if (leave) {
+    if (arrestingOfficer?.bodies) arrestingOfficer.mesh.visible = false
+    arrestingOfficer = null
     sendAllAway()
   } else hideAll()
   contact = createContactTracker()
@@ -339,7 +345,58 @@ function retire(actor) {
   actor.leaving = false
   actor.slot = null
   actor.mesh.visible = false
+  if (actor.kind === 'foot') resetOfficer(actor)
   active = active.filter((other) => other !== actor)
+}
+
+function resetOfficer(actor) {
+  const info = actor.mesh.userData
+  delete info.knockdown
+  delete info.bump
+  delete info.streetReaction
+  delete info.scrap
+  delete info.lastJabAt
+  animateOfficer(actor.mesh)
+}
+
+/** Foot patrols are outside npc-sim. Apply the same impact and recovery
+ * here, including to an officer walking off after a change of Heat tier. */
+function stepOfficerImpact(actor, dt) {
+  const info = actor.mesh.userData
+  const { knockdown, bump } = info
+  if (!knockdown && !bump) return
+  let dx = 0, dz = 0
+  if (bump) {
+    const done = shoveFraction(bump, state.time)
+    const step = (done - (bump.applied || 0)) * bump.distance
+    bump.applied = done
+    dx += bump.dirX * step
+    dz += bump.dirZ * step
+    if (done >= 1) delete info.bump
+  }
+  const fall = knockdown && knockdownPose(knockdown, state.time)
+  if (fall) {
+    const step = fall.slide - (knockdown.carried || 0)
+    knockdown.carried = fall.slide
+    dx += knockdown.dirX * step
+    dz += knockdown.dirZ * step
+  }
+  if (dx || dz) {
+    const next = deps.collision
+      ? slideCircle(deps.collision, actor.x, actor.z, dx, dz, .4)
+      : { x: actor.x + dx, z: actor.z + dz }
+    actor.x = next.x
+    actor.z = next.z
+  }
+  if (!fall) return
+  if (state.time >= knockdownEnds(knockdown)) {
+    resetOfficer(actor)
+    return
+  }
+  const turn = Math.atan2(-knockdown.dirX, -knockdown.dirZ) - actor.yaw
+  actor.yaw += Math.atan2(Math.sin(turn), Math.cos(turn)) * Math.min(1, dt * 18)
+  syncActorMesh(actor)
+  animateOfficer(actor.mesh, { dt, fall, reducedMotion: cam.reducedMotion })
 }
 
 /** Units heading off: drive, walk or fly away, and go once they are out of sight. */
@@ -349,6 +406,7 @@ function stepLeavers(dt) {
   const px = state.player.x, pz = state.player.z
   const view = sightView()
   for (const actor of leavers) {
+    if (actor.mesh.userData.knockdown) continue
     actor.leftFor = (actor.leftFor || 0) + dt
     const clear = actor.kind === 'drone' ? 20 : 30
     if (goneFromView(actor.x, actor.z, { px, pz, view, clear, far: SIGHT_FAR }) || actor.leftFor > 60) { retire(actor); continue }
@@ -362,10 +420,11 @@ function stepLeavers(dt) {
     } else if (actor.kind === 'foot') {
       const tx = actor.x + actor.awayX * LEAVE_SPEED.foot * dt, tz = actor.z + actor.awayZ * LEAVE_SPEED.foot * dt
       const res = deps.collision ? resolveCircle(deps.collision, tx, tz, 0.45, 2) : { x: tx, z: tz }
+      const distance = Math.hypot(res.x - actor.x, res.z - actor.z)
       actor.x = res.x
       actor.z = res.z
       actor.yaw = Math.atan2(actor.awayX, actor.awayZ)
-      animatePed(actor.mesh, data.npcs, 'walk', dt, LEAVE_SPEED.foot, state.radio.beatPhase)
+      animateOfficer(actor.mesh, { dt, distance, reducedMotion: cam.reducedMotion })
     } else {
       const handling = data.vehicles.archetypes[actor.slot?.vehicle || 'compliance-sedan']?.handling || data.vehicles.archetypes['compliance-sedan'].handling
       const bodies = actorCollisionBodies(deps.scene.children, actor.x, actor.z, actor.mesh, 14, 0)
@@ -479,6 +538,7 @@ function syncActorMesh(actor) {
 export function updatePursuit(dt) {
   if (!deps || !tuning) return
   const tier = state.compliance.tier
+  for (const actor of active) if (actor.kind === 'foot') stepOfficerImpact(actor, dt)
 
   if (phase === 'fade-out' || phase === 'fade-in' || phase === 'catching') {
     stepCatchSequence(dt)
@@ -489,9 +549,10 @@ export function updatePursuit(dt) {
     syncRosterToTier(tier)
   }
   stepLeavers(dt)
-  const chasing = active.filter((actor) => actor.active && !actor.leaving)
+  const chasing = active.filter((actor) => actor.active && !actor.leaving && !actor.mesh.userData.knockdown)
 
   if (tier <= 0 || chasing.length === 0) {
+    contact = createContactTracker()
     decayState = stepNoContactDecay(decayState, {
       inContactWithAny: false,
       dt,
@@ -531,7 +592,7 @@ export function updatePursuit(dt) {
   // Contact hold uses the nearest catch-capable actor, and only counts once
   // you have stopped or are on foot (police-core): flooring it loses them.
   if (catchCandidate) {
-    const cuffable = canBeArrested({ mode: state.mode, speed: player.vehicle ? player.vehicle.speed : state.player.speed })
+    const cuffable = playerCanBeArrested()
     contact = stepContactTracker(contact, {
       canCatch: cuffable,
       distance: minCatchDist,
@@ -571,7 +632,7 @@ export function updatePursuit(dt) {
   }
 
   if (contact.caught) {
-    beginCatch()
+    beginCatch(catchCandidate)
   }
 }
 
@@ -593,6 +654,12 @@ function stepSiren(dt, px, pz) {
   const dx = nearest.x - px, dz = nearest.z - pz
   const side = (dx * Math.cos(yaw) - dz * Math.sin(yaw)) / (nearestD || 1)
   bus.emit('sfx', { id: 'siren-whoop', rate: sirenHigh ? 1.18 : 1, gain: Math.max(0.15, 1 - nearestD / 140), pan: -Math.max(-0.8, Math.min(0.8, side)) })
+}
+
+// A sideways slide still has speed, even if the drive wheels have stopped.
+function playerCanBeArrested() {
+  const v = player.vehicle
+  return canBeArrested({ mode: state.mode, speed: v ? Math.hypot(v.speed, v.lateral || 0) : state.player.speed })
 }
 
 function stepActor(actor, px, pz, dt) {
@@ -624,22 +691,29 @@ function stepActor(actor, px, pz, dt) {
   }
 
   if (slot.kind === 'foot') {
-    const stopAt = Math.max(0.6, slot.interceptRadius * 0.35)
-    if (dist > stopAt) {
-      const step = Math.min(slot.speed * dt, dist - stopAt)
-      actor.x += (dx / dist) * step
-      actor.z += (dz / dist) * step
-      if (deps.collision) {
-        const res = resolveCircle(deps.collision, actor.x, actor.z, 0.45, 2)
-        actor.x = res.x
-        actor.z = res.z
-      }
-      actor.yaw = desiredYaw
-      animatePed(actor.mesh, data.npcs, 'walk', dt, slot.speed, state.radio.beatPhase)
-    } else {
-      actor.yaw = desiredYaw
-      animatePed(actor.mesh, data.npcs, 'idle', dt, 0, state.radio.beatPhase)
+    const x = actor.x, z = actor.z
+    const canReach = canReachForArrest(slot, actor.y, state.player.y) &&
+      playerCanBeArrested()
+    // Come round the bonnet to the nearer door. Resolving against a fast
+    // car here would push officers clear before player.js can test a hit.
+    const ride = canReach && dist < 7 && player.vehicle?.mesh
+    const door = ride && officerExits(player.vehicle, ride.userData.width * ride.scale.x, actor)[0]
+    const toX = door ? door.x - x : dx, toZ = door ? door.z - z : dz
+    const gap = Math.hypot(toX, toZ)
+    const step = Math.min(slot.speed * dt, Math.max(0, gap - (door ? 0 : .86))) / (gap || 1)
+    actor.x += toX * step
+    actor.z += toZ * step
+    if (deps.collision) {
+      const bodies = ride ? actorCollisionBodies([ride], x, z, null, 8) :
+        !player.vehicle && canReach ? [{ type: 'circle', x: px, z: pz, r: .41 }] : []
+      const res = resolveCircle(deps.collision, actor.x, actor.z, .42, 3, bodies)
+      actor.x = res.x
+      actor.z = res.z
     }
+    actor.yaw = Math.atan2(px - actor.x, pz - actor.z)
+    const distance = Math.hypot(actor.x - x, actor.z - z)
+    const reach = canReach ? 1 - THREE.MathUtils.smoothstep(gap, .85, 1.65) : 0
+    animateOfficer(actor.mesh, { dt, distance, reach, reducedMotion: cam.reducedMotion })
     syncActorMesh(actor)
     return
   }
@@ -648,10 +722,9 @@ function stepActor(actor, px, pz, dt) {
   let targetX = px
   let targetZ = pz
   if (slot.behaviour === 'pull-alongside') {
-    // Alongside at a car's width while you drive; once you stop it pulls in
-    // close enough to make the arrest (inside its intercept radius).
-    const stopped = canBeArrested({ mode: state.mode, speed: player.vehicle ? player.vehicle.speed : state.player.speed })
-    const side = stopped ? Math.min(2.7, slot.interceptRadius - 0.3) : 4.2
+    // Leave room between the doors when pulling alongside a stopped car.
+    const stopped = playerCanBeArrested()
+    const side = stopped ? slot.interceptRadius - (player.vehicle ? .05 : .3) : 4.2
     targetX = px + Math.cos(state.player.yaw || 0) * side
     targetZ = pz - Math.sin(state.player.yaw || 0) * side
   } else if (slot.behaviour === 'box-in' || slot.behaviour === 'block-intersections') {
@@ -685,7 +758,81 @@ function stepActor(actor, px, pz, dt) {
   syncActorMesh(actor)
 }
 
-function beginCatch() {
+// When the gap between cars is too narrow to step out, go around the
+// bonnet or boot from the far door. The patrol is stationary for the hold.
+function aroundPatrol(car, exit, bodies) {
+  const sin = Math.sin(car.yaw), cos = Math.cos(car.yaw)
+  const side = (exit.x - car.x) * cos - (exit.z - car.z) * sin
+  const end = car.mesh.userData.length / 2 + .42
+  const routes = [end, -end].map(along => {
+    const corners = [side, -side].map(across => ({
+      x: car.x + sin * along + cos * across,
+      z: car.z + cos * along - sin * across,
+    }))
+    const last = corners[1]
+    return { corners, cost: Math.abs(along - .3) + distance2d(last.x, last.z, state.player.x, state.player.z) }
+  })
+  const clear = (a, b) => !deps.collision ||
+    !moveCircle(deps.collision, a.x, a.z, b.x - a.x, b.z - a.z, .34, bodies).hit
+  for (const { corners: [a, b] } of routes.sort((a, b) => a.cost - b.cost)) {
+    if (clear(exit, a) && clear(a, b)) return [a, b]
+  }
+  return []
+}
+
+/** The intercept has already succeeded. During the hold only, walk one
+ * officer from a clear door. This adds no new catch radius or chase unit. */
+function dismount(car) {
+  const officer = takeFromPool('foot')
+  if (!officer || active.some(a => a.kind === 'foot' && distance2d(a.x, a.z, car.x, car.z) < 5)) return null
+  const bodies = actorCollisionBodies(deps.scene.children, car.x, car.z, null, 10)
+  const exits = officerExits(car, car.mesh.userData.width, state.player)
+  for (const [index, exit] of exits.entries()) {
+    const { x, z } = exit
+    if (distance2d(x, z, state.player.x, state.player.z) < .75) continue
+    if (deps.collision && resolveCircle(deps.collision, x, z, .34, 2, bodies).hit) continue
+    resetOfficer(officer)
+    // A temporary presentation handle keeps the pooled unit out of the
+    // roster. hideAll puts its mesh away at the same fade as the car.
+    const route = index ? aroundPatrol(car, exit, bodies) : []
+    const target = route[0] || state.player
+    const actor = { mesh: officer.mesh, active: true, x, z, bodies, route, yaw: Math.atan2(target.x - x, target.z - z) }
+    syncActorMesh(actor)
+    return actor
+  }
+  return null
+}
+
+function showArrest(actor, dt) {
+  if (actor.mesh.userData.knockdown) return
+  const corner = actor.route?.[0]
+  const target = corner || state.player
+  const dx = target.x - actor.x, dz = target.z - actor.z
+  const dist = Math.hypot(dx, dz)
+  let distance = 0
+  const stop = corner ? 0 : .86
+  if (actor.bodies && dist > stop) {
+    const step = Math.min(dt * (corner ? 4.1 : 2.3), dist - stop) / dist
+    const next = deps.collision
+      ? slideCircle(deps.collision, actor.x, actor.z, dx * step, dz * step, .34, actor.bodies)
+      : { x: actor.x + dx * step, z: actor.z + dz * step }
+    distance = Math.hypot(next.x - actor.x, next.z - actor.z)
+    actor.x = next.x
+    actor.z = next.z
+    if (corner && dist - distance < .05) actor.route.shift()
+    const facing = actor.route[0] || state.player
+    const turn = Math.atan2(facing.x - actor.x, facing.z - actor.z) - actor.yaw
+    actor.yaw += Math.atan2(Math.sin(turn), Math.cos(turn)) * Math.min(1, dt * 18)
+    syncActorMesh(actor)
+  }
+  // A blocked approach still ends with a visible palm-up stop signal.
+  const close = corner ? 0 : 1 - THREE.MathUtils.smoothstep(dist, 1.5, 2.25)
+  const reach = Math.max(close, THREE.MathUtils.smoothstep(phaseT, 1, 1.25))
+  animateOfficer(actor.mesh, { dt, distance, reach, reducedMotion: cam.reducedMotion })
+}
+
+function beginCatch(unit) {
+  arrestingOfficer = unit.kind === 'foot' ? unit : dismount(unit)
   phase = 'catching'
   phaseT = 0
   // Freeze player motion without destroying mission / vehicle ownership.
@@ -709,6 +856,7 @@ function beginCatch() {
 
 function stepCatchSequence(dt) {
   phaseT += dt
+  if (arrestingOfficer) showArrest(arrestingOfficer, dt)
   // Freeze motion while the invite plays.
   if (player.vehicle) {
     player.vehicle.speed = 0
@@ -792,7 +940,7 @@ export function pursuitSnapshot() {
       kind: a.kind,
       key: a.slot?.key || null,
       behaviour: a.slot?.behaviour || null,
-      canCatch: !!a.slot?.canCatch,
+      canCatch: !!a.slot?.canCatch && !a.mesh.userData.knockdown,
       interceptRadius: a.slot?.interceptRadius ?? 0,
       distance: distance2d(a.x, a.z, state.player.x, state.player.z),
       x: a.x,
@@ -822,7 +970,7 @@ export function pursuitBlocksControl() {
 /** Debug/browser-smoke: pull active actors onto the player for contact tests. */
 export function debugPullPursuersToPlayer() {
   for (const actor of active) {
-    if (!actor.active || actor.leaving) continue
+    if (!actor.active || actor.leaving || actor.mesh.userData.knockdown) continue
     if (actor.slot?.canCatch && actor.kind === 'vehicle') {
       // Parked alongside, inside the intercept radius: on top of your car the
       // two bodies push apart end to end, out of reach.
@@ -831,8 +979,12 @@ export function debugPullPursuersToPlayer() {
       actor.z = state.player.z - Math.sin(yaw) * side
       actor.yaw = yaw
     } else if (actor.slot?.canCatch) {
-      actor.x = state.player.x
-      actor.z = state.player.z
+      const vehicle = player.vehicle?.mesh
+      const yaw = state.player.yaw || 0
+      const side = vehicle ? vehicle.userData.width * vehicle.scale.x / 2 + .42 : .86
+      actor.x = state.player.x + Math.cos(yaw) * side
+      actor.z = state.player.z - Math.sin(yaw) * side
+      actor.yaw = yaw - Math.PI / 2
     } else {
       actor.x = state.player.x + 1.5
       actor.z = state.player.z + 1.5

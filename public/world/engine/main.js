@@ -973,7 +973,7 @@ async function boot() {
       return
     }
     // A tough one squares up to a jab instead of running; you started it, so it still costs Heat.
-    if (mesh && !mesh.userData.storyCharacter && bumpReaction(temperament(who), { jabbed: true }) === 'square') {
+    if (mesh && !mesh.userData.patrolOfficer && !mesh.userData.storyCharacter && bumpReaction(temperament(who), { jabbed: true }) === 'square') {
       mesh.userData.scrap = startScrap(state.time, 'jab')
       if (mesh.userData.streetReaction) mesh.userData.streetReaction.until = state.time
       bus.emit('scrap', { event: 'start', id: who, by: 'jab' })
@@ -987,14 +987,14 @@ async function boot() {
     if (mesh && !mesh.userData.knockdown && shouldKnockDown({ by: 'jab', temper: temperament(who), lastJabAt, now: state.time, id: who, salt: Math.floor(state.time * 10), story: !!mesh.userData.storyCharacter })) {
       mesh.userData.knockdown = startKnockdown(state.time, mesh.position.x, mesh.position.z, p.x, p.z)
       mesh.userData.streetReaction = { start: state.time, until: knockdownEnds(mesh.userData.knockdown) + 2.5, x: p.x, z: p.z, strength: 3 }
-      bus.emit('knockdown', { id: who, by: 'jab', heat: KNOCKDOWN.heat.jab })
+      bus.emit('knockdown', { id: who, by: 'jab', heat: KNOCKDOWN.heat.jab, label: mesh.userData.patrolOfficer ? 'PATROL' : 'PASSER-BY' })
     }
     bus.emit('sfx','ui-deny');toast('BACK OFF. · Give them some space.',2);addHeat(POLICE.crimes.jab)
   }})
   // Someone hit the pavement (knockdown-core): the thud as they land, then a word from the ground.
   // A car through them (car-hit-core) brings its own line and real Heat.
   let knockdowns = 0
-  bus.on('knockdown', ({ id, heat = 0, line = null } = {}) => {
+  bus.on('knockdown', ({ id, heat = 0, line = null, label = 'PASSER-BY' } = {}) => {
     knockdowns++
     feelPunch()
     bus.emit('sfx', 'bump-thud')
@@ -1002,7 +1002,7 @@ async function boot() {
     const later = () => {
       if (state.time < landed) return void requestAnimationFrame(later)
       bus.emit('sfx', 'body-fall')
-      bus.emit('dialogue', { text: line || knockdownLine(id, salt), label: 'PASSER-BY', accent: '#E8B07A', duration: 2.2 })
+      bus.emit('dialogue', { text: line || knockdownLine(id, salt), label, accent: '#E8B07A', duration: 2.2 })
     }
     requestAnimationFrame(later)
     if (heat) addHeat(heat)

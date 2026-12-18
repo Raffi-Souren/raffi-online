@@ -242,10 +242,11 @@ export async function createNearCharacters(scene, { tier = 'medium', surfaceRoot
         // feet, so they sit down before they go back; the simulation already
         // carried them along the hit and turned them to face it.
         const knockdown=source.userData.knockdown
-        const knock=knockdown?knockdownPose(knockdown,state.time):null
+        const knock=knockdown ? knockdown.pose || knockdownPose(knockdown,state.time) : null
         const floored=knock&&knock.phase!=='standing'&&knock.phase!=='done'
         if(floored){
           const hip=hipHeight(rig)
+          rig.model.position.y += knock.lift || 0
           groundFrame.origin.copy(rig.model.position)
           groundFrame.forward.set(0,0,1).applyQuaternion(rig.model.quaternion).setY(0).normalize()
           groundFrame.right.set(1,0,0).applyQuaternion(rig.model.quaternion).setY(0).normalize()

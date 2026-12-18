@@ -206,6 +206,9 @@ function createBatch(source, capacity, key, lodIndex = 0) {
   return { mesh, source, lodIndex, originalMaterial: source.material, sourceVersion: source.material.version, sourceCSM: source.material.defines?.USE_CSM, capacity, values, texture, key, sources: [] }
 }
 
+const fallen = new THREE.Matrix4()
+const tip = new THREE.Matrix4()
+
 function writeInstance(batch, mesh, index) {
   const ud = mesh.userData
   const offset = index * DATA_WIDTH * 4
@@ -232,7 +235,18 @@ function writeInstance(batch, mesh, index) {
   if (ud.suspension) batch.values.set(ud.suspension.travel, offset + 20)
   batch.values.set(pose, offset + 24)
   batch.values.set(ud.instanceBody || [0, 0, 0, 0], offset + 28)
-  batch.mesh.setMatrixAt(index, mesh.matrixWorld)
+  const fall = ud.knockdown?.pose
+  if (fall) {
+    // The instanced stand-in stays visible while the full skeleton streams
+    // in. Tip about its waist without tipping the collision or shadow source.
+    const hip = ud.height * 0.51
+    const clearance = Math.abs(Math.sin(fall.tilt)) * 0.16
+    fallen.copy(mesh.matrixWorld)
+      .multiply(tip.makeTranslation(0, hip * Math.cos(fall.tilt) + clearance + (fall.lift || 0), 0))
+      .multiply(tip.makeRotationX(-fall.tilt))
+      .multiply(tip.makeTranslation(0, -hip, 0))
+    batch.mesh.setMatrixAt(index, fallen)
+  } else batch.mesh.setMatrixAt(index, mesh.matrixWorld)
 }
 
 /** Call update before rendering, after simulation and scene visibility changes. */

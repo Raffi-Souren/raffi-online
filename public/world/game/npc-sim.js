@@ -154,6 +154,8 @@ export function resetNpcToStart() {
     a.blockedFor = 0; a.detour = null; a.recoverUntil = 0; a.recoveries = 0; a.routeAgainAt = 0
     delete a.mesh.userData.streetReaction
     delete a.mesh.userData.bump
+    delete a.mesh.userData.knockdown
+    delete a.moveSpeed
     a.decisionIndex = 0
     if (a.activity) a.activityState = createActivityState()
     a.verbEndsAt = simTime
@@ -432,6 +434,7 @@ export function updateNpcSim(dt, ctx = {}) {
     // step, walls still win, and they square up to where it came from.
     if (floored) {
       const pose = knockdownPose(knockdown, state.time)
+      knockdown.pose = pose
       const step = pose.slide - (knockdown.carried || 0)
       knockdown.carried = pose.slide
       if (step > 0) {
@@ -468,7 +471,12 @@ export function updateNpcSim(dt, ctx = {}) {
     // actors separated, leaving overlapping idle pairs at the garage.
     const personal = actors.filter((other) => other !== a && other.mesh.visible && Math.hypot(other.x - a.x, other.z - a.z) < 2).map((other) => ({ type: 'circle', x: other.x, z: other.z, r: 0.42 }))
     if (state.mode === 'foot' && !state.interior) personal.push({ type: 'circle', x: state.player.x, z: state.player.z, r: 0.45 })
-    personal.push(...actorCollisionBodies(vehicleObjects, a.x, a.z, a.mesh, 10))
+    // Don't carry someone along on the hood. While they're falling and
+    // down, the throw owns the separation from this one car. Restore the
+    // parked-car constraint as they get up, even if the driver stopped.
+    const passThrough = floored && knockdown.vehicleId && knockdown.pose.phase !== 'rise'
+    const solids = passThrough ? vehicleObjects.filter((object) => object.uuid !== knockdown.vehicleId) : vehicleObjects
+    personal.push(...actorCollisionBodies(solids, a.x, a.z, a.mesh, 10))
     if (present) { const settled = resolveCircle(collisionRef, a.x, a.z, NPC_RADIUS, 4, personal); a.x = settled.x; a.z = settled.z }
 
     a.phase += dt * (speed > 0.5 ? 2.2 : 0.4)
