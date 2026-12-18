@@ -448,6 +448,34 @@ try {
       assert.equal(await blog.getByRole("textbox", { name: "Search sites", exact: true }).inputValue(), "music")
       await page.screenshot({ path: `${out}/${name}-taskbar-switching.png` })
     })
+    // Exercise the board before the World runs. On CI, tearing down the 3D
+    // iframe can stall the next page's compositor past the board's mount deadline.
+    await check(`${name}-minesweeper-timer-on-hide`, page, async () => {
+      const dialog = await open(page, "games")
+      await requireLiveFrames(page, `${name}-minesweeper-launcher`)
+      // This card swaps React content without navigating. In CI the click
+      // completed, but Playwright's implicit navigation wait stalled. Wait for
+      // the actual board below, while preserving normal click actionability.
+      await page.getByRole("button", { name: "Play Minesweeper", exact: true }).click({ noWaitAfter: true })
+      // Every click below needs fresh frames for actionability, and CI's desktop
+      // compositor has stalled after the card swaps in the board. Recover first.
+      const cell = dialog.getByRole("button", { name: "Row 4, column 4: hidden", exact: true })
+      await cell.waitFor(await mountBudget(page, cell, `${name}-minesweeper-mount`))
+      await requireLiveFrames(page, `${name}-minesweeper-board`)
+      await cell.click()
+      const clock = dialog.locator('[aria-label^="Elapsed time "]')
+      await page.waitForTimeout(350)
+      const seconds = async () => Number((await clock.getAttribute("aria-label")).match(/[\d.]+/)[0])
+      assert.ok(await seconds() > 0, "Minesweeper timer did not start")
+      await minimize(page, "games")
+      const before = await seconds()
+      await page.waitForTimeout(750)
+      assert.equal(await seconds(), before, "hidden Minesweeper timer advanced")
+      await restore(page, "games")
+      assert.ok(await seconds() - before < 0.3, "Minesweeper included minimized time")
+      await page.waitForTimeout(350)
+      assert.ok(await seconds() > before, "Minesweeper timer did not resume")
+    })
     await check(`${name}-game-shelf-and-world-arcade`, page, async () => {
       const shelf = await open(page, "games")
       const button = (host, name) => host.getByRole("button", { name, exact: true })
@@ -548,32 +576,6 @@ try {
           "Back to city must resume the same visible iframe")
         console.info("PASS phone city return", alreadyPainted ? "warm" : "deferred first frame")
       }
-    })
-    await check(`${name}-minesweeper-timer-on-hide`, page, async () => {
-      const dialog = await open(page, "games")
-      await requireLiveFrames(page, `${name}-minesweeper-launcher`)
-      // This card swaps React content without navigating. In CI the click
-      // completed, but Playwright's implicit navigation wait stalled. Wait for
-      // the actual board below, while preserving normal click actionability.
-      await page.getByRole("button", { name: "Play Minesweeper", exact: true }).click({ noWaitAfter: true })
-      // Every click below needs fresh frames for actionability, and CI's desktop
-      // compositor has stalled after the card swaps in the board. Recover first.
-      const cell = dialog.getByRole("button", { name: "Row 4, column 4: hidden", exact: true })
-      await cell.waitFor(await mountBudget(page, cell, `${name}-minesweeper-mount`))
-      await requireLiveFrames(page, `${name}-minesweeper-board`)
-      await cell.click()
-      const clock = dialog.locator('[aria-label^="Elapsed time "]')
-      await page.waitForTimeout(350)
-      const seconds = async () => Number((await clock.getAttribute("aria-label")).match(/[\d.]+/)[0])
-      assert.ok(await seconds() > 0, "Minesweeper timer did not start")
-      await minimize(page, "games")
-      const before = await seconds()
-      await page.waitForTimeout(750)
-      assert.equal(await seconds(), before, "hidden Minesweeper timer advanced")
-      await restore(page, "games")
-      assert.ok(await seconds() - before < 0.3, "Minesweeper included minimized time")
-      await page.waitForTimeout(350)
-      assert.ok(await seconds() > before, "Minesweeper timer did not resume")
     })
     if (name === "desktop" || name === "phone") await check(`${name}-world-frame-preservation`, page, async () => {
       const dialog = await open(page, "world", "&debug=1&auto=1&seed=FIXED&lowfi=1")
