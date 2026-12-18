@@ -136,6 +136,15 @@ try {
   assert.match(after.toast, /RELEASED/)
   report.checks.push('Stopped beside a patrol: arrested, out of the car, the job is off, Heat gone, a fine if you had cash')
 
+  // The failed job leaves Nico's call on screen. World time continues
+  // during a blocking call, but the player cannot move or press the gas.
+  const next = page.locator('#subtitle-next.ready:not([hidden])')
+  await next.click({ timeout: 15000 })
+  await page.waitForFunction(async () => {
+    const { isDialogueBlocking } = await import('/world/game/dialogue.js')
+    return !isDialogueBlocking()
+  }, null, { timeout: 15000 })
+
   // 3. A car beaten to a wreck: smoke, the bar under the speed, then the engine quits.
   await freshCar('crime-damage')
   const stages = await page.evaluate(() => [1, 2, 3, 4, 5].map(() => window.RAFFI_WORLD.crashCar(16).stage))
@@ -149,7 +158,14 @@ try {
   assert.equal(smoke.stage, 'wrecked')
   await page.screenshot({ path: OUT + '/03-wrecked.png' })
   const startX = await page.evaluate(() => window.__CRIME__.car.x)
-  await hold('w', 1.5)
+  await page.keyboard.down('w')
+  try {
+    await wait(1.5)
+    report.wreckPedal = await page.evaluate(() => window.__CRIME__.car.pedal)
+    assert.ok(report.wreckPedal > .9, 'the gas pedal never reached the wreck')
+  } finally {
+    await page.keyboard.up('w')
+  }
   const moved = await page.evaluate((x) => Math.abs(window.__CRIME__.car.x - x), startX)
   assert.ok(moved < 1.2, `a wrecked car drove ${moved} m`)
   report.checks.push('Four big crashes wreck a car: it smokes, shows the damage, and goes nowhere')
