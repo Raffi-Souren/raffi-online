@@ -52,7 +52,14 @@ window.addEventListener('message', e => {
     motion()
     return
   }
-  if (!stage || !enabled || failed) return
+  if (!stage || failed) return
+  // A visitor can sign a score while the Games list has rendering paused.
+  if (typeof action === 'string' && action.startsWith('record:')) {
+    const i = projects.findIndex(p => p.id === action.slice(7))
+    if (i >= 0 && typeof value === 'string' && value.length <= 40) stage.record(i, value)
+    return
+  }
+  if (!enabled) return
   if (action === 'home') stage.home()
   else if (action === 'bar') stage.bar()
   else if (action === 'seek' || action === 'play') {

@@ -8,6 +8,7 @@ import { earn } from './life.js'
 import { LOFT_SPOTS } from './loft-layout-core.js'
 import {
   LOFT_KEY, KNOCK_MS, readLoft, discoverLoft, loftGreeting, keeperHint, judgeEcho, nearestLoftSpot,
+  LOFT_PRINT, readLoftPrint, loftFraming,
 } from './loft-keeper-core.js'
 
 const labels = { keeper: 'Hagop', note: 'Folded note', feather: 'Painted feather', garden: 'Roof garden' }
@@ -187,6 +188,36 @@ export function initLoftKeeper(deps) {
 function remember(next) {
   progress = next
   try { localStorage.setItem(LOFT_KEY, JSON.stringify(progress)) } catch {}
+}
+
+// One exposure while the city is paused. Read only the game's own canvas
+// before WebGL discards its buffer, and restore the play view in this task.
+function keepFirstPrint() {
+  const { canvas, render } = options
+  try {
+    if (!readLoft(localStorage.getItem(LOFT_KEY)).called) return false
+    if (readLoftPrint(localStorage.getItem(LOFT_PRINT))) return true
+    if (!canvas?.width || !canvas.height || !render) return false
+    const film = document.createElement('canvas')
+    film.width = 320
+    film.height = 240
+    const ctx = film.getContext('2d')
+    if (!ctx) return false
+    const crop = loftFraming(canvas.width, canvas.height)
+    const lens = new THREE.PerspectiveCamera(crop.fov, canvas.width / canvas.height, 0.15, 1400)
+    const { x, y, z } = LOFT_SPOTS.keeper
+    lens.position.set(x + 5, y + 3.4, z + 6)
+    lens.lookAt(x, y + 2.25, z - 1.4)
+    try {
+      render(lens)
+      ctx.drawImage(canvas, crop.x, crop.y, crop.w, crop.h, 0, 0, film.width, film.height)
+    } finally { render(cam.camera) }
+    const raw = JSON.stringify({ taken: Date.now(), jpeg: film.toDataURL('image/jpeg', 0.8) })
+    if (!readLoftPrint(raw)) return false
+    localStorage.setItem(LOFT_PRINT, raw)
+    return true
+  } catch { /* Private storage or a lost context leaves the Homing Club print. */ }
+  return false
 }
 
 export function updateLoftKeeper(dt, route = null) {
@@ -384,7 +415,10 @@ function primaryAction(event) {
       if (result === 'matched') {
         if (!progress.called) remember({ ...progress, called: true })
         options.onCall?.()
-        show('won', 'There goes Myrtle! See where she lands? She likes my neighbor’s tomatoes more than my seed.', 'Follow the birds')
+        const message = keepFirstPrint()
+          ? 'There goes Myrtle! Follow her to the tomatoes. I left you a print on your bookshelf back home.'
+          : 'There goes Myrtle! See where she lands? She likes my neighbor’s tomatoes more than my seed.'
+        show('won', message, 'Follow the birds')
       } else {
         const cue = result === 'early' ? 'Give them a little more space.' : 'A little closer together.'
         show('retry', cue + ' Myrtle’s still listening.', 'Show me again')

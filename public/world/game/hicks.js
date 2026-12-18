@@ -9,8 +9,36 @@ import { ROAD_Y } from '../gen/roads.js'
 import { toast } from './hud.js'
 import { player, enterVehicle, teleportPlayer } from './player.js'
 import { hicksCourse, startHook, stepHook, readHookBest, hookBays, hookParking, hookFleet, hookClearance, hookTurnSpeed, hookProgress } from './hicks-core.js'
+import { HICKS_TAPE, readHicksTape, tapePose } from './hicks-tape-core.js'
 
 const VINYL_KEY = 'raffi-world:hicks:vinyl:v1'
+
+// A pair of wraparound lights and short trails. One draw, no shadow or
+// collision body, scaled to the chassis that set the time.
+function makeGhostLights() {
+  const positions = [], colors = []
+  function strip(a, b, c, d, alpha) {
+    for (const point of [a, b, c, a, c, d]) {
+      positions.push(...point)
+      colors.push(1, 1, 1, point === a || point === b ? 1 : alpha)
+    }
+  }
+  for (const s of [-1, 1]) {
+    const low = [.47 * s, .66, -.5], high = [.47 * s, .82, -.5]
+    strip(low, high, [.17 * s, .82, -.5], [.17 * s, .66, -.5], 1)
+    strip(low, high, [.47 * s, .76, -.18], [.47 * s, .72, -.18], 0)
+    strip(low, high, [.47 * s, .64, -.95], [.47 * s, .58, -.95], 0)
+  }
+  const geometry = new THREE.BufferGeometry()
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 4))
+  const mesh = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({
+    transparent: true, vertexColors: true, depthWrite: false,
+    side: THREE.DoubleSide, forceSinglePass: true, toneMapped: false,
+  }))
+  mesh.userData.replayGhost = true
+  return mesh
+}
 
 // One opaque, unlit road marking. No texture, shadow pass or idle draw.
 export function makeHookChalk(c) {
@@ -112,7 +140,7 @@ export function initHicks({ scene, graph, vehicles, panel, available, resetClock
   const records = new Map()
   let goal = hookProgress()
   try { goal = hookProgress(localStorage.getItem(VINYL_KEY)) } catch { /* session only */ }
-  let run, car, paint, key, linger = 0
+  let run, car, paint, key, lights, ghost, linger = 0
   const hud = document.createElement('section')
   hud.id = 'hicks'
   hud.hidden = true
@@ -132,6 +160,7 @@ export function initHicks({ scene, graph, vehicles, panel, available, resetClock
   function clear() {
     run = car = null
     if (paint) paint.visible = false
+    if (lights) lights.visible = false
     hud.hidden = offer.hidden = true
   }
   function display() {
@@ -140,7 +169,8 @@ export function initHicks({ scene, graph, vehicles, panel, available, resetClock
     if (hint.textContent !== text) hint.textContent = text
     const pace = seconds(run.elapsed)
     if (clock.textContent !== pace) clock.textContent = pace
-    const detail = (record ? 'Best ' + seconds(record.time) : 'First run') + ' · ' + car.label
+    const paceNote = record ? (ghost ? 'Ghost ' : 'Best ') + seconds(record.time) : 'First run'
+    const detail = (run.recorded ? 'On Room TV' : paceNote) + ' · ' + car.label
     if (split.textContent !== detail) split.textContent = detail
     if (hud.dataset.stage !== run.stage) hud.dataset.stage = run.stage
     hud.toggleAttribute('data-brake', run.stage === 'approach' && run.braking)
@@ -174,6 +204,57 @@ export function initHicks({ scene, graph, vehicles, panel, available, resetClock
     } catch { /* Private browsing can be session only. */ }
     return { id, best: records.get(id) }
   }
+  function loadGhost(best) {
+    if (lights) lights.visible = false
+    if (!best) return null
+    if (!best.tape) {
+      try {
+        const tape = readHicksTape(localStorage.getItem(HICKS_TAPE + ':' + car.archetypeId))
+        if (tape?.car === car.archetypeId && tape.time === best.time && tape.split === best.split) best.tape = tape
+      } catch { /* A time can stand without footage. */ }
+    }
+    if (!best.tape) return null
+    if (!lights) {
+      lights = makeGhostLights()
+      lights.visible = false
+      scene.add(lights)
+    }
+    const { width, length } = car.mesh.userData
+    lights.scale.set(width, 1, length)
+    return best.tape
+  }
+  function moveGhost() {
+    const pose = tapePose(ghost, run.elapsed)
+    const x = c.x + pose.x, z = c.grid + pose.z
+    const separation = Math.hypot(x - car.x, z - car.z)
+    // Fade into the driver's own car when the lines coincide.
+    lights.visible = separation > 1.5
+    if (!lights.visible) return
+    lights.position.set(x, ROAD_Y, z)
+    lights.rotation.y = pose.yaw
+    lights.material.color.setHex(pose.brake ? 0xff493e : 0x74ffea)
+    lights.material.opacity = Math.min(1, (separation - 1.5) / 2) * (pose.brake ? 1 : .8)
+  }
+  function saveBest() {
+    // A second tab may have beaten the time while this car was on course.
+    const current = bestFor(car).best
+    if (current && current.time <= run.elapsed) {
+      run.best = current
+      run.personalBest = false
+      return
+    }
+    const best = { time: run.elapsed, split: run.split }
+    const tape = { ...best, car: car.archetypeId, label: car.label, frames: run.frames }
+    records.set(key, { ...best, tape })
+    try {
+      // Write the original small record first, even if quota blocks the tape.
+      localStorage.setItem(key, JSON.stringify(best))
+      const raw = JSON.stringify(tape)
+      localStorage.setItem(HICKS_TAPE + ':' + tape.car, raw)
+      localStorage.setItem(HICKS_TAPE, raw)
+      run.recorded = true
+    } catch { /* Retry can still race the session best. */ }
+  }
   // The picker is rebuilt on demand. Keep live car references out of the UI.
   function choices() {
     const preferred = defaultRide()
@@ -201,6 +282,7 @@ export function initHicks({ scene, graph, vehicles, panel, available, resetClock
     cam.aimY = null
     key = bestFor(car).id
     run = startHook(c, records.get(key))
+    ghost = loadGhost(run.best)
     linger = 0
     if (!paint) { paint = makeHookChalk(c); scene.add(paint) }
     if (goal.unlocked) paint.geometry.setDrawRange(0, Infinity)
@@ -235,6 +317,8 @@ export function initHicks({ scene, graph, vehicles, panel, available, resetClock
       if (linger <= 0) return clear()
     } else {
       stepHook(run, car, dt)
+      if (ghost && run.elapsed < ghost.time && run.stage !== 'miss' && run.stage !== 'finish') moveGhost()
+      else if (lights) lights.visible = false
       if (run.stage === 'finish' || run.stage === 'miss') {
         paint.visible = false
         linger = 15
@@ -244,11 +328,7 @@ export function initHicks({ scene, graph, vehicles, panel, available, resetClock
           run.earnedGold = goal.unlocked
           try { localStorage.setItem(VINYL_KEY, goal.sides) } catch { /* keep this session's sides */ }
         }
-        if (run.personalBest) {
-          const best = { time: run.elapsed, split: run.split }
-          records.set(key, best)
-          try { localStorage.setItem(key, JSON.stringify(best)) } catch { /* keep the session best */ }
-        }
+        if (run.personalBest) saveBest()
       }
     }
     display()

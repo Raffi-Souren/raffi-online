@@ -1,4 +1,5 @@
 import { trafficBodiesOverlap } from './traffic-core.js'
+import { sampleHook } from './hicks-tape-core.js'
 
 /** Hicks Hook. Metres in world space, seconds on the simulation clock.
  * Race along the public spur and around either side of its painted bulb. */
@@ -10,6 +11,7 @@ export function startHook(course, best = null) {
   return {
     course, best, stage: 'ready', side: 0, elapsed: 0, split: null, braking: false,
     x: course.x, z: course.grid, reason: '', personalBest: false,
+    frames: [[0, 0, 0, 0, 0]],
   }
 }
 
@@ -101,10 +103,14 @@ export function stepHook(run, car, dt) {
     run.stage = 'finish'
     run.elapsed = time
     run.personalBest = !run.best || time < run.best.time
+    run.x = c.x + crossingX(c.grid)
+    run.z = c.grid
+    sampleHook(run, car)
     return
   }
   run.elapsed += dt
   if (run.elapsed > 90) miss(run, 'Time up')
+  else sampleHook(run, car)
 }
 
 // Leave grip for the turn-in and the change of direction on exit. A

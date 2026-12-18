@@ -23,7 +23,9 @@ import {
 } from "lucide-react"
 import { useMotionPreference } from "@/app/context/MotionContext"
 import { useAudio } from "@/app/context/AudioContext"
-import { BADCOMPANY_MIXES, FEATURED_RAFS_CRATE, GRAIL_MIX } from "@/data/audio-library"
+import { BADCOMPANY_MIXES, GRAIL_MIX } from "@/data/audio-library"
+import { hasDowntownRecord } from "@/lib/crate-pass"
+import { downtownSide, roomCrate } from "@/lib/room-crate-engine"
 import { deckTransport, isPrint, petMarni, printIds, brooklynLight, places, platterSeconds, stepChannel, wrap, type DeckSide, type Lighting, type PetResponse, type Place } from "@/lib/room-engine"
 import { formatTime } from "@/lib/game-utils"
 import { clockNow } from "@/lib/radio-clock"
@@ -40,12 +42,14 @@ import type { Round } from "./hoops"
 import { SHOTS } from "@/lib/hoops-engine"
 import { RoomExplore, RoomLighting } from "./RoomExplore"
 import RoomTV, { useRoomTV } from "./RoomTV"
+import LoftPrint from "./LoftPrint"
 import TagWall from "./TagWall"
 import RoomHoopsScore from "./RoomHoopsScore"
 import styles from "./room.module.css"
 
 export type RoomDestination =
-  "desktop" | "world" | "radio" | "ipod" | "studio" | "startup" | "about" | "projects" | "scores" | "research" | "articles"
+  | "hicks"
+  | "desktop" | "world" | "radio" | "ipod" | "studio" | "startup" | "about" | "projects" | "scores" | "research" | "articles"
 interface Props {
   desktop: RefObject<HTMLDivElement>
   onLeave: (to: RoomDestination, fromWindow?: boolean) => void
@@ -56,8 +60,6 @@ const fullTour: Place[] = ["overview", "window", "bench", "mini", "ipod", "parki
 // Every stop here has a picture, audio controls or a real desktop destination.
 const stillTour: Place[] = ["overview", "window", "bench", "mini", "ipod", "badco", "posters", "mainstage", "spw",
   "decks", "crate", "books", "radio", "tv", "door"]
-const crate = FEATURED_RAFS_CRATE
-const libraries = [BADCOMPANY_MIXES, crate] as const
 
 function RoomStill({ place }: { place: Place }) {
   const print = isPrint(place) ? "badco/" + place : place === "mainstage" ? "spw-main-stage" : place === "spw" ? "spw" : null
@@ -100,6 +102,12 @@ export default function RaffiRoom({ desktop, onLeave }: Props) {
   const [side, setSide] = useState<DeckSide>(0)
   const [sleeve, setSleeve] = useState(0)
   const [record, setRecord] = useState(0)
+  const [pressed] = useState(() => hasDowntownRecord())
+  const firstDig = useRef(true)
+  const [jacketFace, setJacketFace] = useState<"A" | "B">("A")
+  const [recordFace, setRecordFace] = useState<"A" | "B">("A")
+  const jackets = roomCrate(pressed, jacketFace)
+  const crate = roomCrate(pressed, recordFace)
   const [mix, setMix] = useState(0)
   const lastLevel = useRef(80)
   const [foley] = useState(makeFoley)
@@ -111,7 +119,7 @@ export default function RaffiRoom({ desktop, onLeave }: Props) {
   if (audio.volume > 0) lastLevel.current = audio.volume
   const playing = Boolean(audio.currentTrack && audio.isPlaying && !audio.isLoading && !audio.needsTap && !audio.error)
   const vinyl = place === "crate"
-  const playlist = libraries[vinyl ? 1 : side]
+  const playlist = vinyl ? jackets : side === 0 ? BADCOMPANY_MIXES : crate
   const index = vinyl ? sleeve : side === 0 ? mix : record
   const track = playlist[index]
   const radio = place === "radio"
@@ -154,20 +162,23 @@ export default function RaffiRoom({ desktop, onLeave }: Props) {
       setMix(setIndex)
       setSide(0)
     } else {
-      const recordIndex = crate.findIndex(item => item.url === pick)
+      const face = downtownSide(pick) ?? "A"
+      const recordIndex = roomCrate(pressed, face).findIndex(item => item.url === pick)
       if (recordIndex >= 0) {
+        setRecordFace(face)
         setRecord(recordIndex)
         setSide(1)
       }
     }
-  }, [pick])
+  }, [pick, pressed])
 
   function putOn(deck: DeckSide, position: number, fromCrate = false) {
-    const list = libraries[deck]
+    const list = deck === 0 ? BADCOMPANY_MIXES : fromCrate ? jackets : crate
     setSide(deck)
     if (deck === 0) setMix(position)
     else setRecord(position)
     if (fromCrate) {
+      setRecordFace(jacketFace)
       visit("decks")
       scene.current?.load(list[position], deck, true)
     }
@@ -245,20 +256,25 @@ export default function RaffiRoom({ desktop, onLeave }: Props) {
   function leave(to: RoomDestination) {
     if (leaving) return
     if (failed || !ready || !scene.current) return onLeave(to, fromWindow.current)
-    if (to === "world") {
+    if (to === "world" || to === "hicks") {
       // Fetch only the window shell during the door swing. The desktop owns
       // the World iframe and decides whether to resume it or start it once.
       void import("../RaffiWorldWindow").catch(() => undefined)
       foley.tap("latch", 0.6, volume)
     }
     setLeaving(true)
-    scene.current.move(to === "world" ? "outside" : "computer", () => onLeave(to, fromWindow.current))
+    scene.current.move(to === "world" || to === "hicks" ? "outside" : "computer", () => onLeave(to, fromWindow.current))
   }
-  function visit(next: Place): void {
+  function visit(next: Place, tape = false): void {
     if (leaving) return
     if (next === "computer") return leave("desktop")
     if (!ready && !failed) return
     if (failed && !tour.includes(next) && !isPrint(next) && next !== "tickets") return
+    if (next === "tv" && place === "tv" && tape) {
+      tv.tune("scores")
+      tv.setVHS(true)
+      return
+    }
     if (next === place && next !== "overview") {
       if (next === "marni") return pet()
       if (next === "decks" || next === "radio") return play()
@@ -277,9 +293,15 @@ export default function RaffiRoom({ desktop, onLeave }: Props) {
       if (next === "posters") return leave("about")
     }
     fromWindow.current = next === "door" && place === "window"
-    if (next === "crate") setSleeve(record)
+    if (next === "crate") {
+      // Keep a newly earned jacket in front, even over a different live pick.
+      setSleeve(firstDig.current && pressed ? 0 : record)
+      firstDig.current = false
+      setJacketFace(recordFace)
+    }
     setPlace(next)
     tv.tune("scores")
+    if (tape) tv.setVHS(true)
     setTVReady(false)
     if (!failed) scene.current?.move(next, next === "tv" ? () => setTVReady(true) : undefined)
     canvas.current?.focus({ preventScroll: true })
@@ -339,7 +361,7 @@ export default function RaffiRoom({ desktop, onLeave }: Props) {
         surface,
         el,
         reducedMotion,
-        (p) => callbacks.current.visit(p),
+        (p, tape) => callbacks.current.visit(p, tape),
         () => {
           revealed = true
           setReady(true)
@@ -378,8 +400,8 @@ export default function RaffiRoom({ desktop, onLeave }: Props) {
   useEffect(() => scene.current?.screen(pod.display), [pod.display, reducedMotion, attempt])
   useEffect(() => scene.current?.updateDecks(), [loaded, spinning, audio.volume, reducedMotion, attempt])
   useEffect(() => scene.current?.load(BADCOMPANY_MIXES[mix], 0), [mix, reducedMotion, attempt])
-  useEffect(() => scene.current?.load(crate[record], 1), [record, reducedMotion, attempt])
-  useEffect(() => scene.current?.cover(crate[sleeve]), [sleeve, reducedMotion, attempt])
+  useEffect(() => scene.current?.load(crate[record], 1), [crate, record, reducedMotion, attempt])
+  useEffect(() => scene.current?.cover(jackets[sleeve]), [jackets, sleeve, reducedMotion, attempt])
   useEffect(() => scene.current?.scores(payload?.teams, status === "error"), [payload, status, reducedMotion, attempt])
 
   function keys(event: KeyboardEvent) {
@@ -387,6 +409,7 @@ export default function RaffiRoom({ desktop, onLeave }: Props) {
     if (event.key === "Escape") {
       event.preventDefault()
       event.stopPropagation()
+      if (place === "tv" && tv.vhs) return tv.tune("scores")
       if (place === "overview") leave("desktop")
       else visit(back)
       return
@@ -611,7 +634,9 @@ export default function RaffiRoom({ desktop, onLeave }: Props) {
               <input type="range" aria-label="Mixer volume" min="0" max="100" value={audio.volume}
                 aria-valuetext={Math.round(audio.volume) + "%"} onChange={event => audio.setVolume(event.currentTarget.valueAsNumber)} />
               <span aria-hidden="true">{Math.round(audio.volume)}%</span>
-              <button onClick={() => visit("crate")} aria-label="Vinyl crate"><Disc3 size={18} />Crate</button>
+              <button onClick={() => visit("crate")} aria-label="Vinyl crate" title={pressed ? "Downtown pressing inside" : "Vinyl crate"}>
+                <Disc3 size={18} color={pressed ? "#ffca65" : undefined} />Crate
+              </button>
               <button onClick={() => visit("tickets")} title="Under the left deck" aria-label="Under the left deck">
                 <Ticket size={19} />
               </button>
@@ -623,6 +648,7 @@ export default function RaffiRoom({ desktop, onLeave }: Props) {
       case "crate": {
         const label = vinyl ? "Load & play" : selected && audio.error ? "Retry" : playing && selected ? "Pause" : !selected ? "Tune in" : "Play"
         const title = radio ? (moment?.track.title ?? "RAF RADIO") : track.title
+        const pressing = vinyl && downtownSide(track.url)
         const caption =
           selected && audio.error
             ? "Stream unavailable"
@@ -632,6 +658,7 @@ export default function RaffiRoom({ desktop, onLeave }: Props) {
                 ? "Cueing…"
                 : radio
                   ? moment?.show.name
+                  : pressing ? "Downtown pressing · Side " + pressing + " · " + track.artist
                   : track.artist + " · " + (index + 1) + " / " + playlist.length + (failed ? "" : " · Pull up or tap to play on B")
         return (
           <>
@@ -643,6 +670,12 @@ export default function RaffiRoom({ desktop, onLeave }: Props) {
               <button onClick={() => flip(-1)} aria-label="Previous record">
                 <ChevronLeft />
               </button>
+            )}
+            {pressing && (
+              <button onClick={() => {
+                foley.tap("sleeve", 0, volume)
+                setJacketFace(pressing === "A" ? "B" : "A")
+              }}>Flip to {pressing === "A" ? "B" : "A"}</button>
             )}
             <button onClick={play} className={styles.play}>
               {playing && selected ? <Pause size={15} fill="currentColor" /> : <Play size={15} fill="currentColor" />}
@@ -679,11 +712,10 @@ export default function RaffiRoom({ desktop, onLeave }: Props) {
         )
       case "mini":
         return link("startup", "Run RAF OS")
-      case "tv":
-        return link("scores", "Scores in NEWS")
       case "books":
         return (
           <>
+            <LoftPrint />
             {link("research", "Research papers")}
             {link("articles", "Writing")}
           </>
@@ -803,8 +835,8 @@ export default function RaffiRoom({ desktop, onLeave }: Props) {
               <RoomLighting value={mode} current={light} clock={newYorkClock(time) + " NY"} onSelect={setMode} reducedMotion={reducedMotion} />
             )}
           </header>
-          {place === "tv" && !failed ? (
-            tvReady && <RoomTV remote={tv} news={() => leave("scores")} pauseMusic={audio.pauseTrack} />
+          {place === "tv" ? (
+            (tvReady || failed) && <RoomTV remote={tv} still={failed} news={() => leave("scores")} pauseMusic={audio.pauseTrack} race={() => leave("hicks")} />
           ) : (
             <footer className={styles.bottom} data-home={home}>
               {home && <span>{hover ? places[hover] : failed ? "Still view · Choose a place" : "Drag to look around"}</span>}

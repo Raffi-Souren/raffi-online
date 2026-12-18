@@ -1,5 +1,6 @@
 import * as THREE from "three"
 import type { Track } from "@/data/audio-library"
+import { downtownSide } from "@/lib/room-crate-engine"
 import { opponent, playedLabel, scoreLine, whenLabel, type TeamScores } from "@/lib/sports"
 import { grain, paint, random } from "./kit"
 
@@ -46,12 +47,63 @@ export function scoreScreen() {
   return { material, refresh }
 }
 
+// The same block at dinner and after midnight. Keep the skyline identical
+// on both sides and let the windows light up on the late cut.
+function downtownPrint(c: CanvasRenderingContext2D, side: "A" | "B", track: Track) {
+  const late = side === "B"
+  const paper = late ? "#15233a" : "#f9e0ad"
+  const ink = late ? "#ffd28a" : "#182031"
+  const spot = late ? "#7bc5ce" : "#ee5c33"
+  const rand = random(64)
+  c.fillStyle = paper
+  c.fillRect(0, 0, 512, 512)
+  c.fillStyle = ink
+  c.font = "bold 24px monospace"
+  c.fillText(track.artist + "  /  DOWNTOWN 01", 25, 48)
+  c.font = "900 55px Arial"
+  c.fillText(track.title.toUpperCase(), 21, 108, 467)
+  c.fillStyle = spot
+  c.beginPath()
+  c.arc(256, 296, 161, 0, Math.PI * 2)
+  c.fill()
+  c.save()
+  c.clip()
+  c.fillStyle = paper
+  for (let y = 167; y < 310; y += 14) c.fillRect(90, y, 335, 3)
+  c.fillStyle = ink
+  c.font = "900 106px Arial"
+  c.fillText(side, 218, 260)
+  for (let x = 88; x < 418; x += 35) {
+    const roof = Math.floor(273 + rand() * 74)
+    c.fillStyle = "#101321"
+    c.fillRect(x, roof, 36, 190)
+    c.fillRect(x + 4, roof - 8, 17, 8)
+    c.fillStyle = late ? ink : spot
+    for (let y = roof + 8; y < 445; y += 15) {
+      for (let col = 0; col < 3; col++) {
+        if (rand() < (late ? 0.62 : 0.16)) c.fillRect(x + 5 + col * 10, y, 5, 8)
+      }
+    }
+  }
+  c.restore()
+  c.fillStyle = ink
+  c.font = "bold 20px monospace"
+  c.fillText("BROOKLYN   /   33⅓ RPM   /   SIDE " + side, 26, 490)
+  grain(c, 38, rand)
+}
+
 // One jacket per track, screen-printed from its id. Labels stay on the
 // sleeve when flipping and the canvas is reused across the whole crate.
 export function recordSleeve() {
   const map = paint(512, 512, () => {})
   const material = new THREE.MeshStandardMaterial({ map, roughness: 0.6, emissiveMap: map, emissive: 0x686160 })
   const refresh = (track: Track) => {
+    const side = downtownSide(track.url)
+    if (side) {
+      downtownPrint(map.image.getContext("2d")!, side, track)
+      map.needsUpdate = true
+      return
+    }
     const seed = Array.from(track.id).reduce((n, s) => (Math.imul(n, 31) + s.charCodeAt(0)) | 0, 0)
     const rand = random(seed)
     const palettes = [

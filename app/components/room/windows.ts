@@ -1,6 +1,8 @@
 import * as THREE from "three"
 import { box, cylinder, face, grain, group, paint, radial, random, shadow, wire, type Point } from "./kit"
 
+import { windowWeather } from "./window-weather"
+import { passingLight } from "@/lib/room-weather-engine"
 import type { Lighting as Light } from "@/lib/room-engine"
 type Canvas = CanvasRenderingContext2D
 const slot = { golden: 0, blue: 1, midnight: 2 }
@@ -163,20 +165,27 @@ function bridgeTraffic(parent: THREE.Group) {
   const lamps = new THREE.Points(geometry, material)
   parent.add(lamps)
   function tick(time: number) {
+    let strength = 0, travel = 0
     for (let i = 0; i < lights.length; i++) {
       const car = lights[i]
       const progress = (car.start + time / 57000) % 1
+      if (car.direction > 0) {
+        const gleam = passingLight(progress)
+        strength += gleam
+        travel += gleam * (progress - 0.5)
+      }
       const pixel = 2372 + car.direction * (progress - 0.5) * 950
       const angle = Math.PI * (1.5 - pixel / 3072)
       positions.setXYZ(i, 17.96 * Math.sin(angle), 2.49 + 0.023 * car.direction, 17.96 * Math.cos(angle))
     }
     positions.needsUpdate = true
+    return { brightness: Math.min(1, strength), offset: strength ? 6 * travel / strength : 0 }
   }
   tick(0)
   return { tick, material }
 }
 
-function brooklyn(parent: THREE.Group) {
+function brooklyn(parent: THREE.Group, requestFrame: () => void) {
   const exterior = group(parent)
   exterior.userData.outside = true
   const updates: ((mode: Light) => void)[] = []
@@ -203,7 +212,8 @@ function brooklyn(parent: THREE.Group) {
     shell.position.y = y
     exterior.add(shell)
   }
-  panorama(new THREE.SphereGeometry(32, 60, 26, Math.PI, Math.PI), painted(1024, 512, sky), 1.5)
+  const skyMap = painted(1024, 512, sky)
+  panorama(new THREE.SphereGeometry(32, 60, 26, Math.PI, Math.PI), skyMap, 1.5)
   panorama(new THREE.CylinderGeometry(18, 18, Math.PI * 3, 84, 1, true, Math.PI / 2, Math.PI), painted(3072, 512, skyline), 3.25)
   const facade = painted(512, 512, apartments)
   const masonry = surface("#874c38", "#3b303d", "#151421")
@@ -248,6 +258,19 @@ function brooklyn(parent: THREE.Group) {
     }
   }
   const traffic = bridgeTraffic(exterior)
+  const weather = windowWeather(parent, skyMap, requestFrame)
+  // Sills and floor share one moving pool of light. No new point lights or
+  // shadow passes. The scene already pauses this clock for reduced motion.
+  const glow = group(parent)
+  glow.userData.joint = true
+  glow.visible = false
+  const reflection = new THREE.MeshBasicMaterial({
+    map: radial(), color: "#ffeabb", transparent: true, blending: THREE.AdditiveBlending, depthWrite: false,
+  })
+  for (const x of [-0.85, 0.85]) {
+    face(glow, x, 0.671, 0.158, 0.84, 0.22, reflection).rotation.x = -Math.PI / 2
+    face(glow, x, 0.001, 0.94, 0.88, 1.67, reflection).rotation.x = -Math.PI / 2
+  }
   let current: Light | undefined
   function illuminate(mode: Light) {
     if (mode === current) return
@@ -255,7 +278,15 @@ function brooklyn(parent: THREE.Group) {
     traffic.material.opacity = mode === "golden" ? 0.45 : 0.95
     current = mode
   }
-  return { illuminate, tick: traffic.tick }
+  function tick(time: number) {
+    const { brightness, offset } = traffic.tick(time)
+    const glint = current === "golden" ? 0 : brightness
+    glow.visible = glint > 0
+    glow.position.x = offset
+    reflection.opacity = glint * 0.18
+    weather(time, glint)
+  }
+  return { illuminate, tick }
 }
 
 function pothos(sill: THREE.Group) {
@@ -322,9 +353,9 @@ function pothos(sill: THREE.Group) {
   }
 }
 
-export function buildWindows(parent: THREE.Group) {
+export function buildWindows(parent: THREE.Group, requestFrame: () => void) {
   const windows = group(parent, 0, 0, 0, "window")
-  const update = brooklyn(windows)
+  const update = brooklyn(windows, requestFrame)
   const brass = new THREE.MeshStandardMaterial({ color: "#bf8b40", roughness: 0.42, metalness: 0.38 })
   for (const x of [-0.85, 0.85]) {
     const frame = group(windows, x)

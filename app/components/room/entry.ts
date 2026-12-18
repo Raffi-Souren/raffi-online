@@ -1,3 +1,4 @@
+import { hicksCassette } from "./hicks-cassette"
 import * as THREE from "three"
 import { box, cylinder, face, grain, group, paint, random, shadow, wire, wood } from "./kit"
 
@@ -41,6 +42,7 @@ function bezel(tv: THREE.Group) {
 }
 
 function television(tv: THREE.Group, scores: THREE.Material, walnut: THREE.Material, metal: THREE.Material) {
+  hicksCassette(tv)
   box(tv, 0.075, 0, -0.273, 0.868, 0.59, 0.5, walnut, 0.03)
   box(tv, 0.075, 0, -0.025, 0.832, 0.552, 0.03, brass, 0.014)
   box(tv, 0.075, 0, -0.016, 0.82, 0.541, 0.024, black, 0.012)

@@ -23,8 +23,8 @@
       "author": "Playable Portfolio at 3b870e0e798f6abee550a0c4e09019917151d820",
       "license": "MIT",
       "notes": "Room construction and materials adapted for Willow Place. See arcade/kit/LICENSE.txt",
-      "bytes": 28067,
-      "sha256": "2ba4a11229d97a5dd6f59c058d4e8c452134883ba6a51650cbef48ce4c127359"
+      "bytes": 28564,
+      "sha256": "19d972786da663098b3947dbf2ee88a577e6ce73c2cca9e5e1a7463ec086c76d"
     },
     {
       "path": "arcade/kit/design.js",
@@ -87,8 +87,8 @@
       "author": "Playable Portfolio at 3b870e0e798f6abee550a0c4e09019917151d820",
       "license": "MIT",
       "notes": "Room construction and materials adapted for Willow Place. See arcade/kit/LICENSE.txt",
-      "bytes": 26372,
-      "sha256": "2923a7625131732e3f57617d355abaa843fb02d54de87dc7189e0e272a4cbeda"
+      "bytes": 26871,
+      "sha256": "d8f60dee41c555601ce188bebe0f21b4a18fa6e9457027201ff9a489c47cb385"
     },
     {
       "path": "arcade/screens/block-party-brawl.mp4",

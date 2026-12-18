@@ -213,6 +213,16 @@ globalThis.makeStage = function (canvas, catalog, api) {
         strip,
       );
       Object.assign(unit, materials, { poster, screenMat: materials.tube });
+      // Update the existing light box in place. No new geometry, shaders,
+      // or per-frame texture uploads when the signature changes.
+      unit.sign = line => {
+        if (line === (unit.line || '')) return;
+        const previous = unit.marquee.map;
+        unit.marquee.map = art.marquee(p, i, null, design, logo, strip, line);
+        previous.dispose();
+        unit.line = line;
+        dirty = reflected = true;
+      };
       group.scale.set(design.width, design.height, design.depth);
       const builtIn = ['wheel', 'keys', 'sticks'].includes(design.controls);
       const chassis = 'slot' + model + (builtIn ? '/hardware' : '');
@@ -701,6 +711,9 @@ globalThis.makeStage = function (canvas, catalog, api) {
   }
   return {
     seek, home, bar, play, reveal,
+    record(i, line) {
+      units.get(i)?.sign?.(line);
+    },
     update(active, reduce) {
       reduced = reduce;
       if (!active || reduced) stop();

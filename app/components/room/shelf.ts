@@ -1,6 +1,7 @@
 import * as THREE from "three"
 import { RESEARCH_PAPERS } from "@/data/research-papers"
 import { box, cylinder, face, grain, group, paint, random, shadow, wire, wood } from "./kit"
+import { paintPrint, shelfPrint } from "./loft-print"
 
 const ink = "#171b20"
 const brass = "#d3a05e"
@@ -477,7 +478,7 @@ function postcard(parent: THREE.Group) {
   box(frame, 0, -0.049, -0.054, 0.037, 0.146, 0.009, ink).rotation.x = 0.69
 }
 
-export function buildShelf(parent: THREE.Group) {
+export function buildShelf(parent: THREE.Group, requestFrame: () => void) {
   const casing = group(parent, 0, 0, 0, "books")
   const walnut = wood("#85472c")
   shadow(casing, 0, 0.001, 0, 1.69, 0.97, 0.9)
@@ -498,6 +499,18 @@ export function buildShelf(parent: THREE.Group) {
   }
   bookcase(casing)
   postcard(casing)
+  const print = shelfPrint()
+  if (print) {
+    // Slip the instant print in front of the loose papers on the low shelf.
+    const card = group(casing, -0.338, 0.658, 0.235)
+    card.rotation.set(-0.053, 0.023, -0.018)
+    const map = paint(352, 316, c => paintPrint(c, print, () => {
+      map.needsUpdate = true
+      requestFrame()
+    }))
+    box(card, 0, 0, 0, 0.3, 0.27, 0.003, "#e6d5b4")
+    face(card, 0, 0, 0.002, 0.3, 0.27, new THREE.MeshStandardMaterial({ map, roughness: 0.55 }))
+  }
   mushroom(parent)
   boombox(parent)
 }

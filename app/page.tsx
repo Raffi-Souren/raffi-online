@@ -123,6 +123,7 @@ export default function Home() {
   // A close removes their taskbar entry; a minimize keeps it available to restore.
   const [worldLaunched, setWorldLaunched] = useState(false)
   const [worldFromWindow, setWorldFromWindow] = useState(false)
+  const [hicksRequest, setHicksRequest] = useState(0)
   const [firstWall, setFirstWall] = useState<LectureId>()
   const [worldCheatRequest, setWorldCheatRequest] = useState<{ id: number; code: string | null } | null>(null)
   // Closing the terminal ends its request, while its mounted session survives.
@@ -392,6 +393,7 @@ export default function Home() {
           <RaffiWorldWindow
             firstWall={firstWall}
             fromWindow={worldFromWindow}
+            hicksRequest={hicksRequest}
             inRoom={inRoom}
             isOpen={openWindows.world}
             cheatRequest={worldCheatRequest}
@@ -507,6 +509,10 @@ export default function Home() {
       window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash)
     }
     if (to === "desktop") return
+    if (to === "hicks") {
+      setHicksRequest(id => id + 1)
+      return openWindow("world")
+    }
     if (to === "scores") return openScores()
     if (to === "studio") return openWindow("lab", "architecture-studio")
     if (to === "research" || to === "articles") return openNotesOn(to)

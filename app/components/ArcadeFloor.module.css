@@ -130,6 +130,31 @@
 }
 .directory img { width: clamp(76px, 24cqw, 104px); border-radius: 6px; }
 .directory small { display: block; font-size: 13px; font-weight: 400; color: #e4ded2; margin-top: 3px; }
+.signature {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 12px;
+  font-size: 13px;
+}
+.signature span, .nav .best {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  color: #ffe097;
+}
+.signature span { margin-right: auto; }
+.signature input {
+  width: 62px;
+  height: 44px;
+  border: 1px solid #ffd67e88;
+  border-radius: 6px;
+  background: #07090d;
+  font: bold 16px monospace;
+  letter-spacing: 2px;
+  text-align: center;
+  color: #ffe097;
+}
+.signature button:disabled { opacity: .65; }
 @container (height < 430px) {
   .nav p { display: none; }
   .nav { padding-block: 0 4px; }

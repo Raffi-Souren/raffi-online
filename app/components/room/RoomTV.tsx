@@ -7,6 +7,7 @@ import { BADCO_FILMS } from "@/data/badco-films"
 import { ANGST_VIDEOS } from "@/data/teenage-angst"
 import { TV_CHANNELS, roomTVSound, wrap, type TVChannel } from "@/lib/room-engine"
 import styles from "./tv.module.css"
+import { HicksVHS } from "./HicksVHS"
 
 const number = (i: number) => String(i + 1).padStart(2, "0")
 
@@ -29,23 +30,27 @@ const DIAL: Record<TVChannel, { number: string; name: string }> = { scores: { nu
 // the iframe's setting before any switch, including a tap on the set itself.
 export function useRoomTV() {
   const [channel, setChannel] = useState<TVChannel>("scores")
+  const [vhs, setVHS] = useState(false)
   const [sound] = useState(roomTVSound)
   const player = useRef<YouTubePlayer>(null)
   const rememberMute = useCallback(() => sound.remember(player.current?.getInternalPlayer()), [sound])
   const tune = useCallback((next: SetStateAction<TVChannel>) => {
     rememberMute()
+    setVHS(false)
     setChannel(next)
   }, [rememberMute])
-  return { channel, tune, sound, player, rememberMute }
+  return { channel, tune, sound, player, rememberMute, vhs, setVHS }
 }
 
 interface Props {
   remote: ReturnType<typeof useRoomTV>
   news: () => void
   pauseMusic: () => void
+  race: () => void
+  still: boolean
 }
 
-export default function RoomTV({ remote, news, pauseMusic }: Props) {
+export default function RoomTV({ remote, news, pauseMusic, race, still }: Props) {
   const { channel, tune, sound, player, rememberMute } = remote
   const [lists, setLists] = useState<Record<Show, readonly Clip[]>>({ badco: LINEUP.badco.clips, angst: LINEUP.angst.clips })
   const [spots, setSpots] = useState<Record<Show, number>>({ badco: 0, angst: 0 })
@@ -107,6 +112,8 @@ export default function RoomTV({ remote, news, pauseMusic }: Props) {
 
   const unit = lineup?.unit ?? "film"
   const Unit = unit === "film" ? "Film" : "Video"
+
+  if (remote.vhs) return <HicksVHS eject={() => tune("scores")} race={race} />
 
   return (
     <>
@@ -184,14 +191,14 @@ export default function RoomTV({ remote, news, pauseMusic }: Props) {
         {(Object.keys(LINEUP) as Show[]).filter(id => !lists[id].length).map(id => (
           <span key={id} role="status">No {LINEUP[id].unit}s available on {LINEUP[id].name}</span>
         ))}
-        <div className={styles.channels} role="group" aria-label="Channels">
+        {!still && <div className={styles.channels} role="group" aria-label="Channels">
           {TV_CHANNELS.map(id => (
             <button type="button" key={id} aria-pressed={channel === id} onClick={() => tune(id)}
               disabled={id !== "scores" && !lists[id].length}>
               <b>{DIAL[id].number}</b> {DIAL[id].name}
             </button>
           ))}
-        </div>
+        </div>}
         {lineup && film ? (
           <div className={styles.remote}>
             <button type="button" aria-label={`Previous ${unit}`} onClick={() => select(index - 1)}><ChevronLeft size={19} /></button>
@@ -201,7 +208,10 @@ export default function RoomTV({ remote, news, pauseMusic }: Props) {
             <button type="button" aria-label={`Next ${unit}`} onClick={() => select(index + 1)}><ChevronRight size={19} /></button>
           </div>
         ) : (
-          <button type="button" onClick={news}>Scores in NEWS <ArrowUpRight size={15} /></button>
+          <div className={styles.remote}>
+            <button type="button" onClick={news}>Scores in NEWS <ArrowUpRight size={15} /></button>
+            <button type="button" className={styles.tapeButton} onClick={() => remote.setVHS(true)}>Hicks VHS</button>
+          </div>
         )}
       </footer>
     </>

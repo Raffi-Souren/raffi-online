@@ -120,7 +120,10 @@ import {
   getReplayPhase, getLastMetrics, replaySnapshot,
 } from '../game/replay.js'
 
+import { HICKS_TAPE, readHicksTape } from '../game/hicks-tape-core.js'
+
 let hicks
+let pendingHicks = false
 const embedded = window.parent !== window
 const host = createHostActivity(!embedded || window.frameElement?.getAttribute('aria-hidden') !== 'true')
 let graphicsFailed = false
@@ -152,6 +155,15 @@ window.addEventListener('message', (event) => {
   }
   if (event.source !== window.parent || event.origin !== location.origin) return
   const value = event.data
+  if (embedded && value?.type === 'raffi-world:hicks' && value.action === 'race' && Object.keys(value).length === 2) {
+    if (!host.active || graphicsFailed) return
+    pendingHicks = true
+    if (state.ready) {
+      if (!gameStarted) startGame()
+      else startTapeRace()
+    }
+    return
+  }
   if (value && typeof value === 'object' && !Array.isArray(value) && Object.keys(value).length === 2 && value.type === 'raffi-world:host-audio' && typeof value.playing === 'boolean') { setHostMusicPlaying(value.playing); return }
   if (value && typeof value === 'object' && !Array.isArray(value) && Object.keys(value).length === 2 && value.type === 'raffi-world:radio-now' && typeof value.title === 'string' && value.title.length <= 140) {
     const station = data.radio?.stations?.[state.radio.stationIndex]
@@ -164,7 +176,7 @@ window.addEventListener('message', (event) => {
   setAudioActive(host.active && !document.hidden && (!state.paused || state.storyPlayingMusic || state.sportsPlayingSound))
   // A hidden iframe may stop receiving animation frames entirely.
   syncHostedMix()
-  if (!host.active) resetInput()
+  if (!host.active) { pendingHicks = false; resetInput() }
 })
 
 const els = {}
@@ -928,7 +940,7 @@ async function boot() {
   initDjGig({ close: () => setPaused(false) })
   initSetTime()
   initLife({ collision, textArrived: setPhoneUnread })
-  initLoftKeeper({ scene: gfx.scene, materials, atlas, onCall: () => { world.flockUntil = state.time + 9 } })
+  initLoftKeeper({ scene: gfx.scene, materials, atlas, canvas: els.canvas, render: renderView, onCall: () => { world.flockUntil = state.time + 9 } })
   initGigs({ scene: gfx.scene, deliverRide: (archetype) => deliverVehicle(archetype, 'gig:' + archetype).error || null })
   initPhoto({
     close: () => setPaused(false),
@@ -1325,12 +1337,25 @@ async function boot() {
     `${built.collision.length} colliders, ${world.vehicles.length} cars, seed "${state.seed}"`
   )
 
-  if (query.auto || pendingCheat) {
+  if (query.auto || pendingCheat || pendingHicks) {
     startGame()
   } else {
     els.bootStart?.classList.remove('hidden')
     els.bootStart?.addEventListener('click', startGame, { once: true })
   }
+}
+
+function startTapeRace() {
+  pendingHicks = false
+  if (state.paused || !hicks.available() || sideActivityOpen() || isStoryOpen() || isKeeperOpen()) {
+    toast('Return to free roam, then pick Hicks Hook on the East River phone page.', 4)
+    return
+  }
+  let tape
+  try { tape = readHicksTape(localStorage.getItem(HICKS_TAPE)) } catch { /* First run. */ }
+  const ride = hicks.choices().find(car => tape ? car.id === tape.car : car.current)
+  if (!ride) return toast('Car unavailable. Pick a ride on the East River phone page.', 4)
+  ride.start()
 }
 
 function startGame() {
@@ -1360,8 +1385,9 @@ function startGame() {
   beginRecordingRun()
   const d = districtAt(state.player.x, state.player.z)
   if (d) bus.emit('district', d)
-  if (!query.auto) toast(device.touch ? 'Left thumb: move · Drag the view: look · Pinch: zoom' : 'WASD move · Drag to look · E interact · R radio · P phone', 4.5)
-  if (world.atSchool) {
+  if (!query.auto && !pendingHicks) toast(device.touch ? 'Left thumb: move · Drag the view: look · Pinch: zoom' : 'WASD move · Drag to look · E interact · R radio · P phone', 4.5)
+  if (pendingHicks) startTapeRace()
+  else if (world.atSchool) {
     setWaypoint(null)
     setObjective('NIGHT SCHOOL · ' + world.atSchool.short.toUpperCase())
   } else if (world.atLanding) {

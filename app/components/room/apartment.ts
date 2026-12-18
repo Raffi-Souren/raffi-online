@@ -302,7 +302,7 @@ function wallArt(root: THREE.Group, art: WallArt) {
       box(scarf, s * 0.89, i * 0.009 - 0.123, 0, 0.09, 0.007, 0.003, i % 2 ? "#9f1829" : "#edd9b9")
 }
 
-function trim(root: THREE.Group) {
+function trim(root: THREE.Group, requestFrame: () => void) {
   const left = group(root, -3.5, 0, 2.75)
   left.rotation.y = Math.PI / 2
   const right = group(root, 3.5, 0, 2.75)
@@ -370,11 +370,11 @@ function trim(root: THREE.Group) {
     "#78634e",
   )
   shadow(left, 0.9, 0.003, 0.18, 2, 0.55)
-  return buildWindows(left)
+  return buildWindows(left, requestFrame)
 }
 
 export function apartment(root: THREE.Group, art: WallArt) {
-  const setVista = trim(root)
+  const setVista = trim(root, art.requestFrame)
   brickWall(root, art.requestFrame)
   parquet(root)
   wallArt(root, art)

@@ -5,6 +5,7 @@ import { BADCO_PRINTS, isPrint, printIds, detailScale, glassSize, places, roomPa
 import { apartment, bedroomPrints, screen } from "./apartment"
 import { bake, disposeScene, face, group, paint, radial, random, type Point } from "./kit"
 import { recordSleeve, scoreScreen } from "./prints"
+import { downtownSide, sleeveTurn } from "@/lib/room-crate-engine"
 import type { Track } from "@/data/audio-library"
 import type { TeamScores } from "@/lib/sports"
 import { buildShelf } from "./shelf"
@@ -195,7 +196,7 @@ function view(place: Destination, aspect: number, near: number, height: number):
     case "tickets":
       return fit([0.18, 1.177, 1.08], [0.215, 0.913, 0.89], 34, 36)
     case "crate":
-      return fit([1.09, 0.605, 2.041], [1.16, 0.235, 1.382], 49, 40)
+      return fit([1.09, 0.605, 2.041], [1.16, 0.235, 1.382], 51, 40)
     case "ipod":
       return fit([-1.375, 0.902, 0.971], [-1.32, 0.855, 0.741], 41, 25)
     case "radio":
@@ -275,7 +276,7 @@ function furnishings(root: THREE.Group, requestFrame: () => void) {
   const sleeve = recordSleeve()
   buildCorner(root)
   const cat = marni(sofa)
-  buildShelf(group(root, 2.36, 0, 0.29))
+  buildShelf(group(root, 2.36, 0, 0.29), requestFrame)
   const right = group(root, 3.5, 0, 2.75)
   right.rotation.y = -Math.PI / 2
   buildEntry(right, scores.material)
@@ -293,7 +294,7 @@ export function createScene(
   canvas: HTMLCanvasElement,
   desktop: HTMLElement,
   reduced: boolean,
-  onPick: (place: Place) => void,
+  onPick: (place: Place, tape?: boolean) => void,
   onReady: () => void,
   onFlip: (delta: number) => void,
   onHover: (place: Place | undefined) => void,
@@ -320,6 +321,8 @@ export function createScene(
   let flip = -Infinity,
     last = 0,
     lastDraw = 0
+  let jacketTrack: Track | undefined
+  let turning: { track: Track; swapped: boolean } | undefined
   const requestFrame = () => {
     if (!frame && !stopped && !document.hidden) frame = requestAnimationFrame(draw)
   }
@@ -505,9 +508,16 @@ export function createScene(
     }
     const scratching = gear.tick(now, spinning ? elapsed * 0.00349 : 0, elapsed)
     last = now
-    const lift = drag?.lift || Math.sin(Math.min(1, (now - flip) / 410) * Math.PI)
-    jacket.position.y = 0.225 + 0.113 * lift
-    jacket.rotation.x = -0.17 + (drag?.lift ? 0.16 : 0.29) * lift
+    const progress = Math.min(1, Math.max(0, (now - flip) / 410))
+    const turn = turning && sleeveTurn(progress)
+    const lift = turn ? turn.lift : drag?.lift || Math.sin(progress * Math.PI)
+    jacket.position.set(turn?.x ?? 0, 0.225 + (turn ? 0.177 : 0.113) * lift, 0.093 + (turn?.z ?? 0))
+    jacket.rotation.set(-0.17 + (turn ? 0.17 : drag?.lift ? 0.16 : 0.29) * lift, turn?.yaw ?? 0, 0)
+    if (turning && turn?.rear && !turning.swapped) {
+      sleeve.refresh(turning.track)
+      turning.swapped = true
+    }
+    if (progress === 1) turning = undefined
     records.update(controls.master, controls.loaded, controls.playing, gear.pressedDeck())
     const transferring = records.tick(now)
     if (target === "outside") door.rotation.y = 1.59 * Math.min(1, t * 2.2)
@@ -667,8 +677,9 @@ export function createScene(
       if (gesture.lift === 1) onPick("crate")
       else if (gesture.flip) onFlip(gesture.flip)
     } else if (!drag.moved) {
-      const place = pick(event)
-      if (place && !(place === target && (place === "ipod" || place === "decks"))) onPick(place)
+      const mesh = pickedMesh(event)
+      const place = mesh?.name as Place | undefined
+      if (place && !(place === target && (place === "ipod" || place === "decks"))) onPick(place, mesh?.parent?.name === "hicksTape")
     } else if (target === "decks") {
       if (Math.abs(dx) > 30) onFlip(dx < 0 ? 1 : -1)
     } else if (target !== "overview" && event.clientY - drag.y > 60) onPick("overview")
@@ -739,8 +750,13 @@ export function createScene(
       requestFrame()
     },
     cover(track: Track) {
-      sleeve.refresh(track)
-      if (!reduced && target === "crate") flip = performance.now()
+      const animate = !reduced && target === "crate"
+      const rotate = animate && !turning && jacketTrack && jacketTrack !== track &&
+        downtownSide(jacketTrack.url) && downtownSide(track.url)
+      turning = rotate ? { track, swapped: false } : undefined
+      if (!turning) sleeve.refresh(track)
+      jacketTrack = track
+      if (animate) flip = performance.now()
       requestFrame()
     },
     scores(teams: TeamScores[] | undefined, failed: boolean) {

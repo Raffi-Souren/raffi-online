@@ -26,6 +26,7 @@ const CrateQuestGame = dynamic(() => import("./CrateQuestGame"), {
 interface RaffiWorldWindowProps {
   inRoom: boolean
   fromWindow?: boolean
+  hicksRequest: number
   firstWall?: LectureId
   /** The iframe stays mounted when hidden so reopening preserves the run. */
   isOpen: boolean
@@ -61,7 +62,7 @@ function resolveWorldSrc(fromWindow: boolean, firstWall?: LectureId) {
 // The strip above an immersive World that holds the floating Back and window controls.
 const IMMERSIVE_STRIP = "calc(env(safe-area-inset-top, 0px) + 60px)"
 
-export default function RaffiWorldWindow({ isOpen, onClose, onOpenShelf, cheatRequest, onOpenLab, onOpenLectures, inRoom, fromWindow = false, firstWall }: RaffiWorldWindowProps) {
+export default function RaffiWorldWindow({ isOpen, onClose, onOpenShelf, cheatRequest, onOpenLab, onOpenLectures, inRoom, fromWindow = false, firstWall, hicksRequest }: RaffiWorldWindowProps) {
   // Resolve once: changing iframe src would restart the game.
   const [src] = useState(() => resolveWorldSrc(fromWindow, firstWall))
   const [compact, setCompact] = useState(false)
@@ -92,8 +93,8 @@ export default function RaffiWorldWindow({ isOpen, onClose, onOpenShelf, cheatRe
   useEffect(() => {
     if (!isOpen || directVisit.current) return
     directVisit.current = true
-    if (new URLSearchParams(location.search).get("arcade") === "1") enterBar()
-  }, [isOpen, enterBar])
+    if (!hicksRequest && new URLSearchParams(location.search).get("arcade") === "1") enterBar()
+  }, [isOpen, enterBar, hicksRequest])
   const openLabRef = useRef(onOpenLab)
   openLabRef.current = onOpenLab
   const openShelfRef = useRef(onOpenShelf)
@@ -122,6 +123,20 @@ export default function RaffiWorldWindow({ isOpen, onClose, onOpenShelf, cheatRe
     )
   }, [isOpen, active, arcade])
   useEffect(syncWorldActivity, [syncWorldActivity])
+  // A single press of Race ghost can open a new iframe or resume a warm one.
+  // Never replay the request on focus, iframe reload or exiting another game.
+  const [frameLoaded, setFrameLoaded] = useState(false)
+  const handledHicks = useRef(0)
+  useEffect(() => {
+    if (!hicksRequest || hicksRequest === handledHicks.current) return
+    if (!isOpen || arcade || questOpen || inRoom) {
+      handledHicks.current = hicksRequest
+      return
+    }
+    if (!frameLoaded || !active) return
+    handledHicks.current = hicksRequest
+    iframeRef.current?.contentWindow?.postMessage({ type: "raffi-world:hicks", action: "race" }, window.location.origin)
+  }, [active, arcade, frameLoaded, hicksRequest, inRoom, isOpen, questOpen])
   const syncCheatRequest = useCallback(() => {
     if (!cheatRequest || !isOpen) return
     iframeRef.current?.contentWindow?.postMessage(
@@ -342,7 +357,7 @@ export default function RaffiWorldWindow({ isOpen, onClose, onOpenShelf, cheatRe
       <iframe
         ref={iframeRef}
         src={src}
-        onLoad={() => { syncWorldActivity(); syncCheatRequest(); syncHostAudio() }}
+        onLoad={() => { syncWorldActivity(); syncCheatRequest(); syncHostAudio(); setFrameLoaded(true) }}
         title="RAFFI WORLD"
         tabIndex={questOpen || arcade ? -1 : 0}
         aria-hidden={questOpen || arcade ? "true" : undefined}

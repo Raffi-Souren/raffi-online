@@ -8,6 +8,7 @@
 import assert from "node:assert/strict"
 import fs from "node:fs/promises"
 import { createRequire } from "node:module"
+import { HICKS_TAPE } from "../public/world/game/hicks-tape-core.js"
 
 const require = createRequire(new URL("../package.json", import.meta.url))
 const { chromium } = require("playwright")
@@ -467,9 +468,18 @@ try {
   // A phone visit to the booth, using this suite's silent SoundCloud widget.
   // The canvas shortcut also works in the still room when WebGL is unavailable.
   {
+    // A previous visit to the waterfront. Only this browser context owns the tape.
+    const tape = JSON.stringify({
+      car: "grand-tourer", label: "Grand Tourer", time: 12.5, split: 9,
+      frames: [
+        [0, 0, 0, 0, 0], [3500, 240, 5400, 0, 1], [5000, 750, 8100, 0, 1],
+        [6000, 0, 9000, -1571, 0], [7000, -750, 8100, -3142, 0],
+        [9000, -250, 4900, -3142, 0], [12500, 0, 0, -3142, 0],
+      ],
+    })
     const { context, page } = await open(
       { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, reducedMotion: "reduce" },
-      { storage: { "raffi-world-muted": "1" } },
+      { storage: { "raffi-world-muted": "1", "raffi:downtown-record": "1", [HICKS_TAPE]: tape } },
     )
     await page.goto(`${base}/?app=room`, { waitUntil: "domcontentloaded", timeout: 120_000 })
     const room = page.getByRole("dialog", { name: "Raffi’s room", exact: true })
@@ -512,10 +522,78 @@ try {
     assert.ok(replay.indexOf("play") > replay.indexOf("pause") && !replay.includes("seek") && !replay.includes("load"),
       "Start must resume the same groove without a seek or reload")
     assert.equal(await button("Deck A, mixes").getAttribute("data-playing"), "false")
+    const beforeChangingSides = await page.evaluate(() => window.__deckFixture.calls.length)
     await button("Stop").tap()
     await page.waitForFunction(el => el.dataset.playing === "false", await deck.elementHandle())
+    await page.waitForFunction(i => window.__deckFixture.calls.slice(i).includes("pause"), beforeChangingSides)
     assert.equal(await page.evaluate(() => localStorage.getItem("raffi-world-muted")), "1")
     check(`room (${still ? "still" : "3D"}): load a sleeve on B, adjust and recall the mixer, stop and restart B, preserve World mute`)
+
+    await button("Vinyl crate").tap()
+    await button("Previous record").tap()
+    await room.getByText("FTS V1 Dinner", { exact: true }).waitFor()
+    await button("Flip to B").tap()
+    await room.getByText("FTS V1 Late Night Snacc", { exact: true }).waitFor()
+    await page.screenshot({ path: `${out}/room-phone-downtown-b.png` })
+    await button("Load & play").tap()
+    await page.waitForFunction(el => el.dataset.playing === "true", await deck.elementHandle())
+    assert.match(await page.evaluate(() => window.__deckFixture.lastUrl), /\/ftsv1latenightsnacc$/)
+    await button("Stop").tap()
+    await page.waitForFunction(el => el.dataset.playing === "false", await deck.elementHandle())
+    await button("Vinyl crate").tap()
+    await button("Flip to A").waitFor()
+    check("room: flip the Downtown pressing, play side B and keep that side up on return")
+
+    // The picker has three copies for wrapping. Select the active option
+    // by type-ahead and verify Enter opens it before testing touch controls.
+    await button("Explore").tap()
+    const explore = page.getByRole("listbox", { name: "Explore" })
+    await explore.press("t")
+    await explore.getByRole("option", { name: "TV", exact: true, selected: true }).waitFor()
+    await explore.press("Enter")
+    await button("Hicks VHS").waitFor()
+    // Capture both sides of the TV transition at the same two widths,
+    // retaining the touch context and restoring it for each real tap.
+    const captureTV = async name => {
+      await page.screenshot({ path: `${out}/room-phone-${name}.png` })
+      await page.setViewportSize({ width: 1280, height: 800 })
+      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+      await page.screenshot({ path: `${out}/room-wide-${name}.png` })
+      await page.setViewportSize({ width: 390, height: 844 })
+    }
+    await captureTV("tv")
+    await button("Hicks VHS").tap()
+    const tapePlayer = room.getByRole("region", { name: "Hicks Hook replay" })
+    const position = tapePlayer.getByRole("slider", { name: "Replay position in seconds" })
+    const picture = () => tapePlayer.locator("canvas").evaluate(canvas => {
+      const sample = document.createElement("canvas").getContext("2d")
+      sample.drawImage(canvas, 0, 0, 32, 24)
+      return Array.from(new Uint32Array(sample.getImageData(0, 0, 32, 24).data.buffer))
+    })
+    assert.equal(await position.inputValue(), "0", "reduced motion must wait for Play")
+    const grid = await picture()
+    await button("Play replay").tap()
+    await page.waitForFunction(el => el.valueAsNumber > 0, await position.elementHandle())
+    await button("Pause replay").tap()
+    await position.press("End")
+    await button("Replay").waitFor()
+    assert.equal(await position.inputValue(), "12.5")
+    const finish = await picture()
+    assert.ok(new Set(finish).size > 4 && finish.some((pixel, i) => grid[i] !== pixel), "the TV must draw the run")
+    // Verify a thumb can reach the race button without booting the World.
+    await button("Race ghost").tap({ trial: true })
+    await captureTV("hicks-vhs")
+    await button("Eject").tap()
+    await tapePlayer.waitFor({ state: "detached" })
+    await button("Scores in NEWS").waitFor()
+    if (!still) {
+      const channels = room.getByRole("group", { name: "Channels" })
+      assert.equal(await channels.getByRole("button", { name: /Scores/ }).getAttribute("aria-pressed"), "true")
+      assert.equal(await channels.getByRole("button", { name: /MTV/ }).count(), 2)
+    }
+    assert.equal(await page.evaluate(key => localStorage.getItem(key), HICKS_TAPE), tape)
+    assert.equal(await page.evaluate(() => localStorage.getItem("raffi-world-muted")), "1")
+    check(`room (${still ? "still" : "3D"}): replay a local Hicks Hook tape, reach Race ghost and eject back to Scores`)
     await context.close()
   }
 
