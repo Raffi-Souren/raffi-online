@@ -8,7 +8,7 @@ import { box, face, grain, group, paint, shadow } from "./kit"
 export function hicksCassette(tv: THREE.Group) {
   const tape = readHicksTape(readGameStorage(HICKS_TAPE))
   if (!tape) return
-  const tapeBody = group(tv, -.162, .296, -.113, "hicksTape")
+  const tapeBody = group(tv, -.162, .296, -.212, "hicksTape")
   tapeBody.userData.joint = true
   tapeBody.rotation.y = -.1
   const front = paint(564, 312, c => {

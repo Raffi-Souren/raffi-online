@@ -253,17 +253,18 @@ export default function RaffiRoom({ desktop, onLeave }: Props) {
       else setRecord((i) => wrap(i + delta, crate.length))
     }
   }
-  function leave(to: RoomDestination) {
+  function leave(to: RoomDestination, picture?: HTMLCanvasElement) {
     if (leaving) return
     if (failed || !ready || !scene.current) return onLeave(to, fromWindow.current)
     if (to === "world" || to === "hicks") {
       // Fetch only the window shell during the door swing. The desktop owns
       // the World iframe and decides whether to resume it or start it once.
       void import("../RaffiWorldWindow").catch(() => undefined)
-      foley.tap("latch", 0.6, volume)
+      foley.tap(picture ? "switch" : "latch", 0.6, volume)
     }
     setLeaving(true)
-    scene.current.move(to === "world" || to === "hicks" ? "outside" : "computer", () => onLeave(to, fromWindow.current))
+    if (picture) scene.current.enterTape(picture, () => onLeave(to))
+    else scene.current.move(to === "world" ? "outside" : "computer", () => onLeave(to, fromWindow.current))
   }
   function visit(next: Place, tape = false): void {
     if (leaving) return
@@ -836,7 +837,7 @@ export default function RaffiRoom({ desktop, onLeave }: Props) {
             )}
           </header>
           {place === "tv" ? (
-            (tvReady || failed) && <RoomTV remote={tv} still={failed} news={() => leave("scores")} pauseMusic={audio.pauseTrack} race={() => leave("hicks")} />
+            (tvReady || failed) && <RoomTV remote={tv} still={failed} news={() => leave("scores")} pauseMusic={audio.pauseTrack} race={picture => leave("hicks", picture)} />
           ) : (
             <footer className={styles.bottom} data-home={home}>
               {home && <span>{hover ? places[hover] : failed ? "Still view · Choose a place" : "Drag to look around"}</span>}

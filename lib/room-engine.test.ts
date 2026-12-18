@@ -314,6 +314,15 @@ test("MTV Teenage Angst opens on I'm Just a Kid and lists each YouTube video onc
   for (const film of BADCO_FILMS) assert.ok(!ids.includes(film.id), `${film.title} belongs on MTV BADCO only`)
 })
 
+test("a recorded cassette stays above the TV and below the top controls", () => {
+  for (const [width, height] of [[320, 568], [390, 844], [1280, 800], [1920, 1080]]) {
+    const { distance, glass } = tvFraming(width, height, true)
+    const top = height / 2 - .4 * glass / .576 * distance / (distance + .19)
+    assert.ok(top >= 20, String(width))
+    assert.ok(glass >= 268)
+  }
+})
+
 test("the TV film surface matches the projected glass on phones and laptops", () => {
   for (const [w, h] of [[390, 844], [320, 568], [568, 320], [844, 390], [1366, 768], [1920, 1080]]) {
     const { fov, glass, distance } = tvFraming(w, h)

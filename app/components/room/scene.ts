@@ -162,9 +162,9 @@ function projectDesktop(el: HTMLElement, camera: THREE.PerspectiveCamera, w: num
   el.style.borderRadius = Math.min(4, Math.max(0, (distance - near) * 30)) + "%"
 }
 
-type Destination = Place | "outside"
+type Destination = Place | "outside" | "tape"
 
-function view(place: Destination, aspect: number, near: number, height: number): Shot {
+function view(place: Destination, aspect: number, near: number, height: number, cassette = false): Shot {
   const portrait = aspect < 0.85
   const fit = (eye: Point, aim: Point, fov: number, minHorizontal: number): Shot => ({
     eye,
@@ -243,9 +243,12 @@ function view(place: Destination, aspect: number, near: number, height: number):
       )
     case "window":
       return fit([-3.28, 1.43, 2.45], [-3.5, 1.45, 2.216], 42, 38)
+    case "tape":
     case "tv": {
-      const { distance, fov } = tvFraming(aspect * height, height)
-      return { eye: [2.88 - distance, 1.05, 1.65], aim: [2.88, 1.05, 1.65], fov }
+      const { distance, fov } = tvFraming(aspect * height, height, cassette)
+      // Run the camera straight into the picture at a fixed focal length.
+      const depth = place === "tape" ? 0.1 : distance
+      return { eye: [2.88 - depth, 1.05, 1.65], aim: [2.88, 1.05, 1.65], fov }
     }
     case "door":
       return fit([0.6, 1.47, 3.2], [3.4, 1.1, 3.54], 57, 39)
@@ -375,6 +378,7 @@ export function createScene(
     throw error
   }
   const { vista, scores, sleeve, jacket, door, fire, cat } = models
+  const cassette = !!root.getObjectByName("hicksTape")
   // Dust settles after the reveal. The idle room can sleep again.
   const rand = random(1252)
   const dust = new THREE.Points(
@@ -398,10 +402,10 @@ export function createScene(
   function move(place: Destination, complete?: () => void) {
     cancel()
     target = place
-    if (place !== "outside") models.details.get(place)?.()
+    if (place !== "outside" && place !== "tape") models.details.get(place)?.()
     game.show(place === "hoops")
     from = current
-    to = view(place, camera.aspect, near, height)
+    to = view(place, camera.aspect, near, height, cassette)
     duration = reduced ? 0 : !loaded || place === "computer" ? 1760 : place === "outside" ? 1250 : 850
     turnAngle = rotationDelta(yawOf(from), yawOf(to))
     if (Math.abs(turnAngle) > Math.PI / 2 && !reduced) duration = Math.max(1320, duration)
@@ -414,10 +418,10 @@ export function createScene(
     width = canvas.clientWidth
     height = canvas.clientHeight
     if (!width || !height) return
-    canvas.parentElement?.style.setProperty("--tv-width", tvFraming(width, height).glass + "px")
+    canvas.parentElement?.style.setProperty("--tv-width", tvFraming(width, height, cassette).glass + "px")
     camera.aspect = width / height
     near = 0.16 / Math.tan((25 * Math.PI) / 180)
-    to = view(target, camera.aspect, near, height)
+    to = view(target, camera.aspect, near, height, cassette)
     if (!current) {
       current = view("computer", camera.aspect, near, height)
       move("overview")
@@ -456,7 +460,7 @@ export function createScene(
       current.eye[0] -= game.offset * t
       current.aim[0] -= game.offset * t
     }
-    if (loaded && target !== "outside" && u < 1) {
+    if (loaded && target !== "outside" && target !== "tape" && u < 1) {
       // Passing from one close-up to another, ease back over the furniture.
       const arc = Math.sin(Math.PI * t) * Math.min(1.04, Math.hypot(to.eye[0] - from.eye[0], to.eye[2] - from.eye[2]) * 0.42)
       current.eye[2] += arc * Math.max(0, Math.min(1, 3 - current.eye[2]))
@@ -760,8 +764,13 @@ export function createScene(
       requestFrame()
     },
     scores(teams: TeamScores[] | undefined, failed: boolean) {
+      if (target === "tape") return
       scores.refresh(teams, failed)
       requestFrame()
+    },
+    enterTape(picture: HTMLCanvasElement, complete: () => void) {
+      scores.showFrame(picture)
+      move("tape", complete)
     },
     dispose() {
       resizeObserver.disconnect()

@@ -46,7 +46,7 @@ interface Props {
   remote: ReturnType<typeof useRoomTV>
   news: () => void
   pauseMusic: () => void
-  race: () => void
+  race: (picture: HTMLCanvasElement) => void
   still: boolean
 }
 

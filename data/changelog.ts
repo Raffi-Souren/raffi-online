@@ -33,6 +33,9 @@ export const CHANGELOG: readonly ChangeDay[] = [
   {
     date: "2026-12-17",
     changes: [
+      { kind: "new", text: "Open Hicks VHS on the room TV to drive the waterfront. Set a personal best, replay your line and chase your own taillights.", open: "room" },
+      { kind: "new", text: "Crate Dig brings a two-sided pressing home. Call the Blue Loft pigeons for a bookshelf print, or watch the rain from your window when it’s wet in New York.", open: "room" },
+      { kind: "new", text: "Sign your best with three initials at Willow Place. The cabinet remembers them on this device until someone beats you.", open: "world" },
       { kind: "fix", text: "The Hicks Hook timer leaves room for street conversations and rewind notices on phones.", open: "world" },
       { kind: "tweak", text: "Pick a game as soon as the Arcade opens and skip loading the 3D bar.", open: "world" },
     ],

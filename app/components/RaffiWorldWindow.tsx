@@ -127,9 +127,22 @@ export default function RaffiWorldWindow({ isOpen, onClose, onOpenShelf, cheatRe
   // Never replay the request on focus, iframe reload or exiting another game.
   const [frameLoaded, setFrameLoaded] = useState(false)
   const handledHicks = useRef(0)
+  const [resumeNotice, setResumeNotice] = useState(0)
+  useEffect(() => {
+    if (!resumeNotice) return
+    if (!isOpen || (!arcade && !questOpen)) {
+      setResumeNotice(0)
+      return
+    }
+    const timer = window.setTimeout(() => setResumeNotice(0), 5500)
+    return () => window.clearTimeout(timer)
+  }, [resumeNotice, arcade, questOpen, isOpen])
   useEffect(() => {
     if (!hicksRequest || hicksRequest === handledHicks.current) return
     if (!isOpen || arcade || questOpen || inRoom) {
+      // A minimized game might have an unfinished run. Keep it intact and
+      // explain how to reach the waterfront once the player is ready.
+      if (isOpen && !inRoom && (arcade || questOpen)) setResumeNotice(hicksRequest)
       handledHicks.current = hicksRequest
       return
     }
@@ -399,6 +412,15 @@ export default function RaffiWorldWindow({ isOpen, onClose, onOpenShelf, cheatRe
             onComplete={() => returnToWorld("complete")}
             onExit={() => returnToWorld("exit")}
           />
+        </div>
+      )}
+      {resumeNotice > 0 && (arcade || questOpen) && (
+        <div role="status" style={{
+          position: "absolute", zIndex: 5, pointerEvents: "none", left: "50%", transform: "translateX(-50%)",
+          top: immersive ? IMMERSIVE_STRIP : 60, width: "min(90%, 360px)", padding: "9px 14px", borderRadius: 8,
+          textAlign: "center", fontSize: 13, lineHeight: 1.4, background: "#101c27ef", color: "#fff3dc",
+        }}>
+          {arcade ? "The Arcade" : "Crate Quest"} is still open. For Hicks Hook, return to the city and pick Phone → East River.
         </div>
       )}
     </WindowShell>

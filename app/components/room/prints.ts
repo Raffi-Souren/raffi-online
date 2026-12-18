@@ -44,7 +44,11 @@ export function scoreScreen() {
     for (let i = 0; i < 600; i += 4) c.fillRect(0, i, 800, 2)
     map.needsUpdate = true
   }
-  return { material, refresh }
+  function showFrame(picture: HTMLCanvasElement) {
+    map.image.getContext("2d")!.drawImage(picture, 0, 0)
+    map.needsUpdate = true
+  }
+  return { material, refresh, showFrame }
 }
 
 // The same block at dinner and after midnight. Keep the skyline identical

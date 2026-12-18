@@ -6,7 +6,7 @@ import { readGameStorage } from "@/lib/game-utils"
 import { hicksPicture } from "./hicks-picture"
 import styles from "./tv.module.css"
 
-export function HicksVHS({ eject, race }: { eject: () => void; race: () => void }) {
+export function HicksVHS({ eject, race }: { eject: () => void; race: (picture: HTMLCanvasElement) => void }) {
   const [tape] = useState(() => readHicksTape(readGameStorage(HICKS_TAPE)))
   const { reducedMotion } = useMotionPreference()
   const [playing, setPlaying] = useState(!!tape && !reducedMotion)
@@ -80,7 +80,7 @@ export function HicksVHS({ eject, race }: { eject: () => void; race: () => void 
             }}>
             {ended ? <RotateCcw size={17} /> : playing ? <Pause size={17} /> : <Play size={17} />}
           </button>}
-          <button className={styles.race} type="button" onClick={race}>{tape ? "Race ghost" : "Run Hicks Hook"}</button>
+          <button className={styles.race} type="button" onClick={() => race(screen.current!)}>{tape ? "Race ghost" : "Run Hicks Hook"}</button>
         </div>
       </footer>
     </>

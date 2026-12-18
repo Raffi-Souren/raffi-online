@@ -591,6 +591,23 @@ try {
       await task(page, "world").waitFor({ state: "detached" })
       assert.ok(await handle.evaluate((node) => node.isConnected), "World close destroyed persistent iframe")
       await dialog.waitFor({ state: "hidden" })
+      if (name === "phone") {
+        // A fresh tape should put this same World on the grid. A hidden,
+        // closed window has no active gamepad or keyboard to drive it there.
+        const button = (host, name) => host.getByRole("button", { name, exact: true })
+        await button(page, "Zoom Out").tap()
+        const room = page.getByRole("dialog", { name: "Raffi’s room", exact: true })
+        await button(room, "Explore").tap({ timeout: 90000 })
+        const list = page.getByRole("listbox", { name: "Explore" })
+        await list.press("t")
+        await list.press("Enter")
+        await button(room, "Hicks VHS").tap({ timeout: 60000 })
+        await button(room, "Run Hicks Hook").tap()
+        await frame.locator('#hicks[data-stage="ready"]').waitFor({ timeout: 60000 })
+        assert.equal(await frame.evaluate(() => window.__windowQaToken), token, "the tape reloaded World")
+        await requireLiveFrames(page, "phone-tv-to-hicks")
+        await page.screenshot({ path: `${out}/phone-tv-to-hicks.png` })
+      }
     })
     if (name === "phone") await check("phone-arcade-before-city-start", page, async () => {
       // A fast runner can paint the whole city before the first Arcade tap.
