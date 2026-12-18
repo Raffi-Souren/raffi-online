@@ -292,7 +292,7 @@ export function buildAtlas(blocks, dialogue, seed = 'atlas') {
   const canvas = document.createElement('canvas')
   canvas.width = ATLAS_SIZE
   canvas.height = ATLAS_SIZE
-  const ctx = canvas.getContext('2d')
+  const ctx = canvas.getContext('2d', { willReadFrequently: true })
   ctx.imageSmoothingEnabled = false
 
   uvRects.clear()
@@ -670,7 +670,7 @@ export function buildAtlas(blocks, dialogue, seed = 'atlas') {
   roughCanvas.width = bumpCanvas.width = emissiveCanvas.width = ATLAS_SIZE
   roughCanvas.height = bumpCanvas.height = emissiveCanvas.height = ATLAS_SIZE
   const rough = roughCanvas.getContext('2d')
-  const bump = bumpCanvas.getContext('2d')
+  const bump = bumpCanvas.getContext('2d', { willReadFrequently: true })
   const emissive = emissiveCanvas.getContext('2d')
   emissive.fillStyle = '#000000'
   emissive.fillRect(0, 0, ATLAS_SIZE, ATLAS_SIZE)

@@ -63,6 +63,10 @@ export const CHANGELOG: readonly ChangeDay[] = [
       { kind: "fix", text: "The TV in Raffi’s Room remembers mute while you change channels or step away. Pull a sleeve onto deck B, scratch the vinyl and tap the gold Start/Stop button to stop and resume in place.", open: "room" },
       { kind: "fix", text: "The chase camera clears lamp posts, headlights dim near walls and the yellow question mark shows how to sprint.", open: "world" },
       { kind: "tweak", text: "Drivers sit in their cabs and wheels climb curbs and stoops. Follow Hicks to the water or beat your longest rally at the park.", open: "world" },
+      { kind: "new", open: "world", text: "The East River Three. Catch and release a bluefish, a striped bass and a flounder to fill your card. Your best lengths stay with you when you step ashore and board again in the same visit." },
+      { kind: "tweak", open: "world", text: "The boat leaves the pier on a free ride. Open the log to race the six buoy gates. A missed gate points you back and the reel gives you longer to ease off." },
+      { kind: "fix", open: "world", text: "The city waits to draw its first frame while you’re in Willow Arcade. Back to city also has less work to finish on computers using software graphics." },
+      { kind: "fix", open: "world", text: "Lifting your thumb after a World action no longer taps through to the panel it opened. You can finish reading the folded note at Blue Loft." },
     ],
   },
   {

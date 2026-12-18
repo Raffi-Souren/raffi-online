@@ -36,8 +36,8 @@
       "path": "game/river-scene.js",
       "notes": "Sky, buoy gates and light rig.",
       "license": "CC0-1.0",
-      "bytes": 5961,
-      "sha256": "8cba7100036aeb105ce0b73cbd631f5fa486cca2f9cf6dc851d81b3f156086e0"
+      "bytes": 5976,
+      "sha256": "c65f2190059042f100f19fa961a1dcf8dcb628d0b4b381fa86b2d6d7883d38bb"
     },
     {
       "path": "gen/landing.js",
@@ -57,8 +57,8 @@
       "path": "gen/atlas.js",
       "notes": "Landing sign lettering and sun artwork in the shared atlas.",
       "license": "CC0-1.0",
-      "bytes": 28121,
-      "sha256": "c3851c025dc6670a250202db22f44b445deedcc530634410d061a928ae5e2176"
+      "bytes": 28181,
+      "sha256": "5273658ccc82e8ffa7dfe385290fab0d2310e78583a9d8d4e0f87082f4c2878b"
     }
   ]
 }

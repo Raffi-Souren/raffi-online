@@ -1,6 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createBoat, stepBoat, channel, riverDrag, createFishing, stepFishing, strike, species, fishingSpot } from '../game/river-core.js'
+import {
+  createBoat, createCruise, stepBoat, channel, riverDrag, riverBearing,
+  createFishing, stepFishing, strike, species, fishingSpot, riverDestination,
+} from '../game/river-core.js'
 
 const rates = [30, 60, 120]
 test('a boat can coast, brake, turn at idle and cast without drifting', () => {
@@ -19,6 +22,36 @@ test('a boat can coast, brake, turn at idle and cast without drifting', () => {
   assert.equal(anchored.x, turn.x)
   assert.equal(anchored.z, turn.z)
   assert.equal(anchored.speed, 0)
+})
+
+test('sightseeing stays untimed through the first gate and manual throttle', () => {
+  assert.equal(createBoat().racing, true)
+  for (const hz of rates) {
+    let boat = createCruise()
+    for (let i = 0; i < hz * 10; i++) boat = stepBoat(boat, {}, 1 / hz)
+    assert.ok(boat.z < channel[0].z)
+    assert.equal(boat.cruise, true)
+    boat = stepBoat(boat, { throttle: 1 }, 1)
+    assert.equal(boat.cruise, false)
+    assert.equal(boat.racing, false)
+    assert.equal(boat.gate, 0)
+    assert.equal(boat.flash, 0)
+    assert.equal(boat.elapsed, 0)
+    assert.equal(boat.best, null)
+  }
+})
+
+test('gate arrows distinguish missed gates behind either shoulder across a full turn', () => {
+  const boat = createBoat()
+  assert.equal(riverBearing(boat, channel[0]), '↑')
+  assert.equal(riverBearing(boat, channel[1]), '↗')
+  assert.equal(riverBearing(boat, channel[2]), '↖')
+  const missed = stepBoat(boat, {}, 40)
+  assert.equal(missed.gate, 1)
+  assert.equal(riverBearing(missed, channel[0]), '↓')
+  assert.equal(riverBearing(missed, channel[1]), '↘')
+  assert.equal(riverBearing({ ...missed, yaw: 2 * Math.PI }, channel[2]), '↙')
+  assert.equal(riverBearing({ ...missed, yaw: Math.PI }, channel[1]), '↖')
 })
 
 test('all six gates are reachable with digital steering at every refresh rate, once each', () => {
@@ -56,6 +89,37 @@ test('the two spans share bass, piers override shade and open water holds bluefi
   assert.deepEqual(places.map(p => createFishing(p).species), species)
 })
 
+test('the first hint points downriver to the bridge, then toward an uncaught species', () => {
+  const boat = createCruise()
+  const book = new Map()
+  const bridge = riverDestination(boat, book)
+  assert.deepEqual(bridge, { x: 0, z: 100, spot: 1 })
+  assert.equal(riverBearing(boat, bridge), '↑')
+  assert.equal(riverBearing(stepBoat(boat, { steer: -1 }, .5), bridge), '↗')
+  book.set(species[0], 50)
+  const pier = riverDestination(bridge, book)
+  assert.equal(pier.spot, 2)
+  assert.equal(fishingSpot(pier), 2)
+  book.set(species[1], 65)
+  assert.equal(riverDestination(pier, book), null)
+  book.set(species[2], 37)
+  assert.equal(riverDestination(boat, book), null)
+})
+
+test('fishing hints pick the nearby span or bank and lead back to open water', () => {
+  const book = new Map([[species[0], 40]])
+  assert.deepEqual(riverDestination({ x: 0, z: -310 }, book), { x: 0, z: -390, spot: 1 })
+  book.set(species[1], 62)
+  for (const x of [-65, 65]) {
+    const pier = riverDestination({ x, z: -100 }, book)
+    assert.equal(Math.sign(pier.x), Math.sign(x))
+    assert.equal(fishingSpot(pier), 2)
+  }
+  book.delete(species[0])
+  const water = riverDestination({ x: -91, z: -205 }, book)
+  assert.equal(fishingSpot(water), 0)
+})
+
 function cast(boat, time = .75) {
   return strike(stepFishing(createFishing(boat), false, time))
 }
@@ -90,6 +154,44 @@ test('follow the pull and tension cues to land all three fish at 30, 60 and 120 
       assert.equal(f.progress, 1)
       assert.deepEqual(stepFishing(f, true, 10), f)
       assert.equal(strike(f), f)
+    }
+  }
+})
+
+test('the release cue stays on until both the pull and excess tension have eased', () => {
+  const fight = strike(stepFishing(cast(places[0]), false, 1.8))
+  assert.equal(fight.ease, false)
+  const taut = stepFishing(fight, true, 1.35)
+  assert.equal(taut.pull, 0)
+  assert.equal(taut.ease, true)
+  const relaxing = stepFishing(taut, false, .08)
+  assert.ok(relaxing.tension < .72)
+  assert.equal(relaxing.ease, true)
+  const pulling = stepFishing(relaxing, false, .1)
+  assert.equal(pulling.pull, 1)
+  assert.equal(pulling.ease, true)
+  const slack = stepFishing(pulling, false, 1.2)
+  assert.ok(slack.tension < .4)
+  assert.equal(slack.ease, false)
+  assert.equal(stepFishing(fight, false, 1.5).ease, true)
+})
+
+test('following a few clear release cues lands each species with a delayed thumb', () => {
+  for (const place of places) {
+    for (const hz of rates) {
+      for (const delay of [.1, .25, .35]) {
+        let f = strike(stepFishing(cast(place), false, 2.1))
+        const inputs = Array(Math.round(hz * delay)).fill(true)
+        let releases = 0
+        while (f.phase === 'fight') {
+          inputs.push(!f.ease)
+          const next = stepFishing(f, inputs.shift(), 1 / hz)
+          if (next.ease && !f.ease) releases++
+          f = next
+        }
+        assert.equal(f.phase, 'caught')
+        assert.ok(releases > 0 && releases <= 4)
+      }
     }
   }
 })

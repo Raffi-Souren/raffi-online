@@ -2,7 +2,10 @@ import * as T from 'three'
 import { getQuality } from '../engine/render.js'
 import { currentHour } from '../engine/state.js'
 import { createGovernor, stepGovernor } from '../engine/quality-core.js'
-import { channel, createBoat, stepBoat, riverDrag, createFishing, strike, stepFishing, fishingSpot } from './river-core.js'
+import {
+  channel, createBoat, createCruise, stepBoat, riverDrag, riverBearing, riverDestination,
+  species, createFishing, strike, stepFishing, fishingSpot,
+} from './river-core.js'
 import { makeRiverScene } from './river-scene.js'
 
 const controls = {
@@ -10,7 +13,9 @@ const controls = {
   ArrowUp: 'fast', KeyW: 'fast', ArrowDown: 'stop', KeyS: 'stop', Space: 'reel',
 }
 
-export function openEastRiver({ signal } = {}) {
+const habitats = ['Open water', 'Bridge shade', 'Piers']
+
+export function openEastRiver({ signal, log = { catches: new Map(), best: null } } = {}) {
   if (signal?.aborted) return Promise.resolve()
   return new Promise((resolve, reject) => {
     const controller = new AbortController()
@@ -28,7 +33,7 @@ export function openEastRiver({ signal } = {}) {
         <div><strong>East River</strong><span id="river-speed"></span></div>
         <button data-do="pause">Pause</button></header>
       <div id="river-guide"><b></b><span></span></div>
-      <div id="river-log"></div>
+      <button data-do="log" id="river-log" aria-controls="river-break"></button>
       <footer>
         <div id="river-sail">
           <div class="helm"><button data-do="left" aria-label="Steer left">‹</button><button data-do="right" aria-label="Steer right">›</button></div>
@@ -42,13 +47,18 @@ export function openEastRiver({ signal } = {}) {
           <div class="choices"><button data-do="drive">Drive</button><button data-do="reel">Cast</button></div>
         </div>
       </footer>
-      <div id="river-break" hidden><strong>East River</strong>
-        <span>Pass between the six pairs of orange buoys or stop and cast anywhere.</span>
-        <span>Look for bluefish in open water, striped bass under the bridges and flounder along the piers.</span>
-        <span>Drag on the water to steer. Push up to go faster or pull down to brake.</span>
-        <small>Arrows to steer and throttle · C cruise · F fish · Space cast and reel</small>
+      <div id="river-break" hidden>
+        <section id="river-card" aria-labelledby="river-card-title">
+          <div>Brooklyn · Catch &amp; release</div>
+          <strong id="river-card-title">East River Three</strong>
+          <ul>${species.map((name, i) => `<li><b>${name}</b><span>${habitats[i]}</span><output></output></li>`).join('')}</ul>
+          <div id="river-stamp"></div>
+        </section>
         <button data-do="resume">Resume</button>
-        <button data-do="reset">Restart run</button>
+        <span id="river-course"></span>
+        <div class="choices"><button data-do="reset">Start buoy run</button>
+          <button data-do="tour" hidden>Free ride</button></div>
+        <small>Drag or use arrows to steer. Up for speed, down to brake.<br>C cruise · F fish · Space cast and reel</small>
         <button data-do="leave">Return to shore</button>
       </div>`
     const find = s => panel.querySelector(s)
@@ -60,8 +70,8 @@ export function openEastRiver({ signal } = {}) {
     let drag
     const keys = new Map()
     const held = action => [...keys.values()].includes(action)
-    const book = new Map()
-    let boat = createBoat(), fish = null, paused = false, active = true
+    const book = log.catches
+    let boat = createCruise(), fish = null, paused = false, active = true
     let renderer, view, frame = 0, previous = 0
     const scene = new T.Scene(), camera = new T.PerspectiveCamera()
     const quality = getQuality()
@@ -98,36 +108,53 @@ export function openEastRiver({ signal } = {}) {
       canvas.dataset.tier = governor.tier
       resize()
     }
+    function updateLog() {
+      button('log').textContent = book.size + '/' + species.length + ' fish · Log'
+      const full = book.size === species.length
+      find('#river-card').classList.toggle('complete', full)
+      find('#river-stamp').textContent = full ? 'All three released · Full card' : 'Best catches this visit'
+      find('#river-card').querySelectorAll('output').forEach((stamp, i) => {
+        const size = book.get(species[i])
+        stamp.textContent = size ? size + ' cm' : '—'
+        stamp.classList.toggle('landed', !!size)
+      })
+    }
     function display() {
       sail.hidden = !!fish
       guide.hidden = !!fish
       tackle.hidden = !fish
       find('#river-speed').textContent = fish ? 'Catch & release' : Math.round(boat.speed * 1.944) + ' kn'
-      find('#river-log').textContent = book.size ? book.size + '/3 fish · ' + Math.max(...book.values()) + ' cm best' : ''
       panel.dataset.phase = fish?.phase || 'ride'
       if (!fish) {
-        const gate = channel[boat.gate]
         button('cruise').setAttribute('aria-pressed', String(boat.cruise))
-        let title = 'Run complete', hint = boat.elapsed.toFixed(1) + ' s · Best ' + boat.best?.toFixed(1) + ' s'
-        if (gate) {
-          const dx = boat.x - gate.x, dz = boat.z - gate.z
-          const angle = Math.atan2(dx, dz) - boat.yaw
-          const dir = Math.atan2(Math.sin(angle), Math.cos(angle))
-          const arrow = Math.abs(dir) < .09 ? '↑' : dir > 0 ? '↖' : '↗'
-          title = boat.turn > 0 ? 'Back to the channel' : boat.flash > 0 ? 'Through ' + boat.gate + ' of 6'
-            : arrow + '  ' + Math.round(Math.hypot(dx, dz)) + ' m   ·   ' + boat.gate + '/6'
-          hint = boat.time < 5 ? 'Thread the orange buoys' : boat.speed < 2
-            ? ['Open water', 'Bridge shade', 'Pier fishing'][fishingSpot(boat)] : boat.gate ? boat.elapsed.toFixed(1) + ' s' : 'Free cruise'
+        const gate = boat.racing && channel[boat.gate]
+        let title, hint
+        if (!boat.racing) {
+          const here = fishingSpot(boat)
+          const target = riverDestination(boat, book)
+          title = target ? riverBearing(boat, target) + ' ' + habitats[target.spot] : habitats[here]
+          hint = 'Here · ' + species[here]
+        } else if (gate) {
+          const arrow = riverBearing(boat, gate)
+          const distance = Math.round(Math.hypot(boat.x - gate.x, boat.z - gate.z))
+          title = boat.flash > 0 ? 'Through ' + boat.gate + ' of ' + channel.length
+            : arrow + ' ' + distance + ' m · ' + boat.gate + '/' + channel.length
+          hint = '↙↓↘'.includes(arrow) ? 'Turn back for the gate'
+            : boat.gate ? boat.elapsed.toFixed(1) + ' s' : 'Thread the orange buoys'
+        } else {
+          title = 'Run complete'
+          hint = boat.elapsed.toFixed(1) + ' s · Best ' + boat.best.toFixed(1) + ' s'
         }
+        if (boat.turn > 0) title = 'Back to the channel'
         find('#river-guide b').textContent = title
         find('#river-guide span').textContent = hint
         return
       }
-      const { phase, pull, progress, power, species: name, length, tension, reason } = fish
+      const { phase, ease, progress, power, species: name, length, tension, reason } = fish
       const fighting = phase === 'fight'
-      const alert = fighting && (pull || tension > .72)
+      const alert = fighting && ease
       const prompts = {
-        aim: ['Cast', 'Cast in the gold for a bigger fish.'],
+        aim: ['Cast', name + ' · Cast in the gold for a bigger fish.'],
         cast: ['Casting…', 'Watch the float.'],
         wait: ['Wait…', 'Wait for the float to dip.'],
         bite: ['Hook!', 'Bite! Tap now.'],
@@ -157,11 +184,13 @@ export function openEastRiver({ signal } = {}) {
         }
         boat = stepBoat(boat, { steer: drag?.steer || +held('right') - +held('left'),
           throttle: drag?.throttle || +held('fast') - +held('stop'), anchored: !!fish }, dt)
+        if (boat.best != null) log.best = boat.best
         if (fish) {
           const before = fish.phase
           fish = stepFishing(fish, held('reel'), dt)
           if (fish.phase === 'caught' && before !== 'caught') {
             book.set(fish.species, Math.max(fish.length, book.get(fish.species) || 0))
+            updateLog()
           }
         }
         display()
@@ -196,16 +225,23 @@ export function openEastRiver({ signal } = {}) {
       paused = !paused
       pauseCard.hidden = !paused
       activity()
-      if (paused) button('resume').focus()
-      else canvas.focus()
+      if (paused) {
+        button('reset').textContent = boat.racing ? 'Restart run' : 'Start buoy run'
+        button('tour').hidden = !boat.racing
+        find('#river-course').textContent = 'Six orange gates. Time starts at the first.' +
+          (log.best == null ? '' : ' Best ' + log.best.toFixed(1) + ' s')
+        button('resume').focus()
+      } else canvas.focus()
     }
     function action(id) {
       if (id === 'leave') return close()
-      if (id === 'reset') {
+      if (id === 'reset' || id === 'tour') {
         fish = null
-        boat = { ...createBoat(), best: boat.best }
+        boat = id === 'tour' ? createCruise() : { ...createBoat(), best: log.best }
+        display()
+        return togglePause()
       }
-      if (['reset', 'pause', 'resume'].includes(id)) return togglePause()
+      if (['log', 'pause', 'resume'].includes(id)) return togglePause()
       if (!running()) return
       if (id === 'fish' || id === 'drive') {
         clear()
@@ -247,7 +283,7 @@ export function openEastRiver({ signal } = {}) {
       const id = controls[e.code]
       const cmd = { KeyF: 'fish', KeyC: 'cruise', KeyP: 'pause', Escape: 'leave' }[e.code]
       if (!id && !cmd) return
-      if (e.code === 'Space' && e.target instanceof HTMLButtonElement && !fish) return
+      if (e.code === 'Space' && e.target instanceof HTMLButtonElement && e.target !== button('reel')) return
       e.preventDefault()
       e.stopImmediatePropagation()
       if (e.repeat) return
@@ -268,6 +304,7 @@ export function openEastRiver({ signal } = {}) {
     try {
       document.head.append(style)
       document.body.append(panel)
+      updateLog()
       panel.showModal()
       canvas.focus()
       renderer = new T.WebGLRenderer({ canvas, antialias: quality.samples > 0 })

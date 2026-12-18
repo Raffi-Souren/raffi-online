@@ -30,6 +30,35 @@ globalThis.willowMove = function (from, to, u, throughGlass = false) {
     focus: from.focus + (to.focus - from.focus) * t, yaw };
 };
 
+// Removing a WebGL iframe can block the host until pending draws drain.
+// Poll once per animation frame, with a zero timeout, on software renderers.
+globalThis.willowFrameQueue = function (gl) {
+  let fence = null, skipped = 0;
+  return {
+    ready() {
+      if (!fence) return true;
+      if (gl.clientWaitSync(fence, 0, 0) === gl.TIMEOUT_EXPIRED) return false;
+      gl.deleteSync(fence);
+      fence = null;
+      return true;
+    },
+    // Accumulate the camera step across skipped callbacks, without counting a pause.
+    motionStep(dt) {
+      if (!this.ready()) {
+        skipped += dt;
+        return null;
+      }
+      const elapsed = skipped + dt;
+      skipped = 0;
+      return elapsed;
+    },
+    pause() { skipped = 0; },
+    submitted() {
+      fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    },
+  };
+};
+
 globalThis.makeStage = function (canvas, catalog, api) {
   'use strict';
   const T = RoomEngine,
@@ -37,12 +66,14 @@ globalThis.makeStage = function (canvas, catalog, api) {
     clamp = T.MathUtils.clamp;
   const compact = matchMedia('(pointer:coarse)').matches || Math.min(screen.width, screen.height) < 650;
   const renderer = new T.WebGLRenderer({ canvas, alpha: false, antialias: true, powerPreference: 'high-performance' });
+  const queue = api.software?.(renderer.getContext()) ? willowFrameQueue(renderer.getContext()) : null;
   const scene = new T.Scene(),
     eye = new T.PerspectiveCamera(54, 1, 0.047, 35);
   const { quality } = api;
   const lens = roomLens(T, renderer, scene, eye, compact, quality);
   const modelKit = arcadeGeometry(T, quality);
-  const art = roomArt(T),
+  const filtering = queue ? 1 : Math.min(4, renderer.capabilities.getMaxAnisotropy());
+  const art = roomArt(T, filtering),
     plan = nightPlan(modelKit);
   const { locations, angles } = plan;
   const depth = 2.68,
@@ -70,7 +101,7 @@ globalThis.makeStage = function (canvas, catalog, api) {
           map.minFilter = T.LinearFilter;
         } else {
           map.wrapS = map.wrapT = T.RepeatWrapping;
-          map.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+          map.anisotropy = filtering;
         }
       }),
   );
@@ -679,12 +710,16 @@ globalThis.makeStage = function (canvas, catalog, api) {
       const bound = target.z > 1.45 ? 1.376 : 0.803;
       target.x = clamp(target.x + step * (side * c - forward * s), -bound, bound);
     }
+    // Keep collecting movement while busy. Only advance the trip (including
+    // its one-time game handoff) when we can draw the resulting camera pose.
+    const motionDt = queue ? queue.motionStep(dt) : dt;
+    if (motionDt == null) return;
     let moved = !!trip;
     const launch = trip ? advance(now) : undefined;
     if (!moved) for (const k of ['x', 'y', 'z', 'pitch', 'yaw', 'focus']) {
       const delta = target[k] - cam[k];
       if (delta === 0) continue;
-      cam[k] += reduced || Math.abs(delta) < 0.0001 ? delta : delta * (1 - Math.exp(-dt * 11));
+      cam[k] += reduced || Math.abs(delta) < 0.0001 ? delta : delta * (1 - Math.exp(-motionDt * 11));
       moved = true;
     }
     if (dirty || moved) {
@@ -700,6 +735,7 @@ globalThis.makeStage = function (canvas, catalog, api) {
     try {
       if (probe) capture();
       lens.draw(reflected || moved || (!!playing && frame % 6 === 0), cam.focus);
+      queue?.submitted();
       if (typeof launch === 'number') api.launch(launch);
       if (!frame) api.ready();
       dirty = reflected = false;
@@ -719,6 +755,7 @@ globalThis.makeStage = function (canvas, catalog, api) {
       if (!active || reduced) stop();
       if (running === active) return;
       running = active;
+      queue?.pause();
       keys.clear();
       drag = null;
       cancelAnimationFrame(raf);
