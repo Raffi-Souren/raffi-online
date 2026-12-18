@@ -1,0 +1,23 @@
+{
+  "name": "Marni the chinchilla silver Persian",
+  "root": "repository",
+  "version": 1,
+  "license": "CC0-1.0",
+  "author": "Raffi World project",
+  "provenance": "Original procedural portrait and pixel artwork based on the owner’s visual references. No photographs, third-party artwork or sound files were imported.",
+  "scope": "New artwork only. Hashes cover the complete generating file and sprite sheet. Existing code and reference photographs retain their own terms.",
+  "sources": [
+    {
+      "path": "app/components/room/marni.ts",
+      "art": "Procedural silver coat, portrait, green felt ball and blue plush tin",
+      "bytes": 24898,
+      "sha256": "864a8ab4af632dac8e196fc171ea9c327c603aae47ae6182d0402248ca22468e"
+    },
+    {
+      "path": "public/room/marni.png",
+      "art": "Original desktop sprite sheet with 32 poses",
+      "bytes": 35203,
+      "sha256": "0b9d8364e54c13c970e1648adf9290a641c1f733be6bd066a4079ce889e9ec7e"
+    }
+  ]
+}

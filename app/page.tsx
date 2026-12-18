@@ -12,6 +12,7 @@ import RadioTuner from "./components/RadioTuner"
 import { LECTURE_EVENT, isWall } from "@/lib/lectures"
 import type { LectureId } from "@/data/lectures"
 import DesktopWelcome from "./components/DesktopWelcome"
+import DesktopMarni from "./components/DesktopMarni"
 import { WindowActivityProvider } from "../components/ui/WindowShell"
 import { DEFAULT_LAB_SLUG, labSlugFromPath, type LabSlug } from "@/data/lab"
 import type { NotesTab } from "./components/NotesWindow"
@@ -73,6 +74,7 @@ const WINDOW_SLOTS = [
 
 const WELCOME_COLLAPSED_KEY = "raffi:welcome-collapsed"
 const WELCOME_DISMISSED_KEY = "raffi:welcome-dismissed"
+const MARNI_HIDDEN_KEY = "raffi:marni-hidden"
 
 function clearStudioView(url: URL) {
   for (const key of ["wing", "era", "project", "room"]) url.searchParams.delete(key)
@@ -95,6 +97,7 @@ export default function Home() {
   const clearScoresRequest = useCallback(() => setScoresRequest(null), [])
   const [welcomeCollapsed, setWelcomeCollapsed] = useState(false)
   const [welcomeDismissed, setWelcomeDismissed] = useState(false)
+  const [marniHidden, setMarniHidden] = useState(false)
   const [welcomeReady, setWelcomeReady] = useState(false)
   // First-time visitors still get to meet the "?" block once, even with welcome.txt open.
   const [blockPeek, setBlockPeek] = useState(false)
@@ -283,6 +286,7 @@ export default function Home() {
     try {
       if (window.localStorage.getItem(WELCOME_COLLAPSED_KEY) === "1") setWelcomeCollapsed(true)
       if (window.localStorage.getItem(WELCOME_DISMISSED_KEY) === "1") setWelcomeDismissed(true)
+      if (window.localStorage.getItem(MARNI_HIDDEN_KEY) === "1") setMarniHidden(true)
     } catch {
       // Storage can be unavailable; the controls still work for this visit.
     }
@@ -550,6 +554,9 @@ export default function Home() {
       <DesktopContextMenu onOpenWindow={openWindow} />
 
       <div data-desktop-icons="true" className="desktop-shortcuts">
+        {welcomeReady && !marniHidden && !inRoom && !showStartMenu && !radioOpen && !visibleWindows.length && !windowNotice && (
+          <DesktopMarni key={welcomeDismissed ? "bare" : "welcome"} />
+        )}
         {welcomeReady && !welcomeDismissed && (
           <div className="desktop-welcome">
             <DesktopWelcome
@@ -603,6 +610,12 @@ export default function Home() {
             onClick={() => setShowStartMenu(false)}
           />
           <StartMenu isOpen={showStartMenu} onClose={() => setShowStartMenu(false)} onOpenWindow={openWindow} onShowWelcome={showWelcome} onZoomOut={zoomOut}
+            marniHidden={marniHidden}
+            onToggleMarni={() => {
+              setMarniHidden(!marniHidden)
+              setShowStartMenu(false)
+              try { window.localStorage.setItem(MARNI_HIDDEN_KEY, marniHidden ? "0" : "1") } catch { /* Visit only. */ }
+            }}
             onFeedback={() => {
               setFeedbackRequest(n => n + 1)
               openWindow("changelog")

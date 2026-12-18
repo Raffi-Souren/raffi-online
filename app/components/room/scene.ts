@@ -1,5 +1,6 @@
 import * as THREE from "three"
 import { ballStart } from "@/lib/hoops-engine"
+import { cheekSide, finishStroke } from "@/lib/marni-contact-engine"
 import { ghostHand } from "./ghost-hand"
 import { BADCO_PRINTS, isPrint, printIds, detailScale, glassSize, places, roomPan, roomPixelRatio, sleeveGesture, tvFraming, rotationDelta, type Lighting, type Place } from "@/lib/room-engine"
 import { apartment, bedroomPrints, screen } from "./apartment"
@@ -238,8 +239,8 @@ function view(place: Destination, aspect: number, near: number, height: number, 
       return fit([-0.19, 3.19, 2.91], [-0.19, 0, 2.4], 52, 65)
     case "marni":
       return fit(
-        [SOFA_X - 0.13, MARNI_SEAT[1] + 0.46, 5.5 - MARNI_SEAT[2] - 0.97],
-        [SOFA_X + 0.025, MARNI_SEAT[1] + 0.139, 5.5 - MARNI_SEAT[2] - 0.036], 34, 46,
+        [SOFA_X - 0.27, MARNI_SEAT[1] + 0.365, 5.5 - MARNI_SEAT[2] - 0.92],
+        [SOFA_X - (portrait ? 0.115 : 0.022), MARNI_SEAT[1] + 0.137, 5.5 - MARNI_SEAT[2] - 0.054], 27, portrait ? 34 : 44,
       )
     case "window":
       return fit([-3.28, 1.43, 2.45], [-3.5, 1.45, 2.216], 42, 38)
@@ -343,7 +344,7 @@ export function createScene(
   let game: ReturnType<typeof hoops>
   let light: ReturnType<typeof lighting>
   let hand: ReturnType<typeof ghostHand>
-  let drag: { x: number; y: number; id: number; shot: Shot; moved: boolean; instrument: boolean; pet: boolean; sleeve: boolean; lift: number } | undefined
+  let drag: { x: number; y: number; id: number; shot: Shot; moved: boolean; instrument: boolean; pet: boolean; petMove?: PointerEvent; sleeve: boolean; lift: number } | undefined
   let shots = 0, finished = false, airborne = false
   function grip(aimX = width / 2) {
     if (airborne || finished) return
@@ -505,6 +506,18 @@ export function createScene(
       else if (target === "window") idleInterval = 125
       else if (target === "overview" && now - start < duration + 3000) idleInterval = 80
     }
+    // A stylus can send hundreds of moves per second. Test just the newest
+    // position against the solid coat once per frame while stroking him.
+    if (drag?.petMove) {
+      const event = drag.petMove
+      drag.petMove = undefined
+      if (overCat(event)) stroke(event)
+      else {
+        cat.touch(null)
+        hand.cancel()
+        canvas.style.cursor = "default"
+      }
+    }
     cat.pose(now, reduced || (target !== "marni" && !moving))
     if (burning) {
       fire.update(now)
@@ -566,8 +579,20 @@ export function createScene(
   const ray = new THREE.Raycaster()
   const meshes: THREE.Mesh[] = []
   root.traverse((object) => {
-    if (object instanceof THREE.Mesh && object.name) meshes.push(object)
+    if (object instanceof THREE.Mesh && object.name && object.material.userData?.fur !== true) meshes.push(object)
   })
+  const coat = meshes.filter(mesh => mesh.name === "marni")
+  const headCenter = new THREE.Vector3()
+  function overCat(event: PointerEvent) {
+    pointerRay(event)
+    return ray.intersectObjects(coat, false).length > 0
+  }
+  function stroke(event: PointerEvent) {
+    headCenter.setFromMatrixPosition(cat.head.matrixWorld).applyMatrix4(camera.matrixWorldInverse)
+    cat.touch(cheekSide(event.clientX, width, headCenter.x, -headCenter.z, camera.projectionMatrix.elements[0]))
+    canvas.style.cursor = "none"
+    hand.touch("pet", event.clientX, event.clientY, 0)
+  }
   function pointerRay(event: PointerEvent | WheelEvent) {
     ray.setFromCamera(new THREE.Vector2((event.clientX / width) * 2 - 1, 1 - (event.clientY / height) * 2), camera)
     return ray.ray
@@ -591,10 +616,7 @@ export function createScene(
     const sleeve = target === "crate" && pickedMesh(event)?.parent === jacket
     drag = { x: event.clientX, y: event.clientY, id: event.pointerId, shot, moved: false, instrument, pet, sleeve, lift: 0 }
     if (target === "hoops") grip(event.clientX)
-    if (pet) {
-      canvas.style.cursor = "none"
-      hand.touch("pet", event.clientX, event.clientY, 0)
-    }
+    if (pet) stroke(event)
   }
   function pan(event: PointerEvent) {
     if (!loaded || done) return
@@ -616,7 +638,11 @@ export function createScene(
       return
     }
     if (drag.id !== event.pointerId) return
-    if (drag.pet) return hand.touch("pet", event.clientX, event.clientY, 0)
+    if (drag.pet) {
+      drag.petMove = event
+      requestFrame()
+      return
+    }
     if (drag.instrument) return gear.drag(pointerRay(event), event.timeStamp)
     const dx = event.clientX - drag.x,
       dy = event.clientY - drag.y
@@ -645,6 +671,7 @@ export function createScene(
   }
   function cancel() {
     if (drag?.lift) requestFrame()
+    if (drag?.pet) cat.touch(null)
     drag = undefined
     hand.cancel()
     gear.cancel()
@@ -669,6 +696,9 @@ export function createScene(
       return
     }
     if (drag.pet) {
+      // Capture can carry pointerup beyond the last move, even off the sofa.
+      if (!finishStroke(event.clientX - drag.x, event.clientY - drag.y, overCat(event))) return cancel()
+      cat.touch(null)
       hand.release(performance.now())
       onPick("marni")
       canvas.style.cursor = "pointer"
@@ -773,6 +803,7 @@ export function createScene(
       move("tape", complete)
     },
     dispose() {
+      if (drag?.pet) cat.touch(null)
       resizeObserver.disconnect()
       listeners.abort()
       gear.dispose()
