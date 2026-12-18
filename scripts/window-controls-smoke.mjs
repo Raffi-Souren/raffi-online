@@ -14,6 +14,7 @@ const browser = await chromium.launch({
 })
 const shell = (page, app) => page.locator(`[role="dialog"][data-window-id="${app}"]`)
 const task = (page, app) => page.locator(`[data-window-task="${app}"]`)
+const actionTimeout = 15000
 const pause = (page) => page.waitForTimeout(120)
 async function check(name, page, run) {
   if (process.env.RAFFI_QA_FILTER && !new RegExp(process.env.RAFFI_QA_FILTER).test(name)) return
@@ -108,6 +109,24 @@ async function requireLiveFrames(page, label) {
   report.frameRecoveries.push({ label, viewport, initial })
   console.info(`RECOVER ${label}: foreground frames resumed at the original viewport`)
 }
+// The outgoing launcher can supply two fresh frames, then the compositor
+// stalls while React loads the board. Observe that gap on the wall clock.
+// Allow one existing surface recovery inside the original action deadline.
+// Never replay a click or bypass Playwright's visibility or stability checks.
+async function mountBudget(page, control, label) {
+  const deadline = performance.now() + actionTimeout
+  while (performance.now() < deadline) {
+    if (await page.evaluate(() => performance.now() - window.__windowQaFrames.last > 500)) {
+      await requireLiveFrames(page, label)
+      break
+    }
+    if (await control.isVisible()) break
+    await page.waitForTimeout(100)
+  }
+  const remaining = Math.floor(deadline - performance.now())
+  assert.ok(remaining > 0, `${label} failed to mount within ${actionTimeout}ms`)
+  return { timeout: remaining }
+}
 async function bounds(page, dialog, name) {
   const viewport = page.viewportSize()
   const box = await dialog.boundingBox()
@@ -160,7 +179,7 @@ try {
   ]) {
     const context = await browser.newContext({ viewport: { width, height }, isMobile: name !== "desktop", hasTouch: name !== "desktop" })
     const page = await context.newPage()
-    page.setDefaultTimeout(15000)
+    page.setDefaultTimeout(actionTimeout)
     page.on("pageerror", (error) => report.errors.push({ viewport: name, error: error.message }))
     await page.route("**/*", (route) => {
       const request = route.request(), url = new URL(request.url())
@@ -506,7 +525,8 @@ try {
       await cabinet.waitFor({ state: "detached" })
       await requireLiveFrames(page, `${name}-signal-lost-board`)
       const game = world.locator('[data-game="signal-lost"]')
-      await game.getByRole("button", { name: "Enter the substation", exact: true }).click()
+      const start = game.getByRole("button", { name: "Enter the substation", exact: true })
+      await start.click(await mountBudget(page, start, `${name}-signal-lost-mount`))
       await page.waitForTimeout(200)
       await minimize(page, "world")
       await page.waitForFunction(() => document.querySelector('[data-game="signal-lost"]')?.getAttribute("data-phase") === "paused")
@@ -539,7 +559,7 @@ try {
       // Every click below needs fresh frames for actionability, and CI's desktop
       // compositor has stalled after the card swaps in the board. Recover first.
       const cell = dialog.getByRole("button", { name: "Row 4, column 4: hidden", exact: true })
-      await cell.waitFor()
+      await cell.waitFor(await mountBudget(page, cell, `${name}-minesweeper-mount`))
       await requireLiveFrames(page, `${name}-minesweeper-board`)
       await cell.click()
       const clock = dialog.locator('[aria-label^="Elapsed time "]')
