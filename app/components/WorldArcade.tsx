@@ -16,13 +16,18 @@ const cabinets = {
 }
 
 export type ArcadeId = keyof typeof cabinets
+export interface ArcadeEntry {
+  tier: string
+  cabinet?: ArcadeId
+  cityLoading: boolean
+}
 export function isArcadeId(id: unknown): id is ArcadeId {
   return typeof id === "string" && Object.prototype.hasOwnProperty.call(cabinets, id)
 }
 
 interface WorldArcadeProps {
   active: boolean
-  entry: { tier: string; cabinet?: ArcadeId }
+  entry: ArcadeEntry
   game: ArcadeId | "menu"
   onPlay: (id: ArcadeId) => void
   /** Tess's challenge from the city, when the race was asked for there. */

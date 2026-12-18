@@ -1,7 +1,15 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import { cabinetBest, signCabinet } from "./arcade-engine"
+import { cabinetBest, floorReady, signCabinet } from "./arcade-engine"
 import { SPRINT_TRACK } from "./kart-race"
+
+test("the floor opens automatically without waiting for the hidden city to finish", () => {
+  assert.equal(floorReady(349, false), false)
+  assert.equal(floorReady(350, false), true)
+  assert.equal(floorReady(350, true), false)
+  assert.equal(floorReady(1249, true), false)
+  assert.equal(floorReady(1250, true), true)
+})
 
 function device() {
   const records = new Map<string, string>()

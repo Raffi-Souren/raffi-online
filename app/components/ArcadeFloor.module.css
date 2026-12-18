@@ -20,9 +20,12 @@
   background: radial-gradient(ellipse at 50% 65%, #472018, #14141c 65%);
   display: grid;
   place-items: center;
+  align-content: center;
+  gap: 7px;
   color: #ffd1a9;
   font-weight: 700;
 }
+.loading small { color: #fff8e7; font-size: 13px; font-weight: 400; }
 .room button {
   pointer-events: auto;
   min-height: 44px;

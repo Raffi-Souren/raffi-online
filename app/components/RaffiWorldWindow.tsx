@@ -5,7 +5,7 @@ import dynamic from "next/dynamic"
 import { ArrowLeft, Gamepad2 } from "lucide-react"
 
 import WindowShell, { useWindowActivity } from "../../components/ui/WindowShell"
-import WorldArcade, { isArcadeId, type ArcadeId } from "./WorldArcade"
+import WorldArcade, { isArcadeId, type ArcadeEntry, type ArcadeId } from "./WorldArcade"
 import GameShelfNav from "./GameShelfNav"
 import { useAudio } from "../context/AudioContext"
 import { BADCOMPANY_MIXES } from "@/data/audio-library"
@@ -71,7 +71,7 @@ export default function RaffiWorldWindow({ isOpen, onClose, onOpenShelf, cheatRe
   // window fills the screen like the shelf games, with its controls floating above.
   const [immersive, setImmersive] = useState(false)
   const [arcade, setArcade] = useState<ArcadeId | "menu" | null>(null)
-  const [entry, setEntry] = useState<{ tier: string; cabinet?: ArcadeId }>({ tier: "auto" })
+  const [entry, setEntry] = useState<ArcadeEntry>({ tier: "auto", cityLoading: true })
   const [questOpen, setQuestOpen] = useState(false)
   // Tess's challenge from the city, and the request the arcade menu sent for one.
   const [raceChallenge, setRaceChallenge] = useState<SprintChallenge | null>(null)
@@ -81,10 +81,15 @@ export default function RaffiWorldWindow({ isOpen, onClose, onOpenShelf, cheatRe
   const sentResults = useRef(new Set<string>())
   const iframeRef = useRef<HTMLIFrameElement>(null)
   const enterBar = useCallback(() => {
-    const tier = iframeRef.current?.contentDocument?.querySelector<HTMLCanvasElement>("canvas[data-world-tier]")?.dataset.worldTier
+    const city = iframeRef.current?.contentDocument
+    const tier = city?.querySelector<HTMLCanvasElement>("canvas[data-world-tier]")?.dataset.worldTier
     const current = arcadeRef.current
     const requested = new URLSearchParams(location.search).get("tier")
-    setEntry({ tier: tier || requested || "auto", cabinet: isArcadeId(current) ? current : undefined })
+    setEntry({
+      tier: tier || requested || "auto",
+      cabinet: isArcadeId(current) ? current : undefined,
+      cityLoading: !city?.querySelector("#boot.scene-ready"),
+    })
     raceRequested.current = false
     setRaceChallenge(null)
     setArcade("menu")

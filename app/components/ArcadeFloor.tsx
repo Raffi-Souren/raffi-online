@@ -3,8 +3,8 @@
 import { Fragment, useCallback, useEffect, useRef, useState } from "react"
 import { Anchor, ArrowLeft, ArrowRight, Beer, Disc3, DoorOpen, Flag, Goal, List, RadioTower, RotateCcw, Speaker, X } from "lucide-react"
 import { ARCADE } from "@/public/world/game/arcade-core"
-import { cabinetBest, signCabinet, type CabinetBest } from "@/lib/arcade-engine"
-import { isArcadeId, type ArcadeId } from "./WorldArcade"
+import { cabinetBest, floorReady, signCabinet, type CabinetBest } from "@/lib/arcade-engine"
+import { isArcadeId, type ArcadeEntry, type ArcadeId } from "./WorldArcade"
 import styles from "./ArcadeFloor.module.css"
 
 const symbols = {
@@ -18,7 +18,7 @@ const symbols = {
 
 interface FloorProps {
   active: boolean
-  entry: { tier: string; cabinet?: ArcadeId }
+  entry: ArcadeEntry
   onPlay: (id: ArcadeId) => void
 }
 
@@ -63,21 +63,19 @@ export default function ArcadeFloor({ active, entry, onPlay }: FloorProps) {
   const onFloor = active && !directory
   useEffect(() => {
     if (!onFloor || mountRoom) return
-    // Give the shortcuts the first third of a second of visible frames.
-    // A single long city frame shouldn't spend the whole input window.
-    // An immediate game choice cancels the floor before it creates a second
-    // WebGL context. Browsing a directory doesn't need that context either.
-    let remaining = 350
+    // A quick choice cancels the second WebGL context. Don't wait on the
+    // hidden city itself, since its first draw waits for Back to city.
+    let elapsed = 0
     let last = performance.now()
     const step = (now: number) => {
-      remaining -= Math.min(40, Math.max(0, now - last))
+      elapsed += Math.min(40, Math.max(0, now - last))
       last = now
-      if (remaining <= 0) setMountRoom(true)
+      if (floorReady(elapsed, entry.cityLoading)) setMountRoom(true)
       else frameId = requestAnimationFrame(step)
     }
     let frameId = requestAnimationFrame(step)
     return () => cancelAnimationFrame(frameId)
-  }, [onFloor, mountRoom])
+  }, [onFloor, mountRoom, entry.cityLoading])
 
   const post = useCallback((action: string, value?: string | boolean) => {
     frame.current?.contentWindow?.postMessage({ type: "willow:control", action, value }, location.origin)
@@ -156,7 +154,10 @@ export default function ArcadeFloor({ active, entry, onPlay }: FloorProps) {
           onLoad={() => post("active", onFloor)} allow="autoplay"
           onError={() => setStatus("fallback")} />}
       {!list && status === "loading" &&
-        <div className={styles.loading} role="status">Lighting up Willow Place…</div>}
+        <div className={styles.loading} role="status">
+          Lighting up Willow Place…
+          <small>Pick a game below to play now</small>
+        </div>}
 
       {status !== "fallback" && <div className={styles.top}>
         <button aria-expanded={directory} onClick={() => setDirectory(!directory)}>
