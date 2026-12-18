@@ -219,9 +219,13 @@ try {
   await page.screenshot({ path: OUT + '/04-arrest.png' })
   for (const [width, height] of [[1280, 800], [390, 844]]) {
     await page.setViewportSize({ width, height })
-    report['view' + width] = await page.evaluate(async () => {
-      const { officer, state } = window.__CRIME__
+    const { png, ...view } = await page.evaluate(async () => {
+      const { officer, state, gfx } = window.__CRIME__
       const { cam } = await import('/world/engine/camera.js')
+      const { resize } = await import('/world/engine/render.js')
+      // The paused scene has no next frame to repaint it after a resize.
+      // Size the backing buffer now and read it within the same browser task.
+      resize()
       const camera = cam.persp.clone()
       const x = (officer.position.x + state.player.x) / 2, z = (officer.position.z + state.player.z) / 2
       const yaw = officer.rotation.y + 1.13
@@ -233,9 +237,23 @@ try {
       camera.updateProjectionMatrix()
       camera.updateMatrixWorld(true)
       const stats = window.RAFFI_WORLD.renderAuditView(camera)
-      return { calls: stats.visibleDrawCalls, triangles: stats.visibleTriangles, quality: stats.quality }
+      const image = document.createElement('canvas')
+      image.width = innerWidth
+      image.height = innerHeight
+      const context = image.getContext('2d')
+      context.drawImage(gfx.canvas, 0, 0, image.width, image.height)
+      const pixels = context.getImageData(0, 0, image.width, image.height).data
+      const colors = new Set()
+      for (let i = 0; i < pixels.length; i += 4 * 97) colors.add((pixels[i] << 16) | (pixels[i + 1] << 8) | pixels[i + 2])
+      return {
+        calls: stats.visibleDrawCalls, triangles: stats.visibleTriangles, quality: stats.quality,
+        width: image.width, height: image.height, colors: colors.size, png: image.toDataURL().split(',')[1],
+      }
     })
-    await page.screenshot({ path: OUT + '/05-officer-' + width + '.png', style: '#stage > :not(#view) { visibility: hidden !important }' })
+    report['view' + width] = view
+    assert.deepEqual([view.width, view.height], [width, height])
+    assert.ok(view.colors > 32, 'empty arrest capture at ' + width + 'px')
+    await fs.writeFile(OUT + '/05-officer-' + width + '.png', Buffer.from(png, 'base64'))
   }
   report.checks.push('One hit clears a foot officer, who falls, recovers and can make an arrest again')
 
