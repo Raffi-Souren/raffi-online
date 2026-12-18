@@ -15,11 +15,11 @@ try {
     const errors = []
     page.on("pageerror", (error) => errors.push(error.message))
     // Observe the real canvas draw calls without changing the game simulation: the
-    // player's 8×4 jacket (palette `player`), drawn 1 px in and 7 px down.
+    // player's 8×4 hoodie (palette `player`), drawn 1 px in and 7 px down.
     await page.addInitScript(() => {
       const fill = CanvasRenderingContext2D.prototype.fillRect
       CanvasRenderingContext2D.prototype.fillRect = function (x, y, w, h) {
-        if (this.canvas.getAttribute("aria-label")?.startsWith("Downtown Dig") && w === 8 && h === 4 && this.fillStyle === "#3fd0c9") {
+        if (this.canvas.getAttribute("aria-label")?.startsWith("Downtown Dig") && w === 8 && h === 4 && this.fillStyle === "#ff9aca") {
           this.canvas.dataset.playerX = String(x - 1)
           this.canvas.dataset.playerY = String(y - 7)
         }

@@ -6,7 +6,9 @@ import { useWindowActivity } from "../../../components/ui/WindowShell"
 import GameJoystick from "../../../components/ui/GameJoystick"
 import GameControlChoice, { useGameControlMode } from "../../../components/ui/GameControlChoice"
 import {
+  PIER_COLUMN,
   VIEW_H,
+  TILE,
   VIEW_W,
   STARTING_LIVES,
   createCrateRun,
@@ -19,7 +21,8 @@ import {
 import { hasGrailHint } from "@/lib/grail"
 import { PALETTE, drawCrateRun } from "./draw"
 
-type Control = keyof CrateRunInput
+type Control = Exclude<keyof CrateRunInput, "axis">
+const RELEASED = { left: false, right: false, jump: false, toss: false }
 
 interface CrateRunGameProps {
   onCleared: (report: DigReport) => void
@@ -41,6 +44,7 @@ const KEY_CONTROLS: Record<string, Control> = {
   KeyW: "jump",
   Space: "jump",
   KeyZ: "jump",
+  KeyX: "toss",
 }
 
 const formatTime = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`
@@ -56,9 +60,9 @@ export default function CrateRunGame({ onCleared, onUsePass, onRetry }: CrateRun
   useEffect(() => {
     stateRef.current.grailHint = hasGrailHint()
   }, [])
-  const keysRef = useRef<CrateRunInput>({ left: false, right: false, jump: false })
+  const keysRef = useRef<CrateRunInput>(RELEASED)
   const touchesRef = useRef(new Map<number, Control>())
-  const jumpPendingRef = useRef(false)
+  const pending = useRef({ jump: false, toss: false })
   const stickRef = useRef(0)
   const [controlMode, setControlMode] = useGameControlMode("brooklyn-dig")
   const [paused, setPaused] = useState(false)
@@ -68,15 +72,15 @@ export default function CrateRunGame({ onCleared, onUsePass, onRetry }: CrateRun
   const [finePointer, setFinePointer] = useState(false)
   const runningRef = useRef(active && !minimized)
   const clearedRef = useRef(onCleared)
-  const [hud, setHud] = useState({ phase: stateRef.current.phase, records: 0, total: stateRef.current.totalRecords, seconds: 0, grail: false, lives: STARTING_LIVES, respawning: false })
-  const [pressed, setPressed] = useState<Record<Control, boolean>>({ left: false, right: false, jump: false })
+  const [hud, setHud] = useState({ phase: stateRef.current.phase, records: 0, total: stateRef.current.totalRecords, seconds: 0, grail: false, lives: STARTING_LIVES, respawning: false, armed: false, flying: false, pier: false })
+  const [pressed, setPressed] = useState<Record<Control, boolean>>(RELEASED)
 
   useEffect(() => {
     clearedRef.current = onCleared
   }, [onCleared])
 
   useEffect(() => {
-    const query = window.matchMedia("(max-height: 520px) and (min-width: 600px)")
+    const query = window.matchMedia("(max-height: 520px) and (orientation: landscape)")
     const sync = () => setCompact(query.matches)
     sync()
     query.addEventListener("change", sync)
@@ -111,21 +115,21 @@ export default function CrateRunGame({ onCleared, onUsePass, onRetry }: CrateRun
   useEffect(() => {
     runningRef.current = active && !minimized && !paused
     if (!runningRef.current) {
-      keysRef.current = { left: false, right: false, jump: false }
+      keysRef.current = RELEASED
       touchesRef.current.clear()
-      jumpPendingRef.current = false
+      pending.current = { jump: false, toss: false }
       stickRef.current = 0
-      setPressed({ left: false, right: false, jump: false })
+      setPressed(RELEASED)
     }
   }, [active, minimized, paused])
 
   useEffect(() => {
     const blur = () => {
-      keysRef.current = { left: false, right: false, jump: false }
+      keysRef.current = RELEASED
       touchesRef.current.clear()
-      jumpPendingRef.current = false
+      pending.current = { jump: false, toss: false }
       stickRef.current = 0
-      setPressed({ left: false, right: false, jump: false })
+      setPressed(RELEASED)
       setPaused(true)
     }
     const hidden = () => { if (document.hidden) blur() }
@@ -142,20 +146,25 @@ export default function CrateRunGame({ onCleared, onUsePass, onRetry }: CrateRun
     const ctx = canvas?.getContext("2d")
     if (!canvas || !ctx) return
 
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)")
+    let idleTime = 0
     let frame = 0
     let previous = 0
     let accumulator = 0
     let clearTimer: ReturnType<typeof setTimeout> | null = null
 
     const input = (): CrateRunInput => {
-      const touch = { left: false, right: false, jump: false }
+      const touch = { ...RELEASED }
       touchesRef.current.forEach((control) => (touch[control] = true))
       // A quick tap can finish between simulation steps; retain its rising edge.
-      const jump = jumpPendingRef.current || keysRef.current.jump || touch.jump
-      jumpPendingRef.current = false
+      const jump = pending.current.jump || keysRef.current.jump || touch.jump
+      const toss = pending.current.toss || keysRef.current.toss || touch.toss
+      pending.current = { jump: false, toss: false }
       return {
-        left: keysRef.current.left || touch.left || stickRef.current < -0.12,
-        right: keysRef.current.right || touch.right || stickRef.current > 0.12,
+        left: keysRef.current.left || touch.left,
+        right: keysRef.current.right || touch.right,
+        axis: stickRef.current,
+        toss,
         jump,
       }
     }
@@ -169,8 +178,10 @@ export default function CrateRunGame({ onCleared, onUsePass, onRetry }: CrateRun
         let steps = 0
         while (accumulator >= STEP && steps < 6) {
           const controls = input()
-          if (state.phase === "ready" && (controls.left || controls.right || controls.jump)) startCrateRun(state)
+          if (state.phase === "ready" && (controls.left || controls.right || controls.axis || controls.jump)) startCrateRun(state)
           stepCrateRun(state, controls, STEP)
+          const { onGround, vx, grace } = state.player
+          idleTime = state.phase === "playing" && onGround && vx === 0 && !grace ? idleTime + STEP : 0
           accumulator -= STEP
           steps++
         }
@@ -182,13 +193,18 @@ export default function CrateRunGame({ onCleared, onUsePass, onRetry }: CrateRun
       // Resizing the canvas resets its context, so reapply the pixel transform every frame.
       ctx.setTransform(RENDER_SCALE, 0, 0, RENDER_SCALE, 0, 0)
       ctx.imageSmoothingEnabled = false
-      drawCrateRun(ctx, state, state.viewW)
+      drawCrateRun(ctx, state, state.viewW, reducedMotion.matches ? 0 : idleTime)
 
       setHud((current) => {
         const seconds = Math.floor(state.elapsed)
         const respawning = state.phase === "playing" && state.player.grace > 0
-        if (current.phase === state.phase && current.records === state.records && current.seconds === seconds && current.grail === state.grail && current.lives === state.lives && current.respawning === respawning) return current
-        return { phase: state.phase, records: state.records, total: state.totalRecords, seconds, grail: state.grail, lives: state.lives, respawning }
+        const armed = state.hasDisc
+        const flying = !!state.disc
+        const pier = state.player.x >= PIER_COLUMN * TILE
+        if (current.armed === armed && current.flying === flying && current.pier === pier &&
+          current.phase === state.phase && current.records === state.records && current.seconds === seconds &&
+          current.grail === state.grail && current.lives === state.lives && current.respawning === respawning) return current
+        return { phase: state.phase, records: state.records, total: state.totalRecords, seconds, grail: state.grail, lives: state.lives, respawning, armed, flying, pier }
       })
 
       if (state.phase === "cleared" && !clearTimer) {
@@ -221,7 +237,7 @@ export default function CrateRunGame({ onCleared, onUsePass, onRetry }: CrateRun
       if (target?.tagName === "BUTTON" && (event.code === "Space" || event.code === "Enter")) return
       if (paused && down) return
       event.preventDefault()
-      if (control === "jump" && down && !event.repeat) jumpPendingRef.current = true
+      if ((control === "jump" || control === "toss") && down && !event.repeat) pending.current[control] = true
       keysRef.current = { ...keysRef.current, [control]: down }
     }
     const onDown = (event: KeyboardEvent) => handle(event, true)
@@ -231,13 +247,13 @@ export default function CrateRunGame({ onCleared, onUsePass, onRetry }: CrateRun
     return () => {
       window.removeEventListener("keydown", onDown)
       window.removeEventListener("keyup", onUp)
-      keysRef.current = { left: false, right: false, jump: false }
-      jumpPendingRef.current = false
+      keysRef.current = RELEASED
+      pending.current = { jump: false, toss: false }
     }
   }, [active, minimized, paused])
 
   const syncPressed = () => {
-    const next = { left: false, right: false, jump: false }
+    const next = { ...RELEASED }
     touchesRef.current.forEach((control) => (next[control] = true))
     setPressed(next)
   }
@@ -246,7 +262,7 @@ export default function CrateRunGame({ onCleared, onUsePass, onRetry }: CrateRun
     event.preventDefault()
     if (!runningRef.current) return
     touchesRef.current.set(event.pointerId, control)
-    if (control === "jump") jumpPendingRef.current = true
+    if (control === "jump" || control === "toss") pending.current[control] = true
     try {
       event.currentTarget.setPointerCapture(event.pointerId)
     } catch {
@@ -258,7 +274,7 @@ export default function CrateRunGame({ onCleared, onUsePass, onRetry }: CrateRun
   const release = (event: ReactPointerEvent<HTMLElement>) => {
     const control = touchesRef.current.get(event.pointerId)
     if (!touchesRef.current.delete(event.pointerId)) return
-    if (control === "jump" && event.type !== "pointerup") jumpPendingRef.current = false
+    if ((control === "jump" || control === "toss") && event.type !== "pointerup") pending.current[control] = false
     syncPressed()
   }
 
@@ -272,7 +288,7 @@ export default function CrateRunGame({ onCleared, onUsePass, onRetry }: CrateRun
     if (event.clientX - rect.left < rect.width / 2) return
     event.preventDefault()
     touchesRef.current.set(event.pointerId, "jump")
-    jumpPendingRef.current = true
+    pending.current.jump = true
     try {
       event.currentTarget.setPointerCapture(event.pointerId)
     } catch {
@@ -295,7 +311,7 @@ export default function CrateRunGame({ onCleared, onUsePass, onRetry }: CrateRun
         event.preventDefault()
         event.stopPropagation()
         if (!runningRef.current) return
-        if (control === "jump" && !event.repeat) jumpPendingRef.current = true
+        if ((control === "jump" || control === "toss") && !event.repeat) pending.current[control] = true
         keysRef.current = { ...keysRef.current, [control]: true }
       }}
       onKeyUp={(event) => {
@@ -306,7 +322,7 @@ export default function CrateRunGame({ onCleared, onUsePass, onRetry }: CrateRun
       }}
       onBlur={() => { keysRef.current = { ...keysRef.current, [control]: false } }}
       onClick={(event) => {
-        if (control === "jump" && event.detail === 0 && runningRef.current) jumpPendingRef.current = true
+        if ((control === "jump" || control === "toss") && event.detail === 0 && runningRef.current) pending.current[control] = true
       }}
       onContextMenu={(event) => event.preventDefault()}
       className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
@@ -318,8 +334,8 @@ export default function CrateRunGame({ onCleared, onUsePass, onRetry }: CrateRun
         height,
         flexShrink: 0,
         border: `2px solid ${PALETTE.ink}`,
-        borderRadius: control === "jump" ? height / 2 : 10,
-        background: pressed[control] ? PALETTE.amber : control === "jump" ? PALETTE.brick : PALETTE.navy,
+        borderRadius: control === "jump" || control === "toss" ? height / 2 : 10,
+        background: pressed[control] ? PALETTE.amber : control === "jump" ? PALETTE.brick : control === "toss" && !hud.flying ? "#155567" : PALETTE.navy,
         color: pressed[control] ? PALETTE.ink : PALETTE.cream,
         boxShadow: pressed[control] ? "none" : `0 4px 0 ${PALETTE.ink}`,
         transform: pressed[control] ? "translateY(4px)" : "none",
@@ -339,11 +355,24 @@ export default function CrateRunGame({ onCleared, onUsePass, onRetry }: CrateRun
     <GameJoystick label="Downtown Dig run stick" axis="horizontal" size={96} disabled={controlsDisabled} onChange={({ x }) => { stickRef.current = x }} />
   ) : (
     <div style={{ display: "flex", flexDirection: sideControls ? "column" : "row", gap: 10 }}>
-      {controlButton("left", "Move left", <ChevronLeft size={28} aria-hidden="true" />, 60)}
-      {controlButton("right", "Move right", <ChevronRight size={28} aria-hidden="true" />, 60)}
+      {controlButton("left", "Move left", <ChevronLeft size={28} aria-hidden="true" />, 52)}
+      {controlButton("right", "Move right", <ChevronRight size={28} aria-hidden="true" />, 52)}
     </div>
   )
-  const jumpControl = controlButton("jump", "Jump", <ArrowUp size={30} aria-hidden="true" />, 76, 76)
+  const jumpSize = sideControls ? 60 : 76
+  const jumpControl = controlButton("jump", "Jump", <ArrowUp size={30} aria-hidden="true" />, jumpSize, jumpSize)
+  const throwControl = hud.armed && controlButton("toss", "Throw vinyl", (
+    <span style={{ display: "grid", justifyItems: "center", gap: 1, fontSize: 11, fontWeight: 700 }}>
+      <Disc3 size={19} aria-hidden="true" />
+      {hud.flying ? "Out" : "Throw"}
+    </span>
+  ), 52, 52)
+  const actions = (
+    <div style={{ display: "flex", gap: 6, alignItems: "flex-end", justifyContent: "flex-end" }}>
+      {throwControl}
+      {jumpControl}
+    </div>
+  )
   const passButton = onUsePass && (
     <button
       type="button"
@@ -374,7 +403,7 @@ export default function CrateRunGame({ onCleared, onUsePass, onRetry }: CrateRun
         }}
       >
         <span>
-          WORLD <strong style={{ color: PALETTE.amber }}>1-1</strong>
+          {hud.pier ? "PIER" : "WORLD"} <strong style={{ color: PALETTE.amber }}>{hud.pier ? "6" : "1-1"}</strong>
         </span>
         <span role="status" style={{ color: "#ffa899", whiteSpace: "nowrap" }}>
           <span aria-hidden="true">{"♥".repeat(hud.lives)}{"♡".repeat(STARTING_LIVES - hud.lives)}</span>
@@ -413,7 +442,7 @@ export default function CrateRunGame({ onCleared, onUsePass, onRetry }: CrateRun
           width={viewW * RENDER_SCALE}
           height={VIEW_H * RENDER_SCALE}
           role="img"
-          aria-label="Downtown Dig: a side-scrolling street level ending at Raf's Records"
+          aria-label="Downtown Dig: cross Pier 6 to reach Raf's Records"
           onPointerDown={pressField}
           onPointerUp={release}
           onPointerCancel={release}
@@ -448,9 +477,9 @@ export default function CrateRunGame({ onCleared, onUsePass, onRetry }: CrateRun
               {gameOver ? "Game over" : "Downtown Dig"}
             </h2>
             <p className="text-pretty" style={{ margin: 0, maxWidth: 260, fontSize: 13, lineHeight: 1.45 }}>
-              {gameOver ? (onUsePass ? "Your crate pass opens the shop. Try again to hunt for the grail." : "Reach the shop on a fresh run, beat Raffi World, or post a global top 10 in the arcade to open the crate.") : "Three lives to reach Raf’s Records. Every record you grab makes the crate deeper."}
+              {gameOver ? (onUsePass ? "Your crate pass opens the shop. Try again to hunt for the grail." : "Reach the shop on a fresh run, beat Raffi World, or post a global top 10 in the arcade to open the crate.") : "Reach Raf’s Records via Pier 6. Look for blue vinyl above the first block."}
             </p>
-            {touchUi && !gameOver && <GameControlChoice value={controlMode} onChange={(mode) => { touchesRef.current.clear(); jumpPendingRef.current = false; stickRef.current = 0; syncPressed(); setControlMode(mode) }} />}
+            {touchUi && !gameOver && <GameControlChoice value={controlMode} onChange={(mode) => { touchesRef.current.clear(); pending.current = { jump: false, toss: false }; stickRef.current = 0; syncPressed(); setControlMode(mode) }} />}
             <button
               type="button"
               onClick={gameOver ? onRetry : () => { setPaused(false); start() }}
@@ -474,6 +503,7 @@ export default function CrateRunGame({ onCleared, onUsePass, onRetry }: CrateRun
           </div>
         )}
 
+        {hud.armed && <span role="status" className="sr-only">Blue vinyl found. Press X or tap Throw to hit CDs.</span>}
         {hud.phase === "cleared" && (
           <div
             role="status"
@@ -501,8 +531,8 @@ export default function CrateRunGame({ onCleared, onUsePass, onRetry }: CrateRun
       </div>
 
       {sideControls ? (
-        <div style={{ gridColumn: 3, gridRow: 2, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "flex-end", gap: 6, paddingBottom: 8 }}>
-          {jumpControl}
+        <div style={{ gridColumn: 3, gridRow: 2, width: 118, display: "flex", flexDirection: "column", justifyContent: "flex-end", gap: 6, paddingBottom: 8 }}>
+          {actions}
           {passButton}
         </div>
       ) : (
@@ -510,18 +540,18 @@ export default function CrateRunGame({ onCleared, onUsePass, onRetry }: CrateRun
           {touchUi && (
             <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", gap: 10 }}>
               {runControl}
-              {jumpControl}
+              {actions}
             </div>
           )}
 
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
             {touchUi ? (
               <p className="text-pretty" style={{ margin: 0, fontSize: 13, lineHeight: 1.45, color: PALETTE.cream, opacity: 0.8 }}>
-                {controlMode === "stick" ? "Stick" : "Arrows"} to run. Jump, or tap the right side of the street. Hold for a higher leap.
+                {hud.armed ? "Throw vinyl at CDs. It comes back." : controlMode === "stick" ? "Nudge to walk, push to run." : "Arrows to run."} Tap the right side to jump. Hold for height.
               </p>
             ) : (
               <p style={{ margin: 0, display: "flex", flexWrap: "wrap", alignItems: "center", gap: 6, fontSize: 13, lineHeight: 1.6, color: PALETTE.cream }}>
-                {kbd("A")}{kbd("D")} or {kbd("\u2190")}{kbd("\u2192")} run <span aria-hidden="true">{"\u00b7"}</span> {kbd("Space")} jump <span aria-hidden="true">{"\u00b7"}</span> {kbd("P")} pause
+                {kbd("A")}{kbd("D")} or {kbd("\u2190")}{kbd("\u2192")} run <span aria-hidden="true">{"\u00b7"}</span> {kbd("Space")} jump {hud.armed && <>{kbd("X")} throw vinyl</>} <span aria-hidden="true">{"\u00b7"}</span> {kbd("P")} pause
               </p>
             )}
             <div style={{ display: "flex", alignItems: "center", gap: 4 }}>

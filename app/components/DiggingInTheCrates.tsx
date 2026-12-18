@@ -40,7 +40,7 @@ export default function DiggingInTheCrates({ isOpen, onClose, onWorldCheat }: Di
   const pass = useSyncExternalStore(subscribeCratePass, hasCratePass, () => false)
 
   useEffect(() => {
-    const query = window.matchMedia("(max-height: 520px) and (min-width: 600px)")
+    const query = window.matchMedia("(max-height: 520px) and (orientation: landscape)")
     const sync = () => setWideShort(query.matches)
     sync()
     query.addEventListener("change", sync)
