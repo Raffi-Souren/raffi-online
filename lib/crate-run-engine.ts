@@ -5,11 +5,13 @@
  * Units are pixels and seconds; the level is a 16px tile grid ten rows tall.
  */
 
+import { stepDisc, throwDisc, type Disc } from "./crate-run-disc"
+
 export const TILE = 16
 export const ROWS = 10
 export const VIEW_W = 256
 export const VIEW_H = ROWS * TILE
-export const LEVEL_COLUMNS = 116
+export const LEVEL_COLUMNS = 164
 export const LEVEL_W = LEVEL_COLUMNS * TILE
 
 export const PLAYER_W = 10
@@ -20,10 +22,15 @@ export const STARTING_LIVES = 3
 const GRAVITY = 980
 const MAX_FALL = 420
 const RUN_SPEED = 105
-const GROUND_ACCEL = 900
-const AIR_ACCEL = 620
-const FRICTION = 1100
+const GROUND_ACCEL = 1500
+const GROUND_TURN = 2200
+const AIR_ACCEL = 650
+const AIR_TURN = 1500
+const AIR_BRAKE = 360
+const GROUND_BRAKE = 1850
 const JUMP_VELOCITY = 322
+// At 60 Hz, commit the first three ticks so even a quick tap clears one stair.
+const JUMP_RELEASE_SPEED = 280
 const JUMP_CUT_VELOCITY = 120
 const STOMP_BOUNCE = 230
 const ENEMY_SPEED = 28
@@ -77,6 +84,9 @@ export interface CrateRunInput {
   left: boolean
   right: boolean
   jump: boolean
+  /** Signed stick strength after its own dead zone. Buttons take priority. */
+  axis?: number
+  toss?: boolean
 }
 
 export interface CrateRunState {
@@ -95,6 +105,9 @@ export interface CrateRunState {
     grace: number
     walk: number
   }
+  hasDisc: boolean
+  tossHeld: boolean
+  disc: Disc | null
   enemies: Enemy[]
   pickups: Pickup[]
   bumps: Bump[]
@@ -116,15 +129,19 @@ export interface CrateRunState {
   time: number
 }
 
-export const CHECKPOINT_COLUMNS = [2, 44, 84] as const
-export const GOAL_COLUMN = 108
-export const SHOP_COLUMNS = { start: 103, end: 114 } as const
+export const PIER_COLUMN = 102
+export const CHECKPOINT_COLUMNS = [2, 44, 84, 105] as const
+/** Both sleeves give the same reusable weapon. Neither is part of the shop tally. */
+export const BLUE_VINYL = [{ col: 7, row: 4 }, { col: 108, row: 5 }] as const
+export const GOAL_COLUMN = 156
+export const SHOP_COLUMNS = { start: 151, end: 162 } as const
 const PITS: Array<[number, number]> = [
   [27, 29],
   [51, 53],
   [79, 81],
+  [118, 119],
 ]
-const ENEMY_COLUMNS = [16, 24, 40, 47, 59, 66, 72, 90, 93]
+const ENEMY_COLUMNS = [16, 24, 40, 47, 59, 66, 72, 90, 93, 115, 129, 142]
 
 function emptyGrid(): TileChar[][] {
   return Array.from({ length: ROWS }, () => Array.from({ length: LEVEL_COLUMNS }, () => "." as TileChar))
@@ -205,12 +222,33 @@ export function buildCrateRunLevel() {
   record(90, 2)
   record(91, 3)
 
-  // The final stoop up to Raf's Records.
+  // The last stoop opens onto the East River.
   column(grid, 97, 7, 7, "T")
   column(grid, 98, 6, 7, "T")
   column(grid, 99, 5, 7, "T")
   column(grid, 100, 4, 7, "T")
   column(grid, 101, 4, 7, "T")
+
+  // Pier 6. Take the upper gangways for the record trail or run the
+  // boardwalk and hop the ferry slip. Both routes meet at the record shop.
+  row(grid, 6, 102, 103, "=") // Step back up the stoop for missed records.
+  row(grid, 6, 106, 110, "=")
+  row(grid, 4, 112, 116, "=")
+  row(grid, 7, 117, 120, "=")
+  row(grid, 4, 119, 123, "=")
+  row(grid, 6, 125, 128, "=")
+  row(grid, 4, 130, 134, "=")
+  row(grid, 5, 137, 141, "=")
+  grid[7][132] = "S"
+  grid[5][145] = "?"
+  record(114, 3)
+  record(117, 2)
+  record(118, 2)
+  record(121, 3)
+  record(126, 5)
+  record(132, 3)
+  record(139, 4)
+  record(144, 3)
 
   const enemies: Enemy[] = ENEMY_COLUMNS.map((col) => ({
     x: col * TILE + 2,
@@ -247,6 +285,9 @@ export function createCrateRun(): CrateRunState {
     enemies,
     pickups,
     bumps: [],
+    hasDisc: false,
+    tossHeld: false,
+    disc: null,
     records: 0,
     totalRecords,
     grail: false,
@@ -280,6 +321,7 @@ function overlaps(ax: number, ay: number, aw: number, ah: number, bx: number, by
 }
 
 function loseLife(state: CrateRunState) {
+  state.disc = null
   state.knocks += 1
   state.lives -= 1
   if (state.lives === 0) {
@@ -292,6 +334,8 @@ function loseLife(state: CrateRunState) {
   player.vx = 0
   player.vy = 0
   player.onGround = true
+  player.jumpBuffer = 0
+  player.walk = 0
   player.grace = RESPAWN_GRACE
 }
 
@@ -427,15 +471,17 @@ export function stepCrateRun(state: CrateRunState, input: CrateRunInput, dt: num
   const player = state.player
   player.grace = Math.max(0, player.grace - dt)
 
-  const direction = Number(input.right) - Number(input.left)
-  if (direction !== 0) {
-    const accel = player.onGround ? GROUND_ACCEL : AIR_ACCEL
-    player.vx = Math.max(-RUN_SPEED, Math.min(RUN_SPEED, player.vx + direction * accel * dt))
-    player.facing = direction > 0 ? 1 : -1
-  } else if (player.onGround) {
-    const slow = FRICTION * dt
-    player.vx = Math.abs(player.vx) <= slow ? 0 : player.vx - Math.sign(player.vx) * slow
-  }
+  // Chase a target speed so a light tilt can line up a block. Reversing
+  // bites faster than coasting, including while steering across a gap.
+  const stick = Math.max(-1, Math.min(1, input.axis ?? 0))
+  const axis = input.left || input.right ? Number(input.right) - Number(input.left) : stick
+  const targetSpeed = axis * RUN_SPEED
+  const reversing = player.vx * targetSpeed < 0
+  const groundRate = !axis ? GROUND_BRAKE : reversing ? GROUND_TURN : GROUND_ACCEL
+  const airRate = !axis ? AIR_BRAKE : reversing ? AIR_TURN : AIR_ACCEL
+  const change = (player.onGround ? groundRate : airRate) * dt
+  player.vx += Math.max(-change, Math.min(change, targetSpeed - player.vx))
+  if (axis !== 0) player.facing = axis > 0 ? 1 : -1
 
   if (input.jump && !player.jumpHeld) player.jumpBuffer = JUMP_BUFFER
   else player.jumpBuffer = Math.max(0, player.jumpBuffer - dt)
@@ -445,9 +491,9 @@ export function stepCrateRun(state: CrateRunState, input: CrateRunInput, dt: num
     player.jumpBuffer = 0
     player.coyote = 0
     player.onGround = false
+  } else if (!input.jump && player.vy >= -JUMP_RELEASE_SPEED && player.vy < -JUMP_CUT_VELOCITY) {
+    player.vy = -JUMP_CUT_VELOCITY
   }
-  // Releasing early gives a short hop.
-  if (!input.jump && player.vy < -JUMP_CUT_VELOCITY) player.vy = -JUMP_CUT_VELOCITY
   player.jumpHeld = input.jump
 
   player.vy = Math.min(MAX_FALL, player.vy + GRAVITY * dt)
@@ -466,9 +512,28 @@ export function stepCrateRun(state: CrateRunState, input: CrateRunInput, dt: num
     }
   }
 
+  if (!state.hasDisc) {
+    state.hasDisc = BLUE_VINYL.some(({ col, row }) =>
+      overlaps(player.x, player.y, PLAYER_W, PLAYER_H, col * TILE + 2, row * TILE + 2, 12, 12))
+  }
+  const handX = player.x + PLAYER_W / 2
+  const handY = player.y + 9
+  if (state.hasDisc && input.toss && !state.tossHeld && !state.disc) {
+    state.disc = throwDisc(handX, handY, player.facing)
+  }
+  state.tossHeld = !!input.toss
+  if (state.disc) {
+    const solidAt = (x: number, y: number) => isSolid(tileAt(state, Math.floor(x / TILE), Math.floor(y / TILE)))
+    const caught = stepDisc(state.disc, dt, handX, handY, solidAt, state.enemies, state.cameraX, state.cameraX + state.viewW)
+    if (caught) state.disc = null
+  }
+
+  // Trigger patrols at a fixed world distance. A zoomed phone camera used to
+  // delay patrols and turn a clean desktop jump into a collision.
+  const patrolEdge = Math.max(VIEW_W, handX + VIEW_W * 0.58) + 24
   for (const enemy of state.enemies) {
     if (!enemy.alive) continue
-    if (!enemy.active && enemy.x < state.cameraX + state.viewW + 24) enemy.active = true
+    if (!enemy.active && enemy.x < patrolEdge) enemy.active = true
     if (!enemy.active) continue
     moveEnemy(state, enemy, dt)
     if (!overlaps(player.x, player.y, PLAYER_W, PLAYER_H, enemy.x, enemy.y, ENEMY_SIZE, ENEMY_SIZE)) continue
@@ -495,6 +560,7 @@ export function stepCrateRun(state: CrateRunState, input: CrateRunInput, dt: num
   state.cameraX = Math.max(0, Math.min(LEVEL_W - state.viewW, target))
 
   if (player.onGround && player.x + PLAYER_W >= GOAL_COLUMN * TILE + 2) {
+    state.disc = null
     state.phase = "cleared"
     player.vx = 0
   }

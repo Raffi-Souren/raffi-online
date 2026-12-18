@@ -1,9 +1,10 @@
 import {
+  BLUE_VINYL,
   CHECKPOINT_COLUMNS,
+  PIER_COLUMN,
   ENEMY_SIZE,
   GOAL_COLUMN,
   LEVEL_COLUMNS,
-  PLAYER_W,
   ROWS,
   SHOP_COLUMNS,
   TILE,
@@ -12,6 +13,8 @@ import {
   type CrateRunState,
 } from "@/lib/crate-run-engine"
 import { DIG_COLORS as C } from "@/lib/crate-run-palette"
+import { drawPier } from "./pier"
+import { drawRunner } from "./runner"
 
 /** UI chrome colors for the HUD, buttons and the crate dig, all sourced from the role palette. */
 export const PALETTE = {
@@ -255,6 +258,26 @@ function drawTile(ctx: CanvasRenderingContext2D, state: CrateRunState, col: numb
   const tile = state.grid[row][col]
   switch (tile) {
     case "#": {
+      if (col >= PIER_COLUMN && col < SHOP_COLUMNS.start) {
+        rect(ctx, x, y, TILE, TILE, C.elTrack)
+        if (row === 8) {
+          rect(ctx, x, y + 1, TILE, 3, C.stoopTread)
+          rect(ctx, x, y + 4, TILE, 3, C.stoop)
+          rect(ctx, x, y + 1, 1, 6, C.brownstone)
+          rect(ctx, x + 3, y + 4, 1, 1, C.brownstone)
+          rect(ctx, x + 13, y + 4, 1, 1, C.brownstone)
+          rect(ctx, x, y + 8, TILE, 3, C.brownstone)
+          rect(ctx, x, y + 8, TILE, 1, C.windowLit)
+        } else {
+          rect(ctx, x, y + 7, TILE, 9, C.skyHorizon)
+          rect(ctx, x + (col % 4) * 2, y + 10, 5, 1, C.trainBody)
+        }
+        if (col % 2 === 0) {
+          rect(ctx, x + 4, y + (row === 8 ? 8 : 0), 6, row === 8 ? 8 : TILE, C.brownstoneTrim)
+          rect(ctx, x + 5, y + (row === 8 ? 9 : 0), 2, row === 8 ? 7 : TILE, C.brownstone)
+        }
+        return
+      }
       if (row === 8) {
         rect(ctx, x, y, TILE, TILE, C.sidewalkFace)
         rect(ctx, x, y, TILE, 1, C.outline)
@@ -456,47 +479,31 @@ function drawCd(ctx: CanvasRenderingContext2D, x: number, y: number, squash: num
   rect(ctx, browIn, cy - 4, 1, 1, C.outline)
 }
 
-/** Teal jacket nothing else uses, a dark outline, and a light rim on the head and shoulders. */
-function drawPlayer(ctx: CanvasRenderingContext2D, state: CrateRunState, camera: number) {
-  const player = state.player
-  if (player.grace > 0 && Math.floor(player.grace * 12) % 2 === 0) return
-  const x = Math.round(player.x - camera)
-  const y = Math.round(player.y)
-  const flip = player.facing < 0
-  const px = (dx: number, w: number) => (flip ? x + PLAYER_W - dx - w : x + dx)
-  const stride = Math.floor(player.walk / 7) % 2
-  const feet: Array<[number, number, number]> = player.onGround
-    ? [[stride ? 1 : 2, 3, 13], [stride ? 6 : 5, 3, 13]]
-    : [[1, 3, 13], [6, 3, 12]]
-
-  const silhouette: Array<[number, number, number, number]> = [
-    [1, 8, 0, 1],
-    [2, 6, 0, 7],
-    [1, 8, 7, 4],
-    [2, 6, 11, 2],
-    ...feet.map(([dx, w, dy]) => [dx, w, dy, 1] as [number, number, number, number]),
-  ]
-  for (const [dx, w, dy, h] of silhouette) rect(ctx, px(dx - 1, w + 2), y + dy - 1, w + 2, h + 2, C.outline)
-
-  rect(ctx, px(2, 6), y, 6, 3, C.windowDark)
-  rect(ctx, px(1, 8), y + 2, 8, 1, C.windowDark)
-  rect(ctx, px(2, 6), y, 6, 1, C.hudText)
-  rect(ctx, px(2, 6), y + 3, 6, 4, C.playerSkin)
-  rect(ctx, px(6, 1), y + 4, 1, 1, C.outline)
-  rect(ctx, px(1, 8), y + 7, 8, 4, C.player)
-  rect(ctx, px(1, 8), y + 7, 8, 1, C.hudText)
-  rect(ctx, px(stride ? 7 : 8, 1), y + 9, 1, 2, C.playerSkin)
-  rect(ctx, px(2, 6), y + 11, 6, 2, C.windowDark)
-  for (const [dx, w, dy] of feet) rect(ctx, px(dx, w), y + dy, w, 1, C.outline)
+// A blue pressing has a bright spindle and a moving glint. Gold still means a shop record.
+function drawVinyl(ctx: CanvasRenderingContext2D, x: number, y: number, t: number, size: number) {
+  disc(ctx, x, y, size + 1, C.outline)
+  disc(ctx, x, y, size, C.visorGlint)
+  disc(ctx, x, y, size - 1, "#2445ac")
+  disc(ctx, x, y, size - 3, C.fireEscapeRail)
+  rect(ctx, x + (size - 2) * Math.cos(t), y + (size - 2) * Math.sin(t), 1, 1, C.fireEscapeRail)
 }
 
-export function drawCrateRun(ctx: CanvasRenderingContext2D, state: CrateRunState, viewW: number = VIEW_W) {
+export function drawCrateRun(ctx: CanvasRenderingContext2D, state: CrateRunState, viewW: number = VIEW_W, idleTime = 0) {
   const camera = Math.round(state.cameraX)
   const time = state.time
   drawSky(ctx, camera, time, viewW)
   drawSkyline(ctx, camera, viewW)
-  drawElevated(ctx, camera, time, viewW)
-  drawBrownstones(ctx, camera, viewW)
+  const pierX = PIER_COLUMN * TILE - camera
+  if (pierX > 0) {
+    ctx.save()
+    ctx.beginPath()
+    ctx.rect(0, 0, pierX, VIEW_H)
+    ctx.clip()
+    drawElevated(ctx, camera, time, viewW)
+    drawBrownstones(ctx, camera, viewW)
+    ctx.restore()
+  }
+  drawPier(ctx, camera, time, viewW)
   drawShop(ctx, camera, time, viewW)
 
   CHECKPOINT_COLUMNS.forEach((col, index) => {
@@ -543,5 +550,25 @@ export function drawCrateRun(ctx: CanvasRenderingContext2D, state: CrateRunState
     drawCd(ctx, x, enemy.y, enemy.squash, enemy.alive, Math.sign(enemy.vx))
   }
 
-  drawPlayer(ctx, state, camera)
+  if (!state.hasDisc) {
+    for (const { col, row } of BLUE_VINYL) {
+      const x = col * TILE + 8 - camera
+      if (x < -10 || x > viewW + 10) continue
+      const y = row * TILE + 7 + Math.round(Math.sin(time * 4))
+      drawVinyl(ctx, x, y, time * 4, 6)
+      rect(ctx, x + 5, y - 8, 1, 5, C.visorGlint)
+      rect(ctx, x + 3, y - 6, 5, 1, C.visorGlint)
+    }
+  }
+
+  drawRunner(ctx, state.player, camera, idleTime, !!state.disc && state.disc.age < 0.16)
+  if (state.disc) {
+    const { x, y, vx, vy, age } = state.disc
+    for (let i = 1; i <= 3; i++) {
+      ctx.globalAlpha = 0.75 - i * 0.18
+      rect(ctx, x - camera - vx * i / 60 - 1, y - vy * i / 60, 3, 1, C.visorGlint)
+    }
+    ctx.globalAlpha = 1
+    drawVinyl(ctx, Math.round(x) - camera, Math.round(y), age * 30, 4)
+  }
 }

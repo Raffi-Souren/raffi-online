@@ -19,7 +19,7 @@ test("every platform and block separates from every background plane", () => {
 
 test("records, the player and the HUD stand out more than scenery", () => {
   for (const bg of DIG_BACKGROUNDS) {
-    for (const actor of ["recordRim", "recordLabel", "player"] as const) {
+    for (const actor of ["recordRim", "recordLabel", "player", "helmet"] as const) {
       const ratio = contrastRatio(C[actor], C[bg])
       assert.ok(ratio >= ACTOR_MIN, `${actor} vs ${bg} is ${fmt(ratio)}:1, needs ${ACTOR_MIN}:1`)
     }
@@ -27,6 +27,14 @@ test("records, the player and the HUD stand out more than scenery", () => {
     assert.ok(enemy >= SOLID_MIN, `enemyRim vs ${bg} is ${fmt(enemy)}:1, needs ${SOLID_MIN}:1`)
   }
   assert.ok(contrastRatio(C.hudText, C.hudBg) >= ACTOR_MIN, "HUD text needs 4.5:1")
+})
+
+test("the runner's visor catches light and the suit stays distinct from pickups and enemies", () => {
+  assert.ok(contrastRatio(C.visorGlint, C.outline) >= ACTOR_MIN)
+  for (const color of [C.helmet, C.player]) {
+    assert.notEqual(color, C.recordLabel)
+    assert.notEqual(color, C.enemyRim)
+  }
 })
 
 test("a pit reads as a hole, not as more sidewalk", () => {

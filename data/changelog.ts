@@ -33,6 +33,8 @@ export const CHANGELOG: readonly ChangeDay[] = [
   {
     date: "2026-12-18",
     changes: [
+      { kind: "tweak", text: "Nudge the stick to walk or push to run. The Downtown Dig runner has a new racing helmet and a pink hoodie. Stop for a moment and he’ll tap the visor." },
+      { kind: "new", text: "Downtown Dig goes all the way to Pier 6. Grab the blue vinyl above the first block and throw it at CDs. It comes back." },
       { kind: "tweak", text: "Take either line at Hicks Hook. Once you’ve finished one way, the broken gold grooves show which side you still need.", open: "world" },
       { kind: "fix", text: "On touchscreens, the Arcade gives you time to pick a game before loading the 3D floor.", open: "world" },
       { kind: "new", text: "Marni walks across the desktop and naps between visits. Tap him twice for a pounce, or hide him in Start." },

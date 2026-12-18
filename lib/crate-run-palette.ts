@@ -4,7 +4,7 @@
  * The rule the level follows: the far and mid planes (sky, skyline, el train,
  * brownstones) stay dark and cool, while everything the player can stand on,
  * collect or must avoid is lighter, warmer and outlined. Amber is reserved for
- * rewards (records, ? blocks); pink-red is reserved for danger. Decorative lit
+ * rewards (records, ? blocks); hot red rims signal danger. Decorative lit
  * windows use a dimmer brass so they never read as a pickup.
  *
  * These values are a starting point. Tune them freely, but keep
@@ -15,6 +15,9 @@ export const DIG_COLORS = {
   skyTop: "#0b1122",
   skyHorizon: "#1f2a46",
   skyline: "#161f38",
+  pierHaze: "#412742",
+  bridge: "#292848",
+  river: "#102343",
   elTrack: "#121a2e",
   trainBody: "#59627a",
   // Mid plane (always drawn fully opaque so nothing ghosts through)
@@ -39,8 +42,9 @@ export const DIG_COLORS = {
   pitVoid: "#03050a",
   outline: "#05070c",
   // Actors
-  player: "#3fd0c9",
-  playerSkin: "#f2c9a0",
+  player: "#ff9aca",
+  helmet: "#ff673b",
+  visorGlint: "#70efef",
   recordDisc: "#121826",
   recordRim: "#f6ecc9",
   recordLabel: "#ffc94a",
@@ -63,7 +67,7 @@ export const DIG_COLORS = {
 export type DigColor = keyof typeof DIG_COLORS
 
 /** Planes the player looks through. Every gameplay object must separate from each. */
-export const DIG_BACKGROUNDS: DigColor[] = ["skyTop", "skyHorizon", "brownstone"]
+export const DIG_BACKGROUNDS: DigColor[] = ["skyTop", "skyHorizon", "brownstone", "pierHaze", "bridge", "river"]
 /** Things you can stand on or bump. */
 export const DIG_SOLIDS: DigColor[] = ["sidewalk", "brickBlock", "stoop", "fireEscape", "speakerRim", "usedBlock", "questionBlock"]
 /** Decorative highlights that must recede behind gameplay. */
