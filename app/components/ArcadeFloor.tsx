@@ -65,17 +65,18 @@ export default function ArcadeFloor({ active, entry, onPlay }: FloorProps) {
     if (!onFloor || mountRoom) return
     // A quick choice cancels the second WebGL context. Don't wait on the
     // hidden city itself, since its first draw waits for Back to city.
+    const touchEntry = !entry.cabinet && window.matchMedia("(pointer: coarse)").matches
     let elapsed = 0
     let last = performance.now()
     const step = (now: number) => {
       elapsed += Math.min(40, Math.max(0, now - last))
       last = now
-      if (floorReady(elapsed, entry.cityLoading)) setMountRoom(true)
+      if (floorReady(elapsed, entry.cityLoading, touchEntry)) setMountRoom(true)
       else frameId = requestAnimationFrame(step)
     }
     let frameId = requestAnimationFrame(step)
     return () => cancelAnimationFrame(frameId)
-  }, [onFloor, mountRoom, entry.cityLoading])
+  }, [onFloor, mountRoom, entry.cityLoading, entry.cabinet])
 
   const post = useCallback((action: string, value?: string | boolean) => {
     frame.current?.contentWindow?.postMessage({ type: "willow:control", action, value }, location.origin)

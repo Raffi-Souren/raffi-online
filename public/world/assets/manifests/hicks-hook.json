@@ -8,9 +8,15 @@
   "sources": [
     {
       "path": "game/hicks.js",
-      "art": "Hicks Hook timing stripes, braking references, painted island, gold record stencil and ghost taillights",
-      "bytes": 14990,
-      "sha256": "955206cb355149ed6d41842bdb12a422f66fbe4520ed9230b04a59d67edde297"
+      "art": "Hicks Hook timing stripes, approach grooves, braking references, painted island, gold record stencil and ghost taillights",
+      "bytes": 16050,
+      "sha256": "f81a7d09cfe872b82095c90b2098a999b256bc75d2cc3407974bfa57253b2990"
+    },
+    {
+      "path": "game/hicks-core.js",
+      "art": "Approach groove layout and spacing",
+      "bytes": 9283,
+      "sha256": "dffabc794f6d1692a3f26e701b58c606b72e94bba28418e414dfad0e65c3d6ba"
     },
     {
       "path": "gen/shoreline.js",

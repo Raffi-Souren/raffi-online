@@ -33,6 +33,8 @@ export const CHANGELOG: readonly ChangeDay[] = [
   {
     date: "2026-12-18",
     changes: [
+      { kind: "tweak", text: "Take either line at Hicks Hook. Once you’ve finished one way, the broken gold grooves show which side you still need.", open: "world" },
+      { kind: "fix", text: "On touchscreens, the Arcade gives you time to pick a game before loading the 3D floor.", open: "world" },
       { kind: "new", text: "Marni walks across the desktop and naps between visits. Tap him twice for a pounce, or hide him in Start." },
       { kind: "tweak", text: "On the couch, Marni has his silver coat, green eyes and favorite toys. Rub a cheek and he leans into your hand.", open: "room" },
     ],

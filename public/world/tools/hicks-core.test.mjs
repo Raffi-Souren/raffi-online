@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { brakeForHook, hicksCourse, hookClearance, hookFleet, hookParking, hookProgress, hookTurnSpeed, readHookBest, startHook, stepHook } from '../game/hicks-core.js'
+import { hookGrooves, brakeForHook, hicksCourse, hookClearance, hookFleet, hookParking, hookProgress, hookTurnSpeed, readHookBest, startHook, stepHook } from '../game/hicks-core.js'
 import { readHicksTape, tapePose } from '../game/hicks-tape-core.js'
 
 const course = hicksCourse({ x: 0, startZ: 300, z: 393, radius: 17 }, 5.2)
@@ -209,5 +209,23 @@ test('a heavy car needs an earlier, slower turn and the cue releases without fla
     assert.equal(run.braking, false)
     tick(run, 0, 366, { speed: hookTurnSpeed(handling) + .5, handling })
     assert.equal(run.braking, false)
+  }
+})
+
+test('the approach grooves are inside the road and use 48 triangles for both lanes', () => {
+  for (const sides of ['', 'left', 'right', 'both']) {
+    const marks = hookGrooves(course, hookProgress(sides).missing)
+    assert.equal(marks.length * 2, 48)
+    assert.ok(marks.flatMap(m => m.corners).every(([x, z]) =>
+      Math.abs(x) < course.halfWidth - 1 && z >= course.grid + 16 && z <= course.grid + 28))
+    const gold = marks.filter(m => m.gold)
+    const sign = sides === 'right' ? 1 : sides === 'left' ? -1 : 0
+    assert.equal(gold.length, sign ? 12 : 0)
+    for (const { corners, gold } of marks) {
+      if (gold) assert.equal(Math.sign(corners[0][0]), sign)
+      const length = corners[2][1] - corners[0][1]
+      if (gold) assert.ok(length > 1 && length < 2)
+      else assert.equal(length, 2)
+    }
   }
 })

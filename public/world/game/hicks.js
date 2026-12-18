@@ -8,7 +8,7 @@ import { hicksTurnaround } from '../gen/shoreline.js'
 import { ROAD_Y } from '../gen/roads.js'
 import { toast } from './hud.js'
 import { player, enterVehicle, teleportPlayer } from './player.js'
-import { hicksCourse, startHook, stepHook, readHookBest, hookBays, hookParking, hookFleet, hookClearance, hookTurnSpeed, hookProgress } from './hicks-core.js'
+import { hookGrooves, hicksCourse, startHook, stepHook, readHookBest, hookBays, hookParking, hookFleet, hookClearance, hookTurnSpeed, hookProgress } from './hicks-core.js'
 import { HICKS_TAPE, readHicksTape, tapePose } from './hicks-tape-core.js'
 
 const VINYL_KEY = 'raffi-world:hicks:vinyl:v1'
@@ -41,7 +41,7 @@ function makeGhostLights() {
 }
 
 // One opaque, unlit road marking. No texture, shadow pass or idle draw.
-export function makeHookChalk(c) {
+export function makeHookChalk(c, missing = '') {
   const points = [], colors = []
   const amber = new THREE.Color('#ffb347'), mint = new THREE.Color('#70ffdb')
   function quad(a, b, d, e, color) {
@@ -92,6 +92,12 @@ export function makeHookChalk(c) {
   }
   // Leave the gold pressing outside the draw range until both sides are
   // earned. The dark label and two wedges of reflected light read at speed.
+  const returnCount = points.length / 3
+  // Hint at both routes before the first braking marker, in the existing batch.
+  const lead = new THREE.Color('#ffbe3d'), scored = new THREE.Color('#86aab1')
+  for (const { gold, corners } of hookGrooves(c, missing)) {
+    quad(...corners, gold ? lead : scored)
+  }
   const baseCount = points.length / 3
   const gold = new THREE.Color('#ffc338'), glint = new THREE.Color('#fff09e'), ink = new THREE.Color('#142832')
   const disc = (i, r) => [r * Math.cos(i * Math.PI / 16), c.grid + 10 + r * Math.sin(i * Math.PI / 16)]
@@ -107,6 +113,9 @@ export function makeHookChalk(c) {
   geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3))
   geometry.setDrawRange(0, baseCount)
   const mesh = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }))
+  mesh.userData.missing = missing
+  mesh.userData.startCount = baseCount
+  mesh.userData.returnCount = returnCount
   mesh.position.x = c.x
   return mesh
 }
@@ -284,8 +293,15 @@ export function initHicks({ scene, graph, vehicles, panel, available, resetClock
     run = startHook(c, records.get(key))
     ghost = loadGhost(run.best)
     linger = 0
-    if (!paint) { paint = makeHookChalk(c); scene.add(paint) }
-    if (goal.unlocked) paint.geometry.setDrawRange(0, Infinity)
+    // Rebuild only on the first retry after earning a new side.
+    if (paint && paint.userData.missing !== goal.missing) {
+      scene.remove(paint)
+      paint.geometry.dispose()
+      paint.material.dispose()
+      paint = null
+    }
+    if (!paint) { paint = makeHookChalk(c, goal.missing); scene.add(paint) }
+    paint.geometry.setDrawRange(0, goal.unlocked ? Infinity : paint.userData.startCount)
     paint.visible = true
     offer.hidden = true
     hud.hidden = false
@@ -316,7 +332,13 @@ export function initHicks({ scene, graph, vehicles, panel, available, resetClock
       linger -= dt
       if (linger <= 0) return clear()
     } else {
+      const onApproach = run.stage === 'approach'
       stepHook(run, car, dt)
+      // Take the directional marks out of the batch behind the camera.
+      // On the return the gold hint would point to the opposite lane.
+      if (onApproach && run.stage === 'round' && goal.missing) {
+        paint.geometry.setDrawRange(0, paint.userData.returnCount)
+      }
       if (ghost && run.elapsed < ghost.time && run.stage !== 'miss' && run.stage !== 'finish') moveGhost()
       else if (lights) lights.visible = false
       if (run.stage === 'finish' || run.stage === 'miss') {

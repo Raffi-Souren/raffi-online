@@ -11,6 +11,15 @@ test("the floor opens automatically without waiting for the hidden city to finis
   assert.equal(floorReady(1250, true), true)
 })
 
+test("an immediate touch shortcut keeps priority even after the city draws its first frame", () => {
+  for (const loading of [true, false]) {
+    assert.equal(floorReady(350, loading, true), false)
+    assert.equal(floorReady(1249, loading, true), false)
+    assert.equal(floorReady(1250, loading, true), true)
+  }
+  assert.equal(floorReady(350, false, false), true)
+})
+
 function device() {
   const records = new Map<string, string>()
   const read = (key: string) => records.get(key) ?? null

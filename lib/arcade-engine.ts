@@ -3,10 +3,10 @@ import { readGameStorage, writeGameStorage } from "./game-utils"
 import { validateSprintBest } from "./kart-race"
 import { formatScore, SCOREBOARDS } from "./scoreboards"
 
-// A cold city and a new 3D floor can compete for the same GPU. Leave
-// enough visible time to read the six shortcuts and pick a game first.
-export function floorReady(visibleMs: number, cityLoading: boolean) {
-  return visibleMs >= (cityLoading ? 1250 : 350)
+// A quick tap can otherwise tear down the new floor during its first GPU
+// upload, even if the city finished rendering just before the bar opened.
+export function floorReady(visibleMs: number, cityLoading: boolean, touchEntry = false) {
+  return visibleMs >= (cityLoading || touchEntry ? 1250 : 350)
 }
 
 export interface CabinetBest {

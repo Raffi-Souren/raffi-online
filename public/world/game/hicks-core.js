@@ -43,6 +43,24 @@ export function hookProgress(saved, run) {
   return { sides, left, right, unlocked, missing, detail }
 }
 
+// Approach cues use local X, with the driver's left at positive X.
+// Paint only. Both lines stay open and no timing or contact rule uses these marks.
+export function hookGrooves(course, missing) {
+  const grooves = []
+  for (const side of [-1, 1]) {
+    const gold = missing === (side === 1 ? 'left' : 'right')
+    const width = gold ? .24 : .14
+    for (let i = 0; i < 6; i++) {
+      const a = i / 6, b = (i + (gold ? .69 : 1)) / 6
+      for (const edge of [0, .39]) {
+        const point = (t, offset) => [side * (1.29 + edge + 1.67 * t * t + offset), course.grid + 16 + 12 * t]
+        grooves.push({ gold, corners: [point(a, 0), point(a, width), point(b, width), point(b, 0)] })
+      }
+    }
+  }
+  return grooves
+}
+
 function miss(run, reason) {
   run.stage = 'miss'
   run.reason = reason
