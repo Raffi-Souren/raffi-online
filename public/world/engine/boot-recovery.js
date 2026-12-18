@@ -1,3 +1,25 @@
+/** One boot, one waiter. The host can hide a frame without hiding its tab. */
+export function createFirstFrameGate(view, hostActive, graphicsFailed) {
+  let wake = null
+  return {
+    async wait() {
+      // Check on entry and after every notification. A quick switch back to
+      // Arcade can hide the city again before the promise continuation runs.
+      while (!graphicsFailed()) {
+        // The iframe can be hidden before the first activity message arrives.
+        // frameElement is null when standalone or framed across origins.
+        if (hostActive() && !view.document.hidden && view.frameElement?.getAttribute('aria-hidden') !== 'true') return true
+        await new Promise(resolve => { wake = resolve })
+      }
+      return false
+    },
+    changed() {
+      wake?.()
+      wake = null
+    },
+  }
+}
+
 /** Only offer a lighter graphics setting after a working context was lost. */
 export function recoveryFor(error, { contextLost = false, validSave = false, saveChecked = false } = {}) {
   const unavailable = !contextLost && /webgl|graphics context|context creation|gpu adapter/i.test(String(error?.message || error || ''))

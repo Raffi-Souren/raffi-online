@@ -219,9 +219,11 @@ export function wheelKey(x: number, y: number) {
 
 // The stationary TV close-up faces the glass square on. The WebGL camera
 // and the interactive film player use the same aperture, even on resize.
-export function tvFraming(width: number, height: number) {
+export function tvFraming(width: number, height: number, cassette = false) {
   const distance = 1.124
-  const glass = Math.min(width * 0.92, height * 0.91, Math.max(268, (height - 136) * 4 / 3))
+  // Leave the tape label above the bezel in reach. Very short screens
+  // retain the existing 200px player minimum and the remote's VHS button.
+  const glass = Math.min(width * 0.92, height * (cassette && height >= 400 ? 0.77 : 0.91), Math.max(268, (height - 136) * 4 / 3))
   const fov = 360 / Math.PI * Math.atan(0.288 * height / (distance * glass))
   return { distance, fov, glass }
 }

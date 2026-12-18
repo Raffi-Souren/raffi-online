@@ -467,6 +467,11 @@ function completeMission() {
   setObjective(mission.name + ' COMPLETE')
   const unlockedNames = (mission.reward?.unlocks || []).map((id) => data.missions.missions.find((item) => item.id === id)?.name || id).join(' + ')
   if (unlockedNames) bus.emit('toast', unlockedNames + ' UNLOCKED')
+  if (mission.id === 'crate-dig') {
+    // The pressing belongs to the visitor. The room can also read the
+    // mission checkpoint for campaigns completed before this reward.
+    try { localStorage.setItem('raffi:downtown-record', '1') } catch { /* Keep the job playable without storage. */ }
+  }
   if (endCard) {
     // Shared with the desktop's Downtown Dig, even after a new campaign starts.
     try { localStorage.setItem('raffi:crate-pass', '1') } catch { /* The finale still plays when storage is full. */ }

@@ -1,5 +1,6 @@
 import * as THREE from "three"
 import type { Track } from "@/data/audio-library"
+import { downtownSide } from "@/lib/room-crate-engine"
 import { paint, random } from "./kit"
 
 type Side = 0 | 1
@@ -47,7 +48,8 @@ function printRecord(map: THREE.CanvasTexture, side: number, track?: Track) {
   c.font = "italic 900 36px Arial"
   c.fillText("RAF", 0, -24)
   c.font = "bold 18px monospace"
-  c.fillText(side ? "B" : "A", -56, 6)
+  const face = track && downtownSide(track.url)
+  c.fillText(face ?? (side ? "B" : "A"), -56, 6)
   c.fillText("33", 54, 6)
   c.font = "bold 16px Arial"
   c.fillText(track?.title.toUpperCase().slice(0, 30) ?? (side ? "SCRATCH" : "MIX"), 0, 36, 134)

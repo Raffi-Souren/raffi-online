@@ -31,6 +31,25 @@ export const CHANGE_KINDS: Record<ChangeKind, { mark: string; label: string }> =
 
 export const CHANGELOG: readonly ChangeDay[] = [
   {
+    date: "2026-12-18",
+    changes: [
+      { kind: "tweak", text: "Take either line at Hicks Hook. Once you’ve finished one way, the broken gold grooves show which side you still need.", open: "world" },
+      { kind: "fix", text: "On touchscreens, the Arcade gives you time to pick a game before loading the 3D floor.", open: "world" },
+      { kind: "new", text: "Marni walks across the desktop and naps between visits. Tap him twice for a pounce, or hide him in Start." },
+      { kind: "tweak", text: "On the couch, Marni has his silver coat, green eyes and favorite toys. Rub a cheek and he leans into your hand.", open: "room" },
+    ],
+  },
+  {
+    date: "2026-12-17",
+    changes: [
+      { kind: "new", text: "Open Hicks VHS on the room TV to drive the waterfront. Set a personal best, replay your line and chase your own taillights.", open: "room" },
+      { kind: "new", text: "Crate Dig brings a two-sided pressing home. Call the Blue Loft pigeons for a bookshelf print, or watch the rain from your window when it’s wet in New York.", open: "room" },
+      { kind: "new", text: "Sign your best with three initials at Willow Place. The cabinet remembers them on this device until someone beats you.", open: "world" },
+      { kind: "fix", text: "The Hicks Hook timer leaves room for street conversations and rewind notices on phones.", open: "world" },
+      { kind: "tweak", text: "Pick a game as soon as the Arcade opens and skip loading the 3D bar.", open: "world" },
+    ],
+  },
+  {
     date: "2026-12-16",
     changes: [
       { kind: "new", text: "Land kickflips and grinds to earn $1 per 100 points. Check your total in Me on the new phone, or take the Arc 22 scooter for a ride.", open: "world" },
@@ -46,6 +65,10 @@ export const CHANGELOG: readonly ChangeDay[] = [
       { kind: "fix", text: "The TV in Raffi’s Room remembers mute while you change channels or step away. Pull a sleeve onto deck B, scratch the vinyl and tap the gold Start/Stop button to stop and resume in place.", open: "room" },
       { kind: "fix", text: "The chase camera clears lamp posts, headlights dim near walls and the yellow question mark shows how to sprint.", open: "world" },
       { kind: "tweak", text: "Drivers sit in their cabs and wheels climb curbs and stoops. Follow Hicks to the water or beat your longest rally at the park.", open: "world" },
+      { kind: "new", open: "world", text: "The East River Three. Catch and release a bluefish, a striped bass and a flounder to fill your card. Your best lengths stay with you when you step ashore and board again in the same visit." },
+      { kind: "tweak", open: "world", text: "The boat leaves the pier on a free ride. Open the log to race the six buoy gates. A missed gate points you back and the reel gives you longer to ease off." },
+      { kind: "fix", open: "world", text: "The city waits to draw its first frame while you’re in Willow Arcade. Back to city also has less work to finish on computers using software graphics." },
+      { kind: "fix", open: "world", text: "Lifting your thumb after a World action no longer taps through to the panel it opened. You can finish reading the folded note at Blue Loft." },
     ],
   },
   {

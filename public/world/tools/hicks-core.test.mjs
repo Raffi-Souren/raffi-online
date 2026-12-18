@@ -1,12 +1,53 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { brakeForHook, hicksCourse, hookClearance, hookFleet, hookParking, hookProgress, hookTurnSpeed, readHookBest, startHook, stepHook } from '../game/hicks-core.js'
+import { hookGrooves, brakeForHook, hicksCourse, hookClearance, hookFleet, hookParking, hookProgress, hookTurnSpeed, readHookBest, startHook, stepHook } from '../game/hicks-core.js'
+import { readHicksTape, tapePose } from '../game/hicks-tape-core.js'
 
 const course = hicksCourse({ x: 0, startZ: 300, z: 393, radius: 17 }, 5.2)
 const tick = (run, x, z, overrides = {}) => stepHook(run, {
   x, z, yaw: Math.PI, lateral: 0, speed: 10, lastImpact: 0, ...overrides,
 }, .05)
 const at = (stage, x, z) => ({ ...startHook(course), stage, x, z, side: 1, elapsed: 10 })
+
+test('recording starts with throttle, stays bounded for the whole trial and ends at the timing beam', () => {
+  const run = startHook(course)
+  tick(run, 0, course.grid, { speed: 0 })
+  assert.deepEqual(run.frames, [[0, 0, 0, 0, 0]])
+  for (let i = 0; i < 1800; i++) tick(run, 1, course.grid + .5, { brakePressure: .35 })
+  assert.ok(run.frames.length <= 901)
+  assert.deepEqual(run.frames[1], [100, 100, 50, 3142, 1])
+  const final = { ...at('straight', 1, course.grid + .25), split: 7 }
+  tick(final, 2, course.grid - 1, { yaw: 3 * Math.PI })
+  assert.deepEqual(final.frames.at(-1), [10010, 120, 0, 3142, 0])
+  assert.equal(startHook(course).frames.length, 1)
+})
+
+const tape = {
+  car: 'sedan', label: 'Four-door', time: 12, split: 9,
+  frames: [[0, 0, 0, 0, 0], [6000, 500, 8900, 3100, 1], [8000, -300, 6000, -3100, 0], [12000, 20, 0, -3142, 0]],
+}
+
+test('seeking on the TV and racing the same lights use metres, simulation time and the shortest yaw arc', () => {
+  const saved = readHicksTape(JSON.stringify(tape))
+  assert.deepEqual(saved, tape)
+  assert.equal(tapePose(saved, 8).brake, false)
+  assert.deepEqual(tapePose(saved, 7), { x: 1, z: 74.5, yaw: Math.PI, brake: true })
+  assert.equal(tapePose(saved, 90).x, .2)
+  assert.deepEqual(tapePose(saved, -1), { x: 0, z: 0, yaw: 0, brake: false })
+})
+
+test('old times, malformed frames, out-of-course coordinates and incomplete or oversized tapes are ignored', () => {
+  for (const raw of [null, '{', 'null', '{"time":12,"split":9}', ' '.repeat(32769)]) assert.equal(readHicksTape(raw), null)
+  const change = (i, value) => tape.frames.map((f, j) => i === j ? value : f)
+  for (const patch of [
+    { car: 'bad:id' }, { label: '' }, { time: 91 }, { split: -1 }, { split: 12 }, { time: 13 },
+    { frames: [] }, { frames: Array(903).fill([]) }, { frames: change(0, [1, 0, 0, 0, 0]) },
+    { frames: change(1, [6000, 0, 80, 0, 0]) }, { frames: change(2, [6000, 0, 0, 0, 0]) },
+    { frames: change(3, [12000, 100, 1, 0, 0]) },
+    ...[null, [1], [8000, -1701, 0, 0, 0], [8000, 0, 9801, 0, 0], [8000, 0, 0, 3143, 0],
+      [8000, 0, 0, 0, 2], [8000, '0', 0, 0, 0]].map(frame => ({ frames: change(2, frame) })),
+  ]) assert.equal(readHicksTape(JSON.stringify({ ...tape, ...patch })), null)
+})
 
 test('waiting and retrying do not charge time or inherit a split or a missed gate', () => {
   const run = startHook(course)
@@ -168,5 +209,23 @@ test('a heavy car needs an earlier, slower turn and the cue releases without fla
     assert.equal(run.braking, false)
     tick(run, 0, 366, { speed: hookTurnSpeed(handling) + .5, handling })
     assert.equal(run.braking, false)
+  }
+})
+
+test('the approach grooves are inside the road and use 48 triangles for both lanes', () => {
+  for (const sides of ['', 'left', 'right', 'both']) {
+    const marks = hookGrooves(course, hookProgress(sides).missing)
+    assert.equal(marks.length * 2, 48)
+    assert.ok(marks.flatMap(m => m.corners).every(([x, z]) =>
+      Math.abs(x) < course.halfWidth - 1 && z >= course.grid + 16 && z <= course.grid + 28))
+    const gold = marks.filter(m => m.gold)
+    const sign = sides === 'right' ? 1 : sides === 'left' ? -1 : 0
+    assert.equal(gold.length, sign ? 12 : 0)
+    for (const { corners, gold } of marks) {
+      if (gold) assert.equal(Math.sign(corners[0][0]), sign)
+      const length = corners[2][1] - corners[0][1]
+      if (gold) assert.ok(length > 1 && length < 2)
+      else assert.equal(length, 2)
+    }
   }
 })

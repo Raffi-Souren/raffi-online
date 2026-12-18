@@ -1,5 +1,6 @@
 /** Visits to Blue Loft follow the visitor across save slots, like street stories. */
 export const LOFT_KEY = 'raffi-world:blue-loft:v1'
+export const LOFT_PRINT = 'raffi-world:blue-loft:print:v1'
 export const KNOCK_MS = 700
 const WINDOW_MS = 220
 const FINDS = ['note', 'feather', 'garden']
@@ -15,6 +16,27 @@ export function readLoft(raw) {
     found: saved ? [...new Set(saved.found.filter(id => FINDS.includes(id)))] : [],
     called: saved?.called === true,
   }
+}
+
+// Keep the first rooftop photo separate from progress. Never accept a remote
+// image URL or a large payload from storage on the Room side.
+/** @returns {{ taken: number, jpeg: string } | null} */
+export function readLoftPrint(raw) {
+  if (typeof raw !== 'string' || raw.length > 49152) return null
+  try {
+    const { taken, jpeg } = JSON.parse(raw)
+    if (Number.isSafeInteger(taken) && taken > 0 && taken < 8.64e15 &&
+        typeof jpeg === 'string' && /^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+=*$/u.test(jpeg)) return { taken, jpeg }
+  } catch { /* A damaged print never invalidates the keeper's progress. */ }
+  return null
+}
+
+// A fixed 4:3 film gate, even on an upright phone. Open the lens vertically
+// on narrow screens so the same amount of rooftop fits inside the centre crop.
+export function loftFraming(width, height) {
+  const w = Math.min(width, height * 4 / 3), h = w * 3 / 4
+  const fov = 360 / Math.PI * Math.atan(Math.tan(22 * Math.PI / 180) * height / h)
+  return { x: (width - w) / 2, y: (height - h) / 2, w, h, fov }
 }
 
 /** Measure the space between knocks. The player can take as long as needed to start. */

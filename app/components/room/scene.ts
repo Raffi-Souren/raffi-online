@@ -1,10 +1,12 @@
 import * as THREE from "three"
 import { ballStart } from "@/lib/hoops-engine"
+import { cheekSide, finishStroke } from "@/lib/marni-contact-engine"
 import { ghostHand } from "./ghost-hand"
 import { BADCO_PRINTS, isPrint, printIds, detailScale, glassSize, places, roomPan, roomPixelRatio, sleeveGesture, tvFraming, rotationDelta, type Lighting, type Place } from "@/lib/room-engine"
 import { apartment, bedroomPrints, screen } from "./apartment"
 import { bake, disposeScene, face, group, paint, radial, random, type Point } from "./kit"
 import { recordSleeve, scoreScreen } from "./prints"
+import { downtownSide, sleeveTurn } from "@/lib/room-crate-engine"
 import type { Track } from "@/data/audio-library"
 import type { TeamScores } from "@/lib/sports"
 import { buildShelf } from "./shelf"
@@ -161,9 +163,9 @@ function projectDesktop(el: HTMLElement, camera: THREE.PerspectiveCamera, w: num
   el.style.borderRadius = Math.min(4, Math.max(0, (distance - near) * 30)) + "%"
 }
 
-type Destination = Place | "outside"
+type Destination = Place | "outside" | "tape"
 
-function view(place: Destination, aspect: number, near: number, height: number): Shot {
+function view(place: Destination, aspect: number, near: number, height: number, cassette = false): Shot {
   const portrait = aspect < 0.85
   const fit = (eye: Point, aim: Point, fov: number, minHorizontal: number): Shot => ({
     eye,
@@ -195,7 +197,7 @@ function view(place: Destination, aspect: number, near: number, height: number):
     case "tickets":
       return fit([0.18, 1.177, 1.08], [0.215, 0.913, 0.89], 34, 36)
     case "crate":
-      return fit([1.09, 0.605, 2.041], [1.16, 0.235, 1.382], 49, 40)
+      return fit([1.09, 0.605, 2.041], [1.16, 0.235, 1.382], 51, 40)
     case "ipod":
       return fit([-1.375, 0.902, 0.971], [-1.32, 0.855, 0.741], 41, 25)
     case "radio":
@@ -237,14 +239,17 @@ function view(place: Destination, aspect: number, near: number, height: number):
       return fit([-0.19, 3.19, 2.91], [-0.19, 0, 2.4], 52, 65)
     case "marni":
       return fit(
-        [SOFA_X - 0.13, MARNI_SEAT[1] + 0.46, 5.5 - MARNI_SEAT[2] - 0.97],
-        [SOFA_X + 0.025, MARNI_SEAT[1] + 0.139, 5.5 - MARNI_SEAT[2] - 0.036], 34, 46,
+        [SOFA_X - 0.27, MARNI_SEAT[1] + 0.365, 5.5 - MARNI_SEAT[2] - 0.92],
+        [SOFA_X - (portrait ? 0.115 : 0.022), MARNI_SEAT[1] + 0.137, 5.5 - MARNI_SEAT[2] - 0.054], 27, portrait ? 34 : 44,
       )
     case "window":
       return fit([-3.28, 1.43, 2.45], [-3.5, 1.45, 2.216], 42, 38)
+    case "tape":
     case "tv": {
-      const { distance, fov } = tvFraming(aspect * height, height)
-      return { eye: [2.88 - distance, 1.05, 1.65], aim: [2.88, 1.05, 1.65], fov }
+      const { distance, fov } = tvFraming(aspect * height, height, cassette)
+      // Run the camera straight into the picture at a fixed focal length.
+      const depth = place === "tape" ? 0.1 : distance
+      return { eye: [2.88 - depth, 1.05, 1.65], aim: [2.88, 1.05, 1.65], fov }
     }
     case "door":
       return fit([0.6, 1.47, 3.2], [3.4, 1.1, 3.54], 57, 39)
@@ -275,7 +280,7 @@ function furnishings(root: THREE.Group, requestFrame: () => void) {
   const sleeve = recordSleeve()
   buildCorner(root)
   const cat = marni(sofa)
-  buildShelf(group(root, 2.36, 0, 0.29))
+  buildShelf(group(root, 2.36, 0, 0.29), requestFrame)
   const right = group(root, 3.5, 0, 2.75)
   right.rotation.y = -Math.PI / 2
   buildEntry(right, scores.material)
@@ -293,7 +298,7 @@ export function createScene(
   canvas: HTMLCanvasElement,
   desktop: HTMLElement,
   reduced: boolean,
-  onPick: (place: Place) => void,
+  onPick: (place: Place, tape?: boolean) => void,
   onReady: () => void,
   onFlip: (delta: number) => void,
   onHover: (place: Place | undefined) => void,
@@ -320,6 +325,8 @@ export function createScene(
   let flip = -Infinity,
     last = 0,
     lastDraw = 0
+  let jacketTrack: Track | undefined
+  let turning: { track: Track; swapped: boolean } | undefined
   const requestFrame = () => {
     if (!frame && !stopped && !document.hidden) frame = requestAnimationFrame(draw)
   }
@@ -337,7 +344,7 @@ export function createScene(
   let game: ReturnType<typeof hoops>
   let light: ReturnType<typeof lighting>
   let hand: ReturnType<typeof ghostHand>
-  let drag: { x: number; y: number; id: number; shot: Shot; moved: boolean; instrument: boolean; pet: boolean; sleeve: boolean; lift: number } | undefined
+  let drag: { x: number; y: number; id: number; shot: Shot; moved: boolean; instrument: boolean; pet: boolean; petMove?: PointerEvent; sleeve: boolean; lift: number } | undefined
   let shots = 0, finished = false, airborne = false
   function grip(aimX = width / 2) {
     if (airborne || finished) return
@@ -372,6 +379,7 @@ export function createScene(
     throw error
   }
   const { vista, scores, sleeve, jacket, door, fire, cat } = models
+  const cassette = !!root.getObjectByName("hicksTape")
   // Dust settles after the reveal. The idle room can sleep again.
   const rand = random(1252)
   const dust = new THREE.Points(
@@ -395,10 +403,10 @@ export function createScene(
   function move(place: Destination, complete?: () => void) {
     cancel()
     target = place
-    if (place !== "outside") models.details.get(place)?.()
+    if (place !== "outside" && place !== "tape") models.details.get(place)?.()
     game.show(place === "hoops")
     from = current
-    to = view(place, camera.aspect, near, height)
+    to = view(place, camera.aspect, near, height, cassette)
     duration = reduced ? 0 : !loaded || place === "computer" ? 1760 : place === "outside" ? 1250 : 850
     turnAngle = rotationDelta(yawOf(from), yawOf(to))
     if (Math.abs(turnAngle) > Math.PI / 2 && !reduced) duration = Math.max(1320, duration)
@@ -411,10 +419,10 @@ export function createScene(
     width = canvas.clientWidth
     height = canvas.clientHeight
     if (!width || !height) return
-    canvas.parentElement?.style.setProperty("--tv-width", tvFraming(width, height).glass + "px")
+    canvas.parentElement?.style.setProperty("--tv-width", tvFraming(width, height, cassette).glass + "px")
     camera.aspect = width / height
     near = 0.16 / Math.tan((25 * Math.PI) / 180)
-    to = view(target, camera.aspect, near, height)
+    to = view(target, camera.aspect, near, height, cassette)
     if (!current) {
       current = view("computer", camera.aspect, near, height)
       move("overview")
@@ -453,7 +461,7 @@ export function createScene(
       current.eye[0] -= game.offset * t
       current.aim[0] -= game.offset * t
     }
-    if (loaded && target !== "outside" && u < 1) {
+    if (loaded && target !== "outside" && target !== "tape" && u < 1) {
       // Passing from one close-up to another, ease back over the furniture.
       const arc = Math.sin(Math.PI * t) * Math.min(1.04, Math.hypot(to.eye[0] - from.eye[0], to.eye[2] - from.eye[2]) * 0.42)
       current.eye[2] += arc * Math.max(0, Math.min(1, 3 - current.eye[2]))
@@ -498,6 +506,18 @@ export function createScene(
       else if (target === "window") idleInterval = 125
       else if (target === "overview" && now - start < duration + 3000) idleInterval = 80
     }
+    // A stylus can send hundreds of moves per second. Test just the newest
+    // position against the solid coat once per frame while stroking him.
+    if (drag?.petMove) {
+      const event = drag.petMove
+      drag.petMove = undefined
+      if (overCat(event)) stroke(event)
+      else {
+        cat.touch(null)
+        hand.cancel()
+        canvas.style.cursor = "default"
+      }
+    }
     cat.pose(now, reduced || (target !== "marni" && !moving))
     if (burning) {
       fire.update(now)
@@ -505,9 +525,16 @@ export function createScene(
     }
     const scratching = gear.tick(now, spinning ? elapsed * 0.00349 : 0, elapsed)
     last = now
-    const lift = drag?.lift || Math.sin(Math.min(1, (now - flip) / 410) * Math.PI)
-    jacket.position.y = 0.225 + 0.113 * lift
-    jacket.rotation.x = -0.17 + (drag?.lift ? 0.16 : 0.29) * lift
+    const progress = Math.min(1, Math.max(0, (now - flip) / 410))
+    const turn = turning && sleeveTurn(progress)
+    const lift = turn ? turn.lift : drag?.lift || Math.sin(progress * Math.PI)
+    jacket.position.set(turn?.x ?? 0, 0.225 + (turn ? 0.177 : 0.113) * lift, 0.093 + (turn?.z ?? 0))
+    jacket.rotation.set(-0.17 + (turn ? 0.17 : drag?.lift ? 0.16 : 0.29) * lift, turn?.yaw ?? 0, 0)
+    if (turning && turn?.rear && !turning.swapped) {
+      sleeve.refresh(turning.track)
+      turning.swapped = true
+    }
+    if (progress === 1) turning = undefined
     records.update(controls.master, controls.loaded, controls.playing, gear.pressedDeck())
     const transferring = records.tick(now)
     if (target === "outside") door.rotation.y = 1.59 * Math.min(1, t * 2.2)
@@ -552,8 +579,20 @@ export function createScene(
   const ray = new THREE.Raycaster()
   const meshes: THREE.Mesh[] = []
   root.traverse((object) => {
-    if (object instanceof THREE.Mesh && object.name) meshes.push(object)
+    if (object instanceof THREE.Mesh && object.name && object.material.userData?.fur !== true) meshes.push(object)
   })
+  const coat = meshes.filter(mesh => mesh.name === "marni")
+  const headCenter = new THREE.Vector3()
+  function overCat(event: PointerEvent) {
+    pointerRay(event)
+    return ray.intersectObjects(coat, false).length > 0
+  }
+  function stroke(event: PointerEvent) {
+    headCenter.setFromMatrixPosition(cat.head.matrixWorld).applyMatrix4(camera.matrixWorldInverse)
+    cat.touch(cheekSide(event.clientX, width, headCenter.x, -headCenter.z, camera.projectionMatrix.elements[0]))
+    canvas.style.cursor = "none"
+    hand.touch("pet", event.clientX, event.clientY, 0)
+  }
   function pointerRay(event: PointerEvent | WheelEvent) {
     ray.setFromCamera(new THREE.Vector2((event.clientX / width) * 2 - 1, 1 - (event.clientY / height) * 2), camera)
     return ray.ray
@@ -577,10 +616,7 @@ export function createScene(
     const sleeve = target === "crate" && pickedMesh(event)?.parent === jacket
     drag = { x: event.clientX, y: event.clientY, id: event.pointerId, shot, moved: false, instrument, pet, sleeve, lift: 0 }
     if (target === "hoops") grip(event.clientX)
-    if (pet) {
-      canvas.style.cursor = "none"
-      hand.touch("pet", event.clientX, event.clientY, 0)
-    }
+    if (pet) stroke(event)
   }
   function pan(event: PointerEvent) {
     if (!loaded || done) return
@@ -602,7 +638,11 @@ export function createScene(
       return
     }
     if (drag.id !== event.pointerId) return
-    if (drag.pet) return hand.touch("pet", event.clientX, event.clientY, 0)
+    if (drag.pet) {
+      drag.petMove = event
+      requestFrame()
+      return
+    }
     if (drag.instrument) return gear.drag(pointerRay(event), event.timeStamp)
     const dx = event.clientX - drag.x,
       dy = event.clientY - drag.y
@@ -631,6 +671,7 @@ export function createScene(
   }
   function cancel() {
     if (drag?.lift) requestFrame()
+    if (drag?.pet) cat.touch(null)
     drag = undefined
     hand.cancel()
     gear.cancel()
@@ -655,6 +696,9 @@ export function createScene(
       return
     }
     if (drag.pet) {
+      // Capture can carry pointerup beyond the last move, even off the sofa.
+      if (!finishStroke(event.clientX - drag.x, event.clientY - drag.y, overCat(event))) return cancel()
+      cat.touch(null)
       hand.release(performance.now())
       onPick("marni")
       canvas.style.cursor = "pointer"
@@ -667,8 +711,9 @@ export function createScene(
       if (gesture.lift === 1) onPick("crate")
       else if (gesture.flip) onFlip(gesture.flip)
     } else if (!drag.moved) {
-      const place = pick(event)
-      if (place && !(place === target && (place === "ipod" || place === "decks"))) onPick(place)
+      const mesh = pickedMesh(event)
+      const place = mesh?.name as Place | undefined
+      if (place && !(place === target && (place === "ipod" || place === "decks"))) onPick(place, mesh?.parent?.name === "hicksTape")
     } else if (target === "decks") {
       if (Math.abs(dx) > 30) onFlip(dx < 0 ? 1 : -1)
     } else if (target !== "overview" && event.clientY - drag.y > 60) onPick("overview")
@@ -739,15 +784,26 @@ export function createScene(
       requestFrame()
     },
     cover(track: Track) {
-      sleeve.refresh(track)
-      if (!reduced && target === "crate") flip = performance.now()
+      const animate = !reduced && target === "crate"
+      const rotate = animate && !turning && jacketTrack && jacketTrack !== track &&
+        downtownSide(jacketTrack.url) && downtownSide(track.url)
+      turning = rotate ? { track, swapped: false } : undefined
+      if (!turning) sleeve.refresh(track)
+      jacketTrack = track
+      if (animate) flip = performance.now()
       requestFrame()
     },
     scores(teams: TeamScores[] | undefined, failed: boolean) {
+      if (target === "tape") return
       scores.refresh(teams, failed)
       requestFrame()
     },
+    enterTape(picture: HTMLCanvasElement, complete: () => void) {
+      scores.showFrame(picture)
+      move("tape", complete)
+    },
     dispose() {
+      if (drag?.pet) cat.touch(null)
       resizeObserver.disconnect()
       listeners.abort()
       gear.dispose()

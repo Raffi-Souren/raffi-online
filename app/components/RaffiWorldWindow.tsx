@@ -5,7 +5,7 @@ import dynamic from "next/dynamic"
 import { ArrowLeft, Gamepad2 } from "lucide-react"
 
 import WindowShell, { useWindowActivity } from "../../components/ui/WindowShell"
-import WorldArcade, { isArcadeId, type ArcadeId } from "./WorldArcade"
+import WorldArcade, { isArcadeId, type ArcadeEntry, type ArcadeId } from "./WorldArcade"
 import GameShelfNav from "./GameShelfNav"
 import { useAudio } from "../context/AudioContext"
 import { BADCOMPANY_MIXES } from "@/data/audio-library"
@@ -26,6 +26,7 @@ const CrateQuestGame = dynamic(() => import("./CrateQuestGame"), {
 interface RaffiWorldWindowProps {
   inRoom: boolean
   fromWindow?: boolean
+  hicksRequest: number
   firstWall?: LectureId
   /** The iframe stays mounted when hidden so reopening preserves the run. */
   isOpen: boolean
@@ -61,7 +62,7 @@ function resolveWorldSrc(fromWindow: boolean, firstWall?: LectureId) {
 // The strip above an immersive World that holds the floating Back and window controls.
 const IMMERSIVE_STRIP = "calc(env(safe-area-inset-top, 0px) + 60px)"
 
-export default function RaffiWorldWindow({ isOpen, onClose, onOpenShelf, cheatRequest, onOpenLab, onOpenLectures, inRoom, fromWindow = false, firstWall }: RaffiWorldWindowProps) {
+export default function RaffiWorldWindow({ isOpen, onClose, onOpenShelf, cheatRequest, onOpenLab, onOpenLectures, inRoom, fromWindow = false, firstWall, hicksRequest }: RaffiWorldWindowProps) {
   // Resolve once: changing iframe src would restart the game.
   const [src] = useState(() => resolveWorldSrc(fromWindow, firstWall))
   const [compact, setCompact] = useState(false)
@@ -70,7 +71,7 @@ export default function RaffiWorldWindow({ isOpen, onClose, onOpenShelf, cheatRe
   // window fills the screen like the shelf games, with its controls floating above.
   const [immersive, setImmersive] = useState(false)
   const [arcade, setArcade] = useState<ArcadeId | "menu" | null>(null)
-  const [entry, setEntry] = useState<{ tier: string; cabinet?: ArcadeId }>({ tier: "auto" })
+  const [entry, setEntry] = useState<ArcadeEntry>({ tier: "auto", cityLoading: true })
   const [questOpen, setQuestOpen] = useState(false)
   // Tess's challenge from the city, and the request the arcade menu sent for one.
   const [raceChallenge, setRaceChallenge] = useState<SprintChallenge | null>(null)
@@ -80,10 +81,15 @@ export default function RaffiWorldWindow({ isOpen, onClose, onOpenShelf, cheatRe
   const sentResults = useRef(new Set<string>())
   const iframeRef = useRef<HTMLIFrameElement>(null)
   const enterBar = useCallback(() => {
-    const tier = iframeRef.current?.contentDocument?.querySelector<HTMLCanvasElement>("canvas[data-world-tier]")?.dataset.worldTier
+    const city = iframeRef.current?.contentDocument
+    const tier = city?.querySelector<HTMLCanvasElement>("canvas[data-world-tier]")?.dataset.worldTier
     const current = arcadeRef.current
     const requested = new URLSearchParams(location.search).get("tier")
-    setEntry({ tier: tier || requested || "auto", cabinet: isArcadeId(current) ? current : undefined })
+    setEntry({
+      tier: tier || requested || "auto",
+      cabinet: isArcadeId(current) ? current : undefined,
+      cityLoading: !city?.querySelector("#boot.scene-ready"),
+    })
     raceRequested.current = false
     setRaceChallenge(null)
     setArcade("menu")
@@ -92,8 +98,8 @@ export default function RaffiWorldWindow({ isOpen, onClose, onOpenShelf, cheatRe
   useEffect(() => {
     if (!isOpen || directVisit.current) return
     directVisit.current = true
-    if (new URLSearchParams(location.search).get("arcade") === "1") enterBar()
-  }, [isOpen, enterBar])
+    if (!hicksRequest && new URLSearchParams(location.search).get("arcade") === "1") enterBar()
+  }, [isOpen, enterBar, hicksRequest])
   const openLabRef = useRef(onOpenLab)
   openLabRef.current = onOpenLab
   const openShelfRef = useRef(onOpenShelf)
@@ -122,6 +128,33 @@ export default function RaffiWorldWindow({ isOpen, onClose, onOpenShelf, cheatRe
     )
   }, [isOpen, active, arcade])
   useEffect(syncWorldActivity, [syncWorldActivity])
+  // A single press of Race ghost can open a new iframe or resume a warm one.
+  // Never replay the request on focus, iframe reload or exiting another game.
+  const [frameLoaded, setFrameLoaded] = useState(false)
+  const handledHicks = useRef(0)
+  const [resumeNotice, setResumeNotice] = useState(0)
+  useEffect(() => {
+    if (!resumeNotice) return
+    if (!isOpen || (!arcade && !questOpen)) {
+      setResumeNotice(0)
+      return
+    }
+    const timer = window.setTimeout(() => setResumeNotice(0), 5500)
+    return () => window.clearTimeout(timer)
+  }, [resumeNotice, arcade, questOpen, isOpen])
+  useEffect(() => {
+    if (!hicksRequest || hicksRequest === handledHicks.current) return
+    if (!isOpen || arcade || questOpen || inRoom) {
+      // A minimized game might have an unfinished run. Keep it intact and
+      // explain how to reach the waterfront once the player is ready.
+      if (isOpen && !inRoom && (arcade || questOpen)) setResumeNotice(hicksRequest)
+      handledHicks.current = hicksRequest
+      return
+    }
+    if (!frameLoaded || !active) return
+    handledHicks.current = hicksRequest
+    iframeRef.current?.contentWindow?.postMessage({ type: "raffi-world:hicks", action: "race" }, window.location.origin)
+  }, [active, arcade, frameLoaded, hicksRequest, inRoom, isOpen, questOpen])
   const syncCheatRequest = useCallback(() => {
     if (!cheatRequest || !isOpen) return
     iframeRef.current?.contentWindow?.postMessage(
@@ -342,7 +375,7 @@ export default function RaffiWorldWindow({ isOpen, onClose, onOpenShelf, cheatRe
       <iframe
         ref={iframeRef}
         src={src}
-        onLoad={() => { syncWorldActivity(); syncCheatRequest(); syncHostAudio() }}
+        onLoad={() => { syncWorldActivity(); syncCheatRequest(); syncHostAudio(); setFrameLoaded(true) }}
         title="RAFFI WORLD"
         tabIndex={questOpen || arcade ? -1 : 0}
         aria-hidden={questOpen || arcade ? "true" : undefined}
@@ -384,6 +417,15 @@ export default function RaffiWorldWindow({ isOpen, onClose, onOpenShelf, cheatRe
             onComplete={() => returnToWorld("complete")}
             onExit={() => returnToWorld("exit")}
           />
+        </div>
+      )}
+      {resumeNotice > 0 && (arcade || questOpen) && (
+        <div role="status" style={{
+          position: "absolute", zIndex: 5, pointerEvents: "none", left: "50%", transform: "translateX(-50%)",
+          top: immersive ? IMMERSIVE_STRIP : 60, width: "min(90%, 360px)", padding: "9px 14px", borderRadius: 8,
+          textAlign: "center", fontSize: 13, lineHeight: 1.4, background: "#101c27ef", color: "#fff3dc",
+        }}>
+          {arcade ? "The Arcade" : "Crate Quest"} is still open. For Hicks Hook, return to the city and pick Phone → East River.
         </div>
       )}
     </WindowShell>

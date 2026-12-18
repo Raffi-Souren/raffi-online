@@ -44,6 +44,12 @@ function focusRoom() {
   canvas.focus({ preventScroll: true })
 }
 
+function device(gl) {
+  const debug = gl?.getExtension('WEBGL_debug_renderer_info')
+  const gpu = debug ? gl.getParameter(debug.UNMASKED_RENDERER_WEBGL) : ''
+  return classifyGpu(gpu, { mobile: matchMedia('(pointer: coarse)').matches })
+}
+
 window.addEventListener('message', e => {
   if (e.origin !== location.origin || e.source !== parent || e.data?.type !== 'willow:control') return
   const { action, value } = e.data
@@ -52,7 +58,14 @@ window.addEventListener('message', e => {
     motion()
     return
   }
-  if (!stage || !enabled || failed) return
+  if (!stage || failed) return
+  // A visitor can sign a score while the Games list has rendering paused.
+  if (typeof action === 'string' && action.startsWith('record:')) {
+    const i = projects.findIndex(p => p.id === action.slice(7))
+    if (i >= 0 && typeof value === 'string' && value.length <= 40) stage.record(i, value)
+    return
+  }
+  if (!enabled) return
   if (action === 'home') stage.home()
   else if (action === 'bar') stage.bar()
   else if (action === 'seek' || action === 'play') {
@@ -85,13 +98,13 @@ try {
     let tier = params.get('tier')
     if (tier === 'auto') {
       const gl = canvas.getContext('webgl2', { alpha: false, antialias: true, powerPreference: 'high-performance' })
-      const debug = gl?.getExtension('WEBGL_debug_renderer_info')
-      const gpu = debug ? gl.getParameter(debug.UNMASKED_RENDERER_WEBGL) : ''
-      tier = startPlan(classifyGpu(gpu, { mobile: matchMedia('(pointer: coarse)').matches })).tier
+      tier = startPlan(device(gl)).tier
     }
     stage = window.makeStage(canvas, catalog, {
       files: Object.fromEntries(surfaces.map(id => [id, './surfaces/' + id + '.webp'])),
       quality: cinematicQuality(tier),
+      // The city can pass an explicit tier on re-entry. Check this canvas too.
+      software: gl => device(gl) === 'software',
       zoom: moving => tell('zoom', moving),
       select, launch, shift, flat,
       ready() {

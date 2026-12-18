@@ -17,6 +17,8 @@ function loadingPanel(cancel) {
 /** All entrances share one visit. Cancel can win while the import is pending,
  * and a late response must never start a ride over the resumed city. */
 export function createRiverTrip({ pause, resume, failed, canStart = () => true, load = () => import('./east-river.js'), loading = loadingPanel }) {
+  // Keep the day's log across reboarding without tying a ride to a city save.
+  const log = { catches: new Map(), best: null }
   let trip = null
   return {
     get active() { return trip !== null },
@@ -37,7 +39,7 @@ export function createRiverTrip({ pause, resume, failed, canStart = () => true, 
         // A hidden desktop may have suspended the city mid-download,
         // before the boat had a chance to receive the same host message.
         if (signal.aborted || !canStart()) return false
-        await game.openEastRiver({ signal })
+        await game.openEastRiver({ signal, log })
         return !signal.aborted
       } catch {
         if (!signal.aborted) failed()

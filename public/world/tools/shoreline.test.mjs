@@ -3,6 +3,7 @@ import fs from 'node:fs'
 import test from 'node:test'
 import * as THREE from 'three'
 import { riverArrival, riverLanding } from '../game/landing-core.js'
+import { HICKS_TAPE, readHicksTape, tapePose } from '../game/hicks-tape-core.js'
 import { partitionOpaqueGeometry } from '../gen/chunk-opaque.js'
 
 globalThis.location = { search: '' }
@@ -286,6 +287,12 @@ test('every car can drive Hicks both ways through the real city with no strikes 
       assert.equal(run.stage, 'finish', id + ': ' + run.reason)
       assert.equal(run.side, side)
       assert.ok(run.split < run.elapsed && run.personalBest)
+      const raw = JSON.stringify({ car: id, label: spec.label, time: run.elapsed, split: run.split, frames: run.frames })
+      const tape = readHicksTape(raw)
+      assert.ok(tape && raw.length < 8192)
+      assert.ok(tape.frames.some(frame => frame[4]))
+      assert.equal(tapePose(tape, tape.time).z, 0)
+      assert.ok(Math.abs(tapePose(tape, run.split).z - (course.exit - course.grid)) < .1)
     }
   }
 })
@@ -296,6 +303,7 @@ test('Hicks rewards carrying speed, punishes overdriving, and times on simulatio
     assert.equal(t.stage, 'finish')
     assert.equal(t.elapsed, times[0].elapsed)
     assert.equal(t.split, times[0].split)
+    assert.deepEqual(t.frames, times[0].frames)
   }
   assert.ok(drive('grand-tourer', 1, 60, 8).elapsed > times[0].elapsed + 1)
   const late = drive('box-truck', 1, 60, 14)
@@ -325,4 +333,89 @@ test('swap every chassis twice on the real Hicks grid, holding still with the la
     assert.deepEqual([run.stage, car.x, car.z, car.speed], ['ready', course.x, course.grid, 0])
     current = car
   }
+})
+
+test('only a new best reaches the Room TV, and the same chassis races a non-solid ghost on reload', async t => {
+  const { initHicks } = await import('../game/hicks.js')
+  const { spawnVehicle, player } = await import('../game/player.js')
+  const { actorCollisionBodies } = await import('../engine/actor-collisions.js')
+  // Stand in for the HUD and storage. Feed the recorded city drives above
+  // through the actual time trial, including its start and teardown paths.
+  class Element extends EventTarget {
+    dataset = {}
+    setAttribute() {}
+    toggleAttribute() {}
+    append() {}
+    querySelector() { return {} }
+    querySelectorAll() { return [new Element(), new Element()] }
+  }
+  window.addEventListener = () => {}
+  globalThis.document = { createElement: () => new Element(), getElementById: () => null }
+  const records = new Map()
+  const original = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
+  Object.defineProperty(globalThis, 'localStorage', {
+    configurable: true, value: { getItem: key => records.get(key), setItem: (key, value) => records.set(key, value) },
+  })
+  t.after(() => {
+    if (original) Object.defineProperty(globalThis, 'localStorage', original)
+    else delete globalThis.localStorage
+    delete globalThis.document
+    delete window.addEventListener
+  })
+  data.vehicles = vehicles
+  initCamera(1)
+  player.group = new THREE.Group()
+  const view = new THREE.Scene()
+  const ride = spawnVehicle(view, { actor: new THREE.MeshStandardMaterial() }, atlas, 'grand-tourer', 0, 0, 0, 'hicks')
+  const args = { scene: view, graph: city.graph, vehicles: [ride], panel: new Element(), available: () => true, resetClock() {}, collision }
+  function playback(hicks, run) {
+    hicks.start(ride)
+    assert.ok(hicks.active())
+    let elapsed = 0
+    for (const [ms, x, z, yaw, brake] of run.frames.slice(1)) {
+      Object.assign(ride, { x: course.x + x / 100, z: course.grid + z / 100, yaw: yaw / 1000, brakePressure: brake, speed: 10 })
+      hicks.update((ms - elapsed) / 1000)
+      elapsed = ms
+    }
+  }
+  const trial = initHicks(args)
+  playback(trial, drive('grand-tourer', 1, 60, 11))
+  trial.clear()
+  const first = records.get(HICKS_TAPE)
+  assert.equal(readHicksTape(first)?.car, 'grand-tourer')
+  const chase = initHicks(args)
+  chase.start(ride)
+  const markings = () => view.children.find(object => object.visible && object.userData.startCount)
+  const hint = markings()
+  assert.ok(hint && hint.userData.missing === chase.progress().missing && hint.userData.missing)
+  assert.equal(hint.geometry.drawRange.count, hint.userData.startCount)
+  assert.equal(hint.userData.startCount - hint.userData.returnCount, 48 * 3)
+  const ghost = view.children.find(object => object.userData.replayGhost)
+  assert.ok(ghost && !ghost.visible)
+  Object.assign(ride, { speed: .1, z: course.grid + .001 })
+  for (let i = 0; i < 90; i++) chase.update(1 / 60)
+  assert.ok(ghost.visible && ghost.position.z > ride.z + 10)
+  assert.equal(ghost.geometry.attributes.position.count, 36)
+  assert.ok(ghost.material.forceSinglePass && !ghost.castShadow)
+  assert.deepEqual(actorCollisionBodies([ghost], ghost.position.x, ghost.position.z), [])
+  chase.clear()
+  assert.equal(ghost.visible, false)
+  playback(chase, drive('grand-tourer', -1, 60, 8))
+  assert.equal(hint.geometry.drawRange.count, hint.userData.returnCount, 'directional hint clears on the way back')
+  assert.equal(records.get(HICKS_TAPE), first)
+  assert.equal(records.get('raffi-world:hicks:vinyl:v1'), 'both')
+  chase.clear()
+  chase.start(ride)
+  assert.equal(hint.parent, null, 'the second side retires the old lane hint')
+  assert.equal(markings().userData.missing, '')
+  assert.equal(markings().geometry.drawRange.count, Infinity, 'retry reveals the gold record')
+  chase.clear()
+  const fresh = new THREE.Scene()
+  const oldBest = JSON.stringify({ time: 10, split: 8 })
+  records.set('raffi-world:hicks:v1:grand-tourer', oldBest)
+  const legacy = initHicks({ ...args, scene: fresh })
+  playback(legacy, drive('grand-tourer', 1, 60, 11))
+  assert.equal(fresh.children.some(object => object.userData.replayGhost), false, 'a stale ghost cannot claim a faster legacy time')
+  assert.equal(records.get('raffi-world:hicks:v1:grand-tourer'), oldBest)
+  assert.equal(records.get(HICKS_TAPE), first)
 })

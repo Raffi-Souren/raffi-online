@@ -111,12 +111,14 @@ export function buildSectional(wall: THREE.Group) {
       for (let i = 0; i < position.count; i++) {
         const dx = position.getX(i), dz = z + position.getZ(i) - MARNI_SEAT[2]
         const torso = bell(dx, 0.27) * bell(dz, 0.13)
-        const paws = bell(dx - 0.16, 0.09) * bell(dz - 0.14, 0.076)
+        const paws = bell(dx - 0.15, 0.089) * bell(dz - 0.17, 0.086)
+        const tin = bell(dx - 0.021, 0.055) * bell(dz - 0.22, 0.052)
+        const ball = bell(dx - 0.163, 0.03) * bell(dz - 0.188, 0.036)
         const tail = bell(dx + 0.16, 0.15) * bell(dz - 0.155, 0.047)
-        const weight = step(position.getY(i) / 0.105) * Math.min(1, torso * 1.7 + paws * 1.28 + tail)
+        const weight = step(position.getY(i) / 0.105) * Math.min(1, torso * 1.7 + paws * 1.28 + tail + 0.74 * tin)
         const seated = MARNI_SEAT[1] - 0.234 + 0.009
         position.setY(i, THREE.MathUtils.lerp(position.getY(i), seated, 0.93 * weight))
-        const k = 1 - 0.87 * weight
+        const k = 1 - Math.min(0.97, 0.87 * weight + (tin + ball) * weight)
         color.setXYZ(i, color.getX(i) * k, color.getY(i) * k, color.getZ(i) * k)
       }
       surface.computeVertexNormals()

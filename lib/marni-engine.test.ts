@@ -11,12 +11,17 @@ test("Zoom Out starts with valid baked geometry and material maps for Marni", ()
   cat.pose(0, false)
   root.updateMatrixWorld(true)
   let pickable = false
+  let triangles = 0, groom = 0
   root.traverse((node) => {
     if (!(node instanceof THREE.Mesh)) return
-    if (node.name === "marni") pickable = true
+    if (node.material.userData.fur) {
+      groom++
+      assert.equal(node.castShadow, false)
+    } else if (node.name === "marni") pickable = true
     assert.ok(node.matrixWorld.elements.every(Number.isFinite))
     const geometry: THREE.BufferGeometry = node.geometry
     const vertices = geometry.attributes.position.count
+    triangles += (geometry.index?.count ?? vertices) / 3
     assert.ok(vertices > 0)
     if (geometry.index) assert.ok(geometry.index.array.every((i) => i < vertices))
     for (const [name, attribute] of Object.entries(geometry.attributes)) {
@@ -33,4 +38,29 @@ test("Zoom Out starts with valid baked geometry and material maps for Marni", ()
     }
   })
   assert.ok(pickable, "the model must still respond to petting after batching")
+  assert.ok(groom > 0)
+  assert.ok(triangles <= 150000, `Marni has ${triangles} triangles`)
+})
+
+test("Marni follows a stroke across both cheeks, settles on release and stays still with reduced motion", () => {
+  const cat = marni(new THREE.Group())
+  const head = cat.head
+  cat.pose(1000, true)
+  const rest = head.position.clone(), facing = head.quaternion.clone()
+  cat.touch(-1)
+  cat.pose(1250, false)
+  assert.ok(head.position.x < rest.x)
+  cat.touch(1)
+  cat.pose(1500, false)
+  assert.ok(head.position.x > rest.x)
+  cat.touch(null)
+  cat.pose(2500, false)
+  assert.ok(Math.abs(head.position.x - rest.x) < 0.00001)
+  cat.pet({ at: 2500, until: 5500, mood: "purr", strokes: 1 })
+  cat.pose(3000, false)
+  assert.ok(head.rotation.z > 0.3)
+  cat.touch(1)
+  cat.pose(3100, true)
+  assert.deepEqual(head.position, rest)
+  assert.ok(head.quaternion.angleTo(facing) < 1e-6)
 })

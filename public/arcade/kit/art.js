@@ -1,6 +1,6 @@
 // In-room illustration. All textures are drawn locally. The same images
 // appear on the light boxes and instruction decals without network access.
-window.roomArt = function (T) {
+window.roomArt = function (T, anisotropy = 4) {
   let seed = 811;
   const rnd = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
   const pale = '#fff3cd',
@@ -13,7 +13,7 @@ window.roomArt = function (T) {
     paint(c, w, h);
     const map = new T.CanvasTexture(page);
     map.colorSpace = T.SRGBColorSpace;
-    map.anisotropy = 4;
+    map.anisotropy = anisotropy;
     return map;
   }
   function rect(c, color, x, y, w, h) {
@@ -280,7 +280,7 @@ window.roomArt = function (T) {
   }
   // The nearest cabinet has about 140 pixels of marquee at the door. Use a
   // second line for long names so the main letters still read down the aisle.
-  function marquee(p, index, picture, d, logo, strip) {
+  function marquee(p, index, picture, d, logo, strip, record) {
     return canvas(1024, 238, (c, w, h) => {
       if (strip) {
         fit(c, strip, 0, 0, w, h, 'contain');
@@ -339,6 +339,8 @@ window.roomArt = function (T) {
         }
         c.restore();
       }
+      c.save();
+      if (record) c.scale(1, .63);
       if (logo) fit(c, logo, 166, 20, 692, 198, 'contain');
       else {
         c.save();
@@ -359,6 +361,20 @@ window.roomArt = function (T) {
         c.fillText(bottom, 0, 0, span);
         c.restore();
         if (top) type(c, top, w / 2, 51, 67, 466, d.accent, race);
+      }
+      c.restore();
+      if (record) {
+        rect(c, '#0c0a11', 160, 150, w - 320, 80);
+        rect(c, '#ffc166', 161, 150, w - 322, 2);
+        c.save();
+        c.textAlign = 'center';
+        c.textBaseline = 'middle';
+        c.font = 'bold 65px monospace';
+        c.shadowBlur = 12;
+        c.shadowColor = '#ff7900';
+        c.fillStyle = '#ffe69b';
+        c.fillText(record, w / 2, 191, w - 360);
+        c.restore();
       }
       for (const y of [0, h - 8]) rect(c, d.accent, 0, y, w, 8);
       noise(c, w, h, 9500);

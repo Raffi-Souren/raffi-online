@@ -156,3 +156,74 @@
   .controls { padding-block: 0 env(safe-area-inset-bottom); gap: 2px; }
   .controls .channels button, .controls .remote button {padding-inline: 6px}
 }
+
+.controls .remote .tapeButton, .controls .remote .race {
+  color: #1d1917;
+  background: #f7c06e;
+  font-weight: 750;
+  text-shadow: none;
+}
+.controls .remote .tapeButton:hover, .controls .remote .race:hover {
+  background: #ffda95;
+}
+.glass.vhs {
+  display: block;
+  width: var(--tv-width, min(92vw, 91dvh));
+  background: #101b25;
+  color: #fff2da;
+  font-family: ui-monospace, monospace;
+}
+.vhs canvas {
+  display: block;
+  width: 100%;
+}
+.vhs::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(transparent 0 2px, #08051022 2px 3px);
+  box-shadow: inset 0 0 6cqw #0007;
+}
+.vhs input {
+  position: absolute;
+  left: 7%;
+  bottom: 0;
+  width: 86%;
+  height: min(44px, 9cqw);
+  accent-color: #ffbb58;
+  cursor: pointer;
+  z-index: 1;
+}
+.tapeLabel {
+  position: absolute;
+  inset: 8% 7% auto;
+  display: flex;
+  align-items: center;
+  gap: 2cqw;
+  font-size: 3.3cqw;
+  text-shadow: .25cqw .25cqw #04212a;
+}
+.tapeLabel strong {
+  font-size: 4.7cqw;
+  font-style: italic;
+  color: #ffc872;
+  flex-shrink: 0;
+}
+.tapeLabel span {
+  margin-inline-start: auto;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.tapeLabel b {
+  white-space: nowrap;
+  color: #93ffe1;
+}
+@media (max-width: 400px) {
+  .controls .channels button {
+    font-size: clamp(11px, 3.25vw, 13px);
+    padding-inline: 5px;
+    gap: 4px;
+  }
+}

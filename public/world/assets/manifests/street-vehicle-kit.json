@@ -24,8 +24,8 @@
     },
     {
       "path": "gen/atlas.js",
-      "bytes": 28121,
-      "sha256": "c3851c025dc6670a250202db22f44b445deedcc530634410d061a928ae5e2176"
+      "bytes": 28181,
+      "sha256": "5273658ccc82e8ffa7dfe385290fab0d2310e78583a9d8d4e0f87082f4c2878b"
     },
     {
       "path": "engine/actor-batching.js",

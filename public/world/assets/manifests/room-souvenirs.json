@@ -1,0 +1,47 @@
+{
+  "name": "Raffi's Room city souvenirs",
+  "root": "repository",
+  "version": 1,
+  "license": "CC0-1.0",
+  "author": "Raffi World project",
+  "provenance": "Original procedural artwork. No reference images, fonts or sound files were imported.",
+  "scope": "New artwork listed here only. Hashes cover complete generating files. Existing art, audio, code and user-created saves and pictures retain their own terms.",
+  "sources": [
+    {
+      "path": "app/components/room/hicks-cassette.ts",
+      "art": "Video cassette housing, twin reels and handwritten label",
+      "bytes": 1894,
+      "sha256": "fae5fac97d0489783144ac498d561c708f826f93abd332babaea64514478ebdd"
+    },
+    {
+      "path": "app/components/room/hicks-picture.ts",
+      "art": "Waterfront replay, piers, lights and vehicle",
+      "bytes": 5467,
+      "sha256": "69075d8905986865c0fe38d9a697787f2886da5ea833d54bdb1f9fa3e0d8db7e"
+    },
+    {
+      "path": "app/components/room/loft-print.ts",
+      "art": "Homing Club bird illustration and paper frame",
+      "bytes": 2200,
+      "sha256": "5de4d3bc8c639cd8c799639eb6c9be804b851050fd9e89048139d09c265de97b"
+    },
+    {
+      "path": "app/components/room/prints.ts",
+      "art": "Downtown pressing sleeve on both sides",
+      "bytes": 5446,
+      "sha256": "c2543dbcb298bf6635c07b78865dec4ab25049101d7439a452bf3ad0ff7e3a1d"
+    },
+    {
+      "path": "app/components/room/window-weather.ts",
+      "art": "Glass droplet texture and instances",
+      "bytes": 4085,
+      "sha256": "b2cd2ef483b30d03d609234154121042f399d1119a1e42fce69529f0b3de5bda"
+    },
+    {
+      "path": "app/components/room/windows.ts",
+      "art": "Reflected bridge lights on the sill and floor",
+      "bytes": 16790,
+      "sha256": "e4116014fa3e532f42d4f593a308bf09b577cd87f64e30fa5eef82cb6ac24eea"
+    }
+  ]
+}

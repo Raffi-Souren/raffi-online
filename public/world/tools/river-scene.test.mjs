@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import * as T from 'three'
-import { createBoat, createFishing } from '../game/river-core.js'
+import { createBoat, createCruise, createFishing } from '../game/river-core.js'
 import { makeRiverScene } from '../game/river-scene.js'
 
 test('river art is original, documented and pinned to its file contents', () => {
@@ -45,4 +45,20 @@ test('the complete Performance scene frames boat then float and returns within b
     view.dispose()
     assert.equal(scene.children.length, 0)
   }
+})
+
+test('sightseeing and fishing leave the water clear and the timed run shows the next two gates', () => {
+  const scene = new T.Scene()
+  const view = makeRiverScene(T, scene, new T.PerspectiveCamera(), { tier: 'performance', hour: 18, reduced: true })
+  function visible(boat, fish = null) {
+    view.update({ boat, fish, time: 0, dt: 0 })
+    let meshes = 0
+    scene.traverseVisible(o => { if (o.isMesh) meshes++ })
+    return meshes
+  }
+  const cruise = createCruise(), race = createBoat()
+  assert.equal(visible(race) - visible(cruise), 8)
+  assert.equal(visible(race, createFishing(race)), visible(cruise, createFishing(cruise)))
+  assert.equal(visible({ ...race, gate: 6 }), visible(cruise))
+  view.dispose()
 })

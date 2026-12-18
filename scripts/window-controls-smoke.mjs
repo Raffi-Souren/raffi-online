@@ -14,6 +14,7 @@ const browser = await chromium.launch({
 })
 const shell = (page, app) => page.locator(`[role="dialog"][data-window-id="${app}"]`)
 const task = (page, app) => page.locator(`[data-window-task="${app}"]`)
+const actionTimeout = 15000
 const pause = (page) => page.waitForTimeout(120)
 async function check(name, page, run) {
   if (process.env.RAFFI_QA_FILTER && !new RegExp(process.env.RAFFI_QA_FILTER).test(name)) return
@@ -39,6 +40,8 @@ async function check(name, page, run) {
         },
         minesweeperBounds: card?.getBoundingClientRect().toJSON(),
         activeApp: dialog?.dataset.windowId,
+        cityBoot: dialog?.querySelector('iframe[title="RAFFI WORLD"]')?.contentDocument?.getElementById("boot-status")?.textContent,
+        arcadeFloor: !!dialog?.querySelector('iframe[title="Walk around Willow Place Arcade Bar"]'),
         gameTaskState: document.querySelector(`[data-window-task="${dialog?.dataset.windowId}"]`)?.getAttribute("data-window-state"),
         gameShellModal: dialog?.getAttribute("aria-modal"),
         gameButtonLabels: Array.from(dialog?.querySelectorAll("button") ?? []).map((button) => button.getAttribute("aria-label") ?? button.textContent?.trim()),
@@ -106,6 +109,24 @@ async function requireLiveFrames(page, label) {
   report.frameRecoveries.push({ label, viewport, initial })
   console.info(`RECOVER ${label}: foreground frames resumed at the original viewport`)
 }
+// The outgoing launcher can supply two fresh frames, then the compositor
+// stalls while React loads the board. Observe that gap on the wall clock.
+// Allow one existing surface recovery inside the original action deadline.
+// Never replay a click or bypass Playwright's visibility or stability checks.
+async function mountBudget(page, control, label) {
+  const deadline = performance.now() + actionTimeout
+  while (performance.now() < deadline) {
+    if (await page.evaluate(() => performance.now() - window.__windowQaFrames.last > 500)) {
+      await requireLiveFrames(page, label)
+      break
+    }
+    if (await control.isVisible()) break
+    await page.waitForTimeout(100)
+  }
+  const remaining = Math.floor(deadline - performance.now())
+  assert.ok(remaining > 0, `${label} failed to mount within ${actionTimeout}ms`)
+  return { timeout: remaining }
+}
 async function bounds(page, dialog, name) {
   const viewport = page.viewportSize()
   const box = await dialog.boundingBox()
@@ -158,7 +179,7 @@ try {
   ]) {
     const context = await browser.newContext({ viewport: { width, height }, isMobile: name !== "desktop", hasTouch: name !== "desktop" })
     const page = await context.newPage()
-    page.setDefaultTimeout(15000)
+    page.setDefaultTimeout(actionTimeout)
     page.on("pageerror", (error) => report.errors.push({ viewport: name, error: error.message }))
     await page.route("**/*", (route) => {
       const request = route.request(), url = new URL(request.url())
@@ -427,6 +448,34 @@ try {
       assert.equal(await blog.getByRole("textbox", { name: "Search sites", exact: true }).inputValue(), "music")
       await page.screenshot({ path: `${out}/${name}-taskbar-switching.png` })
     })
+    // Exercise the board before the World runs. On CI, tearing down the 3D
+    // iframe can stall the next page's compositor past the board's mount deadline.
+    await check(`${name}-minesweeper-timer-on-hide`, page, async () => {
+      const dialog = await open(page, "games")
+      await requireLiveFrames(page, `${name}-minesweeper-launcher`)
+      // This card swaps React content without navigating. In CI the click
+      // completed, but Playwright's implicit navigation wait stalled. Wait for
+      // the actual board below, while preserving normal click actionability.
+      await page.getByRole("button", { name: "Play Minesweeper", exact: true }).click({ noWaitAfter: true })
+      // Every click below needs fresh frames for actionability, and CI's desktop
+      // compositor has stalled after the card swaps in the board. Recover first.
+      const cell = dialog.getByRole("button", { name: "Row 4, column 4: hidden", exact: true })
+      await cell.waitFor(await mountBudget(page, cell, `${name}-minesweeper-mount`))
+      await requireLiveFrames(page, `${name}-minesweeper-board`)
+      await cell.click()
+      const clock = dialog.locator('[aria-label^="Elapsed time "]')
+      await page.waitForTimeout(350)
+      const seconds = async () => Number((await clock.getAttribute("aria-label")).match(/[\d.]+/)[0])
+      assert.ok(await seconds() > 0, "Minesweeper timer did not start")
+      await minimize(page, "games")
+      const before = await seconds()
+      await page.waitForTimeout(750)
+      assert.equal(await seconds(), before, "hidden Minesweeper timer advanced")
+      await restore(page, "games")
+      assert.ok(await seconds() - before < 0.3, "Minesweeper included minimized time")
+      await page.waitForTimeout(350)
+      assert.ok(await seconds() > before, "Minesweeper timer did not resume")
+    })
     await check(`${name}-game-shelf-and-world-arcade`, page, async () => {
       const shelf = await open(page, "games")
       const button = (host, name) => host.getByRole("button", { name, exact: true })
@@ -488,9 +537,24 @@ try {
     await check(`${name}-signal-lost-pause-on-hide`, page, async () => {
       const world = await open(page, "world")
       await world.getByRole("button", { name: "Arcade", exact: true }).click()
-      await world.getByRole("button", { name: "Play Signal Lost", exact: true }).click()
+      const cabinet = world.getByRole("button", { name: "Play Signal Lost", exact: true })
+      await cabinet.waitFor()
+      const city = await world.locator('iframe[title="RAFFI WORLD"]').elementHandle()
+      const painted = () => city.evaluate(node => !!node.contentDocument?.querySelector("#boot.scene-ready"))
+      const alreadyPainted = await painted()
+      await requireLiveFrames(page, `${name}-signal-lost-launcher`)
+      await cabinet.evaluate(button => button.addEventListener("click", () => {
+        window.__floorMountedAtClick = !!document.querySelector('iframe[title="Walk around Willow Place Arcade Bar"]')
+      }, { once: true, capture: true }))
+      await cabinet.click()
+      console.info(name, "Arcade shortcut", await page.evaluate(() => window.__floorMountedAtClick) ? "with floor" : "before floor")
+      // Let the camera finish entering the cabinet. Frames from the floor
+      // don't establish that the new game surface is painting.
+      await cabinet.waitFor({ state: "detached" })
+      await requireLiveFrames(page, `${name}-signal-lost-board`)
       const game = world.locator('[data-game="signal-lost"]')
-      await game.getByRole("button", { name: "Enter the substation", exact: true }).click()
+      const start = game.getByRole("button", { name: "Enter the substation", exact: true })
+      await start.click(await mountBudget(page, start, `${name}-signal-lost-mount`))
       await page.waitForTimeout(200)
       await minimize(page, "world")
       await page.waitForFunction(() => document.querySelector('[data-game="signal-lost"]')?.getAttribute("data-phase") === "paused")
@@ -503,32 +567,15 @@ try {
       assert.equal(await game.getAttribute("data-phase"), "paused")
       await game.getByRole("button", { name: "Resume transmission", exact: true }).click()
       await game.getByRole("button", { name: "Pause Signal Lost", exact: true }).waitFor()
-    })
-    await check(`${name}-minesweeper-timer-on-hide`, page, async () => {
-      const dialog = await open(page, "games")
-      await requireLiveFrames(page, `${name}-minesweeper-launcher`)
-      // This card swaps React content without navigating. In CI the click
-      // completed, but Playwright's implicit navigation wait stalled. Wait for
-      // the actual board below, while preserving normal click actionability.
-      await page.getByRole("button", { name: "Play Minesweeper", exact: true }).click({ noWaitAfter: true })
-      // Every click below needs fresh frames for actionability, and CI's desktop
-      // compositor has stalled after the card swaps in the board. Recover first.
-      const cell = dialog.getByRole("button", { name: "Row 4, column 4: hidden", exact: true })
-      await cell.waitFor()
-      await requireLiveFrames(page, `${name}-minesweeper-board`)
-      await cell.click()
-      const clock = dialog.locator('[aria-label^="Elapsed time "]')
-      await page.waitForTimeout(350)
-      const seconds = async () => Number((await clock.getAttribute("aria-label")).match(/[\d.]+/)[0])
-      assert.ok(await seconds() > 0, "Minesweeper timer did not start")
-      await minimize(page, "games")
-      const before = await seconds()
-      await page.waitForTimeout(750)
-      assert.equal(await seconds(), before, "hidden Minesweeper timer advanced")
-      await restore(page, "games")
-      assert.ok(await seconds() - before < 0.3, "Minesweeper included minimized time")
-      await page.waitForTimeout(350)
-      assert.ok(await seconds() > before, "Minesweeper timer did not resume")
+      assert.equal(await painted(), alreadyPainted, "the hidden city submitted its first frame under Signal Lost")
+      if (name === "phone") {
+        await world.getByRole("button", { name: "Back to city", exact: true }).click()
+        const frame = await city.contentFrame()
+        await frame.locator("#boot.scene-ready").waitFor({ state: "attached", timeout: 120000 })
+        assert.equal(await city.evaluate(node => node.isConnected && !node.hasAttribute("aria-hidden")), true,
+          "Back to city must resume the same visible iframe")
+        console.info("PASS phone city return", alreadyPainted ? "warm" : "deferred first frame")
+      }
     })
     if (name === "desktop" || name === "phone") await check(`${name}-world-frame-preservation`, page, async () => {
       const dialog = await open(page, "world", "&debug=1&auto=1&seed=FIXED&lowfi=1")
@@ -566,6 +613,62 @@ try {
       await task(page, "world").waitFor({ state: "detached" })
       assert.ok(await handle.evaluate((node) => node.isConnected), "World close destroyed persistent iframe")
       await dialog.waitFor({ state: "hidden" })
+      if (name === "phone") {
+        // A fresh tape should put this same World on the grid. A hidden,
+        // closed window has no active gamepad or keyboard to drive it there.
+        const button = (host, name) => host.getByRole("button", { name, exact: true })
+        await button(page, "Zoom Out").tap()
+        const room = page.getByRole("dialog", { name: "Raffi’s room", exact: true })
+        await button(room, "Explore").tap({ timeout: 90000 })
+        const list = page.getByRole("listbox", { name: "Explore" })
+        await list.press("t")
+        await list.press("Enter")
+        await button(room, "Hicks VHS").tap({ timeout: 60000 })
+        await button(room, "Run Hicks Hook").tap()
+        await frame.locator('#hicks[data-stage="ready"]').waitFor({ timeout: 60000 })
+        assert.equal(await frame.evaluate(() => window.__windowQaToken), token, "the tape reloaded World")
+        await requireLiveFrames(page, "phone-tv-to-hicks")
+        await page.screenshot({ path: `${out}/phone-tv-to-hicks.png` })
+      }
+    })
+    if (name === "phone") await check("phone-arcade-before-city-start", page, async () => {
+      // A fast runner can paint the whole city before the first Arcade tap.
+      // Hold only the real map request until the player has covered the city.
+      const map = "**/world/data/world.json"
+      let release, mapHeld = false
+      const covered = new Promise(resolve => { release = resolve })
+      await page.route(map, async route => {
+        mapHeld = true
+        await covered
+        await route.continue()
+      })
+      try {
+        const world = await open(page, "world", "&lowfi=1&seed=FIXED")
+        const city = await world.locator('iframe[title="RAFFI WORLD"]').elementHandle()
+        const frame = await city.contentFrame()
+        await frame.waitForFunction(() => document.getElementById("boot-progress")?.style.width,
+          null, { polling: 100, timeout: 60000 })
+        await world.getByRole("button", { name: "Arcade", exact: true }).click()
+        await world.getByRole("button", { name: "Play Signal Lost", exact: true }).waitFor()
+        assert.equal(await city.getAttribute("aria-hidden"), "true")
+        assert.ok(mapHeld, "cold launch must exercise the pending map request")
+        release()
+        // The hidden iframe can still build the menus, but has no RAF clock.
+        await frame.waitForFunction(() => parseFloat(document.getElementById("boot-progress").style.width) >= 94,
+          null, { polling: 100, timeout: 120000 })
+        // Staying on the floor must still open the walkable room. The six
+        // shortcuts alone are available even if WebGL never starts.
+        await world.getByRole("button", { name: "Next cabinet", exact: true }).waitFor({ timeout: 60000 })
+        await page.screenshot({ path: `${out}/phone-cold-arcade.png`, timeout: 60000 })
+        await requireLiveFrames(page, "phone-cold-arcade")
+        assert.equal(await frame.locator("#boot.scene-ready").count(), 0, "city drew under the Arcade")
+        await world.getByRole("button", { name: "Back to city", exact: true }).click()
+        await frame.locator("#boot.scene-ready").waitFor({ state: "attached", timeout: 120000 })
+        assert.equal(await city.evaluate(node => node.isConnected && !node.hasAttribute("aria-hidden")), true)
+      } finally {
+        release()
+        await page.unroute(map)
+      }
     })
     await context.close()
   }

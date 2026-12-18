@@ -1,4 +1,5 @@
 import { trafficBodiesOverlap } from './traffic-core.js'
+import { sampleHook } from './hicks-tape-core.js'
 
 /** Hicks Hook. Metres in world space, seconds on the simulation clock.
  * Race along the public spur and around either side of its painted bulb. */
@@ -10,6 +11,7 @@ export function startHook(course, best = null) {
   return {
     course, best, stage: 'ready', side: 0, elapsed: 0, split: null, braking: false,
     x: course.x, z: course.grid, reason: '', personalBest: false,
+    frames: [[0, 0, 0, 0, 0]],
   }
 }
 
@@ -39,6 +41,24 @@ export function hookProgress(saved, run) {
     ? '1/2 · Enter on the ' + missing + ' for gold.'
     : 'Finish both ways for a gold record on the grid.'
   return { sides, left, right, unlocked, missing, detail }
+}
+
+// Approach cues use local X, with the driver's left at positive X.
+// Paint only. Both lines stay open and no timing or contact rule uses these marks.
+export function hookGrooves(course, missing) {
+  const grooves = []
+  for (const side of [-1, 1]) {
+    const gold = missing === (side === 1 ? 'left' : 'right')
+    const width = gold ? .24 : .14
+    for (let i = 0; i < 6; i++) {
+      const a = i / 6, b = (i + (gold ? .69 : 1)) / 6
+      for (const edge of [0, .39]) {
+        const point = (t, offset) => [side * (1.29 + edge + 1.67 * t * t + offset), course.grid + 16 + 12 * t]
+        grooves.push({ gold, corners: [point(a, 0), point(a, width), point(b, width), point(b, 0)] })
+      }
+    }
+  }
+  return grooves
 }
 
 function miss(run, reason) {
@@ -101,10 +121,14 @@ export function stepHook(run, car, dt) {
     run.stage = 'finish'
     run.elapsed = time
     run.personalBest = !run.best || time < run.best.time
+    run.x = c.x + crossingX(c.grid)
+    run.z = c.grid
+    sampleHook(run, car)
     return
   }
   run.elapsed += dt
   if (run.elapsed > 90) miss(run, 'Time up')
+  else sampleHook(run, car)
 }
 
 // Leave grip for the turn-in and the change of direction on exit. A

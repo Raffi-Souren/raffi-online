@@ -157,3 +157,18 @@ test('failed import and failed launch both remove the loading screen and resume 
     assert.equal(events.at(-1), 'resume')
   }
 })
+
+test('the pier and phone share a catch log and best run only within one city visit', async () => {
+  const logs = []
+  const board = () => visit(() => ({ openEastRiver({ log }) { logs.push(log) } })).trip
+  const trip = board()
+  await trip.board()
+  logs[0].catches.set('Bluefish', 48)
+  logs[0].best = 52
+  await trip.board()
+  assert.equal(logs[1].catches.get('Bluefish'), 48)
+  assert.equal(logs[1].best, 52)
+  await board().board()
+  assert.equal(logs[2].catches.size, 0)
+  assert.equal(logs[2].best, null)
+})

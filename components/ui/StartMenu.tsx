@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useRef, type CSSProperties, type MouseEvent } from "react"
-import { X, ZoomOut } from "lucide-react"
+import { PawPrint, X, ZoomOut } from "lucide-react"
 
 interface StartMenuProps {
   onZoomOut: () => void
@@ -10,9 +10,11 @@ interface StartMenuProps {
   onClose: () => void
   onOpenWindow: (windowName: string) => void
   onShowWelcome?: () => void
+  marniHidden: boolean
+  onToggleMarni: () => void
 }
 
-export default function StartMenu({ isOpen, onClose, onOpenWindow, onShowWelcome, onZoomOut, onFeedback }: StartMenuProps) {
+export default function StartMenu({ isOpen, onClose, onOpenWindow, onShowWelcome, onZoomOut, onFeedback, marniHidden, onToggleMarni }: StartMenuProps) {
   const firstItemRef = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
@@ -210,21 +212,25 @@ export default function StartMenu({ isOpen, onClose, onOpenWindow, onShowWelcome
         <div
           style={{
             backgroundColor: "#1e40af",
-            padding: "0.5rem 1rem",
+            padding: "0 1rem 0 0.5rem",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
             borderBottomLeftRadius: "0.375rem",
             borderBottomRightRadius: "0.375rem",
             flexShrink: 0,
           }}
         >
-          <div
-            style={{
-              color: "white",
-              fontSize: "0.75rem",
-              textAlign: "center",
-            }}
+          <button
+            type="button"
+            role="menuitem"
+            onClick={onToggleMarni}
+            {...hover}
+            style={{ ...itemBase, display: "flex", alignItems: "center", gap: 6, height: 44, padding: "0 8px", fontSize: 12 }}
           >
-            v303
-          </div>
+            <PawPrint size={15} aria-hidden /> {marniHidden ? "Show Marni" : "Hide Marni"}
+          </button>
+          <span style={{ color: "white", fontSize: 12 }}>v303</span>
         </div>
       </div>
     </div>

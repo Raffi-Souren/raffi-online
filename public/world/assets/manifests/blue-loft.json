@@ -27,8 +27,8 @@
     {
       "path": "game/loft-keeper.js",
       "art": "Keeper, folded note, painted feather and tomato models",
-      "bytes": 17861,
-      "sha256": "516877325c991ad8930c270028eb82c237cfdc74b973c5f2f56dc62b139fe978"
+      "bytes": 19395,
+      "sha256": "4aaba8388bfcd219b99084f1741770d838f2cc74eb63d35e13629a7d3744259c"
     },
     {
       "path": "game/loft-poses.js",
