@@ -311,6 +311,9 @@ test('a car rolling away after an exit can still strike a pole without shaking t
   enterVehicle(v)
   v.speed = 18
   v.boosting = true
+  v.longitudinalAccel = 5
+  v.lateralAccel = 2
+  v.brakePressure = .5
   v.surge = .4
   v.nitro = .2
   world.add({ type: 'circle', tag: 'streetlight-modern', x: 0, z: 6, r: .18 })
@@ -318,6 +321,10 @@ test('a car rolling away after an exit can still strike a pole without shaking t
   t.after(bus.on('sfx', id => sounds.push(id)))
   t.after(bus.on('impact', event => feedback.push(event)))
   assert.ok(exitVehicle(world))
+  assert.equal(v.longitudinalAccel, 0)
+  assert.equal(v.lateralAccel, 0)
+  assert.equal(v.brakePressure, 0)
+  assert.equal(v.speed, 18)
   assert.equal(v.boosting, false)
   assert.equal(v.surge, 0)
   assert.equal(v.nitro, .2)

@@ -239,7 +239,14 @@ function parkRide(v) {
   v.coastingOut = false
   v.coastSidesteps = null
   v.speed = v.lateral = v.angularVel = v.wheel = v.slip = 0
-  v.steeringAngle = v.longitudinalAccel = v.lateralAccel = 0
+  v.steeringAngle = 0
+  releasePedals(v)
+}
+
+// Carry velocity through the handoff, but let the next fixed tick compute
+// fresh suspension loads from the unoccupied car's braking force.
+function releasePedals(v) {
+  v.pedal = v.longitudinalAccel = v.lateralAccel = 0
   v.brakePressure = 0
   v.brakeHold = false
 }
@@ -285,9 +292,11 @@ export function exitVehicle(collisionWorld = null, deliberate = true) {
   player.loco = Object.assign(createLocomotion(v.yaw), velocity)
   v.occupied = false
   if (v.kind === 'car') Object.assign(v, startDrive(v.nitro))
-  v.pedal = 0
-  if (coast) { v.coastingOut = true; coasting.add(v) }
-  else parkRide(v)
+  if (coast) {
+    releasePedals(v)
+    v.coastingOut = true
+    coasting.add(v)
+  } else parkRide(v)
   if (v.kind === 'scooter') {
     v.lean = v.mesh.rotation.z = 0
     animateVehicle(v.mesh, 0, 0, 0, false, v)
