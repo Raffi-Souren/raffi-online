@@ -107,18 +107,21 @@
       "voice": "narrator",
       "speaker": "mentor",
       "delivery": "talk",
+      "touch": "Hold KICK to push. Hold OLLIE, let go, then tap FLIP. Tap EXIT to step off.",
       "text": "Push with W. Hold Space and release to ollie. F flips, E steps off."
     },
     "ride-scooter": {
       "voice": "narrator",
       "speaker": "mentor",
       "delivery": "talk",
+      "touch": "Fast enough to matter, small enough to ignore parking. Tap EXIT to hop off.",
       "text": "Fast enough to matter, small enough to ignore parking. Space or E hops off."
     },
     "ride-car": {
       "voice": "narrator",
       "speaker": "mentor",
       "delivery": "talk",
+      "touch": "Slide up on GAS for a boost. Slip past traffic to fill the blue bar.",
       "text": "Four doors, one destination. The map will reroute if you wander."
     },
     "onboard-manager-call": {

@@ -953,6 +953,13 @@ for (const [id, name] of [['jump', 'OLLIE'], ['punch', 'GRAB'], ['slide', 'MANUA
     return r.width >= 44 && r.height >= 44 && document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === el
   }), 'board control must be tappable: ' + name)
 }
+// Let the 320 ms step-on clip settle, then check the planted pose.
+await mobile.waitForFunction(async () => {
+  const { player } = await import('/world/game/player.js')
+  const { gfx } = await import('/world/engine/render.js')
+  const { x, z } = gfx.scene.getObjectByName('player-character').position
+  return player.vehicle?.kind === 'skateboard' && Math.hypot(x - player.vehicle.x, z - player.vehicle.z) < .12
+}, null, { timeout: STEP_TIMEOUT })
 await mobile.screenshot({ path: OUT + '/board-controls-phone.png' })
 assert.equal((await mobile.locator('#touch').getAttribute('class') || '').includes('dialogue'), false)
 assert.equal(await mobile.locator('#btn-second').isVisible(), true)

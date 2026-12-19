@@ -1756,3 +1756,6 @@ body.photo-mode #hud, body.photo-mode #side-activities { visibility: hidden; }
 /* The visible EXIT control already covers this prompt on touch. Give the
    live line its slot while balancing, charging or in the air. */
 #hud:has(#touch.skating):has(#skate-line:not([hidden])) #interaction-prompt { visibility: hidden; }
+
+/* Put the active line above the mount tip while it is still speaking. */
+#hud:has(#touch.hidden):has(#subtitle.caption.show) #skate-line { bottom: calc(148px + var(--safe-b)); }

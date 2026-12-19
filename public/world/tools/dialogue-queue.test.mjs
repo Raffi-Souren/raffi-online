@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import test from 'node:test'
 globalThis.location = { search: '' }; globalThis.matchMedia = () => ({ matches: false }); globalThis.window = { devicePixelRatio: 1 }; globalThis.screen = { width: 1280, height: 720 }
-const { data } = await import('../engine/state.js')
+const { data, device } = await import('../engine/state.js')
 data.dialogue = JSON.parse(fs.readFileSync(new URL('../data/dialogue.json', import.meta.url), 'utf8'))
 const { initDialogue, queueDialogue, updateDialogue, advanceDialogue, dismissDialogue, isDialogueBlocking, isDialogueActive } = await import('../game/dialogue.js')
 
@@ -86,4 +86,19 @@ test('a line to read takes over from a passing call at once, and the call still 
   assert.equal(offered, 2, 'a follow-up was lost')
   advanceDialogue()
   assert.equal(isDialogueActive(), false, 'passing lines came back after the line to read')
+})
+
+test('vehicle tips name the live phone controls and keep keyboard instructions on desktop', t => {
+  const touch = device.touch
+  t.after(() => { device.touch = touch })
+  for (const [id, expected] of [['ride-board', /KICK.*OLLIE.*FLIP.*EXIT/], ['ride-car', /GAS/], ['ride-scooter', /EXIT/]]) {
+    device.touch = true
+    queueDialogue(id)
+    assert.match(showing(), expected)
+    dismissDialogue()
+    device.touch = false
+    queueDialogue(id)
+    assert.equal(showing(), data.dialogue.lines[id].text)
+    dismissDialogue()
+  }
 })
