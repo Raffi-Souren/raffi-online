@@ -298,6 +298,14 @@ export function buildRoadGeometry(set, atlas, graph, world, district = null) {
         const walk = strip(center, sign * (hw + sw / 2), end - a, sw)
         const curb = strip(center, sign * hw, end - a, CURB_WIDTH)
         const support = emitPavement(b, colliders, { ...walk, y: SIDEWALK_Y, color: '#ffffff', rect: walkTile }, 12)
+        // The spans already stop at intersections, driveway cuts and gates.
+        // Keep the exact visible curb as a grind target with no extra solid.
+        if (end - a > 2) {
+          const start = strip(a, sign * hw, 0, 0)
+          const finish = strip(end, sign * hw, 0, 0)
+          support.curb = { id: 'curb:' + start.x + ':' + start.z + ':' + end,
+            x1: start.x, z1: start.z, x2: finish.x, z2: finish.z, height: curbH }
+        }
         b.box({ ...curb, y: curbH / 2, h: curbH, color: '#b4b0a4', rect: atlas.uv('white'),
           faces: s.horizontal ? ['up', 'south', 'north'] : ['up', 'east', 'west'] })
         if (curbH === SIDEWALK_Y) {

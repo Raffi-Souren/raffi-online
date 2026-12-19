@@ -165,3 +165,43 @@ test('the HUD leads through the sports gate and retires a short turn as the walk
     assert.ok(ahead.z < here.z, 'a recalculation at the gate should keep going into the park')
   }
 })
+
+test('the concrete park matches the wheel supports from the kickers through the quarterpipe lip', () => {
+  const mesh = scene.getObjectByName('waterfront-skate-rails')
+  const ray = new THREE.Raycaster()
+  const bank = collision.all.filter(c => c.type === 'ramp' && c.tag?.startsWith('skate-') && c.tag !== 'skate-plaza-floor')
+  assert.equal(bank.filter(c => c.tag.startsWith('skate-kicker')).length, 2)
+  assert.equal(bank.find(c => c.tag === 'skate-stairs-five').steps, 5)
+  const quarter = bank.filter(c => c.tag.startsWith('skate-quarter'))
+  assert.equal(quarter.length, 8)
+  assert.ok(Math.abs(quarter.at(-1).baseHeight + quarter.at(-1).h - world.skatePark.ground.height - 2.2) < 1e-6)
+  for (const c of bank) {
+    const x = c.x + .56
+    for (let i = 0; i < 5; i++) {
+      const z = c.z + c.d * ((i + .5) / 5 - .5)
+      ray.set(new THREE.Vector3(x, 5, z), new THREE.Vector3(0, -1, 0))
+      const hit = ray.intersectObject(mesh)[0]
+      const floor = resolveCircle(collision, x, z, .1)
+      assert.equal(floor.hit, false, c.tag)
+      assert.ok(hit && Math.abs(hit.point.y - floor.y) < .001, c.tag + ' at ' + z)
+    }
+  }
+  assert.ok(mesh.geometry.index.count / 3 < 1000)
+})
+
+test('street grind targets follow cut pavement and rotated benches without duplicating district seams', () => {
+  const rails = collision.skateRails
+  assert.equal(new Set(rails.map(r => r.id)).size, rails.length)
+  assert.ok(rails.filter(r => r.id.startsWith('curb:')).length > 100)
+  const benches = collision.all.filter(c => c.tag === 'bench' || c.tag === 'park-bench')
+  assert.ok(benches.length > 2)
+  for (const c of benches) {
+    const r = rails.find(rail => rail.id === c.skateRailId)
+    assert.ok(Math.abs(Math.hypot(r.x2 - r.x1, r.z2 - r.z1) - 2 * c.hx) < .001)
+  }
+  for (const c of collision.all.filter(c => c.curb)) {
+    const r = c.curb
+    assert.equal(r.height, world.roadGraph.curbHeight)
+    assert.ok(Math.abs(Math.hypot(r.x2 - r.x1, r.z2 - r.z1) - Math.max(c.w, c.d)) < .001)
+  }
+})

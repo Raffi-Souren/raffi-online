@@ -147,6 +147,7 @@ export function emitProp(set, atlas, propsData, name, x, y, z, ry = 0, rng = nul
       type: 'box',
       x, z,
       hx: def.collide.w / 2,
+      ...(name === "bench" ? { seatY: y + .52 } : {}),
       hz: def.collide.d / 2,
       ry,
       tag: name,
