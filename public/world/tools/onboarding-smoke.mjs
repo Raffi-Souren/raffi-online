@@ -203,12 +203,12 @@ assert.match(await desktop.locator('#interaction-prompt').textContent(), /SPACE.
 await pressKey(desktop, 'Space')
 await waitGameFrames(desktop)
 assert.equal((await desktop.evaluate(() => window.RAFFI_WORLD.getState())).player.vehicle, 'skateboard')
-assert.match(await desktop.locator('#interaction-prompt').textContent(), /SPACE \/ E.*EXIT SKATEBOARD/s)
+assert.match(await desktop.locator('#interaction-prompt').textContent(), /E.*EXIT SKATEBOARD/s)
 
 // A visible EXIT affordance must be live immediately, and the same parked
 // ride must be available again as soon as the player steps off. This guards
 // the complete mount -> exit -> remount state cycle, not merely first mount.
-await pressKey(desktop, 'Space')
+await pressKey(desktop, 'e')
 await waitGameFrames(desktop)
 assert.equal(
   (await desktop.evaluate(() => window.RAFFI_WORLD.getState())).player.vehicle,
@@ -222,6 +222,21 @@ assert.equal(
   'skateboard',
   'same skateboard could not be remounted after exit'
 )
+// Read the actual 60 Hz charge and flight. A quick Space press to mount
+// cannot auto-fire the ollie, even on a slow software renderer.
+await desktop.evaluate(async () => { window.__BOARD__ = (await import('/world/game/player.js')).player })
+assert.equal(await desktop.evaluate(() => window.__BOARD__.skate.charge), null)
+await desktop.keyboard.down('Space')
+await waitGameTime(desktop, .4)
+assert.equal(await desktop.evaluate(() => window.__BOARD__.skate.charge), .35)
+assert.match(await desktop.locator('#skate-line').innerText(), /RELEASE TO POP/)
+await desktop.keyboard.up('Space')
+await desktop.waitForFunction(() => window.__BOARD__.vehicle?.boardAirborne &&
+  window.__BOARD__.skatePose.boardHop > .4, null, { timeout: STEP_TIMEOUT })
+assert.equal((await desktop.evaluate(() => window.RAFFI_WORLD.getState())).player.vehicle, 'skateboard')
+await desktop.screenshot({ path: OUT + '/board-ollie-desktop.png' })
+await waitGameTime(desktop, 1)
+assert.equal(await desktop.evaluate(() => window.__BOARD__.vehicle.boardAirborne), false)
 const beforeBoard = await desktop.evaluate(() => window.RAFFI_WORLD.getState().player)
 await desktop.keyboard.down('w')
 await waitGameTime(desktop, 1.8)
@@ -232,13 +247,13 @@ assert.ok(boardDistance > 2.5, `skateboard did not move (${boardDistance.toFixed
 assert.match(await desktop.locator('#objective').textContent(), /DEAL CLOCK/)
 
 await desktop.evaluate(() => window.RAFFI_WORLD.dismissDialogue())
-await pressKey(desktop, 'Space')
+await pressKey(desktop, 'e')
 await waitGameFrames(desktop)
 const movingBoardExit = await desktop.evaluate(() => window.RAFFI_WORLD.getState().player)
 assert.equal(
   movingBoardExit.vehicle,
   null,
-  'Space did not dismount the skateboard'
+  'E did not dismount the skateboard'
 )
 assert.equal(movingBoardExit.speed, 0, 'skateboard velocity leaked into on-foot movement')
 assert.match(await desktop.locator('#interaction-prompt').textContent(), /RIDE SKATEBOARD/)
@@ -249,7 +264,7 @@ assert.equal(
   'skateboard',
   'moving skateboard could not be remounted after exit'
 )
-await pressKey(desktop, 'Space')
+await pressKey(desktop, 'e')
 await waitGameFrames(desktop)
 assert.equal((await desktop.evaluate(() => window.RAFFI_WORLD.getState())).player.vehicle, null)
 
@@ -887,6 +902,15 @@ assert.equal(
 // Ride/manager captions are nonblocking: they must not turn GAS into NEXT or
 // hide the driving controls while the mission clock continues.
 assert.match(await mobile.locator('#btn-action').textContent(), /KICK/)
+for (const [id, name] of [['jump', 'OLLIE'], ['punch', 'GRAB'], ['slide', 'MANUAL'], ['second', 'FLIP']]) {
+  const button = mobile.locator('#btn-' + id)
+  assert.equal(await button.innerText(), name)
+  assert.ok(await button.evaluate(el => {
+    const r = el.getBoundingClientRect()
+    return r.width >= 44 && r.height >= 44 && document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === el
+  }), 'board control must be tappable: ' + name)
+}
+await mobile.screenshot({ path: OUT + '/board-controls-phone.png' })
 assert.equal((await mobile.locator('#touch').getAttribute('class') || '').includes('dialogue'), false)
 assert.equal(await mobile.locator('#btn-second').isVisible(), true)
 assert.equal(await mobile.locator('#btn-radio').isVisible(), true)

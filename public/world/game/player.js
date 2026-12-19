@@ -7,15 +7,14 @@
  */
 
 import * as THREE from 'three'
-import { state, data, clamp, bus, device } from '../engine/state.js'
+import { state, data, clamp, bus } from '../engine/state.js'
 import { cam, movementBasis, getCameraMode } from '../engine/camera.js'
 import { resolveCircle, slideCircle, clampToBounds, stepVehicle } from '../engine/physics.js'
 import { actorCollisionBodies } from '../engine/actor-collisions.js'
 import { makePed, animatePed } from '../gen/peds.js'
-import { stepKickflip, recoverBoard, catchGrind, stepGrind, grindPoints } from './skate-core.js'
-import { bankTrick } from './life.js'
+import { quickFlip, resetBoard, stepSkating } from './skating.js'
 import { makeVehicle, animateVehicle } from '../gen/vehicles.js'
-import { createLocomotion, movementTuning, stepLocomotion, withinCoyote } from './locomotion-core.js'
+import { createLocomotion, movementTuning, stepLocomotion } from './locomotion-core.js'
 import { LOFT } from './loft-layout-core.js'
 import { createTraversal, finishTraversal, footStairs, nearLoft, prepareTraversal, standingSurface, traversalCollision } from './traversal-core.js'
 import { canBump, planBump } from './bump-core.js'
@@ -50,6 +49,7 @@ export const player = {
   grind: null,
   skateLanding: null,
   skatePose: null,
+  skate: null,
   trickScore: 0,
   trickChain: 0,
   /** Clean distance in metres, per rail for this visit. */
@@ -70,14 +70,6 @@ export const player = {
   wallContact: false,
   /** When the board last left a rail; a pop shortly after still counts (coyote time). */
   grindLeftAt: -Infinity,
-}
-
-const KICKFLIP = {
-  name: 'kickflip',
-  duration: 0.92,
-  hop: 0.57,
-  boost: 0.8,
-  minSpeed: 1.2,
 }
 
 function resetTraversal(disarm = false) {
@@ -215,6 +207,7 @@ export function enterVehicle(v, handoff = null) {
   v.brakeHold = false
   v.brakePressure = 0
   player.vehicle = v
+  if (v.kind === 'skateboard') resetBoard(player, v)
   state.mode = 'vehicle'
   state.player.vehicle = v.archetypeId
   state.player.mountCameraHeight = v.cameraHeight
@@ -225,36 +218,8 @@ export function enterVehicle(v, handoff = null) {
   return true
 }
 
-/**
- * Start a skateboard kickflip if moving and not already tricking.
- * @returns {boolean} whether the trick began
- */
 export function tryKickflip() {
-  const v = player.vehicle
-  if (!v || v.kind !== 'skateboard') return false
-  if (player.grind) { finishGrind(grindPoints(player.grind)); return true }
-  // Coyote time: a pop just after rolling off the end of a rail still lands the
-  // trick, even though the landing from the rail has begun.
-  const offRail = player.skateLanding?.fromRail && withinCoyote(player.grindLeftAt, state.time, movementTuning(data.movement).coyoteMs)
-  if (player.trick || (player.skateLanding && !offRail)) return false
-  if (Math.abs(v.speed) < KICKFLIP.minSpeed) return false
-  if (offRail) player.skateLanding = null
-
-  player.trick = {
-    name: KICKFLIP.name,
-    t: 0,
-    duration: KICKFLIP.duration,
-    hop: KICKFLIP.hop,
-    boost: KICKFLIP.boost,
-    rollSpeed: Math.abs(v.speed),
-  }
-  // Pop forward a bit mid-trick energy.
-  v.speed = Math.sign(v.speed || 1) * Math.min(
-    Math.abs(v.speed) + KICKFLIP.boost * 0.35,
-    (v.handling?.topSpeed || 12) * 1.15
-  )
-  bus.emit('toast', 'KICKFLIP…')
-  return true
+  return quickFlip(player)
 }
 
 export function isBoardTrickActive() {
@@ -319,8 +284,7 @@ export function exitVehicle(collisionWorld = null) {
     v.y = v.boardGround ?? v.y
     v.mesh?.position.set(v.x, v.y, v.z)
     v.mesh?.rotation.set(0, v.yaw, 0, 'YXZ')
-    player.trickChain = 0
-    player.lastLanding = -Infinity
+    resetBoard(player, v)
   }
   if (v.mesh?.userData?.suspension) animateVehicle(v.mesh, 0, 0, 0, false, v)
   v.stuckFrames = 0
@@ -565,19 +529,21 @@ export function settlePlayerContacts(world) {
 
 function updateDriving(dt, input, world, beatPhase = 0, traffic) {
   const v = player.vehicle
-  if (player.grind) {
-    const ride=stepGrind(player.grind,dt,input.move.x,input.brake)
-    v.x=ride.x;v.z=ride.z;v.y=ride.height;v.yaw=ride.yaw;v.speed=player.grind.speed
-    player.skatePose={crouch:.16,balance:player.grind.balance,riderHop:0,boardHop:0}
-    v.mesh.position.set(v.x,v.y,v.z);v.mesh.rotation.set(0,v.yaw,0,'YXZ')
-    Object.assign(state.player,{x:v.x,y:v.y,z:v.z,yaw:v.yaw,speed:v.speed,vx:Math.sin(v.yaw)*v.speed,vz:Math.cos(v.yaw)*v.speed})
-    syncRiderVisual(v);syncMarker(v.x,v.y,v.z,1)
-    if (ride.done) finishGrind(ride.points)
-    else cueGrind(player.grind, input.padActive)
+  if (v.kind === 'skateboard') {
+    const nearby = actorCollisionBodies(player.group.parent?.children, v.x, v.z, v.mesh, 18, v.y || 0)
+    stepSkating(player, world, nearby, input, dt)
+    const sin = Math.sin(v.yaw), cos = Math.cos(v.yaw)
+    Object.assign(state.player, {
+      x: v.x, y: v.y, z: v.z, yaw: v.yaw, speed: Math.abs(v.speed),
+      vx: sin * v.speed + cos * v.lateral, vz: cos * v.speed - sin * v.lateral,
+    })
+    if (!v.boardAirborne && !v.grinding) animateVehicle(v.mesh, dt, v.speed, 0, false, v)
+    syncRiderVisual(v)
+    if (v.riderVisible && player.ped) animatePed(player.ped, data.npcs, 'skate', dt, Math.abs(v.speed), beatPhase, player.skatePose)
+    syncMarker(v.x, v.y, v.z, 1.08)
     return
   }
-  const inputMag = Math.hypot(input.move.x, input.move.y)
-  const microRide = v.kind === 'skateboard' || v.kind === 'scooter'
+  const microRide = v.kind === 'scooter'
 
   // Steering belongs to the ride in every view, as in a real car: D turns the
   // nose to the driver's right whichever way the car faces on screen, and
@@ -590,29 +556,12 @@ function updateDriving(dt, input, world, beatPhase = 0, traffic) {
   // (a second one swallowed the first quarter of thumb travel on a phone).
   const steer = clamp(-(input.drive?.x ?? input.move.x), -1, 1)
 
-  // Only a board kicks off on a sideways push. A scooter can steer at
-  // rest without a sideways stick or a held A/D key also opening the motor.
-  const tricking = !!player.trick
-  const recovering = player.skateLanding && !player.skateLanding.fromRail
-  const flying = !!player.trick?.air && !player.trick.contact
-  const aimThrottle = v.kind === 'skateboard' && input.brake < 0.05 && inputMag > 0.15 ? inputMag : 0
   const ctl = {
-    throttle: Math.max(input.throttle, aimThrottle),
+    throttle: input.throttle,
     brake: input.brake,
     serviceBrake: !microRide,
     steer,
     handbrake: input.handbrake,
-    boardAirborne: flying,
-  }
-  if (tricking || recovering) {
-    // The pop helps clear the rail, but only a real push before takeoff
-    // can add speed to the rollout. Chaining FLIP alone must not accelerate.
-    const pushing = tricking && !player.trick.air && v.speed > 0
-    if (pushing) player.trick.rollSpeed += input.throttle * v.handling.accel * dt
-    ctl.throttle = pushing ? Math.max(input.throttle, clamp((v.speed - 2) * .3, 0, .55)) : 0
-    ctl.brake = 0
-    ctl.handbrake = false
-    ctl.steer = pushing ? steer * .35 : 0
   }
 
   // A held pedal starts taking up drive during the final 120 ms of the
@@ -645,27 +594,17 @@ function updateDriving(dt, input, world, beatPhase = 0, traffic) {
     halfWidth: (v.mesh.userData.width || 1.9) * v.mesh.scale.x / 2,
     halfLength: (v.mesh.userData.length || 4.4) * v.mesh.scale.z / 2,
   } : null
-  const ridingAir = v.kind === 'skateboard' && ((tricking && !player.trick.contact) || player.skateLanding?.fromRail)
-  const contactWorld=ridingAir?{query:(x,z,r,out)=>world.query(x,z,r,out).filter(c=>c.tag!=='skate-rail')}:world
   const handling = car ? damagedHandling(v) : v.handling
   const pedals = car ? damagedControls(ctl, handling) : ctl
   if (car) v.boosting = openNitro(v, pedals, input.boost)
-  stepVehicle(v, handling, pedals, dt, contactWorld, bodies)
+  stepVehicle(v, handling, pedals, dt, world, bodies)
   if (incoming) resolvePedestrians(v, incoming, people, dt)
   else player.sidesteps.clear()
   if (car && v.lastCollider && v.lastImpact > .8) {
     feelProp(v.lastCollider, v.lastNormalX, v.lastNormalZ, v.lastImpact * 1.6, true)
   }
-  if (v.kind !== 'skateboard') feelCarImpact(v.lastImpact || 0, v)
-  const groundHeight = v.y || 0
-  if (v.kind === 'skateboard') v.boardGround = groundHeight
-
+  feelCarImpact(v.lastImpact || 0, v)
   const bounded = clampToBounds(v.x, v.z, data.world.bounds, 6)
-  if (tricking && dt > 0 && (bounded.x !== v.x || bounded.z !== v.z)) {
-    // The map edge has no collider. Count the blocked speed as an impact
-    // so a board pressed against it can't collect points without moving.
-    v.lastImpact = Math.max(v.lastImpact, Math.hypot(v.x - bounded.x, v.z - bounded.z) / dt)
-  }
   if (car) {
     const clipped = v.x !== bounded.x || v.z !== bounded.z
     Object.assign(v, stepDriveBonus(v, traffic, state.time, dt, clipped || v.lastPersonAt === state.time))
@@ -676,71 +615,9 @@ function updateDriving(dt, input, world, beatPhase = 0, traffic) {
   }
   v.x = bounded.x
   v.z = bounded.z
-
-  // Base pose, then trick overlay (kickflip = full spin about the long axis).
-  let hop = 0
-  let flip = 0
-  if (player.trick) {
-    const pose = stepKickflip(player.trick, v, steer, groundHeight, dt)
-    player.skatePose = pose
-    hop = pose.boardHop
-    flip = pose.flip
-    const grind=catchGrind(v,player.trick,data.world.skatePark?.rails)
-    if (grind) {
-      player.grind = grind
-      v.angularVel = v.lateral = 0
-      player.trick = null
-      const best = player.railBests.get(grind.rail.id)
-      bus.emit('toast', `50–50 · ${best ? `BEAT ${best.toFixed(1)} M` : '2 M TO SCORE'} · STEER TO BALANCE`)
-      return
-    }
-    if (pose.rollSpeed != null) v.speed = pose.rollSpeed
-    if (pose.result) {
-      if (pose.result.grade === 'clean') {
-        player.trickChain = state.time - player.lastLanding < 3 ? Math.min(5, player.trickChain + 1) : 1
-        player.lastLanding = state.time
-        const points = 100 * player.trickChain
-        scoreLanding(points, `KICKFLIP LANDED · +${points} · CHAIN ${player.trickChain}`)
-      } else {
-        const bail = pose.result.grade === 'bail'
-        player.trickChain = 0
-        player.skateLanding = { time: 0, bail, angle: pose.yaw, sign: Math.sign(pose.yaw || steer || 1) }
-        v.speed *= bail ? .08 : .65
-        v.angularVel = v.lateral = 0
-        bus.emit('toast', `ROUGH LANDING · ${pose.result.reason}`)
-      }
-      player.trick = null
-      player.skatePose = null
-      hop = 0
-      flip = 0
-    }
-  }
-
-  if (player.skateLanding?.fromRail) {
-    player.skateLanding.time+=dt
-    const f=Math.min(1,player.skateLanding.time/.38)
-    hop=Math.max(0,player.skateLanding.height-groundHeight)*(1-f)+Math.sin(f*Math.PI)*.09
-    player.skatePose={crouch:.13*Math.sin(f*Math.PI),boardHop:hop,riderHop:hop}
-    if(f===1){player.skateLanding=null;player.skatePose=null}
-  } else if (player.skateLanding) {
-    player.skateLanding.time += dt
-    player.skatePose = recoverBoard(player.skateLanding)
-    if (player.skatePose.done) player.skateLanding = player.skatePose = null
-  }
-  v.y = groundHeight + hop
-  const board = v.kind === 'skateboard' ? player.skatePose : null
-  const slide = board?.slide || 0
-  v.mesh.position.set(v.x + slide * Math.cos(v.yaw), v.y, v.z - slide * Math.sin(v.yaw))
-  v.mesh.rotation.order = 'YXZ'
-  v.mesh.rotation.y = v.yaw + (board?.yaw || 0)
-  v.mesh.rotation.x = v.kind === 'skateboard' ? player.skatePose?.pitch || 0 : v.groundPitch || 0
-  // Kickflip: rotate around the board's forward axis (local Z after yaw).
-  v.mesh.rotation.z = flip
-  if (!player.trick) {
-    // The wheels on screen follow the steering rack, not the raw key.
-    animateVehicle(v.mesh, dt, v.speed, Number.isFinite(v.wheel) ? v.wheel : steer, ctl.brake > 0.05, v)
-    v.mesh.rotation.z = car ? v.groundRoll || 0 : v.kind === 'scooter' ? v.lean || 0 : board?.roll || 0
-  }
+  v.mesh.position.set(v.x, v.y, v.z)
+  v.mesh.rotation.set(v.groundPitch || 0, v.yaw, car ? v.groundRoll || 0 : v.lean || 0, 'YXZ')
+  animateVehicle(v.mesh, dt, v.speed, Number.isFinite(v.wheel) ? v.wheel : steer, ctl.brake > 0.05, v)
 
   const p = state.player
   p.x = v.x
@@ -752,11 +629,11 @@ function updateDriving(dt, input, world, beatPhase = 0, traffic) {
   p.vz = Math.cos(v.yaw) * v.speed
 
   if (v.riderVisible) {
-    syncRiderVisual(v, hop, flip)
+    syncRiderVisual(v)
     animatePed(
       player.ped,
       data.npcs,
-      player.trick ? 'idle' : 'idle',
+      'idle',
       dt,
       Math.abs(v.speed) * 0.22,
       beatPhase
@@ -840,63 +717,15 @@ export function carHitCount() {
   return carHits
 }
 
-// Give the rider time to read the catch. Warn once and bring the bank
-// prompt back after a correction, without announcing every metre.
-function cueGrind(grind, padActive) {
-  const flip = padActive ? 'B' : device.touch ? 'FLIP' : 'F'
-  const lean = Math.abs(grind.balance)
-  if (!grind.warned && lean >= .5) {
-    grind.warned = true
-    grind.bankShown = false
-    bus.emit('toast', `STEER ${grind.balance > 0 ? 'LEFT' : 'RIGHT'} · ${flip} TO HOP OFF`)
-  } else if (!grind.bankShown && grind.time >= .55 && lean < .3) {
-    const points = grindPoints(grind)
-    if (!points) return
-    grind.bankShown = true
-    bus.emit('toast', `${points}+ PTS · ${flip} TO BANK`)
-  }
-}
-
-function scoreLanding(points, caption) {
-  player.trickScore += points
-  const cash = bankTrick(points)
-  bus.emit('kickflip', { points })
-  bus.emit('toast', `${caption} · ${player.trickScore} PTS${cash ? ' · +$' + cash : ''}`)
-}
-
-function finishGrind(points) {
-  const v = player.vehicle
-  const grind = player.grind
-  if (!grind || !v) return
-  // A flip into a rail replaces the flat landing. Confirm its XP and gig
-  // bonus only once the rider exits the slide under control.
-  if (points) {
-    // Compare at display precision so a tie never reads as a new record.
-    const metres = Math.floor(grind.distance * 10) / 10
-    const record = metres > (player.railBests.get(grind.rail.id) || 0)
-    if (record) player.railBests.set(grind.rail.id, metres)
-    scoreLanding(points, `CLEAN GRIND · ${metres.toFixed(1)} M${record ? ' BEST' : ''} · +${points}`)
-  } else {
-    player.trickChain = 0
-    bus.emit('toast', Math.abs(grind.balance) > 1 ? 'LOST BALANCE · STEER BACK SOONER'
-      : grind.speed < 1.2 ? 'STALLED · CARRY MORE SPEED' : 'SHORT GRIND · HOLD FOR 2 M')
-  }
-  player.skateLanding = { height: v.y, time: 0, fromRail: true }
-  player.grind = null
-  player.grindLeftAt = points ? state.time : -Infinity
-  v.speed = clamp(v.speed, -grind.rollSpeed, grind.rollSpeed)
-  v.x += Math.sin(v.yaw) * 0.7
-  v.z += Math.cos(v.yaw) * 0.7
-}
-
-function syncRiderVisual(v, hop = 0, flip = 0) {
+function syncRiderVisual(v) {
   if (!v?.riderVisible || !player.group) return
   // Board rotates independently; the rider keeps a balanced upright frame.
   player.group.position.set(v.x, (v.y || 0) + (v.riderHeight || 0), v.z)
   player.group.rotation.order = 'YXZ'
   player.group.rotation.y = v.yaw + (player.skatePose?.yaw || 0) * (1 - (player.skatePose?.spill || 0))
   // Lean the rider, keeping the board flat on the rail.
-  player.group.rotation.z = v.kind === 'scooter' ? v.lean || 0 : (player.skatePose?.balance || 0) * .15
+  const lean = v.grinding || v.boardAirborne || player.skateLanding ? 0 : v.lean || 0
+  player.group.rotation.z = lean + (player.skatePose?.balance || 0) * .15
   player.group.rotation.x = 0
 }
 
@@ -909,7 +738,7 @@ export function movementPrompt(action) {
 /** What the context button should say right now. */
 export function contextAction(vehicles, extraActions = []) {
   if (state.mode === 'vehicle') {
-    const microRide = player.vehicle?.kind === 'skateboard' || player.vehicle?.kind === 'scooter'
+    const microRide = player.vehicle?.kind === 'scooter'
     return {
       label: 'EXIT',
       prompt: 'EXIT ' + (player.vehicle?.label || 'RIDE').toUpperCase(),

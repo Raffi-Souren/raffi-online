@@ -12,6 +12,7 @@
  */
 
 import { settleChassis, settleScooter, surfaceHeight } from './ground-support.js'
+import { stepBoardPush } from './board-ride-core.js'
 import { clamp } from './state.js'
 import { integrateCar, bumperResponse } from './handling-core.js'
 export { carYawTarget } from './handling-core.js'
@@ -455,25 +456,8 @@ function stepScooter(v, h, throttle, brake, steer, dt) {
 
 /** Boards pivot and can kick off in either direction. */
 function stepRide(v, h, throttle, brake, steer, handbrake, dt) {
-  let accel = throttle * h.accel
-  if (brake > 0) {
-    if (v.speed > 0.12) accel -= brake * h.brake
-    else accel -= brake * h.accel * (h.reversePower ?? 0.95)
-  }
-  if (throttle > 0.01 && v.speed < -0.12) accel = throttle * h.brake * 0.85
-  accel -= v.speed * h.drag * 0.12
-  v.speed += accel * dt
-
+  stepBoardPush(v, h, throttle, brake, steer, handbrake, dt)
   const top = Math.max(h.topSpeed, 1)
-  const bottom = -h.reverse
-  if (v.speed > top) v.speed += (top - v.speed) * Math.min(1, dt * 4)
-  if (v.speed < bottom) v.speed += (bottom - v.speed) * Math.min(1, dt * 4)
-
-  if (throttle < 0.01 && brake < 0.01) {
-    const fric = (h.coastFriction ?? 3.4) * dt
-    if (Math.abs(v.speed) < fric) v.speed = 0
-    else v.speed -= Math.sign(v.speed) * fric
-  }
 
   // Boards: a turn-rate model that can pivot from a standstill, as a rider
   // can, with authority falling off toward top speed.
@@ -493,7 +477,8 @@ function stepRide(v, h, throttle, brake, steer, handbrake, dt) {
   v.angularVel += (targetAngular - v.angularVel) * Math.min(1, dt * yawLerp)
   v.yaw += v.angularVel * dt
 
-  const grip = handbrake ? h.handbrakeGrip : h.grip
+  v.lean = clamp(-v.speed * v.angularVel * .08, -.32, .32)
+  const grip = v.powerslide ? h.powerslideGrip : h.grip
   // The tail is thrown out by -angularVel*speed. In reverse that term made the
   // rear swing violently (a big lateral slide when backing up and turning),
   // which read as unpredictable. Damp lateral build-up while reversing so a

@@ -72,6 +72,29 @@ function supportAt(near, x, z, radius, bumpers, index) {
   return lip
 }
 
+/** Skateboards ride on two trucks, not the deck centre. Don't infer a
+ * descending pitch at a lip where one truck has already left the ramp. */
+export function boardSupport(v, world) {
+  const dx = .24 * Math.sin(v.yaw), dz = .24 * Math.cos(v.yaw)
+  const near = world.query(v.x, v.z, .28, scratch)
+  const front = supportAt(near, v.x + dx, v.z + dz, .03)
+  const rear = supportAt(near, v.x - dx, v.z - dz, .03)
+  let ramp = false, quarter = false, uphill = 0
+  for (const c of near) {
+    if (c.type !== 'ramp' || !c.h || c.steps || !c.tag?.startsWith('skate-')) continue
+    // The narrow quarterpipe lip can fall between ticks. Sweep the
+    // front truck to the lip, including a fast step past its final edge.
+    if (c.quarterLip && Math.abs(v.x - c.x) <= c.w / 2 && Math.cos(v.yaw) < 0 &&
+        v.z + dz <= c.z + c.d / 2 && v.z >= c.z - c.d / 2) quarter = true
+    if (surfaceHeight(c, v.x, v.z) <= 0) continue
+    ramp = true
+    quarter ||= !!c.quarterLip
+    uphill = Math.max(uphill, -Math.atan(c.h / c.d) * Math.cos(v.yaw + (c.ry || 0)))
+  }
+  return { height: Math.max(v.y, (front + rear) / 2), quarter, uphill,
+    pitch: Math.abs(front - rear) > .48 ? 0 : -Math.atan2(front - rear, .48), ramp }
+}
+
 /** Two contacts set the deck pitch. Sample the tire before its centre
  * rolls over each lip and bound the pitch at the end of a ramp. */
 export function settleScooter(v, world) {
