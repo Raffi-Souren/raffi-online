@@ -506,7 +506,11 @@ function updatePerspRig(dt, sx, sy, focus, focusY, collisionWorld) {
   if (collisionWorld && cam.boomDistance < close) {
     raisedLens.copy(cam.persp.position)
     raisedLens.y += (driving ? 4 : 1.6) * (1 - cam.boomDistance / close) ** 2
-    const safe = cameraBoomFraction(boomOrigin, raisedLens, boomCandidates, .32, driving)
+    // The normal sweep already bounded X/Z. In this steep recovery view
+    // the near plane points down, so a narrower overhead margin clears the
+    // walker's head. Keep full clearance if a jump lowered the pivot.
+    const padding = !mounted && boomOrigin.y >= focusY + 1.5 ? .20 : .32
+    const safe = cameraBoomFraction(boomOrigin, raisedLens, boomCandidates, padding, driving)
     cam.persp.position.copy(boomOrigin).lerp(raisedLens, safe)
     reach *= safe
   }

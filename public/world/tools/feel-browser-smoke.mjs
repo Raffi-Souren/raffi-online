@@ -422,6 +422,13 @@ try {
   // Look along the Willow Place shopfront after the driver is back on foot.
   // Hold one live pose for both layouts so pedestrians cannot move between shots.
   await place({ x: -434, z: -139.4, yaw: Math.PI / 2 })
+  await page.waitForFunction(() => {
+    const { state, render } = window.__FEEL__
+    const rig = render.gfx.scene.getObjectByName('player-character')
+    const p = state.player
+    return state.mode === 'foot' && window.RAFFI_WORLD.characterStats().animation !== 'exit' &&
+      Math.hypot(p.x + 434, p.z + 139.4) < 1 && Math.hypot(rig.position.x - p.x, rig.position.z - p.z) < .05
+  }, null, { timeout: 60_000 })
   await page.evaluate(() => window.dispatchEvent(new MessageEvent('message', {
     source: window.parent, origin: location.origin, data: { type: 'raffi-world:activity', active: false },
   })))
