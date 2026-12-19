@@ -122,7 +122,7 @@ export function buildLandmarks(set, atlas, propsData, world, districtId) {
             x: cx, y: 23.6, z: cz, w: w * 0.9, h: 3.2, d: len, ry: mid,
             color: '#6e6a62', rect: white, faces: ['east', 'west', 'south', 'north', 'up'],
           })
-          colliders.push({ type: 'box', x: cx, z: cz, hx: w / 2, hz: len / 2, ry: mid, tag: 'stadium' })
+          colliders.push({ type: 'box', x: cx, z: cz, hx: w / 2, hz: len / 2, ry: mid, height: 25.2, tag: 'stadium' })
         }
         for (let i = 0; i < 6; i++) {
           const a = (i / 6) * Math.PI * 2 + 0.4
@@ -156,7 +156,7 @@ export function buildLandmarks(set, atlas, propsData, world, districtId) {
           x: lm.at.x, y: h * 0.55, z: lm.at.z + w / 2 + 0.2, w: 22, h: 5,
           color: '#ffffff', rect: atlas.uv('sign-lobby'), emissive: true,
         })
-        colliders.push({ type: 'box', x: lm.at.x, z: lm.at.z, hx: w / 2, hz: w / 2, tag: 'tower' })
+        colliders.push({ type: 'box', x: lm.at.x, z: lm.at.z, hx: w / 2, hz: w / 2, height: h, tag: 'tower' })
         break
       }
 
@@ -206,6 +206,7 @@ export function buildLandmarks(set, atlas, propsData, world, districtId) {
           color: '#ffffff', rect: atlas.uv(isClub ? 'sign-club' : 'sign-records'), emissive: true,
         })
         const frontZ = lm.at.z - d / 2
+        const overhangs = []
         const trim = isClub ? '#6f596b' : '#b5a081'
         set.opaque.box({
           x: lm.at.x, y: 12.1, z: lm.at.z, w: w + 0.8, h: 0.55, d: d + 0.8,
@@ -213,6 +214,7 @@ export function buildLandmarks(set, atlas, propsData, world, districtId) {
         })
         for (const side of [-1, 1]) {
           const x = lm.at.x + side * w * 0.26
+          overhangs.push({ type: 'box', tag: 'awning', x, z: frontZ - 1.11, hx: w * .18, hz: 1.11, y: 5.95, height: 1.15 })
           set.opaque.billboard({
             x, y: 3.8, z: frontZ - 0.12, w: w * 0.34, h: 5.5, ry: Math.PI,
             color: isClub ? '#344453' : '#ffffff', rect: atlas.uv(isClub ? 'glasspane' : 'record-window'),
@@ -230,7 +232,7 @@ export function buildLandmarks(set, atlas, propsData, world, districtId) {
           x: lm.at.x, y: 6.7, z: frontZ - 0.15, w: 4.4, h: 0.3, ry: Math.PI,
           color: isClub ? '#eda5b6' : '#e6be7b', rect: white, emissive: true,
         })
-        colliders.push({ type: 'box', x: lm.at.x, z: lm.at.z, hx: w / 2, hz: d / 2, tag: lm.type })
+        colliders.push({ type: 'box', x: lm.at.x, z: lm.at.z, hx: w / 2, hz: d / 2, height: 12.4, tag: lm.type, overhangs })
         if (isClub) {
           groundProp('neon-pole', lm.at.x - w / 2 - 3, lm.at.z - d / 2 + 6, 0, rng)
           groundProp('neon-pole', lm.at.x + w / 2 + 3, lm.at.z - d / 2 + 6, 0, rng)

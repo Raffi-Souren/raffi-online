@@ -107,6 +107,7 @@ export function buildBrownstoneRow(set, atlas, row, tag = 'brownstone') {
     const stone = identity === 'records' ? '#345047' : identity === 'club' ? '#34323c' : ['#99826a', '#ad9679', '#968470', '#baab91'][house % 4]
     const trim = house % 2 ? '#c0b097' : '#ae9a7e'
     const retail = !!row.retail
+    const overhangs = []
     const doorX = identity ? 0 : width * 0.29
     const openings = []
     if (identity === 'records') {
@@ -241,10 +242,14 @@ export function buildBrownstoneRow(set, atlas, row, tag = 'brownstone') {
       set.opaque.quad(canopy, awningColor, white)
       set.opaque.quad([...canopy].reverse(), awningColor, white)
       panel({ y: 2.78, z: f+1.2, w: width-0.3, h: 0.3, color: awningColor })
+      // Keep the awning's camera volume on the facade, out of the walker's
+      // two-dimensional collision hash. The sidewalk stays open underneath.
+      overhangs.push({ type: 'box', tag: 'awning', ...point(0, 2.61, f + .61), hx: width / 2 - .11, hz: .61, ry: yaw, height: .63 })
       const signTile = row.signTile || 'shop-'+[0,3,5,1,4][house%5]
       const signPoint = identity ? point(0,3.52,f+0.307) : point(0,2.78,f+1.217)
       atlas.signSources?.push({ ...signPoint, text: atlas.signLabels?.[signTile] || 'RECORDS', w: identity ? Math.min(width-1.1,8.5) : Math.min(width-0.5,4), h: identity ? 0.65 : 0.23, yaw, color: awningColor })
       if (identity) {
+        overhangs.push({ type: 'box', tag: 'fascia', ...point(0, 3.11, f + .15), hx: (width - .6) / 2, hz: .16, ry: yaw, height: .82 })
         box({ y: 3.52, z: f+0.13, w: width-0.6, h: 0.82, d: 0.32, color: awningColor })
         panel({ x: 1.2, y: 1.62, z: f+0.018, w: 0.62, h: 0.85, color: '#ffffff', rect: atlas.uv('music-flyer') })
         const lightPoint = point(0,2.63,f+0.9)
@@ -256,6 +261,7 @@ export function buildBrownstoneRow(set, atlas, row, tag = 'brownstone') {
         // opaque slabs. All dimensions share the 3.05m storey spacing.
         for (let floor=1;floor<floors;floor++) {
           const y = 1.5+floor*floorHeight
+          overhangs.push({ type: 'box', tag: 'fire-escape', ...point(0, y - .04, f + .55), hx: 1.42, hz: .58, ry: yaw, height: 1 })
           for (let z=f+0.15;z<f+1.05;z+=0.11) box({ x: 0, y, z, w: 2.75, h: 0.05, d: 0.045, color: iron })
           for (const side of [-1,1]) { rail([side*1.38,y,f],[side*1.38,y,f+1.1],0.08); rail([side*1.38,y+0.92,f],[side*1.38,y+0.92,f+1.1]); }
           rail([-1.4,y+0.92,f+1.1],[1.4,y+0.92,f+1.1])
@@ -273,7 +279,7 @@ export function buildBrownstoneRow(set, atlas, row, tag = 'brownstone') {
       set.opaque.billboard({ ...point(x,2.4+floor*floorHeight,-f-0.025), ry: yaw+Math.PI, w: 1.15, h: 1.75, color: '#84918a', rect: atlas.uv('window-reflection') })
       box({ x, y: 1.47+floor*floorHeight, z: -f-0.12, w: 1.36, h: 0.16, d: 0.32, color: trim })
     }
-    colliders.push({ type: 'box', x: origin.x, z: origin.z, hx: width/2, hz: depth/2, ry: yaw, height: h, tag })
+    colliders.push({ type: 'box', x: origin.x, z: origin.z, hx: width/2, hz: depth/2, ry: yaw, height: h, tag, overhangs })
   }
   return colliders
 }
