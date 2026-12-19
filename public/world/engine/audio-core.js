@@ -4,17 +4,32 @@ export function normalizeVolume(value, fallback = 1) {
   const number = Number(value)
   return Number.isFinite(number) ? Math.max(0, Math.min(1, number)) : fallback
 }
-/** A bounded signature reuses the same oscillator/filter for every ride. */
-export function vehicleMotorSignature(profile = {}, speed = 0, throttle = 0) {
+/** Engine pitch follows revs. Single-speed rides still use road speed. */
+export function vehicleMotorSignature(profile = {}, speed = 0, throttle = 0, vehicle = null) {
   const velocity = Number.isFinite(speed) ? Math.min(60, Math.abs(speed)) : 0
-  const load = Number.isFinite(throttle) ? Math.max(0, Math.min(1, throttle)) : 0
+  const revs = Number.isFinite(vehicle?.rpm) ? Math.max(0, Math.min(1, (vehicle.rpm - .2) / .8)) : null
+  const pitch = revs === null ? velocity : revs * (vehicle.handling?.topSpeed ?? 35)
+  const shifting = vehicle?.shiftTimer > 0
+  const load = !shifting && Number.isFinite(throttle) ? Math.max(0, Math.min(1, throttle)) : 0
+  const gain = (profile.gain ?? .04) + Math.min(.025, velocity * .0015)
   return {
-    hz: (profile.idleHz ?? 35) + velocity * (profile.speedHz ?? 4) + load * (profile.throttleHz ?? 8),
+    hz: (profile.idleHz ?? 35) + pitch * (profile.speedHz ?? 4) + load * (profile.throttleHz ?? 8),
     cutoff: (profile.cutoff ?? 280) + load * 180,
-    gain: (profile.gain ?? .04) + Math.min(.025, velocity * .0015),
+    gain: vehicle?.damage >= 1 ? 0 : gain * (shifting ? .55 : 1),
     wave: profile.wave === 'triangle' ? 'triangle' : 'sawtooth',
   }
 }
+
+/** The same band of seeded noise follows the tires through a slide. */
+export function tireSqueal(config = {}, slip = 0) {
+  const amount = Number.isFinite(slip) ? Math.max(0, Math.min(1, slip)) : 0
+  const threshold = config.slipThreshold ?? .42
+  return {
+    hz: (config.baseHz ?? 1800) - 150 + amount * 450,
+    gain: amount > threshold ? .18 * (amount - threshold) / (1 - threshold) : 0,
+  }
+}
+
 export function stepFootsteps(previous, player, enabled, config) {
   const fresh = { x: player.x, z: player.z, distance: 0, total: previous?.total || 0 }
   if (!Number.isFinite(player.x) || !Number.isFinite(player.z)) return { state: null, count: 0 }

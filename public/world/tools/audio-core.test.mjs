@@ -1,9 +1,30 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import test from 'node:test'
-import { normalizeVolume, smoothClock, stepFootsteps, stepVariation } from '../engine/audio-core.js'
+import { normalizeVolume, smoothClock, stepFootsteps, stepVariation, tireSqueal, vehicleMotorSignature } from '../engine/audio-core.js'
 const radio = JSON.parse(fs.readFileSync(new URL('../data/radio.json', import.meta.url), 'utf8'))
 const cfg = radio.footsteps
+
+test('revs drive the engine note, upshifts unload it and a wreck leaves the sputter alone', () => {
+  const vehicle = { rpm: .9, handling: { topSpeed: 40 } }
+  const high = vehicleMotorSignature({}, 20, 1, vehicle)
+  const low = vehicleMotorSignature({}, 20, 1, { ...vehicle, rpm: .6 })
+  assert.ok(high.hz > low.hz)
+  const cut = vehicleMotorSignature({}, 20, 1, { ...vehicle, shiftTimer: .09 })
+  assert.ok(cut.hz < high.hz && cut.cutoff < high.cutoff && cut.gain < high.gain)
+  assert.equal(vehicleMotorSignature({}, 20, 1, { ...vehicle, damage: 1 }).gain, 0)
+})
+
+test('tire squeal rises from the configured slip threshold and stays bounded on a slide', () => {
+  for (const slip of [0, -.3, .42, NaN]) assert.equal(tireSqueal({}, slip).gain, 0)
+  assert.equal(tireSqueal({ slipThreshold: .75 }, .7).gain, 0)
+  const slide = tireSqueal({}, .7)
+  assert.ok(slide.gain > 0 && slide.gain < .18)
+  assert.equal(slide.hz, 1650 + .7 * 450)
+  const full = tireSqueal({}, 1)
+  assert.ok(Math.abs(full.gain - .18) < 1e-12 && full.hz > slide.hz)
+  assert.deepEqual(tireSqueal({}, 3), full)
+})
 
 test('volume retains silence, clamps valid numeric changes and ignores missing/corrupt storage', () => {
   assert.equal(normalizeVolume('0'), 0); assert.equal(normalizeVolume(0.37), 0.37)

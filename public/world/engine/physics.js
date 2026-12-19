@@ -529,6 +529,9 @@ export function stepVehicle(v, h, ctl, dt, world, bodies = []) {
     v.brakePressure = motion.brakePressure
     v.brakeHold = motion.brakeHold
     v.slip = motion.slip
+    v.gear = motion.gear
+    v.rpm = motion.rpm
+    v.shiftTimer = motion.shiftTimer
   } else {
     const steer = clamp(ctl.steer, -1, 1)
     if (v.kind === 'scooter') stepScooter(v, h, throttle, brake, steer, dt)

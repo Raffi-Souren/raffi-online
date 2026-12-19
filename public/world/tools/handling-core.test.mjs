@@ -17,6 +17,51 @@ const coast = { throttle: 0, brake: 0, steer: 0, serviceBrake: true }
 const gas = { ...coast, throttle: 1 }, brake = { ...coast, brake: 1 }
 const dt = 1 / 60
 
+test('the rack follows each car’s falloff unless an explicit fade speed takes precedence', () => {
+  const coupe = archetypes['coupe-sport'].handling
+  const angle = h => carYawTarget(h, 22, .5).angle
+  assert.ok(angle(gt) > angle(coupe))
+  assert.equal(angle(gt), angle({ ...gt, steerFadeSpeed: 10 + (1 - gt.steerFalloff) * 22 }))
+  const bus = archetypes.bus.handling
+  assert.equal(angle(bus), angle({ ...bus, steerFalloff: 1 }))
+})
+
+test('each car reaches fifth through four distinct power cuts with falling revs', () => {
+  for (const [id, { handling }] of fleet) {
+    const v = car()
+    const gears = []
+    for (let i = 0; i < 10 * 60; i++) {
+      const { rpm, gear, shiftTimer, speed } = v
+      stepVehicle(v, handling, gas, dt, road)
+      if (v.gear !== gear) {
+        gears.push(v.gear)
+        if (gear) {
+          assert.ok(v.rpm < rpm, id)
+          assert.ok(v.shiftTimer > .09 - dt && v.shiftTimer <= .09, id)
+        }
+      } else if (shiftTimer > dt) {
+        assert.ok(v.speed <= speed && v.shiftTimer < shiftTimer, id)
+      }
+      assert.ok(v.rpm >= .2 && v.rpm <= 1, id)
+    }
+    assert.deepEqual(gears, [1, 2, 3, 4, 5], id)
+    assert.equal(v.shiftTimer, 0)
+  }
+})
+
+test('a moving takeover starts in gear, braking works mid-shift and reverse clears the cut', () => {
+  const v = car(25)
+  stepVehicle(v, gt, gas, dt, road)
+  assert.equal(v.gear, 3)
+  assert.equal(v.shiftTimer, 0)
+  const changing = { ...v, shiftTimer: .09 }
+  assert.equal(integrateCar(v, gt, brake, dt).speed, integrateCar(changing, gt, brake, dt).speed)
+  const backing = integrateCar({ ...changing, speed: -4 }, gt, brake, dt)
+  assert.equal(backing.gear, 1)
+  assert.equal(backing.shiftTimer, 0)
+  assert.ok(backing.speed < -4)
+})
+
 test('a player stop holds on flat ground and grades until brake is released and pressed again', () => {
   for (const [id, { handling }] of fleet) {
     for (const pitch of [-.18, 0, .18]) {

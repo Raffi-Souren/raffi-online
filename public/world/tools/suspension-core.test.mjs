@@ -19,6 +19,16 @@ const car = (id, tiles = atlas) => makeVehicle(data, id, 17, material, tiles, {}
 const create = id => createSuspension(id, data.archetypes[id].silhouette)
 const near = (a, b, epsilon = 1e-6) => assert.ok(Math.abs(a - b) < epsilon, a + ' vs ' + b)
 
+test('an upshift nudges the nose down then releases it without lifting the hubs', () => {
+  const s = create('coupe-sport')
+  for (let i = 0; i < 5; i++) stepSuspension(s, 1 / 60, 15, 0, { shiftTimer: .09 - i / 60 })
+  assert.ok(s.pitch > .001 && s.pitch < .01)
+  assert.equal(s.heave, 0)
+  assert.deepEqual(s.travel, [0, 0, 0, 0])
+  for (let i = 0; i < 60; i++) stepSuspension(s, 1 / 60, 15, 0, { shiftTimer: 0 })
+  near(s.pitch, 0)
+})
+
 test('fleet braking dips the nose, left turns lift the left sill, and each car has its own response', () => {
   const poses = new Map()
   for (const [id, arch] of Object.entries(data.archetypes)) {
