@@ -127,7 +127,12 @@ export function setObjective(text) {
 export function setInteractionPrompt(action) {
   const visible = action && action.kind !== 'none'
   els.interactionPrompt?.classList.toggle('show', !!visible)
-  if (!visible) return
+  if (!visible) {
+    // Do not leave EXIT in a hidden prompt once the car rolls out of reach.
+    if (els.interactionKey?.textContent) els.interactionKey.textContent = ''
+    if (els.interactionLabel?.textContent) els.interactionLabel.textContent = ''
+    return
+  }
   if (els.interactionKey) {
     els.interactionKey.textContent = device.touch
       ? action.kind === 'movement-hint' ? 'MOVE' : action.kind === 'loft-hint' ? action.key : 'TAP'

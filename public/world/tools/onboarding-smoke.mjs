@@ -224,19 +224,19 @@ assert.equal(
 )
 // Read the actual 60 Hz charge and flight. A quick Space press to mount
 // cannot auto-fire the ollie, even on a slow software renderer.
-await desktop.evaluate(async () => { window.__BOARD__ = (await import('/world/game/player.js')).player })
-assert.equal(await desktop.evaluate(() => window.__BOARD__.skate.charge), null)
+await desktop.evaluate(async () => { window.__RIDER__ = (await import('/world/game/player.js')).player })
+assert.equal(await desktop.evaluate(() => window.__RIDER__.skate.charge), null)
 await desktop.keyboard.down('Space')
 await waitGameTime(desktop, .4)
-assert.equal(await desktop.evaluate(() => window.__BOARD__.skate.charge), .35)
+assert.equal(await desktop.evaluate(() => window.__RIDER__.skate.charge), .35)
 assert.match(await desktop.locator('#skate-line').innerText(), /RELEASE TO POP/)
 await desktop.keyboard.up('Space')
-await desktop.waitForFunction(() => window.__BOARD__.vehicle?.boardAirborne &&
-  window.__BOARD__.skatePose.boardHop > .4, null, { timeout: STEP_TIMEOUT })
+await desktop.waitForFunction(() => window.__RIDER__.vehicle?.boardAirborne &&
+  window.__RIDER__.skatePose.boardHop > .4, null, { timeout: STEP_TIMEOUT })
 assert.equal((await desktop.evaluate(() => window.RAFFI_WORLD.getState())).player.vehicle, 'skateboard')
 await desktop.screenshot({ path: OUT + '/board-ollie-desktop.png' })
 await waitGameTime(desktop, 1)
-assert.equal(await desktop.evaluate(() => window.__BOARD__.vehicle.boardAirborne), false)
+assert.equal(await desktop.evaluate(() => window.__RIDER__.vehicle.boardAirborne), false)
 const beforeBoard = await desktop.evaluate(() => window.RAFFI_WORLD.getState().player)
 await desktop.keyboard.down('w')
 await waitGameTime(desktop, 1.8)
@@ -292,9 +292,21 @@ assert.equal(
 await desktop.keyboard.down('w')
 await waitGameTime(desktop, 0.7)
 await desktop.keyboard.up('w')
-const movingCar = await desktop.evaluate(() => window.RAFFI_WORLD.getState().player)
+const movingCar = await desktop.evaluate(async () => {
+  window.__CRIB_CAR__ = window.__RIDER__.vehicle
+  window.__BASIS__ = (await import('/world/engine/camera.js')).movementBasis
+  return window.RAFFI_WORLD.getState().player
+})
 assert.ok(movingCar.speed > 0.25, `travel vehicle did not move before exit (${movingCar.speed})`)
 await pressKey(desktop, 'e')
+await waitGameFrames(desktop)
+// Let the driver finish the tuck and the empty car brake on the live clock.
+// Parking, teleporting or mounting the car here would hide a broken coast.
+await desktop.waitForFunction(() => {
+  const rider = window.__RIDER__
+  return !rider.vehicle && !rider.traversal.roll && !window.__CRIB_CAR__.coastingOut &&
+    window.__ONBOARDING_STATE__.player.speed === 0
+}, null, { timeout: STEP_TIMEOUT })
 await waitGameFrames(desktop)
 const movingCarExit = await desktop.evaluate(() => window.RAFFI_WORLD.getState().player)
 assert.equal(
@@ -303,6 +315,36 @@ assert.equal(
   'moving travel vehicle did not exit'
 )
 assert.equal(movingCarExit.speed, 0, 'travel-vehicle velocity leaked into on-foot movement')
+const stopped = await desktop.evaluate(() => {
+  const { x, z, speed } = window.__CRIB_CAR__
+  return { x, z, speed }
+})
+assert.equal(stopped.speed, 0)
+assert.ok(Math.hypot(stopped.x - movingCar.x, stopped.z - movingCar.z) > .1, 'empty car stopped on exit')
+assert.doesNotMatch(await desktop.locator('#interaction-prompt').textContent(), /EXIT GRAND TOURER/)
+await desktop.screenshot({ path: OUT + '/grand-tourer-coast.png' })
+
+// At speed the car can roll beyond the 3 m interaction radius. Walk to the
+// actual car using the chase camera basis, then verify the prompt and E again.
+for (let step = 0; step < 24; step++) {
+  const { dx, dz, basis, ready } = await desktop.evaluate(() => {
+    const car = window.__CRIB_CAR__, p = window.__ONBOARDING_STATE__.player
+    return { dx: car.x - p.x, dz: car.z - p.z, basis: window.__BASIS__(),
+      ready: window.__RIDER__.nearbyVehicle === car && !!document.querySelector('#interaction-prompt.show') }
+  })
+  if (ready) break
+  const { rx, rz, fx, fz } = basis
+  const right = dx * rx + dz * rz, forward = dx * fx + dz * fz
+  const min = Math.hypot(dx, dz) * .36
+  const keys = []
+  if (Math.abs(right) > min) keys.push(right > 0 ? 'd' : 'a')
+  if (Math.abs(forward) > min) keys.push(forward > 0 ? 'w' : 's')
+  for (const key of keys) await desktop.keyboard.down(key)
+  try { await waitGameTime(desktop, .3) }
+  finally { for (const key of keys) await desktop.keyboard.up(key) }
+}
+await waitGameFrames(desktop)
+assert.ok(await desktop.locator('#interaction-prompt.show').isVisible())
 assert.match(await desktop.locator('#interaction-prompt').textContent(), /DRIVE GRAND TOURER/)
 await pressKey(desktop, 'e')
 await waitGameFrames(desktop)
@@ -311,6 +353,7 @@ assert.equal(
   'grand-tourer',
   'moving travel vehicle could not be remounted after exit'
 )
+assert.ok(await desktop.evaluate(() => window.__RIDER__.vehicle === window.__CRIB_CAR__))
 const parkedCribCar = await desktop.evaluate(() => {
   const { x, z } = window.RAFFI_WORLD.getState().player
   return { x, z }

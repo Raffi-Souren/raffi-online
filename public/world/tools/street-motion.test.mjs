@@ -336,3 +336,31 @@ test('a car rolling away after an exit can still strike a pole without shaking t
   assert.deepEqual(feedback, [])
   assert.equal(v.coastingOut, false)
 })
+
+test('a rolling car still in reach offers immediate re-entry and clears the prompt once out of range', async t => {
+  const { scene, world } = street(t)
+  const { contextAction } = await import('../game/player.js')
+  const { initHud, setInteractionPrompt } = await import('../game/hud.js')
+  const interactionLabel = {}, interactionKey = {}
+  initHud({ interactionLabel, interactionKey })
+  const v = spawnVehicle(scene, materials, atlas, 'grand-tourer', 0, 0, 0, 'return')
+  enterVehicle(v)
+  v.speed = 3
+  assert.ok(exitVehicle(world))
+  updateCoastingCars(dt, world)
+  const prompt = contextAction([v])
+  setInteractionPrompt(prompt)
+  assert.ok(v.speed > 0 && v.z > 0)
+  assert.equal(state.player.speed, 0)
+  assert.equal(interactionLabel.textContent, 'DRIVE GRAND TOURER')
+  assert.ok(prompt.target === v && enterVehicle(prompt.target))
+  assert.ok(!v.coastingOut && player.vehicle === v)
+  setInteractionPrompt(contextAction([v]))
+  assert.equal(interactionLabel.textContent, 'EXIT GRAND TOURER')
+  v.speed = 17
+  assert.ok(exitVehicle(world))
+  for (let i = 0; i < 120; i++) updateCoastingCars(dt, world)
+  setInteractionPrompt(contextAction([v]))
+  assert.equal(interactionKey.textContent, '')
+  assert.equal(interactionLabel.textContent, '')
+})
