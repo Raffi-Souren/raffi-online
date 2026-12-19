@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises'
 import * as THREE from 'three'
 import { GLTFLoader } from '../vendor/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from '../vendor/utils/meshopt_decoder.module.js'
-import { residentDetails, residentStyle, residentGesture } from '../engine/resident-core.js'
+import { coversPlayer, residentDetails, residentStyle, residentGesture } from '../engine/resident-core.js'
 import { createNearCharacters } from '../engine/near-characters.js'
 import { createResidentPose } from '../engine/resident-pose.js'
 import { detailResident } from '../engine/resident-material.js'
@@ -174,4 +174,52 @@ test('the active tier removes both vignettes without replacing identities or col
   cast.dispose()
   assert.deepEqual(scene.children.map(child => child.uuid), actors.map(actor => actor.uuid))
   assert.ok(actors.every(actor => actor.layers.mask === 1))
+})
+
+test('the chase cutaway covers the near shoulder, with hysteresis, but never looks past the player or through floors', () => {
+  const player = { x: 0, y: 0, z: 0 }
+  const lens = { x: -3, y: 2, z: 0 }
+  const hit = (x, y, z, hidden) => coversPlayer(lens, player, { x, y, z }, hidden)
+  assert.ok(hit(-1, 0, .3))
+  assert.ok(!hit(-1, 0, .37))
+  assert.ok(hit(-1, 0, .37, true))
+  assert.ok(!hit(-1, 0, .42, true))
+  assert.ok(!hit(.1, 0, 0))
+  assert.ok(!hit(-4, 0, 0))
+  assert.ok(!hit(-1, 2, 0))
+  assert.ok(!hit(-1, -1, 0))
+  assert.ok(!coversPlayer(player, player, player))
+})
+
+test('the Willow Place chase view cuts only the spectator render, including before a rig loads', async t => {
+  const catalog = JSON.parse(await readFile(new URL('../data/population.json', import.meta.url), 'utf8'))
+  t.mock.method(globalThis, 'fetch', async () => Response.json(catalog))
+  const template = await idleRig()
+  const scene = new THREE.Scene(), actor = new THREE.Group()
+  actor.userData = { ...seed(7), activityId: 'willow-stroll', rig: 'biped' }
+  actor.position.set(-434.86, 0, -139.32)
+  scene.add(actor)
+  const cast = await createNearCharacters(scene, {
+    tier: 'performance', loadTemplate: async () => ({ scene: template, animations: template.animations }),
+  })
+  const camera = new THREE.PerspectiveCamera(55, 390 / 844, .05, 100)
+  camera.position.set(-436.16, 2.23, -139.21)
+  camera.lookAt(-434, 1.4, -139.4)
+  const state = { mode: 'foot', player: { x: -434, y: 0, z: -139.4 }, seed: 'FIXED', time: 1 }
+  const frame = (chase = true) => cast.update(1/60, state, camera, false, chase).active
+  frame()
+  assert.ok(actor.visible && actor.userData.behindPlayer)
+  await new Promise(resolve => setImmediate(resolve))
+  assert.equal(frame(), 0)
+  assert.ok(actor.visible && actor.userData.presentationReplaced)
+  assert.equal(frame(false), 1, 'photo views must keep the full cast')
+  assert.equal(frame(), 0)
+  state.mode = 'vehicle'
+  assert.equal(frame(), 1)
+  state.mode = 'foot'
+  actor.position.z -= .5
+  assert.equal(frame(), 1, 'a step to the side brings the resident back')
+  cast.dispose()
+  assert.equal(actor.userData.behindPlayer, undefined)
+  assert.equal(actor.visible, true)
 })

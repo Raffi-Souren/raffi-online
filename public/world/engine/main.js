@@ -625,7 +625,7 @@ function openPhotoMode() {
 function renderView(camera) {
   camera.updateMatrixWorld(true)
   if (world.cityRoot) updateOpaqueFogCull(camera, world.cityRoot)
-  nearCharacters?.update(0, state, camera, cam.reducedMotion)
+  nearCharacters?.update(0, state, camera, cam.reducedMotion, camera === cam.camera && cam.modeId === 'chase')
   actorBatcher?.update(camera)
   updateTrafficCabins(camera)
   renderFrame(camera)
@@ -1323,7 +1323,7 @@ async function boot() {
     actorBatchStats: () => actorBatcher?.stats,
     renderAuditView: (camera) => {
       updateOpaqueFogCull(camera, world.cityRoot)
-      nearCharacters?.update(0, state, camera, cam.reducedMotion)
+      nearCharacters?.update(0, state, camera, cam.reducedMotion, camera === cam.camera && cam.modeId === 'chase')
       actorBatcher?.update(camera)
       updateTrafficCabins(camera)
       renderFrame(camera)
@@ -1820,7 +1820,7 @@ function loop(now) {
     try {
       const presentationState = { ...state, player: displayedPlayer }
       playerCharacter?.update(state.paused ? 0 : dt, presentationState, cam.reducedMotion, view)
-      nearCharacters?.update(state.paused ? 0 : dt, presentationState, view, cam.reducedMotion)
+      nearCharacters?.update(state.paused ? 0 : dt, presentationState, view, cam.reducedMotion, view === cam.camera && cam.modeId === 'chase')
       actorBatcher?.update(view)
       updateTrafficCabins(view)
       renderFrame(view, now)

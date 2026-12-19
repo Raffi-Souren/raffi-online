@@ -449,17 +449,23 @@ try {
       const boom = cam.camera.position.clone().sub(eye)
       const ray = new Raycaster(eye, boom.clone().normalize(), 0, boom.length() + .05)
       const [hit] = ray.intersectObject(gfx.scene.getObjectByName('district:heights'), true)
+      // A clear wall ray is insufficient if a nearby pedestrian covers
+      // the player's head. Check visible animated bodies in the same shot.
+      const residents = gfx.scene.getObjectByName('near-characters')
+      const bodies = residents.children.filter(o => o.visible && o.name.startsWith('population:'))
+      const bystander = ray.intersectObjects(bodies, true)[0]
       const image = document.createElement('canvas')
       image.width = innerWidth
       image.height = innerHeight
       image.getContext('2d').drawImage(gfx.canvas, 0, 0, innerWidth, innerHeight)
       return { width: innerWidth, height: innerHeight, visible: actor.visible, lens: cam.camera.position.toArray(),
-        projection: eye.project(cam.camera).toArray(), blockedAt: hit?.distance ?? null, png: image.toDataURL().split(',')[1] }
+        projection: eye.project(cam.camera).toArray(), blockedAt: hit?.distance ?? null, residentAt: bystander?.distance ?? null, png: image.toDataURL().split(',')[1] }
     })
     report.canopy.push(view)
     await fs.writeFile(`${out}/willow-canopy-${width}.png`, Buffer.from(png, 'base64'))
     const [x, y, z] = view.projection
     assert.ok(view.visible && Math.abs(x) < .9 && Math.abs(y) < .9 && Math.abs(z) < 1, 'actor hidden: ' + JSON.stringify(view))
+    assert.equal(view.residentAt, null, 'a passerby blocks the chase view: ' + JSON.stringify(view))
     assert.equal(view.blockedAt, null, 'wall or awning blocks chase camera: ' + JSON.stringify(view))
   }
 
