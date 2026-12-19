@@ -163,9 +163,7 @@ test('a clean drive can win every route, with identical splits at 30, 60 and 120
     const fast = drive(course, 60, 42)
     assert.equal(fast.place, 1, course.id)
     assert.equal(fast.splits.length, course.gates.length)
-    if (course === sprint) {
-      for (const hz of [30, 120]) assert.deepEqual(drive(course, hz, 42).splits, fast.splits)
-    }
+    for (const hz of [30, 120]) assert.deepEqual(drive(course, hz, 42).splits, fast.splits)
   }
 })
 
