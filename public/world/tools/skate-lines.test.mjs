@@ -233,3 +233,32 @@ test('a recorded press and release produces the same line and reward at all thre
   assert.deepEqual(replay(120), replay(30))
   assert.deepEqual(replay(30), replay(60))
 })
+
+test('a clean flight still needs a clear rollout to earn any cash or XP', () => {
+  const { world, tick, until, v, points, paid, roll } = mount(3)
+  const before = lifeProfile().xp.board
+  tick({ pop:true, flip:true }, -1)
+  until(() => player.skate.rollout)
+  world.add({ type:'box', x:0, z:v.z + .55, hx:3, hz:.05 })
+  roll(5)
+  assert.ok(player.skateLanding)
+  assert.equal(player.skate.line.base, 0)
+  roll(60)
+  assert.equal(lifeProfile().xp.board, before)
+  assert.equal(points(), 0)
+  assert.equal(paid(), 0)
+})
+
+test('the deck stays pitched uphill while riding switch after a half turn', () => {
+  const { v, tick, until, world, roll } = mount(7)
+  tick({ pop:true })
+  for (let i=0; i<39; i++) tick({}, 1)
+  until(() => player.skate.rollout)
+  assert.ok(player.skate.switch)
+  roll(12)
+  world.add({ type:'ramp', x:0, z:v.z + 1.45, w:2, d:2.35, h:.95, ry:Math.PI, tag:'skate-kicker' })
+  roll(11)
+  const nose = v.mesh.localToWorld(new THREE.Vector3(0,0,-.20))
+  const tail = v.mesh.localToWorld(new THREE.Vector3(0,0,.20))
+  assert.ok(nose.z > tail.z && nose.y > tail.y + .1)
+})

@@ -1,5 +1,4 @@
-import { grindPoints, lineTotal, linkTrick } from './skate-core.js'
-import { appendAir } from './skating.js'
+import { grindPoints, lineTotal, linkTrick, appendAir } from './skate-core.js'
 
 /** Preview the current line without counting a trick or paying its cash. */
 export function boardReadout(p) {
@@ -12,7 +11,9 @@ export function boardReadout(p) {
   if (grind) {
     balance = grind.balance
     hint = 'STEER'
-    linkTrick(line, grind.kind, grindPoints(grind))
+    const points = grindPoints(grind)
+    if (points) linkTrick(line, grind.kind, points)
+    else line.names.push(grind.kind)
   } else if (trick?.quick) {
     linkTrick(line, trick.name, 100)
   } else if (trick) {
@@ -21,7 +22,9 @@ export function boardReadout(p) {
   } else if (s.manual) {
     balance = s.manual.balance
     hint = '↑ ↓'
-    linkTrick(line, s.manual.sign > 0 ? 'NOSE MANUAL' : 'MANUAL', Math.min(250, Math.floor(s.manual.time * 60)))
+    const label = s.manual.sign > 0 ? 'NOSE MANUAL' : 'MANUAL'
+    if (s.manual.time >= .25) linkTrick(line, label, Math.min(250, Math.floor(s.manual.time * 60)))
+    else line.names.push(label)
   } else if (s.revert) linkTrick(line, 'REVERT', 50)
   if (!line.names.length) return null
   const title = line.names.slice(-3).join(' + ')

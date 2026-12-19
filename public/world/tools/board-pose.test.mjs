@@ -40,3 +40,28 @@ test('the board pose never builds on itself when the clip under it holds still',
   pose.restore()
   assert.ok(Math.abs(pelvis.position.y - standing) < 1e-6)
 })
+
+test('the trailing foot kicks off, both ankles follow the incline and a grab brings a hand down', () => {
+  const { model, arm } = skater()
+  const pose = createBoardPose(model)
+  const rear = model.getObjectByName('foot_l')
+  const lead = model.getObjectByName('foot_r')
+  const at = bone => bone.getWorldPosition(new THREE.Vector3())
+  function frame(controls) {
+    pose.restore()
+    pose.update(controls, 5, 0)
+    return { rear: at(rear), lead: at(lead), arm: arm.quaternion.clone() }
+  }
+  const neutral = frame({})
+  const push = frame({ push:1, crouch:.05 })
+  assert.ok(push.rear.z > neutral.rear.z + .20)
+  assert.ok(push.rear.x > neutral.rear.x + .13)
+  assert.ok(push.lead.distanceTo(neutral.lead) < .001)
+  const slope = frame({ pitch:-.38, crouch:.10 })
+  assert.ok(slope.lead.y > slope.rear.y + .15)
+  const held = frame({ airborne:true, grab:'INDY', crouch:.30, catch:true })
+  assert.ok(held.arm.angleTo(neutral.arm) > .25)
+  const release = frame({})
+  assert.ok(release.arm.angleTo(neutral.arm) < .001)
+  assert.ok(release.rear.distanceTo(neutral.rear) < .001)
+})

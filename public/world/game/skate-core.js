@@ -156,7 +156,10 @@ export function stepGrind(grind,dt,steer=0,brake=0){
   // under the board, including when riding the rail in reverse.
   grind.along = clamp(grind.along + grind.speed * dt * grind.direction, 0, p.length)
   grind.distance = Math.abs(grind.along - grind.start)
-  grind.balance=clamp(grind.balance+(steer*.9+Math.sin(grind.time*2.8)*.17)*dt,-1.2,1.2)
+  // Short park rails are forgiving. Longer city curbs need small
+  // corrections once the rider settles into the slide.
+  const drift = clamp((grind.time - 2) * .24, 0, .42) * grind.direction
+  grind.balance = clamp(grind.balance + (steer * .9 + Math.sin(grind.time * 2.8) * .17 + drift) * dt, -1.2, 1.2)
   const done=grind.along<=0||grind.along>=p.length||lostGrind(grind)
   return {done,x:grind.rail.x1+p.tx*grind.along,z:grind.rail.z1+p.tz*grind.along,yaw:Math.atan2(p.tx*grind.direction,p.tz*grind.direction),height:railTop(grind.rail, grind.along, p.length) - .055,
     pitch: -Math.atan2(grind.direction * ((grind.rail.height2 ?? grind.rail.height) - grind.rail.height), p.length),
@@ -197,7 +200,7 @@ export function gradeBoardAir(trick, v, ground) {
   })
   if (trick.grabbing) return { grade: 'bail', reason: 'RELEASE THE GRAB' }
   if (landed.grade === 'rough' && landed.reason === 'STRAIGHTEN BEFORE LANDING' &&
-      Math.abs(offset) < .35 && Math.abs(v.lateral) < .5) landed.grade = 'clean'
+      Math.abs(offset) < .35 && Math.abs(v.lateral) < .5) return { grade: 'clean', turns, yaw: offset }
   return { ...landed, turns, yaw: snapped ? 0 : offset }
 }
 
@@ -208,10 +211,10 @@ export function airTrick(height, vy, ramp = false) {
 export function stepBoardAir(trick, v, controls, ground, dt) {
   trick.t += dt
   trick.impact = Math.max(trick.impact, v.lastImpact || 0)
-  const { x, y, flip, grab, grabbing } = controls
+  const { x = 0, y = 0, flip, grab, grabbing } = controls
   if (flip && !trick.flip && !trick.grab) trick.flip = { ...boardTrick('flip', x, y), at: trick.t }
   const progress = trick.flip ? clamp((trick.t - trick.flip.at) / .32, 0, 1) : 1
-  if (grab && !trick.grab && progress === 1) trick.grab = boardTrick('grab', x, y)
+  if ((grab || grabbing) && !trick.grab && progress === 1) trick.grab = boardTrick('grab', x, y)
   trick.grabbing = !!(trick.grab && grabbing)
   if (trick.grabbing) trick.held += dt
   trick.yaw -= x * 4.8 * dt
@@ -246,6 +249,28 @@ export function linkTrick(line, name, points, turns = 0) {
   line.multiplier = Math.min(20, line.multiplier + 1 + Math.min(3, Math.abs(turns)) * .5)
   line.names.push(name)
   if (line.names.length > 20) line.names.shift()
+}
+
+/** A half-turn adds half a multiplier, even when the same jump has both
+ * a flip and a grab. The readout and the actual catch use this same rule. */
+export function appendAir(line, trick) {
+  const turns = Math.round(trick.yaw / Math.PI)
+  const spin = Math.abs(turns) * 180 + '°'
+  if (trick.flip) {
+    linkTrick(line, trick.flip.name, trick.flip.points, turns)
+    line.flips++
+  }
+  if (trick.grab) {
+    const points = trick.grab.points + Math.floor(trick.held * 50)
+    linkTrick(line, trick.grab.name, points, trick.flip ? 0 : turns)
+  }
+  if (turns) {
+    if (!trick.flip && !trick.grab) linkTrick(line, spin, 50, turns)
+    else {
+      line.names.push(spin)
+      if (line.names.length > 20) line.names.shift()
+    }
+  }
 }
 
 export function lineTotal(line) {

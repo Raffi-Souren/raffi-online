@@ -79,7 +79,7 @@ export function boardSupport(v, world) {
   const near = world.query(v.x, v.z, .28, scratch)
   const front = supportAt(near, v.x + dx, v.z + dz, .03)
   const rear = supportAt(near, v.x - dx, v.z - dz, .03)
-  let ramp = false, quarter = false, uphill = 0
+  let ramp = false, quarter = false, transition = false, uphill = 0
   for (const c of near) {
     if (c.type !== 'ramp' || !c.h || c.steps || !c.tag?.startsWith('skate-')) continue
     // The narrow quarterpipe lip can fall between ticks. Sweep the
@@ -88,11 +88,12 @@ export function boardSupport(v, world) {
         v.z + dz <= c.z + c.d / 2 && v.z >= c.z - c.d / 2) quarter = true
     if (surfaceHeight(c, v.x, v.z) <= 0) continue
     ramp = true
+    transition ||= c.tag.startsWith('skate-quarter-') || !!c.quarterLip
     quarter ||= !!c.quarterLip
     uphill = Math.max(uphill, -Math.atan(c.h / c.d) * Math.cos(v.yaw + (c.ry || 0)))
   }
-  return { height: Math.max(v.y, (front + rear) / 2), quarter, uphill,
-    pitch: Math.abs(front - rear) > .48 ? 0 : -Math.atan2(front - rear, .48), ramp }
+  const pitch = Math.abs(front - rear) > .48 && !transition ? -uphill : -Math.atan2(front - rear, .48)
+  return { height: Math.max(v.y, (front + rear) / 2), ramp, quarter, transition: transition || quarter, uphill, pitch }
 }
 
 /** Two contacts set the deck pitch. Sample the tire before its centre

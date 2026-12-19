@@ -5,7 +5,7 @@ import { stepVehicle, resolveCircle, clampToBounds } from '../engine/physics.js'
 import { boardSupport } from '../engine/ground-support.js'
 import {
   stepKickflip, recoverBoard, catchGrind, stepGrind, grindPoints, stepManual,
-  airTrick, stepBoardAir, popVelocity, createLine, linkTrick, lineTotal, revertPose,
+  airTrick, stepBoardAir, popVelocity, createLine, linkTrick, appendAir, lineTotal, revertPose,
 } from './skate-core.js'
 import { bankTrick } from './life.js'
 
@@ -31,7 +31,7 @@ function pay(p, points, caption, flips = 1) {
 function bankLine(p) {
   const { line } = p.skate
   if (!line.base) return
-  for (const grind of line.slides || []) recordSlide(p, grind)
+  line.slides?.forEach(grind => recordSlide(p, grind))
   const points = lineTotal(line)
   pay(p, points, `${line.names.slice(-2).join(' / ')} · +${points}`, line.flips)
   p.skate.line = createLine()
@@ -92,8 +92,8 @@ function finishGrind(p, world, pop = false) {
     if (pop || !grind.quick) {
       linkTrick(p.skate.line, grind.kind, points)
       if (grind.quick) p.skate.line.flips++
-      p.skate.line.slides ??= []
-      p.skate.line.slides.push(grind)
+      const bests = p.skate.line.slides ??= new Map()
+      if (grind.distance > (bests.get(grind.rail.id)?.distance || 0)) bests.set(grind.rail.id, grind)
     } else {
       pay(p, points, `${recordSlide(p, grind)} · +${points}`)
     }
@@ -172,7 +172,8 @@ function leaveManual(p) {
 function pop(p, vy, ramp = false) {
   const s = p.skate, v = p.vehicle
   if (s.manual) leaveManual(p)
-  if (ramp && s.ramp?.quarter && Math.cos(v.yaw) < 0) {
+  if (ramp && s.ramp?.transition && Math.cos(v.yaw) < 0) {
+    // A rider popping just before the coping also returns down the curve.
     v.yaw = Math.PI - v.yaw
     v.speed *= .65
     v.lateral = v.angularVel = 0
@@ -235,9 +236,9 @@ function commands(p, input, world, dt) {
       s.rollout = null
       return c
     }
-    if (manual || now <= s.manualUntil) {
+    if ((manual || now <= s.manualUntil) && Math.abs(v.speed) >= 1.2) {
       s.rollout = null
-      enterManual(p, s.manualSign || -1)
+      enterManual(p, manual ? (y > .5 ? 1 : -1) : s.manualSign)
       return c
     }
     if (now - s.rollout.at >= .15 || jump || now <= s.flipUntil) {
@@ -265,23 +266,6 @@ function commands(p, input, world, dt) {
   return c
 }
 
-export function appendAir(line, trick) {
-  const turns = Math.round(trick.yaw / Math.PI)
-  if (trick.flip) {
-    linkTrick(line, trick.flip.name, trick.flip.points)
-    line.flips++
-  }
-  if (trick.grab) linkTrick(line, trick.grab.name, trick.grab.points + Math.floor(trick.held * 50))
-  if (turns) {
-    line.multiplier = Math.min(20, line.multiplier + Math.min(3, Math.abs(turns)) * .5)
-    line.names.push(Math.abs(turns) * 180 + '°')
-    if (!trick.flip && !trick.grab) {
-      line.base += 50
-      line.multiplier = Math.min(20, line.multiplier + 1)
-    }
-  }
-}
-
 function land(p, pose) {
   const trick = p.trick, s = p.skate, v = p.vehicle
   p.trick = null
@@ -306,9 +290,12 @@ function land(p, pose) {
   } else {
     if (result.turns % 2) s.switch = !s.switch
     if (Math.abs(v.speed) >= 1.8) appendAir(s.line, trick)
-    if (state.time <= s.manualUntil) enterManual(p, s.manualSign)
+    if (state.time <= s.manualUntil && Math.abs(v.speed) >= 1.2) enterManual(p, s.manualSign)
     else s.rollout = { ramp: trick.ramp || !!s.ramp, at: state.time }
-    if (trick.ramp && v.speed > 2) v.speed = Math.min(v.handling.topSpeed, v.speed + 1)
+    if ((trick.ramp || s.line.multiplier >= 2) && v.speed > 2) {
+      // Pump a clean transition or linked line, capped above push speed.
+      v.speed = Math.min(v.handling.topSpeed, v.speed + (trick.ramp ? 1 : .6))
+    }
   }
 }
 
@@ -345,8 +332,8 @@ function rideAir(p, c, world, ground, dt) {
 
 function rideGround(p, c, dt) {
   const s = p.skate, v = p.vehicle
-  if (v.lastImpact > 3) {
-    fall(p, { grade: 'bail', reason: 'CLEAR THE OBSTACLE' })
+  if ((s.rollout && v.lastImpact > 1.2) || v.lastImpact >= 3) {
+    fall(p, { grade: v.lastImpact >= 3 ? 'bail' : 'rough', reason: 'CLEAR THE OBSTACLE' })
     return
   }
   if (s.manual) {
@@ -421,7 +408,8 @@ function streetStep(p, world, bodies, input, c, dt) {
   v.y = v.boardGround = surface.height
   v.groundPitch = surface.pitch
   s.ramp = surface.ramp && !p.trick ? {
-    vy: v.speed * Math.sin(surface.uphill), top: surface.height, quarter: surface.quarter,
+    vy: v.speed * Math.sin(surface.uphill), top: surface.height,
+    quarter: surface.quarter, transition: surface.transition,
   } : null
   if (p.trick) rideAir(p, c, world, surface.height, dt)
   else if (!p.skateLanding) rideGround(p, c, dt)
@@ -439,7 +427,11 @@ export function stepSkating(p, world, bodies, input, dt) {
   v.boardAirborne = !!(p.skatePose?.airborne || p.skateLanding?.fromRail && !p.skateLanding.bail)
   const pose = p.skatePose ||= {}
   if (!v.boardAirborne && !v.grinding) pose.pitch = (pose.pitch || 0) + v.groundPitch
-  if (p.skate.switch) pose.yaw = (pose.yaw || 0) + Math.PI
+  if (p.skate.switch) {
+    pose.yaw = (pose.yaw || 0) + Math.PI
+    // Once the tail leads, a positive slope lifts the other ankle.
+    pose.pitch = -(pose.pitch || 0)
+  }
   const slide = pose.slide || 0
   v.mesh.position.set(v.x + slide * Math.cos(v.yaw), v.y, v.z - slide * Math.sin(v.yaw))
   v.mesh.rotation.set(pose.pitch || 0, v.yaw + (pose.yaw || 0) + (pose.deckYaw || 0), pose.flip || pose.roll || 0, 'YXZ')

@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { createFixedClock } from '../engine/fixed-step.js'
 import { stepBoardPush } from '../engine/board-ride-core.js'
 import {
-  airTrick, boardTrick, catchGrind, createLine, gradeBoardAir, lineTotal,
+  airTrick, appendAir, boardTrick, catchGrind, createLine, gradeBoardAir, lineTotal,
   linkTrick, popVelocity, revertPose, stepBoardAir, stepGrind, stepManual,
 } from '../game/skate-core.js'
 
@@ -166,4 +166,32 @@ test('stale tricks lose a quarter and a long line caps its multiplier', () => {
   for (let i=0; i<40; i++) linkTrick(line, 'INDY', 100)
   assert.equal(line.multiplier, 20)
   assert.equal(line.names.length, 20)
+})
+
+test('spin credit is counted once in an air with a flip and a grab', () => {
+  const line = createLine()
+  const trick = { ...airTrick(0, 8), yaw: -Math.PI * 2, flip: boardTrick('flip', 0, 0), grab: boardTrick('grab', -1, 0), held: .4 }
+  appendAir(line, trick)
+  assert.deepEqual(line.names, ['KICKFLIP', 'MELON', '360°'])
+  assert.equal(line.flips, 1)
+  assert.equal(line.multiplier, 3)
+  assert.equal(lineTotal(line), (100 + 150 + 20) * 3)
+  const repeated = createLine()
+  appendAir(repeated, { yaw:Math.PI })
+  appendAir(repeated, { yaw:Math.PI })
+  assert.equal(repeated.base, 50 + 37)
+  assert.equal(repeated.multiplier, 3)
+})
+
+test('a long curb cannot be ridden hands-free, but steering back keeps it live', () => {
+  const curb = { id:'block', x1:0, z1:0, x2:0, z2:75, height:.14 }
+  const grind = catchGrind(ride, airTrick(.25, -.6), [curb])
+  const untouched = { ...grind }
+  for (let i = 0; i < 400; i++) {
+    const next = stepGrind(grind, dt, grind.balance > .12 ? -.65 : 0)
+    assert.equal(next.done, false)
+    if (Math.abs(untouched.balance) <= 1) stepGrind(untouched, dt)
+  }
+  assert.ok(Math.abs(grind.balance) < .2)
+  assert.ok(untouched.balance > 1)
 })
