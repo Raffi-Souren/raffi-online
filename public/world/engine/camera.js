@@ -14,6 +14,7 @@ import * as THREE from 'three'
 import { data, state, damp, clamp, lerp } from './state.js'
 import { boomLookPoint, cameraBoomFraction, easedBoomFraction } from './camera-obstruction.js'
 import { driveFrame, driveFov, CHASE_FOLLOW, CHASE_TURN } from './drive-camera-core.js'
+import { footFollow } from './foot-follow-core.js'
 import { traversalFrame } from './loft-poses-core.js'
 import { LOFT } from '../game/loft-layout-core.js'
 import { nearLoft } from '../game/traversal-core.js'
@@ -85,6 +86,7 @@ export function initCamera(aspect) {
   cam.boomDistance = 10
   cam.orbitHold = 0
   cam.manualFootLook = false
+  cam.follow = cam.heldBasis = null
   cam.pinch = 1
   cam.reducedMotion = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
   try {
@@ -129,6 +131,7 @@ export function cycleCameraMode(dir = 1) {
   cam.modeId = mode.id
   cam.drive = null
   cam.manualFootLook = false
+  cam.follow = cam.heldBasis = null
   state.camera.mode = mode.id
 
   if (mode.kind === 'ortho') {
@@ -231,7 +234,7 @@ export function addShake(amount) {
  * @param velocity  {x, z} for look-ahead
  * @param aspect    viewport aspect
  */
-export function updateCamera(dt, focus, velocity, aspect, collisionWorld = null) {
+export function updateCamera(dt, focus, velocity, aspect, collisionWorld = null, move = null) {
   // A first RAF timestamp can predate the end of a long shader/loading task.
   // Negative elapsed time makes exponential damping explode away from its target.
   dt = Number.isFinite(dt) ? Math.max(0, Math.min(0.1, dt)) : 0
@@ -241,6 +244,16 @@ export function updateCamera(dt, focus, velocity, aspect, collisionWorld = null)
   const persp = mode.kind === 'persp'
   cam.orbitHold = Math.max(0, cam.orbitHold - dt)
   const traversing = !mounted && focus.traversal && focus.traversal.phase !== 'ground'
+  const following = mode.id === 'chase' && !mounted && !state.interior && !traversing &&
+    !cam.reducedMotion && !cam.orbitHold && !cam.manualFootLook && state.player.speed > .1
+  cam.follow = following ? footFollow(cam.follow, move, state.player.yaw, cam.desiredYaw, dt, cam.feelIntensity) : null
+  if (!cam.follow || cam.follow.held <= .4) cam.heldBasis = null
+  else {
+    // Save the stick frame before the lens moves. Recomputing the forward
+    // axis from the new camera on each tick bends a straight walk into a circle.
+    cam.heldBasis ??= movementBasis()
+    cam.desiredYaw += cam.follow.turn
+  }
   // Hold the window composition until the visitor takes control. Once
   // released it never recentres on the bridge, even when Raf stops walking.
   if (cam.bridgeView) {
@@ -298,10 +311,7 @@ export function updateCamera(dt, focus, velocity, aspect, collisionWorld = null)
       cam.desiredYaw += dy * (1 - Math.exp(-(drive ? CHASE_TURN : 4.5) * dt))
       cam.desiredPitch = drive?.pitch ?? 0.38
     } else {
-      // On foot: only glide behind the walker when they are (near) stopped.
-      // While moving we freeze the rig yaw so the screen-relative stick keeps a
-      // constant meaning — holding a direction walks in a straight line instead
-      // of curving, and the camera eases behind again the moment you pause.
+      // Once stopped, ease the rest of the way behind the walker.
       const moving = (state.player.speed || 0) > 0.1
       if (!moving && !traversing && !cam.manualFootLook) {
         const behind = (state.player.yaw || 0) + Math.PI
@@ -544,12 +554,12 @@ export function movementBasis() {
   //
   // On FOOT it must NOT be body-relative. The walker's yaw follows its own
   // velocity, so a body-relative frame chases the heading every frame — hold a
-  // diagonal and you spin in a full circle. On foot we always use the camera's
-  // screen axes (below), and the chase rig freezes its yaw while you move so a
-  // held direction travels in a straight line.
+  // diagonal and you spin in a full circle. Keep the original screen axes
+  // during shoulder follow until the stick changes direction.
   if (mode.id === 'chase' && state.mode === 'vehicle') {
     return bodyRelativeBasis(state.player.yaw || 0)
   }
+  if (mode.id === 'chase' && cam.heldBasis) return cam.heldBasis
 
   const camera = cam.camera
   if (camera?.matrixWorld) {

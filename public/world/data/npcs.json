@@ -1,6 +1,24 @@
 {
   "$schema": "npcs",
   "$comment": "Pedestrian archetypes. Bodies are capsule-and-box rigs generated from `body`; animation is procedural (no clips). Every NPC runs a policy over the six tools \u2014 walk, enter, talk, buy, flee, idle \u2014 and every decision is written to the replay ring buffer. Archetypes only: no real named individuals, ever.",
+  "streetWalks": [
+    {"id": "hicks-river-run", "archetype": "jogger", "points": [{"x": -553.6, "z": -345, "pause": 1.25}, {"x": -553.6, "z": -312, "pause": 2.5}]},
+    {"id": "hicks-paper", "archetype": "commuter", "points": [{"x": -567.2, "z": -240, "pause": 1.25}, {"x": -567.2, "z": -205, "pause": 2.5}]},
+    {"id": "henry-stroll", "archetype": "commuter", "points": [{"x": -392, "z": -171, "pause": 1.25}, {"x": -392, "z": -139, "pause": 2.5}]},
+    {"id": "henry-lunch", "archetype": "suit", "points": [{"x": -407.2, "z": -225, "pause": 1.25}, {"x": -407.2, "z": -191, "pause": 2.5}]},
+    {"id": "court-errand", "archetype": "suit", "points": [{"x": -92.8, "z": -350, "pause": 1.25}, {"x": -92.8, "z": -317, "pause": 2.5}]},
+    {"id": "campus-tour", "archetype": "delegate", "points": [{"x": 52.8, "z": -236, "pause": 1.25}, {"x": 52.8, "z": -204, "pause": 2.5}]},
+    {"id": "campus-coffee", "archetype": "suit", "points": [{"x": 67.2, "z": -231, "pause": 1.25}, {"x": 67.2, "z": -196, "pause": 2.5}]},
+    {"id": "fulton-shift", "archetype": "commuter", "points": [{"x": 80, "z": -243.2, "pause": 1.25}, {"x": 119, "z": -243.2, "pause": 2.5}]},
+    {"id": "bedford-bins", "archetype": "digger", "points": [{"x": -49, "z": 96.4, "pause": 1.25}, {"x": -18, "z": 96.4, "pause": 2.5}]},
+    {"id": "union-club", "archetype": "raver", "points": [{"x": 121, "z": 153.4, "pause": 1.25}, {"x": 157, "z": 153.4, "pause": 2.5}]},
+    {"id": "smith-night", "archetype": "raver", "points": [{"x": 212.8, "z": 183, "pause": 1.25}, {"x": 212.8, "z": 227, "pause": 2.5}]},
+    {"id": "columbia-crew", "archetype": "dockworker", "points": [{"x": 372.8, "z": 33, "pause": 1.25}, {"x": 372.8, "z": 68, "pause": 2.5}]},
+    {"id": "yard-shift", "archetype": "dockworker", "points": [{"x": 307, "z": 12.8, "pause": 1.25}, {"x": 350, "z": 12.8, "pause": 2.5}]},
+    {"id": "prospect-loop", "archetype": "jogger", "points": [{"x": 494, "z": 292.8, "pause": 1.25}, {"x": 528, "z": 292.8, "pause": 2.5}]},
+    {"id": "bowl-warmup", "archetype": "tailgater", "points": [{"x": -266.4, "z": 96, "pause": 1.25}, {"x": -266.4, "z": 134, "pause": 2.5}]},
+    {"id": "clinton-walk", "archetype": "commuter", "points": [{"x": -252.8, "z": 59, "pause": 1.25}, {"x": -252.8, "z": 104, "pause": 2.5}]}
+  ],
   "neighborhoodActivities": [
     {
       "id": "willow-deliveries",

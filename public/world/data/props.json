@@ -261,6 +261,7 @@
     "bench": {
       "collide": {
         "type": "box",
+        "vaultHeight": 0.97,
         "w": 2.2,
         "d": 0.7
       },
@@ -332,6 +333,7 @@
     "planter": {
       "collide": {
         "type": "box",
+        "vaultHeight": 0.77,
         "w": 1.6,
         "d": 1.6
       },
@@ -364,6 +366,7 @@
     "newsbox": {
       "collide": {
         "type": "box",
+        "vaultHeight": 1.17,
         "w": 0.7,
         "d": 0.6
       },
@@ -1675,6 +1678,7 @@
     "record-crate": {
       "collide": {
         "type": "box",
+        "vaultHeight": 1.2,
         "w": 1.2,
         "d": 0.8
       },

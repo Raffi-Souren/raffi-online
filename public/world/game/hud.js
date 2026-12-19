@@ -7,6 +7,8 @@
  */
 
 import { state, bus, data, device, clockText } from '../engine/state.js'
+import { nextHeatFill } from './police-core.js'
+import { cam } from '../engine/camera.js'
 import { mapPlaces, drawMapDetails } from './minimap-details.js'
 import { planRoute, openGround } from './route.js'
 import { nearestRoad } from '../gen/roads.js'
@@ -166,7 +168,22 @@ export function setCompliance(tier) {
   els.compliance.dataset.tier = String(tier)
   const pips = els.pips?.children
   if (!pips) return
-  for (let i = 0; i < pips.length; i++) pips[i].classList.toggle('on', i < tier)
+  const heat = tier ? state.compliance.heat : 0
+  const fill = Math.round(nextHeatFill(tier, heat) * 100)
+  const rising = heat > Number(els.compliance.dataset.heat || 0)
+  els.compliance.dataset.heat = String(heat)
+  for (let i = 0; i < pips.length; i++) {
+    const pip = pips[i]
+    pip.classList.toggle('on', i < tier)
+    pip.style?.setProperty('--charge', (i === tier ? fill : 0) + '%')
+    if (rising && i === tier - 1 && !cam.reducedMotion) {
+      pip.animate?.([
+        { transform: 'scale(1)', boxShadow: '0 0 0 transparent' },
+        { transform: 'scale(1.28)', boxShadow: '0 0 12px #ffb449' },
+        { transform: 'scale(1)', boxShadow: '0 0 0 transparent' },
+      ], { duration: 360, easing: 'ease-out' })
+    }
+  }
 }
 
 export function setRadio(station) {

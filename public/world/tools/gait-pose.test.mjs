@@ -456,3 +456,25 @@ test('taking a stopped cab keeps one driver, makes hand contact, recovers and re
     hero.update(1 / 60, state)
   }
 })
+
+test('an exit roll braces on the pavement, tucks and plants both shoes on recovery', async t => {
+  t.mock.method(globalThis, 'fetch', localAsset)
+  const { hero, state, step, joint } = await actor(t, 'performance')
+  step(6)
+  const move = state.player.traversal = { roll: .45, phase: 'ground', grounded: true }
+  let hand = Infinity, low = Infinity, inverted = false
+  for (let i = 0; i <= 27; i++) {
+    move.roll = (27 - i) / 60
+    step()
+    hand = Math.min(hand, joint('hand_l').y)
+    low = Math.min(low, joint('head').y)
+    if (joint('head').y < joint('foot_l').y) inverted = true
+    assert.ok(joint('pelvis').y > .13 && joint('foot_l').y > .025 && joint('foot_r').y > .025)
+  }
+  assert.ok(hand > .035 && hand < .23 && low > .12 && inverted)
+  assert.ok(joint('head').y > 1.5 && joint('foot_r').y < .13)
+  move.roll = .225
+  step(1, true)
+  assert.equal(Math.abs(hero.model.rotation.x), 0)
+  assert.ok(joint('head').y > 1.1 && joint('foot_r').y < .13)
+})

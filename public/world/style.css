@@ -134,6 +134,9 @@ button:focus-visible { outline: 3px solid var(--paper); outline-offset: 4px; }
   border: 1px solid rgba(255, 255, 255, 0.28);
   background: rgba(0, 0, 0, 0.35);
 }
+.cl-pips i:not(.on) {
+  background: linear-gradient(to top, #e9a845bd var(--charge, 0%), #0005 var(--charge, 0%));
+}
 .cl-pips i.on { background: var(--amber); border-color: #fff0c0; }
 #compliance[data-tier="5"] .cl-pips i.on { background: var(--pink); animation: pulse 0.55s steps(2) infinite; }
 

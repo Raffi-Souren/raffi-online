@@ -98,14 +98,15 @@ export function traversalCollision(world, layout, p, s, bodies) {
     const face = stairFace(c, p, clearance, SHOULDER_RADIUS)
     if (face) bodies.push(face)
   }
-  if (!layout) return world
+  const ignored = s.move?.barrier
+  if (!layout && !ignored) return world
   // Hagop has a custom mesh, outside the pedestrian rig registry. Keep the
   // circle on his floor and let the player brush past without a street bump.
-  const keeper = layout.keeper
+  const keeper = layout?.keeper
   if (keeper && Math.abs(p.y - keeper.y) < 1.8) {
     bodies.push({ type: 'circle', tag: 'keeper', x: keeper.x, z: keeper.z, r: 0.35 })
   }
-  for (const o of layout.obstacles) {
+  for (const o of layout?.obstacles || []) {
     // A slide beam's height is the gap beneath the beam, not its top.
     // A vault stays solid when approached without engaging its guided arc.
     const top = o.y + (o.kind === 'solid' ? o.height : 1.9)
@@ -116,6 +117,7 @@ export function traversalCollision(world, layout, p, s, bodies) {
       const items = world.query(x, z, radius, out)
       for (let i = items.length - 1; i >= 0; i--) {
         const c = items[i]
+        if (c === ignored) { items.splice(i, 1); continue }
         if (c.tag !== 'loft') continue
         if (clearance >= c.height) items.splice(i, 1)
         else if (!s.grounded && c.height - p.y < SHOULDER_RADIUS) {
@@ -129,6 +131,63 @@ export function traversalCollision(world, layout, p, s, bodies) {
       return items
     },
   }
+}
+
+// Interval along a unit heading through the box, in metres. Preserve the
+// same rotation convention as the player circle sweep.
+function boxSpan(c, p, dx, dz, pad = 0) {
+  const sin = Math.sin(c.ry || 0), cos = Math.cos(c.ry || 0)
+  const x = p.x - c.x, z = p.z - c.z
+  let near = -Infinity, far = Infinity
+  for (const [offset, step, radius] of [
+    [x * cos + z * sin, dx * cos + dz * sin, c.hx + pad],
+    [z * cos - x * sin, dz * cos - dx * sin, c.hz + pad],
+  ]) {
+    if (Math.abs(step) < 1e-6) {
+      if (Math.abs(offset) > radius) return null
+      continue
+    }
+    const a = (-radius - offset) / step, b = (radius - offset) / step
+    near = Math.max(near, Math.min(a, b))
+    far = Math.min(far, Math.max(a, b))
+    if (far <= near) return null
+  }
+  return { near, far }
+}
+
+function inPath(c, p, dx, dz, distance) {
+  if (c.type === 'circle') {
+    const x = c.x - p.x, z = c.z - p.z
+    const along = Math.max(0, Math.min(distance, dx * x + dz * z))
+    return Math.hypot(x - dx * along, z - dz * along) < c.r + SHOULDER_RADIUS
+  }
+  if (c.type === 'ramp') return false
+  const span = boxSpan(c, p, dx, dz, SHOULDER_RADIUS)
+  return span && span.far > .001 && span.near < distance
+}
+
+/** Check one deliberate jump against real solids. No vault into the river,
+ * through a neighbour, or onto the far side of a second fence. */
+export function findStreetVault(world, p, wantX, wantZ, bodies = [], bounds) {
+  const mag = Math.hypot(wantX, wantZ)
+  if (mag < .25 || !world) return null
+  const dx = wantX / mag, dz = wantZ / mag
+  for (const c of world.query(p.x, p.z, 1.8)) {
+    if (c.type !== 'box' || c.tag === 'seawall' || c.tag === 'loft' || c.tag === 'vehicle') continue
+    const top = (c.baseHeight || 0) + (c.vaultHeight ?? c.height)
+    if (!(top - p.y >= .45 && top - p.y <= 1.25)) continue
+    const span = boxSpan(c, p, dx, dz)
+    if (!span || span.near < .3 || span.near > .9 || span.far - span.near > 2) continue
+    const distance = boxSpan(c, p, dx, dz, SHOULDER_RADIUS + .1).far
+    if (distance > 3.4) continue
+    const x = p.x + dx * distance, z = p.z + dz * distance
+    if (bounds && (x < bounds.minX + 6 || x > bounds.maxX - 6 || z < bounds.minZ + 6 || z > bounds.maxZ - 6)) continue
+    const path = world.query((p.x + x) / 2, (p.z + z) / 2, distance / 2 + SHOULDER_RADIUS)
+    if (path.some(item => item !== c && inPath(item, p, dx, dz, distance)) ||
+        bodies.some(item => inPath(item, p, dx, dz, distance))) continue
+    return { barrier: c, x, z, top, dx, dz }
+  }
+  return null
 }
 
 function beginMove(s, p, phase, toX, toZ, top, duration) {
@@ -174,8 +233,10 @@ function guideMove(s, p, cmd, dt) {
   const t = s.progress
   let travel = 0
   if (s.phase === 'vault') {
-    travel = t
-    p.y = m.y + 4 * t * (1 - t) * (m.top - m.y + 0.28)
+    // Push off first, clear the whole box, then bring the feet down.
+    travel = m.barrier ? t * t * (3 - 2 * t) : t
+    const lift = m.barrier ? 1 - Math.pow(2 * t - 1, 4) : 4 * t * (1 - t)
+    p.y = m.y + lift * (m.top - m.y + .28)
   } else if (s.phase === 'climb') {
     travel = unit(t * m.duration / m.approach)
     p.y = m.y + (m.top - HANG - m.y) * t
@@ -195,7 +256,7 @@ function guideMove(s, p, cmd, dt) {
  * Plan before the circle sweep so a vault, pull or climb cannot phase
  * through a neighbouring wall. Commands are already camera-relative.
  */
-export function prepareTraversal(s, p, cmd, dt, layout) {
+export function prepareTraversal(s, p, cmd, dt, layout, world = null, bodies = [], bounds) {
   const barrier = layout?.obstacles.find(o => o.kind !== 'solid' && Math.abs(p.y - o.y) < 0.4 && inside(o, p.x, p.z, 0.8))
   const climb = layout?.climbs.find(c => p.y >= c.y - STEP && p.y < c.top - HANG && Math.hypot(p.x - c.x, p.z - c.z) < 1)
   s.nearClimb = !!climb
@@ -224,6 +285,14 @@ export function prepareTraversal(s, p, cmd, dt, layout) {
       }
     }
   }
+  if (cmd.jumpPressed && s.grounded && !s.move && !s.surface && !s.stair && s.phase === 'ground') {
+    const target = findStreetVault(world, p, cmd.x, cmd.z, bodies, bounds)
+    if (target) {
+      const carry = Math.max(0, p.vx * target.dx + p.vz * target.dz) * .7
+      beginMove(s, p, 'vault', target.x, target.z, target.top, .38)
+      Object.assign(s.move, { barrier: target.barrier, vx: target.dx * carry, vz: target.dz * carry })
+    }
+  }
   if (s.move) {
     s.jumpHeld = cmd.jump
     guideMove(s, p, cmd, dt)
@@ -237,6 +306,13 @@ export function finishTraversal(s, p, cmd, dt, layout, baseY, tuning, fromX, fro
     const m = s.move
     if (s.phase === 'climb') return beginMove(s, p, 'grab', m.landingX, m.landingZ, m.top, 0.13)
     if (s.phase === 'grab') return beginMove(s, p, 'pull', m.toX, m.toZ, m.top, 0.43)
+    if (m.barrier) {
+      // A moving car can enter the landing after takeoff. Never carry the
+      // guided arc's (potentially very fast) correction into the next stride.
+      const clear = Math.hypot(p.x - m.toX, p.z - m.toZ) < .08
+      p.vx = clear ? m.vx : 0
+      p.vz = clear ? m.vz : 0
+    }
     // The pull's hand-to-foot distance is not a speed boost at the top.
     if (s.phase === 'pull') {
       const scale = Math.min(1, tuning.walkSpeed / Math.hypot(p.vx, p.vz))

@@ -3,7 +3,7 @@
  */
 
 import * as THREE from 'three'
-import { state, data, bus } from '../engine/state.js'
+import { state, data, bus, device } from '../engine/state.js'
 import {
   computeLiveMetrics,
   formatAgreement,
@@ -54,7 +54,7 @@ export function initReplay({ scene, materials, collision, atlas, seed, elements 
   ghostRoot.visible = false
   scene.add(ghostRoot)
 
-  initNpcSim({ scene, materials, atlas, collision, seed })
+  initNpcSim({ scene, materials, atlas, collision, seed, desktop: !device.mobile })
   phase = 'idle'
   updateRewindButton()
   hideOverlay()

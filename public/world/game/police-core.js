@@ -156,3 +156,29 @@ export function pickSpeaker(units, px, pz) {
   }
   return best
 }
+
+/** Show the next pip filling without misreporting the current pursuit tier. */
+export function nextHeatFill(tier, heat) {
+  if (!(tier > 0 && tier < POLICE.tierAt.length - 1)) return 0
+  const start = POLICE.tierAt[tier], end = POLICE.tierAt[tier + 1]
+  return Math.max(0, Math.min(1, ((heat || 0) - start) / (end - start)))
+}
+
+/** Hard rams and two distinct pieces of street furniture in quick
+ * succession draw attention. A wall or a sustained rub earns no Heat. */
+export function impactHeat(previous, now, { speed, car, prop }) {
+  const next = { ...previous, heat: 0 }
+  if (speed < 6) return next
+  if (car) {
+    if (now >= (previous?.ramAt ?? -Infinity) + 1.5) {
+      next.ramAt = now
+      next.heat = 6
+    }
+  } else if (prop && prop !== previous?.prop) {
+    next.prop = prop
+    next.propAt = now
+    const gap = now - (previous?.propAt ?? -Infinity)
+    if (gap >= .15 && gap <= 5) next.heat = 4
+  }
+  return next
+}

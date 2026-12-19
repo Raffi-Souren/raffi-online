@@ -419,3 +419,16 @@ test('only a new best reaches the Room TV, and the same chassis races a non-soli
   assert.equal(records.get('raffi-world:hicks:v1:grand-tourer'), oldBest)
   assert.equal(records.get(HICKS_TAPE), first)
 })
+
+test('all 16 extended desktop walks clear the generated sidewalks, including the Hicks waterfront', () => {
+  const { streetWalks } = JSON.parse(fs.readFileSync(new URL('../data/npcs.json', import.meta.url)))
+  assert.equal(streetWalks.length, 16)
+  for (const { id, points: [from, to] } of streetWalks) {
+    const count = Math.ceil(Math.hypot(to.x - from.x, to.z - from.z) / .2)
+    for (let i = 0; i <= count; i++) {
+      const x = from.x + (to.x - from.x) * i / count
+      const z = from.z + (to.z - from.z) * i / count
+      assert.ok(!resolveCircle(collision, x, z, .4, 4).hit, id + ' crosses a solid at ' + x + ', ' + z)
+    }
+  }
+})

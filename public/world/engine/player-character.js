@@ -5,6 +5,7 @@ import { createBoardPose } from './humanoid-pose.js'
 import { driverScale } from '../gen/vehicle-kit.js'
 import { createGaitPose } from './gait-pose.js'
 import { createLoftPose } from '../game/loft-poses.js'
+import { exitRollPose } from '../game/ride-exit-core.js'
 import { createJumpFrame, stairPose, traversalPose } from './loft-poses-core.js'
 import { loadPopulationTemplate } from './population.js'
 import { HUMAN_GAIT, gaitPhaseRate, gaitWeights } from '../game/locomotion-core.js'
@@ -314,6 +315,9 @@ export async function createPlayerCharacter(player, { tier = 'medium', surfaceRo
       const car = vehicle && !vehicle.riderVisible
       const skating = vehicle?.kind === 'skateboard'
       const bar = vehicle?.kind === 'scooter' && vehicle.mesh.userData.bar
+      const roll = move?.roll > 0 && exitRollPose(move.roll, reducedMotion)
+      model.rotation.x = roll?.angle || 0
+      model.position.set(0, roll?.lift || 0, roll?.shift || 0)
       model.rotation.y = skating ? Math.PI / 2 : 0
       const seat = car && vehicle.mesh.userData.driverSeat
       // Both drive clips put the head at (0, 1.209, -.245). Keep the shoes
@@ -330,7 +334,7 @@ export async function createPlayerCharacter(player, { tier = 'medium', surfaceRo
         // The controller mounts immediately. Start at the tucked part of
         // the entry clip so the standing figure never crosses a roof or bed.
         transition = { time: 0, duration: seat ? .2 : car ? .42 : .32, from: seat || inCabin ? null : visual.position.clone() }
-        if (boarding) {
+        if (boarding || roll) {
           interactionTime = 0
           transition = null
         } else if (seat) {
@@ -402,7 +406,7 @@ export async function createPlayerCharacter(player, { tier = 'medium', surfaceRo
       jump.phase = gaitPhase
       jump.speed = Math.abs(p.speed || 0)
       jump.reduced = reducedMotion
-      const pose = traversalPose(walking ? move : null, p.y, jump)
+      const pose = roll || traversalPose(walking ? move : null, p.y, jump)
       if (!boarding && !transition && interactionTime === 0) {
         if (car) select('drive')
         else if (vehicle) select('idle')
@@ -438,18 +442,18 @@ export async function createPlayerCharacter(player, { tier = 'medium', surfaceRo
         // The leg solver blends from a clip whose pelvis is already lowered.
         // Cancel that drop on the unplanted fraction during landing recovery
         // so the soles stay on the pavement while the knees absorb the weight.
-        if (step) {
+        if (step && !roll) {
           pose.drop += step.drop * (1 - pose.drop / .24)
           pose.plant = 1
           for (let i = 0; i < 2; i++) {
             pose.feet[i][0] = step.feet[i][0]
             pose.feet[i][1] = step.feet[i][1]
           }
-        } else if (move.phase === 'ground' && pose.plant > 0) {
+        } else if (!roll && move.phase === 'ground' && pose.plant > 0) {
           pose.feet[0][1] = pose.feet[1][1] = pose.drop * (1 - pose.plant) / pose.plant
         }
         loftPose.update(pose, move.phase === 'drift')
-        stats.animation = move.phase === 'ground' ? 'land' : move.phase
+        stats.animation = roll ? 'roll' : move.phase === 'ground' ? 'land' : move.phase
       }
       if (skating) boardPose.update(player.skatePose || {}, Math.abs(p.speed || 0), state.time || 0)
       if (bar) loftPose.update(scooterPose(vehicle), false)

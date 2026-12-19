@@ -29,7 +29,7 @@ import {
 import { initInput, updateInput, updateBoardInput, updateTraversalInput, endInputFrame, input, consume, resetInput, setActionLabel, setSecondLabel, setCamLabel } from './input.js'
 import { CollisionWorld, resolveCircle, moveCircle, clampToBounds, slideStats } from './physics.js'
 import { updateBoardHud } from '../game/skate-hud.js'
-import { feelSnapshot, feelState, setFeelIntensity, updateFeel, feelPunch } from '../game/feel.js'
+import { PROP_REACTIONS, feelSnapshot, feelState, setFeelIntensity, updateFeel, feelPunch } from '../game/feel.js'
 import { bumpReaction, landJab, scrapLine, startScrap, temperament } from '../game/scrap-core.js'
 import { KNOCKDOWN, knockdownLine, shouldKnockDown, startKnockdown, knockdownEnds } from '../game/knockdown-core.js'
 import { updatePropWobble } from './prop-wobble.js'
@@ -42,7 +42,7 @@ import { findOpenSpots } from '../gen/blocks.js'
 import { nearestRoad } from '../gen/roads.js'
 import { makeRng } from './state.js'
 import {
-  initPlayer, updatePlayer, settlePlayerContacts, spawnVehicle, contextAction, movementPrompt,
+  initPlayer, updatePlayer, updateCoastingCars, settlePlayerContacts, spawnVehicle, contextAction, movementPrompt,
   enterVehicle, exitVehicle, teleportPlayer, player, carHitCount,
   isBoardTrickActive,
 } from '../game/player.js'
@@ -62,6 +62,7 @@ import {
   completeCrateQuest, failMissionForArrest,
 } from '../game/missions.js'
 import { initSideActivities, updateSideActivities, sideActivityOpen } from '../game/side-activities.js'
+import { soundHorn } from '../game/npc-sim.js'
 import { initTraffic, updateTraffic, updateTrafficCabins, trafficSnapshot } from '../game/traffic.js'
 import { prepareDriver, beginDriverHandoff } from './driver-handoff.js'
 import { CRATE_QUEST_MESSAGE, crateQuestContext, isCrateQuestReturn } from '../game/crate-quest-core.js'
@@ -71,7 +72,7 @@ import {
 import {
   initCompliance, updateCompliance, setComplianceTier, complianceSnapshot, addHeat,
 } from '../game/compliance.js'
-import { POLICE, arrestFine } from '../game/police-core.js'
+import { POLICE, arrestFine, impactHeat } from '../game/police-core.js'
 import { initCarDamage, updateCarDamage, carDamageSnapshot, debugCrashCar } from '../game/car-damage.js'
 import {
   initPursuit, updatePursuit, onComplianceCleared, onComplianceTierChange,
@@ -717,7 +718,7 @@ function deliverVehicle(archetype, tag) {
     if (Math.hypot(safe.x - x, safe.z - z) < 0.2 && world.vehicles.every((v) => Math.hypot(v.x - x, v.z - z) > 5)) { position = { x, z }; break }
   }
   if (!position) return { error: 'The street is busy. Move to an open stretch and try again.' }
-  if (player.vehicle) exitVehicle(world.collision)
+  if (player.vehicle) exitVehicle(world.collision, false)
   while (cheatRides.length >= 3) {
     const old = cheatRides.shift()
     old.mesh.removeFromParent()
@@ -991,6 +992,18 @@ async function boot() {
     }
     bus.emit('sfx','ui-deny');toast('BACK OFF. · Give them some space.',2);addHeat(POLICE.crimes.jab)
   }})
+  const strikes = new WeakMap()
+  bus.on('impact', ({ kind, speed } = {}) => {
+    const v = player.vehicle
+    if (kind !== 'car' || !v || (v.kind && v.kind !== 'car') || speed < 6) return
+    const c = v.lastCollider
+    const next = impactHeat(strikes.get(v), state.time, {
+      speed, car: v.struckMass > 0 || c?.tag === 'vehicle',
+      prop: PROP_REACTIONS[c?.tag] ? c : null,
+    })
+    strikes.set(v, next)
+    if (next.heat) addHeat(next.heat)
+  })
   // Someone hit the pavement (knockdown-core): the thud as they land, then a word from the ground.
   // A car through them (car-hit-core) brings its own line and real Heat.
   let knockdowns = 0
@@ -1013,7 +1026,7 @@ async function boot() {
   bus.on('pursuit', ({ type, tier = 0 } = {}) => {
     if (type === 'arrested') {
       lastFine = payFine(arrestFine(tier, walletCash()))
-      if (player.vehicle) exitVehicle(world.collision)
+      if (player.vehicle) exitVehicle(world.collision, false)
       failMissionForArrest()
     } else if (type === 'released') {
       toast(lastFine ? `RELEASED · $${lastFine} FINE` : 'RELEASED · WATCH YOURSELF', 3)
@@ -1570,6 +1583,7 @@ function loop(now) {
   if (!state.paused) {
     updateNewsstand()
     if (consume('radio')) cycleStation(1)
+    if (consume('horn') && state.mode === 'vehicle') soundHorn(player.vehicle)
     // CAM / C / V: classic → CHASE 3D → FREE 3D → birds → classic.
     // First press leaves iso into real perspective (what players expect from C).
     // Q / X snap (iso) or orbit (chase/free).
@@ -1705,7 +1719,10 @@ function loop(now) {
       // Pole sways run on simulation time, so they pause and settle with the game.
       updateFeel(dt)
       updateTransport(dt)
-      if (!world.transitBusy && !state.interior) updateTraffic(dt)
+      if (!world.transitBusy && !state.interior) {
+        updateTraffic(dt)
+        updateCoastingCars(dt, world.collision)
+      }
       if (!flying && !world.transitBusy && !isDialogueBlocking()) {
         if (!onUpperLevel(state)) streetCombat?.update(dt)
         updatePlayer(dt, input, world.collision, state.radio.beatPhase, world.vehicles)
@@ -1774,7 +1791,7 @@ function loop(now) {
       x: state.player.vx, z: state.player.vz,
       lateral: player.vehicle?.lateral, slip: player.vehicle?.slip, boosting: player.vehicle?.boosting,
     }
-    updateCamera(dt, focus, vel, aspect, flying ? null : world.collision)
+    updateCamera(dt, focus, vel, aspect, flying ? null : world.collision, flying ? null : input.move)
     updatePropWobble(feelState.wobbles)
     updateGrade(dt)
   } else {

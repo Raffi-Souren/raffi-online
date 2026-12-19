@@ -14,11 +14,11 @@ export function windowArrival(world, query, slots) {
 }
 
 // Street interactions are two-dimensional. Never board a car, open a shop
-// or talk to a person through the roof under the player's feet.
+// or talk to a person through a roof, or while rolling off a moving ride.
 export function onUpperLevel({ mode, interior, player }) {
   const motion = player.traversal
   return mode === 'foot' && !interior && !!motion &&
-    (!motion.grounded || (!!motion.surface && player.y > 0.45))
+    (motion.roll > 0 || !motion.grounded || (!!motion.surface && player.y > 0.45))
 }
 
 /** A nearby action always takes priority over these contextual hints. */
