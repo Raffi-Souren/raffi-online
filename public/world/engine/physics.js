@@ -529,6 +529,7 @@ export function stepVehicle(v, h, ctl, dt, world, bodies = []) {
     const motion = integrateCar(v, h, ctl, dt)
     nx = v.x + motion.dx
     nz = v.z + motion.dz
+    v.rearLock = motion.rearLock
     v.speed = motion.speed
     v.lateral = motion.lateral
     v.yaw = motion.yaw

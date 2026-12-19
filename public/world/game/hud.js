@@ -29,6 +29,8 @@ let places = []
 
 export function initHud(elements, graph = null, collision = null) {
   els = elements
+  els.gear = els.speedo?.querySelector?.('#gear')
+  els.nitro = els.speedo?.querySelector?.('#nitro')
   roadGraph = graph
   routeWorld = collision
   places = mapPlaces(data.world)
@@ -221,16 +223,25 @@ export function streetSnapshot() {
 /** Miles an hour from metres a second. */
 export const mph = (metresPerSecond) => Math.round(Math.abs(metresPerSecond || 0) * 2.23694)
 
-function updateSpeedo() {
+function updateSpeedo(ride) {
   if (!els.speedo || state.frame % 6 !== 0) return
   const driving = state.mode === 'vehicle' && !state.interior
   if (els.speedo.hidden === driving) els.speedo.hidden = !driving
-  if (driving) els.speedo.firstChild.nodeValue = mph(state.player.speed) + ' '
+  if (!driving) return
+  els.speedo.firstChild.nodeValue = mph(state.player.speed) + ' '
+  if (!els.gear || !els.nitro) return
+  els.gear.hidden = els.nitro.hidden = ride?.kind !== 'car'
+  if (els.gear.hidden) return
+  els.gear.textContent = ride.speed < -.05 ? 'R' : String(ride.gear || 1)
+  const level = Math.round((ride.nitro ?? 1) * 100)
+  els.nitro.style.setProperty('--charge', level + '%')
+  els.nitro.setAttribute('aria-valuenow', String(level))
+  els.nitro.dataset.state = ride.boosting ? 'boost' : ride.draft ? 'draft' : level <= 5 ? 'empty' : ''
 }
 
-export function updateHud(dt) {
+export function updateHud(dt, ride) {
   updateStreet(dt)
-  updateSpeedo()
+  updateSpeedo(ride)
   if (arrivalTimer > 0) {
     arrivalTimer -= dt
     if (arrivalTimer <= 0 && els.district) els.district.hidden = true

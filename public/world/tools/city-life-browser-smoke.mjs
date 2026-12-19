@@ -348,6 +348,17 @@ try {
         const v = window.__CITY__.playerModule.player.vehicle
         return v?.speed > 0 && v.z > z + .25 && document.querySelector('#hicks')?.dataset.stage === 'approach'
       }, grid.z, { timeout: 30_000 })
+      // A held pedal remains ordinary gas until the same thumb slides up.
+      assert.equal(await page.evaluate(() => window.__CITY__.playerModule.player.vehicle.nitro), 1)
+      await pedals.send('Input.dispatchTouchEvent', {
+        type: 'touchMove', touchPoints: [{ x: gas.x + gas.width / 2, y: gas.y + gas.height / 2 - 42, id: 1 }],
+      })
+      await page.waitForFunction(() => {
+        const v = window.__CITY__.playerModule.player.vehicle
+        return v.boosting && v.nitro < .98 && document.querySelector('#nitro')?.dataset.state === 'boost'
+      }, null, { timeout: 30_000 })
+      assert.ok(await page.locator('#gear').isVisible())
+      assert.ok(await page.locator('#nitro').isVisible())
     } finally {
       await pedals.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
     }

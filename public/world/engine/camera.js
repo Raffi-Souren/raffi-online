@@ -13,7 +13,7 @@
 import * as THREE from 'three'
 import { data, state, damp, clamp, lerp } from './state.js'
 import { boomLookPoint, cameraBoomFraction, easedBoomFraction } from './camera-obstruction.js'
-import { driveFrame, CHASE_FOLLOW, CHASE_TURN } from './drive-camera-core.js'
+import { driveFrame, driveFov, CHASE_FOLLOW, CHASE_TURN } from './drive-camera-core.js'
 import { traversalFrame } from './loft-poses-core.js'
 import { LOFT } from '../game/loft-layout-core.js'
 import { nearLoft } from '../game/traversal-core.js'
@@ -41,6 +41,7 @@ export const cam = {
   pitch: 0.42,
   bridgeView: 0,
   drive: null,
+  driveFov: 0,
   desiredPitch: 0.42,
   pinch: 1,
   distance: 320,
@@ -75,6 +76,7 @@ function springStep(value, velocity, target, omega, dt) {
 export function initCamera(aspect) {
   cam.bridgeView = 0
   cam.drive = null
+  cam.driveFov = 0
   const c = data.world.camera
   cam.ortho = new THREE.OrthographicCamera(-1, 1, 1, -1, c.near, c.far)
   cam.persp = new THREE.PerspectiveCamera(58, aspect, 0.12, 1400)
@@ -168,7 +170,7 @@ export function updateProjection(aspect) {
   const mode = getCameraMode()
   if (mode.kind === 'persp') {
     cam.persp.aspect = Math.max(aspect, 0.01)
-    cam.persp.fov = (aspect < 0.8 ? 68 : 58) + (state.mode === 'vehicle' ? Math.min(6, (cam.drive?.pace ?? Math.abs(state.player.speed || 0)) * 0.12) : 0)
+    cam.persp.fov = (aspect < 0.8 ? 68 : 58) + cam.driveFov
     cam.persp.updateProjectionMatrix()
     cam.camera = cam.persp
     return
@@ -252,10 +254,16 @@ export function updateCamera(dt, focus, velocity, aspect, collisionWorld = null)
   const footDistance = (c.footDistance ?? 6.2) + (frame?.pullback ?? 0)
   const ride = state.player.vehicle
   const speed = Math.abs(state.player.speed || 0)
-  const drive = mounted && ride && ride !== 'skateboard' && ride !== 'scooter' &&
-    mode.id === 'chase' && cam.drivingView === 'chase' && !cam.orbitHold && !cam.reducedMotion && cam.feelIntensity > 0
+  const car = mounted && ride && ride !== 'skateboard' && ride !== 'scooter'
+  cam.driveFov = car && persp && !cam.reducedMotion
+    ? driveFov(cam.driveFov, speed, velocity.boosting, dt, cam.feelIntensity) : 0
+  const yaw = focus.yaw ?? state.player.yaw
+  const drive = car && mode.id === 'chase' && cam.drivingView === 'chase' && !cam.orbitHold && !cam.reducedMotion && cam.feelIntensity > 0
     ? driveFrame(cam.drive, {
-      vehicle: ride, x: focus.x, z: focus.z, yaw: focus.yaw ?? state.player.yaw, speed,
+      vehicle: ride, x: focus.x, z: focus.z, yaw, speed,
+      vx: velocity.x + (velocity.lateral || 0) * Math.cos(yaw),
+      vz: velocity.z - (velocity.lateral || 0) * Math.sin(yaw),
+      slip: velocity.slip, boosting: velocity.boosting,
     }, dt, aspect, cam.feelIntensity) : null
   cam.drive = drive
   const distance = drive ? drive.distance : mounted
@@ -374,6 +382,11 @@ export function updateCamera(dt, focus, velocity, aspect, collisionWorld = null)
     sx = Math.sin(t) * cam.shake * 0.55
     sy = Math.cos(t * 1.37) * cam.shake * 0.55
     cam.shake = damp(cam.shake, 0, 6, dt)
+  }
+
+  if (drive?.rumble) {
+    sx += Math.sin(state.time * 58) * drive.rumble
+    sy += Math.sin(state.time * 43) * drive.rumble
   }
 
   if (persp) {

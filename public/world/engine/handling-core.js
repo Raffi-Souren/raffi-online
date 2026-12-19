@@ -35,6 +35,7 @@ export function carYawTarget(h, speed, wheel, handbrake = false) {
 export function integrateCar(v, h, ctl, dt) {
   let { speed, yaw, angularVel, lateral } = v
   let wheel = v.wheel || 0, pressure = v.brakePressure || 0
+  let rearLock = v.rearLock || 0
   // Take over a moving car in the right gear without a phantom shift.
   let gear = gearAt(speed / h.topSpeed, v.gear)
   let shiftTimer = gear === v.gear && gear > 1 ? v.shiftTimer || 0 : 0
@@ -50,6 +51,11 @@ export function integrateCar(v, h, ctl, dt) {
   const rackRate = h.steerIn ?? (h.steerRate ?? 2.5) * 2
   const inertia = clamp(Math.sqrt((h.mass ?? 1400) / 1400), .85, 1.8)
   const base = h.wheelbase ?? 2.7
+  // Leave the original ratios, braking and reverse alone. A boost adds
+  // engine headroom and pull, never raw velocity or extra cornering grip.
+  const power = v.boosting ? 1.55 : v.surge > 0 ? 1.15 : 1
+  const top = h.topSpeed * (v.boosting ? 1.24 : v.surge > 0 ? 1.15 : 1 + .12 * (v.draft || 0))
+  const lockedGrip = h.handbrakeGrip ?? h.grip
   const cgHeight = .54 * inertia
   // Opposite corners of a flat or tilted plane have equal height sums.
   // A kerb across one diagonal can exceed the two hubs' .17 m extension.
@@ -66,7 +72,12 @@ export function integrateCar(v, h, ctl, dt) {
     const outward = Math.abs(target) > Math.abs(wheel) && target * wheel >= 0
     const rate = outward ? rackRate : (h.steerOut ?? 8)
     wheel += clamp(target - wheel, -rate * delta, rate * delta)
-    const turn = carYawTarget(h, speed, wheel, handbrake)
+    // A short pull breaks rear traction. Keep the tail out while steering
+    // through the apex. Straightening, braking or a lift plants it again.
+    if (speed <= 8 || gas <= .25 || Math.abs(steering) < .1) rearLock = 0
+    else rearLock = handbrake ? .72 : Math.max(0, rearLock - delta)
+    const loose = handbrake || rearLock > 0
+    const turn = carYawTarget(h, speed, wheel, loose)
     steeringAngle = turn.angle
 
     // Service brake pressure builds over a short pedal stroke. Never let
@@ -75,13 +86,14 @@ export function integrateCar(v, h, ctl, dt) {
     const backing = brake > 0 && !stopping
     const changingGear = gas > 0 && speed < 0
     pressure = stopping ? Math.min(brake, pressure + delta * 10 / inertia) : 0
-    let drive = gas * Math.min(h.accel, Math.max(0, h.topSpeed - speed) * 2.5)
+    let drive = gas * Math.min(h.accel * power, Math.max(0, top - speed) * 2.5)
     if (stopping) drive = -pressure * h.brake * .84
     else if (changingGear) drive = gas * h.brake * .84
     else if (backing) {
       const pull = Math.min(h.accel * (h.reversePower ?? .95), h.reverseAccel ?? 4.5)
       drive = -brake * pull * Math.sqrt(clamp(1 + speed / Math.max(.5, h.reverse), 0, 1))
     }
+    if (rearLock && !handbrake) drive *= .65
     // Interrupt only forward power, never braking. A fractional last
     // substep keeps the total cut at 90 ms at every display rate.
     if (shiftTimer > 0 && delta > 0) {
@@ -91,20 +103,25 @@ export function integrateCar(v, h, ctl, dt) {
     if (handbrake && delta > 0) {
       // Locking the rear axle cuts drive. The parking brake also holds a
       // stopped car instead of adding and removing a tiny reverse speed.
-      if (!stopping && !changingGear) drive *= .3
-      const drag = h.handbrakeDecel ?? 5
+      if (!stopping && !changingGear) drive *= .65
+      const drag = h.handbrakeDecel ?? 2.8
+      if (Math.abs(speed) < .05 && !stopping) drive = 0
       drive -= clamp(speed / delta + drive, -drag, drag)
     }
 
     // Share one tyre budget. On power the driven wheels give up some
     // thrust to hold the line. Under braking stopping distance wins.
     const corner = Math.abs(turn.yaw / turn.limit)
-    const reserve = stopping || changingGear ? .36 : .68
+    const sliding = speed > 8 && gas > .25 && Math.abs(lateral) > 1.8
+    const drift = sliding ? Math.min(1, Math.abs(lateral) / 3.5) : 0
+    const reserve = stopping || changingGear ? .36 : sliding ? .32 : .68
     const maxDrive = grip * Math.sqrt(1 - reserve * corner * corner)
     drive = clamp(drive, -maxDrive, maxDrive)
     const cornerGrip = Math.sqrt(Math.max(0, 1 - (drive / grip) ** 2))
     const yawLimit = turn.limit * contact * cornerGrip
-    const desiredYaw = clamp(turn.yaw, -yawLimit, yawLimit)
+    const slideAngle = sliding ? Math.abs(Math.atan2(lateral, speed)) : 0
+    const catchLimit = sliding && wheel * lateral < 0 ? clamp((.64 - slideAngle) / .14, 0, 1) : 1
+    const desiredYaw = clamp(turn.yaw, -yawLimit, yawLimit) * catchLimit
 
     const downhill = !handbrake && (Math.abs(speed) > .12 || gas || brake) ? slope : 0
     const oldSpeed = speed
@@ -126,11 +143,17 @@ export function integrateCar(v, h, ctl, dt) {
     const transfer = clamp(drive * cgHeight / (gravity * base), -.3, .3)
     const response = (h.yawResponse ?? 10 / inertia) * (1 - transfer)
     angularVel += (desiredYaw - angularVel) * Math.min(1, delta * response)
+    if (sliding && wheel * lateral > 0) {
+      // A counter-steer catches the current rotation. Don't make a second
+      // turn in the other direction before the rear wheels regain grip.
+      angularVel *= Math.exp(-1.6 * response * delta)
+    }
     const maxSpin = Math.abs(speed) * Math.tan(h.maxSteer ?? .55) / base * (handbrake ? 1.5 : 1)
     angularVel = clamp(angularVel, -maxSpin, maxSpin)
     yaw += angularVel * delta
 
-    const rearGrip = (handbrake ? h.handbrakeGrip : h.grip) * contact * (1 + transfer)
+    const tireGrip = h.grip + (lockedGrip * 1.35 - h.grip) * drift
+    const rearGrip = (loose ? lockedGrip * (rearLock ? .73 : 1) : tireGrip) * contact * (1 + transfer)
     // Turn the velocity vector into the new body frame before damping.
     // A sliding tail spends forward momentum instead of creating energy.
     // Reverse couples less yaw into slip to keep parking controllable.
@@ -153,7 +176,7 @@ export function integrateCar(v, h, ctl, dt) {
   // The final drive puts fifth at redline at the authored top speed.
   const revs = Math.abs(speed) / h.topSpeed * ratios[gear - 1] / ratios[4]
   const rpm = .2 + .8 * clamp(revs, 0, 1)
-  return { dx, dz, speed, lateral, yaw, angularVel, wheel, steeringAngle, brakePressure: pressure, brakeHold, slip, gear, rpm, shiftTimer }
+  return { rearLock, dx, dz, speed, lateral, yaw, angularVel, wheel, steeringAngle, brakePressure: pressure, brakeHold, slip, gear, rpm, shiftTimer }
 }
 
 /** A scrape dissipates tangent speed and an off-centre strike turns the

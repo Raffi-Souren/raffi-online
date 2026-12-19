@@ -1596,6 +1596,8 @@ function loop(now) {
       dialogueBlocking ? 'NEXT'
         : missionAction || (state.mode === 'vehicle' ? controls?.action || 'GAS' : ctx.label)
     )
+    els.action?.classList.toggle('nitro', !dialogueBlocking && !missionAction && player.vehicle?.kind === 'car')
+    els.action?.classList.toggle('boosting', !!player.vehicle?.boosting)
     setSecondLabel(state.mode === 'vehicle' ? controls?.second || 'BRAKE' : 'RUN')
     setCamLabel(getCameraMode().label.split(' ')[0] || 'CAM')
     els.exit?.classList.toggle('hidden', state.mode !== 'vehicle')
@@ -1703,7 +1705,7 @@ function loop(now) {
       if (!world.transitBusy && !state.interior) updateTraffic(dt)
       if (!flying && !world.transitBusy && !isDialogueBlocking()) {
         if (!onUpperLevel(state)) streetCombat?.update(dt)
-        updatePlayer(dt, input, world.collision, state.radio.beatPhase)
+        updatePlayer(dt, input, world.collision, state.radio.beatPhase, world.vehicles)
         input.jumpPressed = false
         input.slidePressed = false
         if (!onUpperLevel(state)) {
@@ -1765,7 +1767,10 @@ function loop(now) {
     const focus = flying
       ? { x: debugState.flyX, y: debugState.flyY, z: debugState.flyZ }
       : displayedPlayer
-    const vel = flying ? { x: 0, z: 0 } : { x: state.player.vx, z: state.player.vz }
+    const vel = flying ? { x: 0, z: 0 } : {
+      x: state.player.vx, z: state.player.vz,
+      lateral: player.vehicle?.lateral, slip: player.vehicle?.slip, boosting: player.vehicle?.boosting,
+    }
     updateCamera(dt, focus, vel, aspect, flying ? null : world.collision)
     updatePropWobble(feelState.wobbles)
     updateGrade(dt)
@@ -1807,7 +1812,7 @@ function loop(now) {
   updateStorefronts(dt)
   updateShops()
   updateDjGig(dt)
-  updateHud(dt)
+  updateHud(dt, player.vehicle)
   updateRideCue(view, world.vehicles, onUpperLevel(state) || Boolean(photoCamera()) || isDialogueBlocking() || world.transitBusy || sideActivityOpen())
   updatePoliceCallouts(view, state.paused ? 0 : dt, Boolean(photoCamera()) || isDialogueBlocking() || world.transitBusy || sideActivityOpen() || Boolean(state.interior))
   updateHudContext()

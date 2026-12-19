@@ -33,6 +33,7 @@ export const input = {
   slide: false,
   slidePressed: false,
   handbrake: false,
+  boost: false,
   throttle: 0,
   brake: 0,
   /** Edge-triggered; read with consume(). */
@@ -57,6 +58,7 @@ const keyMap = {
   KeyJ: 'punch',
   KeyK: 'jump',
   KeyZ: 'slide',
+  KeyN: 'boost',
   KeyR: 'radio',
   KeyM: 'map',
   KeyP: 'phone',
@@ -316,13 +318,30 @@ function onStickUp(e) {
   setStickVisual(false)
 }
 
+// Keep the two-thumb layout. The same captured pointer that holds GAS
+// can push through to nitrous, then slide back down to plain throttle.
+const gasOrigins = new Map()
 function bindButton(el, name) {
   if (!el) return
-  const up = (event) => release(name, event.pointerId)
+  const up = (event) => {
+    release(name, event.pointerId)
+    if (name === 'primary') {
+      gasOrigins.delete(event.pointerId)
+      release('boost', event.pointerId)
+    }
+  }
+  if (name === 'primary') el.addEventListener('pointermove', event => {
+    const y = gasOrigins.get(event.pointerId)
+    if (y == null || state.paused) return
+    if (y - event.clientY > 30) {
+      if (!actionOwners.get('boost')?.has(event.pointerId)) press('boost', event.pointerId)
+    } else if (y - event.clientY < 15) release('boost', event.pointerId)
+  })
   el.addEventListener('pointerdown', (event) => {
     event.preventDefault()
     if (state.paused || !state.ready || event.button !== 0) return
     el.setPointerCapture(event.pointerId)
+    if (name === 'primary' && state.mode === 'vehicle') gasOrigins.set(event.pointerId, event.clientY)
     press(name, event.pointerId)
   })
   for (const event of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(event, up)
@@ -339,6 +358,7 @@ export function resetInput() {
   keys.clear()
   lastForwardTap = -Infinity
   forwardRun = false
+  gasOrigins.clear()
   actionOwners.clear()
   input.held.clear()
   input.pressed.clear()
@@ -353,6 +373,7 @@ export function resetInput() {
   updateTraversalInput(false, false)
   triggerSlide = false
   input.handbrake = false
+  input.boost = false
   stick.id = null
   stick.x = 0
   stick.y = 0
@@ -468,6 +489,7 @@ export function updateInput(mode, vehicleKind = null) {
   input.run = keyHeld('run') || (mode !== 'vehicle' && forwardRun && keyHeld('up')) || (mode !== 'vehicle' && input.held.has('second'))
   // Space = handbrake. CAM is reserved for camera-mode cycling, not drift.
   input.handbrake = keyHeld('space') || input.held.has('handbrake')
+  input.boost = mode === 'vehicle' && vehicleKind === 'car' && (isHeld('boost') || isHeld('run'))
 
   if (mode === 'vehicle') {
     const gasBtn = input.held.has('primary') ? 1 : 0

@@ -1063,6 +1063,8 @@ button:focus-visible { outline: 3px solid var(--paper); outline-offset: 4px; }
 
 /* Separate actions have their own touch owner; zoom never borrows either thumb. */
 .tbtn.zoom { width: 44px; height: 44px; font-size: 22px; border-radius: 8px; }
+#btn-action.nitro::after { display: block; content: "↑ NOS"; margin-top: 3px; color: #83e7ff; font: 700 10px/1 Tahoma, sans-serif; }
+#btn-action.nitro.boosting { border-color: #83e7ff; background: #0b506be0; color: #fff; }
 #btn-handbrake { color: #f3cb78; border-color: #f3cb78; }
 #touch.dialogue #btn-punch, #touch.dialogue #btn-handbrake, #touch.dialogue .zoom { display:none; }
 
@@ -1558,6 +1560,11 @@ body.photo-mode #hud, body.photo-mode #side-activities { visibility: hidden; }
 /* Speed while driving, just above the minimap. */
 #speedo { position: absolute; left: 50%; top: -30px; transform: translateX(-50%); padding: 3px 10px; border-radius: 6px; background: #0b1218cc; color: #ffd27a; font: 700 15px/1.2 ui-monospace, Menlo, monospace; letter-spacing: 0.04em; white-space: nowrap; pointer-events: none; }
 #speedo small { font-size: 10px; color: #d8cbb4; letter-spacing: 0.12em; }
+#gear:not([hidden]) { display: inline-block; margin-left: 5px; padding: 1px 4px; border: 1px solid #7796a4; border-radius: 3px; color: #e5faff; font: 700 11px/1 ui-monospace, Menlo, monospace; vertical-align: 1px; }
+#nitro { --fill: #4cdcff; position: absolute; left: 8px; right: 8px; bottom: 0; height: 3px; border-radius: 2px; background: linear-gradient(to right, var(--fill) var(--charge), #ffffff26 var(--charge)); }
+#nitro[data-state="boost"] { --fill: #b4ffff; box-shadow: 0 0 6px #4cf3ff99; }
+#nitro[data-state="draft"] { --fill: #68ffd2; }
+#nitro[data-state="empty"] { --fill: #708793; }
 /* What is left of the car (car-damage.js): a thin bar under the speed, amber then red. */
 #car-health { position: absolute; left: 8px; right: 8px; bottom: -5px; height: 3px; border-radius: 2px; background: #ffffff22; overflow: hidden; }
 #car-health[hidden] { display: none; }
