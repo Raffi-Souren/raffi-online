@@ -4,6 +4,57 @@ const assignments = new Map()
 const templates = new Map()
 const sharedTextures = new Map()
 
+/**
+ * Fit the sports polo once in its normalized T-pose, before caching. Both
+ * LODs combine skin, trousers and shirt in one indexed mesh. Follow joined
+ * faces across UV seams to keep the sleeves separate from the arms inside.
+ */
+function fitSportsPolo({ attributes: { position }, index }) {
+  const parts = new Int32Array(position.count)
+  const seams = new Map()
+  const root = i => {
+    while (parts[i] !== i) { parts[i] = parts[parts[i]]; i = parts[i] }
+    return i
+  }
+  for (let i = 0; i < parts.length; i++) {
+    const key = [position.getX(i), position.getY(i), position.getZ(i)].join(',')
+    parts[i] = seams.get(key) ?? i
+    seams.set(key, parts[i])
+  }
+  for (let t = 0; t < index.count; t += 3) {
+    const a = root(index.getX(t))
+    parts[root(index.getX(t + 1))] = a
+    parts[root(index.getX(t + 2))] = a
+  }
+  // Each section has an unambiguous anchor at the crown, hands or ribs.
+  const section = new Map()
+  for (let i = 0; i < parts.length; i++) {
+    const y = position.getY(i)
+    if (y > .86) section.set(root(i), 'head')
+    if (Math.abs(position.getX(i)) > .8) section.set(root(i), 'arm')
+    if (y > .25 && y < .45) section.set(root(i), 'shirt')
+  }
+  const fade = x => Math.max(0, Math.min(1, x))
+  for (let i = 0; i < parts.length; i++) {
+    const piece = section.get(root(i))
+    const x = position.getX(i), y = position.getY(i), z = position.getZ(i)
+    if (piece === 'arm' && Math.abs(x) < .43) {
+      // Taper under the sleeve. Fade by the cuff, well before the elbow.
+      const f = fade((.43 - Math.abs(x)) / .155)
+      position.setXYZ(i, x, y - (.02 + (y - .643) * .38) * f, z - (z + .014) * .48 * f)
+    } else if (piece === 'head' && y < .71) {
+      const f = fade((.71 - y) / .063 + (Math.abs(x) - .07) / .085)
+      position.setXYZ(i, x * (1 - .54 * f), y - .036 * f, z * (1 - .25 * f))
+    } else if (piece === 'shirt' && y > .5 && Math.abs(x) > .16) {
+      const f = fade((.44 - Math.abs(x)) / .08)
+      position.setXYZ(i, x, y + .014 * f * fade((y - .57) / .12), z + (z + .046) * .16 * f)
+    } else if (piece === 'shirt' && y < .22) {
+      // Keep the hem over the trousers through the stride.
+      position.setZ(i, z * (1 + .15 * fade((.22 - y) / .1)))
+    }
+  }
+}
+
 /** Immutable cache entry: callers clone skeletons and own mutable materials/mixers. */
 export async function loadPopulationTemplate(identityId, lod = 'near') {
   const catalog = await loadPopulation()
@@ -17,6 +68,7 @@ export async function loadPopulationTemplate(identityId, lod = 'near') {
       .then(template => {
         template.scene.traverse(object => {
           if (!object.isMesh) return
+          if (object.name === 'malik_body_clothing') fitSportsPolo(object.geometry)
           for (const material of Array.isArray(object.material) ? object.material : [object.material]) {
             const texture = material.map
             if (!texture?.name?.startsWith('population-tex-')) continue

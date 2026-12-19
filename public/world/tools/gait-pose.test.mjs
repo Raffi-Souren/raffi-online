@@ -13,6 +13,8 @@ globalThis.matchMedia = () => ({ matches: false })
 globalThis.window = { devicePixelRatio: 1 }
 const { data } = await import('../engine/state.js')
 const { createPlayerCharacter } = await import('../engine/player-character.js')
+const { loadPopulationTemplate } = await import('../engine/population.js')
+const { createResidentRig, disposeResidentRig } = await import('../engine/near-characters.js')
 const { makeVehicle } = await import('../gen/vehicles.js')
 const { prepareHeroVehicle } = await import('../engine/hero-vehicle.js')
 const json = name => JSON.parse(readFileSync(new URL('../data/' + name + '.json', import.meta.url)))
@@ -477,4 +479,27 @@ test('an exit roll braces on the pavement, tucks and plants both shoes on recove
   step(1, true)
   assert.equal(Math.abs(hero.model.rotation.x), 0)
   assert.ok(joint('head').y > 1.1 && joint('foot_r').y < .13)
+})
+
+test('the sports polo covers both shoulders and the waistband through the walk', async t => {
+  t.mock.method(globalThis, 'fetch', localAsset)
+  const ray = new THREE.Raycaster(new THREE.Vector3(), new THREE.Vector3(0, -.32, 1).normalize())
+  // The baked shirt is one contiguous vertex run in each pinned GLB, even
+  // though it shares the body material with the underlying skin and trousers.
+  for (const [lod, start, end] of [['far', 678, 935], ['near', 1689, 2713]]) {
+    const rig = createResidentRig(await loadPopulationTemplate('malik', lod), { id: 'malik' }, lod)
+    t.after(() => disposeResidentRig(rig))
+    const body = rig.model.getObjectByName('malik_body_clothing')
+    const walk = rig.actions.get('walk').play()
+    for (const phase of [0, .5]) {
+      rig.mixer.setTime(walk.getClip().duration * phase)
+      rig.model.updateMatrixWorld(true)
+      body.computeBoundingSphere()
+      for (const [x, y] of [[-.21, 1.43], [.21, 1.43], [-.09, .96]]) {
+        ray.ray.origin.set(x, y + .32, -1)
+        const [hit] = ray.intersectObject(body, false)
+        assert.ok(hit && hit.face.a >= start && hit.face.a < end, `${lod} shirt pierced at ${x}, ${y} on step ${phase}`)
+      }
+    }
+  }
 })
