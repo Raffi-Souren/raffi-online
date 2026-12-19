@@ -419,6 +419,43 @@ try {
   assert.deepEqual(await atGrid(), grid)
   report.hicks = { grid, time }
 
+  // Look along the Willow Place shopfront after the driver is back on foot.
+  // Hold one live pose for both layouts so pedestrians cannot move between shots.
+  await place({ x: -434, z: -139.4, yaw: Math.PI / 2 })
+  await page.evaluate(() => window.dispatchEvent(new MessageEvent('message', {
+    source: window.parent, origin: location.origin, data: { type: 'raffi-world:activity', active: false },
+  })))
+  report.canopy = []
+  for (const [width, height] of [[1280, 800], [390, 844]]) {
+    await page.setViewportSize({ width, height })
+    const { png, ...view } = await page.evaluate(async () => {
+      const { Raycaster } = await import('/world/vendor/three.module.js')
+      const { camera: { cam, updateCamera }, render: { gfx, resize }, state } = window.__FEEL__
+      // Repaint the paused game with its own chase lens, including collision.
+      resize()
+      updateCamera(0, state.player, { x: 0, z: 0 }, innerWidth / innerHeight, window.RAFFI_WORLD.collision())
+      cam.camera.updateMatrixWorld(true)
+      window.RAFFI_WORLD.renderAuditView(cam.camera)
+      const actor = gfx.scene.getObjectByName('player-character')
+      const eye = actor.position.clone()
+      eye.y += 1.5
+      const boom = cam.camera.position.clone().sub(eye)
+      const ray = new Raycaster(eye, boom.clone().normalize(), 0, boom.length() + .05)
+      const [hit] = ray.intersectObject(gfx.scene.getObjectByName('district:heights'), true)
+      const image = document.createElement('canvas')
+      image.width = innerWidth
+      image.height = innerHeight
+      image.getContext('2d').drawImage(gfx.canvas, 0, 0, innerWidth, innerHeight)
+      return { width: innerWidth, height: innerHeight, visible: actor.visible, lens: cam.camera.position.toArray(),
+        projection: eye.project(cam.camera).toArray(), blockedAt: hit?.distance ?? null, png: image.toDataURL().split(',')[1] }
+    })
+    report.canopy.push(view)
+    await fs.writeFile(`${out}/willow-canopy-${width}.png`, Buffer.from(png, 'base64'))
+    const [x, y, z] = view.projection
+    assert.ok(view.visible && Math.abs(x) < .9 && Math.abs(y) < .9 && Math.abs(z) < 1, 'actor hidden: ' + JSON.stringify(view))
+    assert.equal(view.blockedAt, null, 'wall or awning blocks chase camera: ' + JSON.stringify(view))
+  }
+
   assert.deepEqual(errors, [])
   report.passed = true
 } catch (error) {
