@@ -26,7 +26,21 @@ export function tireSqueal(config = {}, slip = 0) {
   const threshold = config.slipThreshold ?? .42
   return {
     hz: (config.baseHz ?? 1800) - 150 + amount * 450,
+    q: config.noiseQ ?? 7.5,
     gain: amount > threshold ? .18 * (amount - threshold) / (1 - threshold) : 0,
+  }
+}
+
+/** Urethane on concrete, a wheel scrub or the narrower ring of a truck on metal. */
+export function skateContactSound(sfx, board) {
+  const key = board.grinding ? 'skate-grind' : board.powerslide ? 'skate-slide' : 'skate-roll'
+  const tone = sfx[key]
+  const speed = Number.isFinite(board.speed) ? Math.abs(board.speed) : 0
+  const pace = Math.min(1, speed / (board.handling?.topSpeed ?? 14.5))
+  return {
+    hz: tone.bpf + (board.grinding ? 280 * pace : 0),
+    q: tone.q,
+    gain: board.boardAirborne || speed < .1 ? 0 : tone.gain * Math.sqrt(pace),
   }
 }
 

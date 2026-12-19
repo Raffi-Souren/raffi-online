@@ -189,6 +189,19 @@
     "sports-bell": { "type": "triangle", "hz": 780, "decay": 0.32, "gain": 0.18 },
     "boxing-touch": { "type": "noise", "decay": 0.055, "bpf": 650, "q": 0.7, "gain": 0.22 },
     "boxing-guard": { "type": "noise", "decay": 0.045, "bpf": 420, "q": 0.8, "gain": 0.17 },
+    "skate-roll": { "type": "noise", "bpf": 380, "q": 1.4, "gain": 0.105 },
+    "skate-grind": { "type": "noise", "bpf": 1850, "q": 12, "gain": 0.19 },
+    "skate-slide": { "type": "noise", "bpf": 1180, "q": 3.5, "gain": 0.17, "decay": 0.14 },
+    "skate-pop": { "layers": [
+      { "type": "noise", "bpf": 2550, "q": 0.8, "decay": 0.048, "gain": 0.7 },
+      { "type": "triangle", "hz": 310, "pitchEnv": 1.7, "decay": 0.09, "gain": 0.4, "delay": 0.004 },
+      { "type": "noise", "bpf": 680, "q": 2, "decay": 0.065, "gain": 0.42, "delay": 0.009 }
+    ] },
+    "skate-land": { "layers": [
+      { "type": "noise", "bpf": 1150, "q": 0.95, "decay": 0.06, "gain": 0.68 },
+      { "type": "sine", "hz": 124, "pitchEnv": 1.9, "decay": 0.15, "gain": 0.45, "delay": 0.005 },
+      { "type": "noise", "bpf": 2250, "q": 1.2, "decay": 0.065, "gain": 0.55, "delay": 0.026 }
+    ] },
     "$footstepComment": "A step is a heel, then the sole: a low thump, a scuff, a little grit. Running lands harder and adds the toe. Each footfall varies its level, pitch, brightness and side (audio-core stepVariation).",
     "footstep-concrete": { "layers": [
       { "type": "sine", "hz": 86, "pitchEnv": 1.6, "decay": 0.07, "gain": 0.55 },

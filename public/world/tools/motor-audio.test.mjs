@@ -3,13 +3,17 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 
 // Observe the Web Audio targets. No audio clock or device is needed.
-test('the live pedal opens the engine filter and a single tire voice follows slip, pause and dismount', async t => {
+test('the live pedal opens the engine filter and one contact voice follows the tires and board', async t => {
   const nodes = []
-  const param = () => ({ value: 0, setTargetAtTime(value) { this.value = value } })
+  const param = () => ({
+    value: 0, setTargetAtTime(value) { this.value = value },
+    setValueAtTime(value) { this.value = value }, exponentialRampToValueAtTime(value) { this.value = value },
+  })
   function node() {
     const n = {
       gain: param(), frequency: param(), detune: param(), Q: param(), threshold: param(), ratio: param(),
-      connect(next) { this.output = next; return next }, start() {},
+      playbackRate: param(), connect(next) { this.output = next; return next },
+      start(time) { this.startAt = time }, stop(time) { this.stopAt = time },
     }
     nodes.push(n)
     return n
@@ -31,7 +35,7 @@ test('the live pedal opens the engine filter and a single tire voice follows sli
   globalThis.window = { AudioContext }
   globalThis.document = { hidden: false }
   t.mock.method(globalThis, 'setInterval', () => 0)
-  const { data, state } = await import('../engine/state.js')
+  const { data, state, bus } = await import('../engine/state.js')
   const { unlockAudio, updateAudio } = await import('../engine/audio.js')
   for (const name of ['vehicles', 'radio']) data[name] = JSON.parse(readFileSync(new URL('../data/' + name + '.json', import.meta.url)))
   await unlockAudio()
@@ -61,4 +65,35 @@ test('the live pedal opens the engine filter and a single tire voice follows sli
   assert.equal(tire.output.gain.value, 0)
   assert.equal(filter.output.gain.value, 0)
   assert.equal(nodes.length, count)
+
+  // The board uses that same contact voice, leaving both oscillators silent.
+  const board = { kind: 'skateboard', speed: 9 }
+  state.mode = 'vehicle'
+  updateAudio({ vehicle: board })
+  assert.equal(filter.output.gain.value, 0)
+  assert.equal(tire.frequency.value, 380)
+  assert.ok(tire.output.gain.value > 0)
+  board.boardAirborne = true
+  updateAudio({ vehicle: board })
+  assert.equal(tire.output.gain.value, 0)
+  board.boardAirborne = false
+  board.grinding = true
+  updateAudio({ vehicle: board })
+  assert.ok(tire.output.gain.value > 0)
+  assert.equal(tire.Q.value, data.radio.sfx['skate-grind'].q)
+  state.paused = true
+  updateAudio({ vehicle: board })
+  assert.equal(tire.output.gain.value, 0)
+  state.paused = false
+  updateAudio({ vehicle })
+  assert.equal(tire.Q.value, data.vehicles.player.tireSqueal.noiseQ)
+  assert.equal(nodes.length, count)
+
+  for (const id of ['skate-pop', 'skate-land', 'skate-slide']) {
+    const before = nodes.length
+    bus.emit('sfx', id)
+    const strikes = nodes.slice(before).filter(n => n.startAt != null)
+    assert.equal(strikes.length, id === 'skate-slide' ? 1 : 3)
+    assert.ok(strikes.every(n => n.stopAt > n.startAt && n.stopAt - n.startAt < .2))
+  }
 })

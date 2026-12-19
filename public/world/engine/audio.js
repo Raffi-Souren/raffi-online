@@ -2,7 +2,7 @@
  * The audio clock schedules ahead of rendering. No downloaded recordings.
  */
 import { data, state, bus, clamp } from './state.js'
-import { hostPlaysStation, normalizeVolume, smoothClock, stepFootsteps, stepVariation, tireSqueal, vehicleMotorSignature } from './audio-core.js'
+import { hostPlaysStation, normalizeVolume, skateContactSound, smoothClock, stepFootsteps, stepVariation, tireSqueal, vehicleMotorSignature } from './audio-core.js'
 
 let context, master, music, engine, ambience, filter, analyser, noise
 let motor, motorGain, motorFilter, windGain, hum, humGain
@@ -366,7 +366,8 @@ export function updateAudio({ dialogue = false, vehicle = null } = {}) {
   windGain.gain.setTargetAtTime((bed.wind + bed.traffic) * 0.12 * quiet, now, 0.5)
   humGain.gain.setTargetAtTime(bed.hum * 0.055 * quiet, now, 0.5)
   hum.frequency.setTargetAtTime(bed.tone, now, 0.5)
-  const mounted = !state.paused && state.mode === 'vehicle' && !!vehicle && vehicle.kind !== 'skateboard'
+  const riding = !state.paused && state.mode === 'vehicle' && !!vehicle
+  const mounted = riding && vehicle.kind !== 'skateboard'
   const profile = data.vehicles?.archetypes[vehicle?.archetypeId]?.sound
   const signature = vehicleMotorSignature(profile, vehicle?.speed ?? state.player.speed, vehicle?.pedal ?? vehicle?.throttle ?? 0, vehicle)
   if (motor.type !== signature.wave) motor.type = motorTwin.type = signature.wave
@@ -374,9 +375,13 @@ export function updateAudio({ dialogue = false, vehicle = null } = {}) {
   motor.frequency.setTargetAtTime(signature.hz, now, .035)
   motorTwin.frequency.setTargetAtTime(signature.hz, now, .035)
   motorFilter.frequency.setTargetAtTime(signature.cutoff, now, .045)
-  const tire = tireSqueal(data.vehicles?.player?.tireSqueal, vehicle?.slip)
-  squealFilter.frequency.setTargetAtTime(tire.hz, now, .04)
-  squealGain.gain.setTargetAtTime(mounted && vehicle.kind !== 'scooter' ? tire.gain : 0, now, .035)
+  // One contact voice serves both the tires and board. Close it quickly
+  // on takeoff so the tail pop sounds clear of the pavement.
+  const board = vehicle?.kind === 'skateboard'
+  const contact = board ? skateContactSound(data.radio.sfx, vehicle) : tireSqueal(data.vehicles?.player?.tireSqueal, vehicle?.slip)
+  squealFilter.frequency.setTargetAtTime(contact.hz, now, .04)
+  squealFilter.Q.setTargetAtTime(contact.q, now, .025)
+  squealGain.gain.setTargetAtTime(riding && vehicle.kind !== 'scooter' ? contact.gain : 0, now, board ? .012 : .035)
   filter.frequency.setTargetAtTime(mounted ? 11000 : data.radio.mix.outOfVehicleMuffle.hz, now, 0.2)
   music.gain.setTargetAtTime((state.storyPlayingMusic || (!state.paused && state.radio.on)) && !hostMusicPlaying ? (dialogue ? data.radio.mix.duckUnderDialogue : 1) : 0, now, dialogue ? 0.08 : 0.3)
 }

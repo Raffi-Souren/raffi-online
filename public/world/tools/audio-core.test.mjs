@@ -1,9 +1,24 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import test from 'node:test'
-import { normalizeVolume, smoothClock, stepFootsteps, stepVariation, tireSqueal, vehicleMotorSignature } from '../engine/audio-core.js'
+import { normalizeVolume, skateContactSound, smoothClock, stepFootsteps, stepVariation, tireSqueal, vehicleMotorSignature } from '../engine/audio-core.js'
 const radio = JSON.parse(fs.readFileSync(new URL('../data/radio.json', import.meta.url), 'utf8'))
 const cfg = radio.footsteps
+
+test('wheel roll gives way to a scrape or a ringing rail, and stops between pop and landing', () => {
+  const contact = patch => skateContactSound(radio.sfx, { speed: 8, ...patch })
+  const wheel = contact({}), faster = contact({ speed: 14 })
+  assert.equal(wheel.hz, 380)
+  assert.ok(faster.gain > wheel.gain && wheel.gain > 0)
+  assert.deepEqual(contact({ speed: -8 }), wheel)
+  assert.equal(contact({ speed: 0 }).gain, 0)
+  const slide = contact({ powerslide: true }), rail = contact({ grinding: true })
+  assert.ok(slide.hz > wheel.hz && rail.hz > slide.hz && rail.q > slide.q)
+  assert.ok(contact({ grinding: true, speed: 12 }).hz > rail.hz)
+  assert.equal(contact({ boardAirborne: true, powerslide: true }).gain, 0)
+  assert.ok(radio.sfx['skate-pop'].layers[0].bpf > radio.sfx['skate-land'].layers[0].bpf)
+  assert.ok(radio.sfx['skate-land'].layers.some(part => part.delay > .02))
+})
 
 test('revs drive the engine note, upshifts unload it and a wreck leaves the sputter alone', () => {
   const vehicle = { rpm: .9, handling: { topSpeed: 40 } }
