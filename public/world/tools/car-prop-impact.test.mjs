@@ -19,7 +19,7 @@ for (const key of ['vehicles', 'npcs', 'world', 'blocks', 'props']) {
 const coast = { steer: 0, throttle: 0, brake: 0, handbrake: false }
 const coupe = data.vehicles.archetypes['coupe-sport']
 
-test('a 64 mph wall strike rebounds through the front or rear, then releases the wall', () => {
+test('a 64 mph wall strike rebounds through the north or south, then releases the wall', () => {
   for (const sign of [-1, 1]) {
     const wall = { type: 'box', x: 0, z: 3, hx: 12, hz: .1, tag: 'facade' }
     const road = new CollisionWorld()
@@ -27,10 +27,12 @@ test('a 64 mph wall strike rebounds through the front or rear, then releases the
     const v = { kind: 'car', speed: 28.61, yaw: sign > 0 ? 0 : Math.PI, angularVel: 0, lateral: 0, x: 0, z: sign > 0 ? 0 : 6, mesh: { userData: coupe.silhouette } }
     for (let i = 0; i < 5 && !v.lastImpact; i++) stepVehicle(v, coupe.handling, coast, 1/60, road)
     assert.equal(v.lastCollider, wall)
-    assert.ok(v.lastImpact > 27 && v.speed < -3 && v.speed >= -5.5)
+    assert.ok(v.lastImpact > 27 && Math.abs(v.speed) < .001)
     assert.equal(v.lastNormalZ, -sign)
     const start = v.z
-    for (let i = 0; i < 10; i++) stepVehicle(v, coupe.handling, coast, 1/60, road)
+    stepVehicle(v, coupe.handling, coast, 1/60, road)
+    assert.ok(v.speed < -3 && v.speed >= -5.5 && v.recoil === 0)
+    for (let i = 0; i < 9; i++) stepVehicle(v, coupe.handling, coast, 1/60, road)
     assert.ok((start - v.z) * sign > .3)
     assert.equal(v.lastCollider, null)
     assert.equal(v.lastImpact, 0)

@@ -517,6 +517,15 @@ export function stepVehicle(v, h, ctl, dt, world, bodies = []) {
   const car = !isMicroRide(v)
   let nx, nz
   if (car) {
+    // First compress the bumper against the wall. On the next fixed
+    // step the stored normal impulse pushes the chassis away, through
+    // the same tire and hull sweeps as a normal move.
+    if (v.recoil && dt > 0) {
+      const fx = Math.sin(v.yaw), fz = Math.cos(v.yaw)
+      v.speed += v.recoil * (v.lastNormalX * fx + v.lastNormalZ * fz)
+      v.lateral += v.recoil * (v.lastNormalX * fz - v.lastNormalZ * fx)
+      v.recoil = 0
+    }
     const motion = integrateCar(v, h, ctl, dt)
     nx = v.x + motion.dx
     nz = v.z + motion.dz
@@ -569,9 +578,7 @@ export function stepVehicle(v, h, ctl, dt, world, bodies = []) {
         // Only the closing component springs back. A scrape keeps rolling
         // along the wall and parking pressure cannot build up a bounce.
         if (!res.struckMass && res.collider?.tag !== 'pedestrian') {
-          const rebound = clamp((intoWall - 5) * .19, 0, 5.5)
-          vx += res.normalX * rebound
-          vz += res.normalZ * rebound
+          v.recoil = clamp((intoWall - 5) * .19, 0, 5.5)
         }
         // A narrow lamp can pin the centre of the bumper. Under sustained
         // power feed a walking-speed slide along its tangent. The next tick
