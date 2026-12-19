@@ -304,3 +304,28 @@ test('Heat pips show a partial tier, pulse on rising Heat only and respect reduc
   setCompliance(0)
   assert.ok(pips.children.every(pip => !pip.on && pip.charge === '0%'))
 })
+
+test('a car rolling away after an exit can still strike a pole without shaking the walker', t => {
+  const { scene, world } = street(t)
+  const v = spawnVehicle(scene, materials, atlas, 'grand-tourer', 0, 0, 0, 'last-lamp')
+  enterVehicle(v)
+  v.speed = 18
+  v.boosting = true
+  v.surge = .4
+  v.nitro = .2
+  world.add({ type: 'circle', tag: 'streetlight-modern', x: 0, z: 6, r: .18 })
+  const sounds = [], feedback = []
+  t.after(bus.on('sfx', id => sounds.push(id)))
+  t.after(bus.on('impact', event => feedback.push(event)))
+  assert.ok(exitVehicle(world))
+  assert.equal(v.boosting, false)
+  assert.equal(v.surge, 0)
+  assert.equal(v.nitro, .2)
+  for (let tick = 0; tick < 120; tick++) {
+    state.time += dt
+    updateCoastingCars(dt, world)
+  }
+  assert.equal(sounds.filter(id => id === 'pole-tonk').length, 1)
+  assert.deepEqual(feedback, [])
+  assert.equal(v.coastingOut, false)
+})

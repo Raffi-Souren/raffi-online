@@ -597,9 +597,7 @@ function updateDriving(dt, input, world, beatPhase = 0, traffic) {
   stepVehicle(v, handling, pedals, dt, world, bodies)
   if (incoming) resolvePedestrians(v, incoming, people, dt)
   else player.sidesteps.clear()
-  if (car && v.lastCollider && v.lastImpact > .8) {
-    feelProp(v.lastCollider, v.lastNormalX, v.lastNormalZ, v.lastImpact * 1.6, true)
-  }
+  if (car) strikeProp(v)
   feelCarImpact(v.lastImpact || 0, v)
   const bounded = clampToBounds(v.x, v.z, data.world.bounds, 6)
   if (car) {
@@ -654,6 +652,12 @@ function damagedHandling(v) {
   return cache[key] || (cache[key] = handling)
 }
 
+function strikeProp(v) {
+  if (v.lastCollider && v.lastImpact > .8) {
+    feelProp(v.lastCollider, v.lastNormalX, v.lastNormalZ, v.lastImpact * 1.6, true)
+  }
+}
+
 function vehicleContacts(v) {
   const nearby = actorCollisionBodies(player.group.parent?.children, v.x, v.z, v.mesh, 18, v.y || 0)
   // A person is a swept contact at every speed. Feeding even a slow
@@ -688,6 +692,7 @@ export function updateCoastingCars(dt, world) {
     const before = v.speed
     const { people, bodies, incoming } = vehicleContacts(v)
     stepVehicle(v, v.handling, coastControls(before), dt, world, bodies)
+    strikeProp(v)
     if (incoming) resolvePedestrians(v, incoming, people, dt, v.coastSidesteps ??= new Map())
     else v.coastSidesteps?.clear()
     const bounded = clampToBounds(v.x, v.z, data.world.bounds, 6)
