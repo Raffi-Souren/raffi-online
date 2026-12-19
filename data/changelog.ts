@@ -33,6 +33,7 @@ export const CHANGELOG: readonly ChangeDay[] = [
   {
     date: "2026-12-19",
     changes: [
+      { kind: "new", text: "Slide up on Gas or hold Shift to boost. Follow a cab, slip past its bumper or straighten out a drift to refill the tank.", open: "world" },
       { kind: "tweak", text: "Listen for the gears on a long straight and the tires in a tight turn. Streetlamps sway when you clip them, and the chase camera ducks under awnings.", open: "world" },
       { kind: "fix", text: "People step aside when you pull away, even in reverse. Hold the gas to ease around a streetlamp if your bumper gets caught.", open: "world" },
       { kind: "fix", text: "In Borough Grand Prix, bumping a rival costs speed. Pull alongside for a clean pass.", open: "games" },
