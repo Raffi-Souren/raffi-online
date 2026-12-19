@@ -33,6 +33,7 @@ import { feelSnapshot, feelState, setFeelIntensity, updateFeel, feelPunch } from
 import { bumpReaction, landJab, scrapLine, startScrap, temperament } from '../game/scrap-core.js'
 import { KNOCKDOWN, knockdownLine, shouldKnockDown, startKnockdown, knockdownEnds } from '../game/knockdown-core.js'
 import { updatePropWobble } from './prop-wobble.js'
+import { impactDust, drawParticles } from './impact-particles.js'
 import { initTapes, tapesSnapshot, updateTapes } from '../game/tapes.js'
 import { initStreetStories, streetStoriesSnapshot, streetStoryContext, talkToStreetStory, updateStreetStories } from '../game/street-stories.js'
 import { buildAtlas } from '../gen/atlas.js'
@@ -1129,6 +1130,7 @@ async function boot() {
     camera: () => cam.camera,
   })
   initCarDamage({ scene: gfx.scene })
+  bus.on('impact-dust', impactDust)
   initCompliance({
     // Repainted: they lose you and drive off.
     onClear: () => onComplianceCleared({ leave: true }),
@@ -1783,6 +1785,7 @@ function loop(now) {
   if (!state.paused || pausedFrameDirty) {
     const tier = getQuality().tier
     updateLoftScene(tier)
+    if (!state.paused) drawParticles(gfx.scene, dt, tier, !cam.reducedMotion && feelState.intensity > 0 && !state.interior)
     if (tier !== presentationTier) {
       presentationTier = tier
       void nearCharacters?.setQuality(tier).catch(() => toast('Nearby character detail could not load. Street activity continues.', 4))

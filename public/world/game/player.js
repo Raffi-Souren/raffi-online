@@ -646,7 +646,10 @@ function updateDriving(dt, input, world, beatPhase = 0) {
   stepVehicle(v, handling, car ? damagedControls(ctl, handling) : ctl, dt, contactWorld, bodies)
   if (incoming) resolvePedestrians(v, incoming, people, dt)
   else player.sidesteps.clear()
-  if (v.kind !== 'skateboard') feelCarImpact(v.lastImpact || 0)
+  if (car && v.lastCollider && v.lastImpact > .8) {
+    feelProp(v.lastCollider, v.lastNormalX, v.lastNormalZ, v.lastImpact * 1.6, true)
+  }
+  if (v.kind !== 'skateboard') feelCarImpact(v.lastImpact || 0, v)
   const groundHeight = v.y || 0
   if (v.kind === 'skateboard') v.boardGround = groundHeight
 
