@@ -8,7 +8,7 @@
 
 import * as THREE from 'three'
 import { state, data, clamp, bus, device } from '../engine/state.js'
-import { movementBasis, getCameraMode } from '../engine/camera.js'
+import { cam, movementBasis, getCameraMode } from '../engine/camera.js'
 import { resolveCircle, slideCircle, clampToBounds, stepVehicle } from '../engine/physics.js'
 import { actorCollisionBodies } from '../engine/actor-collisions.js'
 import { makePed, animatePed } from '../gen/peds.js'
@@ -22,7 +22,7 @@ import { canBump, planBump } from './bump-core.js'
 import { bumpReaction, startScrap, temperament } from './scrap-core.js'
 import { KNOCKDOWN, shouldKnockDown, startKnockdown, knockdownEnds } from './knockdown-core.js'
 import { feelBump, feelCarImpact, feelProp } from './feel.js'
-import { CAR_HIT, carHitsPeople, overlapsCar, planCarHit, carHitLine } from './car-hit-core.js'
+import { CAR_HIT, carHitsPeople, canRunOver, sweptCarContact, planCarHit, carHitLine } from './car-hit-core.js'
 import { damagedHandling as handlingWhenDamaged, damagedControls } from './car-damage-core.js'
 
 const WALK_SPEED = 2.8
@@ -503,7 +503,7 @@ function updateWalking(dt, input, world, beatPhase) {
  * the ground for a beat (knockdown-core); still an accident, so never Heat.
  */
 function bumpPedestrian(mesh, contact, closing) {
-  if (!mesh?.userData) return
+  if (!mesh?.userData || mesh.userData.patrolOfficer || mesh.userData.knockdown) return
   const now = state.time
   if (!canBump(bumpedAt.get(mesh), now)) return
   const plan = planBump(closing, contact, now)
@@ -619,13 +619,32 @@ function updateDriving(dt, input, world, beatPhase = 0) {
   // Faster than a walk, a car goes through people instead of stopping dead on
   // them, and they go flying (car-hit-core); slower, they are solid as ever.
   const car = v.kind !== 'skateboard' && v.kind !== 'scooter'
-  const people = car && carHitsPeople(v.speed) ? nearby.filter((body) => body.tag === 'pedestrian' && canRunOver(body.source)) : null
+  const fast = car && carHitsPeople(v.speed, v.lateral)
+  const people = car ? nearby.filter((body) => {
+    if (body.tag !== 'pedestrian' || !canRunOver(body.source.userData)) return false
+    const { patrolOfficer, knockdown } = body.source.userData
+    // Let the chassis clear someone even if the driver brakes mid-pass.
+    if (fast || knockdown?.vehicleId === v.mesh.uuid) return true
+    // A patrol at the window stands outside the real door, but inside
+    // the wider collision circle. The foot controller resolves that side
+    // against the vehicle box. Keep the nose and tail solid at low speed.
+    if (!patrolOfficer) return false
+    const along = (body.x - v.x) * Math.sin(v.yaw) + (body.z - v.z) * Math.cos(v.yaw)
+    return Math.abs(along) < v.mesh.userData.length * v.mesh.scale.z / 2
+  }) : null
+  // Capture momentum before a wall or another vehicle can absorb it. Only
+  // test the path actually travelled, up to the obstacle that stopped us.
+  const incoming = fast && people?.length ? {
+    x: v.x, z: v.z, yaw: v.yaw, speed: v.speed, lateral: v.lateral,
+    halfWidth: (v.mesh.userData.width || 1.9) * v.mesh.scale.x / 2,
+    halfLength: (v.mesh.userData.length || 4.4) * v.mesh.scale.z / 2,
+  } : null
   const bodies = people?.length ? nearby.filter((body) => !people.includes(body)) : nearby
   const ridingAir = v.kind === 'skateboard' && ((tricking && !player.trick.contact) || player.skateLanding?.fromRail)
   const contactWorld=ridingAir?{query:(x,z,r,out)=>world.query(x,z,r,out).filter(c=>c.tag!=='skate-rail')}:world
   const handling = car ? damagedHandling(v) : v.handling
   stepVehicle(v, handling, car ? damagedControls(ctl, handling) : ctl, dt, contactWorld, bodies)
-  if (people?.length) runOver(v, people)
+  if (incoming) runOver(v, incoming, people)
   if (v.kind !== 'skateboard') feelCarImpact(v.lastImpact || 0)
   const groundHeight = v.y || 0
   if (v.kind === 'skateboard') v.boardGround = groundHeight
@@ -727,14 +746,6 @@ function updateDriving(dt, input, world, beatPhase = 0) {
   syncMarker(v.x, v.y, v.z, v.kind === 'car' || !v.kind ? 1.7 : 1.08)
 }
 
-/** Street pedestrians can be run over; story characters, hosts and someone squaring up stay solid. */
-function canRunOver(mesh) {
-  const ud = mesh?.userData
-  if (!ud || ud.rig !== 'biped' || ud.storyCharacter || ud.conversationCharacter) return false
-  if (ud.scrap && !ud.scrap.ended) return false
-  return typeof ud.npcId === 'string' && ud.npcId.startsWith('npc-')
-}
-
 /**
  * A beaten car pulls less and gives out lower (car-damage-core); a wrecked one
  * goes nowhere. Past what the engine can manage it coasts, so it never stops
@@ -751,28 +762,35 @@ function damagedHandling(v) {
 }
 
 /** The car's footprint went through someone: they're thrown, fall, get up and run (knockdown-core). */
-function runOver(v, people) {
-  const ud = v.mesh?.userData || {}
-  const car = { x: v.x, z: v.z, yaw: v.yaw, speed: v.speed, halfWidth: (ud.width || 1.9) / 2, halfLength: (ud.length || 4.4) / 2 }
+function runOver(v, car, people) {
   const now = state.time
   for (const body of people) {
     const mesh = body.source
     // Someone already on the pavement is driven past, not hit again.
     if (mesh.userData.knockdown && now < knockdownEnds(mesh.userData.knockdown)) continue
     if (!canBump(hitAt.get(mesh), now, CAR_HIT.cooldown)) continue
-    if (!overlapsCar(car, { x: mesh.position.x, z: mesh.position.z, r: body.r })) continue
+    if (!sweptCarContact(car, v, body)) continue
     hitAt.set(mesh, now)
     bumpedAt.set(mesh, now)
-    const hit = planCarHit(car, { x: mesh.position.x, z: mesh.position.z }, now)
+    const hit = planCarHit(car, body, now)
     mesh.userData.bump = hit.bump
-    mesh.userData.knockdown = startKnockdown(now, mesh.position.x, mesh.position.z, hit.fromX, hit.fromZ)
+    mesh.userData.knockdown = {
+      ...startKnockdown(now, body.x, body.z, hit.fromX, hit.fromZ),
+      lift: cam.reducedMotion ? 0 : hit.lift, side: hit.side, vehicleId: v.mesh.uuid,
+    }
     // Back up and they keep well clear of you.
     mesh.userData.streetReaction = { start: now, until: knockdownEnds(mesh.userData.knockdown) + 3, x: v.x, z: v.z, strength: 3 }
     v.speed *= 1 - hit.slow
+    v.lateral *= 1 - hit.slow
     carHits++
     const who = mesh.userData.npcId || mesh.uuid
     bus.emit('sfx', 'car-hit')
-    bus.emit('knockdown', { id: who, by: 'car', heat: hit.heat, line: carHitLine(who, carHits) })
+    const officer = mesh.userData.patrolOfficer
+    bus.emit('knockdown', {
+      id: who, by: 'car', heat: hit.heat,
+      label: officer ? 'PATROL' : 'PASSER-BY',
+      line: officer ? 'Dispatch, I need another unit!' : carHitLine(who, carHits),
+    })
   }
 }
 

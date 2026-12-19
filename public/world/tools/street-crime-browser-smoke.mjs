@@ -136,6 +136,15 @@ try {
   assert.match(after.toast, /RELEASED/)
   report.checks.push('Stopped beside a patrol: arrested, out of the car, the job is off, Heat gone, a fine if you had cash')
 
+  // The failed job leaves Nico's call on screen. World time continues
+  // during a blocking call, but the player cannot move or press the gas.
+  const next = page.locator('#subtitle-next.ready:not([hidden])')
+  await next.click({ timeout: 15000 })
+  await page.waitForFunction(async () => {
+    const { isDialogueBlocking } = await import('/world/game/dialogue.js')
+    return !isDialogueBlocking()
+  }, null, { timeout: 15000 })
+
   // 3. A car beaten to a wreck: smoke, the bar under the speed, then the engine quits.
   await freshCar('crime-damage')
   const stages = await page.evaluate(() => [1, 2, 3, 4, 5].map(() => window.RAFFI_WORLD.crashCar(16).stage))
@@ -149,10 +158,104 @@ try {
   assert.equal(smoke.stage, 'wrecked')
   await page.screenshot({ path: OUT + '/03-wrecked.png' })
   const startX = await page.evaluate(() => window.__CRIME__.car.x)
-  await hold('w', 1.5)
+  await page.keyboard.down('w')
+  try {
+    await wait(1.5)
+    report.wreckPedal = await page.evaluate(() => window.__CRIME__.car.pedal)
+    assert.ok(report.wreckPedal > .9, 'the gas pedal never reached the wreck')
+  } finally {
+    await page.keyboard.up('w')
+  }
   const moved = await page.evaluate((x) => Math.abs(window.__CRIME__.car.x - x), startX)
   assert.ok(moved < 1.2, `a wrecked car drove ${moved} m`)
   report.checks.push('Four big crashes wreck a car: it smokes, shows the damage, and goes nowhere')
+
+  // 4. The real pursuit pool has its own movement controller. Intercept a
+  // foot unit on the straight, then let that same officer get up and catch up.
+  await page.evaluate(async () => {
+    const { gfx, atlas, playerModule, state } = window.__CRIME__
+    playerModule.exitVehicle()
+    playerModule.teleportPlayer(46, -377.2, 0)
+    window.RAFFI_WORLD.setComplianceTier(2, 0)
+    await window.RAFFI_WORLD.debugPullPursuersToPlayer()
+    const officer = gfx.scene.children.find((child) => child.visible && child.userData.patrolOfficer)
+    if (!officer?.isSkinnedMesh) throw new Error('missing articulated patrol')
+    const { x, z } = officer.position
+    const car = playerModule.spawnVehicle(gfx.scene, gfx.materials, atlas, 'grand-tourer', x - 3.6, z, Math.PI / 2, 'patrol-pass')
+    playerModule.enterVehicle(car)
+    car.speed = 11
+    state.player.yaw = car.yaw
+    Object.assign(window.__CRIME__, { officer, car, x, z, before: window.RAFFI_WORLD.carHits() })
+  })
+  await hold('w', .85)
+  report.officer = await page.evaluate(() => {
+    const { officer, car, x, z, before, state } = window.__CRIME__
+    const hit = officer.userData.knockdown
+    return {
+      hits: window.RAFFI_WORLD.carHits() - before, heat: state.compliance.heat,
+      passed: car.x > x + 2, down: !!hit, contact: window.RAFFI_WORLD.pursuitSnapshot().contact.inContact,
+      thrown: Math.hypot(officer.position.x - x, officer.position.z - z),
+      triangles: officer.geometry.index.count / 3,
+    }
+  })
+  assert.equal(report.officer.hits, 1, JSON.stringify(report.officer))
+  assert.ok(report.officer.passed && report.officer.down && report.officer.thrown > 1)
+  assert.ok(!report.officer.contact && report.officer.heat > 0)
+  await page.waitForFunction(() => !window.__CRIME__.officer.userData.knockdown, null, { timeout: 30000 })
+  await page.evaluate(async () => {
+    const { playerModule } = window.__CRIME__
+    playerModule.exitVehicle()
+    playerModule.teleportPlayer(46, -377.2, 0)
+    await window.RAFFI_WORLD.debugPullPursuersToPlayer()
+  })
+  await page.waitForFunction(() => window.RAFFI_WORLD.pursuitSnapshot().phase === 'catching', null, { timeout: 30000 })
+  // Pause the scene on the arrest so both aspect ratios see the same pose.
+  await page.evaluate(() => {
+    window.dispatchEvent(new MessageEvent('message', {
+      source: window.parent, origin: location.origin, data: { type: 'raffi-world:activity', active: false },
+    }))
+  })
+  assert.equal(await page.evaluate(() => window.__CRIME__.officer.visible), true)
+  await page.screenshot({ path: OUT + '/04-arrest.png' })
+  for (const [width, height] of [[1280, 800], [390, 844]]) {
+    await page.setViewportSize({ width, height })
+    const { png, ...view } = await page.evaluate(async () => {
+      const { officer, state, gfx } = window.__CRIME__
+      const { cam } = await import('/world/engine/camera.js')
+      const { resize } = await import('/world/engine/render.js')
+      // The paused scene has no next frame to repaint it after a resize.
+      // Size the backing buffer now and read it within the same browser task.
+      resize()
+      const camera = cam.persp.clone()
+      const x = (officer.position.x + state.player.x) / 2, z = (officer.position.z + state.player.z) / 2
+      const yaw = officer.rotation.y + 1.13
+      camera.aspect = innerWidth / innerHeight
+      camera.fov = 45
+      const d = Math.max(3.2, 2.6 / camera.aspect)
+      camera.position.set(x + Math.sin(yaw) * d, 1.42, z + Math.cos(yaw) * d)
+      camera.lookAt(x, 1, z)
+      camera.updateProjectionMatrix()
+      camera.updateMatrixWorld(true)
+      const stats = window.RAFFI_WORLD.renderAuditView(camera)
+      const image = document.createElement('canvas')
+      image.width = innerWidth
+      image.height = innerHeight
+      const context = image.getContext('2d')
+      context.drawImage(gfx.canvas, 0, 0, image.width, image.height)
+      const pixels = context.getImageData(0, 0, image.width, image.height).data
+      const colors = new Set()
+      for (let i = 0; i < pixels.length; i += 4 * 97) colors.add((pixels[i] << 16) | (pixels[i + 1] << 8) | pixels[i + 2])
+      return {
+        calls: stats.visibleDrawCalls, triangles: stats.visibleTriangles, quality: stats.quality,
+        width: image.width, height: image.height, colors: colors.size, png: image.toDataURL().split(',')[1],
+      }
+    })
+    report['view' + width] = view
+    assert.deepEqual([view.width, view.height], [width, height])
+    assert.ok(view.colors > 32, 'empty arrest capture at ' + width + 'px')
+    await fs.writeFile(OUT + '/05-officer-' + width + '.png', Buffer.from(png, 'base64'))
+  }
+  report.checks.push('One hit clears a foot officer, who falls, recovers and can make an arrest again')
 
   assert.deepEqual(report.errors, [])
   console.log('Street crime browser passed: ' + report.checks.length + ' checks')

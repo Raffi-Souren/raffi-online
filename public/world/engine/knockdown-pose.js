@@ -31,7 +31,7 @@ export function createKnockdownPose(model) {
     joint.quaternion.premultiply(parent.clone().invert().multiply(delta).multiply(parent))
     joint.updateWorldMatrix(false, true)
   }
-  function solve(chain, point, bendToward) {
+  function solve(chain, point, bendToward, floor = -Infinity) {
     chain.a.getWorldPosition(a); chain.b.getWorldPosition(b); chain.c.getWorldPosition(c)
     const root = a.clone(), l1 = a.distanceTo(b), l2 = b.distanceTo(c)
     const distance = Math.min(l1 + l2 - 0.0001, Math.max(0.05, root.distanceTo(point)))
@@ -41,6 +41,7 @@ export function createKnockdownPose(model) {
     bend.normalize()
     const along = (l1 * l1 - l2 * l2 + distance * distance) / (2 * distance)
     mid.copy(root).addScaledVector(dir, along).addScaledVector(bend, Math.sqrt(Math.max(0, l1 * l1 - along * along)))
+    mid.y = Math.max(floor, mid.y)
     aim(chain.a, chain.b, mid)
     aim(chain.b, chain.c, point)
   }
@@ -90,7 +91,8 @@ export function createKnockdownPose(model) {
           goal.lerpVectors(clip, goal, grip)
           // Elbows out and back from the body.
           pole.set(sign * 0.8, -0.5, -0.35).transformDirection(model.matrixWorld)
-          solve(arm, goal, pole)
+          // Leave room for the sleeve when the elbow braces on the ground.
+          solve(arm, goal, pole, frame.origin.y + frame.hip * .05)
         }
       }
     },

@@ -1,0 +1,194 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import test from 'node:test'
+import * as THREE from 'three'
+import { makeOfficer, animateOfficer, disposeOfficer } from '../engine/patrol-officer.js'
+import { officerExits, officerStance, officerStride, ANKLE, HIP } from '../game/officer-pose-core.js'
+import { actorCollisionBodies } from '../engine/actor-collisions.js'
+import { knockdownPose, startKnockdown, knockdownEnds } from '../game/knockdown-core.js'
+import { planCarHit } from '../game/car-hit-core.js'
+
+test('walking and running plant the boot against the ground as the pelvis advances', () => {
+  for (const speed of [1.5, 2, 3.5]) {
+    const stride = officerStride(speed)
+    let previous
+    for (let frame = 0; frame <= 100; frame++) {
+      const phase = frame / 100
+      const { hip, legs } = officerStance(phase, stride, 1)
+      const { thigh, knee } = legs[0]
+      const length = (HIP - ANKLE) / 2
+      const y = hip - length * (Math.cos(thigh) + Math.cos(thigh + knee))
+      assert.ok(y >= ANKLE - 1e-6)
+      if (phase < stride.stance) {
+        const z = phase * stride.length - length * (Math.sin(thigh) + Math.sin(thigh + knee))
+        assert.ok(Math.abs(y - ANKLE) < 1e-6)
+        if (previous !== undefined) assert.ok(Math.abs(z - previous) < 1e-6)
+        previous = z
+      }
+    }
+  }
+})
+
+test('near door first for a sideways patrol, with the far door available when blocked', () => {
+  const exits = officerExits({ x: 4, z: 1, yaw: Math.PI / 2 }, 2, { x: 4, z: 4 })
+  assert.ok(exits[0].z > 2.4 && exits[1].z < -.4)
+  assert.ok(exits.every(exit => Math.abs(exit.x - 4.3) < 1e-6))
+})
+
+test('one lit patrol skin, one collision body, an open stop gesture and no vertex rewrites', () => {
+  const mesh = makeOfficer()
+  assert.equal(mesh.isSkinnedMesh, true)
+  assert.equal(mesh.geometry.groups.length, 0)
+  assert.ok(mesh.geometry.index.count / 3 <= 2600)
+  assert.equal(actorCollisionBodies([mesh], 0, 0)[0].source, mesh)
+  const position = mesh.geometry.attributes.position
+  const original = position.array.slice()
+  for (let i = 0; i < 30; i++) animateOfficer(mesh, { dt: 1 / 60, reach: 1 })
+  const wrist = mesh.getObjectByName('hand_r').getWorldPosition(new THREE.Vector3())
+  assert.ok(wrist.z > .5 && wrist.y > 1.2)
+  assert.deepEqual(original, position.array)
+  disposeOfficer(mesh)
+})
+
+test('the officer falls about the hips, both knees stay up, then the pool resets upright', () => {
+  const mesh = makeOfficer()
+  const bone = name => mesh.getObjectByName(name).getWorldPosition(new THREE.Vector3())
+  const down = startKnockdown(0, 0, 0, 0, 2)
+  down.lift = .5
+  for (const reducedMotion of [false, true]) {
+    animateOfficer(mesh, { dt: .05, fall: knockdownPose(down, .34), reducedMotion })
+    assert.equal(bone('pelvis').y > 1, !reducedMotion)
+    animateOfficer(mesh, { dt: .05, fall: knockdownPose(down, 1.25), reducedMotion })
+    assert.ok(bone('head').y < .32)
+    for (const side of ['l', 'r']) assert.ok(bone('calf_' + side).y > .12)
+    animateOfficer(mesh)
+    assert.ok(bone('head').y > 1.5)
+    assert.ok(Math.abs(bone('foot_r').y - ANKLE) < 1e-6)
+  }
+  disposeOfficer(mesh)
+})
+
+globalThis.location = { search: '' }
+globalThis.window = { devicePixelRatio: 1 }
+globalThis.screen = { width: 390, height: 844 }
+globalThis.matchMedia = () => ({ matches: false })
+const { data, state } = await import('../engine/state.js')
+const { CollisionWorld, resolveCircle } = await import('../engine/physics.js')
+const { player, enterVehicle, spawnVehicle, updatePlayer } = await import('../game/player.js')
+const { initPursuit, updatePursuit, debugPullPursuersToPlayer, pursuitSnapshot, cancelPursuit } = await import('../game/pursuit.js')
+for (const key of ['world', 'vehicles', 'blocks', 'npcs', 'traffic']) {
+  data[key] = JSON.parse(readFileSync(new URL('../data/' + key + '.json', import.meta.url)))
+}
+data.dialogue = { lines: {} }
+
+function chase(tier) {
+  const scene = new THREE.Scene(), collision = new CollisionWorld()
+  const atlas = { uv: () => ({}), uvAt: (_, u, v) => [u, v] }
+  const graph = { nodes: new Map(), segments: [], edges: [] }
+  const materials = { actor: new THREE.MeshStandardMaterial() }
+  initPursuit({ scene, graph, collision, atlas, materials })
+  state.time = 0
+  state.mode = 'foot'
+  player.vehicle = null
+  Object.assign(state.player, { x: 0, y: 0, z: 0, yaw: 0, speed: 0 })
+  state.compliance.tier = tier
+  updatePursuit(.01)
+  debugPullPursuersToPlayer()
+  return { scene, collision, materials, atlas }
+}
+
+test('a hit breaks the contact hold, stops at a wall, and clears on recovery and reuse', () => {
+  const { scene, collision } = chase(2)
+  const mesh = scene.children.find(o => o.visible && o.userData.patrolOfficer)
+  updatePursuit(.1)
+  assert.ok(pursuitSnapshot().contact.hold > 0)
+  const hit = planCarHit({ x: 0, z: 0, yaw: Math.PI / 2, speed: 12 }, mesh.position, state.time)
+  const down = startKnockdown(state.time, mesh.position.x, mesh.position.z, hit.fromX, hit.fromZ)
+  mesh.userData.knockdown = down
+  mesh.userData.bump = hit.bump
+  collision.add({ type: 'box', x: 1.85, z: 0, hx: .1, hz: 10 })
+  for (let i = 0; i < 25; i++) {
+    state.time += .05
+    updatePursuit(.05)
+    assert.equal(pursuitSnapshot().contact.hold, 0)
+    assert.equal(pursuitSnapshot().active[0].canCatch, false)
+    assert.ok(mesh.position.x <= 1.351)
+  }
+  assert.ok(mesh.position.x > 1)
+  state.time = knockdownEnds(down) + .01
+  updatePursuit(.05)
+  assert.equal(pursuitSnapshot().active[0].canCatch, true)
+  mesh.userData.knockdown = down
+  cancelPursuit()
+  assert.equal(mesh.userData.knockdown, undefined)
+  assert.equal(mesh.visible, false)
+})
+
+test('the foot patrol approaches a stopped driver at the outside of the door', () => {
+  const { scene } = chase(2)
+  const officer = scene.children.find(o => o.visible && o.userData.patrolOfficer)
+  const mesh = new THREE.Object3D()
+  mesh.userData = { width: 2, length: 4 }
+  scene.add(mesh)
+  player.vehicle = { x: 0, z: 0, yaw: 0, speed: 0, mesh }
+  state.mode = 'vehicle'
+  updatePursuit(.05)
+  assert.ok(officer.position.x >= 1.419)
+  assert.ok(pursuitSnapshot().contact.inContact)
+  cancelPursuit()
+})
+
+test('a sideways slide cannot start an arrest hold', () => {
+  chase(2)
+  player.vehicle = { speed: 0, lateral: -7, mesh: null }
+  state.mode = 'vehicle'
+  updatePursuit(.05)
+  assert.equal(pursuitSnapshot().contact.hold, 0)
+  cancelPursuit()
+})
+
+test('a car arrest has one visible officer without adding to the pursuing roster', () => {
+  const { scene } = chase(3)
+  for (let i = 0; i < 100 && pursuitSnapshot().phase !== 'catching'; i++) {
+    debugPullPursuersToPlayer()
+    updatePursuit(.05)
+  }
+  assert.equal(pursuitSnapshot().phase, 'catching')
+  assert.equal(pursuitSnapshot().active.length, 1)
+  assert.equal(scene.children.filter(o => o.visible && o.userData.patrolOfficer).length, 1)
+  updatePursuit(.05)
+  cancelPursuit('repaint', { leave: true })
+  assert.equal(scene.children.filter(o => o.visible && o.userData.patrolOfficer).length, 0)
+})
+
+test('beside a stopped Grand Tourer the far-side officer clears the bonnet and signals to the driver', () => {
+  const { scene, collision, materials, atlas } = chase(3)
+  player.group = new THREE.Group()
+  scene.add(player.group)
+  const car = spawnVehicle(scene, materials, atlas, 'grand-tourer', 0, 0, 0, 'crime-run-over')
+  enterVehicle(car)
+  const input = { move: { x: 0, y: 0 }, throttle: 0, brake: 0, handbrake: false }
+  const tick = () => {
+    state.time += 1 / 60
+    updatePlayer(1 / 60, input, collision)
+    updatePursuit(1 / 60)
+  }
+  for (let frame = 0; frame < 180 && pursuitSnapshot().phase !== 'catching'; frame++) tick()
+  assert.equal(pursuitSnapshot().phase, 'catching')
+  const patrol = scene.children.find(o => o.visible && o.name === 'vehicle:compliance-sedan')
+  const officer = scene.children.find(o => o.visible && o.userData.patrolOfficer)
+  assert.ok(officer.position.x > patrol.position.x, 'the gap between the cars cannot fit an officer')
+  const bodies = actorCollisionBodies([car.mesh, patrol], car.x, car.z)
+  for (let frame = 0; frame < 92; frame++) {
+    tick()
+    const { x, z } = officer.position
+    assert.equal(resolveCircle(collision, x, z, .33, 2, bodies).hit, false, 'no shortcuts through either car')
+  }
+  assert.equal(pursuitSnapshot().phase, 'catching')
+  assert.ok(officer.position.x < patrol.position.x && officer.position.z > patrol.userData.length / 2)
+  const towardDriver = car.mesh.position.clone().sub(officer.position).normalize()
+  assert.ok(officer.getWorldDirection(new THREE.Vector3()).dot(towardDriver) > .95)
+  const wrist = officer.worldToLocal(officer.getObjectByName('hand_r').getWorldPosition(new THREE.Vector3()))
+  assert.ok(wrist.z > .5 && wrist.y > 1.2)
+  cancelPursuit()
+})
