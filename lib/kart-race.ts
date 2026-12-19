@@ -1,5 +1,6 @@
 export const CIRCUIT_LENGTH = 1350
 export const RACE_LAPS = 3
+export const CIRCUIT_RUNOFF = CIRCUIT_LENGTH * RACE_LAPS + 110
 export const ROAD_HALF_WIDTH = 8
 export const TOP_SPEED = 46
 export const DRIFT_READY = 0.65
@@ -28,6 +29,20 @@ export interface Rival {
   pickups: number
 }
 
+interface KartPose {
+  distance: number
+  lane: number
+}
+
+interface KartImpact {
+  time: number
+  strength: number
+  /** Rival on the left or right, zero for bumper contact. */
+  side: -1 | 0 | 1
+  rear: boolean
+  rivalIndex: number
+}
+
 export interface RaceState {
   status: RaceStatus
   countdown: number
@@ -49,6 +64,8 @@ export interface RaceState {
   lapStarted: number
   pickups: number
   collected: Set<string>
+  contact: number
+  lastImpact: KartImpact | null
   rivals: Rival[]
 }
 
@@ -79,6 +96,8 @@ export function createRace(): RaceState {
     lapStarted: 0,
     pickups: 0,
     collected: new Set(),
+    contact: 0,
+    lastImpact: null,
     rivals: [
       { name: "Disco", color: 0xffbc44, distance: 8, lane: -4.5, pace: 44.4 },
       { name: "Juno", color: 0xba86eb, distance: 15, lane: 4.5, pace: 44.9 },
@@ -150,6 +169,97 @@ function updateDraft(race: RaceState, driving: boolean, dt: number) {
   race.draftTarget = -1
 }
 
+// Centre spacing for the actual kart (rear wing to nose, tire to tire).
+export const KART_LENGTH = 2.95
+export const KART_WIDTH = 2.4
+
+function circuitGap(distance: number) {
+  return distance - CIRCUIT_LENGTH * Math.round(distance / CIRCUIT_LENGTH)
+}
+
+type Kart = KartPose & { speed: number }
+
+// Give each kart half a sideways shove. If the rail or the limit of a
+// rival's steering travel is in the way, the other kart takes the rest.
+function sideRoom(race: RaceState | SprintState, kart: Kart, before: KartPose, direction: number, dt: number) {
+  const circuit = "rivals" in race
+  const corner = circuit ? null : sprintCornerAt(before.distance, race.track)
+  const edge = circuit
+    ? (kart === race ? 10.5 : 7)
+    : corner && Math.sign(corner.curvature) === direction ? corner.insideEdge : SPRINT_EDGE
+  const room = edge - kart.lane * direction
+  if (kart === race) return Math.max(0, room)
+  return Math.max(0, Math.min(room, (circuit ? 5.2 : 7) * dt - (kart.lane - before.lane) * direction))
+}
+
+/**
+ * Resolve on the track before awarding a pass, split or pickup. Use the face
+ * crossed since the previous step: a boost into a bumper cannot flip the
+ * order, while two karts rubbing tires can still race past each other.
+ */
+function resolveContact(
+  a: Kart, b: Kart, fromA: KartPose, fromB: KartPose, dt: number,
+  race: RaceState | SprintState, rivalIndex: number, curvature: number,
+) {
+  const circuit = "rivals" in race
+  const gap = circuit ? circuitGap(b.distance - a.distance) : b.distance - a.distance
+  const across = b.lane - a.lane
+  if (Math.abs(across) >= KART_WIDTH - 1e-8 || Math.abs(gap) > 4.5) return false
+  // Distance follows the road centre. Two karts on the shorter inside arc
+  // need a larger centre-line interval to leave the same space at the nose.
+  if (!circuit && gap) {
+    // Across a turn boundary, only part of the gap is curved.
+    const lo = Math.min(a.distance, b.distance), hi = Math.max(a.distance, b.distance)
+    const corner = race.track.corners.find(({ start, end }) => lo < end && hi > start)
+    curvature = corner ? corner.curvature * (Math.min(hi, corner.end) - Math.max(lo, corner.start)) / Math.abs(gap) : 0
+  }
+  const arc = Math.max(0.66, Math.min(1.34, 1 - curvature * (a.lane + b.lane) / 2))
+  const length = KART_LENGTH / arc
+  if (Math.abs(gap) >= length - 1e-8) return false
+  const oldGap = circuit ? circuitGap(fromB.distance - fromA.distance) : fromB.distance - fromA.distance
+  const oldAcross = fromB.lane - fromA.lane
+  const bumper = Math.abs(oldGap) >= length - 1e-7 ||
+    (Math.abs(oldAcross) < KART_WIDTH - 1e-7 && Math.abs(oldGap) > Math.abs(oldAcross))
+  let side: -1 | 0 | 1 = 0
+  let closing: number
+  if (bumper) {
+    const behind = oldGap >= 0 ? a : b
+    const ahead = oldGap >= 0 ? b : a
+    // Use only the trailing kart's unused travel. Never rewind a lap or a
+    // ghost sample, or warp the leading kart forward over a finish line.
+    const overlap = length - gap * (oldGap >= 0 ? 1 : -1)
+    behind.distance = Math.max((oldGap >= 0 ? fromA : fromB).distance, behind.distance - overlap)
+    closing = Math.max(0, behind.speed - ahead.speed)
+    behind.speed -= 0.85 * closing
+    ahead.speed += 0.4 * closing
+  } else {
+    side = oldAcross < 0 ? -1 : 1
+    closing = Math.max(0, (oldAcross - across) * side / dt)
+    const overlap = KART_WIDTH - across * side
+    const aRoom = sideRoom(race, a, fromA, -side, dt)
+    const bRoom = sideRoom(race, b, fromB, side, dt)
+    const push = Math.min(aRoom, Math.max(overlap / 2, overlap - bRoom))
+    a.lane -= side * push
+    b.lane += side * (overlap - push)
+    if (a === race && !race.contact && race.lateralSpeed * side > 0) {
+      race.lateralSpeed = -side * Math.min(1.6, closing * 0.25)
+    }
+  }
+
+  if (a !== race) return true
+  // Keep solving sustained pressure, but only one jolt per rub.
+  if (!race.contact && closing > 0.1) {
+    if (side) {
+      race.speed = Math.max(0, race.speed - Math.min(3, closing * 0.45))
+      b.speed = Math.max(0, b.speed - Math.min(1, closing * 0.15))
+    }
+    race.lastImpact = { time: race.elapsed, strength: Math.min(1, closing / (side ? 9 : 20)), side, rear: bumper && oldGap < 0, rivalIndex }
+    if (!circuit) race.events.push("bump")
+  }
+  race.contact = 0.4
+  return true
+}
+
 /** Bounded steps keep the same handling at different display refresh rates. */
 export function stepRace(race: RaceState, input: KartInput, delta: number): void {
   const dt = Math.max(0, Math.min(delta, 0.05))
@@ -204,23 +314,12 @@ export function stepRace(race: RaceState, input: KartInput, delta: number): void
 
   const previousDistance = race.distance
   race.distance = Math.min(CIRCUIT_LENGTH * RACE_LAPS, race.distance + race.speed * dt)
+  const beforeKarts = [{ distance: previousDistance, lane: previousLane }, ...race.rivals.map(({ distance, lane }) => ({ distance, lane }))]
   const lapIndex = Math.floor(previousDistance / CIRCUIT_LENGTH)
-  for (let i = 0; i < PICKUPS.length; i++) {
-    const pickup = PICKUPS[i]
-    const absoluteDistance = lapIndex * CIRCUIT_LENGTH + pickup.distance
-    const key = `${lapIndex}-${i}`
-    if (crossedPickup(previousDistance, previousLane, race, absoluteDistance, pickup.lane) && !race.collected.has(key)) {
-      race.collected.add(key)
-      race.pickups++
-      boost(race, "record", 1.65)
-    }
-  }
-
   const traffic = [race, ...race.rivals]
   for (let i = 0; i < race.rivals.length; i++) {
     const rival = race.rivals[i]
     const before = rival.distance
-    const laneBefore = rival.lane
     const rivalLap = Math.floor(before / CIRCUIT_LENGTH)
     const lapDistance = before % CIRCUIT_LENGTH
     const nextRow =
@@ -233,14 +332,12 @@ export function stepRace(race: RaceState, input: KartInput, delta: number): void
     let targetLane = baseLane + Math.sin(before / 105 + i) * 0.35
     if (missedRow && approach < 70) targetLane = Math.sign(baseLane) * 7
 
-    const ahead = traffic.find(
-      (other) =>
-        other !== rival &&
-        other.distance > before &&
-        other.distance - before < 15 &&
-        Math.abs(other.lane - targetLane) < 2.2,
-    )
-    if (ahead && approach > 32) {
+    const ahead = traffic.find((other) => {
+      const gap = circuitGap(other.distance - before)
+      return other !== rival && other.distance < CIRCUIT_RUNOFF && gap > 0 &&
+        gap < Math.max(15, (rival.speed - other.speed) * 0.65) && Math.abs(other.lane - targetLane) < KART_WIDTH
+    })
+    if (ahead && (approach > 32 || ahead.speed < 20)) {
       targetLane = ahead.lane > 0 ? ahead.lane - 2.8 : ahead.lane + 2.8
     }
     targetLane = Math.max(-7, Math.min(7, targetLane))
@@ -255,6 +352,39 @@ export function stepRace(race: RaceState, input: KartInput, delta: number): void
         ? Math.max(rivalLimit, rival.speed - 17 * dt)
         : Math.min(rivalLimit, rival.speed + 24 * dt)
     rival.distance += rival.speed * dt
+  }
+
+  race.contact = Math.max(0, race.contact - dt)
+  // trackBend returns seven times the heading change over eight metres.
+  const curvature = input.bend / (7 * 8)
+  // A pack braking together can close a gap we already resolved. Propagate
+  // that correction back through the queue, stopping as soon as it clears.
+  for (let pass = 0; pass < traffic.length; pass++) {
+    let touched = false
+    for (let i = 0; i < traffic.length; i++) {
+      if (traffic[i].distance >= CIRCUIT_RUNOFF) continue
+      for (let j = i + 1; j < traffic.length; j++) {
+        if (traffic[j].distance >= CIRCUIT_RUNOFF) continue
+        if (resolveContact(traffic[i], traffic[j], beforeKarts[i], beforeKarts[j], dt, race, j - 1, i === 0 ? curvature : 0)) touched = true
+      }
+    }
+    if (!touched) break
+  }
+  for (let i = 0; i < PICKUPS.length; i++) {
+    const pickup = PICKUPS[i]
+    const absoluteDistance = lapIndex * CIRCUIT_LENGTH + pickup.distance
+    const key = `${lapIndex}-${i}`
+    if (crossedPickup(previousDistance, previousLane, race, absoluteDistance, pickup.lane) && !race.collected.has(key)) {
+      race.collected.add(key)
+      race.pickups++
+      boost(race, "record", 1.65)
+    }
+  }
+
+  for (let i = 0; i < race.rivals.length; i++) {
+    const rival = race.rivals[i]
+    const { distance: before, lane: laneBefore } = beforeKarts[i + 1]
+    const rivalLap = Math.floor(before / CIRCUIT_LENGTH)
     for (const pickup of PICKUPS) {
       const absoluteDistance = rivalLap * CIRCUIT_LENGTH + pickup.distance
       if (crossedPickup(before, laneBefore, rival, absoluteDistance, pickup.lane)) {
@@ -262,14 +392,9 @@ export function stepRace(race: RaceState, input: KartInput, delta: number): void
         rival.pickups++
       }
     }
-    if (Math.abs(rival.distance - race.distance) < 2.6 && Math.abs(rival.lane - race.lane) < 1.8) {
-      race.speed = Math.max(0, race.speed - 14 * dt)
-      rival.speed = Math.max(0, rival.speed - 14 * dt)
-      race.lane += (race.lane > rival.lane ? 1 : -1) * dt * 2
-    }
   }
 
-  updateDraft(race, input.throttle && !input.brake && !drifting && Math.abs(race.lane) <= ROAD_HALF_WIDTH - 0.4, dt)
+  updateDraft(race, !race.contact && input.throttle && !input.brake && !drifting && Math.abs(race.lane) <= ROAD_HALF_WIDTH - 0.4, dt)
   if (Math.floor(race.distance / CIRCUIT_LENGTH) > lapIndex) {
     race.lapTimes.push(race.elapsed - race.lapStarted)
     race.lapStarted = race.elapsed
@@ -460,6 +585,8 @@ export interface SprintState {
   scrapeCooldown: number
   lastScrape: number
   contact: number
+  lastImpact: KartImpact | null
+  rivalAtFinish: KartPose | null
   vinyl: string[]
   splits: (number | null)[]
   lines: Partial<Record<SprintCornerId, SprintLine>>
@@ -506,6 +633,8 @@ export function createSprint(track = SPRINT_TRACK): SprintState {
     scrapeCooldown: 0,
     lastScrape: -Infinity,
     contact: 0,
+    lastImpact: null,
+    rivalAtFinish: null,
     vinyl: [],
     splits: track.sectors.map(() => null),
     lines: {},
@@ -586,16 +715,18 @@ function sprintScrape(s: SprintState, side: 1 | -1, edge: number) {
   s.events.push("scrape")
 }
 
-function stepRival(s: SprintState, h: number) {
+function stepRival(s: SprintState, h: number, playerBefore?: KartPose) {
   const rival = s.rival, track = s.track
   if (rival.finishTime !== null) return
   const plan = rivalPlan(rival.distance, track)
   let target = plan.lane
-  // She holds her lane rather than steer into you when you are alongside,
-  // even if that costs her the line she wanted. You can learn to block her.
-  const gap = s.distance - rival.distance
+  // Tess pulls out to pass a slower kart, but holds her lane alongside it.
+  const before = rival.distance, laneBefore = rival.lane
+  const gap = (playerBefore?.distance ?? s.distance) - rival.distance
   const across = (s.lane - rival.lane) * (target - s.lane) > 0
-  if (Math.abs(gap) < 3.4 && (across || Math.abs(s.lane - target) < 2.2) && Math.abs(s.lane - rival.lane) >= 1.6) {
+  if (gap > 0 && gap < 15 && Math.abs(s.lane - rival.lane) < KART_WIDTH + 0.2 && rival.speed > s.speed + 3) {
+    target = s.lane + (s.lane > 0 ? -2.8 : 2.8)
+  } else if (Math.abs(gap) < 3.4 && (across || Math.abs(s.lane - target) < KART_WIDTH + 0.1) && Math.abs(s.lane - rival.lane) >= 1.6) {
     target = rival.lane
   }
   rival.lane += Math.max(-4.6 * h, Math.min(4.6 * h, target - rival.lane))
@@ -604,9 +735,9 @@ function stepRival(s: SprintState, h: number) {
   // Brake lights stay on through her whole slow zone: the tell is meant to be read.
   rival.braking = plan.speed < SPRINT_RIVAL_TOP && rival.boost <= 0
   rival.speed = rival.speed > limit ? Math.max(limit, rival.speed - (rival.boost > 0 ? 17 : 30) * h) : Math.min(limit, rival.speed + 24 * h)
-  const before = rival.distance, laneBefore = rival.lane
   const curvature = sprintCurvature(rival.distance, track)
   rival.distance += rival.speed * h / (1 - curvature * rival.lane)
+  if (playerBefore) resolveContact(s, rival, playerBefore, { distance: before, lane: laneBefore }, h, s, 0, curvature)
   for (const pad of track.pads) {
     const fraction = crossing(before, rival.distance, pad.distance)
     if (fraction === null || rival.vinyl.includes(pad.id)) continue
@@ -687,6 +818,10 @@ function sprintFrame(s: SprintState, input: KartInput, h: number) {
   const before = s.distance
   const forward = Math.sqrt(Math.max(0, s.speed * s.speed - s.lateralSpeed * s.lateralSpeed))
   s.distance += forward * h / (1 - curvature * s.lane)
+  const rival = s.rival
+  const gapBefore = rival.distance - before
+  s.contact = Math.max(0, s.contact - h)
+  stepRival(s, h, { distance: before, lane: laneBefore })
   const after = s.distance
 
   for (const pad of track.pads) {
@@ -726,9 +861,6 @@ function sprintFrame(s: SprintState, input: KartInput, h: number) {
     }
   })
 
-  const rival = s.rival
-  const gapBefore = rival.distance - before
-  stepRival(s, h)
   const gap = rival.distance - s.distance
   if (gapBefore > 0 && gap <= 0 && rival.finishTime === null) {
     s.passes++
@@ -738,17 +870,10 @@ function sprintFrame(s: SprintState, input: KartInput, h: number) {
   } else if (gapBefore <= 0 && gap > 0) {
     s.events.push("passed")
   }
-  if (Math.abs(gap) < 2.4 && Math.abs(rival.lane - s.lane) < 1.7 && rival.finishTime === null) {
-    s.speed = Math.max(0, s.speed - 14 * h)
-    rival.speed = Math.max(0, rival.speed - 14 * h)
-    s.lane += (s.lane > rival.lane ? 1 : -1) * h * 2
-    if (s.contact <= 0) s.events.push("bump")
-    s.contact = 0.4
-  } else s.contact = Math.max(0, s.contact - h)
 
   // Slipstream: sit in Tess's wake to charge, then swing out to fire it.
   const throttling = input.throttle && !input.brake
-  const inWake = throttling && !drifting && s.speed >= 20 && !s.boost && !s.draftCooldown &&
+  const inWake = throttling && !drifting && s.speed >= 20 && !s.boost && !s.draftCooldown && !s.contact &&
     gap >= 3 && gap <= 20 && Math.abs(rival.lane - s.lane) <= 1.4 && rival.finishTime === null
   s.inWake = inWake
   if (s.draftReady) {
@@ -790,6 +915,7 @@ function sprintFrame(s: SprintState, input: KartInput, h: number) {
     s.distance = track.length
     s.status = "finished"
     s.events.push("finish")
+    s.rivalAtFinish = { distance: rival.distance, lane: rival.lane }
     // Tess keeps driving her own line to the shop door: her time is measured, not guessed.
     for (let i = 0; i < 30 / SPRINT_STEP && rival.finishTime === null; i++) {
       s.elapsed += SPRINT_STEP

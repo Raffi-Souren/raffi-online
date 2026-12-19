@@ -1,16 +1,13 @@
 /**
  * RAFFI WORLD — a car into a person. Pure rules, no DOM.
  *
- * Below a walking pace a car noses up to people and stops, as before. Faster
- * than that it goes through: the person is thrown clear along the bumper,
- * lands, lies there a beat and gets up (knockdown-core) and runs off. Still a
- * cartoon (WORLD-BIBLE §2): nobody bleeds and nobody stays down. It is not an
- * accident the way a shoulder bump is, so it costs Heat (police-core), more the
- * faster you were going.
+ * Cars keep their momentum. A light nudge makes room at the nearest side
+ * without Heat. A faster hit throws someone clear to fall, recover and run
+ * (knockdown-core). Nobody bleeds or stays down (WORLD-BIBLE §2).
  */
 
 export const CAR_HIT = {
-  minSpeed: 3.5,          // m/s, about 8 mph: slower than this, people are solid
+  minSpeed: 3.5,          // m/s, about 8 mph: a nudge becomes a knockdown
   fling: { base: 1.3, perSpeed: 0.2, max: 5.5 },  // metres thrown along the hit
   duration: { base: 0.38, perMetre: 0.07 },       // seconds to land
   forward: 0.55,          // share of the throw along the car's travel...
@@ -21,7 +18,7 @@ export const CAR_HIT = {
   shake: 0.16,
 }
 
-/** True when a car moving at `speed` (m/s, either way) runs people over instead of stopping. */
+/** The speed for a full tumble, including a reversing car or a sideways slide. */
 export function carHitsPeople(speed, lateral = 0) {
   return Math.hypot(speed, lateral) >= CAR_HIT.minSpeed
 }
@@ -37,6 +34,43 @@ function local(car, ped) {
   const dx = ped.x - car.x, dz = ped.z - car.z
   const sin = Math.sin(car.yaw || 0), cos = Math.cos(car.yaw || 0)
   return { x: dx * cos - dz * sin, z: dx * sin + dz * cos }
+}
+
+// Use the actual flank of the car. A pedestrian just grazing a mirror
+// needs a shorter step than one directly in front of the grille.
+function clearance(car, point, radius, side) {
+  const distance = Math.max(0, car.halfWidth + radius + .2 - point.x * side)
+  return { distance, dirX: side * Math.cos(car.yaw), dirZ: -side * Math.sin(car.yaw) }
+}
+
+export function planCarNudge(car, ped, now) {
+  const point = local(car, ped)
+  return {
+    ...clearance(car, point, ped.r, point.x < -1e-6 ? -1 : 1),
+    tier: 2, name: 'car-nudge', start: now, duration: .38,
+    fromX: car.x, fromZ: car.z, lookUntil: now + .5, startleUntil: now + .7,
+    playerSlow: .035, shake: .025, sfx: 'bump-brush',
+  }
+}
+
+// Hosts have fixed interaction points. Ease their visible pose aside on
+// approach and back once the tail clears. Hold the chosen side through a turn.
+export function carSidestep(car, ped, previous, dt) {
+  const point = local(car, ped)
+  const gap = Math.abs(point.z) - car.halfLength - ped.r
+  if (gap >= 1.5 || Math.abs(point.x) >= car.halfWidth + ped.r + .2) {
+    if (!previous) return null
+    // Also ease back after a sideways slide across the host's original spot.
+    const length = Math.hypot(previous.x, previous.z)
+    if (length <= 4 * dt) return null
+    const left = 1 - 4 * dt / length
+    return { x: previous.x * left, z: previous.z * left, side: previous.side }
+  }
+  const side = previous?.side || (point.x < -1e-6 ? -1 : 1)
+  const step = clearance(car, point, ped.r, side)
+  const t = 1 - Math.max(0, gap) / 1.5
+  const distance = step.distance * t * t * (3 - 2 * t)
+  return { x: step.dirX * distance, z: step.dirZ * distance, side }
 }
 
 // Distance to the closest point on the body. Keep the bumper corners round.
@@ -70,7 +104,14 @@ export function sweptCarContact(car, end, ped) {
     if (gap(a, car) <= r) {
       const nx = Math.sign(a.x) * Math.max(0, Math.abs(a.x) - car.halfWidth)
       const nz = Math.sign(a.z) * Math.max(0, Math.abs(a.z) - car.halfLength)
-      if (nx * x + nz * z < -1e-9) return true
+      // An actor may already be inside after loading a save. Use the
+      // nearest face there, so sliding parallel to a door stays harmless.
+      if (nx || nz) {
+        if (nx * x + nz * z < -1e-9) return true
+      } else {
+        const flank = car.halfWidth - Math.abs(a.x) < car.halfLength - Math.abs(a.z)
+        if ((flank ? a.x * x : a.z * z) < -1e-9) return true
+      }
     } else if (gap(b, car) <= r) return true
     else if (len2 > 0) {
       for (const cx of [-car.halfWidth, car.halfWidth]) {

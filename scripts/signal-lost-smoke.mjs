@@ -98,9 +98,16 @@ try {
     else await page.keyboard.press("p")
     await page.getByRole("button", { name: "Resume transmission" }).waitFor()
     assert.equal(await game.getAttribute("data-phase"), "paused")
-    const pausedFrame = await view.screenshot()
+    // The first-play study card overlays the bottom of the canvas for
+    // 4.2 seconds. Check the game bitmap from the moment we pause, then
+    // compare full screenshots once that independent desktop notice clears.
+    const frozen = await view.evaluate(canvas => canvas.toDataURL())
+    await page.getByText("Study card collected", { exact: true }).waitFor({ state: "hidden" })
+    const pausedFrame = await view.screenshot({ path: `${out}/${name}-pause-start.png` })
     await page.waitForTimeout(350)
-    assert.deepEqual(await view.screenshot(), pausedFrame, "paused simulation continued rendering changes")
+    const stillPaused = await view.screenshot({ path: `${out}/${name}-pause-end.png` })
+    assert.equal(await view.evaluate((canvas, png) => canvas.toDataURL() === png, frozen), true, "paused canvas bitmap changed")
+    assert.deepEqual(stillPaused, pausedFrame, "paused simulation continued rendering changes")
     await page.getByRole("button", { name: "Resume transmission" }).click()
     assert.equal(await game.getAttribute("data-phase"), "playing")
     await page.getByRole("button", { name: "Pause Signal Lost" }).click()

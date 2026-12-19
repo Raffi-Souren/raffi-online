@@ -3,6 +3,9 @@ import assert from "node:assert/strict"
 import {
   CIRCUIT_LENGTH,
   DRAFT_TIME,
+  KART_LENGTH,
+  KART_WIDTH,
+  SPRINT_EDGE,
   PICKUPS,
   RACE_LAPS,
   SPRINT_COUNTDOWN,
@@ -463,6 +466,116 @@ function behindTess(gap = 10) {
   return race
 }
 
+test("a straight boost into Tess transfers momentum without awarding a pass, at every refresh rate", () => {
+  const results = [30, 60, 120].map((rate) => {
+    const race = behindTess(5)
+    Object.assign(race, { speed: 63, boost: 1.5 })
+    const events: string[] = []
+    const from = race.distance
+    for (let i = 0; i < rate / 2; i++) {
+      const previous = race.distance
+      stepSprint(race, gas, 1 / rate)
+      assert.ok(race.distance >= previous)
+      assert.ok(race.rival.distance - race.distance >= KART_LENGTH - 1e-7)
+      if (race.events.includes("bump")) {
+        assert.ok(race.speed < 52 && race.speed > 40)
+        assert.ok(race.rival.speed > SPRINT_RIVAL_TOP)
+      }
+      events.push(...race.events)
+    }
+    assert.equal(events.filter((event) => event === "bump").length, 1)
+    assert.equal(race.lastImpact?.side, 0)
+    assert.equal(race.lastImpact?.rear, false)
+    assert.equal(race.passes, 0)
+    assert.equal(race.closePasses, 0)
+    assert.ok(race.distance > from + 20)
+    // Moving out after the impact still lets the driver complete the pass.
+    for (let i = 0; i < rate * 2 && !race.passes; i++) stepSprint(race, { ...gas, steer: hold(race, -4) }, 1 / rate)
+    assert.equal(race.passes, 1)
+    return race.lastImpact
+  })
+  assert.deepEqual(results[0], results[1])
+  assert.deepEqual(results[1], results[2])
+})
+
+test("Tess can hit a slow kart from behind and push it forward without driving through it", () => {
+  const race = behindTess(-5)
+  race.speed = 3
+  for (let i = 0; i < 12; i++) {
+    stepSprint(race, idle, 1 / 60)
+    assert.ok(race.distance - race.rival.distance >= KART_LENGTH - 1e-7)
+  }
+  assert.equal(race.lastImpact?.rear, true)
+  assert.ok(race.speed > 10 && race.rival.speed < 20)
+})
+
+test("door contact separates both tires, deflects the steering once and leaves the rail solid", () => {
+  for (const side of [-1, 1]) {
+    const race = behindTess(0)
+    Object.assign(race, { lane: side * (7 - KART_WIDTH - 0.2), lateralSpeed: side * 5, speed: 46 })
+    Object.assign(race.rival, { lane: side * 7, speed: 46 })
+    let jolts = 0
+    for (let i = 0; i < 45; i++) {
+      stepSprint(race, { ...gas, steer: side }, 1 / 60)
+      if (race.events.includes("bump")) {
+        jolts++
+        assert.ok(race.lateralSpeed * side < 0)
+        assert.equal(race.lastImpact?.side, side)
+      }
+      assert.ok((race.rival.lane - race.lane) * side >= KART_WIDTH - 1e-7)
+      assert.ok(Math.abs(race.rival.lane) <= SPRINT_EDGE)
+    }
+    assert.equal(jolts, 1)
+    assert.ok(race.speed > 40)
+  }
+})
+
+test("circuit contact respects the lap seam and cannot grant a pickup behind a blocked bumper", () => {
+  for (const rate of [20, 30, 60, 120]) {
+    const race = behindRival()
+    const row = PICKUPS[0].distance + CIRCUIT_LENGTH
+    Object.assign(race, { distance: row - 0.2, speed: 63, boost: 1 })
+    Object.assign(race.rivals[4], { distance: row - CIRCUIT_LENGTH + 2.8, speed: 0, lane: 0 })
+    stepRace(race, gas, 1 / rate)
+    assert.ok(race.distance < row)
+    assert.equal(race.pickups, 0)
+    assert.equal(race.lastImpact?.rivalIndex, 4)
+    assert.ok(race.speed < 15 && race.rivals[4].speed > 20)
+  }
+})
+
+test("an inside bend leaves room for both real bumpers on the shorter arc", () => {
+  for (const direction of [-1, 1]) {
+    const race = behindRival(3.75, direction * 6)
+    Object.assign(race, { speed: 63, boost: 1 })
+    Object.assign(race.rivals[4], { speed: 31, lane: race.lane })
+    const bend = direction * 2
+    stepRace(race, { ...gas, bend }, 1 / 30)
+    const rival = race.rivals[4]
+    const arc = 1 - bend / 56 * (race.lane + rival.lane) / 2
+    const gap = (rival.distance - race.distance) * arc
+    assert.ok(Math.abs(gap - KART_LENGTH) < 1e-7)
+  }
+  const race = behindTess()
+  const pier = corner("pier")
+  Object.assign(race, { lane: -5, distance: pier.apex, speed: 63, boost: 1 })
+  Object.assign(race.rival, { lane: -5, distance: pier.apex + 3.9, speed: 32 })
+  stepSprint(race, gas, SPRINT_STEP)
+  const arc = 1 - pier.curvature * (race.lane + race.rival.lane) / 2
+  assert.ok(Math.abs((race.rival.distance - race.distance) * arc - KART_LENGTH) < 1e-7)
+})
+
+test("a circuit pack braking together retains all three bumper gaps, even in a long frame", () => {
+  const race = behindRival()
+  const cars = [race, ...race.rivals.slice(0, 3)]
+  cars.forEach((kart, i) => Object.assign(kart, { distance: 300 + i * KART_LENGTH, lane: 0, speed: 63 - i * 18, boost: 1 }))
+  stepRace(race, gas, 1 / 20)
+  for (let i = 1; i < cars.length; i++) {
+    assert.ok(cars[i].distance - cars[i - 1].distance >= KART_LENGTH - 1e-7)
+  }
+  assert.ok(race.speed < 30)
+})
+
 test("sitting in Tess's wake charges a tow that only fires when you swing out", () => {
   const race = behindTess()
   const follow: Driver = (state) => ({ ...gas, steer: hold(state, state.rival.lane) })
@@ -500,6 +613,7 @@ test("swinging out of a charged tow slingshots past Tess in a close pass", () =>
   assert.ok(events.indexOf("draft-ready") < events.indexOf("slingshot"))
   assert.equal(race.passes, 1)
   assert.equal(race.closePasses, 1)
+  assert.equal(race.lastImpact, null, "a clean slingshot should clear the tires")
   assert.ok(events.includes("pass"))
   assert.equal(race.rival.speed <= SPRINT_RIVAL_TOP + 1e-9, true)
 })

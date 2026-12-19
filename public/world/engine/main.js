@@ -1788,7 +1788,7 @@ function loop(now) {
       void nearCharacters?.setQuality(tier).catch(() => toast('Nearby character detail could not load. Street activity continues.', 4))
       void playerCharacter?.setQuality(tier).catch(() => toast('Character detail could not load. Your current character remains available.', 4))
     }
-    if (!state.paused) renderPoses.apply(renderAlpha)
+    if (!state.paused) renderPoses.apply(renderAlpha, player.sidesteps)
     try {
       const presentationState = { ...state, player: displayedPlayer }
       playerCharacter?.update(state.paused ? 0 : dt, presentationState, cam.reducedMotion, view)
