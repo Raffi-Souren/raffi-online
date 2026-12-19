@@ -10,6 +10,7 @@ import { toast } from './hud.js'
 import { player, enterVehicle, teleportPlayer } from './player.js'
 import { hookGrooves, hicksCourse, startHook, stepHook, readHookBest, hookBays, hookParking, hookFleet, hookClearance, hookTurnSpeed, hookProgress } from './hicks-core.js'
 import { HICKS_TAPE, readHicksTape, tapePose } from './hicks-tape-core.js'
+import { initStreetRaces } from './street-race.js'
 
 const VINYL_KEY = 'raffi-world:hicks:vinyl:v1'
 
@@ -142,7 +143,7 @@ function cue(run, car, goal) {
   }
 }
 
-export function initHicks({ scene, graph, vehicles, panel, available, resetClock, collision }) {
+export function initHicks({ scene, graph, vehicles, panel, available, resetClock, collision, materials, atlas }) {
   const stop = hicksTurnaround(data.world)
   const lanes = graph.nodes.get(stop.x + '|' + stop.startZ).edges[0].lanes
   const c = hicksCourse(stop, graph.halfWidthAt(lanes))
@@ -154,7 +155,7 @@ export function initHicks({ scene, graph, vehicles, panel, available, resetClock
   hud.id = 'hicks'
   hud.hidden = true
   hud.setAttribute('aria-label', 'Hicks Hook time trial')
-  hud.innerHTML = '<header>Hicks Hook <b></b></header><span role="status"></span><small></small>' +
+  hud.innerHTML = '<header><span>Hicks Hook</span> <b></b></header><span role="status"></span><small></small>' +
     '<div><button type="button" aria-keyshortcuts="T">Retry<span class="kbd-hint"> · T</span></button>' +
     '<button type="button">Free drive</button></div>'
   panel.append(hud)
@@ -166,7 +167,12 @@ export function initHicks({ scene, graph, vehicles, panel, available, resetClock
   offer.textContent = 'Run Hicks Hook'
   panel.append(offer)
 
+  const streets = materials && atlas && initStreetRaces({
+    scene, graph, vehicles, materials, atlas, collision, available, reset: clear, mount,
+    hud, title: hud.querySelector('header span'), hint, clock, split,
+  })
   function clear() {
+    streets?.clear()
     run = car = null
     if (paint) paint.visible = false
     if (lights) lights.visible = false
@@ -202,6 +208,18 @@ export function initHicks({ scene, graph, vehicles, panel, available, resetClock
     v.mesh.position.set(x, 0, z)
     v.mesh.rotation.set(0, yaw, 0)
     animateVehicle(v.mesh, 0, 0, 0, false, v)
+  }
+  function mount(ride, grid, parking = []) {
+    resetInput()
+    resetClock()
+    teleportPlayer(grid.x, grid.z, grid.yaw)
+    for (const bay of parking) place(bay.vehicle, bay.x, bay.z, bay.yaw)
+    place(ride, grid.x, grid.z, grid.yaw)
+    enterVehicle(ride)
+    setCameraMode('chase')
+    cam.target.set(grid.x, 1.4, grid.z)
+    cam.shake = cam.orbitHold = 0
+    cam.aimY = null
   }
   function defaultRide() {
     return player.vehicle?.kind === 'car' ? player.vehicle : vehicles.find(v => v.id === 'crib-car')
@@ -279,17 +297,9 @@ export function initHicks({ scene, graph, vehicles, panel, available, resetClock
     if (ride.damage >= 1) { toast('Wrecked · try a running car.'); return }
     const parking = hookParking(c, ride, player.vehicle, vehicles, clearBay)
     if (!parking) { toast('Starting line blocked · clear the lane and try again.'); return }
-    resetInput()
-    resetClock()
-    teleportPlayer(c.x, c.grid, 0)
-    for (const bay of parking) place(bay.vehicle, bay.x, bay.z, bay.yaw)
+    streets?.clear()
     car = ride
-    place(car, c.x, c.grid, 0)
-    enterVehicle(car)
-    setCameraMode('chase')
-    cam.target.set(c.x, 1.4, c.grid)
-    cam.shake = cam.orbitHold = 0
-    cam.aimY = null
+    mount(car, { x: c.x, z: c.grid, yaw: 0 }, parking)
     key = bestFor(car).id
     run = startHook(c, records.get(key))
     ghost = loadGhost(run.best)
@@ -309,7 +319,11 @@ export function initHicks({ scene, graph, vehicles, panel, available, resetClock
     display()
     document.getElementById('view')?.focus({ preventScroll: true })
   }
-  function again() { if (run && !state.paused && player.vehicle === car) start(car) }
+  function again() {
+    if (state.paused) return
+    if (streets?.active()) streets.retry()
+    else if (run && player.vehicle === car) start(car)
+  }
   retry.addEventListener('click', again)
   offer.addEventListener('click', () => { if (!state.paused) start() })
   end.addEventListener('click', () => {
@@ -321,6 +335,7 @@ export function initHicks({ scene, graph, vehicles, panel, available, resetClock
         !e.target?.closest?.('input, textarea, [contenteditable], dialog')) again()
   })
   function update(dt) {
+    if (streets?.active()) return streets.update(dt)
     if (!run) {
       const near = player.vehicle?.kind === 'car' && Math.abs(player.vehicle.speed) < 2 &&
         Math.hypot(player.vehicle.x - c.x, player.vehicle.z - c.grid) < 12
@@ -356,5 +371,5 @@ export function initHicks({ scene, graph, vehicles, panel, available, resetClock
     }
     display()
   }
-  return { start, choices, clear, update, progress: () => ({ ...goal }), active: () => !!run }
+  return { start, choices, clear, update, streets, progress: () => ({ ...goal }), active: () => !!run }
 }

@@ -15,6 +15,7 @@ import { onComplianceCleared } from './pursuit.js'
 import { stopCompare, beginRecordingRun } from './replay.js'
 import { setRadio, toast } from './hud.js'
 import { applyTapeUnlocks } from './tapes.js'
+import { dressNightline } from './street-race.js'
 import { resetFeel } from './feel.js'
 import { resetLifeClock } from './life.js'
 import { dropGig } from './gigs.js'
@@ -197,6 +198,7 @@ export function loadGame(slot = 'auto') {
     if (restoredRide) {
       Object.assign(restoredRide, { x: pose.x, z: pose.z, y: 0, yaw: pose.yaw, speed: 0, lateral: 0, angularVel: 0 })
       restoredRide.mesh.position.set(pose.x, 0, pose.z); restoredRide.mesh.rotation.y = pose.yaw
+      dressNightline(restoredRide)
       enterVehicle(restoredRide)
     }
   }

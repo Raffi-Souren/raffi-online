@@ -886,6 +886,8 @@ button:focus-visible { outline: 3px solid var(--paper); outline-offset: 4px; }
 #side-activities [hidden] { display: none; }
 #hicks { width: min(214px, 55vw); box-sizing: border-box; padding: 9px; color: #fff9e6; background: #0c2028f2; border: 1px solid #617373; border-top: 3px solid #ffb347; border-radius: 5px; font: bold 12px/1.4 Tahoma, sans-serif; font-variant-numeric: tabular-nums; }
 #hicks header { display: flex; justify-content: space-between; color: #ffbf66; text-transform: uppercase; letter-spacing: .07em; }
+body:has(#hicks[data-street]) #objective { visibility: hidden; }
+#hicks[data-street] header { letter-spacing: .02em; }
 #hicks b { color: white; letter-spacing: 0; }
 #hicks [role=status] { display: block; padding-top: 4px; }
 #hicks small { font-weight: normal; color: #bdcdcf; }
@@ -957,6 +959,7 @@ button:focus-visible { outline: 3px solid var(--paper); outline-offset: 4px; }
 #crib-garage p { font-size: 13px; line-height: 1.6; }
 #crib-garage button { border: 1px solid #5b7f87; border-radius: 4px; padding: 10px 14px; min-height: 44px; color: #ddf8ef; background: #243b45; }
 #crib-garage fieldset { border: 1px solid #46616a; padding: 12px; margin: 14px 0; }
+#garage-streets { display: grid; gap: 6px; }
 #garage-paints { display: flex; flex-wrap: wrap; gap: 8px; }
 #crib-garage section, #glovebox { border-top: 1px solid #46616a; margin-top: 18px; padding-top: 14px; }
 #glovebox summary { cursor: pointer; padding: 6px 0; }
@@ -1281,9 +1284,9 @@ body:has(#crib-garage[open]) #side-activities {
 #phone-panel .phone-off { position: absolute; top: 8px; right: 16px; width: auto; padding: 0 10px; border: 0; color: var(--phone-teal); }
 #phone-panel .phone-off::after { display: none; }
 #phone-panel[data-phone-app="river"] .phone-row:enabled:first-of-type { margin-top: 9px; padding: 12px 26px 12px 12px; background: #fff0cb; border: none; border-radius: 12px; }
-#phone-panel[data-phone-app="cars"] .phone-row { min-height: 44px; padding-block: 9px; font-variant-numeric: tabular-nums; }
-#phone-panel[data-phone-app="cars"] .phone-row:first-of-type { padding-left: 21px; color: var(--phone-teal); }
-#phone-panel[data-phone-app="cars"] .phone-row:first-of-type::after { left: 4px; transform: rotate(-135deg); }
+#phone-panel:is([data-phone-app="cars"], [data-phone-app="races"]) .phone-row { min-height: 44px; padding-block: 9px; font-variant-numeric: tabular-nums; }
+#phone-panel:is([data-phone-app="cars"], [data-phone-app="races"]) .phone-row:first-of-type { padding-left: 21px; color: var(--phone-teal); }
+#phone-panel:is([data-phone-app="cars"], [data-phone-app="races"]) .phone-row:first-of-type::after { left: 4px; transform: rotate(-135deg); }
 .phone-arcade { display: grid; grid-template-columns: minmax(0, 1fr) 31%; gap: 6px; margin-top: 8px; }
 .phone-arcade .phone-row { padding: 8px; background: #e9f1f4; border: 0; border-radius: 7px; }
 .phone-arcade .phone-row::after { display: none; }

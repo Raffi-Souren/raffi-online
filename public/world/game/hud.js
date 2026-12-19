@@ -151,7 +151,7 @@ export function setWaypoint(point, label = 'WAYPOINT', source = null) {
   }
 
   waypoint = { x: point.x, z: point.z, label: String(label || 'WAYPOINT') }
-  if (source === 'map') waypoint.source = 'map'
+  if (source === 'map' || source === 'race') waypoint.source = source
   state.navigation.waypoint = { ...waypoint }
   routePoints = []
   routeOrigin = { x: Infinity, z: Infinity }

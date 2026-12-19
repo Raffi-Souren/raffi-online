@@ -1052,10 +1052,10 @@ async function boot() {
   spawnParkedCars(gfx.scene, materials, atlas)
   spawnMobilityHub(gfx.scene, materials, atlas)
   hicks = initSideActivities(gfx.scene, world.vehicles, {
-    collision,
+    collision, materials, atlas,
     graph: world.graph,
-    freeDrive: () => host.active && state.ready && !graphicsFailed && !document.hidden &&
-      !world.transitBusy && !world.crateQuestActive && !river.active && !state.compliance.tier &&
+    freeDrive: (racing = false) => host.active && state.ready && !graphicsFailed && !document.hidden &&
+      !world.transitBusy && !world.crateQuestActive && !river.active && (racing ? !pursuitBlocksControl() : !state.compliance.tier) &&
       !isDialogueBlocking() && !isBoardTrickActive() && !gigSnapshot() && getReplayPhase() !== 'comparing',
     resetClock: () => { endArrivalFlight(); resetFrameClock() },
   })
