@@ -954,38 +954,36 @@ for (const [id, name] of [['jump', 'OLLIE'], ['punch', 'GRAB'], ['slide', 'MANUA
   }), 'board control must be tappable: ' + name)
 }
 // Let the 320 ms step-on clip settle, then check the planted pose.
-await mobile.waitForFunction(async () => {
+// Import once. Playwright's polling loop checks the return value for
+// truthiness, so an async predicate can finish on a Promise of false.
+const boardView = await mobile.evaluateHandle(async () => {
   const { player } = await import('/world/game/player.js')
   const { gfx } = await import('/world/engine/render.js')
-  const { x, z } = gfx.scene.getObjectByName('player-character').position
+  return { player, scene: gfx.scene }
+})
+await mobile.waitForFunction(({ player, scene }) => {
+  const { x, z } = scene.getObjectByName('player-character').position
   // On a quick remount the root can already be close during the exit.
   return player.vehicle?.kind === 'skateboard' && window.RAFFI_WORLD.characterStats().boardMounted &&
     Math.hypot(x - player.vehicle.x, z - player.vehicle.z) < .12
-}, null, { timeout: STEP_TIMEOUT })
+}, boardView, { timeout: STEP_TIMEOUT })
+await boardView.dispose()
 // Let the last interpolated poses reach the compositor. Test both
 // rendered ankles against the actual deck, independent of controller position.
 await waitGameFrames(mobile, 3)
 await mobile.locator('#speedo').waitFor({ state: 'visible' })
-const { planted, contact } = await mobile.evaluate(async () => {
+const planted = await mobile.evaluate(async () => {
   const { player } = await import('/world/game/player.js')
   const { gfx } = await import('/world/engine/render.js')
   const rider = gfx.scene.getObjectByName('player-character')
   const deck = player.vehicle.mesh
-  const planted = ['foot_l', 'foot_r'].map(name => {
+  if (!window.RAFFI_WORLD.characterStats().boardMounted) throw new Error('Board mounting did not settle')
+  return ['foot_l', 'foot_r'].map(name => {
     const foot = rider.getObjectByName(name)
     const point = deck.worldToLocal(foot.getWorldPosition(foot.position.clone()))
     return { x: point.x, z: point.z }
   })
-  const local = object => deck.worldToLocal(object.getWorldPosition(object.position.clone())).toArray()
-  const stats = window.RAFFI_WORLD.characterStats()
-  return { planted, contact: {
-    deck: deck.position.toArray(), rotation: deck.rotation.toArray(), controller: local(player.group),
-    rider: local(rider), model: local(rider.children[0]), pelvis: local(rider.getObjectByName('pelvis')),
-    pose: player.skatePose, landing: player.skateLanding, speed: player.vehicle.speed,
-    clip: stats.animation, mounted: stats.boardMounted, tier: stats.lod,
-  } }
 })
-console.info('Board contact', JSON.stringify({ planted, contact }))
 assert.ok(planted.every(p => Math.abs(p.x) < .11 && Math.abs(Math.abs(p.z) - .225) < .08)
   && planted[0].z * planted[1].z < 0, 'shoes missed the trucks ' + JSON.stringify(planted))
 const boardSpeedClear = await mobile.locator('#speedo').evaluate(el => {
