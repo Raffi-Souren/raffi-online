@@ -269,6 +269,14 @@ export async function createPlayerCharacter(player, { tier = 'medium', surfaceRo
     model: visual,
     stats,
     refreshGroundSurfaces,
+    // The visual rig lives outside the interpolated group. Keep a planted
+    // rider with the deck when restoring the scene for a pause or remount.
+    restoreBoardContact() {
+      const board = player.vehicle
+      if (!stats.boardMounted || board?.kind !== 'skateboard' || player.skateLanding) return
+      visual.position.x = board.mesh.position.x
+      visual.position.z = board.mesh.position.z
+    },
     async setQuality(nextTier) {
       const version = ++qualityVersion, nextLow = !residentDetails(nextTier)
       if (disposed || nextLow === low) return stats

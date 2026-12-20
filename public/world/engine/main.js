@@ -1835,7 +1835,10 @@ function loop(now) {
       actorBatcher?.update(view)
       updateTrafficCabins(view)
       renderFrame(view, now)
-    } finally { renderPoses.restore() }
+    } finally {
+      renderPoses.restore()
+      playerCharacter?.restoreBoardContact()
+    }
     pausedFrameDirty = false
   }
   setAudioActive(host.active && !document.hidden && (!state.paused || state.storyPlayingMusic || state.sportsPlayingSound))
