@@ -26,13 +26,18 @@ export function createRenderPoses() {
       }
       for (const object of poses.keys()) if (!alive.has(object)) poses.delete(object)
     },
-    apply(alpha) {
+    apply(alpha, sidesteps) {
       for (const [object, pose] of poses) {
         pose.currentPosition.copy(object.position)
         pose.currentRotation.copy(object.quaternion)
         pose.currentEuler.copy(object.rotation)
         if (pose.previousPosition.distanceToSquared(object.position) > 256) continue
         object.position.lerpVectors(pose.previousPosition, pose.currentPosition, alpha)
+        const step = sidesteps?.get(object)
+        if (step) {
+          object.position.x += step.x
+          object.position.z += step.z
+        }
         object.quaternion.slerpQuaternions(pose.previousRotation, pose.currentRotation, alpha)
         pose.applied = true
       }

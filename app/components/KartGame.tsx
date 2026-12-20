@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties, type Reac
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Disc3, Flag, MapPin, Pause, Play, RotateCcw, Volume2, VolumeX, Zap } from "lucide-react"
 import { useWindowActivity } from "../../components/ui/WindowShell"
 import {
+  CIRCUIT_RUNOFF,
   createRace,
   createSprint,
   currentLap,
@@ -605,7 +606,7 @@ export default function KartGame({ challenge = null, onResult, onExit }: KartGam
           setMap((previous) => ({
             ...previous,
             ...point,
-            rivals: race.rivals.map((rival) => scene.mapPosition(rival.distance)),
+            rivals: race.rivals.filter((rival) => rival.distance < CIRCUIT_RUNOFF).map((rival) => scene.mapPosition(rival.distance)),
           }))
         }
       }

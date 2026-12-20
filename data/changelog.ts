@@ -31,6 +31,13 @@ export const CHANGE_KINDS: Record<ChangeKind, { mark: string; label: string }> =
 
 export const CHANGELOG: readonly ChangeDay[] = [
   {
+    date: "2026-12-19",
+    changes: [
+      { kind: "fix", text: "People step aside when you pull away, even in reverse. Hold the gas to ease around a streetlamp if your bumper gets caught.", open: "world" },
+      { kind: "fix", text: "In Borough Grand Prix, bumping a rival costs speed. Pull alongside for a clean pass.", open: "games" },
+    ],
+  },
+  {
     date: "2026-12-18",
     changes: [
       { kind: "tweak", text: "Patrol officers run up and reach for you when you stop. Catch someone with the bumper at speed and they’ll tumble clear, get back up and bring the Heat.", open: "world" },

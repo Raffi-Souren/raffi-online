@@ -15,7 +15,7 @@ const vehicles = JSON.parse(fs.readFileSync(new URL('../data/vehicles.json', imp
 
 // ------------------------------------------------------------ car hits ---
 
-test('a car at walking pace stops for people; any faster and it goes through', () => {
+test('a walking-pace nudge becomes a knockdown at the impact threshold', () => {
   assert.equal(carHitsPeople(0), false)
   assert.equal(carHitsPeople(CAR_HIT.minSpeed - 0.1), false)
   assert.equal(carHitsPeople(CAR_HIT.minSpeed), true)

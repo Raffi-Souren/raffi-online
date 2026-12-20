@@ -775,11 +775,12 @@ didn't press as a miss and was lost in about three seconds.
 and Nico calls. CRATE DIG gets 6:00 and BLACKOUT 7:00 so they can be beaten on
 the streets. SET TIME shows none; its music is the clock.
 
-**Run-overs** (`game/car-hit-core.js`). Below 3.5 m/s a car noses up to people
-and stops. Faster, street pedestrians are thrown along the bumper to their side,
-fall (knockdown-core), get up and run; the car loses a tenth of its speed. It
-costs 10–24 Heat by speed, so two hard hits bring a patrol car. Story
-characters, hosts and anyone squaring up stay solid.
+**Run-overs** (`game/car-hit-core.js`). People never pin a car in place.
+Below 3.5 m/s a bumper nudge makes a pedestrian stumble sideways without
+Heat. Faster hits throw them clear to fall, get up and run. The car loses
+a tenth of its speed and the driver gets 10–24 Heat. One reaction per pass,
+even when accelerating from rest. Story characters, hosts and anyone
+squaring up step clear without moving their interaction points.
 
 **Police** (`game/police-core.js`, `pursuit.js`). See §6. Jabs feed the same Heat.
 

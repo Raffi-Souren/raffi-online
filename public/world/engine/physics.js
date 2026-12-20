@@ -557,6 +557,24 @@ export function stepVehicle(v, h, ctl, dt, world, bodies = []) {
         vx *= impact.retained
         vz *= impact.retained
         v.angularVel = impact.spin
+        // A narrow lamp can pin the centre of the bumper. Under sustained
+        // power feed a walking-speed slide along its tangent. The next tick
+        // still sweeps the whole hull, so a wall beside the post stays solid.
+        const drive = brake ? -brake : throttle
+        if (v.driven && !ctl.handbrake && !v.brakeHold && drive * v.impactFace > .1 &&
+            Math.hypot(oldSpeed, oldLateral) < 2 && !res.bumper &&
+            gatherContacts(world, res.x, res.z, radius, bodies, SKIN) === 1) {
+          const post = contactPool[0].collider
+          if (post.type === 'circle' && post.r <= .3 && post.tag?.startsWith('streetlight-')) {
+            // Default to the nearer edge. Steering breaks a central tie.
+            const edge = Math.abs(side) < .25 && Math.abs(ctl.steer) > .1 ? ctl.steer : side
+            const sign = Math.sign(drive) * (edge < -1e-5 ? -1 : 1)
+            const tx = -res.normalZ * sign, tz = res.normalX * sign
+            const push = clamp(1.6 * Math.abs(drive) - (vx * tx + vz * tz), 0, 20 * dt)
+            vx += tx * push
+            vz += tz * push
+          }
+        }
       }
     }
     v.speed = vx * fx + vz * fz

@@ -3,7 +3,8 @@
  * Live: a car through a street pedestrian (they go down, the car keeps going,
  * Heat), the police coming for it (a white patrol car with a red-and-blue bar),
  * an arrest once you stop (a fine, out of the car, the job called off), and a
- * car beaten to a wreck (smoke, the bar under the speed, the engine quits).
+ * car beaten to a wreck (smoke, the bar under the speed, the engine quits),
+ * and a smoking sedan pulling away from rest under touch control.
  */
 import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
@@ -42,8 +43,8 @@ async function freshCar(label) {
   await wait(0.1)
 }
 
-try {
-  page = await (await browser.newContext({ viewport: { width: 1280, height: 720 } })).newPage()
+async function boot(options) {
+  page = await (await browser.newContext(options)).newPage()
   page.on('pageerror', (e) => report.errors.push(e.message))
   page.on('console', (m) => { if (m.type() === 'error') report.errors.push(m.text()) })
   await page.goto(url.href, { waitUntil: 'domcontentloaded', timeout: 120000 })
@@ -57,6 +58,10 @@ try {
     window.RAFFI_WORLD.dismissDialogue()
     window.__CRIME__ = { state, data, gfx, atlas, playerModule }
   })
+}
+
+try {
+  await boot({ viewport: { width: 1280, height: 720 } })
 
   // 1. A car through someone on the street: they go down and get thrown, the car keeps going, Heat.
   await freshCar('crime-run-over')
@@ -256,6 +261,87 @@ try {
     await fs.writeFile(OUT + '/05-officer-' + width + '.png', Buffer.from(png, 'base64'))
   }
   report.checks.push('One hit clears a foot officer, who falls, recovers and can make an arrest again')
+
+  // 5. Start a new session without the patrol, the wreck or any lingering
+  // collision cooldown. A stationary commuter stands 2 cm off the bumper.
+  await page.context().close()
+  await boot({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
+  await page.evaluate(async () => {
+    const { data, gfx, atlas, playerModule, state } = window.__CRIME__
+    const { initNpcSim } = await import('/world/game/npc-sim.js')
+    window.RAFFI_WORLD.teleport(0, -377.2)
+    const car = playerModule.spawnVehicle(gfx.scene, gfx.materials, atlas, 'sedan', 0, -377.2, Math.PI / 2, 'smoking-sedan')
+    car.damage = .72
+    playerModule.enterVehicle(car)
+    state.player.yaw = car.yaw
+    const halfLength = car.mesh.userData.length * car.mesh.scale.z / 2
+    const x = car.x + halfLength + .4 + .02
+    // Use the live movement controller so merely disabling collisions fails.
+    const npcs = data.npcs
+    const commuter = { id: 'bumper', archetype: 'commuter', points: [{ x, z: car.z, pause: 15, verb: 'idle', yaw: -Math.PI / 2 }] }
+    try {
+      data.npcs = { ...npcs, neighborhoodActivities: [commuter], population: { ...npcs.population, poolSize: 1 } }
+      initNpcSim({ scene: gfx.scene, materials: gfx.materials, atlas, collision: window.RAFFI_WORLD.collision(), seed: 'bumper' })
+    } finally {
+      data.npcs = npcs
+    }
+    const ped = gfx.scene.children.find(child => child.userData.activityId === 'bumper')
+    Object.assign(window.__CRIME__, { car, ped, x, z: car.z, halfLength })
+  })
+  await wait(.2)
+  const start = await page.evaluate(() => {
+    const { car, ped, halfLength } = window.__CRIME__
+    return {
+      stage: window.RAFFI_WORLD.carDamage().stage, speed: car.speed, hits: window.RAFFI_WORLD.carHits(),
+      gap: ped.position.x - car.x - halfLength - .4, events: window.RAFFI_WORLD.feel().events,
+    }
+  })
+  report.pullAway = { start }
+  assert.equal(start.stage, 'smoking')
+  assert.ok(start.speed === 0 && start.hits === 0 && Math.abs(start.gap - .02) < .001, JSON.stringify(start))
+  await page.screenshot({ path: OUT + '/06-phone-at-rest.png' })
+  const pedals = await page.context().newCDPSession(page)
+  const gas = await page.locator('#btn-action').boundingBox()
+  assert.ok(gas, 'missing phone gas pedal')
+  await pedals.send('Input.dispatchTouchEvent', {
+    type: 'touchStart', touchPoints: [{ x: gas.x + gas.width / 2, y: gas.y + gas.height / 2, id: 1 }],
+  })
+  try {
+    // Check the step while the car is alongside. Once the tail clears,
+    // a resident can walk back to their original spot.
+    await wait(.85)
+    report.pullAway.sideStep = await page.evaluate(() => {
+      const { ped, z } = window.__CRIME__
+      return Math.abs(ped.position.z - z)
+    })
+    await page.screenshot({ path: OUT + '/07-phone-sidestep.png' })
+    await wait(1.15)
+    report.pullAway.end = await page.evaluate(() => {
+      const { car, ped, x, halfLength, state } = window.__CRIME__
+      const feel = window.RAFFI_WORLD.feel()
+      return {
+        pedal: car.pedal, speed: car.speed, clearance: car.x - halfLength - (x + .4),
+        contact: feel.lastBump?.name, events: feel.events,
+        hits: window.RAFFI_WORLD.carHits(), heat: state.compliance.heat,
+        down: !!ped.userData.knockdown, damage: car.damage,
+      }
+    })
+    await page.screenshot({ path: OUT + '/08-phone-pull-away.png' })
+  } finally {
+    await pedals.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    await pedals.detach()
+  }
+  const end = report.pullAway.end
+  assert.ok(end.pedal > .9, 'the phone gas pedal never reached the sedan')
+  assert.ok(end.clearance > 0 && end.speed > 0, 'the rear bumper never cleared the commuter: ' + JSON.stringify(end))
+  assert.equal(end.contact, 'car-nudge')
+  assert.equal(end.events - start.events, 1, 'one pass should only trigger one nudge')
+  assert.ok(report.pullAway.sideStep > 1, 'the commuter never stepped clear: ' + JSON.stringify(report.pullAway))
+  assert.equal(end.hits, 0)
+  assert.equal(end.down, false)
+  assert.equal(end.heat, 0)
+  assert.equal(end.damage, .72)
+  report.checks.push('Holding Gas from rest in a smoking sedan moves a commuter aside without a knockdown, Heat or damage')
 
   assert.deepEqual(report.errors, [])
   console.log('Street crime browser passed: ' + report.checks.length + ' checks')

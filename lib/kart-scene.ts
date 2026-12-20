@@ -1,9 +1,12 @@
 import * as THREE from "three"
 import {
   CIRCUIT_LENGTH,
+  CIRCUIT_RUNOFF,
   DRAFT_TIME,
   DRIFT_READY,
   inDraftRange,
+  KART_LENGTH,
+  KART_WIDTH,
   PICKUPS,
   SPRINT_TRACK,
   sprintCurvature,
@@ -53,6 +56,55 @@ export function trackBend(distance: number): number {
   const a = trackPosition(distance).tangent
   const b = trackPosition(distance + 8).tangent
   return THREE.MathUtils.clamp((a.x * b.z - a.z * b.x) * 7, -2.4, 2.4)
+}
+
+// The sim separates the tires. Only the sprung bodies rock, in opposite
+// directions. Derive the pose from race time so a pause holds it exactly.
+export function kartImpactPose(race: RaceState | SprintState, reduced: boolean) {
+  const hit = race.lastImpact
+  if (!hit) return null
+  const age = (race.elapsed - hit.time) / 0.32
+  if (age < 0 || age >= 1) return null
+  const recoil = reduced ? 0 : Math.sin(age * Math.PI * 2) * (1 - age) ** 2 * hit.strength
+  const rival = "rivals" in race ? race.rivals[hit.rivalIndex] : sprintRivalPose(race)
+  const along = rival.distance - race.distance
+  const gap = "rivals" in race ? along - Math.round(along / CIRCUIT_LENGTH) * CIRCUIT_LENGTH : along
+  // Positive lanes are to the right, which is negative local X looking along +Z.
+  return {
+    rival: hit.rivalIndex,
+    pitch: hit.side ? 0 : (hit.rear ? -1 : 1) * recoil * 0.105,
+    roll: hit.side * recoil * 0.14,
+    x: hit.side ? -hit.side * KART_WIDTH / 2 : THREE.MathUtils.clamp((race.lane - rival.lane) / 2, -0.94, 0.94),
+    z: hit.side ? THREE.MathUtils.clamp(gap / 2, -1, 1) : hit.rear ? -1.4 : 1.36,
+    spread: reduced ? 0.18 : Math.sqrt(age) * (0.5 + hit.strength),
+    opacity: (1 - age) * (0.45 + 0.55 * hit.strength),
+  }
+}
+
+function createContactEffect(player: THREE.Group) {
+  // A single short spray at the contact seam, separate from drift sparks.
+  const streaks = new THREE.BufferAttribute(new Float32Array(12 * 6), 3).setUsage(THREE.DynamicDrawUsage)
+  const glints = new THREE.LineSegments(
+    new THREE.BufferGeometry().setAttribute("position", streaks),
+    new THREE.LineBasicMaterial({ color: 0xffe49a, transparent: true, depthWrite: false }),
+  )
+  glints.frustumCulled = false
+  player.add(glints)
+  return (impact: ReturnType<typeof kartImpactPose>) => {
+    glints.visible = !!impact
+    if (!impact) return
+    glints.material.opacity = impact.opacity
+    glints.position.set(impact.x, 0.62, impact.z)
+    for (let i = 0; i < 12; i++) {
+      const reach = 0.08 + impact.spread * (0.7 + (i % 4) * 0.2)
+      const x = (i % 2 ? 1 : -1) * (0.42 + (i % 5) * 0.23)
+      const y = 0.38 + ((i * 7) % 11) * 0.063
+      const z = -0.2 - (i % 3) * 0.42
+      streaks.setXYZ(i * 2, x * reach, y * reach, z * reach)
+      streaks.setXYZ(i * 2 + 1, x * (reach + 0.27), y * (reach + 0.27), z * (reach + 0.27))
+    }
+    streaks.needsUpdate = true
+  }
 }
 
 // Materials, signs and the kart model, shared by the circuit and the sprint.
@@ -157,8 +209,10 @@ function createKit(scene: THREE.Scene) {
   function makeKart(color: number, options: { player?: boolean; lamps?: THREE.Material } = {}) {
     const player = options.player ?? false
     const base = new THREE.Group()
+    const suspension = new THREE.Group()
     const group = new THREE.Group()
-    base.add(group)
+    base.add(suspension)
+    suspension.add(group)
     const wheels: THREE.Mesh[] = []
     box(group, 0x27334c, [1.9, 0.35, 2.75], [0, 0.46, 0])
     box(group, color, [1.65, 0.4, 2.5], [0, 0.68, 0.05])
@@ -194,7 +248,7 @@ function createKit(scene: THREE.Scene) {
     shadow.position.y = 0.07
     base.add(shadow)
     scene.add(base)
-    return { base, group, wheels }
+    return { base, group, suspension, wheels }
   }
   return { textures, material, box, cylinder, boxGeometry, surface, sign, makeKart }
 }
@@ -428,6 +482,7 @@ export function createKartScene(host: HTMLDivElement) {
   }
 
   const player = makeKart(0x4ac6d0, { player: true, lamps: brakeLights })
+  const showContact = createContactEffect(player.base)
   const rivals = [0xffbc44, 0xba86eb, 0xf36d57, 0x49ba8f, 0xf18bb8].map((color) => makeKart(color))
   // The ground arrows sit in the part of a rival's wake the player can use.
   // Put each on its own road sample so the trail follows the bridge and turns.
@@ -528,8 +583,14 @@ export function createKartScene(host: HTMLDivElement) {
         lastSpeed = race.speed
       }
       positionKart(player, race.distance, race.lane, yaw, front)
+      const impact = kartImpactPose(race, reduced.matches)
+      showContact(impact)
+      player.suspension.rotation.set(impact?.pitch ?? 0, 0, impact?.roll ?? 0)
       rivals.forEach((kart, index) => {
         const rival = race.rivals[index]
+        kart.base.visible = rival.distance < CIRCUIT_RUNOFF
+        if (impact?.rival === index) kart.suspension.rotation.set(-impact.pitch, 0, -impact.roll)
+        else kart.suspension.rotation.set(0, 0, 0)
         positionKart(kart, rival.distance, rival.lane)
         const { paint, arrows } = wakes[index]
         const active = race.draftTarget === index
@@ -574,14 +635,16 @@ export function createKartScene(host: HTMLDivElement) {
         embers.needsUpdate = true
       }
       const pace = reduced.matches ? 0 : Math.min(1, race.speed / TOP_SPEED)
-      const behind = trackPosition(race.distance - 10, race.lane * 0.75).point
+      // At low speed the camera's natural chase lag disappears. Leave room
+      // behind the bumper for a rival's nose to stay in frame.
+      const behind = trackPosition(race.distance - (11.5 - 1.5 * pace), race.lane * 0.75).point
       behind.y += (camera.aspect < 0.8 ? 7.5 : 5.5) - 0.65 * pace
       camera.position.lerp(behind, firstFrame || race.elapsed === 0 ? 1 : 1 - Math.exp(-dt * 10))
       const lookAt = trackPosition(race.distance + 16 + 5 * pace, race.lane * 0.35).point
       lookAt.y += 1.6
       camera.lookAt(lookAt)
       const targetFov = camera.aspect < 0.8 ? 73 : race.boost > 0 && !reduced.matches ? 73 : 62 + 4 * pace
-      camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 5)
+      camera.fov += (targetFov - camera.fov) * (firstFrame ? 1 : Math.min(1, dt * 5))
       camera.updateProjectionMatrix()
       renderer.render(scene, camera)
       firstFrame = false
@@ -654,6 +717,27 @@ function sprintPose(distance: number, lane = 0) {
 export interface SprintGhostPose {
   distance: number
   lane: number
+}
+
+/** If Tess wins, let her brake on the open road past the line. If the player
+ * wins, show where she was when they crossed, before her result was timed. */
+export function sprintRivalPose(race: SprintState): SprintGhostPose {
+  const { rival } = race
+  if (rival.finishTime === null || rival.finishTime >= race.elapsed) return race.rivalAtFinish ?? rival
+  const elapsed = race.elapsed - rival.finishTime
+  const runoff = SPRINT_AFTER - 16 // leave room for the shop door
+  const coast = runoff * (1 - Math.exp(-elapsed * rival.speed / runoff))
+  const nose = Math.abs(rival.lane - race.lane) < KART_WIDTH ? race.distance + KART_LENGTH : race.distance
+  return { distance: Math.max(nose, rival.distance + coast), lane: rival.lane }
+}
+
+/** The translucent time trial ghost fades before crossing either live kart. */
+export function ghostOpacity(ghost: SprintGhostPose, player: SprintGhostPose, rival: SprintGhostPose) {
+  const clearance = (kart: SprintGhostPose) => Math.max(
+    Math.abs(kart.distance - ghost.distance) - KART_LENGTH,
+    Math.abs(kart.lane - ghost.lane) - KART_WIDTH,
+  )
+  return 0.26 * THREE.MathUtils.smoothstep(Math.min(clearance(player), clearance(rival)), 0, 2)
 }
 
 export function createSprintScene(host: HTMLDivElement) {
@@ -1312,6 +1396,7 @@ export function createSprintScene(host: HTMLDivElement) {
   const playerLamps = new THREE.MeshBasicMaterial({ color: 0xa93031 })
   const tessLamps = new THREE.MeshBasicMaterial({ color: 0x8c2420 })
   const player = makeKart(0x4ac6d0, { player: true, lamps: playerLamps })
+  const showContact = createContactEffect(player.base)
   const tess = makeKart(0xe8692f, { lamps: tessLamps })
   // Tess carries her crate on the back. The record you are racing for is in it.
   box(tess.group, 0x3a2418, [1.15, 0.62, 0.72], [0, 1.02, -0.95])
@@ -1454,13 +1539,18 @@ export function createSprintScene(host: HTMLDivElement) {
         shake = Math.max(0, shake - dt * 1.6)
       }
       placeKart(player, race.distance, race.lane, yaw, front)
+      const impact = kartImpactPose(race, still)
+      showContact(impact)
+      player.suspension.rotation.set(impact?.pitch ?? 0, 0, impact?.roll ?? 0)
+      tess.suspension.rotation.set(-(impact?.pitch ?? 0), 0, -(impact?.roll ?? 0))
 
       // Tess, her tell and her slipstream.
       const rival = race.rival
-      placeKart(tess, rival.distance, rival.lane)
+      const rivalPose = sprintRivalPose(race)
+      placeKart(tess, rivalPose.distance, rivalPose.lane)
       tessLamps.color.set(rival.braking ? 0xff3322 : 0x8c2420)
       ;(brakeGlow.material as THREE.MeshBasicMaterial).opacity = rival.braking ? 0.9 : 0
-      tessJets.visible = rival.boost > 0
+      tessJets.visible = rival.boost > 0 && rival.finishTime === null
       const gap = rival.distance - race.distance
       const inRange = moving && gap > 2 && gap < 24 && rival.finishTime === null
       let wake = 0.05
@@ -1500,7 +1590,8 @@ export function createSprintScene(host: HTMLDivElement) {
       })
 
       if (ghostPose) {
-        ghost.visible = true
+        ghostMaterial.opacity = ghostOpacity(ghostPose, race, rivalPose)
+        ghost.visible = ghostMaterial.opacity > 0
         place(ghost, ghostPose.distance, ghostPose.lane)
       } else ghost.visible = false
 
@@ -1545,14 +1636,14 @@ export function createSprintScene(host: HTMLDivElement) {
       // The chase camera: higher and wider on a phone held upright.
       const portrait = camera.aspect < 0.8
       const pace = still ? 0 : Math.min(1, race.speed / TOP_SPEED)
-      const behind = sprintPose(race.distance - (portrait ? 9 : 10), race.lane * 0.75)
+      const behind = sprintPose(race.distance - (11.5 - (portrait ? 2.5 : 1.5) * pace), race.lane * 0.75)
       const target = new THREE.Vector3(behind.x, (portrait ? 7.5 : 5.5) - 0.65 * pace, behind.z)
       camera.position.lerp(target, firstFrame || race.elapsed === 0 ? 1 : 1 - Math.exp(-dt * 10))
       if (shake > 0) camera.position.x += Math.sin(race.elapsed * 90) * shake * 0.35
       const ahead = sprintPose(race.distance + 16 + 5 * pace, race.lane * 0.35)
       camera.lookAt(ahead.x, 1.6, ahead.z)
       const targetFov = portrait ? 73 : race.boost > 0 && !still ? 72 : 62 + 4 * pace
-      camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 5)
+      camera.fov += (targetFov - camera.fov) * (firstFrame ? 1 : Math.min(1, dt * 5))
       camera.updateProjectionMatrix()
       renderer.render(scene, camera)
       firstFrame = false
