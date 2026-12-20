@@ -25,6 +25,7 @@ export const PROP_REACTIONS = {
   bollard: 'rigid',
 }
 
+const CAR_WOBBLE = { omega: 8.5, zeta: 0.14, maxDeg: 14, perImpactDeg: 0.8 }
 const WOBBLE = { omega: 9, zeta: 0.18, maxDeg: 4, perImpactDeg: 0.8 }
 
 /**
@@ -90,7 +91,7 @@ export function feelBump(plan, impact) {
 }
 
 /** A walked-into street prop. Poles start a damped sway; stout props clang. */
-export function feelProp(collider, normalX, normalZ, impact) {
+export function feelProp(collider, normalX, normalZ, impact, driven = false) {
   const reaction = PROP_REACTIONS[collider.tag]
   if (!reaction || impact < 0.4) return
   const now = state.time
@@ -98,9 +99,11 @@ export function feelProp(collider, normalX, normalZ, impact) {
   feelState.lastPropEvent = { collider, tag: collider.tag, reaction, impact, time: now }
   feelState.events++
   bus.emit('sfx', reaction === 'wobble' ? 'pole-tonk' : 'bump-thud')
+  if (driven && collider.tag === 'hydrant' && impact > 6 * 1.6) bus.emit('sfx', 'hydrant-spray')
   // The sway is motion on screen: reduced motion keeps the tonk and skips it.
   if (reaction !== 'wobble' || !motionAllowed()) return
-  const amplitude = Math.min(WOBBLE.maxDeg, impact * WOBBLE.perImpactDeg) * Math.PI / 180 * feelState.intensity
+  const spring = driven ? CAR_WOBBLE : WOBBLE
+  const amplitude = Math.min(spring.maxDeg, impact * spring.perImpactDeg) * Math.PI / 180 * feelState.intensity
   let wobble = feelState.wobbles.find((entry) => entry.collider === collider)
   if (!wobble) {
     wobble = { collider, x: collider.x, z: collider.z, dirX: 0, dirZ: 0, angle: 0, velocity: 0, peak: 0, baseY: 0, ...poleReach(collider.tag) }
@@ -109,13 +112,16 @@ export function feelProp(collider, normalX, normalZ, impact) {
   // The pole leans away from the body that hit it.
   wobble.dirX = -normalX
   wobble.dirZ = -normalZ
-  wobble.velocity += amplitude * WOBBLE.omega
+  wobble.spring = spring
+  // Compensate the first quarter-cycle of damping. A repeated strike
+  // redirects the spring instead of pumping unlimited energy into it.
+  wobble.velocity = amplitude * spring.omega * (driven ? 1.22 : 1)
   wobble.peak = Math.max(wobble.peak, amplitude)
   shake(0.02)
 }
 
 /** A car's speed into a wall or another body, from stepVehicle's lastImpact. */
-export function feelCarImpact(impact) {
+export function feelCarImpact(impact, vehicle) {
   if (!(impact > 2)) return
   const now = state.time
   if (recent(feelState.lastImpactEvent, now, 0.35)) return
@@ -123,6 +129,9 @@ export function feelCarImpact(impact) {
   feelState.events++
   shake(Math.max(0.05, Math.min(0.6, impact * 0.05)))
   bus.emit('impact', { kind: 'car', speed: impact })
+  if (vehicle && impact > 4 && motionAllowed()) {
+    bus.emit('impact-dust', vehicle)
+  }
 }
 
 /** Advances pole sways (a damped spring per pole); call once per frame. */
@@ -130,15 +139,15 @@ export function updateFeel(dt) {
   if (!(dt > 0)) return
   // Turning on reduced motion mid-sway stills every pole at once.
   if (!motionAllowed()) { feelState.wobbles.length = 0; return }
-  const { omega, zeta } = WOBBLE
   for (let index = feelState.wobbles.length - 1; index >= 0; index--) {
     const wobble = feelState.wobbles[index]
+    const { omega, zeta } = wobble.spring
     // Semi-implicit Euler is stable here: omega·dt stays far below 2 at frame rates.
     const steps = Math.max(1, Math.ceil(dt / (1 / 120)))
     const h = dt / steps
     for (let step = 0; step < steps; step++) {
       wobble.velocity += (-omega * omega * wobble.angle - 2 * zeta * omega * wobble.velocity) * h
-      wobble.angle += wobble.velocity * h
+      wobble.angle = Math.max(-wobble.peak, Math.min(wobble.peak, wobble.angle + wobble.velocity * h))
     }
     if (Math.abs(wobble.angle) < 0.0002 && Math.abs(wobble.velocity) < 0.002) feelState.wobbles.splice(index, 1)
   }

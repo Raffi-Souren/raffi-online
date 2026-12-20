@@ -1,11 +1,15 @@
 /** Sweep the camera boom against the same static volumes as locomotion.
- * A small lens radius keeps the near plane outside walls as the view rotates.
+ * Expanding the boxes and cylinders by the lens radius covers the center
+ * ray, both shoulders and everything between them in a single sweep.
  * The result is a segment fraction, independent of Three or frame rate.
  */
 export function cameraBoomFraction(origin, end, colliders, padding = 0.32, driving = false) {
   let nearest = 1
   for (const c of colliders) {
     if (c.type === 'ramp') continue
+    if (c.overhangs?.length) {
+      nearest = Math.min(nearest, cameraBoomFraction(origin, end, c.overhangs, padding, driving))
+    }
     // A thin post passes through the chase view in a few frames. Pulling
     // the camera right up to the roof for that instant looks like a flash.
     // Keep full clearance for walls, trees, broad pylons and the foot camera.
@@ -14,7 +18,7 @@ export function cameraBoomFraction(origin, end, colliders, padding = 0.32, drivi
         c.tag === 'neon-pole' || c.tag === 'crosswalk-signal')) continue
     const height = c.height ?? (c.type === 'circle' ? 3 : 4)
     const bottom = c.y ?? 0
-    if (Math.min(origin.y, end.y) > bottom + height + padding) continue
+    if (Math.min(origin.y, end.y) > bottom + height + padding || Math.max(origin.y, end.y) < bottom - padding) continue
     const ry = c.ry || 0
     const cos = Math.cos(ry), sin = Math.sin(ry)
     const ox = (origin.x - c.x) * cos + (origin.z - c.z) * sin
@@ -28,9 +32,13 @@ export function cameraBoomFraction(origin, end, colliders, padding = 0.32, drivi
       const a = dx * dx + dz * dz
       const b = 2 * (ox * dx + oz * dz)
       const d = b * b - 4 * a * (ox * ox + oz * oz - r * r)
-      if (a < 1e-9 || d < 0) continue
-      lo = Math.max(0, (-b - Math.sqrt(d)) / (2 * a))
-      hi = Math.min(hi, (-b + Math.sqrt(d)) / (2 * a))
+      if (a < 1e-9) {
+        if (ox * ox + oz * oz > r * r) continue
+      } else {
+        if (d < 0) continue
+        lo = Math.max(0, (-b - Math.sqrt(d)) / (2 * a))
+        hi = Math.min(hi, (-b + Math.sqrt(d)) / (2 * a))
+      }
     } else {
       for (const [p, delta, min, max] of [
         [ox, dx, -c.hx - padding, c.hx + padding],
@@ -56,6 +64,16 @@ export function cameraBoomFraction(origin, end, colliders, padding = 0.32, drivi
     if (hi >= lo && lo <= nearest && hi >= 0) nearest = Math.max(0, lo)
   }
   return nearest
+}
+
+/** Ease into the last 35 cm, but never spend a frame on the far side of
+ * the hit. Work in real metres along the segment including shoulder offset,
+ * look-ahead and follow lag. A minimum boom length can cross a nearby wall. */
+export function easedBoomFraction(previous, fraction, span, dt) {
+  if (span < 1e-6) return 1
+  const target = fraction < 1 ? Math.max(0, fraction - .35 / span) : 1
+  const tau = target < previous ? .04 : .22
+  return Math.min(fraction, target + (previous - target) * Math.exp(-dt / tau))
 }
 
 /** Where the lens looks, on the ground plane, so its heading stays on the

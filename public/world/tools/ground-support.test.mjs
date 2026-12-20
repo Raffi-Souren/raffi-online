@@ -19,7 +19,7 @@ const { makeVehicle } = await import('../gen/vehicles.js')
 const { CollisionWorld, resolveCircle, moveCircle, stepVehicle, slideStats } = await import('../engine/physics.js')
 const { surfaceHeight, settleChassis, stairFace } = await import('../engine/ground-support.js')
 const { state, data: runtime } = await import('../engine/state.js')
-const { cam } = await import('../engine/camera.js')
+const { cam, initCamera, setCameraMode, updateCamera } = await import('../engine/camera.js')
 const { player, updatePlayer, settlePlayerContacts, teleportPlayer, enterVehicle, exitVehicle } = await import('../game/player.js')
 const read = name => JSON.parse(fs.readFileSync(new URL(`../data/${name}.json`, import.meta.url)))
 const data = { world: read('world'), blocks: read('blocks'), props: read('props') }
@@ -489,5 +489,39 @@ test('the player can hold a stop on Henry in either direction, then deliberately
     assert.ok(exitVehicle(streets))
     assert.equal(v.brakeHold, false)
     assert.equal(v.longitudinalAccel, 0)
+  }
+})
+
+test('the Willow Place canopy leaves the sidewalk open and the chase camera on the street side of the actual mesh', () => {
+  runtime.world = data.world
+  const ray = new THREE.Raycaster()
+  for (const aspect of [390 / 844, 1280 / 800]) {
+    // Look along the fabric, back into a shop at arm's length, then reverse
+    // a car up to the awning. Test both the first render and the settled lens.
+    for (const [gap, yaw, vehicle] of [[.9, Math.PI / 2, null], [.44, Math.PI, null], [3, Math.PI, 'sedan']]) {
+      const p = Object.assign(state.player, { x: -434, z: -138.5 - gap, y: .221, yaw, speed: 0, vehicle, traversal: null })
+      state.mode = vehicle ? 'vehicle' : 'foot'
+      assert.ok(!resolveCircle(streets, p.x, p.z, vehicle ? 1.2 : .42).hit)
+      const eye = new THREE.Vector3(p.x, p.y + (vehicle ? 1.7 : 1.5), p.z)
+      initCamera(aspect)
+      setCameraMode('chase')
+      for (let frame = 0; frame <= 60; frame++) {
+        updateCamera(1 / 60, p, { x: 0, z: 0 }, aspect, streets)
+        cam.camera.updateMatrixWorld(true)
+        const lens = cam.camera.position
+        const point = eye.clone().project(cam.camera)
+        assert.ok(Math.abs(point.x) < .9 && Math.abs(point.y) < .9 && Math.abs(point.z) < 1, 'subject outside view')
+        if (frame === 0 || frame === 60) {
+          ray.set(eye, lens.clone().sub(eye).normalize())
+          ray.far = eye.distanceTo(lens) + .05
+          assert.equal(ray.intersectObject(group, true).length, 0, 'wall or awning intersects the camera boom')
+        }
+      }
+      if (!vehicle) {
+        p.y += 1.12
+        updateCamera(1 / 60, p, { x: 0, z: 0 }, aspect, streets)
+        assert.ok(cam.camera.position.y < 2.61, 'jump lifted the lens into the canopy')
+      }
+    }
   }
 })

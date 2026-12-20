@@ -232,9 +232,12 @@ export function buildBuilding(set, atlas, lot, cfg, opts = {}) {
     ? addStoop(b, lot, arch.stoop, atlas)
     : null
 
+  // Match elevated camera blockers to the geometry selected by this lot's
+  // seeds. Keep the playable footprint unchanged below them.
+  const overhangs = []
   // Decorative only: a separate seed leaves the lot's gameplay layout intact.
   if (m.pilasters && floors >= 3 && makeRng('escape:' + lot.id).chance(0.55)) {
-    addFireEscape(b, atlas, lot, floors, fh)
+    addFireEscape(b, atlas, lot, floors, fh, overhangs)
   }
 
   // ------------------------------------------------- ground floor retail ---
@@ -242,7 +245,7 @@ export function buildBuilding(set, atlas, lot, cfg, opts = {}) {
   if (ground && ground.type === 'retail') {
     addStorefront(b, set, atlas, lot, {
       fh: shells[0]?.role === 'base' ? shells[0].h : fh,
-      ground, rng, shopCount: opts.shopCount || 10, frameColor,
+      ground, rng, overhangs, shopCount: opts.shopCount || 10, frameColor,
     })
   } else if (ground && ground.type === 'roll-door') {
     addRollDoors(b, lot, ground, atlas, rng)
@@ -296,6 +299,7 @@ export function buildBuilding(set, atlas, lot, cfg, opts = {}) {
       hz: extents.hz,
       height: totalH,
       tag: 'building',
+      overhangs,
     },
     stoop,
     roofProps,
@@ -608,7 +612,7 @@ function addStoop(b, lot, stoop, atlas) {
   return { type: 'ramp', tag: 'stoop', ...center, w: sw, d: sd, ry: lot.ry, h: top, baseHeight: 0, steps }
 }
 
-function addFireEscape(b, atlas, lot, floors, fh) {
+function addFireEscape(b, atlas, lot, floors, fh, overhangs) {
   const rect = atlas.uv('white')
   const color = '#39434a'
   const front = lot.d / 2 + 0.9
@@ -619,6 +623,8 @@ function addFireEscape(b, atlas, lot, floors, fh) {
   }
   for (let floor = 1; floor <= levels; floor++) {
     const y = floor * fh + 0.1
+    overhangs.push({ type: 'box', tag: 'fire-escape', ...lotPoint(lot, 0, front), y: y - .06,
+      hx: 2.1, hz: .7, ry: lot.ry, height: 1.06 })
     piece(0, y, front, 4.2, 0.12, 1.4)
     piece(0, y + 0.95, front + 0.62, 4.2, 0.1, 0.1)
     for (const x of [-2, 0, 2]) piece(x, y + 0.5, front + 0.62, 0.08, 0.9, 0.08)
@@ -680,6 +686,8 @@ function addStorefront(b, set, atlas, lot, ctx) {
       color: rng.pick(['#8a3a3a', '#2e5a6e', '#3a5a3a', '#6e5a2e', '#c45a2e']),
       rect: atlas.uv('awning-stripe'), faces: SIDES_ALL,
     })
+    ctx.overhangs.push({ type: 'box', tag: 'awning', ...p, y: fh * .68 - .36,
+      hx: aw / 2, hz: .575, ry: lot.ry, height: .43 })
     const valance = lotPoint(lot, 0, lot.d / 2 + 1.06)
     b.box({ x: valance.x, y: fh * 0.68 - 0.18, z: valance.z,
       w: aw, h: 0.36, d: 0.12, ry: lot.ry, color: '#d2d1c9',

@@ -12,7 +12,7 @@
 
 import * as THREE from 'three'
 import { data, state, damp, clamp, lerp } from './state.js'
-import { boomLookPoint, cameraBoomFraction } from './camera-obstruction.js'
+import { boomLookPoint, cameraBoomFraction, easedBoomFraction } from './camera-obstruction.js'
 import { driveFrame, CHASE_FOLLOW, CHASE_TURN } from './drive-camera-core.js'
 import { traversalFrame } from './loft-poses-core.js'
 import { LOFT } from '../game/loft-layout-core.js'
@@ -409,11 +409,14 @@ function updateOrthoRig(mode, c, sx, sy) {
 
 const boomOrigin = new THREE.Vector3()
 const boomEnd = new THREE.Vector3()
+const raisedLens = new THREE.Vector3()
 const boomCandidates = []
 
 // The open-backed stairs are absent from the street collision hash. Keep
 // the lens above the exposed tread edges even with a low manual pitch.
 const loftStairs = LOFT.surfaces.find(s => s.kind === 'stairs')
+const awning = LOFT.surfaces.find(s => s.kind === 'awning')
+const loftAwning = { ...awning, type: 'box', y: awning.y - .24, height: .24 }
 function stairBoomFraction(origin, end) {
   const { x, z, hx, hz, y, steps } = loftStairs
   const clearance = point => point.y - (z + hz - point.z) * y / (2 * hz) - y / steps - .24
@@ -454,29 +457,54 @@ function updatePerspRig(dt, sx, sy, focus, focusY, collisionWorld) {
     cam.target.y + Math.sin(pitch) * distance,
     cam.target.z + Math.cos(cam.currentYaw) * horizontal - (mounted ? 0 : Math.sin(cam.currentYaw) * 0.5),
   )
+  const span = boomOrigin.distanceTo(boomEnd)
+  const driving = mounted && !['skateboard', 'scooter'].includes(state.player.vehicle)
   let fraction = 1
   if (collisionWorld) {
-    collisionWorld.query((boomOrigin.x + boomEnd.x) / 2, (boomOrigin.z + boomEnd.z) / 2, distance / 2 + 2, boomCandidates)
+    // Include parents of projecting canopies at the hash cell boundary.
+    collisionWorld.query((boomOrigin.x + boomEnd.x) / 2, (boomOrigin.z + boomEnd.z) / 2, span / 2 + 3, boomCandidates)
     // Rooftop solids do not occupy street lanes. Sweep the same shapes the
     // walker uses up here so the coop or tank can't swallow the lens.
-    if (!mounted && nearLoft(LOFT, focus)) {
+    if (nearLoft(LOFT, focus)) {
+      boomCandidates.push(loftAwning)
       for (const item of LOFT.obstacles) if (item.kind === 'solid') boomCandidates.push(item)
       fraction = stairBoomFraction(boomOrigin, boomEnd)
     }
-    const driving = mounted && !['skateboard', 'scooter'].includes(state.player.vehicle)
-    fraction = Math.min(fraction, cameraBoomFraction(boomOrigin, boomEnd, boomCandidates, .32, driving))
+    let limit = cameraBoomFraction(boomOrigin, boomEnd, boomCandidates, .32, driving)
+    // A jump under the canvas can put the normal shoulder pivot inside it.
+    // Locate the underside from below and resweep from the clear side.
+    if (limit === 0 && focusY > .35) {
+      raisedLens.set(focus.x, focusY + .1, focus.z)
+      const ceiling = cameraBoomFraction(raisedLens, boomOrigin, boomCandidates, .32, driving)
+      if (ceiling > 0 && ceiling < 1) {
+        boomOrigin.y = lerp(raisedLens.y, boomOrigin.y, ceiling) - .02
+        limit = cameraBoomFraction(boomOrigin, boomEnd, boomCandidates, .32, driving)
+      }
+    }
+    fraction = Math.min(fraction, limit)
   }
-  const safeDistance = Math.max(0.2, distance * fraction - (fraction < 1 ? 0.12 : 0))
-  // Snap inward for safety, ease outward to avoid pumping along doorways.
-  cam.boomDistance = safeDistance < cam.boomDistance ? safeDistance : damp(cam.boomDistance, safeDistance, 5, dt)
-  cam.persp.position.copy(boomOrigin).lerp(boomEnd, cam.boomDistance / distance)
+  let reach = easedBoomFraction(cam.boomDistance / distance, fraction, span, dt)
+  cam.boomDistance = distance * reach
+  cam.persp.position.copy(boomOrigin).lerp(boomEnd, reach)
+  // When backed against a wall, rise above the driver's roof or the
+  // walker's head instead of disappearing inside it. Sweep this compressed
+  // view too. A shop canopy overhead can leave less than a metre of room.
+  const close = driving ? 5 : 2
+  if (collisionWorld && cam.boomDistance < close) {
+    raisedLens.copy(cam.persp.position)
+    raisedLens.y += (driving ? 4 : 1.6) * (1 - cam.boomDistance / close) ** 2
+    const safe = cameraBoomFraction(boomOrigin, raisedLens, boomCandidates, .32, driving)
+    cam.persp.position.copy(boomOrigin).lerp(raisedLens, safe)
+    reach *= safe
+  }
   // Aim along the rig's yaw from wherever the boom left the lens, so a wall
-  // behind the player pulls the view in without turning it. Shake still
-  // nudges the lens after the aim is taken, as it always has.
-  const look = boomLookPoint(cam.persp.position, cam.currentYaw, horizontal, cam.boomDistance / distance)
-  cam.persp.position.x += sx * 0.06
-  cam.persp.position.y += sy * 0.06
-  cam.persp.lookAt(look.x, cam.target.y + 0.2 + 1.43 * cam.bridgeView, look.z)
+  // behind the player pulls the view in without turning it. Fade shake
+  // in tight quarters and centre on the actor when space is limited.
+  const room = Math.min(1, reach * distance / close)
+  cam.persp.position.x += sx * 0.06 * room
+  cam.persp.position.y += sy * 0.06 * room
+  const look = boomLookPoint(cam.persp.position, cam.currentYaw, horizontal, reach)
+  cam.persp.lookAt(look.x, lerp(boomOrigin.y, cam.target.y + 0.2 + 1.43 * cam.bridgeView, room), look.z)
   cam.camera = cam.persp
 }
 

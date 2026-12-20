@@ -92,7 +92,7 @@ export function resolveCircle(world, x, z, r, iterations = 2, bodies = []) {
   let nx = 0
   let nz = 0
   let near = null
-  let struckMass = 0
+  let struckMass = 0, collider = null
 
   for (let iter = 0; iter < iterations; iter++) {
     near = world.query(px, pz, r + 1, scratch)
@@ -114,6 +114,7 @@ export function resolveCircle(world, x, z, r, iterations = 2, bodies = []) {
           nx += directionX
           nz += directionZ
           struckMass = 0
+          collider = c
           hit = true
         }
       } else if (c.type !== 'ramp') {
@@ -143,6 +144,7 @@ export function resolveCircle(world, x, z, r, iterations = 2, bodies = []) {
           if (length > 0) { nx += push.x / length; nz += push.z / length }
           // The final solid takes precedence if a car is pinned to a wall.
           struckMass = c.tag === 'vehicle' ? c.mass || 0 : 0
+          collider = c
           hit = true
         }
       }
@@ -164,7 +166,7 @@ export function resolveCircle(world, x, z, r, iterations = 2, bodies = []) {
     z: pz,
     y: groundY,
     hit,
-    struckMass,
+    struckMass, collider,
     normalX: nl > 0 ? nx / nl : 0,
     normalZ: nl > 0 ? nz / nl : 0,
   }
@@ -174,16 +176,16 @@ export function resolveCircle(world, x, z, r, iterations = 2, bodies = []) {
 export function moveCircle(world, x, z, dx, dz, r, bodies = []) {
   const steps = Math.max(1, Math.ceil(Math.hypot(dx, dz) / Math.max(0.1, r * 0.5)))
   let result = { x, z, y: 0, hit: false, normalX: 0, normalZ: 0 }
-  let normalX = 0, normalZ = 0, hit = false, struckMass = 0
+  let normalX = 0, normalZ = 0, hit = false, struckMass = 0, collider = null
   for (let step = 0; step < steps; step++) {
     result = resolveCircle(world, result.x + dx / steps, result.z + dz / steps, r, 4, bodies)
-    if (result.hit) struckMass = result.struckMass
+    if (result.hit) { struckMass = result.struckMass; collider = result.collider }
     hit ||= result.hit
     normalX += result.normalX
     normalZ += result.normalZ
   }
   const length = Math.hypot(normalX, normalZ)
-  return { ...result, hit, struckMass, normalX: length ? normalX / length : 0, normalZ: length ? normalZ / length : 0 }
+  return { ...result, hit, struckMass, collider, normalX: length ? normalX / length : 0, normalZ: length ? normalZ / length : 0 }
 }
 
 // ------------------------------------------------------- collide-and-slide ---
@@ -404,6 +406,7 @@ function sweepBumpers(v, oldYaw, radius, res, world, bodies) {
     res.hit = corrected = true
     res.bumper = (res.bumper || 0) + end
     res.struckMass = contact.struckMass
+    res.collider = contact.collider
     res.normalX += contact.normalX
     res.normalZ += contact.normalZ
   }
@@ -411,7 +414,7 @@ function sweepBumpers(v, oldYaw, radius, res, world, bodies) {
   // A bumper pushed by an actor must not drive the center through a wall.
   const solid = resolveCircle(world, res.x, res.z, radius, 3)
   res.x = solid.x; res.z = solid.z; res.y = solid.y
-  if (solid.hit) res.struckMass = 0
+  if (solid.hit) { res.struckMass = 0; res.collider = solid.collider }
   res.normalX += solid.normalX; res.normalZ += solid.normalZ
   const normalLength = Math.hypot(res.normalX, res.normalZ)
   if (normalLength) { res.normalX /= normalLength; res.normalZ /= normalLength }
@@ -514,6 +517,15 @@ export function stepVehicle(v, h, ctl, dt, world, bodies = []) {
   const car = !isMicroRide(v)
   let nx, nz
   if (car) {
+    // First compress the bumper against the wall. On the next fixed
+    // step the stored normal impulse pushes the chassis away, through
+    // the same tire and hull sweeps as a normal move.
+    if (v.recoil && dt > 0) {
+      const fx = Math.sin(v.yaw), fz = Math.cos(v.yaw)
+      v.speed += v.recoil * (v.lastNormalX * fx + v.lastNormalZ * fz)
+      v.lateral += v.recoil * (v.lastNormalX * fz - v.lastNormalZ * fx)
+      v.recoil = 0
+    }
     const motion = integrateCar(v, h, ctl, dt)
     nx = v.x + motion.dx
     nz = v.z + motion.dz
@@ -526,6 +538,9 @@ export function stepVehicle(v, h, ctl, dt, world, bodies = []) {
     v.brakePressure = motion.brakePressure
     v.brakeHold = motion.brakeHold
     v.slip = motion.slip
+    v.gear = motion.gear
+    v.rpm = motion.rpm
+    v.shiftTimer = motion.shiftTimer
   } else {
     const steer = clamp(ctl.steer, -1, 1)
     if (v.kind === 'scooter') stepScooter(v, h, throttle, brake, steer, dt)
@@ -540,6 +555,9 @@ export function stepVehicle(v, h, ctl, dt, world, bodies = []) {
   const radius = v.collisionRadius || h.collisionRadius || 1.7
   const res = bodies.length ? moveCircle(world, v.x, v.z, nx - v.x, nz - v.z, radius, bodies) : resolveCircle(world, nx, nz, radius, 3)
   sweepBumpers(v, oldYaw, radius, res, world, bodies)
+  v.lastCollider = res.collider
+  v.lastNormalX = res.normalX
+  v.lastNormalZ = res.normalZ
   if (res.hit) {
     const fx = Math.sin(v.yaw), fz = Math.cos(v.yaw)
     const rx = fz, rz = -fx
@@ -557,6 +575,11 @@ export function stepVehicle(v, h, ctl, dt, world, bodies = []) {
         vx *= impact.retained
         vz *= impact.retained
         v.angularVel = impact.spin
+        // Only the closing component springs back. A scrape keeps rolling
+        // along the wall and parking pressure cannot build up a bounce.
+        if (!res.struckMass && res.collider?.tag !== 'pedestrian') {
+          v.recoil = clamp((intoWall - 5) * .19, 0, 5.5)
+        }
         // A narrow lamp can pin the centre of the bumper. Under sustained
         // power feed a walking-speed slide along its tangent. The next tick
         // still sweeps the whole hull, so a wall beside the post stays solid.

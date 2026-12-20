@@ -61,7 +61,9 @@ export function stepSuspension(s, dt, speed, steer, ride) {
     }
     // +Z is forward. Positive pitch lowers the nose, positive roll lifts
     // the left sill. The body lags the upward motion of a rising road.
-    spring('pitch', 'pitchRate', -clamp(forward / 9.81, -1, 1) * s.dive / halfBase)
+    // Taking torque off the driveline briefly loads the front springs.
+    const shiftLoad = ride?.shiftTimer > 0 ? .28 : 0
+    spring('pitch', 'pitchRate', clamp(shiftLoad - forward / 9.81, -1, 1) * s.dive / halfBase)
     spring('roll', 'rollRate', clamp(across / 9.81, -1, 1) * s.lean / halfTrack)
     s.heave = clamp(s.heave + (s.lastY ?? y) - y, -.05, .10)
     spring('heave', 'heaveRate', 0)

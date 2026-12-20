@@ -209,6 +209,7 @@ export function enterVehicle(v, handoff = null) {
   player.blockedTime = 0
   v.occupied = true
   v.driven = true
+  v.recoil = 0
   v.brakeHold = false
   v.brakePressure = 0
   player.vehicle = v
@@ -320,6 +321,7 @@ export function exitVehicle(collisionWorld = null) {
   }
   if (v.mesh?.userData?.suspension) animateVehicle(v.mesh, 0, 0, 0, false, v)
   v.stuckFrames = 0
+  v.recoil = 0
   player.vehicle = null
   player.sidesteps.clear()
   player.skatePose = null
@@ -646,7 +648,10 @@ function updateDriving(dt, input, world, beatPhase = 0) {
   stepVehicle(v, handling, car ? damagedControls(ctl, handling) : ctl, dt, contactWorld, bodies)
   if (incoming) resolvePedestrians(v, incoming, people, dt)
   else player.sidesteps.clear()
-  if (v.kind !== 'skateboard') feelCarImpact(v.lastImpact || 0)
+  if (car && v.lastCollider && v.lastImpact > .8) {
+    feelProp(v.lastCollider, v.lastNormalX, v.lastNormalZ, v.lastImpact * 1.6, true)
+  }
+  if (v.kind !== 'skateboard') feelCarImpact(v.lastImpact || 0, v)
   const groundHeight = v.y || 0
   if (v.kind === 'skateboard') v.boardGround = groundHeight
 

@@ -39,8 +39,8 @@
     },
     {
       "path": "engine/audio-core.js",
-      "bytes": 4050,
-      "sha256": "7b4f4b2c2ebfdd7ba691b3b34ad81f64019b02325aa18d09e62e395197719681"
+      "bytes": 4778,
+      "sha256": "89db63b8efd9f4bc359893ab111b9d6b47ea99f409136651079dca9b91c4a35d"
     },
     {
       "path": "data/vehicles.json",

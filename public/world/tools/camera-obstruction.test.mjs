@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { boomLookPoint, cameraBoomFraction } from '../engine/camera-obstruction.js'
+import { boomLookPoint, cameraBoomFraction, easedBoomFraction } from '../engine/camera-obstruction.js'
 
 const origin = { x: 0, y: 1.5, z: 0 }
 const end = { x: 0, y: 4, z: -10 }
@@ -67,4 +67,27 @@ test('a wall behind the player pulls the lens in without turning the view', () =
   const look = boomLookPoint(out, yaw, horizontal, 1)
   assert.ok(Math.abs(look.x - (player.x + Math.cos(yaw) * shoulder)) < 1e-9)
   assert.ok(Math.abs(look.z - (player.z - Math.sin(yaw) * shoulder)) < 1e-9)
+})
+
+test('a projecting shop sign catches the side of the lens even when its centre ray clears', () => {
+  const overhang = { type: 'box', x: .75, z: -5, y: 2.5, height: .5, hx: .51, hz: .5 }
+  const shop = { type: 'box', x: 4, z: -5, hx: 1, hz: 6, height: 12, overhangs: [overhang] }
+  assert.equal(cameraBoomFraction(origin, end, [shop], 0), 1)
+  assert.ok(cameraBoomFraction(origin, end, [shop], .25) < .5)
+  assert.equal(cameraBoomFraction(origin, { ...end, y: 1.6 }, [shop]), 1)
+  // Vertical-only recovery still tests the height of round obstacles.
+  const tank = { type: 'circle', x: 0, z: 0, y: 3, height: 4, r: .7 }
+  assert.equal(cameraBoomFraction(origin, { ...origin, y: 4 }, [tank], .25), .5)
+})
+
+test('a sudden wall clamps the first frame and the boom eases into clearance and out again at any frame rate', () => {
+  assert.equal(easedBoomFraction(1, .3, 10, 0), .3)
+  assert.equal(easedBoomFraction(0, 1, 0, 0), 1)
+  for (const hz of [30, 60, 120]) {
+    let reach = .3
+    for (let i = 0; i < hz; i++) reach = easedBoomFraction(reach, .3, 10, 1 / hz)
+    assert.ok(Math.abs(reach - .265) < 1e-8)
+    for (let i = 0; i < hz / 2; i++) reach = easedBoomFraction(reach, 1, 10, 1 / hz)
+    assert.ok(Math.abs(reach - (1 - .735 * Math.exp(-.5 / .22))) < 1e-8)
+  }
 })

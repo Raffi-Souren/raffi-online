@@ -1,11 +1,22 @@
 /** Car dynamics in metres and seconds. Positive steering turns the nose towards local +X. */
 const clamp = (n, min, max) => Math.max(min, Math.min(max, n))
 const gravity = 9.81
+const ratios = [1.38, 1.15, .96, .8, .66]
+const upshift = [.23, .42, .60, .78]
+
+// Shift points are fractions of the car's own top speed. Leave a band
+// below each one so drag during the power cut can't hunt between gears.
+function gearAt(pace, gear = 1) {
+  while (gear < 5 && pace >= upshift[gear - 1]) gear++
+  while (gear > 1 && pace < upshift[gear - 2] - .045) gear--
+  return gear
+}
 
 /** Bicycle geometry at the rack, before the pedals use up any cornering grip. */
 export function carYawTarget(h, speed, wheel, handbrake = false) {
   const abs = Math.abs(speed)
-  const angle = wheel * (h.maxSteer ?? .55) / (1 + abs / (h.steerFadeSpeed ?? 18))
+  const fadeSpeed = h.steerFadeSpeed ?? (10 + (1 - (h.steerFalloff ?? .5)) * 22)
+  const angle = wheel * (h.maxSteer ?? .55) / (1 + abs / fadeSpeed)
   const kinematic = speed * Math.tan(angle) / (h.wheelbase ?? 2.7)
   const wanted = handbrake && abs > 4 ? kinematic * 1.5 : kinematic
   const limit = (h.lateralGrip ?? h.grip * 1.3) * (handbrake ? 1.6 : 1) / Math.max(abs, .5)
@@ -24,6 +35,9 @@ export function carYawTarget(h, speed, wheel, handbrake = false) {
 export function integrateCar(v, h, ctl, dt) {
   let { speed, yaw, angularVel, lateral } = v
   let wheel = v.wheel || 0, pressure = v.brakePressure || 0
+  // Take over a moving car in the right gear without a phantom shift.
+  let gear = gearAt(speed / h.topSpeed, v.gear)
+  let shiftTimer = gear === v.gear && gear > 1 ? v.shiftTimer || 0 : 0
   let dx = 0, dz = 0, slip = 0, steeringAngle = 0
   const brake = clamp(ctl.brake, 0, 1)
   const gas = brake ? 0 : clamp(ctl.throttle, 0, 1)
@@ -67,6 +81,12 @@ export function integrateCar(v, h, ctl, dt) {
     else if (backing) {
       const pull = Math.min(h.accel * (h.reversePower ?? .95), h.reverseAccel ?? 4.5)
       drive = -brake * pull * Math.sqrt(clamp(1 + speed / Math.max(.5, h.reverse), 0, 1))
+    }
+    // Interrupt only forward power, never braking. A fractional last
+    // substep keeps the total cut at 90 ms at every display rate.
+    if (shiftTimer > 0 && delta > 0) {
+      if (drive > 0 && !changingGear) drive *= Math.max(0, 1 - shiftTimer / delta)
+      shiftTimer = Math.max(0, shiftTimer - delta)
     }
     if (handbrake && delta > 0) {
       // Locking the rear axle cuts drive. The parking brake also holds a
@@ -119,13 +139,21 @@ export function integrateCar(v, h, ctl, dt) {
     const forward = speed * cos + lateral * sin
     lateral = lateral * cos - speed * sin
     speed = forward
+    const next = gearAt(speed / h.topSpeed, gear)
+    if (next !== gear) {
+      shiftTimer = next > gear && gas > 0 ? .09 : 0
+      gear = next
+    }
     lateral *= Math.exp(-rearGrip * delta)
     slip = Math.min(1, Math.max(Math.abs(lateral) / 6, turn.push * .5, corner - contact * cornerGrip))
     const fx = Math.sin(yaw), fz = Math.cos(yaw)
     dx += (fx * speed + fz * lateral) * delta
     dz += (fz * speed - fx * lateral) * delta
   }
-  return { dx, dz, speed, lateral, yaw, angularVel, wheel, steeringAngle, brakePressure: pressure, brakeHold, slip }
+  // The final drive puts fifth at redline at the authored top speed.
+  const revs = Math.abs(speed) / h.topSpeed * ratios[gear - 1] / ratios[4]
+  const rpm = .2 + .8 * clamp(revs, 0, 1)
+  return { dx, dz, speed, lateral, yaw, angularVel, wheel, steeringAngle, brakePressure: pressure, brakeHold, slip, gear, rpm, shiftTimer }
 }
 
 /** A scrape dissipates tangent speed and an off-centre strike turns the
