@@ -966,17 +966,26 @@ await mobile.waitForFunction(async () => {
 // rendered ankles against the actual deck, independent of controller position.
 await waitGameFrames(mobile, 3)
 await mobile.locator('#speedo').waitFor({ state: 'visible' })
-const planted = await mobile.evaluate(async () => {
+const { planted, contact } = await mobile.evaluate(async () => {
   const { player } = await import('/world/game/player.js')
   const { gfx } = await import('/world/engine/render.js')
   const rider = gfx.scene.getObjectByName('player-character')
   const deck = player.vehicle.mesh
-  return ['foot_l', 'foot_r'].map(name => {
+  const planted = ['foot_l', 'foot_r'].map(name => {
     const foot = rider.getObjectByName(name)
     const point = deck.worldToLocal(foot.getWorldPosition(foot.position.clone()))
     return { x: point.x, z: point.z }
   })
+  const local = object => deck.worldToLocal(object.getWorldPosition(object.position.clone())).toArray()
+  const stats = window.RAFFI_WORLD.characterStats()
+  return { planted, contact: {
+    deck: deck.position.toArray(), rotation: deck.rotation.toArray(), controller: local(player.group),
+    rider: local(rider), model: local(rider.children[0]), pelvis: local(rider.getObjectByName('pelvis')),
+    pose: player.skatePose, landing: player.skateLanding, speed: player.vehicle.speed,
+    clip: stats.animation, mounted: stats.boardMounted, tier: stats.lod,
+  } }
 })
+console.info('Board contact', JSON.stringify({ planted, contact }))
 assert.ok(planted.every(p => Math.abs(p.x) < .11 && Math.abs(Math.abs(p.z) - .225) < .08)
   && planted[0].z * planted[1].z < 0, 'shoes missed the trucks ' + JSON.stringify(planted))
 const boardSpeedClear = await mobile.locator('#speedo').evaluate(el => {
