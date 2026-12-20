@@ -80,6 +80,11 @@ function selectAction(rig, name, phase = null) {
 }
 
 export async function createNearCharacters(scene, { tier = 'medium', surfaceRoot = null, loadTemplate = loadPopulationTemplate } = {}) {
+  // The simulation proxy can stand below a stoop or already be seated
+  // while the visible rig is still lowering itself. A second, short test
+  // uses the actual head after animation, without a triangle raycast.
+  const hero = scene.getObjectByName('player-character')
+  const eyeLine = new THREE.Line3(), skull = new THREE.Vector3(), closest = new THREE.Vector3()
   const root = new THREE.Group(); root.name = 'near-characters'; scene.add(root)
   const catalog = await loadPopulation(), entries = new Map(), farTemplates = new Map()
   const surfaces = [], ray = new THREE.Raycaster(), normal = new THREE.Vector3(), projection = new THREE.Matrix4(), frustum = new THREE.Frustum(), sphere = new THREE.Sphere()
@@ -202,6 +207,11 @@ export async function createNearCharacters(scene, { tier = 'medium', surfaceRoot
       stats.slots = entries.size
       if (camera) { camera.updateMatrixWorld(); projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); frustum.setFromProjectionMatrix(projection) }
       const cutaway = chaseLens && state.mode === 'foot' && camera?.isPerspectiveCamera
+      if (cutaway) {
+        eyeLine.start.copy(hero?.position || state.player)
+        eyeLine.start.y += 1.5
+        eyeLine.end.copy(camera.position)
+      }
       const onScreen = source => {
         if (!!source.userData.clubGuest !== club || !root.visible || !visible(source) || Math.hypot(source.position.x - state.player.x, source.position.z - state.player.z) > farDistance) return false
         sphere.center.copy(source.position); sphere.center.y += .9; sphere.radius = 1.15
@@ -302,6 +312,19 @@ export async function createNearCharacters(scene, { tier = 'medium', surfaceRoot
         } else if (rig.resident) {
           const extra = rig.resident.update(animation, entry.speed, state.time || 0, dt, reducedMotion, floored || scrap || rig.flinchRest)
           if (extra) { stats.triangles += extra; stats.draws++ }
+        }
+        if (cutaway && rig.model.position.distanceToSquared(eyeLine.start) < 121) {
+          rig.head ||= rig.model.getObjectByName('head')
+          if (rig.head) {
+            rig.head.getWorldPosition(skull)
+            const t = eyeLine.closestPointToPointParameter(skull, false)
+            if (t > 0 && t < 1 && eyeLine.at(t, closest).distanceToSquared(skull) < .26 ** 2) {
+              ud.behindPlayer = true
+              rig.model.visible = false
+              if (entry.accessory) entry.accessory.visible = false
+              continue
+            }
+          }
         }
         if (entry.accessory) {
           rig.model.updateMatrixWorld(true)
