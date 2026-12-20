@@ -345,8 +345,11 @@ export async function createPlayerCharacter(player, { tier = 'medium', surfaceRo
           const duration = enter.getClip().duration
           enter.time = duration * .8
           enter.setEffectiveTimeScale(duration * .2 / transition.duration)
-        } else if (bar) select('idle', .08)
-        else select(vehicle ? 'enter' : 'exit', .08)?.setEffectiveTimeScale(2.8)
+        } else if (bar || skating) {
+          // The car entry clip shifts the hips sideways into a seat.
+          // Let the board pose plant both shoes over the trucks instead.
+          select('idle', .08)
+        } else select(vehicle ? 'enter' : 'exit', .08)?.setEffectiveTimeScale(2.8)
         previousMode = state.mode
       }
       inCabin = !!seat

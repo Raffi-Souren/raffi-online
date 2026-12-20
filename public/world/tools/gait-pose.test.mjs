@@ -74,6 +74,27 @@ function soleClearance(hero) {
 }
 
 for (const tier of ['medium', 'performance']) {
+  test(tier + ' boarding from the side keeps the skater over the trucks without sitting down', async t => {
+    t.mock.method(globalThis, 'fetch', localAsset)
+    const { player, state, hero, step, joint } = await actor(t, tier)
+    state.player.x = 1
+    step(10)
+    state.mode = 'vehicle'
+    state.player.x = 0
+    player.vehicle = { kind: 'skateboard', riderVisible: true }
+    player.group.position.y = .105
+    for (let i = 0; i < 36; i++) {
+      step()
+      assert.ok(Math.abs(joint('pelvis').x - hero.model.position.x) < .07, 'hips moved toward a car seat')
+      assert.ok(joint('pelvis').y > .8, 'rider sat down on the way to the board')
+      if (i < 20) continue
+      for (const name of ['foot_l', 'foot_r']) {
+        const ankle = joint(name)
+        assert.ok(Math.abs(ankle.x) < .04 && Math.abs(Math.abs(ankle.z) - .225) < .03)
+      }
+    }
+  })
+
   test(tier + ' street gait makes sole contact at a walk, run and in between', async t => {
     t.mock.method(globalThis, 'fetch', localAsset)
     const { state, hero, step } = await actor(t, tier)

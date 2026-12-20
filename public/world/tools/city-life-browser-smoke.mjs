@@ -362,6 +362,15 @@ try {
     } finally {
       await pedals.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
     }
+    const speedClear = await page.locator('#speedo').evaluate(el => {
+      const speed = el.getBoundingClientRect()
+      if (speed.top < 0 || speed.bottom > innerHeight || speed.left < 0 || speed.right > innerWidth) return false
+      return ['.hud-top-left', '#game-question', '#btn-zoom-in', '#minimap-canvas', '#minimap-label', '#hicks'].every(selector => {
+        const box = document.querySelector(selector).getBoundingClientRect()
+        return box.right <= speed.left || box.left >= speed.right || box.bottom <= speed.top || box.top >= speed.bottom
+      })
+    })
+    assert.ok(speedClear, 'the speed and boost badge needs a clear spot at ' + width)
     await capture('phone-hicks-moving-' + width)
     await page.locator('#hicks button').first().tap()
     await page.waitForSelector('#hicks[data-stage="ready"]')

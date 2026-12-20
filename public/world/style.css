@@ -1565,6 +1565,39 @@ body.photo-mode #hud, body.photo-mode #side-activities { visibility: hidden; }
 
 /* Speed while driving, just above the minimap. */
 #speedo { position: absolute; left: 50%; top: -30px; transform: translateX(-50%); padding: 3px 10px; border-radius: 6px; background: #0b1218cc; color: #ffd27a; font: 700 15px/1.2 ui-monospace, Menlo, monospace; letter-spacing: 0.04em; white-space: nowrap; pointer-events: none; }
+/* On touch screens the map moves to the top. Give speed its own space
+   between the map and Help, with gear and units stacked on small phones. */
+@media (max-width: 600px) and (orientation: portrait) {
+  #hud:has(#touch:not(.hidden)):has(#speedo:not([hidden])) :is(#district-name, #street-name),
+  #hud:has(#touch:not(.hidden)):has(#speedo:not([hidden])) #district-name:not([hidden]) ~ #street-name:not([hidden]) + #objective {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  #hud:has(#touch:not(.hidden)) #speedo {
+    top: 4px;
+    left: calc(100% + 6px);
+    transform: none;
+    padding: 5px 7px;
+  }
+}
+@media (max-width: 369px) and (orientation: portrait) {
+  #hud:has(#touch:not(.hidden)) #district-name { font-size: 11px; }
+  #hud:has(#touch:not(.hidden)) #speedo:not([hidden]) {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    width: 44px;
+    padding: 4px 2px 6px;
+    font-size: 13px;
+    line-height: 16px;
+    letter-spacing: 0;
+  }
+  #hud #speedo small { grid-column: 1 / -1; grid-row: 2; line-height: 12px; }
+  #hud #speedo #gear { margin-left: 0; padding: 1px 2px; }
+}
+@media (max-height: 540px) and (orientation: landscape) {
+  #hud:has(#touch:not(.hidden)) #speedo { top: calc(100% + 8px); }
+}
 #speedo small { font-size: 10px; color: #d8cbb4; letter-spacing: 0.12em; }
 #gear:not([hidden]) { display: inline-block; margin-left: 5px; padding: 1px 4px; border: 1px solid #7796a4; border-radius: 3px; color: #e5faff; font: 700 11px/1 ui-monospace, Menlo, monospace; vertical-align: 1px; }
 #nitro { --fill: #4cdcff; position: absolute; left: 8px; right: 8px; bottom: 0; height: 3px; border-radius: 2px; background: linear-gradient(to right, var(--fill) var(--charge), #ffffff26 var(--charge)); }

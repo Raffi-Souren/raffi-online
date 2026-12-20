@@ -960,6 +960,31 @@ await mobile.waitForFunction(async () => {
   const { x, z } = gfx.scene.getObjectByName('player-character').position
   return player.vehicle?.kind === 'skateboard' && Math.hypot(x - player.vehicle.x, z - player.vehicle.z) < .12
 }, null, { timeout: STEP_TIMEOUT })
+// Let the last interpolated poses reach the compositor. Test both
+// rendered ankles against the actual deck, independent of controller position.
+await waitGameFrames(mobile, 3)
+await mobile.locator('#speedo').waitFor({ state: 'visible' })
+const planted = await mobile.evaluate(async () => {
+  const { player } = await import('/world/game/player.js')
+  const { gfx } = await import('/world/engine/render.js')
+  const rider = gfx.scene.getObjectByName('player-character')
+  const deck = player.vehicle.mesh
+  return ['foot_l', 'foot_r'].map(name => {
+    const foot = rider.getObjectByName(name)
+    const point = deck.worldToLocal(foot.getWorldPosition(foot.position.clone()))
+    return { x: point.x, z: point.z }
+  })
+})
+assert.ok(planted.every(p => Math.abs(p.x) < .11 && Math.abs(Math.abs(p.z) - .225) < .08)
+  && planted[0].z * planted[1].z < 0, 'shoes missed the trucks ' + JSON.stringify(planted))
+const boardSpeedClear = await mobile.locator('#speedo').evaluate(el => {
+  const s = el.getBoundingClientRect()
+  return ['.hud-top-left', '#minimap-canvas', '#game-question', '#btn-zoom-in'].every(selector => {
+    const box = document.querySelector(selector).getBoundingClientRect()
+    return box.right <= s.left || box.left >= s.right || box.bottom <= s.top || box.top >= s.bottom
+  })
+})
+assert.ok(boardSpeedClear, 'the speed badge covered navigation on a phone')
 await mobile.screenshot({ path: OUT + '/board-controls-phone.png' })
 assert.equal((await mobile.locator('#touch').getAttribute('class') || '').includes('dialogue'), false)
 assert.equal(await mobile.locator('#btn-second').isVisible(), true)
