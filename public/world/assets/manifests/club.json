@@ -8,13 +8,13 @@
   "sources": [
     {
       "path": "gen/club.js",
-      "bytes": 5190,
-      "sha256": "39dd15d2605513fd2ab0140af3962f85502cc3896b2d5fa327194c20baf08db5"
+      "bytes": 5540,
+      "sha256": "caabc6fcd703e8de42a547ce04f10707234bb6d59c34fa34a579d3368097ca97"
     },
     {
       "path": "game/club.js",
-      "bytes": 6168,
-      "sha256": "bce2c818c52b6c71396208a16c6566bb1fc44d4d9eeeb4892bd9443623278b07"
+      "bytes": 6187,
+      "sha256": "e0a92b7f59e244e564592bc824343f947313ea82346ec4d79367753744801d68"
     },
     {
       "path": "game/club-core.js",

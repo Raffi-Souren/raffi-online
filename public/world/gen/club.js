@@ -35,6 +35,10 @@ export function furnishClub(set, atlas, colliders) {
     }
   }
   // Broken parquet and warm floor inlays lead back to the door.
+  for (let i = 0; i < 22; i++) {
+    set.opaque.plane({ x: 0, y: .031, z: 15.5 + i, w: 4.1, d: .98, rect: white,
+      color: i % 2 ? '#563442' : '#5d3945' })
+  }
   for (let i = 0; i < 30; i++) {
     set.opaque.plane({ x: 0, y: .04, z: -14.5 + i, w: 14.7, d: .974, rect: white,
       color: i % 2 ? '#794351' : '#653748' })
@@ -49,13 +53,16 @@ export function furnishClub(set, atlas, colliders) {
   pool(0, 35, 7, 5, '#3aafac')
   // Upholstered banquettes, low tables and a lamp for each booth.
   for (const z of [-11, -4, 3, 10, 17, 24]) {
+    pool(10.3, z, 5, 5, '#e69556')
+    box(12.26, .22, z, 1.1, .44, 5.81, '#542136')
     box(13, .46, z, 2, .92, 5.8, '#b33653')
     box(13.8, 1.1, z, .6, 1.7, 5.8, '#852039')
     box(13.42, 1.96, z, .1, .08, 5.8, coral, true)
     solid(13, z, 2, 5.8, 2, 'banquette')
     set.opaque.cylinder({ x: 10.5, y: .48, z, r: .2, h: .96, seg: 8, color: dark })
     set.opaque.cylinder({ x: 10.5, y: 1, z, r: .85, h: .1, seg: 12, color: '#ac6953' })
-    box(10.5, 1.22, z, .18, .34, .18, honey, true)
+    box(10.5, 1.22, z, .08, .34, .08, '#f2b575')
+    set.emissive.cylinder({ x: 10.5, y: 1.42, z, r: .2, h: .23, seg: 8, color: honey, emissive: true })
     colliders.push({ type: 'circle', x: 10.5, z, r: .85, height: 1, tag: 'table' })
   }
   box(-10, .56, 6, 1.4, 1.12, 24, '#68333b')

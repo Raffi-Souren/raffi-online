@@ -17,7 +17,7 @@ let previousView = null
 function fillRoom(room, materials, atlas) {
   const guests = clubGuests().map((guest, i) => {
     const arch = ['raver', 'tailgater', 'raver', 'commuter'][i % 4]
-    const mesh = makePed(data.npcs, arch, 'club-' + i, materials.actor, atlas, data.blocks.vertexLighting)
+    const mesh = makePed(data.npcs, arch, 'club-' + i, materials.actor, atlas, data.blocks.vertexLighting, { jacket: true })
     // These are indoor guests, not part of the outdoor pedestrian pool.
     mesh.name = 'club:' + guest.role
     mesh.userData.clubGuest = true
@@ -131,7 +131,7 @@ export function updateClub(room) {
     const lift = moving && cheer ? 1.7 : .14 + (moving && i % 4 === 0 ? 1.6 * Math.max(0, sway) : 0)
     pose[2] = role === 'dj' ? -1.26 + .18 * sway : -lift - .32 * sway
     pose[3] = role === 'dj' ? -.95 - .2 * bounce : (cheer && moving ? -1.85 : -.42) + .22 * sway
-    body[0] = moving ? .04 * bounce : 0
+    body[0] = moving ? .021 * bounce : 0
     body[1] = .13 * bounce
   }
   for (let i = 0; i < 6; i++) {

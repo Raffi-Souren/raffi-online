@@ -25,7 +25,7 @@ function buildClub(spec, atlas, materials, props, lighting) {
   const w = b.maxX - b.minX
   const d = b.maxZ - b.minZ
   const colliders = []
-  set.opaque.plane({ x: 0, y: 0.02, z: 0, w, d, color: '#543948', rect: atlas.uv('road') })
+  set.opaque.plane({ x: 0, y: 0.02, z: 0, w, d, color: '#43304a', rect: atlas.uv('white') })
   furnishClub(set, atlas, colliders)
 
   const group = meshesFrom(set, materials, 'interior:club-floor')
