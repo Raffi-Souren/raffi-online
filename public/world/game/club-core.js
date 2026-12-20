@@ -82,11 +82,11 @@ export function clubGuests() {
   const guests = [{ x: 0, z: -23.7, yaw: 0, role: 'dj' }, { x: -11.3, z: 6, yaw: Math.PI / 2, role: 'bar' }]
   for (const side of [-1, 1]) {
     for (const [x, z, angle] of [
-      [2.2, -14, .35], [4, -13, -.45], [6.2, -9, 1.1], [2, -8, -.2],
-      [3.5, -5, .8], [5, -4, -1.4], [2.4, -.8, .3], [6, 2, 1.6],
+      [2.2, -14, .35], [3.2, -13, -.45], [5.4, -9, 1.1], [2, -8, -.2],
+      [3.5, -5, .8], [4.6, -5, -1.4], [2.4, -.8, .3], [5.3, 2, 1.6],
       [4.3, 3, -1.3], [2, 6, -.5], [5, 10, .8], [2.7, 13, -.3],
       [6.4, 17, 1.6], [4.7, 17.7, -1.7], [3.7, 23, .85],
-    ]) guests.push({ x: side * x, z: z + side * Math.sin(x * 3), yaw: Math.PI + side * angle, role: z > 16 ? 'talk' : 'dance' })
+    ]) guests.push({ x: side * (x + .31 * (1 + Math.sin(z + side))), z: z + side * 1.4 + .66 * Math.sin(x * 3), yaw: Math.PI + side * angle, role: z > 16 ? 'talk' : 'dance' })
   }
   return guests
 }

@@ -49,12 +49,14 @@ export function createClubPose(model) {
           continue
         }
         const lead = side === (index % 2 ? 1 : -1)
-        const raise = cheer && (lead || index % 3) ? 1 :
+        // Some guests pump a fist, some wave, others keep dancing.
+        const wave = Math.sin(step + index) * .5 + .5
+        const raise = cheer && (lead || index % 3 === 2) && index % 5 !== 0 ? .85 + .15 * wave :
           lead && index % 4 !== 0 ? Math.max(0, Math.sin(step * .5)) * energy : 0
         const pump = .2 * Math.cos(step * 2 + side)
-        aim(shoulder, elbow, side * (.28 + .16 * Math.cos(step) + .22 * raise),
+        aim(shoulder, elbow, side * (.28 + .16 * Math.cos(step) + (.12 + .27 * wave) * raise),
           -.85 + 1.78 * raise, .3 + pump)
-        aim(elbow, wrist, side * (-.25 + .38 * sway),
+        aim(elbow, wrist, side * (-.25 + .36 * sway),
           .18 + raise + pump + (lead ? .38 : -.3), 1 - .84 * raise)
       }
     },

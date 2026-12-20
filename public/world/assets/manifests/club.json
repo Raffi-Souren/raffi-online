@@ -8,23 +8,23 @@
   "sources": [
     {
       "path": "gen/club.js",
-      "bytes": 5540,
-      "sha256": "caabc6fcd703e8de42a547ce04f10707234bb6d59c34fa34a579d3368097ca97"
+      "bytes": 6056,
+      "sha256": "bb3fad0a4ebf556a844a1ff9231bb38bc6639d52c8e44af2c573d8cd08b191ab"
     },
     {
       "path": "game/club.js",
-      "bytes": 8969,
-      "sha256": "cc151d125e8b9a8827a0ed27c801bbc4d3caae077cf504eedda879e8c057f8c5"
+      "bytes": 9895,
+      "sha256": "df69eadaa465f93ffe3ccfdaffaa215578d976a4fd426971a78a472b5f67c290"
     },
     {
       "path": "game/club-core.js",
-      "bytes": 4893,
-      "sha256": "95d15e8dc3569ee2caa747531c1cd4067688b119cd95fb1e1d3554ff57b3419f"
+      "bytes": 4946,
+      "sha256": "d1fdeaf499fce304dbe52e0788d07dfb2c92e58cac7419f58b25104f390eefa9"
     },
     {
       "path": "engine/club-pose.js",
-      "bytes": 2905,
-      "sha256": "0070fccdeb1d2356efddac7db07bbc78fe43deeea3fc0182a5515166047e21a1"
+      "bytes": 3082,
+      "sha256": "770599efec5f6fba97a2c61e4decd9a44079b2de4c60ff2d63ea55bbf7a630d6"
     },
     {
       "path": "game/cypher-core.js",

@@ -59,7 +59,7 @@ const { buildInterior } = await import('../gen/interiors.js')
 const { data, state } = await import('../engine/state.js')
 const { createActorBatcher } = await import('../engine/actor-batching.js')
 const { resolveCircle } = await import('../engine/physics.js')
-const { enterClub, updateClub, leaveClub } = await import('../game/club.js')
+const { boothView, enterClub, updateClub, leaveClub } = await import('../game/club.js')
 for (const id of ['world', 'blocks', 'npcs', 'props']) data[id] = JSON.parse(fs.readFileSync(new URL('../data/' + id + '.json', import.meta.url)))
 
 test('guests move in batches only inside, room reuses its guests and the entrance-to-booth aisle stays clear', () => {
@@ -90,6 +90,16 @@ test('guests move in batches only inside, room reuses its guests and the entranc
   state.radio.beatPhase = .25
   updateClub(room)
   assert.notDeepEqual(crowd[2].mesh.userData.instancePose, before)
+  const home = crowd.map(g => g.mesh.position.clone())
+  const booth = boothView(room, { beat: 4, energy: 1, cheer: true }, 390 / 844)
+  assert.ok(booth.isPerspectiveCamera)
+  assert.equal(room.club.patches.count, crowd.length)
+  for (const [i, { mesh }] of crowd.entries()) {
+    assert.equal(resolveCircle(room.collision, mesh.position.x, mesh.position.z, .31).hit, false)
+    for (const peer of crowd.slice(i + 1)) assert.ok(peer.mesh.position.distanceTo(mesh.position) > .46)
+  }
+  updateClub(room)
+  assert.deepEqual(crowd.map(g => g.mesh.position), home)
   leaveClub()
   room.group.visible = false
   batcher.update()

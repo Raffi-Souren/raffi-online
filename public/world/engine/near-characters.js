@@ -296,7 +296,7 @@ export async function createNearCharacters(scene, { tier = 'medium', surfaceRoot
           for (const m of rig.materials) {
             if (m.emissive) {
               m.emissive.setHex(ud.clubPose.index % 3 ? 0xb0174b : 0x076b94)
-              m.emissiveIntensity = .08 + .22 * ud.clubPose.energy
+              m.emissiveIntensity = .01 + .038 * ud.clubPose.energy
             }
           }
         } else if (rig.resident) {

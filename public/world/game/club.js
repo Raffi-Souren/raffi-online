@@ -62,8 +62,19 @@ function fillRoom(room, materials, atlas) {
   }))
   beams.position.set(0, 3.6, -20.9)
   room.group.add(beams)
+  // A soft contact patch per pair of shoes, all in a single draw.
+  const disc = new THREE.CircleGeometry(1, 12)
+  disc.rotateX(-Math.PI / 2)
+  const shade = []
+  for (let i = 0; i < disc.attributes.position.count; i++) shade.push(0, 0, 0, i ? 0 : .72)
+  disc.setAttribute('color', new THREE.Float32BufferAttribute(shade, 4))
+  const patches = new THREE.InstancedMesh(disc, new THREE.MeshBasicMaterial({
+    transparent: true, vertexColors: true, depthWrite: false,
+  }), guests.length)
+  patches.frustumCulled = false
+  room.group.add(patches)
   const booth = new THREE.PerspectiveCamera(50, 1, .1, 600)
-  room.club = { guests, shafts, beams, booth, pivot: new THREE.Object3D() }
+  room.club = { guests, shafts, beams, patches, booth, pivot: new THREE.Object3D() }
 }
 
 export function enterClub(room, materials, atlas, cleared) {
@@ -138,16 +149,16 @@ export function boothView(room, frame, aspect) {
   updateClub(room, frame)
   const { booth } = room.club
   booth.aspect = aspect
-  booth.fov = aspect < 1 ? 58 : 43
+  booth.fov = aspect < 1 ? 64 : 46
   booth.updateProjectionMatrix()
-  booth.position.set(0, 2.12, -22.7)
-  booth.lookAt(0, aspect < 1 ? -.78 : -.18, -14)
+  booth.position.set(0, 2.35, -22.85)
+  booth.lookAt(0, aspect < 1 ? -1 : -.34, -14)
   return booth
 }
 
 export function updateClub(room, frame = null) {
   if (!room?.club) return
-  const { guests, shafts, beams, pivot } = room.club
+  const { guests, shafts, beams, patches, pivot } = room.club
   if (state.player.speed > .2) danceUntil = 0
   beat = frame?.beat ?? (state.radio.beat + state.radio.beatPhase)
   const phase = cam.reducedMotion ? 0 : beat * Math.PI
@@ -157,6 +168,8 @@ export function updateClub(room, frame = null) {
   beams.rotation.x = .035 + .05 * Math.sin(phase * .25)
   beams.material.opacity = .17 + energy * (.19 + .25 * tide)
   shafts.material.opacity = .52 + energy * (.56 + .66 * tide)
+  pivot.rotation.set(0, -.35, 0)
+  pivot.scale.set(.54, 1, .81)
   for (const [i, guest] of guests.entries()) {
     const { mesh, x, z, yaw, role } = guest
     const near = Math.max(0, 1.4 - Math.hypot(state.player.x - x, state.player.z - z))
@@ -167,15 +180,19 @@ export function updateClub(room, frame = null) {
     mesh.position.x = x + (moving ? .14 * sway : 0) + (x && moving ? Math.sign(x) * near * .68 : 0)
     mesh.position.z = z
     mesh.rotation.y = yaw + .18 * sway
-    if (frame && moving) {
+    if (frame && (moving || role === 'talk')) {
       // Bring friends up to the decks for a set. Rows are staggered so
       // shorter audience members have a sightline from the second row.
-      const seat = i - 2 - (i >= 17 ? 3 : 0), col = seat % 6, row = Math.floor(seat / 6)
-      mesh.position.x = (col - 2.5) * (1.02 + row * .22) + .32 * (row % 2) + .12 * sway
-      mesh.position.z = -19.8 + row * 1.34 + Math.sin(i * 7) * .3
+      const seat = i - 2, col = seat % 5, row = Math.floor(seat / 5)
+      mesh.position.x = (col - 2) * (.84 + row * .072) + .19 * Math.cos(i * 7) + .32 * (row % 2) - .18 + .1 * sway
+      mesh.position.z = -19.08 + row * .95 + Math.sin(i * 5) * .19
       mesh.rotation.y = Math.PI + Math.atan2(mesh.position.x, mesh.position.z + 23) + .16 * sway
     }
+    pivot.position.set(mesh.position.x + .1, .069, mesh.position.z + .13)
+    pivot.updateMatrix()
+    patches.setMatrixAt(i, pivot.matrix)
     const dance = mesh.userData.clubPose
+    dance.role = frame && role === 'talk' ? 'dance' : role
     dance.step = step
     dance.energy = energy
     dance.cheer = cheer && !cam.reducedMotion
@@ -188,6 +205,8 @@ export function updateClub(room, frame = null) {
     body[0] = moving ? .021 * bounce : 0
     body[1] = .13 * bounce
   }
+  patches.instanceMatrix.needsUpdate = true
+  pivot.scale.setScalar(1)
   for (let i = 0; i < 6; i++) {
     const side = i % 2 ? 1 : -1
     pivot.position.set(5 * side, 7.22, -17 + Math.floor(i / 2) * 14)

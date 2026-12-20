@@ -41,7 +41,7 @@ export function furnishClub(set, atlas, colliders) {
   }
   for (let i = 0; i < 30; i++) {
     set.opaque.plane({ x: 0, y: .04, z: -14.5 + i, w: 14.7, d: .974, rect: white,
-      color: i % 2 ? '#794351' : '#653748' })
+      color: i % 2 ? '#452939' : '#402438' })
   }
   for (const s of [-1, 1]) {
     box(s * 1.6, 1.8, 37.5, .12, 3.6, .12, ice, true)
@@ -51,6 +51,16 @@ export function furnishClub(set, atlas, colliders) {
   }
   box(0, 3.6, 37.5, 3.32, .1, .12, ice, true)
   pool(0, 35, 7, 5, '#3aafac')
+  // An upstairs listening gallery over the entrance. Rail posts catch
+  // the warm strip below the lip when looking out from behind the decks.
+  box(0, 4.36, 32, 28, .42, 10.8, '#341d33')
+  box(0, 4.22, 26.56, 28, .07, .06, honey, true)
+  box(0, 5.64, 26.72, 28, .085, .12, coral, true)
+  for (let i = -13; i <= 13; i++) {
+    box(i, 5.05, 26.72, .055, 1.16, .06, '#a77160')
+    box(i, 6.28, 37.46, .22, 2.9, .1, i % 3 ? '#61234f' : '#18747c', true)
+    if (i % 2) box(i, 3.96, 29, .38, .08, .38, honey, true)
+  }
   // Upholstered banquettes, low tables and a lamp for each booth.
   for (const z of [-11, -4, 3, 10, 17, 24]) {
     pool(10.3, z, 5, 5, '#e69556')
