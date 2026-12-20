@@ -40,14 +40,24 @@ export function createBoardPose(model){
     if(pelvis){const p=pelvis.getWorldPosition(v());p.y-=.10+(pose.crouch||0);pelvis.position.copy(pelvis.parent.worldToLocal(p));pelvis.updateWorldMatrix(false,true)}
     for(const leg of limbs){
       const side=leg.side==='l'?1:-1
-      target.set(side*.225,.09,side*.012)
+      // The model is side-on, so local X runs along the deck from
+      // nose to tail. Match each ankle to its own truck on a slope.
+      target.set(side*.225, .09 + side*.225*Math.sin(pose.pitch || 0), side*.012)
+      if (side === 1 && pose.push) {
+        target.x += pose.push * .21
+        target.z += Math.abs(pose.push) * .27
+        target.y -= Math.abs(pose.push) * .09
+      }
       // A small trailing-foot flick clears the deck during the flip; both
       // shoes return to grip before the board descends.
       if(pose.airborne&&!pose.catch){target.y+=.08;target.z+=side===-1?.08:0}
       model.localToWorld(target);solve(leg,target)
     }
     for(const side of['l','r']){const upper=model.getObjectByName('upperarm_'+side),elbow=model.getObjectByName('lowerarm_'+side);if(!upper||!elbow)continue
-      const sign=side==='l'?1:-1;target.set(sign*(pose.airborne?.42:.29),1.08-(pose.crouch||0)*.6,.04+(pose.balance||0)*.07);model.localToWorld(target);aim(upper,elbow,target)
+      const sign=side==='l'?1:-1;const reach = pose.grab && (pose.grab === 'NOSEGRAB' || pose.grab === 'MELON' ? sign < 0 : sign > 0)
+      if (reach) target.set(sign*.24, .25, .10)
+      else target.set(sign*(pose.airborne?.42:.29),1.08-(pose.crouch||0)*.6,.04+(pose.balance||0)*.07 + sign*(pose.push||0)*.18)
+      model.localToWorld(target);aim(upper,elbow,target)
     }
   }}
 }

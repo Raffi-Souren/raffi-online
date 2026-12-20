@@ -204,7 +204,7 @@ test('a jab plants the feet and squares up: no gliding on at a run in the jab po
   assert.ok(state.player.speed > 4)
 })
 
-test('a sideways push alone steers a car but does not drive it; boards still kick off', (t) => {
+test('sideways steering alone never opens the throttle of either a car or a board', (t) => {
   const { scene, world } = setup(t)
   setCameraMode('classic')
   const car = spawnVehicle(scene, materials, atlas, 'grand-tourer', 0, 0, 0, 'side-car')
@@ -216,7 +216,17 @@ test('a sideways push alone steers a car but does not drive it; boards still kic
   const board = spawnVehicle(scene, materials, atlas, 'skateboard', 20, 0, 0, 'side-board')
   enterVehicle(board)
   for (let i = 0; i < 60; i++) frame(world, input(1, 0))
-  assert.ok(board.speed > 1, 'a board no longer kicks off on a sideways push')
+  assert.equal(board.speed, 0, 'D alone pushed the board')
+  assert.equal(board.x, 20)
+  assert.equal(board.z, 0)
+  for (let i = 0; i < 60; i++) frame(world, input(-1, 0))
+  assert.equal(board.speed, 0, 'A alone pushed the board')
+  for (let i = 0; i < 60; i++) frame(world, input(0, 1, { throttle: 1 }))
+  assert.ok(board.speed > 4, 'W must put two pushes into the first second')
+  const speed = board.speed
+  for (let i = 0; i < 12; i++) frame(world, input(1, 0))
+  assert.ok(board.speed < speed && board.speed > speed - .2, 'a carve must gently coast')
+  assert.ok(board.lean > .1, 'the rider leans right')
 })
 
 function vehicleState(speed) {

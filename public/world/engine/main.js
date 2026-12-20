@@ -26,9 +26,9 @@ import {
   initCamera, updateCamera, rotateView, setPinch, cam,
   cycleCameraMode, getCameraMode, setCameraMode, orbitView, getDrivingView, setDrivingView, setReducedMotion,
 } from './camera.js'
-import { initInput, updateInput, updateTraversalInput, endInputFrame, input, consume, resetInput, setActionLabel, setSecondLabel, setCamLabel } from './input.js'
+import { initInput, updateInput, updateBoardInput, updateTraversalInput, endInputFrame, input, consume, resetInput, setActionLabel, setSecondLabel, setCamLabel } from './input.js'
 import { CollisionWorld, resolveCircle, moveCircle, clampToBounds, slideStats } from './physics.js'
-import { bufferPress, consumeBuffered, createActionBuffer } from '../game/locomotion-core.js'
+import { updateBoardHud } from '../game/skate-hud.js'
 import { feelSnapshot, feelState, setFeelIntensity, updateFeel, feelPunch } from '../game/feel.js'
 import { bumpReaction, landJab, scrapLine, startScrap, temperament } from '../game/scrap-core.js'
 import { KNOCKDOWN, knockdownLine, shouldKnockDown, startKnockdown, knockdownEnds } from '../game/knockdown-core.js'
@@ -44,7 +44,7 @@ import { makeRng } from './state.js'
 import {
   initPlayer, updatePlayer, settlePlayerContacts, spawnVehicle, contextAction, movementPrompt,
   enterVehicle, exitVehicle, teleportPlayer, player, carHitCount,
-  tryKickflip, isBoardTrickActive,
+  isBoardTrickActive,
 } from '../game/player.js'
 import {
   initHud, updateHud, streetSnapshot, setCompliance, setRadio, setWaypoint, setObjective, getWaypoint, currentRoute,
@@ -139,8 +139,6 @@ let gameStarted = false
 let pendingCheat = null
 let lastCheatRequest = 0
 const simulation = createFixedClock()
-/** A kickflip pressed a moment before the board can pop still fires (input buffer). */
-const kickflipBuffer = createActionBuffer()
 const renderPoses = createRenderPoses()
 let previousPlayer = null
 window.addEventListener('message', (event) => {
@@ -299,6 +297,7 @@ function grab() {
     base: $('stick-base'),
     knob: $('stick-knob'),
     action: $('btn-action'),
+    boardHud: $('skate-line'),
     jump: $('btn-jump'),
     slide: $('btn-slide'),
     grip: $('loft-grip'),
@@ -1463,7 +1462,7 @@ function updateLoftScene(tier) {
 
 // Keep JUMP in one thumb position. The other slot is SLIDE only when
 // there is no conversation, ride or other interaction to offer.
-function updateFootControls(enabled, ctx) {
+function updateFootControls(enabled, ctx, skating) {
   const motion = player.traversal
   const grip = enabled && motion && (motion.phase === 'climb' || motion.grip < 0.99)
   els.grip.classList.toggle('hidden', !grip)
@@ -1471,10 +1470,19 @@ function updateFootControls(enabled, ctx) {
   if (!device.touch) return
   const slide = enabled && ctx.kind === 'none'
   els.touchRoot.classList.toggle('on-foot', enabled)
-  els.jump.classList.toggle('hidden', !enabled)
-  els.slide.classList.toggle('hidden', !slide)
+  els.touchRoot.classList.toggle('skating', skating)
+  els.jump.classList.toggle('hidden', !enabled && !skating)
+  els.slide.classList.toggle('hidden', !slide && !skating)
   els.action.classList.toggle('hidden', slide)
-  const label = motion?.phase === 'climb' || motion?.nearClimb ? 'CLIMB'
+  const manual = skating ? 'MANUAL' : 'SLIDE'
+  if (els.slide.textContent !== manual) els.slide.textContent = manual
+  const punch = skating ? 'GRAB' : 'PUNCH'
+  if (els.punch.textContent !== punch) {
+    els.punch.textContent = punch
+    els.punch.setAttribute('aria-label', skating ? 'Hold a grab in the air (J)' : 'Punch (J)')
+    els.jump.setAttribute('aria-label', skating ? 'Hold and release to ollie' : 'Jump, hold to climb or slow a fall')
+  }
+  const label = skating ? 'OLLIE' : motion?.phase === 'climb' || motion?.nearClimb ? 'CLIMB'
     : motion?.phase === 'drift' ? 'COAST' : motion?.phase === 'grab' ? 'PULL' : 'JUMP'
   if (els.jump.textContent !== label) els.jump.textContent = label
 }
@@ -1586,7 +1594,9 @@ function loop(now) {
     const dialogueBlocking = isDialogueBlocking()
     const missionAction = missionActionLabel()
     const canTraverse = state.mode === 'foot' && !state.interior && !dialogueBlocking && !world.transitBusy && !missionWantsAction() && !pursuitBlocksControl()
-    updateFootControls(canTraverse, ctx)
+    const skating = player.vehicle?.kind === 'skateboard' && !dialogueBlocking && !world.transitBusy
+    updateFootControls(canTraverse, ctx, skating)
+    updateBoardInput(skating)
     if (canTraverse && !cam.reducedMotion) {
       for (const ride of world.vehicles) {
         if (ride.traffic && (ride.x - state.player.x) ** 2 + (ride.z - state.player.z) ** 2 < 81) prepareDriver(ride)
@@ -1601,7 +1611,7 @@ function loop(now) {
     setSecondLabel(state.mode === 'vehicle' ? controls?.second || 'BRAKE' : 'RUN')
     setCamLabel(getCameraMode().label.split(' ')[0] || 'CAM')
     els.exit?.classList.toggle('hidden', state.mode !== 'vehicle')
-    els.punch?.classList.toggle('hidden',state.mode !== 'foot' || dialogueBlocking || !!state.interior || aboveStreet)
+    els.punch?.classList.toggle('hidden', !skating && state.mode !== 'foot' || dialogueBlocking || !!state.interior || aboveStreet)
     els.handbrake?.classList.toggle('hidden',state.mode !== 'vehicle' || player.vehicle?.riderVisible || dialogueBlocking)
     els.touchRoot?.classList.toggle('mounted', state.mode === 'vehicle')
     els.touchRoot?.classList.toggle('dialogue', dialogueBlocking)
@@ -1620,26 +1630,19 @@ function loop(now) {
     const keyboardAction = consume('action')
     const touchPrimary = consume('primary')
     const spacePressed = consume('space')
-    const secondPressed = consume('second')
+    consume('second')
     const punchPressed = consume('punch')
-    if (punchPressed && !aboveStreet && !dialogueBlocking && !world.transitBusy) streetCombat?.punch()
+    if (punchPressed && !skating && !aboveStreet && !dialogueBlocking && !world.transitBusy) streetCombat?.punch()
     updateTraversalInput(canTraverse, spacePressed && ctx.kind === 'none')
     const spaceAction = state.mode !== 'vehicle' && spacePressed
     const spaceMicroExit = state.mode === 'vehicle' &&
-      (player.vehicle?.kind === 'skateboard' || player.vehicle?.kind === 'scooter') &&
+      player.vehicle?.kind === 'scooter' &&
       spacePressed
     const exitPressed = consume('exit')
     // Nonblocking calls auto-dismiss and never steal throttle, exit, or world
     // interactions. Only an authored blocking conversation owns NEXT.
     const dialogueHandled = dialogueBlocking &&
       (keyboardAction || touchPrimary || spaceAction) && advanceDialogue()
-
-    // Skateboard: F / secondary button = kickflip (need a little speed). A press
-    // that lands just before the board can pop (mid-landing) is buffered briefly.
-    if (!dialogueHandled && !isDialogueBlocking()) {
-      if (secondPressed && !tryKickflip()) bufferPress(kickflipBuffer, state.time)
-      else if (!secondPressed && consumeBuffered(kickflipBuffer, state.time, !isBoardTrickActive())) tryKickflip()
-    }
 
     // All context inputs are edge-triggered, so a time lock is unnecessary.
     // Keeping transitions immediately responsive also means a control that is
@@ -1813,6 +1816,7 @@ function loop(now) {
   updateShops()
   updateDjGig(dt)
   updateHud(dt, player.vehicle)
+  updateBoardHud(els.boardHud, player, isDialogueBlocking())
   updateRideCue(view, world.vehicles, onUpperLevel(state) || Boolean(photoCamera()) || isDialogueBlocking() || world.transitBusy || sideActivityOpen())
   updatePoliceCallouts(view, state.paused ? 0 : dt, Boolean(photoCamera()) || isDialogueBlocking() || world.transitBusy || sideActivityOpen() || Boolean(state.interior))
   updateHudContext()

@@ -259,7 +259,7 @@ export function makePed(npcData, archetypeId, seed, material, atlas, lighting, o
 }
 
 /** Advances one merged rig. */
-export function animatePed(ped, npcData, stateName, dt, speed, beatPhase = null) {
+export function animatePed(ped, npcData, stateName, dt, speed, beatPhase = null, board = null) {
   const anim = npcData.animation
   const ud = ped.userData
   ud.animationState = stateName
@@ -312,7 +312,13 @@ export function animatePed(ped, npcData, stateName, dt, speed, beatPhase = null)
   let nod = 0
 
   if (stateName === 'talk') nod = Math.sin(ud.phase * anim.talkNodHz * 3) * 0.16
-  if (!['idle', 'talk', 'sit'].includes(stateName)) {
+  if (board) {
+    bob = -(board.crouch || 0)
+    leftLeg = -.18 - bob
+    rightLeg = .18 + (board.push || 0) * .65
+    leftArm = -.48 - (board.balance || 0) * .24
+    rightArm = board.grab ? .68 : .48 + (board.balance || 0) * .24
+  } else if (!['idle', 'talk', 'sit'].includes(stateName)) {
     const mult = stateName === 'run' || stateName === 'flee' ? 1.35 : 1
     leftLeg = s * legSwing * mult
     rightLeg = -s * legSwing * mult

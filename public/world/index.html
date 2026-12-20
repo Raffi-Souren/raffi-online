@@ -65,6 +65,11 @@
 
     <button type="button" id="game-question" aria-label="Controls, Raf’s cheat sheet and radio" title="Controls, cheats and radio (?)" aria-haspopup="dialog" aria-controls="cheat-menu">?</button>
     <div id="play-tools"><button type="button" id="desktop-camera">Change view <kbd>C</kbd></button><button type="button" id="desktop-phone">Phone <kbd>P</kbd></button><button type="button" id="desktop-pause">Pause <kbd>Esc</kbd></button></div>
+    <div id="skate-line" hidden>
+      <strong></strong>
+      <span></span>
+      <div class="line-meter" hidden><i></i></div>
+    </div>
     <div id="toast"></div>
     <div id="subtitle" role="status" aria-live="polite">
       <div id="subtitle-kicker"></div>
@@ -216,8 +221,16 @@
           <span class="pc-key">W / S</span><span class="pc-what">W accelerates. S brakes. Release and press S again to reverse.</span>
           <span class="pc-key">Shift / N</span><span class="pc-what">Hold on the gas for nitrous. Refill the blue bar by drafting in traffic, passing close or straightening out of a drift.</span>
           <span class="pc-key">A / D</span><span class="pc-what">Steer left or right. Arrow keys work too.</span>
-          <span class="pc-key">Space</span><span class="pc-what">Hold the handbrake in a car. Hop off a board or scooter.</span>
-          <span class="pc-key">F</span><span class="pc-what">Brake in a car. On a moving board, kickflip and straighten before landing. On a rail, steer to balance and press F again to hop off. Every 100 points earns $1.</span>
+          <span class="pc-key">Space</span><span class="pc-what">Hold the handbrake in a car. Hop off a scooter.</span>
+          <span class="pc-key">F</span><span class="pc-what">Brake in a car.</span>
+        </div>
+        <h3>On the board</h3>
+        <div class="pc-grid">
+          <span class="pc-key">W / Shift</span><span class="pc-what">Push to build speed. Hold Shift to slide or steer hard while braking.</span>
+          <span class="pc-key">Space / E</span><span class="pc-what">Hold Space to crouch and release to ollie. Tap as you land from a ramp to revert. E steps off.</span>
+          <span class="pc-key">F / J</span><span class="pc-what">F to kickflip. Add a direction for other flips and J for grabs in the air. Let go of J before landing.</span>
+          <span class="pc-key">A / D</span><span class="pc-what">Spin in the air. Line up with a rail to grind. Steer to balance, F to bank or Space to pop out.</span>
+          <span class="pc-key">Z</span><span class="pc-what">Start or end a manual. W and S balance it. Chain tricks before rolling out. Every 100 clean points earns $1.</span>
         </div>
         <h3>Camera &amp; city</h3>
         <div class="pc-grid">
@@ -227,9 +240,9 @@
           <span class="pc-key">Tab / Esc</span><span class="pc-what">Pause. Press ? for this sheet.</span>
         </div>
         <h3>Touch</h3>
-        <div class="pc-what">Move with your left thumb and hold RUN to sprint. Hold JUMP to climb or slow a fall. Tap SLIDE under a rail. Drag to look, pinch to zoom. Open PHONE for the map. Slide up on GAS for nitrous, slide back for regular gas. Use BRAKE and DRIFT in a car, FLIP on a board and EXIT to get off.</div>
+        <div class="pc-what">Move with your left thumb and hold RUN to sprint. Hold JUMP to climb or slow a fall. Tap SLIDE under a rail. Drag to look, pinch to zoom. Open PHONE for the map. Slide up on GAS for nitrous, slide back for regular gas. Use BRAKE and DRIFT in a car. Use KICK to push, OLLIE to jump and FLIP or GRAB in the air. Use MANUAL for balance and EXIT to get off.</div>
         <h3>Gamepad</h3>
-        <div class="pc-what">Left stick to move or steer, right stick to look. Hold B to sprint. A to interact, X to punch, RB to jump or climb, LT to slide. RT and LT for gas and brake, RB to drift, hold the left stick down (L3) on the gas for nitrous, B to flip on a board. LB for camera, Y for radio, Select for phone, D-pad ↑ for map and Start to pause.</div>
+        <div class="pc-what">Left stick to move or steer, right stick to look. Hold B to sprint. A to interact, X to punch, RB to jump or climb, LT to slide. RT and LT for gas and brake, RB to drift, hold the left stick down (L3) on the gas for nitrous, B to flip on a board, RB to ollie and X to grab. Flick down then up for a manual. LB for camera, Y for radio, Select for phone, D-pad ↑ for map and Start to pause.</div>
       </div>
       <div class="pause-foot">C cycles street, overhead, isometric and chase views. Minimize the game window to keep your session open.</div>
     </div>

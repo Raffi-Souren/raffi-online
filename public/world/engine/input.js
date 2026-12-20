@@ -6,7 +6,7 @@
  * situation, plus a secondary. In a vehicle the right side becomes accelerate
  * and brake and the stick becomes steering only.
  *
- * Desktop: WASD move, Space handbrake / micro-ride exit, E context, R radio, P phone, Tab pause,
+ * Desktop: WASD move, Space handbrake / ollie / scooter exit, E context, R radio, P phone, Tab pause,
  * Q / X rotate the view 90°. A standard gamepad works too (gamepad-core.js).
  *
  * There is no gyroscope binding. The camera is fixed, so gyro has nothing to
@@ -30,6 +30,7 @@ export const input = {
   run: false,
   jump: false,
   jumpPressed: false,
+  board: { cancel: true },
   slide: false,
   slidePressed: false,
   handbrake: false,
@@ -324,6 +325,10 @@ const gasOrigins = new Map()
 function bindButton(el, name) {
   if (!el) return
   const up = (event) => {
+    if (event.type === 'pointercancel' && name === 'jump' && state.player.vehicle === 'skateboard') {
+      input.pressed.delete(name)
+      input.board = { cancel: true }
+    }
     release(name, event.pointerId)
     if (name === 'primary') {
       gasOrigins.delete(event.pointerId)
@@ -374,6 +379,7 @@ export function resetInput() {
   triggerSlide = false
   input.handbrake = false
   input.boost = false
+  input.board = { cancel: true }
   stick.id = null
   stick.x = 0
   stick.y = 0
@@ -513,6 +519,23 @@ export function updateInput(mode, vehicleKind = null) {
     input.throttle = 0
     input.brake = 0
   }
+}
+
+/** The board takes over the foot controls. Preserve a tap between
+ * physics ticks, but do not inherit the Space press used to mount. */
+export function updateBoardInput(enabled) {
+  const b = input.board
+  if (!enabled) {
+    b.hold = b.pop = b.flip = b.grab = b.grabbing = b.manual = false
+    b.cancel = true
+    return
+  }
+  b.pop ||= input.pressed.has('space') || input.pressed.has('jump') || input.pressed.has('handbrake')
+  b.hold = isHeld('space') || isHeld('jump') || isHeld('handbrake')
+  b.flip ||= input.pressed.has('second')
+  b.grab ||= input.pressed.has('punch')
+  b.grabbing = isHeld('punch')
+  b.manual ||= input.pressed.has('slide')
 }
 
 /** Clears one-shot presses. Call at the very end of the frame. */

@@ -39,13 +39,13 @@
     },
     {
       "path": "engine/audio-core.js",
-      "bytes": 4778,
-      "sha256": "89db63b8efd9f4bc359893ab111b9d6b47ea99f409136651079dca9b91c4a35d"
+      "bytes": 5369,
+      "sha256": "d677fe43dc68bb9fc1ff6f67f82978818e58933ec28d56b296ec9bcd62f7d2cd"
     },
     {
       "path": "data/vehicles.json",
-      "bytes": 29395,
-      "sha256": "0cfc47411e570032fdaee6ac825a4468e4902c43cd2e2aab5abe106d3b5c54a9"
+      "bytes": 29485,
+      "sha256": "450e1c4a4373002c4023a58ec55008ffb09d04e769df7ff73a60e99add47a8c1"
     },
     {
       "path": "data/traffic.json",

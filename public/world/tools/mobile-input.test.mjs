@@ -15,7 +15,7 @@ globalThis.screen = { width: 390, height: 844 }
 globalThis.matchMedia = () => ({ matches: true })
 window.devicePixelRatio = 2
 const { state } = await import('../engine/state.js')
-const { input, initInput, updateInput, updateTraversalInput, endInputFrame, resetInput } = await import('../engine/input.js')
+const { input, initInput, updateInput, updateBoardInput, updateTraversalInput, endInputFrame, resetInput } = await import('../engine/input.js')
 const elements = Object.fromEntries(['canvas', 'zone', 'base', 'knob', 'action', 'second', 'handbrake', 'touchRoot'].map(name => [name, new Surface()]))
 elements.canvas.clientWidth = 390
 elements.jump = new Surface()
@@ -305,4 +305,63 @@ test('Shift and N both request boost in a car, neither arms a board or scooter',
     assert.equal(input.boost, false)
   }
   resetInput()
+})
+
+test('a board pop belongs to the board and survives a display frame without a physics tick', () => {
+  keyboard('keydown', 'Space')
+  updateBoardInput(false)
+  endInputFrame()
+  updateBoardInput(true)
+  assert.equal(input.board.pop, false, 'the mount press should not pop')
+  keyboard('keyup', 'Space')
+  pointer(elements.jump, 'pointerdown', 42)
+  pointer(elements.jump, 'pointerup', 42)
+  updateBoardInput(true)
+  endInputFrame()
+  updateBoardInput(true)
+  assert.equal(input.board.pop, true)
+  assert.equal(input.board.hold, false)
+  updateBoardInput(false)
+  assert.equal(input.board.pop, false)
+})
+
+test('two thumbs can combine a flip and ollie, and a canceled charge never pops', () => {
+  state.player.vehicle = 'skateboard'
+  try {
+    pointer(elements.jump, 'pointerdown', 42)
+    updateBoardInput(true)
+    assert.ok(input.board.pop && input.board.hold)
+    endInputFrame()
+    // A canceled contact is not a release.
+    input.board.pop = input.board.cancel = false
+    pointer(elements.jump, 'pointercancel', 42)
+    updateBoardInput(true)
+    assert.ok(input.board.cancel && !input.board.hold && !input.board.pop)
+    pointer(elements.jump, 'pointerdown', 43)
+    pointer(elements.second, 'pointerdown', 44)
+    pointer(elements.jump, 'pointerup', 43)
+    updateBoardInput(true)
+    assert.ok(input.board.pop && !input.board.hold && input.board.flip)
+    pointer(elements.second, 'pointerup', 44)
+    emit(window, 'blur')
+    updateBoardInput(true)
+    assert.ok(input.board.cancel && !input.board.flip && !input.board.pop)
+  } finally {
+    state.player.vehicle = null
+  }
+})
+
+test('a board grab is held until button-up, and a manual is a separate one-shot', () => {
+  keyboard('keydown', 'KeyJ')
+  updateBoardInput(true)
+  assert.ok(input.board.grab && input.board.grabbing)
+  input.board.grab = false
+  endInputFrame()
+  pointer(elements.slide, 'pointerdown', 44)
+  updateBoardInput(true)
+  assert.ok(input.board.manual && !input.board.grab && input.board.grabbing)
+  keyboard('keyup', 'KeyJ')
+  pointer(elements.slide, 'pointerup', 44)
+  updateBoardInput(true)
+  assert.equal(input.board.grabbing, false)
 })

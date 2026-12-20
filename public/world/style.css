@@ -1698,3 +1698,55 @@ body.photo-mode #hud, body.photo-mode #side-activities { visibility: hidden; }
 @media (max-width: 560px) {
   .police-callout-text { font-size: 13px; padding: 4px 7px 3px; }
 }
+
+/* Board controls keep the bottom left free for steering. The same buttons
+   retain their pointer owners when a foot action changes its label. */
+#hud #touch.skating #buttons {
+  --pad: clamp(46px, 15vw, 56px);
+  grid-template-columns: repeat(3, var(--pad));
+  gap: 6px;
+}
+#hud #touch.skating #buttons .tbtn:not(.zoom) { width: var(--pad); height: var(--pad); font-size: 10px; letter-spacing: .025em; }
+#hud #touch.skating #buttons #btn-slide { grid-area: 1 / 1; font-size: 9px; }
+#hud #touch.skating #buttons #btn-punch { grid-area: 1 / 2; }
+#hud #touch.skating #buttons #btn-second { grid-area: 1 / 3; }
+#hud #touch.skating #buttons #btn-jump { grid-area: 2 / 2; color: var(--cyan); border-color: var(--cyan); }
+#hud #touch.skating #buttons #btn-action { grid-area: 2 / 3; }
+#hud #touch.skating #buttons #btn-radio { grid-area: 3 / 1; }
+#hud #touch.skating #buttons #btn-cam { grid-area: 3 / 2; }
+#hud #touch.skating #buttons #btn-exit { grid-area: 3 / 3; }
+
+#skate-line {
+  --ink: var(--amber);
+  position: absolute;
+  bottom: calc(28px + var(--safe-b));
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: min(360px, 70vw);
+  padding: 6px 12px;
+  border-bottom: 2px solid var(--ink);
+  background: rgb(10 18 28 / 90%);
+  text-align: center;
+  pointer-events: none;
+  font: 700 12px/1.4 ui-monospace, monospace;
+}
+#skate-line.danger { --ink: #ff8478; }
+#skate-line strong { display: block; overflow: hidden; text-overflow: ellipsis; color: var(--ink); white-space: nowrap; }
+#skate-line .line-meter { position: relative; width: 100%; min-width: 112px; height: 5px; margin: 5px 0; background: #42505c; }
+#skate-line .line-meter:not(.charge) { background: linear-gradient(90deg, #bd675a, #42505c 25% 40%, #3f9d82 40% 60%, #42505c 60% 75%, #bd675a); }
+#skate-line .line-meter i { display: block; position: absolute; inset: -3px auto -3px var(--progress); width: 3px; background: #fff; }
+#skate-line .line-meter.charge i { inset: 0 auto 0 0; width: var(--progress); background: var(--cyan); }
+#hud:has(#touch:not(.hidden)) #skate-line { bottom: calc(210px + var(--safe-b)); }
+@media (min-width: 601px) and (min-height: 541px) {
+  #hud #touch.skating #buttons .zoom { right: calc(100% + 8px); }
+}
+@media (orientation: landscape) and (max-height: 540px) {
+  #hud:has(#touch:not(.hidden)) #skate-line { bottom: calc(92px + var(--safe-b)); left: calc(50% - 48px); max-width: calc(100vw - 428px); }
+}
+@media (max-width: 700px) and (orientation: portrait) and (max-height: 640px) {
+  #hud:has(#touch.skating) #skate-line { left: calc(10px + var(--safe-l)); bottom: calc(56px + var(--safe-b)); transform: none; width: calc(51vw - 30px); padding: 6px; font-size: 10px; }
+  #hud:has(#touch.skating) :is(#subtitle.caption, #toast) { max-width: calc(51vw - 32px - var(--safe-l) - var(--safe-r)); }
+}
+/* The visible EXIT control already covers this prompt on touch. Give the
+   live line its slot while balancing, charging or in the air. */
+#hud:has(#touch.skating):has(#skate-line:not([hidden])) #interaction-prompt { visibility: hidden; }

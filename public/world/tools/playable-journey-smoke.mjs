@@ -193,8 +193,7 @@ for (const device of [
   else await hold(['w'], 1.8)
   const boardEnd = (await observe()).player
   assert.ok(Math.hypot(boardEnd.x - boardStart.x, boardEnd.z - boardStart.z) > 3, 'mounted skateboard did not move through real keyboard input')
-  if (touchSession) await exitRide()
-  else await press('Space')
+  await exitRide()
   assert.equal((await observe()).player.vehicle, null)
   await checkpoint('02-skateboard')
   report.checks.push(`${platform}: Walk around spawn NPC to garage, mount skateboard, ride through normal throttle, dismount`)
