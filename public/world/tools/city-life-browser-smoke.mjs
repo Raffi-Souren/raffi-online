@@ -416,6 +416,16 @@ try {
   await page.locator('#hicks button').last().tap()
   await page.waitForSelector('#hicks', { state: 'hidden' })
   assert.deepEqual(await page.evaluate(() => window.RAFFI_WORLD.getWaypoint()), priorPin)
+  await page.locator('#btn-phone').tap()
+  await page.locator('#phone-river').tap()
+  await page.locator('#phone-races').tap()
+  await page.locator('[data-street-race=waterfront]').tap()
+  await page.waitForSelector('#hicks[data-street=waterfront][data-stage=ready]')
+  assert.match(await page.locator('#hicks [role=status]').textContent(), /Gold/)
+  await capture('phone-waterfront-grid')
+  await page.locator('#hicks button').last().tap()
+  await page.waitForSelector('#hicks', { state: 'hidden' })
+  assert.deepEqual(await page.evaluate(() => window.RAFFI_WORLD.getWaypoint()), priorPin)
   await context.close()
 
   // ---- real desktop host: phone tuning while paused, mute/volume, Lab bridge.

@@ -2,15 +2,15 @@
   "name": "Hicks waterfront",
   "version": 1,
   "author": "Raffi World project",
-  "provenance": "Original procedural markings and asphalt shading. No new third-party assets.",
+  "provenance": "Original procedural markings, harbor geometry, river light and asphalt shading. No new third-party assets.",
   "license": "CC0-1.0",
   "scope": "New artwork only. Hashes cover complete generating files. Existing code and materials retain their original terms.",
   "sources": [
     {
       "path": "game/hicks.js",
       "art": "Hicks Hook timing stripes, approach grooves, braking references, painted island, gold record stencil and ghost taillights",
-      "bytes": 16050,
-      "sha256": "f81a7d09cfe872b82095c90b2098a999b256bc75d2cc3407974bfa57253b2990"
+      "bytes": 16669,
+      "sha256": "bf1d3f801a087a8f9f531731026cc37b9af398a102165152ededbe9acb6e285f"
     },
     {
       "path": "game/hicks-core.js",
@@ -21,20 +21,26 @@
     {
       "path": "gen/shoreline.js",
       "art": "Hicks lane markings, East River tug and signal pennants",
-      "bytes": 15721,
-      "sha256": "10fff5764abf832ca97fad31b3191927d53017773274d84c877ef15f5e5851e3"
+      "bytes": 17487,
+      "sha256": "e6417813db4f4e7a395aff8dcdadb7b64f6a18fb9c49a4f531242ad699c6c0c2"
     },
     {
       "path": "gen/roads.js",
       "art": "Avenue lane paint",
-      "bytes": 14354,
-      "sha256": "5ae4ef817620c28a7e0383904ea13e4a9d6b4ffba68c352079c635ed1f2be54f"
+      "bytes": 14809,
+      "sha256": "54516a7fc8a3de99f304db208c6a17747cfdd0888d18d2e807df1269ad0a65a5"
     },
     {
       "path": "engine/render.js",
-      "art": "Road aggregate, wheel tracks and worn asphalt",
-      "bytes": 53574,
-      "sha256": "c87648d486df61ee2470f5d13bb33be94815c46ebb2ad940eeb6dcfcfb45fe01"
+      "art": "Road aggregate, wheel tracks, worn asphalt and rippled tug reflections",
+      "bytes": 55642,
+      "sha256": "ba28499506308684ea949f584ad2ef39c7259eff79cadb6b39470dbdcefa4007"
+    },
+    {
+      "path": "game/street-race.js",
+      "art": "Gold lane surface lights and approach chevrons",
+      "bytes": 12314,
+      "sha256": "3ff51cc6d8dcd0e396f7f51698531fb47a93497102f0e5332ee8920e469069d1"
     }
   ]
 }

@@ -19,7 +19,7 @@ const arrows = { left: '← Left', right: 'Right →', straight: '↑ Straight',
 
 /** One unlit batch. The first pair of chevrons reads from the overhead
  * cameras, the second over the roof from the chase camera. No light pass. */
-export function streetBeacon({ x, z, fx, fz, halfWidth, turn }) {
+export function streetBeacon({ x, z, fx, fz, halfWidth, turn, gold }) {
   const points = [], colors = []
   const ink = new THREE.Color(turn === 'finish' ? '#ffbe46' : '#69ffe4')
   const white = new THREE.Color('#fffbeb')
@@ -53,6 +53,23 @@ export function streetBeacon({ x, z, fx, fz, halfWidth, turn }) {
         return flat ? [a, 0, b - 2.5] : [a, 4.3 + b, 0]
       }
       quad(point(0, .8), point(s * 1.2, -.35), point(s * 1.2, -.94), point(0, .21), white)
+    }
+  }
+  // Keep both sill lamps, their pools on the road and the paired
+  // approach chevrons in the checkpoint's original single draw.
+  if (gold) {
+    const { center: c, radius: r, length } = gold
+    const amber = new THREE.Color('#ffad32')
+    const core = new THREE.Color('#ffe49c')
+    for (const s of [-1, 1]) {
+      const at = c + s * r
+      const rail = (u, v) => [at + s * u, .006, v]
+      quad(rail(-.07, -length), rail(-.07, 0), rail(.07, 0), rail(.07, -length), amber)
+      quad(rail(-.07, -length), rail(-.07, 0), rail(-1.24, 0), rail(-1.24, -length), amber, .42, .015)
+      for (const z of [-length + 1, -2]) {
+        quad([c, .012, z], [c + s * .94, .012, z - .65],
+          [c + s * .94, .012, z - 1.1], [c, .012, z - .45], core)
+      }
     }
   }
   const geo = new THREE.BufferGeometry()
@@ -126,7 +143,7 @@ export function initStreetRaces({ scene, graph, vehicles, materials, atlas, coll
     let top = name, message, detail = course.rival + (best ? ' · Best ' + best : '')
     if (stage === 'ready') {
       top = 'vs ' + course.rival
-      message = 'Gas starts the race'
+      message = course.goldTotal ? 'Gas to go · Gold = NOS' : 'Gas starts the race'
       detail = course.name
     } else if (stage === 'finish') {
       message = (run.unlock ? 'Nightline unlocked' : run.best ? 'New best' : 'Finish') + ' · +$' + run.paid
@@ -141,6 +158,13 @@ export function initStreetRaces({ scene, graph, vehicles, materials, atlas, coll
         const delta = splits[i] - other
         detail = 'Split ' + sec(splits[i]) + ' · ' + (delta <= 0 ? '−' : '+') + sec(Math.abs(delta))
       }
+    }
+    if (course.goldTotal) {
+      const score = 'Gold ' + run.gold + '/' + course.goldTotal
+      if (stage === 'racing' && elapsed - run.refillAt < 1.6) {
+        top = score
+        detail = car.nitro === 1 ? 'NOS full' : 'NOS refilled'
+      } else if (stage === 'finish') top = lead + ' · ' + score
     }
     const time = sec(elapsed)
     if (title.textContent !== top) title.textContent = top
@@ -212,7 +236,9 @@ export function initStreetRaces({ scene, graph, vehicles, materials, atlas, coll
       return
     }
     const count = run.splits.length
-    stepStreet(run, car, dt, rivalBlocker(scene, rival))
+    const gold = run.gold
+    stepStreet(run, car, dt, rivalBlocker(scene, rival), car.lastPersonAt === state.time)
+    if (run.gold > gold) car.nitro = Math.min(1, (car.nitro ?? 1) + .30)
     moveRival(dt)
     if (run.stage === 'finish' || run.stage === 'miss') {
       linger = 18

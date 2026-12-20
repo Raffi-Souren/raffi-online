@@ -15,7 +15,7 @@ const { CollisionWorld, moveCircle, resolveCircle } = await import('../engine/ph
 const { cam, initCamera, setCameraMode, updateCamera } = await import('../engine/camera.js')
 const { makeBuilderSet } = await import('../gen/builder.js')
 const { buildWorld, buildLandmarks, landBasePatches } = await import('../gen/world.js')
-const { buildWaterfront, hicksTurnaround } = await import('../gen/shoreline.js')
+const { buildWaterfront, harborTug, hicksTurnaround } = await import('../gen/shoreline.js')
 for (const name of ['world', 'props', 'blocks']) {
   data[name] = JSON.parse(fs.readFileSync(new URL('../data/' + name + '.json', import.meta.url)))
 }
@@ -170,6 +170,17 @@ test('all southbound avenues meeting Prospect have a supported, signed opposite 
     assert.equal(walk.y, .22)
     assert.ok(city.collision.some(c => c.tag === 'chevron' && c.x === x && c.z > startZ && c.z < startZ + 9))
     assert.equal(moveCircle(collision, x, startZ - 9, 0, 9, 1.7).hit, false)
+  }
+})
+
+test('the harbor light survey points intersect both lit panes in the model', () => {
+  assert.equal(harborTug({}), null)
+  const tug = harborTug(world)
+  for (const [x, height] of [[tug.windowX, tug.windowHeight], [tug.mastX, tug.mastHeight]]) {
+    const point = new THREE.Vector3(x, world.seaLevel + height, tug.z)
+    const ray = new THREE.Raycaster(point.clone().add(new THREE.Vector3(0, 0, -3)), new THREE.Vector3(0, 0, 1))
+    const hits = ray.intersectObject(scene)
+    assert.ok(hits.some(h => h.object.name === 'district:bowl:alpha' && h.point.distanceTo(point) < .002))
   }
 })
 

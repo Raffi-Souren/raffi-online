@@ -181,6 +181,67 @@ try {
     report.lenses = { sizes, complaints: tiered.complaints.slice(seen) }
     if (new Set(sizes).size !== 3 || report.lenses.complaints.length) problems.push('photo lens render · ' + JSON.stringify(report.lenses))
   }
+  // Hold simulation, lens, lighting and waves on one frame for each pair.
+  // Render through the production graph, including fog, bloom and tone mapping.
+  for (const [width, height] of [[1280, 720], [390, 844]]) {
+    const { page } = tiered
+    const seen = tiered.complaints.length
+    await page.setViewportSize({ width, height })
+    await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))))
+    const shots = await page.evaluate(async () => {
+      const { PerspectiveCamera } = await import('three')
+      const { data, state } = await import('/world/engine/state.js')
+      const { gfx, renderFrame } = await import('/world/engine/render.js')
+      const { harborTug } = await import('/world/gen/shoreline.js')
+      const { streetCourse } = await import('/world/game/street-race-core.js')
+      const { streetBeacon } = await import('/world/game/street-race.js')
+      const canvas = gfx.renderer.domElement
+      const view = new PerspectiveCamera(48, canvas.width / canvas.height, .1, 500)
+      const frames = {}
+      function capture(name) {
+        renderFrame(view)
+        frames[name] = {
+          image: canvas.toDataURL('image/png').split(',')[1],
+          calls: state.stats.visibleDrawCalls, triangles: state.stats.visibleTriangles,
+          size: [canvas.width, canvas.height],
+        }
+      }
+      const tug = harborTug(data.world)
+      view.position.set(tug.x - 27, 4.2, tug.z - 51)
+      view.lookAt(tug.x, .5, tug.z)
+      capture('harbor-lit')
+      const uniforms = gfx.renderer.properties.get(gfx.materials.water).uniforms
+      if (!uniforms?.uHarborReflection?.value) throw Error('High must reflect the tug')
+      const lamps = uniforms.uHarborLamps.value
+      const height = lamps.y
+      lamps.y = 0
+      try { capture('harbor-unlit') } finally { lamps.y = height }
+
+      const route = data.world.sideActivities.streetRaces.find(row => row.id === 'waterfront')
+      const gate = streetCourse(gfx.city.graph, data.traffic, route).gates[0]
+      view.position.set(gate.x - 30 * gate.fx, 2.9, gate.z - 30 * gate.fz)
+      view.lookAt(gate.x, 1, gate.z)
+      for (const gold of [null, gate.gold]) {
+        const mesh = streetBeacon({ ...gate, gold })
+        gfx.scene.add(mesh)
+        capture(gold ? 'gate-gold' : 'gate-plain')
+        mesh.removeFromParent()
+        mesh.geometry.dispose()
+        mesh.material.dispose()
+      }
+      return frames
+    })
+    for (const [name, { image }] of Object.entries(shots)) {
+      await fs.writeFile(`${out}/${name}-${width}.png`, Buffer.from(image, 'base64'))
+    }
+    for (const [after, before] of [['harbor-lit', 'harbor-unlit'], ['gate-gold', 'gate-plain']]) {
+      assert.ok(shots[after].image !== shots[before].image, after + ' made no visible change')
+      assert.equal(shots[after].calls, shots[before].calls, after + ' added a draw')
+    }
+    report['waterfront' + width] = Object.fromEntries(Object.entries(shots).map(([key, frame]) =>
+      [key, { size: frame.size, calls: frame.calls, triangles: frame.triangles }]))
+    problems.push(...tiered.complaints.slice(seen))
+  }
   await tiered.context.close()
 
   // ---- auto on a software GPU: light tier, then the governor at work.
