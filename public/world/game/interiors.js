@@ -158,6 +158,7 @@ export function enterInterior(id, options = {}) {
   } else {
     const prev = rooms.get(activeId)
     if (prev) prev.group.visible = false
+    if (prev?.club) deps.onExit?.(prev)
   }
 
   if (deps.cityRoot) deps.cityRoot.visible = false
@@ -167,7 +168,7 @@ export function enterInterior(id, options = {}) {
   if (deps.world) deps.world.collision = room.collision
 
   const spawn = options.spawn || room.spec.spawn
-  teleportPlayer(spawn.x, spawn.z, spawn.yaw || 0)
+  teleportPlayer(spawn.x, spawn.z, id === 'club-floor' && !options.spawn ? Math.PI : spawn.yaw || 0)
 
   if (room.spec.grade) {
     state.grade.current = room.spec.grade

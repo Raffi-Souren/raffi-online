@@ -17,6 +17,7 @@ import {
   LANES, SET, createSet, tapLane, stepSet, visibleNotes, setSummary,
   crowdBars, resumeShift, secondsPerBeat, lengthBeats, sectionAt,
 } from './set-time-core.js'
+import { clubChart, clubBar } from './club-core.js'
 import { SONG, INSTRUMENTS, barEvents } from './set-time-song.js'
 
 const LANE_COLORS = ['#39E6FF', '#FFC94A', '#FF3D8A']
@@ -47,6 +48,7 @@ export function initSetTime() {
   els = {
     root: $('set-time'), canvas: $('st-view'), bar: $('st-bar-count'), meter: $('st-meter'),
     station: $('st-station'), pause: $('st-pause'), call: $('st-call'), pads: $('st-pads'),
+    booking: $('st-booking'), back: $('st-back'), heading: $('st-ready-title'),
     ready: $('st-ready'), start: $('st-start'), readyLine: $('st-ready-line'),
     paused: $('st-paused'), resume: $('st-resume'), leave: $('st-leave'),
     result: $('st-result'), resultTitle: $('st-result-title'), grade: $('st-grade'),
@@ -62,6 +64,8 @@ export function initSetTime() {
     // Enter or Space on a focused pad (a click with no pointer behind it).
     pad.addEventListener('click', (event) => { if (event.detail === 0) press(lane) })
   }
+  els.booking?.addEventListener('change', chooseBooking)
+  els.back?.addEventListener('click', () => { if (open?.bookings && open.phase === 'ready') closeSetTime() })
   els.start?.addEventListener('click', () => begin())
   els.pause?.addEventListener('click', () => pause())
   els.resume?.addEventListener('click', () => resume())
@@ -85,12 +89,13 @@ export function isSetTimeOpen() {
  * Opens the set. `onEnd(summary)` runs once when the player leaves the result
  * card (summary.status 'cleared' or 'emptied', or 'walked' for walking off).
  */
-export function openSetTime({ bars = SET.bars, venue = 'THE CLUB', onEnd = null } = {}) {
+export function openSetTime({ bars = SET.bars, venue = 'THE CLUB', onEnd = null, bookings = null, best = {} } = {}) {
   if (!els?.root || open) return false
   // The band takes the room: the desktop's mix gives way, and the station
   // waits while the song plays (audio.js), then comes back as it was.
   requestMusicFocus()
   open = {
+    bookings, best, slot: null,
     set: createSet({ bpm: SONG.bpm, bars }),
     phase: 'ready',
     clock: null,
@@ -107,6 +112,12 @@ export function openSetTime({ bars = SET.bars, venue = 'THE CLUB', onEnd = null 
   }
   if (els.station) els.station.textContent = `${venue} · ${SONG.title} · ${SONG.bpm} BPM`
   if (els.readyLine) els.readyLine.textContent = `${bars} bars of ${titleCase(SONG.title)}. Every record is a hit in the band: Deck A the bass, FX the snare, Deck B the keys and horns. Hit each one as it lands and the part plays; miss and it drops out. Keep the room up.`
+  els.booking.hidden = els.back.hidden = !bookings
+  els.heading.textContent = bookings ? 'Pick your set' : 'Your set.'
+  if (bookings) {
+    els.booking.replaceChildren(...bookings.map(s => new Option(titleCase(s.title) + ' · ' + s.bpm + ' BPM', s.id)))
+    chooseBooking()
+  }
   els.root.classList.remove('hidden')
   show(els.ready, true)
   show(els.paused, false)
@@ -115,9 +126,23 @@ export function openSetTime({ bars = SET.bars, venue = 'THE CLUB', onEnd = null 
   updateMeter()
   updateBarCount(-SET.countIn)
   resetInput()
-  requestAnimationFrame(() => els.start?.focus({ preventScroll: true }))
+  els.ready.scrollTop = 0
+  requestAnimationFrame(() => (bookings ? els.booking : els.start)?.focus({ preventScroll: true }))
   bus.emit('set-time', { event: 'open' })
   return true
+}
+
+function chooseBooking() {
+  if (!open?.bookings || open.phase !== 'ready') return
+  const slot = open.bookings.find(s => s.id === els.booking.value) || open.bookings[0]
+  open.slot = slot
+  open.set = createSet(slot)
+  open.set.notes = clubChart(slot)
+  const high = open.best[slot.id]
+  els.station.textContent = open.venue + ' · ' + slot.title + ' · ' + slot.bpm + ' BPM'
+  els.readyLine.textContent = slot.bars + ' bars · ' + Math.round(slot.bars * 240 / slot.bpm) + ' sec · $' + slot.fee +
+    ' for holding the room' + (high ? ' · Best ' + high.toLocaleString('en-US') : '') +
+    '. Play bass on A, the backbeat on FX and the melody on B.'
 }
 
 /** Closes without a verdict (the mission was torn down underneath it). */
@@ -154,8 +179,8 @@ function setBeat() {
 
 /** The song's description for the audio engine: a bar of stick clicks, then the set. */
 function trackSpec() {
-  const bars = open.set.bars
-  return { bpm: open.set.bpm, firstBar: -1, lastBar: bars - 1, lanes: LANES, instruments: INSTRUMENTS, events: (bar) => barEvents(bar, bars) }
+  const { slot, set: { bars } } = open
+  return { bpm: open.set.bpm, firstBar: -1, lastBar: bars - 1, lanes: LANES, instruments: INSTRUMENTS, events: (bar) => slot ? clubBar(slot, bar) : barEvents(bar, bars) }
 }
 
 function begin() {
@@ -232,10 +257,12 @@ function onKey(event) {
   const code = event.code
   if (code === 'Escape' || code === 'KeyP') {
     event.preventDefault(); event.stopImmediatePropagation()
+    if (open.bookings && open.phase === 'ready' && code === 'Escape') return closeSetTime()
     if (!event.repeat) { if (open.phase === 'paused') resume(); else if (open.phase === 'playing') pause() }
     return
   }
   if (open.phase === 'ready' || open.phase === 'paused' || open.phase === 'result') {
+    if (event.target === els.booking) return void event.stopImmediatePropagation()
     // Buttons on the cards take Enter and Space themselves; keep the city out of it.
     if (code === 'Enter' || code === 'Space') return void event.stopImmediatePropagation()
     if (KEYS.has(code)) { event.preventDefault(); event.stopImmediatePropagation() }
@@ -333,6 +360,11 @@ function endSet() {
   if (els.resultLine) els.resultLine.textContent = (cleared
     ? `${Math.round(summary.hit * 100)}% of the records on the beat.`
     : summary.status === 'walked' ? 'The decks are still warm. Try again from the club door.' : 'The floor thinned out. Take the booth again from the club door.') + drift
+  if (open.slot && els.resultLine) {
+    els.resultLine.textContent = (cleared ? open.slot.title + ' · +$' + open.slot.fee + ' · ' +
+      Math.round(summary.hit * 100) + '% on the beat.' : 'The booth is yours for another try.') + drift
+  }
+  if (els.cont) els.cont.textContent = open.slot ? 'Back to the floor' : 'Continue'
   show(els.result, true)
   playSfx(cleared ? 'crowd-cheer' : 'deck-miss')
   requestAnimationFrame(() => els.cont?.focus({ preventScroll: true }))
@@ -341,9 +373,9 @@ function endSet() {
 
 function finish() {
   if (!open || open.phase !== 'result') return
-  const { onEnd, summary } = open
+  const { onEnd, summary, slot } = open
   closeSetTime()
-  onEnd?.(summary)
+  onEnd?.(summary, slot)
 }
 
 // ----------------------------------------------------------------- HUD ---
@@ -620,7 +652,7 @@ export function setTimeSnapshot() {
   if (!open) return { open: false }
   const s = open.set
   return {
-    open: true, phase: open.phase, clock: open.clock?.source || null, song: SONG.id, sync: syncMs,
+    open: true, phase: open.phase, clock: open.clock?.source || null, song: open.slot?.id ?? SONG.id, sync: syncMs,
     beat: open.clock && open.phase === 'playing' ? setBeat() : open.lastBeat,
     bpm: s.bpm, notes: s.notes.length, next: s.next,
     perfect: s.perfect, good: s.good, miss: s.miss, combo: s.combo,

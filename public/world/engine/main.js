@@ -67,7 +67,7 @@ import { initTraffic, updateTraffic, updateTrafficCabins, trafficSnapshot } from
 import { prepareDriver, beginDriverHandoff } from './driver-handoff.js'
 import { CRATE_QUEST_MESSAGE, crateQuestContext, isCrateQuestReturn } from '../game/crate-quest-core.js'
 import {
-  initInteriors, enterInterior, exitInterior, interiorDoorContext, interiorSnapshot,
+  initInteriors, enterInterior, exitInterior, interiorDoorContext, interiorSnapshot, activeInterior,
 } from '../game/interiors.js'
 import {
   initCompliance, updateCompliance, setComplianceTier, complianceSnapshot, addHeat,
@@ -94,6 +94,7 @@ import { initStorefronts, updateStorefronts, storefrontContext, storefrontsSnaps
 import { initShops, shopContext, openShop, hideShop, isShopOpen, updateShops, shopsSnapshot } from '../game/shops.js'
 import { initUpstate, rideTrain, digContext, dig, upstateSnapshot } from '../game/upstate.js'
 import { initDjGig, boothContext, startSet, endSet, isSetOpen, updateDjGig, djSnapshot } from '../game/dj-gig.js'
+import { clubContext, enterClub, leaveClub, playClub, updateClub, danceBeat } from '../game/club.js'
 import { initSetTime, isSetTimeOpen, updateSetTime, setTimeSnapshot, debugPlaySetTime, debugSetTimePress } from '../game/set-time.js'
 import { initLife, updateLife, coffeeContext, buyCoffee, lifeSnapshot, notePhoto, pay, payFine, walletCash } from '../game/life.js'
 import { initGigs, updateGigs, gigContext, startGig, dropGig, gigSnapshot } from '../game/gigs.js'
@@ -1118,8 +1119,15 @@ async function boot() {
     exteriorRoot: gfx.scene,
     playerRoot: player.group,
     // The HUD names the room you walked into, and the district again on the way out.
-    onEnter: (room) => bus.emit('district', { id: 'interior:' + room.spec.id, name: room.spec.name }),
-    onExit: () => { const d = districtAt(state.player.x, state.player.z); if (d) { state.district = d.id; bus.emit('district', d) } },
+    onEnter: (room) => {
+      bus.emit('district', { id: 'interior:' + room.spec.id, name: room.spec.name })
+      if (room.spec.id === 'club-floor') enterClub(room, materials, atlas, missionSnapshot().completed.includes('set-time'))
+    },
+    onExit: (room) => {
+      if (room.spec.id === 'club-floor') leaveClub()
+      const d = districtAt(state.player.x, state.player.z)
+      if (d) { state.district = d.id; bus.emit('district', d) }
+    },
   })
   initMissions({
     scene: gfx.scene,
@@ -1603,6 +1611,7 @@ function loop(now) {
     const aboveStreet = onUpperLevel(state)
     const ctx = aboveStreet
       ? contextAction([], player.traversal.grounded ? [loftKeeperContext()] : [])
+      : state.interior?.id === 'club-floor' ? contextAction([], [clubContext(), interiorDoorContext()])
       : contextAction(world.vehicles, [recordShopQuest(), world.school.context(), storyContext(), sportsContext(), printStudioContext(), missionContext(), transitAction(), interiorDoorContext(), labFrontContext(), newsstandContext(), storefrontContext(), shopContext(), digContext(), boothContext(), gigContext(), coffeeContext(), streetStoryContext(), lastRecordContext(), raceCabinetContext(arcadeContext(state, embedded)), riverContext(state, world.riverStop)])
     const controls = player.vehicle?.controls
     const dialogueBlocking = isDialogueBlocking()
@@ -1699,6 +1708,7 @@ function loop(now) {
         else if (ctx.kind === 'train') void rideTrain('up')
         else if (ctx.kind === 'train-back') void rideTrain('home')
         else if (ctx.kind === 'dig') dig(ctx.target)
+        else if (ctx.kind === 'club-set' || ctx.kind === 'club-dance') playClub()
         else if (ctx.kind === 'dj-set') openDjSet()
         else if (ctx.kind === 'dj-wait') toast('Marisol: “Next set’s in a bit. Get a taco.”', 2.6)
         else if (ctx.kind === 'dug') toast('Picked clean. Try another crate.', 2)
@@ -1706,7 +1716,7 @@ function loop(now) {
     }
 
     // The parent now owns input; do not advance actors or mission clocks on this frame.
-    if (world.crateQuestActive || world.school.active || river.active || isStoryOpen() || isSportsOpen() || isPrintStudioOpen() || isKeeperOpen()) {
+    if (isSetTimeOpen() || world.crateQuestActive || world.school.active || river.active || isStoryOpen() || isSportsOpen() || isPrintStudioOpen() || isKeeperOpen()) {
       endInputFrame()
       return
     }
@@ -1749,6 +1759,7 @@ function loop(now) {
       })
 
       if (!world.transitBusy) settlePlayerContacts(world.collision)
+      if (state.interior?.id === 'club-floor') updateClub(activeInterior())
       hicks.update(dt)
 
       // Catch freeze owns locomotion for the invite beat.
@@ -1775,7 +1786,7 @@ function loop(now) {
       if (hourCheck > 10) {
         hourCheck = 0
         refreshDusk()
-        if (!state.grade.forced && !state.radio.on) requestGrade(gradeForHour(currentHour()))
+        if (!state.interior && !state.grade.forced && !state.radio.on) requestGrade(gradeForHour(currentHour()))
       }
 
       updateSaves(dt)
@@ -1818,7 +1829,7 @@ function loop(now) {
     }
     if (!state.paused) renderPoses.apply(renderAlpha, player.sidesteps)
     try {
-      const presentationState = { ...state, player: displayedPlayer }
+      const presentationState = { ...state, player: displayedPlayer, danceBeat: danceBeat() }
       playerCharacter?.update(state.paused ? 0 : dt, presentationState, cam.reducedMotion, view)
       nearCharacters?.update(state.paused ? 0 : dt, presentationState, view, cam.reducedMotion, view === cam.camera && cam.modeId === 'chase')
       actorBatcher?.update(view)

@@ -191,7 +191,7 @@ export async function createNearCharacters(scene, { tier = 'medium', surfaceRoot
       if (disposed) return stats
       const sources = []
       scene.traverse(source => {
-        if (source.userData.rig === 'biped' && source.parent?.name !== 'player' && (ALLOWED.has(source.userData.arch) || source.userData.npcId)) sources.push(source)
+        if (!source.userData.clubGuest && source.userData.rig === 'biped' && source.parent?.name !== 'player' && (ALLOWED.has(source.userData.arch) || source.userData.npcId)) sources.push(source)
       })
       for (const entry of entries.values()) if (!sources.includes(entry.source)) removeEntry(entry)
       for (const source of sources) if (!entries.has(source)) createEntry(source, state.seed)

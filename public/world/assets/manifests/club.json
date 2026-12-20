@@ -1,0 +1,25 @@
+{
+  "name": "The Club residency",
+  "author": "Raffi World project",
+  "version": 1,
+  "license": "CC0-1.0",
+  "provenance": "Original procedural venue, crowd choreography and three original synthesized charts. No samples or external downloads.",
+  "scope": "New artwork and music only. Existing instruments, Union St Strut, code, character rigs and atlas retain their existing terms.",
+  "sources": [
+    {
+      "path": "gen/club.js",
+      "bytes": 5190,
+      "sha256": "39dd15d2605513fd2ab0140af3962f85502cc3896b2d5fa327194c20baf08db5"
+    },
+    {
+      "path": "game/club.js",
+      "bytes": 6168,
+      "sha256": "bce2c818c52b6c71396208a16c6566bb1fc44d4d9eeeb4892bd9443623278b07"
+    },
+    {
+      "path": "game/club-core.js",
+      "bytes": 4573,
+      "sha256": "b1885a424aeac44e09c43931ea9512b105109dbb2383f34a61eee2c2d23a1d4a"
+    }
+  ]
+}

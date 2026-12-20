@@ -1536,7 +1536,8 @@ body.photo-mode #hud, body.photo-mode #side-activities { visibility: hidden; }
 .st-pad[data-lane="2"] { --lane: #ff3d8a; --glow: rgba(255, 61, 138, 0.22); }
 .st-pad kbd { font: 700 11px ui-monospace, Menlo, monospace; padding: 1px 6px; border: 1px solid #ffffff44; border-radius: 4px; color: #fff3dd; }
 .st-card { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(360px, calc(100% - 32px)); max-height: calc(100% - 32px); overflow: auto; padding: 20px 18px; border: 1px solid #ff3d8a88; border-radius: 12px; background: rgba(16, 8, 24, 0.95); box-shadow: 0 20px 60px #000c; text-align: center; font-family: Tahoma, Verdana, sans-serif; }
-.st-card.hidden { display: none; }
+#st-booking { width: 100%; padding: 10px; margin-bottom: 12px; min-height: 44px; font: bold 16px Tahoma, sans-serif; color: #9deee8; background: #1f1a30; border: 1px solid #518c93; border-radius: 6px; }
+#st-back[hidden], #st-booking[hidden], .st-card.hidden { display: none; }
 .st-card h2 { margin: 4px 0 10px; font: 400 26px/1.05 var(--display); letter-spacing: 0.05em; color: #fff3dd; }
 .st-card p { margin: 0 0 12px; font-size: 13px; line-height: 1.45; color: #e3d6ea; }
 .st-kicker { font-size: 10px !important; letter-spacing: 0.18em; color: #ff8ac0 !important; margin-bottom: 2px !important; }

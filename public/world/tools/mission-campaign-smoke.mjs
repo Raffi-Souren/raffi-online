@@ -247,6 +247,67 @@ try {
   assert.equal(snap.interior, null)
   assert.equal(snap.offered, 'cold-boot', 'set-time did not advance the normal campaign')
 
+  // Return as a player who already cleared the DJ mission. Save inside,
+  // load at the exterior door, book another set and continue the campaign.
+  const viewport = page.viewportSize()
+  const previousCamera = await page.evaluate(async () => {
+    const { setCameraMode, cam } = await import('/world/engine/camera.js')
+    const previous = cam.modeId
+    setCameraMode('chase')
+    return previous
+  })
+  async function visitClub() {
+    await page.evaluate(() => window.RAFFI_WORLD.teleport(140, 167.4))
+    await frames(page)
+    await pressKey(page, 'e')
+    await page.waitForFunction(() => window.RAFFI_WORLD.interiorSnapshot().active === 'club-floor')
+    await frames(page, 6)
+    assert.equal(await page.evaluate(() => window.RAFFI_WORLD.setTime().open), false)
+    assert.equal(await page.evaluate(async () => {
+      const { activeInterior } = await import('/world/game/interiors.js')
+      return activeInterior().club.guests.filter(g => g.mesh.visible && g.mesh.userData.actorBatched).length
+    }), 32)
+  }
+  await visitClub()
+  await page.screenshot({ path: OUT + '/club-door.png' })
+  await page.evaluate(() => window.RAFFI_WORLD.teleport(0, 4))
+  await frames(page)
+  await pressKey(page, 'e')
+  assert.equal(await page.evaluate(async () => (await import('/world/game/club.js')).danceBeat() !== null), true)
+  await page.screenshot({ path: OUT + '/club-floor.png' })
+  assert.equal(await page.evaluate(() => window.RAFFI_WORLD.saveGame('slot-3').ok), true)
+  assert.equal(await page.evaluate(() => window.RAFFI_WORLD.loadGame('slot-3').ok), true)
+  assert.equal(await page.evaluate(() => window.RAFFI_WORLD.interiorSnapshot().active), null)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await visitClub()
+  await page.screenshot({ path: OUT + '/club-return-390.png' })
+  await page.evaluate(() => window.RAFFI_WORLD.teleport(0, -19.5))
+  await frames(page, 6)
+  await page.screenshot({ path: OUT + '/club-booth-390.png' })
+  const cash = () => page.evaluate(async () => (await import('/world/game/life.js')).walletCash())
+  const initial = await cash()
+  for (const [id, how] of [['dawn', 'miss'], ['lorimer', 'clean']]) {
+    await pressKey(page, 'e')
+    await page.waitForSelector('#st-booking', { state: 'visible', timeout: 15000 })
+    assert.equal(await page.locator('#st-booking option').count(), 4)
+    await page.selectOption('#st-booking', id)
+    assert.equal(await page.evaluate(() => window.RAFFI_WORLD.setTime().song), id)
+    if (how === 'clean') await page.screenshot({ path: OUT + '/club-bill-390.png' })
+    const result = await page.evaluate(style => window.RAFFI_WORLD.playSetTime(style), how)
+    assert.equal(result.status, how === 'clean' ? 'cleared' : 'emptied')
+    await page.click('#st-continue')
+    await frames(page)
+    assert.equal(await cash(), initial + (how === 'clean' ? 10 : 0))
+  }
+  await page.evaluate(() => window.RAFFI_WORLD.teleport(0, 35))
+  await frames(page)
+  await pressKey(page, 'e')
+  await page.waitForFunction(() => !window.RAFFI_WORLD.interiorSnapshot().active)
+  await page.setViewportSize(viewport)
+  await page.evaluate(async id => (await import('/world/engine/camera.js')).setCameraMode(id), previousCamera)
+  assert.equal(await page.evaluate(() => window.RAFFI_WORLD.missionSnapshot().offered), 'cold-boot')
+  report.checks.push('Club re-entry, dance, saved campaign, two sets, pay and exit')
+
   // COLD BOOT
   await startOfferedAndAccept(page, 'cold-boot')
   snap = await page.evaluate(() => window.RAFFI_WORLD.missionSnapshot())
