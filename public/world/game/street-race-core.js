@@ -24,11 +24,14 @@ export function streetCourse(graph, traffic, route) {
     // Centre each beam across the road. Drivers can choose either lane.
     gates.push({ x: point.x + fz * offset, z: point.z - fx * offset, fx, fz,
       distance: distance + at, halfWidth: path.edge.halfWidth, turn: last ? 'finish' : path.turn })
+    // The optional lane is measured from the same beam the player sees.
+    const side = route.goldLanes?.[i]
+    if (side && !last) gates.at(-1).gold = { center: side * offset, radius: 1.3, length: 22 }
     legs.push({ path, start: distance, end: distance + path.length })
     distance += path.length
   }
   const finish = gates.at(-1).distance
-  return { ...route, legs, gates, grid: GRID, finish, length: finish - GRID, limit: 30 + Math.ceil(finish / 8) }
+  return { ...route, legs, gates, goldTotal: gates.filter(g => g.gold).length, grid: GRID, finish, length: finish - GRID, limit: 30 + Math.ceil(finish / 8) }
 }
 
 /** Geometry is shared with local traffic, including the eased turns. */
@@ -57,6 +60,7 @@ export function streetGrid(course, clear) {
 
 export function startStreet(course, grid) {
   return {
+    gold: 0, lane: null, refillAt: -Infinity,
     course, stage: 'ready', elapsed: 0, splits: [], rival: { ...grid.rival, splits: [] },
     x: grid.player.x, z: grid.player.z, distance: GRID, place: 1, settled: false,
   }
@@ -110,9 +114,27 @@ function miss(run, reason) {
   run.reason = reason
 }
 
+// Test the segment clipped to the illuminated stretch, including the
+// first and last partial ticks. Leaving it and cutting back in can't score.
+function followLane(run, gate, car, a, b, contact) {
+  const { center, radius, length } = gate.gold
+  if ((a > length && b > length) || run.lane === 'miss') return
+  const forward = a - b
+  if (a <= 0 || forward <= 0 || contact || car.lastImpact > 0 ||
+      car.speed < (turning(gate) ? 6 : 12) || (run.lane === null && a < length)) {
+    run.lane = 'miss'
+    return
+  }
+  const side = p => (p.x - gate.x) * gate.fz - (p.z - gate.z) * gate.fx - center
+  const x = side(run), dx = side(car) - x
+  const enter = x + dx * Math.max(0, (a - length) / forward)
+  const exit = x + dx * Math.min(1, a / forward)
+  run.lane = Math.max(Math.abs(enter), Math.abs(exit)) <= radius ? 'clean' : 'miss'
+}
+
 /** Called once per fixed tick after car contacts. Crossing times use the
  * fraction of this tick on the approach side of the timing beam. */
-export function stepStreet(run, car, dt, blocked = () => false) {
+export function stepStreet(run, car, dt, blocked = () => false, contact = false) {
   if (run.stage === 'finish' || run.stage === 'miss' || !(dt > 0) || !Number.isFinite(dt)) return
   if (!car || car.damage >= 1) return miss(run, 'Car out of the race')
   const { course, splits, rival } = run
@@ -124,6 +146,7 @@ export function stepStreet(run, car, dt, blocked = () => false) {
   }
   const gate = course.gates[splits.length]
   const a = ahead(gate, run), b = ahead(gate, car)
+  if (gate.gold) followLane(run, gate, car, a, b, contact)
   raceRival(run, dt, blocked)
   run.distance = clamp(gate.distance - b, course.gates[splits.length - 1]?.distance ?? GRID, gate.distance)
   if (a > 0 && b <= 0 && car.speed > 0) {
@@ -132,6 +155,11 @@ export function stepStreet(run, car, dt, blocked = () => false) {
     const dz = run.z + t * (car.z - run.z) - gate.z
     if (Math.abs(dx * gate.fz - dz * gate.fx) <= gate.halfWidth + .35) {
       splits.push(run.elapsed + dt * t)
+      if (gate.gold && run.lane === 'clean') {
+        run.gold++
+        run.refillAt = splits.at(-1)
+      }
+      run.lane = null
     }
   }
   run.elapsed = splits.length === course.gates.length ? splits.at(-1) : run.elapsed + dt

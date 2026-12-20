@@ -6,7 +6,8 @@ import { buildHarborView, hicksTurnaround } from './shoreline.js'
 
 const iron = '#29443e'
 const stone = '#d0c7b2'
-const faces = ['east', 'west', 'north', 'south', 'up']
+const sides = ['east', 'west', 'north', 'south']
+const faces = [...sides, 'up']
 
 function shade(set, atlas, x, z, w, d) {
   set.alpha.plane({ x, z, y: .039, w, d, color: '#243325', rect: atlas.uv('blob') })
@@ -59,16 +60,17 @@ function seating(set, atlas, colliders, x, z, ry, end) {
   const c = Math.cos(ry), s = Math.sin(ry)
   const point = (u, v) => ({ x: x + u * c - v * s, z: z + u * s + v * c })
   const timber = ['#a76a43', '#c18a58', '#b67846']
-  const box = (u, y, v, w, h, d, color) => set.opaque.box({ ...point(u, v), y, w, h, d, ry, color })
+  const box = (u, y, v, w, h, d, color, visible) => set.opaque.box({ ...point(u, v), y, w, h, d, ry, color, faces: visible })
   for (let i = 0; i < 3; i++) {
     box(0, .48, (i - 1) * .18, 2.26, .065, .161, timber[i])
     box(0, .6 + i * .15, -.248 - i * .025, 2.26, .128, .065, timber[2 - i])
   }
   for (const side of [-1, 1]) {
     const u = side * .9
-    box(u, .218, 0, .09, .46, .39, iron)
+    // Leg bases sit below the pavers. Both armrest post caps are inside timber or iron.
+    box(u, .218, 0, .09, .46, .39, iron, faces)
     box(u, .659, -.305, .07, .53, .1, iron)
-    box(u, .578, .156, .07, .132, .07, iron)
+    box(u, .578, .156, .07, .132, .07, iron, sides)
     box(u, .67, -.034, .07, .062, .49, iron)
   }
   set.alpha.plane({ x, y: .039, z, ry, w: 3.3, d: 1.43, color: '#292722', rect: atlas.uv('blob') })

@@ -1471,6 +1471,7 @@
         "id": "waterfront",
         "name": "Waterfront Circuit",
         "rival": "Mina",
+        "goldLanes": { "1": 1, "4": -1, "7": 1 },
         "paint": "#B87BEB",
         "pace": 22,
         "prize": 38,
