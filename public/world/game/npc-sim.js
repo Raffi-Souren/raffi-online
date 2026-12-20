@@ -11,6 +11,7 @@ import { SCRAP, stepScrap } from './scrap-core.js'
 import { knockdownEnds, knockdownPose, startKnockdown } from './knockdown-core.js'
 import { makePed, animatePed } from '../gen/peds.js'
 import { decidePolicy, verbDuration, reconsiderIn } from './npc-policy-core.js'
+import { streetReflex } from './street-reflex-core.js'
 import { pedestrianDetour } from './npc-navigation.js'
 import { createActivityState, planActivity } from './npc-activity-core.js'
 import { actorCollisionBodies } from '../engine/actor-collisions.js'
@@ -23,7 +24,19 @@ import {
 } from './replay-core.js'
 
 const NPC_RADIUS = 0.4
-const POOL = 16 // budget-friendly; still enough for DAR/TAR signal
+const RESIDENTS = 16 // authored errands keep their clocks, even offscreen
+const ACTIVE_RADIUS = 65
+let pendingHorn = null
+let hornReadyAt = 0
+
+/** Schedule the reaction on the same fixed tick as the next decision. */
+export function soundHorn(v) {
+  if (!v || (v.kind && v.kind !== 'car') || simTime < hornReadyAt) return false
+  pendingHorn = { x: v.x, y: v.y, z: v.z }
+  hornReadyAt = simTime + .42
+  bus.emit('sfx', 'car-horn')
+  return true
+}
 
 /** @type {object[]} */
 let actors = []
@@ -42,7 +55,7 @@ let recording = false
 let worldSeed = 'port-vantage'
 let vehiclePoses = new WeakMap()
 
-export function initNpcSim({ scene, materials, atlas, collision, seed }) {
+export function initNpcSim({ scene, materials, atlas, collision, seed, desktop = false }) {
   disposeNpcSim()
   sceneRef = scene
   materialsRef = materials
@@ -52,9 +65,11 @@ export function initNpcSim({ scene, materials, atlas, collision, seed }) {
   simTime = 0
   lastSampleT = null
 
+  const limit = desktop ? 32 : RESIDENTS
+  const n = Math.min(limit, data.npcs.population?.poolSize || limit)
   const cfg = data.npcs.replay
-  decisionBuf = new RingBuffer(decisionCapacity(cfg) * POOL)
-  transformBuf = new RingBuffer(transformCapacity(cfg) * POOL)
+  decisionBuf = new RingBuffer(decisionCapacity(cfg) * n)
+  transformBuf = new RingBuffer(transformCapacity(cfg) * n)
 
   goals = buildGoalCatalog()
   const archetypes = Object.keys(data.npcs.archetypes).filter(
@@ -62,10 +77,10 @@ export function initNpcSim({ scene, materials, atlas, collision, seed }) {
   )
   const rng = makeRng('npc-pool:' + worldSeed)
   const spawn = data.world.spawn
-  const n = Math.min(POOL, data.npcs.population?.poolSize || POOL)
 
   for (let i = 0; i < n; i++) {
-    const activity = data.npcs.neighborhoodActivities?.[i] || null
+    const local = i >= RESIDENTS
+    const activity = local ? data.npcs.streetWalks?.[i - RESIDENTS] : data.npcs.neighborhoodActivities?.[i]
     const archId = activity?.archetype || rng.pick(i < 12 ? archetypes.filter((id) => data.npcs.archetypes[id].rig !== 'quadruped' && id !== 'bodega-cat') : archetypes)
     const arch = data.npcs.archetypes[archId]
     const ang = rng.range(0, Math.PI * 2)
@@ -84,6 +99,7 @@ export function initNpcSim({ scene, materials, atlas, collision, seed }) {
       atlas,
       data.blocks.vertexLighting,
     )
+    ped.rotation.order = 'YXZ' // lean along the escape heading, regardless of street direction
     ped.userData.npcId = 'npc-' + i
     ped.userData.appearanceSeed = worldSeed + ':ambient:' + i
     ped.userData.activityId = activity?.id || null
@@ -91,12 +107,13 @@ export function initNpcSim({ scene, materials, atlas, collision, seed }) {
     ped.userData.locomotionStyle = activity?.locomotion || 'relaxed'
     ped.userData.carriedItem = activity?.carriedItem || null
     ped.position.set(x, 0, z)
+    if (local) ped.visible = Math.hypot(x - state.player.x, z - state.player.z) <= ACTIVE_RADIUS
     scene.add(ped)
     actors.push({
       id: 'npc-' + i,
       archId,
       arch,
-      activity,
+      activity, local,
       activityState: activity ? createActivityState() : null,
       mesh: ped,
       x, z,
@@ -130,6 +147,7 @@ export function disposeNpcSim() {
   simTime = 0
   recording = false
   vehiclePoses = new WeakMap()
+  pendingHorn = null; hornReadyAt = 0
 }
 
 /**
@@ -152,6 +170,9 @@ export function resetNpcToStart() {
     a.verb = 'idle'
     a.target = null
     a.blockedFor = 0; a.detour = null; a.recoverUntil = 0; a.recoveries = 0; a.routeAgainAt = 0
+    a.reflex = null
+    a.reactedUntil = 0
+    a.mesh.rotation.x = 0
     delete a.mesh.userData.streetReaction
     delete a.mesh.userData.bump
     delete a.mesh.userData.knockdown
@@ -167,6 +188,7 @@ export function resetNpcToStart() {
   }
   lastSampleT = null
   vehiclePoses = new WeakMap()
+  pendingHorn = null; hornReadyAt = 0
 }
 
 export function setNpcRecording(on) {
@@ -213,12 +235,15 @@ export function updateNpcSim(dt, ctx = {}) {
   const tools = data.npcs.tools
   const sampleHz = data.npcs.replay.sampleHz
   const hour = ctx.hour ?? 12
+  const horn = pendingHorn
+  pendingHorn = null
   const vehicleObjects = sceneRef.children.filter((object) => object.visible && Number.isFinite(object.userData?.width) && Number.isFinite(object.userData?.length))
   const vehicles = vehicleObjects.map((object) => {
     const previous = vehiclePoses.get(object), { x, y, z } = object.position, yaw = object.rotation.y
     const speed = previous && dt > 0 ? ((x - previous.x) * Math.sin(yaw) + (z - previous.z) * Math.cos(yaw)) / dt : 0
     vehiclePoses.set(object, { x, z })
-    return { x, y, z, yaw, speed, width: object.userData.width, length: object.userData.length }
+    // Warps and recycled traffic slots aren't a car bearing down on someone.
+    return { x, y, z, yaw, speed: Math.abs(speed) > 75 ? 0 : speed, width: object.userData.width, length: object.userData.length }
   })
 
   // Resolve in array order — insertion order is the collision non-determinism
@@ -226,6 +251,12 @@ export function updateNpcSim(dt, ctx = {}) {
   let routeBudget = 1
   for (let i = 0; i < actors.length; i++) {
     const a = actors[i]
+    // Keep the original residents' replay and errand clocks running.
+    // The second desktop pool does no pathfinding or animation across town.
+    if (a.local && (state.interior || (a.x - state.player.x) ** 2 + (a.z - state.player.z) ** 2 > ACTIVE_RADIUS ** 2)) {
+      a.mesh.visible = false
+      continue
+    }
     const streetReaction = a.mesh.userData.streetReaction
     const startled = streetReaction?.until > state.time
     const threat = startled || (ctx.threatNear
@@ -243,7 +274,27 @@ export function updateNpcSim(dt, ctx = {}) {
     const knockdown = a.mesh.userData.knockdown
     const floored = knockdown && state.time < knockdownEnds(knockdown)
     if (knockdown && !floored) delete a.mesh.userData.knockdown
-    if (floored) {
+    const alert = !floored && !startled && (!scrap || scrap.ended) &&
+      activityPlan?.present !== false && a.mesh.userData.rig === 'biped'
+    if (!alert || a.reflex?.until <= simTime) a.reflex = null
+    if (alert && !a.reflex && simTime >= (a.reactedUntil || 0)) {
+      const burst = streetReflex(a, vehicles, horn)
+      if (burst) {
+        a.reflex = { ...burst, until: simTime + burst.duration - 1e-8 }
+        a.reactedUntil = simTime + (burst.target === 'horn' ? .36 : 1.1)
+        a.detour = null
+        a.blockedFor = 0
+        a.nextReconsiderAt = a.reflex.until
+        if (recording && decisionBuf) decisionBuf.push({ t: simTime, actorId: a.id, verb: 'flee', target: burst.target })
+      }
+    }
+    const burst = a.reflex
+    if (burst) {
+      a.verb = 'flee'
+      a.target = burst.target
+      a.goalX = a.x + burst.dx
+      a.goalZ = a.z + burst.dz
+    } else if (floored) {
       a.verb = 'down'
     } else if (scrap && !scrap.ended) {
       a.verb = 'scrap'
@@ -329,7 +380,7 @@ export function updateNpcSim(dt, ctx = {}) {
     // Plan at most one bounded detour per tick, then take a short idle pause
     // and choose another errand if its endpoint is genuinely unreachable.
     if(a.detour && a.detour.target!==a.target)a.detour=null
-    if(a.blockedFor>.45 && routeBudget>0 && simTime>=a.recoverUntil && simTime>=a.routeAgainAt){
+    if(!burst && a.blockedFor>.45 && routeBudget>0 && simTime>=a.recoverUntil && simTime>=a.routeAgainAt){
       routeBudget--
       const blockers=actors.filter(other=>other!==a && other.mesh.visible && Math.hypot(other.x-a.x,other.z-a.z)<14).map(other=>({type:'circle',x:other.x,z:other.z,r:.75}))
       blockers.push(...actorCollisionBodies(vehicleObjects,a.x,a.z,a.mesh,14))
@@ -348,17 +399,17 @@ export function updateNpcSim(dt, ctx = {}) {
     const oldX = a.x, oldZ = a.z
     // Jabbed: flinch on the spot for a beat before running off.
     const flinching = streetReaction && state.time - streetReaction.start < 0.35
-    const wanted = simTime<a.recoverUntil || flinching || floored ? 0 : a.verb === 'flee'
+    const wanted = burst?.speed ?? (simTime<a.recoverUntil || flinching || floored ? 0 : a.verb === 'flee'
       ? (a.arch.speed?.run || 3.2)
       : a.verb === 'walk' || a.verb === 'enter' || a.verb === 'buy'
         ? (a.activity?.walkSpeed || a.arch.speed?.walk || 1.4)
-        : 0
+        : 0)
     // People speed up and slow down (about 6 and 9 m/s²) rather than
     // jumping straight to a run: a startled sprint no longer pops on.
     a.moveSpeed ??= wanted
     a.moveSpeed += Math.max(-9 * dt, Math.min(6 * dt, wanted - a.moveSpeed))
     if (floored) a.moveSpeed = 0
-    const speed = a.moveSpeed
+    const speed = burst?.speed ?? a.moveSpeed
 
     if (speed > 0.05) {
       while(a.detour?.points.length && Math.hypot(a.detour.points[0].x-a.x,a.detour.points[0].z-a.z)<.25)a.detour.points.shift()
@@ -367,12 +418,14 @@ export function updateNpcSim(dt, ctx = {}) {
       const dz = waypoint.z - a.z
       const dist = Math.hypot(dx, dz)
       if (dist > (a.detour?.points.length ? .18 : .4)) {
-        const wantedYaw = Math.atan2(dx, dz)
+        const wantedYaw = burst?.target === 'horn' ? Math.atan2(-dx, -dz) : Math.atan2(dx, dz)
         const off = Math.atan2(Math.sin(wantedYaw - a.yaw), Math.cos(wantedYaw - a.yaw))
         a.yaw += off * Math.min(1, dt * 9)
         // Turn first, then go: nobody runs backwards or sideways away from a
         // threat, so ground speed waits on facing the way out.
-        const facing = Math.max(0, Math.min(1, (Math.cos(off) + 0.2) / 1.2))
+        // A dodge can start with a sidestep. Honking makes them back
+        // away while still looking at the driver.
+        const facing = burst ? 1 : Math.max(0, Math.min(1, (Math.cos(off) + 0.2) / 1.2))
         const step = Math.min(speed * facing * dt, dist)
         let nx = a.x + dx / dist * step
         let nz = a.z + dz / dist * step
@@ -481,19 +534,21 @@ export function updateNpcSim(dt, ctx = {}) {
 
     a.phase += dt * (speed > 0.5 ? 2.2 : 0.4)
     a.mesh.position.set(a.x, 0, a.z)
-    a.mesh.rotation.y = a.yaw
     const actualSpeed = Math.min(speed, dt > 0 ? Math.hypot(a.x - oldX, a.z - oldZ) / dt : 0)
     a.blockedFor = speed>.05 && actualSpeed<speed*.2 && Math.hypot(a.goalX-a.x,a.goalZ-a.z)>.5 ? a.blockedFor+dt : 0
     const talking = a.verb === 'talk' || (a.activity && ['buy', 'enter'].includes(a.verb) && actualSpeed < 0.2)
     const st = actualSpeed < 0.2 ? (talking ? 'talk' : 'idle') : actualSpeed > 2.5 ? 'run' : 'walk'
     if (a.verb === 'talk') { const peer = actors.find((actor) => actor.id === (a.activity?.peer || a.target)); if (peer) { const yaw = Math.atan2(peer.x - a.x, peer.z - a.z); a.yaw += Math.atan2(Math.sin(yaw-a.yaw),Math.cos(yaw-a.yaw)) * Math.min(1,dt*5) } }
     a.mesh.rotation.y = a.yaw
+    a.mesh.rotation.x = burst?.target === 'clear-lane'
+      ? .32 * Math.sin(Math.PI * (burst.until - simTime) / burst.duration) : 0
     animatePed(a.mesh, data.npcs, st, dt, actualSpeed, a.phase)
   }
 
   if (recording && transformBuf && shouldSampleTransform(lastSampleT, simTime, sampleHz)) {
     lastSampleT = simTime
     for (const a of actors) {
+      if (a.local && !a.mesh.visible) continue
       transformBuf.push({
         t: simTime,
         actorId: a.id,

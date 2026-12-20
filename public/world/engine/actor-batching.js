@@ -346,7 +346,7 @@ export function createActorBatcher(scene, { capacity = 128 } = {}) {
         }
         if (original.emissive && material.emissive) material.emissive.copy(original.emissive)
         for (const source of batch.sources) {
-          if (!source.parent || !isVisible(source) || source.userData.presentationReplaced) continue
+          if (!source.parent || !isVisible(source) || source.userData.presentationReplaced || source.userData.behindPlayer) continue
           if (source.userData.vehicleLods && source.userData.vehicleLodIndex !== batch.lodIndex) continue
           if (camera && source.geometry.boundingSphere) {
             bounds.copy(source.geometry.boundingSphere).applyMatrix4(source.matrixWorld)

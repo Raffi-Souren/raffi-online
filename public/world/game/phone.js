@@ -81,6 +81,7 @@ export function initPhone(options) {
       event.preventDefault()
       event.stopPropagation()
       if (panel.dataset.phoneApp === 'cars') backToRiver()
+      else if (panel.dataset.phoneApp === 'races') backToRiver('phone-races')
       else deps.close()
       return
     }
@@ -210,6 +211,10 @@ function river() {
     if (cars.length) {
       row('Switch car', 'Pick a car and start at the line.', () => pickCar(cars)).id = 'phone-cars'
     }
+    if (deps.hicks.streets) {
+      row('Street races', ready ? 'Three routes · live traffic · cash prizes' : 'Free roam with no Heat required.',
+        () => pickRace(), { disabled: !ready }).id = 'phone-races'
+    }
   }
   row('Board the boat', 'Ride or fish, then return to this spot.', deps.boardRiver, { disabled: busy })
   row('Route to the landing', 'Find the orange sun on Brooklyn Heights Promenade, west of the courts.', () => {
@@ -223,16 +228,42 @@ function bestLabel(car) {
   return car.best ? 'Best ' + car.best.toFixed(2) + 's' : 'No time yet'
 }
 
-function backToRiver() {
+function backToRiver(id = 'phone-cars') {
   show('river')
-  document.getElementById('phone-cars')?.focus()
+  document.getElementById(id)?.focus()
+}
+
+function pickRace(nightline = false) {
+  const { list, unlocked } = deps.hicks.streets
+  const races = list()
+  panel.replaceChildren()
+  panel.dataset.phoneApp = 'races'
+  const titles = races.filter(r => r.won).length
+  heading('Street races', unlocked() ? 'Nightline unlocked · take your pick.' :
+    titles + '/3 wins · Beat each rival to unlock the Nightline coupe.')
+  const back = row('Back to East River', null, () => backToRiver('phone-races'))
+  let focus = back
+  if (unlocked()) {
+    focus = row('Use Nightline coupe', nightline ? 'Selected' : 'Off · using your ride', () => pickRace(!nightline),
+      { pressed: nightline })
+  }
+  for (const race of races) {
+    const detail = [race.length + ' m', 'vs ' + race.rival, '$' + race.prize]
+    if (race.best) detail.push('Best ' + race.best)
+    row((race.won ? '✓ ' : '') + race.name, detail.join(' · '), () => {
+      deps.close()
+      race.start(nightline)
+    }).dataset.streetRace = race.id
+  }
+  panel.scrollTop = 0
+  focus.focus({ preventScroll: true })
 }
 
 function pickCar(cars) {
   panel.replaceChildren()
   panel.dataset.phoneApp = 'cars'
   heading('Hicks Hook', 'Choose a car to start a new run. Your best time stays with each model.')
-  const back = row('Back to East River', null, backToRiver)
+  const back = row('Back to East River', null, () => backToRiver())
   for (const car of cars) {
     const detail = [car.mph + ' mph', bestLabel(car)]
     if (car.current) detail.unshift('Selected')

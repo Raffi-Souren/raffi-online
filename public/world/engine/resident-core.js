@@ -40,3 +40,21 @@ export function residentGesture(style, animation, speed, time, reducedMotion, dt
     sniff: moving || reducedMotion ? 0 : .11 * Math.max(0, Math.sin(t * 2)),
   }
 }
+
+/** Does a standing passerby cover the player's torso from a close chase
+ * lens? Test only the segment behind the player. A small margin on release
+ * keeps walking shoulders from flashing in and out at the edge of the view. */
+export function coversPlayer(lens, player, position, hidden = false) {
+  const dx = lens.x - player.x, dz = lens.z - player.z
+  const length2 = dx * dx + dz * dz
+  if (length2 < .01 || length2 > 100) return false
+  const x = position.x - player.x, z = position.z - player.z
+  const t = (x * dx + z * dz) / length2
+  if (t <= 0 || t > 1) return false
+  const shoulder = hidden ? .41 : .32
+  const across = dx * z - dz * x
+  if (across * across > shoulder * shoulder * length2) return false
+  const chest = (player.y || 0) + 1.16
+  const height = chest + t * (lens.y - chest) - position.y
+  return height > 0 && height < (hidden ? 1.88 : 1.80)
+}

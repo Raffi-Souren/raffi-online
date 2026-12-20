@@ -362,6 +362,15 @@ try {
     } finally {
       await pedals.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
     }
+    const speedClear = await page.locator('#speedo').evaluate(el => {
+      const speed = el.getBoundingClientRect()
+      if (speed.top < 0 || speed.bottom > innerHeight || speed.left < 0 || speed.right > innerWidth) return false
+      return ['.hud-top-left', '#game-question', '#btn-zoom-in', '#minimap-canvas', '#minimap-label', '#hicks'].every(selector => {
+        const box = document.querySelector(selector).getBoundingClientRect()
+        return box.right <= speed.left || box.left >= speed.right || box.bottom <= speed.top || box.top >= speed.bottom
+      })
+    })
+    assert.ok(speedClear, 'the speed and boost badge needs a clear spot at ' + width)
     await capture('phone-hicks-moving-' + width)
     await page.locator('#hicks button').first().tap()
     await page.waitForSelector('#hicks[data-stage="ready"]')
@@ -370,6 +379,43 @@ try {
   await page.locator('#hicks button').last().tap()
   await page.waitForSelector('#hicks', { state: 'hidden' })
   assert.equal(await page.evaluate(() => window.__CITY__.state.mode), 'vehicle')
+
+  // Live street races share the Hicks controls but own their route pin.
+  await page.setViewportSize({ width: 390, height: 844 })
+  const priorPin = await page.evaluate(() => window.RAFFI_WORLD.getWaypoint())
+  await page.locator('#btn-phone').tap()
+  await page.locator('#phone-river').tap()
+  await page.locator('#phone-races').tap()
+  const races = await page.locator('[data-street-race]').evaluateAll(rows => rows.map(el => {
+    const { left, right, height } = el.getBoundingClientRect()
+    return { id: el.dataset.streetRace, left, right, height }
+  }))
+  assert.deepEqual(races.map(row => row.id), ['heights', 'waterfront', 'expressway'])
+  assert.ok(races.every(c => c.left >= 0 && c.right <= 390 && c.height >= 44))
+  await capture('phone-street-races')
+  await page.locator('[data-street-race=heights]').tap()
+  const ready = '#hicks[data-street=heights][data-stage=ready]'
+  await page.waitForSelector(ready)
+  assert.equal(await phoneOpen(), false)
+  assert.equal(await page.evaluate(() => window.RAFFI_WORLD.getWaypoint()?.source), 'race')
+  const gasPedal = await page.locator('#btn-action').boundingBox()
+  const driver = await context.newCDPSession(page)
+  await driver.send('Input.dispatchTouchEvent', {
+    type: 'touchStart', touchPoints: [{ x: gasPedal.x + gasPedal.width / 2, y: gasPedal.y + gasPedal.height / 2, id: 1 }],
+  })
+  try {
+    await page.waitForFunction(() => window.__CITY__.playerModule.player.vehicle?.speed > 0 &&
+      document.querySelector('#hicks')?.dataset.stage === 'racing', null, { timeout: 30_000 })
+  } finally {
+    await driver.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    await driver.detach()
+  }
+  await capture('phone-heights-sprint')
+  await page.locator('#hicks button').first().tap()
+  await page.waitForSelector(ready)
+  await page.locator('#hicks button').last().tap()
+  await page.waitForSelector('#hicks', { state: 'hidden' })
+  assert.deepEqual(await page.evaluate(() => window.RAFFI_WORLD.getWaypoint()), priorPin)
   await context.close()
 
   // ---- real desktop host: phone tuning while paused, mute/volume, Lab bridge.

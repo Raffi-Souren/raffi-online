@@ -13,7 +13,7 @@
  * once a session, and no more than a few passing lines ever wait.
  */
 
-import { bus, data } from '../engine/state.js'
+import { bus, data, device } from '../engine/state.js'
 
 let els = {}
 let queue = []
@@ -101,7 +101,7 @@ function resolveLine(item, options) {
 
 function buildLine(source, options) {
   const substitutions = options.substitutions || {}
-  const raw = source.subtitle || source.text || ''
+  const raw = (device.touch && source.touch) || source.subtitle || source.text || ''
   const text = String(raw).replace(/\{(\w+)\}/g, (_, key) => substitutions[key] ?? '')
   const speaker = source.speaker || options.speaker || null
   const speakerData = data.dialogue.speakers?.[speaker] || null

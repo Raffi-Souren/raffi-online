@@ -31,7 +31,7 @@ export function sideActivityOpen() {
   return !!garage?.open
 }
 
-export function initSideActivities(scene, vehicles, { graph, freeDrive, resetClock, collision }) {
+export function initSideActivities(scene, vehicles, { graph, freeDrive, resetClock, collision, materials, atlas }) {
   cars = vehicles
   vehicleVfx = createVehicleVfx(scene)
   const config = data.world.sideActivities
@@ -52,8 +52,8 @@ export function initSideActivities(scene, vehicles, { graph, freeDrive, resetClo
   panel.innerHTML =
     '<button type="button" id="garage-open" hidden aria-keyshortcuts="G">Crib Garage<span class="kbd-hint"> · G</span></button><div id="sprint-status" role="status"></div><button type="button" id="sprint-cancel" hidden>End sprint</button>'
   document.body.append(panel)
-  const available = () => !sprint && !onUpperLevel(state) && !state.mission.active && !state.interior && freeDrive()
-  const hicks = initHicks({ scene, graph, vehicles, panel, available, resetClock, collision })
+  const available = racing => !sprint && !onUpperLevel(state) && !state.mission.active && !state.interior && freeDrive(racing)
+  const hicks = initHicks({ scene, graph, vehicles, panel, available, resetClock, collision, materials, atlas })
   panel.querySelector('#garage-open').addEventListener('click', openGarage)
   panel.querySelector('#sprint-cancel').addEventListener('click', () => {
     sprint = null
@@ -70,7 +70,18 @@ export function initSideActivities(scene, vehicles, { graph, freeDrive, resetClo
     <button type="button" id="garage-tune">Fit street tires</button><p id="garage-note" role="status">Paint and tuning stay on this car for this visit.</p>
     <section><h3>Harbor Sprint</h3><p>Six checkpoints. 90 seconds. Your customized car moves to the start. Follow the mint rings; brake before corners.</p><button type="button" id="garage-race">Start street time trial</button></section>
     <section><h3>Hicks Hook</h3><p>Take this car to the water. Loop either way around amber, straighten up at the mint bars and beat your time back to the line.</p><button type="button" id="garage-hook">Run Hicks Hook</button></section>
+    <section id="garage-streets"><h3>Street races</h3><p>Take on local drivers through live traffic. Win all three to unlock the Nightline coupe on your phone.</p></section>
     <details id="glovebox"><summary>Open the glovebox</summary><div class="pocket-console"><div class="pocket-label">RAF PORTABLE · 01</div><canvas width="480" height="272" aria-label="Night Shift hover racer. Drag to steer, or use arrow buttons."></canvas><p id="pocket-status" role="status">NIGHT SHIFT · an original WipEout-inspired hover run. Survive 60 seconds. Drag the screen, use arrow keys, or hold the buttons to steer.</p><div class="pocket-controls"><button type="button" id="pocket-left" aria-label="Steer handheld left">◀</button><button type="button" id="pocket-start">Play Night Shift</button><button type="button" id="pocket-pause">Pause run</button><button type="button" id="pocket-right" aria-label="Steer handheld right">▶</button></div></div></details>`
+  for (const race of hicks.streets?.list() || []) {
+    const button = document.createElement('button')
+    button.type = 'button'
+    button.textContent = race.name + ' · $' + race.prize
+    button.addEventListener('click', () => {
+      closeGarage()
+      race.start(false, vehicle)
+    })
+    garage.querySelector('#garage-streets').append(button)
+  }
   document.body.append(garage)
   screen = garage.querySelector('canvas')
   status = garage.querySelector('#pocket-status')

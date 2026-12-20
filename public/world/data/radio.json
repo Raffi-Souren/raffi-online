@@ -267,6 +267,10 @@
     "deck-miss": { "type": "sawtooth", "hz": 240, "slideTo": 90, "decay": 0.13, "lpf": 1500, "gain": 0.12 },
     "crowd-cheer": { "layers": [{ "type": "noise", "bpf": 1250, "q": 0.5, "decay": 1.1, "gain": 0.34 }, { "type": "noise", "bpf": 2600, "q": 0.7, "decay": 0.8, "gain": 0.16, "delay": 0.08 }] },
     "$policeComment": "The police: a siren whoop when a car lights up, a megaphone yelp before a shout, the cuffs on an arrest. A wrecked engine coughs.",
+    "car-horn": { "layers": [
+      { "type": "sawtooth", "hz": 392, "decay": 0.265, "lpf": 1380, "gain": 0.105 },
+      { "type": "sawtooth", "hz": 493, "decay": 0.225, "lpf": 1740, "gain": 0.085, "delay": 0.012 }
+    ] },
     "bullhorn": { "layers": [
       { "type": "noise", "bpf": 1700, "q": 2.4, "decay": 0.05, "gain": 0.14 },
       { "type": "square", "hz": 760, "slideTo": 1320, "decay": 0.13, "lpf": 2600, "gain": 0.1, "delay": 0.02 },

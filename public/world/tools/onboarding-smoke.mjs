@@ -224,19 +224,19 @@ assert.equal(
 )
 // Read the actual 60 Hz charge and flight. A quick Space press to mount
 // cannot auto-fire the ollie, even on a slow software renderer.
-await desktop.evaluate(async () => { window.__BOARD__ = (await import('/world/game/player.js')).player })
-assert.equal(await desktop.evaluate(() => window.__BOARD__.skate.charge), null)
+await desktop.evaluate(async () => { window.__RIDER__ = (await import('/world/game/player.js')).player })
+assert.equal(await desktop.evaluate(() => window.__RIDER__.skate.charge), null)
 await desktop.keyboard.down('Space')
 await waitGameTime(desktop, .4)
-assert.equal(await desktop.evaluate(() => window.__BOARD__.skate.charge), .35)
+assert.equal(await desktop.evaluate(() => window.__RIDER__.skate.charge), .35)
 assert.match(await desktop.locator('#skate-line').innerText(), /RELEASE TO POP/)
 await desktop.keyboard.up('Space')
-await desktop.waitForFunction(() => window.__BOARD__.vehicle?.boardAirborne &&
-  window.__BOARD__.skatePose.boardHop > .4, null, { timeout: STEP_TIMEOUT })
+await desktop.waitForFunction(() => window.__RIDER__.vehicle?.boardAirborne &&
+  window.__RIDER__.skatePose.boardHop > .4, null, { timeout: STEP_TIMEOUT })
 assert.equal((await desktop.evaluate(() => window.RAFFI_WORLD.getState())).player.vehicle, 'skateboard')
 await desktop.screenshot({ path: OUT + '/board-ollie-desktop.png' })
 await waitGameTime(desktop, 1)
-assert.equal(await desktop.evaluate(() => window.__BOARD__.vehicle.boardAirborne), false)
+assert.equal(await desktop.evaluate(() => window.__RIDER__.vehicle.boardAirborne), false)
 const beforeBoard = await desktop.evaluate(() => window.RAFFI_WORLD.getState().player)
 await desktop.keyboard.down('w')
 await waitGameTime(desktop, 1.8)
@@ -292,9 +292,21 @@ assert.equal(
 await desktop.keyboard.down('w')
 await waitGameTime(desktop, 0.7)
 await desktop.keyboard.up('w')
-const movingCar = await desktop.evaluate(() => window.RAFFI_WORLD.getState().player)
+const movingCar = await desktop.evaluate(async () => {
+  window.__CRIB_CAR__ = window.__RIDER__.vehicle
+  window.__BASIS__ = (await import('/world/engine/camera.js')).movementBasis
+  return window.RAFFI_WORLD.getState().player
+})
 assert.ok(movingCar.speed > 0.25, `travel vehicle did not move before exit (${movingCar.speed})`)
 await pressKey(desktop, 'e')
+await waitGameFrames(desktop)
+// Let the driver finish the tuck and the empty car brake on the live clock.
+// Parking, teleporting or mounting the car here would hide a broken coast.
+await desktop.waitForFunction(() => {
+  const rider = window.__RIDER__
+  return !rider.vehicle && !rider.traversal.roll && !window.__CRIB_CAR__.coastingOut &&
+    window.__ONBOARDING_STATE__.player.speed === 0
+}, null, { timeout: STEP_TIMEOUT })
 await waitGameFrames(desktop)
 const movingCarExit = await desktop.evaluate(() => window.RAFFI_WORLD.getState().player)
 assert.equal(
@@ -303,6 +315,36 @@ assert.equal(
   'moving travel vehicle did not exit'
 )
 assert.equal(movingCarExit.speed, 0, 'travel-vehicle velocity leaked into on-foot movement')
+const stopped = await desktop.evaluate(() => {
+  const { x, z, speed } = window.__CRIB_CAR__
+  return { x, z, speed }
+})
+assert.equal(stopped.speed, 0)
+assert.ok(Math.hypot(stopped.x - movingCar.x, stopped.z - movingCar.z) > .1, 'empty car stopped on exit')
+assert.doesNotMatch(await desktop.locator('#interaction-prompt').textContent(), /EXIT GRAND TOURER/)
+await desktop.screenshot({ path: OUT + '/grand-tourer-coast.png' })
+
+// At speed the car can roll beyond the 3 m interaction radius. Walk to the
+// actual car using the chase camera basis, then verify the prompt and E again.
+for (let step = 0; step < 24; step++) {
+  const { dx, dz, basis, ready } = await desktop.evaluate(() => {
+    const car = window.__CRIB_CAR__, p = window.__ONBOARDING_STATE__.player
+    return { dx: car.x - p.x, dz: car.z - p.z, basis: window.__BASIS__(),
+      ready: window.__RIDER__.nearbyVehicle === car && !!document.querySelector('#interaction-prompt.show') }
+  })
+  if (ready) break
+  const { rx, rz, fx, fz } = basis
+  const right = dx * rx + dz * rz, forward = dx * fx + dz * fz
+  const min = Math.hypot(dx, dz) * .36
+  const keys = []
+  if (Math.abs(right) > min) keys.push(right > 0 ? 'd' : 'a')
+  if (Math.abs(forward) > min) keys.push(forward > 0 ? 'w' : 's')
+  for (const key of keys) await desktop.keyboard.down(key)
+  try { await waitGameTime(desktop, .3) }
+  finally { for (const key of keys) await desktop.keyboard.up(key) }
+}
+await waitGameFrames(desktop)
+assert.ok(await desktop.locator('#interaction-prompt.show').isVisible())
 assert.match(await desktop.locator('#interaction-prompt').textContent(), /DRIVE GRAND TOURER/)
 await pressKey(desktop, 'e')
 await waitGameFrames(desktop)
@@ -311,6 +353,7 @@ assert.equal(
   'grand-tourer',
   'moving travel vehicle could not be remounted after exit'
 )
+assert.ok(await desktop.evaluate(() => window.__RIDER__.vehicle === window.__CRIB_CAR__))
 const parkedCribCar = await desktop.evaluate(() => {
   const { x, z } = window.RAFFI_WORLD.getState().player
   return { x, z }
@@ -910,6 +953,47 @@ for (const [id, name] of [['jump', 'OLLIE'], ['punch', 'GRAB'], ['slide', 'MANUA
     return r.width >= 44 && r.height >= 44 && document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === el
   }), 'board control must be tappable: ' + name)
 }
+// Let the 320 ms step-on clip settle, then check the planted pose.
+// Import once. Playwright's polling loop checks the return value for
+// truthiness, so an async predicate can finish on a Promise of false.
+const boardView = await mobile.evaluateHandle(async () => {
+  const { player } = await import('/world/game/player.js')
+  const { gfx } = await import('/world/engine/render.js')
+  return { player, scene: gfx.scene }
+})
+await mobile.waitForFunction(({ player, scene }) => {
+  const { x, z } = scene.getObjectByName('player-character').position
+  // On a quick remount the root can already be close during the exit.
+  return player.vehicle?.kind === 'skateboard' && window.RAFFI_WORLD.characterStats().boardMounted &&
+    Math.hypot(x - player.vehicle.x, z - player.vehicle.z) < .12
+}, boardView, { timeout: STEP_TIMEOUT })
+await boardView.dispose()
+// Let the last interpolated poses reach the compositor. Test both
+// rendered ankles against the actual deck, independent of controller position.
+await waitGameFrames(mobile, 3)
+await mobile.locator('#speedo').waitFor({ state: 'visible' })
+const planted = await mobile.evaluate(async () => {
+  const { player } = await import('/world/game/player.js')
+  const { gfx } = await import('/world/engine/render.js')
+  const rider = gfx.scene.getObjectByName('player-character')
+  const deck = player.vehicle.mesh
+  if (!window.RAFFI_WORLD.characterStats().boardMounted) throw new Error('Board mounting did not settle')
+  return ['foot_l', 'foot_r'].map(name => {
+    const foot = rider.getObjectByName(name)
+    const point = deck.worldToLocal(foot.getWorldPosition(foot.position.clone()))
+    return { x: point.x, z: point.z }
+  })
+})
+assert.ok(planted.every(p => Math.abs(p.x) < .11 && Math.abs(Math.abs(p.z) - .225) < .08)
+  && planted[0].z * planted[1].z < 0, 'shoes missed the trucks ' + JSON.stringify(planted))
+const boardSpeedClear = await mobile.locator('#speedo').evaluate(el => {
+  const s = el.getBoundingClientRect()
+  return ['.hud-top-left', '#minimap-canvas', '#game-question', '#btn-zoom-in'].every(selector => {
+    const box = document.querySelector(selector).getBoundingClientRect()
+    return box.right <= s.left || box.left >= s.right || box.bottom <= s.top || box.top >= s.bottom
+  })
+})
+assert.ok(boardSpeedClear, 'the speed badge covered navigation on a phone')
 await mobile.screenshot({ path: OUT + '/board-controls-phone.png' })
 assert.equal((await mobile.locator('#touch').getAttribute('class') || '').includes('dialogue'), false)
 assert.equal(await mobile.locator('#btn-second').isVisible(), true)

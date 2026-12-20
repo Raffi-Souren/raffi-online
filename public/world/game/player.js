@@ -16,6 +16,7 @@ import { quickFlip, resetBoard, stepSkating } from './skating.js'
 import { makeVehicle, animateVehicle } from '../gen/vehicles.js'
 import { createLocomotion, movementTuning, stepLocomotion } from './locomotion-core.js'
 import { LOFT } from './loft-layout-core.js'
+import { coastControls, exitMomentum } from './ride-exit-core.js'
 import { createTraversal, finishTraversal, footStairs, nearLoft, prepareTraversal, standingSurface, traversalCollision } from './traversal-core.js'
 import { canBump, planBump } from './bump-core.js'
 import { bumpReaction, startScrap, temperament } from './scrap-core.js'
@@ -80,6 +81,7 @@ function resetTraversal(disarm = false) {
 
 export function initPlayer(scene, materials, atlas) {
   resetTraversal()
+  for (const ride of coasting) parkRide(ride)
   player.blockedTime = 0
   const ped = makePed(
     data.npcs,
@@ -198,6 +200,8 @@ export function enterVehicle(v, handoff = null) {
   if (!v) return false
   player.handoff?.dispose()
   player.handoff = handoff
+  if (v.coastingOut) parkRide(v)
+  player.stagger = 0
   resetTraversal(true)
   player.blockedTime = 0
   v.occupied = true
@@ -226,7 +230,28 @@ export function isBoardTrickActive() {
   return !!(player.trick || player.grind || player.skateLanding)
 }
 
-export function exitVehicle(collisionWorld = null) {
+// Unowned cars still rolling in the current scene. Fast travel, save
+// restoration and scene changes must leave these parked where they were.
+const coasting = new Set()
+
+function parkRide(v) {
+  coasting.delete(v)
+  v.coastingOut = false
+  v.coastSidesteps = null
+  v.speed = v.lateral = v.angularVel = v.wheel = v.slip = 0
+  v.steeringAngle = 0
+  releasePedals(v)
+}
+
+// Carry velocity through the handoff, but let the next fixed tick compute
+// fresh suspension loads from the unoccupied car's braking force.
+function releasePedals(v) {
+  v.pedal = v.longitudinalAccel = v.lateralAccel = 0
+  v.brakePressure = 0
+  v.brakeHold = false
+}
+
+export function exitVehicle(collisionWorld = null, deliberate = true) {
   const v = player.vehicle
   if (!v) return false
   if (isBoardTrickActive()) return false // finish the landing first
@@ -261,20 +286,17 @@ export function exitVehicle(collisionWorld = null) {
   state.player.y = exit.y
   state.player.z = exit.z
   state.player.yaw = v.yaw
-  state.player.vx = 0
-  state.player.vz = 0
-  state.player.speed = 0
+  const { coast, vx, vz, roll } = exitMomentum(v, deliberate)
+  const velocity = { vx, vz, speed: Math.hypot(vx, vz) }
+  Object.assign(state.player, velocity)
+  player.loco = Object.assign(createLocomotion(v.yaw), velocity)
   v.occupied = false
   if (v.kind === 'car') Object.assign(v, startDrive(v.nitro))
-  v.speed = 0
-  v.lateral = 0
-  v.angularVel = 0
-  v.wheel = 0
-  v.brakeHold = false
-  v.brakePressure = 0
-  v.steeringAngle = 0
-  v.longitudinalAccel = 0
-  v.lateralAccel = 0
+  if (coast) {
+    releasePedals(v)
+    v.coastingOut = true
+    coasting.add(v)
+  } else parkRide(v)
   if (v.kind === 'scooter') {
     v.lean = v.mesh.rotation.z = 0
     animateVehicle(v.mesh, 0, 0, 0, false, v)
@@ -295,6 +317,7 @@ export function exitVehicle(collisionWorld = null) {
   player.group.rotation.z = 0
   state.mode = 'foot'
   resetTraversal(true)
+  player.stagger = player.traversal.roll = roll
   state.player.vehicle = null
   state.player.mountCameraHeight = null
   state.player.mountMapRadius = null
@@ -307,7 +330,9 @@ export function exitVehicle(collisionWorld = null) {
 export function teleportPlayer(x, z, yaw = state.player.yaw) {
   // Reload/fast travel cancels transient air states before releasing ownership.
   player.trick = player.grind = player.skateLanding = player.skatePose = null
-  if (player.vehicle) exitVehicle()
+  if (player.vehicle) exitVehicle(null, false)
+  for (const ride of coasting) parkRide(ride)
+  player.stagger = 0
   resetTraversal(true)
   player.blockedTime = 0
   const p = state.player
@@ -386,6 +411,8 @@ function updateWalking(dt, input, world, beatPhase) {
   player.stagger = Math.max(0, player.stagger - dt)
   // Throwing a jab plants the feet (game/street-combat.js): the stick only
   // shuffles, there is no sprint, and the body squares up to the target.
+  const tumbling = player.traversal.roll > 0
+  if (tumbling) player.traversal.roll = player.traversal.roll <= dt + 1e-9 ? 0 : player.traversal.roll - dt
   const rooted = (p.rootedUntil ?? -Infinity) > state.time
   const yawBefore = loco.yaw
   const stair = player.traversal.stair
@@ -404,7 +431,7 @@ function updateWalking(dt, input, world, beatPhase) {
   stepLocomotion(loco, {
     x: mag > 0.001 ? wantX / mag : 0,
     z: mag > 0.001 ? wantZ / mag : 0,
-    magnitude: mag * pace,
+    magnitude: tumbling ? 0 : mag * pace,
     run,
     scale: (player.stagger > 0 ? 0.5 : 1) * (player.wallContact ? tuning.wallBrush : 1) * (rooted ? 0.12 : 1),
   }, dt, tuning)
@@ -419,17 +446,17 @@ function updateWalking(dt, input, world, beatPhase) {
   const startX = p.x, startZ = p.z
   const traversal = player.traversal
   if (!input.jump || input.jumpPressed) traversal.disarm = false
-  const enabled = !state.interior && !rooted && !traversal.disarm
+  const enabled = !state.interior && !tumbling && !rooted && !traversal.disarm
   const layout = nearLoft(LOFT, p) ? LOFT : null
   const command = {
     x: wantX, z: wantZ, jump: enabled && input.jump,
     jumpPressed: enabled && input.jumpPressed, slide: enabled && (input.slide || input.slidePressed),
   }
   p.yaw = loco.yaw
-  prepareTraversal(traversal, p, command, dt, layout)
+  const bodies = actorCollisionBodies(player.group.parent?.children, p.x, p.z, player.group, 12, p.y)
+  prepareTraversal(traversal, p, command, dt, layout, world, bodies, data.world.bounds)
   loco.yaw = p.yaw
   const approachX = p.vx, approachZ = p.vz
-  const bodies = actorCollisionBodies(player.group.parent?.children, p.x, p.z, player.group, 12, p.y)
   const solids = traversalCollision(world, layout, p, traversal, bodies)
   const res = slideCircle(solids, p.x, p.z, p.vx * dt, p.vz * dt, PLAYER_RADIUS, bodies)
   let wall = false
@@ -572,37 +599,14 @@ function updateDriving(dt, input, world, beatPhase = 0, traffic) {
   }
   // The gas pedal, for anything that listens to the car (a wrecked engine coughing).
   v.pedal = ctl.throttle
-  const nearby = actorCollisionBodies(player.group.parent?.children, v.x, v.z, v.mesh, 18, v.y || 0)
-  // A person is a swept contact at every speed. Feeding even a slow
-  // pedestrian into either the chassis circle or the bumper solver makes
-  // it impossible to accelerate away from a standing start.
-  const car = v.kind !== 'skateboard' && v.kind !== 'scooter'
-  const people = []
-  const bodies = car ? nearby.filter(body => {
-    if (body.tag !== 'pedestrian') return true
-    const actor = body.source.userData
-    // Only live human actors react. Leave animals and inert rig colliders
-    // (no resident, mission or patrol controller) in the solid pass.
-    if (actor.rig !== 'biped' || !(actor.npcId || actor.patrolOfficer)) return true
-    people.push(body)
-    return false
-  }) : nearby
-  // Keep the incoming momentum, but sweep only to the actual end of the
-  // step. A car stopping at a wall can't hit someone behind it.
-  const incoming = people.length ? {
-    x: v.x, z: v.z, yaw: v.yaw, speed: v.speed, lateral: v.lateral,
-    halfWidth: (v.mesh.userData.width || 1.9) * v.mesh.scale.x / 2,
-    halfLength: (v.mesh.userData.length || 4.4) * v.mesh.scale.z / 2,
-  } : null
+  const { car, people, bodies, incoming } = vehicleContacts(v)
   const handling = car ? damagedHandling(v) : v.handling
   const pedals = car ? damagedControls(ctl, handling) : ctl
   if (car) v.boosting = openNitro(v, pedals, input.boost)
   stepVehicle(v, handling, pedals, dt, world, bodies)
   if (incoming) resolvePedestrians(v, incoming, people, dt)
   else player.sidesteps.clear()
-  if (car && v.lastCollider && v.lastImpact > .8) {
-    feelProp(v.lastCollider, v.lastNormalX, v.lastNormalZ, v.lastImpact * 1.6, true)
-  }
+  if (car) strikeProp(v)
   feelCarImpact(v.lastImpact || 0, v)
   const bounded = clampToBounds(v.x, v.z, data.world.bounds, 6)
   if (car) {
@@ -657,21 +661,76 @@ function damagedHandling(v) {
   return cache[key] || (cache[key] = handling)
 }
 
-function resolvePedestrians(v, car, people, dt) {
+function strikeProp(v) {
+  if (v.lastCollider && v.lastImpact > .8) {
+    feelProp(v.lastCollider, v.lastNormalX, v.lastNormalZ, v.lastImpact * 1.6, true)
+  }
+}
+
+function vehicleContacts(v) {
+  const nearby = actorCollisionBodies(player.group.parent?.children, v.x, v.z, v.mesh, 18, v.y || 0)
+  // A person is a swept contact at every speed. Feeding even a slow
+  // pedestrian into either the chassis circle or the bumper solver makes
+  // it impossible to accelerate away from a standing start.
+  const car = v.kind !== 'skateboard' && v.kind !== 'scooter'
+  const people = []
+  const bodies = car ? nearby.filter(body => {
+    if (body.tag !== 'pedestrian') return true
+    const actor = body.source.userData
+    // Only live human actors react. Leave animals and inert rig colliders
+    // (no resident, mission or patrol controller) in the solid pass.
+    if (actor.rig !== 'biped' || !(actor.npcId || actor.patrolOfficer)) return true
+    people.push(body)
+    return false
+  }) : nearby
+  // Keep the incoming momentum, but sweep only to the actual end of the
+  // step. A car stopping at a wall can't hit someone behind it.
+  const incoming = people.length ? {
+    x: v.x, z: v.z, yaw: v.yaw, speed: v.speed, lateral: v.lateral,
+    halfWidth: (v.mesh.userData.width || 1.9) * v.mesh.scale.x / 2,
+    halfLength: (v.mesh.userData.length || 4.4) * v.mesh.scale.z / 2,
+  } : null
+  return { car, people, bodies, incoming }
+}
+
+/** Same hull, tyre, pedestrian and brake simulation as a driven car. Runs
+ * only on fixed ticks. A warp, arrest or immediate re-entry parks instead. */
+export function updateCoastingCars(dt, world) {
+  for (const v of coasting) {
+    if (v.occupied || !v.mesh.parent) { parkRide(v); continue }
+    const before = v.speed
+    const { people, bodies, incoming } = vehicleContacts(v)
+    stepVehicle(v, v.handling, coastControls(before), dt, world, bodies)
+    strikeProp(v)
+    if (incoming) resolvePedestrians(v, incoming, people, dt, v.coastSidesteps ??= new Map())
+    else v.coastSidesteps?.clear()
+    const bounded = clampToBounds(v.x, v.z, data.world.bounds, 6)
+    if (before * v.speed <= 0 || Math.abs(v.speed) < .05 || bounded.x !== v.x || bounded.z !== v.z) {
+      parkRide(v)
+      v.x = bounded.x
+      v.z = bounded.z
+    }
+    v.mesh.position.set(v.x, v.y, v.z)
+    v.mesh.rotation.set(v.groundPitch || 0, v.yaw, v.groundRoll || 0, 'YXZ')
+    animateVehicle(v.mesh, dt, v.speed, v.wheel, v.coastingOut, v)
+  }
+}
+
+function resolvePedestrians(v, car, people, dt, sidesteps = player.sidesteps) {
   const now = state.time
   const fast = carHitsPeople(car.speed, car.lateral)
-  for (const mesh of player.sidesteps.keys()) {
-    if (!people.some(body => body.source === mesh)) player.sidesteps.delete(mesh)
+  for (const mesh of sidesteps.keys()) {
+    if (!people.some(body => body.source === mesh)) sidesteps.delete(mesh)
   }
   for (const body of people) {
     const mesh = body.source
     if (!canRunOver(mesh.userData)) {
-      const step = carSidestep(car, body, player.sidesteps.get(mesh), dt)
-      if (step) player.sidesteps.set(mesh, step)
-      else player.sidesteps.delete(mesh)
+      const step = carSidestep(car, body, sidesteps.get(mesh), dt)
+      if (step) sidesteps.set(mesh, step)
+      else sidesteps.delete(mesh)
       continue
     }
-    player.sidesteps.delete(mesh)
+    sidesteps.delete(mesh)
     // Someone already on the pavement is driven past, not hit again.
     if (mesh.userData.knockdown && now < knockdownEnds(mesh.userData.knockdown)) continue
     if (!canBump(hitAt.get(mesh), now, CAR_HIT.cooldown)) continue

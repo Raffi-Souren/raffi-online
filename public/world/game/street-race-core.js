@@ -1,0 +1,189 @@
+/** Street races stay in the city. Both drivers use the same timing beams.
+ * Distances are metres along connected traffic lanes, times are simulation seconds. */
+import { trafficNetwork, trafficPath, trafficPose } from './traffic-core.js'
+
+const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n))
+const GRID = 26
+const PASS = 3.6
+
+/** Trim the last straight for runoff. A circuit finishes back on the grid. */
+export function streetCourse(graph, traffic, route) {
+  if (!Array.isArray(route.nodes) || route.nodes.length < 2) return null
+  const network = trafficNetwork(graph)
+  const legs = [], gates = []
+  let distance = 0
+  for (let i = 1; i < route.nodes.length; i++) {
+    const path = trafficPath(network, route.nodes[i - 1], route.nodes[i], route.nodes[i + 1], traffic)
+    if (!path) return null
+    const last = i === route.nodes.length - 1
+    const at = last ? (route.loop ? GRID : path.entry - 25) : path.entry
+    if (at <= (i === 1 ? GRID : 0) || at > path.entry) return null
+    const point = trafficPose(path, at)
+    const fx = Math.sin(point.yaw), fz = Math.cos(point.yaw)
+    const offset = Math.min(traffic.laneOffset, path.edge.halfWidth - 1.25)
+    // Centre each beam across the road. Drivers can choose either lane.
+    gates.push({ x: point.x + fz * offset, z: point.z - fx * offset, fx, fz,
+      distance: distance + at, halfWidth: path.edge.halfWidth, turn: last ? 'finish' : path.turn })
+    legs.push({ path, start: distance, end: distance + path.length })
+    distance += path.length
+  }
+  const finish = gates.at(-1).distance
+  return { ...route, legs, gates, grid: GRID, finish, length: finish - GRID, limit: 30 + Math.ceil(finish / 8) }
+}
+
+/** Geometry is shared with local traffic, including the eased turns. */
+export function streetPose(course, distance, offset = 0) {
+  const leg = course.legs.find(l => l.end >= distance) || course.legs.at(-1)
+  const p = trafficPose(leg.path, distance - leg.start)
+  p.x += offset * Math.cos(p.yaw)
+  p.z -= offset * Math.sin(p.yaw)
+  return p
+}
+
+/** Don't move pedestrians or commandeer traffic for an empty starting grid.
+ * Try both lanes and, if necessary, stagger the opponent behind the line. */
+export function streetGrid(course, clear) {
+  for (const behind of [0, 7, 14, 21]) {
+    for (const offset of [0, PASS]) {
+      const player = streetPose(course, GRID, PASS - offset)
+      const rival = streetPose(course, GRID - behind, offset)
+      if (clear(player, false) && clear(rival, true)) {
+        return { player, rival: { ...rival, offset, distance: GRID - behind, speed: 0 } }
+      }
+    }
+  }
+  return null
+}
+
+export function startStreet(course, grid) {
+  return {
+    course, stage: 'ready', elapsed: 0, splits: [], rival: { ...grid.rival, splits: [] },
+    x: grid.player.x, z: grid.player.z, distance: GRID, place: 1, settled: false,
+  }
+}
+
+const ahead = (gate, p) => (gate.x - p.x) * gate.fx + (gate.z - p.z) * gate.fz
+const turning = gate => gate.turn === 'left' || gate.turn === 'right'
+
+/** The opponent can change lanes to clear a stopped car, but can't pass
+ * through a solid body. Try both a swerve and a straight stop if boxed in. */
+function raceRival(run, dt, blocked) {
+  const { course, rival: r } = run
+  const gate = course.gates[r.splits.length]
+  if (!gate) {
+    // Keep the timing line clear for a trailing player.
+    const left = course.finish + 22 - r.distance
+    if (left <= 0 || r.speed === 0) return
+    const speed = Math.min(r.speed, Math.sqrt(36 * left))
+    const distance = r.distance + Math.min(left, speed * dt)
+    const pose = streetPose(course, distance, r.offset)
+    if (blocked(pose)) r.speed = 0
+    else Object.assign(r, pose, { distance, speed: distance >= course.finish + 22 ? 0 : speed })
+    return
+  }
+  const gap = gate.distance - r.distance
+  const tow = clamp((run.distance - r.distance) / 500, -.12, .12)
+  const peak = course.pace * (1 + tow)
+  const leg = course.legs[r.splits.length - 1]
+  const corner = leg && leg.end > r.distance && turning(course.gates[r.splits.length - 1])
+  const target = corner ? 9 : turning(gate) ? Math.min(peak, Math.sqrt(81 + 22 * gap)) : peak
+  const speed = r.speed + clamp(target - r.speed, -12 * dt, 7.5 * dt)
+  const distance = r.distance + speed * dt
+  const near = offset => [5, 11, 17].some(a => blocked(streetPose(course, r.distance + a, offset)))
+  const lane = r.lane ?? r.offset
+  r.lane = (!corner || r.speed < 2) && near(lane) && !near(PASS - lane) ? PASS - lane : lane
+  const offset = r.offset + clamp(r.lane - r.offset, -4.6 * dt, 4.6 * dt)
+  const pose = streetPose(course, distance, offset)
+  if (blocked(pose)) {
+    // Don't deadlock behind a parked car just because a forward step is blocked.
+    const slide = streetPose(course, r.distance, offset)
+    if (offset !== r.offset && !blocked(slide)) Object.assign(r, slide, { offset })
+    r.speed = 0
+    return
+  }
+  if (distance >= gate.distance) r.splits.push(run.elapsed + dt * gap / (distance - r.distance))
+  Object.assign(r, pose, { speed, distance, offset })
+}
+
+function miss(run, reason) {
+  run.stage = 'miss'
+  run.reason = reason
+}
+
+/** Called once per fixed tick after car contacts. Crossing times use the
+ * fraction of this tick on the approach side of the timing beam. */
+export function stepStreet(run, car, dt, blocked = () => false) {
+  if (run.stage === 'finish' || run.stage === 'miss' || !(dt > 0) || !Number.isFinite(dt)) return
+  if (!car || car.damage >= 1) return miss(run, 'Car out of the race')
+  const { course, splits, rival } = run
+  const delta = Math.hypot(car.x - run.x, car.z - run.z)
+  if (!Number.isFinite(delta) || delta > dt * 75 + .5) return miss(run, 'Return to the start')
+  if (run.stage === 'ready') {
+    if (delta < .0001 && !car.pedal) return
+    run.stage = 'racing'
+  }
+  const gate = course.gates[splits.length]
+  const a = ahead(gate, run), b = ahead(gate, car)
+  raceRival(run, dt, blocked)
+  run.distance = clamp(gate.distance - b, course.gates[splits.length - 1]?.distance ?? GRID, gate.distance)
+  if (a > 0 && b <= 0 && car.speed > 0) {
+    const t = a / (a - b)
+    const dx = run.x + t * (car.x - run.x) - gate.x
+    const dz = run.z + t * (car.z - run.z) - gate.z
+    if (Math.abs(dx * gate.fz - dz * gate.fx) <= gate.halfWidth + .35) {
+      splits.push(run.elapsed + dt * t)
+    }
+  }
+  run.elapsed = splits.length === course.gates.length ? splits.at(-1) : run.elapsed + dt
+  run.x = car.x
+  run.z = car.z
+  if (run.elapsed > course.limit) return miss(run, 'Time up')
+  if (splits.length === course.gates.length) {
+    run.stage = 'finish'
+    run.place = rival.splits.length === splits.length && rival.splits.at(-1) < run.elapsed ? 2 : 1
+  } else {
+    run.place = splits.length === rival.splits.length
+      ? (run.distance >= rival.distance ? 1 : 2) : (splits.length > rival.splits.length ? 1 : 2)
+  }
+}
+
+/** Give a braking cue before a turn. After crossing, keep showing that
+ * turn until the car has reached the junction instead of cueing the next one. */
+export function streetCue(run, car) {
+  const i = run.splits.length
+  const gate = run.course.gates[i]
+  if (!gate) return null
+  const previous = run.course.gates[i - 1]
+  const distance = Math.hypot(gate.x - car.x, gate.z - car.z)
+  if (ahead(gate, car) <= 0) return { turn: 'missed', distance }
+  if (previous && turning(previous) && Math.hypot(previous.x - car.x, previous.z - car.z) < 12) {
+    return { turn: previous.turn, distance: 0 }
+  }
+  const stopping = Math.max(0, car.speed ** 2 - 81) / (2 * Math.max(6, car.handling?.grip || 9))
+  const brake = turning(gate) && car.speed > 11 && distance < stopping + car.speed * .38
+  return { turn: gate.turn, distance, brake }
+}
+
+export function readStreetRecord(raw, course) {
+  try {
+    const record = JSON.parse(raw)
+    const s = record.splits
+    if (Array.isArray(s) && s.length === course.gates.length &&
+        s.every((t, i) => Number.isFinite(t) && t > (s[i - 1] || 0) && t <= course.limit)) {
+      return { splits: s, won: record.won === true }
+    }
+  } catch { /* Private and unavailable storage start with a clean grid. */ }
+  return null
+}
+
+/** Winning a second run still pays. Reporting the same finish twice cannot. */
+export function settleStreet(run, record) {
+  if (run.stage !== 'finish' || run.settled || run.splits.length !== run.course.gates.length) return null
+  run.settled = true
+  const win = run.place === 1
+  const best = !record || run.elapsed < record.splits.at(-1)
+  return {
+    cash: win ? run.course.prize : Math.ceil(run.course.prize / 5),
+    best, record: { splits: best ? [...run.splits] : record.splits, won: win || !!record?.won },
+  }
+}

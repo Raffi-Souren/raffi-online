@@ -140,7 +140,7 @@ function applyRepaintClear(shop, tuning) {
  * If heat drops to zero away from a shop, drop a compliance-owned waypoint.
  */
 function updateRepaintGuidance() {
-  if (state.mission.active) {
+  if (state.mission.active || state.navigation.waypoint?.source === 'race') {
     ownsWaypoint = false
     return
   }

@@ -5,7 +5,7 @@ import { loadPopulation, loadPopulationTemplate, appearanceForActor } from './po
 import { createCharacterAccessory } from './character-accessories.js'
 import { detailResident } from './resident-material.js'
 import { createResidentPose } from './resident-pose.js'
-import { residentDetails, residentStyle } from './resident-core.js'
+import { coversPlayer, residentDetails, residentStyle } from './resident-core.js'
 import { createFightPose } from './fight-pose.js'
 import { createKnockdownPose } from './knockdown-pose.js'
 import { scrapPose } from '../game/scrap-core.js'
@@ -130,6 +130,7 @@ export async function createNearCharacters(scene, { tier = 'medium', surfaceRoot
   function removeEntry(entry) {
     entries.delete(entry.source)
     delete entry.source.userData.populationIdentity
+    delete entry.source.userData.behindPlayer
     if (!entry.far) return
     delete entry.source.userData.presentationReplaced
     if (!entry.source.userData.actorBatched && entry.source.userData.presentationOriginalLayers !== undefined) {
@@ -183,7 +184,7 @@ export async function createNearCharacters(scene, { tier = 'medium', surfaceRoot
       capacity = nearCapacity(nextTier)
       farDistance = !capacity ? 70 : ['high', 'ultra', 'cinematic'].includes(nextTier) ? 160 : 120
     },
-    update(dt, state, camera = null, reducedMotion = false) {
+    update(dt, state, camera = null, reducedMotion = false, chaseLens = false) {
       dt = Number.isFinite(dt) ? Math.max(0, Math.min(.1, dt)) : 0
       stats.active = stats.near = stats.far = stats.proxies = stats.triangles = stats.draws = stats.bones = stats.mixerUpdates = 0; stats.sources = []
       root.visible = !state.interior && !disposed
@@ -196,6 +197,7 @@ export async function createNearCharacters(scene, { tier = 'medium', surfaceRoot
       for (const source of sources) if (!entries.has(source)) createEntry(source, state.seed)
       stats.slots = entries.size
       if (camera) { camera.updateMatrixWorld(); projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); frustum.setFromProjectionMatrix(projection) }
+      const cutaway = chaseLens && state.mode === 'foot' && camera?.isPerspectiveCamera
       const onScreen = source => {
         if (!root.visible || !visible(source) || Math.hypot(source.position.x - state.player.x, source.position.z - state.player.z) > farDistance) return false
         sphere.center.copy(source.position); sphere.center.y += .9; sphere.radius = 1.15
@@ -215,12 +217,18 @@ export async function createNearCharacters(scene, { tier = 'medium', surfaceRoot
       const ready = candidates.filter(source => entries.get(source).far && !failedNear.has(source.userData.populationIdentity))
       const selected = selectNearActors(ready, assigned, state.player, capacity, 18, 21)
       for (const entry of entries.values()) {
+        // Never change source.visible. The original actor remains present
+        // for AI, collision and replay while the camera looks through it.
+        const source = entry.source
+        const ud = source.userData
+        ud.behindPlayer = !!cutaway && !ud.knockdown && ud.animationState !== 'sit' &&
+          coversPlayer(camera.position, state.player, source.position, ud.behindPlayer)
         if (!entry.far) continue
-        const source = entry.source; source.layers.set(31)
+        source.layers.set(31)
         entry.wantNear = selected.includes(source)
         if (entry.wantNear) requestNear(entry)
         else if (entry.rig !== entry.far) swap(entry, entry.far)
-        const rig = entry.rig, shown = candidates.includes(source)
+        const rig = entry.rig, shown = candidates.includes(source) && !ud.behindPlayer
         rig.model.visible = shown
         if (entry.carriedItem !== (source.userData.carriedItem || null)) {
           entry.accessory?.dispose(); entry.carriedItem = source.userData.carriedItem || null

@@ -60,6 +60,7 @@ const keyMap = {
   KeyK: 'jump',
   KeyZ: 'slide',
   KeyN: 'boost',
+  KeyH: 'horn',
   KeyR: 'radio',
   KeyM: 'map',
   KeyP: 'phone',

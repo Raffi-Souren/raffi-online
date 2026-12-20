@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import * as THREE from 'three'
+import { createRenderPoses } from '../engine/render-poses.js'
 import { createFootJump, stepFootJump } from '../game/locomotion-core.js'
 import { createJumpFrame, traversalPose } from '../engine/loft-poses-core.js'
 import { surfaceHeight } from '../engine/ground-support.js'
@@ -13,6 +14,8 @@ globalThis.matchMedia = () => ({ matches: false })
 globalThis.window = { devicePixelRatio: 1 }
 const { data } = await import('../engine/state.js')
 const { createPlayerCharacter } = await import('../engine/player-character.js')
+const { loadPopulationTemplate } = await import('../engine/population.js')
+const { createResidentRig, disposeResidentRig } = await import('../engine/near-characters.js')
 const { makeVehicle } = await import('../gen/vehicles.js')
 const { prepareHeroVehicle } = await import('../engine/hero-vehicle.js')
 const json = name => JSON.parse(readFileSync(new URL('../data/' + name + '.json', import.meta.url)))
@@ -72,6 +75,89 @@ function soleClearance(hero) {
 }
 
 for (const tier of ['medium', 'performance']) {
+  test(tier + ' boarding from the side keeps the skater over the trucks without sitting down', async t => {
+    t.mock.method(globalThis, 'fetch', localAsset)
+    const { player, state, hero, step, joint } = await actor(t, tier)
+    state.player.x = 1
+    step(10)
+    state.mode = 'vehicle'
+    state.player.x = 0
+    player.vehicle = { kind: 'skateboard', riderVisible: true, mesh: new THREE.Group() }
+    player.group.position.y = .105
+    for (let i = 0; i < 36; i++) {
+      step()
+      assert.ok(Math.abs(joint('pelvis').x - hero.model.position.x) < .07, 'hips moved toward a car seat')
+      assert.ok(joint('pelvis').y > .8, 'rider sat down on the way to the board')
+      if (i < 20) continue
+      for (const name of ['foot_l', 'foot_r']) {
+        const ankle = joint(name)
+        assert.ok(Math.abs(ankle.x) < .04 && Math.abs(Math.abs(ankle.z) - .225) < .03)
+      }
+    }
+  })
+
+  test(tier + ' feet stay on the deck through interpolation and restore', async t => {
+    t.mock.method(globalThis, 'fetch', localAsset)
+    const { player, state, hero, step, joint } = await actor(t, tier)
+    const mesh = new THREE.Group()
+    mesh.userData.archetype = 'skateboard'
+    const scene = player.group.parent
+    scene.add(mesh)
+    player.group.name = 'player'
+    player.vehicle = { kind: 'skateboard', riderVisible: true, mesh }
+    state.mode = 'vehicle'
+    player.group.position.y = .105
+    step(30)
+    const poses = createRenderPoses()
+    poses.capture(scene)
+    mesh.position.x = player.group.position.x = .16
+    poses.apply(.25)
+    step()
+    function check(x) {
+      assert.equal(mesh.position.x, x)
+      for (const foot of ['foot_l', 'foot_r']) {
+        const point = mesh.worldToLocal(joint(foot))
+        assert.ok(Math.abs(point.x) < .04, 'foot offset: ' + point.x)
+      }
+    }
+    check(.04)
+    poses.restore()
+    hero.restoreBoardContact()
+    check(.16)
+  })
+
+  test(tier + ' a quick remount follows the rendered deck even between physics frames', async t => {
+    t.mock.method(globalThis, 'fetch', localAsset)
+    const { player, state, hero, step, joint } = await actor(t, tier)
+    const mesh = new THREE.Group()
+    const board = { kind: 'skateboard', riderVisible: true, mesh }
+    state.mode = 'vehicle'
+    player.vehicle = board
+    player.group.position.y = .105
+    step(30)
+    state.mode = 'foot'
+    player.vehicle = null
+    state.player.x = -1.6
+    step(2)
+    // A quick reversal can put the root within 12 cm while still stepping.
+    assert.ok(Math.abs(hero.model.position.x) < .12)
+    state.mode = 'vehicle'
+    player.vehicle = board
+    state.player.x = 0
+    step()
+    assert.equal(hero.stats.boardMounted, false)
+    step(20)
+    assert.equal(hero.stats.boardMounted, true)
+    // The interpolated rider proxy can still carry a lateral offset from
+    // the previous frame. The ground contact belongs to the deck.
+    player.group.position.x = -.194
+    step()
+    for (const foot of ['foot_l', 'foot_r']) {
+      const point = mesh.worldToLocal(joint(foot))
+      assert.ok(Math.abs(point.x) < .04 && Math.abs(Math.abs(point.z) - .225) < .03)
+    }
+  })
+
   test(tier + ' street gait makes sole contact at a walk, run and in between', async t => {
     t.mock.method(globalThis, 'fetch', localAsset)
     const { state, hero, step } = await actor(t, tier)
@@ -454,5 +540,50 @@ test('taking a stopped cab keeps one driver, makes hand contact, recovers and re
     assert.equal(scene.children.length, residents)
     if (player.vehicle) exitVehicle(collision)
     hero.update(1 / 60, state)
+  }
+})
+
+test('an exit roll braces on the pavement, tucks and plants both shoes on recovery', async t => {
+  t.mock.method(globalThis, 'fetch', localAsset)
+  const { hero, state, step, joint } = await actor(t, 'performance')
+  step(6)
+  const move = state.player.traversal = { roll: .45, phase: 'ground', grounded: true }
+  let hand = Infinity, low = Infinity, inverted = false
+  for (let i = 0; i <= 27; i++) {
+    move.roll = (27 - i) / 60
+    step()
+    hand = Math.min(hand, joint('hand_l').y)
+    low = Math.min(low, joint('head').y)
+    if (joint('head').y < joint('foot_l').y) inverted = true
+    assert.ok(joint('pelvis').y > .13 && joint('foot_l').y > .025 && joint('foot_r').y > .025)
+  }
+  assert.ok(hand > .035 && hand < .23 && low > .12 && inverted)
+  assert.ok(joint('head').y > 1.5 && joint('foot_r').y < .13)
+  move.roll = .225
+  step(1, true)
+  assert.equal(Math.abs(hero.model.rotation.x), 0)
+  assert.ok(joint('head').y > 1.1 && joint('foot_r').y < .13)
+})
+
+test('the sports polo covers both shoulders and the waistband through the walk', async t => {
+  t.mock.method(globalThis, 'fetch', localAsset)
+  const ray = new THREE.Raycaster(new THREE.Vector3(), new THREE.Vector3(0, -.32, 1).normalize())
+  // The baked shirt is one contiguous vertex run in each pinned GLB, even
+  // though it shares the body material with the underlying skin and trousers.
+  for (const [lod, start, end] of [['far', 678, 935], ['near', 1689, 2713]]) {
+    const rig = createResidentRig(await loadPopulationTemplate('malik', lod), { id: 'malik' }, lod)
+    t.after(() => disposeResidentRig(rig))
+    const body = rig.model.getObjectByName('malik_body_clothing')
+    const walk = rig.actions.get('walk').play()
+    for (const phase of [0, .5]) {
+      rig.mixer.setTime(walk.getClip().duration * phase)
+      rig.model.updateMatrixWorld(true)
+      body.computeBoundingSphere()
+      for (const [x, y] of [[-.21, 1.43], [.21, 1.43], [-.09, .96]]) {
+        ray.ray.origin.set(x, y + .32, -1)
+        const [hit] = ray.intersectObject(body, false)
+        assert.ok(hit && hit.face.a >= start && hit.face.a < end, `${lod} shirt pierced at ${x}, ${y} on step ${phase}`)
+      }
+    }
   }
 })

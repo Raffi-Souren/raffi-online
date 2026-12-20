@@ -1457,6 +1457,36 @@
         "#3B2438"
       ]
     ],
+    "streetRaces": [
+      {
+        "id": "heights",
+        "name": "Heights Sprint",
+        "rival": "Sol",
+        "paint": "#E16032",
+        "pace": 20,
+        "prize": 22,
+        "nodes": ["-560|-250", "-400|-250", "-260|-250", "-260|-380", "-100|-380"]
+      },
+      {
+        "id": "waterfront",
+        "name": "Waterfront Circuit",
+        "rival": "Mina",
+        "paint": "#B87BEB",
+        "pace": 22,
+        "prize": 38,
+        "nodes": ["220|300", "220|160", "220|20", "380|20", "380|160", "540|160", "540|300", "380|300", "220|300", "220|160"],
+        "loop": true
+      },
+      {
+        "id": "expressway",
+        "name": "Expressway Midnight Run",
+        "rival": "Gus",
+        "paint": "#E6B323",
+        "pace": 30,
+        "prize": 58,
+        "nodes": ["-560|20", "-400|20", "-260|20", "-100|20", "60|20", "220|20", "220|-120", "220|-250", "220|-380", "60|-380", "-100|-380"]
+      }
+    ],
     "sprint": {
       "seconds": 90,
       "start": {
