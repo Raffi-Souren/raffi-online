@@ -17,7 +17,8 @@ import {
   LANES, SET, createSet, tapLane, stepSet, visibleNotes, setSummary,
   crowdBars, resumeShift, secondsPerBeat, lengthBeats, sectionAt,
 } from './set-time-core.js'
-import { clubChart, clubBar } from './club-core.js'
+import { openCypher, updateCypher, cypherFrame, closeCypher } from './cypher.js'
+import { floorResponse, clubChart, clubBar } from './club-core.js'
 import { SONG, INSTRUMENTS, barEvents } from './set-time-song.js'
 
 const LANE_COLORS = ['#39E6FF', '#FFC94A', '#FF3D8A']
@@ -64,6 +65,15 @@ export function initSetTime() {
     // Enter or Space on a focused pad (a click with no pointer behind it).
     pad.addEventListener('click', (event) => { if (event.detail === 0) press(lane) })
   }
+  els.cypher = $('st-cypher')
+  els.cypher?.addEventListener('click', () => {
+    if (!open?.bookings || open.phase !== 'ready') return
+    els.root.classList.add('hidden')
+    openCypher(() => {
+      els.root.classList.remove('hidden')
+      els.cypher.focus({ preventScroll: true })
+    })
+  })
   els.booking?.addEventListener('change', chooseBooking)
   els.back?.addEventListener('click', () => { if (open?.bookings && open.phase === 'ready') closeSetTime() })
   els.start?.addEventListener('click', () => begin())
@@ -112,7 +122,8 @@ export function openSetTime({ bars = SET.bars, venue = 'THE CLUB', onEnd = null,
   }
   if (els.station) els.station.textContent = `${venue} · ${SONG.title} · ${SONG.bpm} BPM`
   if (els.readyLine) els.readyLine.textContent = `${bars} bars of ${titleCase(SONG.title)}. Every record is a hit in the band: Deck A the bass, FX the snare, Deck B the keys and horns. Hit each one as it lands and the part plays; miss and it drops out. Keep the room up.`
-  els.booking.hidden = els.back.hidden = !bookings
+  els.root.classList.toggle('live-booth', !!bookings)
+  els.cypher.hidden = els.booking.hidden = els.back.hidden = !bookings
   els.heading.textContent = bookings ? 'Pick your set' : 'Your set.'
   if (bookings) {
     els.booking.replaceChildren(...bookings.map(s => new Option(titleCase(s.title) + ' · ' + s.bpm + ' BPM', s.id)))
@@ -148,6 +159,8 @@ function chooseBooking() {
 /** Closes without a verdict (the mission was torn down underneath it). */
 export function closeSetTime() {
   if (!open) return
+  closeCypher()
+  els.root.classList.remove('live-booth')
   open = null
   els.root?.classList.add('hidden')
   stopTrack(0.3)
@@ -253,7 +266,7 @@ function press(lane) {
 }
 
 function onKey(event) {
-  if (!open) return
+  if (!open || cypherFrame()) return
   const code = event.code
   if (code === 'Escape' || code === 'KeyP') {
     event.preventDefault(); event.stopImmediatePropagation()
@@ -275,6 +288,7 @@ function onKey(event) {
 }
 
 function onKeyUp(event) {
+  if (cypherFrame()) return
   if (open && (KEYS.has(event.code) || event.code === 'Escape')) event.stopImmediatePropagation()
 }
 
@@ -302,7 +316,13 @@ function pollPad() {
 // ------------------------------------------------------------- the frame ---
 
 /** One frame while the set is up: time, misses, the end, and the picture. */
+export function liveFloor() {
+  if (!open?.bookings) return null
+  return cypherFrame() || (open.phase === 'playing' ? floorResponse(open.set, open.lastBeat) : null)
+}
+
 export function updateSetTime() {
+  if (cypherFrame()) return updateCypher()
   if (!open) return
   pollPad()
   const beat = open.phase === 'ready' ? -SET.countIn - 4
@@ -430,7 +450,7 @@ function lerp(a, b, t) { return a + (b - a) * t }
 function layout(width, height) {
   const padH = Math.max(96, Math.min(150, height * 0.2))
   const hitY = height - padH
-  const topY = Math.max(64, height * 0.16)
+  const topY = Math.max(64, height * (open?.bookings ? .37 : .16))
   const bottomW = Math.min(width * 0.94, 560)
   const topW = bottomW * 0.34
   return { width, height, padH, hitY, topY, bottomW, topW, cx: width / 2 }
@@ -471,31 +491,35 @@ function draw(beat) {
   const section = beat >= 0 ? sectionAt(Math.floor(beat / 4), open.set.bars) : 'intro'
   const hot = section === 'drop' ? 1 : section === 'build' ? 0.6 : 0.35
 
-  // The room: dark, purple, the lights going.
-  const bg = c.createLinearGradient(0, 0, 0, L.height)
-  bg.addColorStop(0, '#1d0b2b')
-  bg.addColorStop(0.55, '#0e0718')
-  bg.addColorStop(1, '#06040b')
-  c.fillStyle = bg
-  c.fillRect(0, 0, L.width, L.height)
-  c.save()
-  c.globalCompositeOperation = 'lighter'
-  for (let i = 0; i < 4; i++) {
-    const fromX = i % 2 ? L.width * 0.08 : L.width * 0.92
-    const sway = reduced ? 0.25 : Math.sin(now * (0.5 + i * 0.13) + i * 1.7) * 0.55
-    const angle = Math.PI / 2 + (i % 2 ? -0.45 : 0.45) + sway
-    const reach = L.height * 1.1
-    const spread = 0.12
-    c.fillStyle = hexA(LANE_COLORS[i % LANES], (0.05 + 0.07 * pulse * hot) * (0.6 + crowd * 0.6))
-    c.beginPath()
-    c.moveTo(fromX, -10)
-    c.lineTo(fromX + Math.cos(angle - spread) * reach, -10 + Math.sin(angle - spread) * reach)
-    c.lineTo(fromX + Math.cos(angle + spread) * reach, -10 + Math.sin(angle + spread) * reach)
-    c.closePath()
-    c.fill()
+  if (open.bookings) {
+    c.clearRect(0, 0, L.width, L.height)
+  } else {
+    // The room: dark, purple, the lights going.
+    const bg = c.createLinearGradient(0, 0, 0, L.height)
+    bg.addColorStop(0, '#1d0b2b')
+    bg.addColorStop(0.55, '#0e0718')
+    bg.addColorStop(1, '#06040b')
+    c.fillStyle = bg
+    c.fillRect(0, 0, L.width, L.height)
+    c.save()
+    c.globalCompositeOperation = 'lighter'
+    for (let i = 0; i < 4; i++) {
+      const fromX = i % 2 ? L.width * 0.08 : L.width * 0.92
+      const sway = reduced ? 0.25 : Math.sin(now * (0.5 + i * 0.13) + i * 1.7) * 0.55
+      const angle = Math.PI / 2 + (i % 2 ? -0.45 : 0.45) + sway
+      const reach = L.height * 1.1
+      const spread = 0.12
+      c.fillStyle = hexA(LANE_COLORS[i % LANES], (0.05 + 0.07 * pulse * hot) * (0.6 + crowd * 0.6))
+      c.beginPath()
+      c.moveTo(fromX, -10)
+      c.lineTo(fromX + Math.cos(angle - spread) * reach, -10 + Math.sin(angle - spread) * reach)
+      c.lineTo(fromX + Math.cos(angle + spread) * reach, -10 + Math.sin(angle + spread) * reach)
+      c.closePath()
+      c.fill()
+    }
+    c.restore()
+    drawCrowd(c, L, beat, now, crowd, pulse)
   }
-  c.restore()
-  drawCrowd(c, L, beat, now, crowd, pulse)
 
   // The highway: three lanes from the crowd down to the decks.
   const top = project(L, SET.leadSeconds)

@@ -100,3 +100,15 @@ test('guests move in batches only inside, room reuses its guests and the entranc
   leaveClub()
   batcher.dispose()
 })
+
+test('the dance floor and booth lights answer hit streaks, then cool off after a miss', async () => {
+  const { floorResponse } = await import('../game/club-core.js')
+  const first = floorResponse({ crowd: .85, combo: 0 }, 0)
+  const hot = floorResponse({ crowd: .85, combo: 8 }, 4)
+  assert.ok(hot.energy > first.energy)
+  assert.equal(first.cheer, false)
+  assert.equal(hot.cheer, true)
+  assert.equal(floorResponse({ crowd: .85, combo: 8 }, 6).cheer, false)
+  assert.equal(floorResponse({ crowd: .85, combo: 0 }, 8).cheer, false)
+  assert.equal(floorResponse({ crowd: 1, combo: 100 }, 16).energy, 1)
+})

@@ -46,6 +46,13 @@ export function clubBar(slot, bar) {
   return events.sort((a, b) => a.step - b.step)
 }
 
+// The room follows the run of clean records. Never fake the response
+// just because the song reached a drop.
+export function floorResponse({ crowd, combo }, beat) {
+  const energy = Math.min(1, crowd * .62 + Math.min(1, combo / 8) * .38)
+  return { beat, energy, cheer: combo >= 4 && energy > .65 && beat % 4 < 2 }
+}
+
 export function clubChart(slot) {
   if (slot.id === SONG.id) return songChart(slot.bars).map(({ beat, lane }, id) => ({ id, beat, lane }))
   return Array.from({ length: slot.bars }, (_, bar) => clubBar(slot, bar))

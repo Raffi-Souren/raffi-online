@@ -94,8 +94,8 @@ import { initStorefronts, updateStorefronts, storefrontContext, storefrontsSnaps
 import { initShops, shopContext, openShop, hideShop, isShopOpen, updateShops, shopsSnapshot } from '../game/shops.js'
 import { initUpstate, rideTrain, digContext, dig, upstateSnapshot } from '../game/upstate.js'
 import { initDjGig, boothContext, startSet, endSet, isSetOpen, updateDjGig, djSnapshot } from '../game/dj-gig.js'
-import { clubContext, enterClub, leaveClub, playClub, updateClub, danceBeat } from '../game/club.js'
-import { initSetTime, isSetTimeOpen, updateSetTime, setTimeSnapshot, debugPlaySetTime, debugSetTimePress } from '../game/set-time.js'
+import { boothView, clubContext, enterClub, leaveClub, playClub, updateClub, danceBeat } from '../game/club.js'
+import { liveFloor, initSetTime, isSetTimeOpen, updateSetTime, setTimeSnapshot, debugPlaySetTime, debugSetTimePress } from '../game/set-time.js'
 import { initLife, updateLife, coffeeContext, buyCoffee, lifeSnapshot, notePhoto, pay, payFine, walletCash } from '../game/life.js'
 import { initGigs, updateGigs, gigContext, startGig, dropGig, gigSnapshot } from '../game/gigs.js'
 import { initPhoto, showPhoto, hidePhoto, isPhotoOpen, photoCamera, snapPhoto, photoSnapshot } from '../game/photo.js'
@@ -131,6 +131,7 @@ const embedded = window.parent !== window
 const host = createHostActivity(!embedded || window.frameElement?.getAttribute('aria-hidden') !== 'true')
 let graphicsFailed = false
 const firstFrame = createFirstFrameGate(window, () => host.active, () => graphicsFailed)
+let boothAt = -Infinity
 let actorBatcher = null
 let playerCharacter = null
 let nearCharacters = null
@@ -1556,6 +1557,22 @@ function loop(now) {
   if (isSetTimeOpen()) {
     simulation.reset()
     updateSetTime()
+    const floor = liveFloor()
+    // The hands and audio run on every frame. Budget the optional reverse
+    // angle separately, leaving the quality governor on the street clock.
+    if (floor && state.interior?.id === 'club-floor' && now - boothAt >= (aspect < 1 ? 65 : 45)) {
+      const booth = boothView(activeInterior(), floor, aspect)
+      const wasVisible = playerCharacter.model.visible
+      playerCharacter.model.visible = false
+      try {
+        nearCharacters?.update(Math.min(.1, (now - boothAt) / 1000), state, booth, cam.reducedMotion)
+        actorBatcher?.update(booth)
+        renderFrame(booth)
+        boothAt = now
+      } finally {
+        playerCharacter.model.visible = wasVisible
+      }
+    }
     updateAudio({ dialogue: false, vehicle: null })
     endInputFrame()
     return

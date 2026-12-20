@@ -3,7 +3,7 @@
   "author": "Raffi World project",
   "version": 1,
   "license": "CC0-1.0",
-  "provenance": "Original procedural venue, crowd choreography and three original synthesized charts. No samples or external downloads.",
+  "provenance": "Original procedural venue, crowd choreography and three synthesized charts and an original three-round beat battle. No samples or external downloads.",
   "scope": "New artwork and music only. Existing instruments, Union St Strut, code, character rigs and atlas retain their existing terms.",
   "sources": [
     {
@@ -13,13 +13,28 @@
     },
     {
       "path": "game/club.js",
-      "bytes": 6187,
-      "sha256": "e0a92b7f59e244e564592bc824343f947313ea82346ec4d79367753744801d68"
+      "bytes": 8969,
+      "sha256": "cc151d125e8b9a8827a0ed27c801bbc4d3caae077cf504eedda879e8c057f8c5"
     },
     {
       "path": "game/club-core.js",
-      "bytes": 4573,
-      "sha256": "b1885a424aeac44e09c43931ea9512b105109dbb2383f34a61eee2c2d23a1d4a"
+      "bytes": 4893,
+      "sha256": "95d15e8dc3569ee2caa747531c1cd4067688b119cd95fb1e1d3554ff57b3419f"
+    },
+    {
+      "path": "engine/club-pose.js",
+      "bytes": 2905,
+      "sha256": "0070fccdeb1d2356efddac7db07bbc78fe43deeea3fc0182a5515166047e21a1"
+    },
+    {
+      "path": "game/cypher-core.js",
+      "bytes": 2700,
+      "sha256": "b9415911f60c2586d73b98fb8a28402d0a9149a49fbdd806a21d9daf13d9b85f"
+    },
+    {
+      "path": "game/cypher.js",
+      "bytes": 7388,
+      "sha256": "5963e49ec458af965ae32b0f6538b89efbe48d70d84d6da438e97fc9094897ac"
     }
   ]
 }

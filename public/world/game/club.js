@@ -20,7 +20,12 @@ function fillRoom(room, materials, atlas) {
     const mesh = makePed(data.npcs, arch, 'club-' + i, materials.actor, atlas, data.blocks.vertexLighting, { jacket: true })
     // These are indoor guests, not part of the outdoor pedestrian pool.
     mesh.name = 'club:' + guest.role
-    mesh.userData.clubGuest = true
+    const appearanceId = ['ari', 'inez', 'kai', 'malik', 'noah', 'owen', 'rosa', 'sam'][i % 8]
+    Object.assign(mesh.userData, {
+      clubGuest: true, appearanceId, appearanceSeed: 'club-' + i, animationSpeed: 0,
+      animationState: guest.role === 'talk' || guest.role === 'bar' ? 'talk' : 'idle',
+      clubPose: { index: i, role: guest.role, step: 0, energy: 0, cheer: false },
+    })
     mesh.position.set(guest.x, .05, guest.z)
     mesh.rotation.y = guest.yaw
     room.group.add(mesh)
@@ -40,7 +45,25 @@ function fillRoom(room, materials, atlas) {
   for (let i = 0; i < 6; i++) shafts.setColorAt(i, new THREE.Color(i % 2 ? '#fe668e' : '#4ae8fb'))
   shafts.frustumCulled = false
   room.group.add(shafts)
-  room.club = { guests, shafts, pivot: new THREE.Object3D() }
+  // Each moving fan is a single segment batch. Avoid extra shadow passes.
+  const lines = [], colors = []
+  for (const s of [-1, 1]) {
+    for (let i = 0; i < 13; i++) {
+      lines.push(s * 8, 0, 0, s * (i - 10), 1.6 + .13 * i, 42)
+      const color = new THREE.Color(i % 3 ? '#6fffcf' : '#f885a2')
+      colors.push(...color.toArray(), ...color.multiplyScalar(.28).toArray())
+    }
+  }
+  const fans = new THREE.BufferGeometry()
+  fans.setAttribute('position', new THREE.Float32BufferAttribute(lines, 3))
+  fans.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3))
+  const beams = new THREE.LineSegments(fans, new THREE.LineBasicMaterial({
+    vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+  }))
+  beams.position.set(0, 3.6, -20.9)
+  room.group.add(beams)
+  const booth = new THREE.PerspectiveCamera(50, 1, .1, 600)
+  room.club = { guests, shafts, beams, booth, pivot: new THREE.Object3D() }
 }
 
 export function enterClub(room, materials, atlas, cleared) {
@@ -109,28 +132,59 @@ export function danceBeat() {
   return danceUntil > state.time && state.interior?.id === 'club-floor' ? beat * Math.PI : null
 }
 
-export function updateClub(room) {
+// Cut to the other side of the decks. The band plays against the song
+// clock while the street, quests, radio and player stay frozen.
+export function boothView(room, frame, aspect) {
+  updateClub(room, frame)
+  const { booth } = room.club
+  booth.aspect = aspect
+  booth.fov = aspect < 1 ? 58 : 43
+  booth.updateProjectionMatrix()
+  booth.position.set(0, 2.12, -22.7)
+  booth.lookAt(0, aspect < 1 ? -.78 : -.18, -14)
+  return booth
+}
+
+export function updateClub(room, frame = null) {
   if (!room?.club) return
-  const { guests, shafts, pivot } = room.club
+  const { guests, shafts, beams, pivot } = room.club
   if (state.player.speed > .2) danceUntil = 0
-  beat = state.radio.beat + state.radio.beatPhase
+  beat = frame?.beat ?? (state.radio.beat + state.radio.beatPhase)
   const phase = cam.reducedMotion ? 0 : beat * Math.PI
-  const cheer = state.time < cheerUntil
+  const cheer = frame?.cheer ?? (state.time < cheerUntil)
+  const energy = cam.reducedMotion ? .28 : frame?.energy ?? (cheer ? 1 : .44)
+  const tide = (1 + Math.cos(phase)) * .5
+  beams.rotation.x = .035 + .05 * Math.sin(phase * .25)
+  beams.material.opacity = .17 + energy * (.19 + .25 * tide)
+  shafts.material.opacity = .52 + energy * (.56 + .66 * tide)
   for (const [i, guest] of guests.entries()) {
     const { mesh, x, z, yaw, role } = guest
     const near = Math.max(0, 1.4 - Math.hypot(state.player.x - x, state.player.z - z))
-    const step = phase + i * .43
+    const step = phase * (i % 5 ? 1 : .5) + (i % 2) * Math.PI + .52 * Math.sin(i * 11)
     const sway = Math.sin(step), bounce = Math.cos(step * 2)
     const moving = role === 'dance'
     // Step toward the outside of the aisle to give the player space.
     mesh.position.x = x + (moving ? .14 * sway : 0) + (x && moving ? Math.sign(x) * near * .68 : 0)
+    mesh.position.z = z
     mesh.rotation.y = yaw + .18 * sway
+    if (frame && moving) {
+      // Bring friends up to the decks for a set. Rows are staggered so
+      // shorter audience members have a sightline from the second row.
+      const seat = i - 2 - (i >= 17 ? 3 : 0), col = seat % 6, row = Math.floor(seat / 6)
+      mesh.position.x = (col - 2.5) * (1.02 + row * .22) + .32 * (row % 2) + .12 * sway
+      mesh.position.z = -19.8 + row * 1.34 + Math.sin(i * 7) * .3
+      mesh.rotation.y = Math.PI + Math.atan2(mesh.position.x, mesh.position.z + 23) + .16 * sway
+    }
+    const dance = mesh.userData.clubPose
+    dance.step = step
+    dance.energy = energy
+    dance.cheer = cheer && !cam.reducedMotion
     const { instancePose: pose, instanceBody: body } = mesh.userData
     pose[0] = moving ? .18 * sway : 0
     pose[1] = -pose[0]
-    const lift = moving && cheer ? 1.7 : .14 + (moving && i % 4 === 0 ? 1.6 * Math.max(0, sway) : 0)
+    const lift = moving && dance.cheer ? 1.7 : .14 + (moving && i % 4 === 0 ? 1.6 * Math.max(0, sway) : 0)
     pose[2] = role === 'dj' ? -1.26 + .18 * sway : -lift - .32 * sway
-    pose[3] = role === 'dj' ? -.95 - .2 * bounce : (cheer && moving ? -1.85 : -.42) + .22 * sway
+    pose[3] = role === 'dj' ? -.95 - .2 * bounce : (dance.cheer && moving ? -1.85 : -.42) + .22 * sway
     body[0] = moving ? .021 * bounce : 0
     body[1] = .13 * bounce
   }

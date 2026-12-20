@@ -6,6 +6,7 @@ import { createCharacterAccessory } from './character-accessories.js'
 import { detailResident } from './resident-material.js'
 import { createResidentPose } from './resident-pose.js'
 import { coversPlayer, residentDetails, residentStyle } from './resident-core.js'
+import { createClubPose } from './club-pose.js'
 import { createFightPose } from './fight-pose.js'
 import { createKnockdownPose } from './knockdown-pose.js'
 import { scrapPose } from '../game/scrap-core.js'
@@ -143,6 +144,7 @@ export async function createNearCharacters(scene, { tier = 'medium', surfaceRoot
   function swap(entry, rig) {
     if (entry.rig === rig) return
     const old = entry.rig, action = old.actions.get(old.current)
+    old.club?.restore()
     old.resident?.restore()
     const phase = action ? action.time / action.getClip().duration % 1 : 0
     selectAction(rig, old.current || 'idle', phase)
@@ -164,6 +166,7 @@ export async function createNearCharacters(scene, { tier = 'medium', surfaceRoot
     }).finally(() => { entry.pending = null })
   }
   function floorOffset(entry) {
+    if (entry.source.userData.clubGuest) return 0
     const p = entry.source.position, cache = entry.floor
     if (Math.hypot(p.x - cache.x, p.z - cache.z) < .3 && Math.abs(p.y - cache.y) < .05) return cache.offset
     Object.assign(cache, { x: p.x, y: p.y, z: p.z, offset: 0 })
@@ -187,11 +190,12 @@ export async function createNearCharacters(scene, { tier = 'medium', surfaceRoot
     update(dt, state, camera = null, reducedMotion = false, chaseLens = false) {
       dt = Number.isFinite(dt) ? Math.max(0, Math.min(.1, dt)) : 0
       stats.active = stats.near = stats.far = stats.proxies = stats.triangles = stats.draws = stats.bones = stats.mixerUpdates = 0; stats.sources = []
-      root.visible = !state.interior && !disposed
+      const club = state.interior?.id === 'club-floor'
+      root.visible = (!state.interior || club) && !disposed
       if (disposed) return stats
       const sources = []
       scene.traverse(source => {
-        if (!source.userData.clubGuest && source.userData.rig === 'biped' && source.parent?.name !== 'player' && (ALLOWED.has(source.userData.arch) || source.userData.npcId)) sources.push(source)
+        if ((!source.userData.clubGuest || club) && source.userData.rig === 'biped' && source.parent?.name !== 'player' && (ALLOWED.has(source.userData.arch) || source.userData.npcId)) sources.push(source)
       })
       for (const entry of entries.values()) if (!sources.includes(entry.source)) removeEntry(entry)
       for (const source of sources) if (!entries.has(source)) createEntry(source, state.seed)
@@ -199,7 +203,7 @@ export async function createNearCharacters(scene, { tier = 'medium', surfaceRoot
       if (camera) { camera.updateMatrixWorld(); projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); frustum.setFromProjectionMatrix(projection) }
       const cutaway = chaseLens && state.mode === 'foot' && camera?.isPerspectiveCamera
       const onScreen = source => {
-        if (!root.visible || !visible(source) || Math.hypot(source.position.x - state.player.x, source.position.z - state.player.z) > farDistance) return false
+        if (!!source.userData.clubGuest !== club || !root.visible || !visible(source) || Math.hypot(source.position.x - state.player.x, source.position.z - state.player.z) > farDistance) return false
         sphere.center.copy(source.position); sphere.center.y += .9; sphere.radius = 1.15
         return !camera || frustum.intersectsSphere(sphere)
       }
@@ -269,6 +273,7 @@ export async function createNearCharacters(scene, { tier = 'medium', surfaceRoot
           rig.model.position.sub(hipLift)
         }
         if(rig.flinchBone && rig.flinchRest)rig.flinchBone.quaternion.copy(rig.flinchRest)
+        rig.club?.restore()
         rig.resident?.restore()
         rig.knockPose?.restore()
         rig.fightPose?.restore()
@@ -285,7 +290,16 @@ export async function createNearCharacters(scene, { tier = 'medium', surfaceRoot
         const scrap=source.userData.scrap
         if(floored){rig.knockPose ||= createKnockdownPose(rig.model);rig.knockPose.update(knock,groundFrame)}
         else if(scrap){rig.fightPose ||= createFightPose(rig.model);rig.fightPose.update(scrapPose(scrap,state.time))}
-        if (rig.resident) {
+        if (ud.clubPose) {
+          rig.club ||= createClubPose(rig.model)
+          rig.club.update(ud.clubPose)
+          for (const m of rig.materials) {
+            if (m.emissive) {
+              m.emissive.setHex(ud.clubPose.index % 3 ? 0xb0174b : 0x076b94)
+              m.emissiveIntensity = .08 + .22 * ud.clubPose.energy
+            }
+          }
+        } else if (rig.resident) {
           const extra = rig.resident.update(animation, entry.speed, state.time || 0, dt, reducedMotion, floored || scrap || rig.flinchRest)
           if (extra) { stats.triangles += extra; stats.draws++ }
         }
