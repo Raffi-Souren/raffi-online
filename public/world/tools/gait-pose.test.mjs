@@ -81,7 +81,7 @@ for (const tier of ['medium', 'performance']) {
     step(10)
     state.mode = 'vehicle'
     state.player.x = 0
-    player.vehicle = { kind: 'skateboard', riderVisible: true }
+    player.vehicle = { kind: 'skateboard', riderVisible: true, mesh: new THREE.Group() }
     player.group.position.y = .105
     for (let i = 0; i < 36; i++) {
       step()
@@ -92,6 +92,38 @@ for (const tier of ['medium', 'performance']) {
         const ankle = joint(name)
         assert.ok(Math.abs(ankle.x) < .04 && Math.abs(Math.abs(ankle.z) - .225) < .03)
       }
+    }
+  })
+
+  test(tier + ' a quick remount follows the rendered deck even between physics frames', async t => {
+    t.mock.method(globalThis, 'fetch', localAsset)
+    const { player, state, hero, step, joint } = await actor(t, tier)
+    const mesh = new THREE.Group()
+    const board = { kind: 'skateboard', riderVisible: true, mesh }
+    state.mode = 'vehicle'
+    player.vehicle = board
+    player.group.position.y = .105
+    step(30)
+    state.mode = 'foot'
+    player.vehicle = null
+    state.player.x = -1.6
+    step(2)
+    // A quick reversal can put the root within 12 cm while still stepping.
+    assert.ok(Math.abs(hero.model.position.x) < .12)
+    state.mode = 'vehicle'
+    player.vehicle = board
+    state.player.x = 0
+    step()
+    assert.equal(hero.stats.boardMounted, false)
+    step(20)
+    assert.equal(hero.stats.boardMounted, true)
+    // The interpolated rider proxy can still carry a lateral offset from
+    // the previous frame. The ground contact belongs to the deck.
+    player.group.position.x = -.194
+    step()
+    for (const foot of ['foot_l', 'foot_r']) {
+      const point = mesh.worldToLocal(joint(foot))
+      assert.ok(Math.abs(point.x) < .04 && Math.abs(Math.abs(point.z) - .225) < .03)
     }
   })
 

@@ -380,7 +380,16 @@ export async function createPlayerCharacter(player, { tier = 'medium', surfaceRo
         target.set(0, vehicle.riderHeight, 0).applyQuaternion(rotation).add(vehicle.mesh.position)
       } else if (vehicle) {
         target.copy(player.group.position)
-        if (skating) target.y += .022 + Math.max(0, (player.skatePose?.riderHop || 0) - (player.skatePose?.boardHop || 0))
+        if (skating) {
+          // Remounts can interpolate the rider from the dismount point
+          // while the deck is already stationary. Only a spill should
+          // slide the deck sideways from under the rider.
+          if (!player.skateLanding) {
+            target.x = vehicle.mesh.position.x
+            target.z = vehicle.mesh.position.z
+          }
+          target.y += .022 + Math.max(0, (player.skatePose?.riderHop || 0) - (player.skatePose?.boardHop || 0))
+        }
         rotation.copy(player.group.quaternion)
       } else {
         // Once above street level the controller already owns the floor. A
@@ -402,6 +411,7 @@ export async function createPlayerCharacter(player, { tier = 'medium', surfaceRo
         else visual.position.copy(target)
         if (fraction === 1) transition = null
       } else visual.position.copy(target)
+      stats.boardMounted = skating && !transition
       if (seat || bar) visual.quaternion.copy(rotation)
       else visual.quaternion.slerp(rotation, 1 - Math.exp(-18 * dt))
       interactionTime = Math.max(0, interactionTime - dt)

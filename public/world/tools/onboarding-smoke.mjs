@@ -958,7 +958,9 @@ await mobile.waitForFunction(async () => {
   const { player } = await import('/world/game/player.js')
   const { gfx } = await import('/world/engine/render.js')
   const { x, z } = gfx.scene.getObjectByName('player-character').position
-  return player.vehicle?.kind === 'skateboard' && Math.hypot(x - player.vehicle.x, z - player.vehicle.z) < .12
+  // On a quick remount the root can already be close during the exit.
+  return player.vehicle?.kind === 'skateboard' && window.RAFFI_WORLD.characterStats().boardMounted &&
+    Math.hypot(x - player.vehicle.x, z - player.vehicle.z) < .12
 }, null, { timeout: STEP_TIMEOUT })
 // Let the last interpolated poses reach the compositor. Test both
 // rendered ankles against the actual deck, independent of controller position.
