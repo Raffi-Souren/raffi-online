@@ -195,6 +195,7 @@ export function initHicks({ scene, graph, vehicles, panel, available, resetClock
       x, z, y: 0, yaw, speed: 0, lateral: 0, angularVel: 0,
       slip: 0, steeringAngle: 0, wheel: 0, lastImpact: 0, stuckFrames: 0,
       groundRoll: 0, groundPitch: 0, longitudinalAccel: 0, lateralAccel: 0,
+      nitro: 1,
     })
     v.tireSupport?.fill(0)
     v.bumperSupport?.fill(0)

@@ -260,3 +260,49 @@ test('a thumb steering hard never brakes by sagging, and a held GAS owns the ped
   assert.ok(input.brake > 0.5, String(input.brake))
   pointer(elements.zone, 'pointerup', 1)
 })
+
+test('sliding up on GAS spends nitrous without stealing steering or releasing the gas pedal', () => {
+  resetInput()
+  const before = state.mode
+  state.mode = 'vehicle'
+  try {
+    pointer(elements.zone, 'pointerdown', 22)
+    pointer(elements.zone, 'pointermove', 22, 112, 80)
+    pointer(elements.action, 'pointerdown', 23)
+    for (const [y, boost] of [[78, false], [42, true], [58, true], [72, false], [10, true]]) {
+      pointer(elements.action, 'pointermove', 23, 60, y)
+      updateInput('vehicle', 'car')
+      assert.equal(input.throttle, 1)
+      assert.ok(input.drive.x > .9)
+      assert.equal(input.boost, boost)
+    }
+    pointer(elements.action, 'pointercancel', 23)
+    updateInput('vehicle', 'car')
+    assert.equal(input.boost, false)
+    assert.equal(input.throttle, 0)
+    pointer(elements.action, 'pointerdown', 24)
+    pointer(elements.action, 'pointermove', 24, 60, 20)
+    resetInput()
+    pointer(elements.action, 'pointermove', 24, 60, 10)
+    updateInput('vehicle', 'car')
+    assert.equal(input.boost, false)
+  } finally {
+    state.mode = before
+    resetInput()
+  }
+})
+
+test('Shift and N both request boost in a car, neither arms a board or scooter', () => {
+  resetInput()
+  for (const code of ['ShiftLeft', 'ShiftRight', 'KeyN']) {
+    keyboard('keydown', code)
+    for (const kind of ['skateboard', 'scooter', 'car']) {
+      updateInput('vehicle', kind)
+      assert.equal(input.boost, kind === 'car')
+    }
+    keyboard('keyup', code)
+    updateInput('vehicle', 'car')
+    assert.equal(input.boost, false)
+  }
+  resetInput()
+})

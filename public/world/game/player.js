@@ -24,6 +24,7 @@ import { KNOCKDOWN, shouldKnockDown, startKnockdown, knockdownEnds } from './kno
 import { feelBump, feelCarImpact, feelProp } from './feel.js'
 import { CAR_HIT, carHitsPeople, canRunOver, sweptCarContact, planCarNudge, carSidestep, planCarHit, carHitLine } from './car-hit-core.js'
 import { damagedHandling as handlingWhenDamaged, damagedControls } from './car-damage-core.js'
+import { startDrive, openNitro, stepDriveBonus } from './drive-bonus-core.js'
 
 const WALK_SPEED = 2.8
 const PLAYER_RADIUS = 0.45
@@ -209,6 +210,7 @@ export function enterVehicle(v, handoff = null) {
   player.blockedTime = 0
   v.occupied = true
   v.driven = true
+  if (v.kind === 'car') Object.assign(v, startDrive(v.nitro))
   v.recoil = 0
   v.brakeHold = false
   v.brakePressure = 0
@@ -298,6 +300,7 @@ export function exitVehicle(collisionWorld = null) {
   state.player.vz = 0
   state.player.speed = 0
   v.occupied = false
+  if (v.kind === 'car') Object.assign(v, startDrive(v.nitro))
   v.speed = 0
   v.lateral = 0
   v.angularVel = 0
@@ -374,9 +377,9 @@ export function restoreLoftSurface(surfaceId, x, z, yaw, route) {
  * @param input  the shared input struct
  * @param world  CollisionWorld
  */
-export function updatePlayer(dt, input, world, beatPhase) {
+export function updatePlayer(dt, input, world, beatPhase, traffic = []) {
   if (state.mode === 'vehicle' && player.vehicle) {
-    updateDriving(dt, input, world, beatPhase)
+    updateDriving(dt, input, world, beatPhase, traffic)
     return
   }
   updateWalking(dt, input, world, beatPhase)
@@ -560,7 +563,7 @@ export function settlePlayerContacts(world) {
   syncPlayerVisual()
 }
 
-function updateDriving(dt, input, world, beatPhase = 0) {
+function updateDriving(dt, input, world, beatPhase = 0, traffic) {
   const v = player.vehicle
   if (player.grind) {
     const ride=stepGrind(player.grind,dt,input.move.x,input.brake)
@@ -645,7 +648,9 @@ function updateDriving(dt, input, world, beatPhase = 0) {
   const ridingAir = v.kind === 'skateboard' && ((tricking && !player.trick.contact) || player.skateLanding?.fromRail)
   const contactWorld=ridingAir?{query:(x,z,r,out)=>world.query(x,z,r,out).filter(c=>c.tag!=='skate-rail')}:world
   const handling = car ? damagedHandling(v) : v.handling
-  stepVehicle(v, handling, car ? damagedControls(ctl, handling) : ctl, dt, contactWorld, bodies)
+  const pedals = car ? damagedControls(ctl, handling) : ctl
+  if (car) v.boosting = openNitro(v, pedals, input.boost)
+  stepVehicle(v, handling, pedals, dt, contactWorld, bodies)
   if (incoming) resolvePedestrians(v, incoming, people, dt)
   else player.sidesteps.clear()
   if (car && v.lastCollider && v.lastImpact > .8) {
@@ -660,6 +665,14 @@ function updateDriving(dt, input, world, beatPhase = 0) {
     // The map edge has no collider. Count the blocked speed as an impact
     // so a board pressed against it can't collect points without moving.
     v.lastImpact = Math.max(v.lastImpact, Math.hypot(v.x - bounded.x, v.z - bounded.z) / dt)
+  }
+  if (car) {
+    const clipped = v.x !== bounded.x || v.z !== bounded.z
+    Object.assign(v, stepDriveBonus(v, traffic, state.time, dt, clipped || v.lastPersonAt === state.time))
+    if (v.nearMiss) {
+      bus.emit('sfx', { id: 'close-pass', pan: -.8 * v.nearMiss })
+      bus.emit('toast', 'NEAR MISS · +NOS')
+    } else if (v.driftExit) bus.emit('toast', 'CLEAN DRIFT · +NOS')
   }
   v.x = bounded.x
   v.z = bounded.z
@@ -788,6 +801,7 @@ function resolvePedestrians(v, car, people, dt) {
     if (!sweptCarContact(car, v, body)) continue
     // A gentle first contact owns this pass, even if the car crosses the
     // knockdown threshold while the resident is still stepping clear.
+    v.lastPersonAt = now
     hitAt.set(mesh, now)
     bumpedAt.set(mesh, now)
     if (!fast) {

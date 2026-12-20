@@ -244,7 +244,10 @@ export function buildBrownstoneRow(set, atlas, row, tag = 'brownstone') {
       panel({ y: 2.78, z: f+1.2, w: width-0.3, h: 0.3, color: awningColor })
       // Keep the awning's camera volume on the facade, out of the walker's
       // two-dimensional collision hash. The sidewalk stays open underneath.
-      overhangs.push({ type: 'box', tag: 'awning', ...point(0, 2.61, f + .61), hx: width / 2 - .11, hz: .61, ry: yaw, height: .63 })
+      // The fabric edge drops lower than the canvas. Keeping its volume
+      // separate leaves room to see over a head up against the shop window.
+      overhangs.push({ type: 'box', tag: 'awning', ...point(0, 2.84, f + .61), hx: width / 2 - .11, hz: .61, ry: yaw, height: .4 })
+      overhangs.push({ type: 'box', tag: 'valance', ...point(0, 2.61, f + 1.2), hx: half, hz: .03, ry: yaw, height: .32 })
       const signTile = row.signTile || 'shop-'+[0,3,5,1,4][house%5]
       const signPoint = identity ? point(0,3.52,f+0.307) : point(0,2.78,f+1.217)
       atlas.signSources?.push({ ...signPoint, text: atlas.signLabels?.[signTile] || 'RECORDS', w: identity ? Math.min(width-1.1,8.5) : Math.min(width-0.5,4), h: identity ? 0.65 : 0.23, yaw, color: awningColor })
@@ -253,6 +256,7 @@ export function buildBrownstoneRow(set, atlas, row, tag = 'brownstone') {
         box({ y: 3.52, z: f+0.13, w: width-0.6, h: 0.82, d: 0.32, color: awningColor })
         panel({ x: 1.2, y: 1.62, z: f+0.018, w: 0.62, h: 0.85, color: '#ffffff', rect: atlas.uv('music-flyer') })
         const lightPoint = point(0,2.63,f+0.9)
+        overhangs.push({ type: 'box', tag: 'shop-light', ...point(0, 2.61, f + .9), hx: (width - 1) / 2, hz: .035, ry: yaw, height: .04 })
         set.emissive.box({ ...lightPoint, w: width-1, h: 0.035, d: 0.07, ry: yaw, color: identity === 'records' ? '#d2ae71' : '#9f629f', rect: white, emissive: true })
         atlas.lightSources?.push({ ...lightPoint, color: identity === 'records' ? '#edbe78' : '#b565af', power: 38, distance: 9, type: 'shop' })
       }

@@ -230,6 +230,10 @@
       { "type": "triangle", "hz": 3100, "decay": 0.18, "gain": 0.06, "delay": 0.09 },
       { "type": "noise", "hpf": 4800, "decay": 0.06, "gain": 0.2, "delay": 0.15 }
     ] },
+    "close-pass": { "layers": [
+      { "type": "noise", "bpf": 1600, "q": 0.6, "decay": 0.14, "gain": 0.16 },
+      { "type": "noise", "bpf": 535, "q": 1.2, "decay": 0.31, "delay": 0.055, "gain": 0.25 }
+    ] },
     "squeal": { "type": "noise", "decay": 0.5, "bpf": 1800, "q": 7.5, "gain": 0.3 },
     "bump-brush": { "type": "noise", "decay": 0.12, "lpf": 900, "gain": 0.2 },
     "bump-thud": { "type": "sine", "hz": 92, "decay": 0.16, "pitchEnv": 1.7, "gain": 0.34 },

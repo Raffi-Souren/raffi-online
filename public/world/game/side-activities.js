@@ -5,7 +5,8 @@ import { player, enterVehicle, teleportPlayer } from './player.js'
 import { onUpperLevel } from './loft-controls-core.js'
 import { resetInput, input } from '../engine/input.js'
 import { paintVehicle } from '../gen/vehicles.js'
-import { setCameraMode } from '../engine/camera.js'
+import { cam, setCameraMode } from '../engine/camera.js'
+import { createVehicleVfx } from '../engine/vehicle-vfx.js'
 import { setWaypoint, toast } from './hud.js'
 import { createSprint, stepSprint, createHandheld, stepHandheld } from './side-activities-core.js'
 
@@ -25,30 +26,14 @@ const handheldOwners = new Map()
 let handheldPointer = null, handheldTarget = null
 function resetHandheldInput() { direction = 0; handheldOwners.clear(); handheldPointer = null; handheldTarget = null }
 let garagePoint, cars, launchPoint, route
-let skidMesh,
-  skidCursor = 0,
-  lastSkid = null
+let vehicleVfx
 export function sideActivityOpen() {
   return !!garage?.open
 }
 
 export function initSideActivities(scene, vehicles, { graph, freeDrive, resetClock, collision }) {
   cars = vehicles
-  const skidGeometry = new THREE.BufferGeometry()
-  skidGeometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(120 * 18), 3))
-  skidMesh = new THREE.Mesh(
-    skidGeometry,
-    new THREE.MeshBasicMaterial({
-      color: '#121826',
-      transparent: true,
-      opacity: 0.38,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-    })
-  )
-  skidMesh.frustumCulled = false
-  skidMesh.visible = false
-  scene.add(skidMesh)
+  vehicleVfx = createVehicleVfx(scene)
   const config = data.world.sideActivities
   garagePoint = config.garage
   launchPoint = config.sprint.start
@@ -182,6 +167,7 @@ export function initSideActivities(scene, vehicles, { graph, freeDrive, resetClo
     vehicle.z = launchPoint.z
     vehicle.yaw = Math.PI / 2
     vehicle.speed = 0
+    vehicle.nitro = 1
     vehicle.lateral = 0
     vehicle.angularVel = 0
     teleportPlayer(vehicle.x, vehicle.z, vehicle.yaw)
@@ -255,29 +241,7 @@ function closeGarage() {
 }
 export function updateSideActivities(dt) {
   if (!panel) return
-  const car = player.vehicle
-  if (car?.kind === 'car' && input.handbrake && Math.abs(car.speed) > 4 && dt > 0) {
-    const current = { x: car.x, z: car.z, yaw: car.yaw }
-    if (lastSkid && Math.hypot(current.x - lastSkid.x, current.z - lastSkid.z) < 3) {
-      const positions = skidMesh.geometry.getAttribute('position')
-      for (const side of [-1, 1]) {
-        const point = (pose, offset) => [
-          pose.x + Math.cos(pose.yaw) * offset,
-          0.045,
-          pose.z - Math.sin(pose.yaw) * offset,
-        ]
-        const a = point(lastSkid, side * 0.72 - 0.08),
-          b = point(lastSkid, side * 0.72 + 0.08),
-          c = point(current, side * 0.72 + 0.08),
-          d = point(current, side * 0.72 - 0.08)
-        for (const [i, p] of [a, b, c, a, c, d].entries()) positions.setXYZ(skidCursor * 6 + i, ...p)
-        skidCursor = (skidCursor + 1) % 120
-      }
-      positions.needsUpdate = true
-      skidMesh.visible = true
-    }
-    lastSkid = current
-  } else lastSkid = null
+  if (!garage.open) vehicleVfx(player.vehicle, dt, state.stats.quality, !cam.reducedMotion && cam.feelIntensity > 0, input.handbrake)
   panel.querySelector('#garage-open').hidden = !canVisit()
   if (garage.open) {
     if (garage.querySelector('#glovebox').open) {

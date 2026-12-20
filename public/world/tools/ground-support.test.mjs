@@ -511,6 +511,13 @@ test('the Willow Place canopy leaves the sidewalk open and the chase camera on t
         const lens = cam.camera.position
         const point = eye.clone().project(cam.camera)
         assert.ok(Math.abs(point.x) < .9 && Math.abs(point.y) < .9 && Math.abs(point.z) < 1, 'subject outside view')
+        if (!vehicle) {
+          // The rendered character disappears if the chase lens enters its
+          // head capsule. Clear even the wider release threshold after a jump.
+          const head = p.y + .041 + 1.75 // peak blended gait sole offset and head capsule
+          const clearance = Math.hypot(lens.x - p.x, lens.z - p.z, Math.max(0, lens.y - head))
+          assert.ok(clearance >= .62, 'the canopy forced the camera into the player')
+        }
         if (frame === 0 || frame === 60) {
           ray.set(eye, lens.clone().sub(eye).normalize())
           ray.far = eye.distanceTo(lens) + .05
