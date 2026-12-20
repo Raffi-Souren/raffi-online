@@ -234,13 +234,18 @@ test('the live race controller restores navigation, pays once, and unlocks one r
     assert.equal(panel.hud.dataset.stage, 'ready')
     assert.equal(getWaypoint().source, 'race')
     assert.equal(actorCollisionBodies(scene.children, car.x, car.z, car.mesh).length, 1)
+    if (course.goldTotal) car.nitro = .6
     // Feed poses directly to exercise the controller in isolation. The
     // separate drive tests above check that the chassis can make the turns.
     for (let d = course.grid; d < course.finish + 1; d += .5) {
       Object.assign(car, streetPose(course, d, 3.6), { speed: 30 })
       car.mesh.position.set(car.x, 0, car.z)
       hicks.update(dt)
+      if (course.goldTotal && Math.abs(d - course.gates[0].distance - 1) < .26) {
+        assert.ok(Math.abs(car.nitro - .9) < 1e-6)
+      }
     }
+    if (course.goldTotal) assert.equal(car.nitro, 1)
     assert.equal(panel.hud.dataset.stage, 'finish')
     assert.equal(actorCollisionBodies(scene.children, car.x, car.z, car.mesh, 5000).length, 0)
     assert.deepEqual(getWaypoint(), pin)
@@ -262,4 +267,47 @@ test('the live race controller restores navigation, pays once, and unlocks one r
   assert.deepEqual(getWaypoint(), pin)
   assert.equal(records.get(key), before)
   assert.ok(panel.hud.hidden)
+})
+
+function goldApproach(hz, variation) {
+  const course = courses[1], g = course.gates[0]
+  const run = startStreet(course, streetGrid(course, () => true))
+  const pose = (d, s) => ({ x: g.x - d * g.fx + s * g.fz, z: g.z - d * g.fz - s * g.fx })
+  const clock = createFixedClock()
+  const speed = variation === 'slow' ? 10 : 37
+  let d = 23.1, paused = false
+  Object.assign(run, pose(d, variation === 'middle' ? 0 : g.gold.center))
+  for (let i = 0; i < hz * 3; i++) {
+    clock.advance(1 / hz, () => {
+      const mid = d < 14 && d > 13 && !paused
+      d -= (mid && variation === 'stop' ? 0 : mid && variation === 'reverse' ? -speed : speed) * dt
+      if (mid) paused = true
+      const side = variation === 'middle' ? 0
+        : variation === 'excursion' ? g.gold.center - Math.max(0, 1.5 - Math.abs(d - 11) * .4)
+        : g.gold.center
+      const car = { ...pose(d, side), speed, lastImpact: mid && variation === 'clip' ? 1 : 0 }
+      stepStreet(run, car, dt, undefined, mid && variation === 'person')
+    })
+  }
+  return run
+}
+
+test('waterfront lane clips partial ticks and pays once at any display rate', () => {
+  assert.deepEqual(courses.map(c => c.goldTotal), [0, 3, 0])
+  for (const hz of [30, 60, 120]) {
+    const run = goldApproach(hz)
+    assert.equal(run.gold, 1)
+    assert.equal(run.refillAt, run.splits[0])
+    const retry = startStreet(run.course, streetGrid(run.course, () => true))
+    assert.equal(retry.gold, 0)
+    assert.equal(retry.lane, null)
+  }
+})
+
+test('other lines, crawling, stopping and contact still clear the gate but earn no boost', () => {
+  for (const variation of ['middle', 'excursion', 'slow', 'stop', 'reverse', 'clip', 'person']) {
+    const run = goldApproach(60, variation)
+    assert.equal(run.gold, 0, variation)
+    assert.equal(run.splits.length, 1, variation)
+  }
 })

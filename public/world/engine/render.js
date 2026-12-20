@@ -20,7 +20,7 @@ import { createRain } from './rain.js'
 import { applyVehicleContact, shadowDue, updateDriverLight } from './vehicle-contact.js'
 import { createStreetDetails } from '../gen/street-details.js'
 import { ROAD_Y } from '../gen/roads.js'
-import { hicksTurnaround } from '../gen/shoreline.js'
+import { harborTug, hicksTurnaround } from '../gen/shoreline.js'
 import { CSM_FAR, cascadeBoxVisible, cityFrustum, createChunkVisibility, staticChunkBox } from './city-visibility-core.js'
 import { feelState } from '../game/feel.js'
 import { PUDDLES } from './puddles.js'
@@ -46,6 +46,7 @@ let daylight = outdoorLight('haze', null, 1, 0, false)
 const river = {
   uRiver: { value: null }, uEvening: { value: 0 }, uRiverHaze: { value: new THREE.Color() },
 }
+const harborReflection = { value: false }
 const rainFilm = { value: 0 }
 let csm = null
 let csmProjection = ''
@@ -375,16 +376,22 @@ function createWaterMaterial() {
     name: 'world:harbour-water', color: 0x2e8fa8, roughness: 0.24,
     metalness: 0.16, envMapIntensity: 1.5, fog: true,
   })
+  const tug = data.world && harborTug(data.world)
+  const lamps = new THREE.Vector4()
+  if (tug) lamps.set(tug.windowX, tug.windowHeight, tug.mastX, tug.mastHeight)
   waterTime = { value: 0 }
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uWaterTime = waterTime
+    shader.uniforms.uHarborLamps = { value: lamps }
+    shader.uniforms.uHarborZ = { value: tug?.z ?? 0 }
+    shader.uniforms.uHarborReflection = harborReflection
     Object.assign(shader.uniforms, river)
     shader.vertexShader = 'varying vec3 vWaterWorld;\n' + shader.vertexShader
     shader.vertexShader = shader.vertexShader.replace('#include <worldpos_vertex>', `
       #include <worldpos_vertex>
       vWaterWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;
     `)
-    shader.fragmentShader = RIVER + 'uniform float uWaterTime;\nvarying vec3 vWaterWorld;\n' + shader.fragmentShader
+    shader.fragmentShader = RIVER + 'uniform bool uHarborReflection; uniform vec4 uHarborLamps; uniform float uHarborZ; uniform float uWaterTime;\nvarying vec3 vWaterWorld;\n' + shader.fragmentShader
     shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_maps>', `
       #include <normal_fragment_maps>
       vec2 p = vWaterWorld.xz;
@@ -401,10 +408,35 @@ function createWaterMaterial() {
       vec3 ray = reflect(normalize(vWaterWorld - cameraPosition), normalize(vec3(nx * 0.32, 1.0, nz * 0.38)));
       float graze = pow(1.0 - clamp(ray.y, 0.0, 1.0), 3.0);
       outgoingLight = mix(outgoingLight, distantShore(uRiverHaze, ray), 0.54 * graze);
+      // Continue the reflected sightline to the actual wheelhouse plane.
+      // Distort in boat space so the lights stay put when the camera turns.
+      float toBoat = uHarborZ - p.y;
+      float along = p.y - cameraPosition.z;
+      if (uHarborReflection && uHarborLamps.y > 0.0 && along > 0.05 && toBoat > 0.0 && toBoat < 105.0) {
+        float ratio = toBoat / along;
+        vec2 hit = vec2(p.x + (p.x - cameraPosition.x) * ratio,
+                        (cameraPosition.y - vWaterWorld.y) * ratio);
+        vec2 pane = hit - uHarborLamps.xy;
+        if (abs(pane.x) < 19.0 && hit.y < 26.0) {
+          float chop = sin(p.y * 8.5 + p.x * 1.7 + t * 1.6 + nx * 12.0);
+          vec2 ripple = vec2(nx * 9.0 + nz * 4.0, nz * 17.0 + chop * 1.8);
+          vec2 d = pane + ripple;
+          float hull = (1.0 - smoothstep(9.0, 12.0, abs(d.x + 2.84)))
+                     * (1.0 - smoothstep(2.3, 5.5, hit.y + ripple.y * 0.55));
+          outgoingLight = mix(outgoingLight, vec3(0.009, 0.024, 0.035), hull * 0.68);
+          vec2 bulb = hit - uHarborLamps.zw + ripple;
+          float beam = 1.0 / (1.0 + dot(d * d, vec2(1.85, 0.13)));
+          float pin = 1.0 / (1.0 + dot(bulb * bulb, vec2(5.0, 0.48)));
+          float edge = 1.0 - smoothstep(13.0, 19.0, abs(pane.x));
+          edge *= (1.0 - smoothstep(18.0, 26.0, hit.y)) * (1.0 - smoothstep(70.0, 105.0, toBoat));
+          outgoingLight += (vec3(3.6, 1.38, 0.27) * beam + vec3(1.4, 1.15, 0.68) * pin)
+                         * edge * uEvening * (0.58 + 0.42 * chop);
+        }
+      }
       #include <opaque_fragment>
     `)
   }
-  material.customProgramCacheKey = () => 'world-water-waves-v2'
+  material.customProgramCacheKey = () => 'world-water-waves-v3'
   return material
 }
 
@@ -750,6 +782,7 @@ function updateCity(camera) {
   const quality = cinematicQuality(tier)
   const interior = !!state.interior || gradeState?.id === 'mainframe'
   const active = quality.atmosphere && !interior
+  harborReflection.value = active && quality.reflections
   const reducedMotion = cam.reducedMotion
   if (gradeState && gradeState.district !== state.district) refreshWetness()
   Object.assign(options, quality, daylight)

@@ -118,12 +118,18 @@ function rimPost(stop, side, offset) {
   }
 }
 
-/** A distant harbor tug seen broadside from Hicks. Paint from back to front
- * in the district's two-sided decal batch, like a cutout in the skyline.
- * No offshore cell, new material, light, shadow draw or collision body. */
-function workTug(b, x, sea, z) {
+/** One survey point for the boat, its lights and the reflection shader. */
+export function harborTug(world, stop = hicksTurnaround(world)) {
+  if (!stop) return null
+  const x = stop.x + 27, z = world.bounds.maxZ + 40, sea = world.seaLevel
+  return { x, sea, z, windowX: x + 2.84, windowHeight: 7.05, mastX: x + .7, mastHeight: 11.675 }
+}
+
+/** Layer the far rail, decks, shaded end walls and painted broadside in
+ * order from the shore. Everything stays in the two-sided decal batch. */
+function workTug(b, { x, sea, z, windowX, windowHeight, mastX, mastHeight }) {
   const ink = '#172b36', rust = '#b94628', cream = '#ffdda0', glass = '#143943'
-  const point = (u, h) => ({ x: x + u, y: sea + h, z })
+  const point = (u, h, depth = 0) => ({ x: x + u, y: sea + h, z: z + depth })
   const panel = (color, a, c, d, e) => b.quad([point(...e), point(...d), point(...c), point(...a)], color)
   const stripe = (left, right, bottom, top, color) => {
     panel(color, [left, bottom], [right, bottom], [right, top], [left, top])
@@ -133,6 +139,28 @@ function workTug(b, x, sea, z) {
   for (const side of [-1, 1]) {
     b.plane({ x: x + side * 8, y: sea + .03, z: z - 1.3, w: 5, d: .32, color: '#dbc49b' })
   }
+  // Taper the ends in plan. The shaded transom and sunlit prow show
+  // different profiles from the turnaround and from the ferry landing.
+  const extrude = (a, c, depth, color) => panel(color, a, c, [...c, depth], [...a, depth])
+  for (const side of [-1, 1]) {
+    const bow = side > 0
+    const end = bow ? [11.3, 3.78] : [-10.8, 2.78]
+    const base = bow ? [8.7, 0] : [-9, 0]
+    const tip = [end[0] + side * (bow ? 3 : .8), end[1] + .2, 2.6]
+    panel(bow ? '#375255' : '#162d39', base, end, tip, [base[0] + side, 0, 2.6])
+    panel(ink, end, tip, [end[0], end[1], 5.2], [side * 7, 3, 2.6])
+    const rail = side * 8.4, y = 3.13 + .045 * rail
+    for (const u of [rail - 1, rail, rail + 1]) stripe(u - .06, u + .06, y - .4, y + .85, ink)
+    stripe(rail - 1.1, rail + 1.1, y + .7, y + .85, cream)
+    const wall = bow ? 6.4 : -4
+    extrude([wall, 2], [wall, 4.8], 4.6, '#80332a')
+    extrude([bow ? 5 : -1, 5], [bow ? 5.5 : -1.5, 7.94], 3.4, '#c48458')
+    const edge = bow ? 5.85 : -1.85
+    extrude([edge, 7.93], [edge, 8.35], 3.8, ink)
+  }
+  extrude([-10.8, 2.78], [11.3, 3.78], 5.2, '#4a4140')
+  extrude([-4.3, 5.03], [6.6, 5.03], 4.6, '#ab7352')
+  extrude([-1.85, 8.35], [5.85, 8.35], 3.8, '#50646b')
   // Raked stack, signal band and black cap.
   panel(rust, [-5, 2], [-2.6, 2], [-3.7, 7.8], [-5.8, 7.8])
   panel(cream, [-5.65, 6.5], [-3.44, 6.5], [-3.55, 7.1], [-5.75, 7.1])
@@ -147,10 +175,13 @@ function workTug(b, x, sea, z) {
     const a = -.8 + i * 1.48
     panel(i === 2 ? '#ffb64a' : glass, [a, 6.35], [a + 1.22, 6.35], [a + 1.49, 7.76], [a - .04, 7.76])
   }
+  const pane = windowX - x, mast = mastX - x
+  stripe(pane - .48, pane + .48, windowHeight - .5, windowHeight + .33, '#fff3b7')
+  stripe(pane - .48, pane + .48, windowHeight + .06, windowHeight + .15, '#da873b')
   stripe(-1.85, 5.85, 7.93, 8.35, ink)
   stripe(.55, .85, 8.35, 11.55, ink)
   stripe(-.6, 2, 9.85, 10.12, ink)
-  stripe(.42, .98, 11.4, 11.95, '#ffe6ad')
+  stripe(mast - .28, mast + .28, mastHeight - .275, mastHeight + .275, '#ffe6ad')
   // Rising sheer at the bow, waterline paint and rubber rubbing strake.
   panel(rust, [-9, -.05], [8.7, -.05], [11, 3.55], [-10.5, 2.55])
   panel('#21424b', [-9.45, .65], [9.18, .65], [10.85, 3.4], [-10.32, 2.4])
@@ -169,7 +200,7 @@ function workTug(b, x, sea, z) {
 /** Two wind-stretched signal pennants flank the amber boards. Their masts
  * sit inside the existing outer bollards, clear of both driving lines. */
 export function buildHarborView(set, world, stop) {
-  workTug(set.alpha, stop.x + 27, world.seaLevel, world.bounds.maxZ + 40)
+  workTug(set.alpha, harborTug(world, stop))
   for (const side of [-1, 1]) {
     const post = rimPost(stop, side, 13.5)
     set.opaque.cylinder({ ...post, y: 2.49, r: .096, rTop: .067, h: 3.1, seg: 3, caps: false, color: '#37413c' })
