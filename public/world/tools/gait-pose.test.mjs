@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import * as THREE from 'three'
+import { createRenderPoses } from '../engine/render-poses.js'
 import { createFootJump, stepFootJump } from '../game/locomotion-core.js'
 import { createJumpFrame, traversalPose } from '../engine/loft-poses-core.js'
 import { surfaceHeight } from '../engine/ground-support.js'
@@ -93,6 +94,36 @@ for (const tier of ['medium', 'performance']) {
         assert.ok(Math.abs(ankle.x) < .04 && Math.abs(Math.abs(ankle.z) - .225) < .03)
       }
     }
+  })
+
+  test(tier + ' feet stay on the deck through interpolation and restore', async t => {
+    t.mock.method(globalThis, 'fetch', localAsset)
+    const { player, state, hero, step, joint } = await actor(t, tier)
+    const mesh = new THREE.Group()
+    mesh.userData.archetype = 'skateboard'
+    const scene = player.group.parent
+    scene.add(mesh)
+    player.group.name = 'player'
+    player.vehicle = { kind: 'skateboard', riderVisible: true, mesh }
+    state.mode = 'vehicle'
+    player.group.position.y = .105
+    step(30)
+    const poses = createRenderPoses()
+    poses.capture(scene)
+    mesh.position.x = player.group.position.x = .16
+    poses.apply(.25)
+    step()
+    function check(x) {
+      assert.equal(mesh.position.x, x)
+      for (const foot of ['foot_l', 'foot_r']) {
+        const point = mesh.worldToLocal(joint(foot))
+        assert.ok(Math.abs(point.x) < .04, 'foot offset: ' + point.x)
+      }
+    }
+    check(.04)
+    poses.restore()
+    hero.restoreBoardContact()
+    check(.16)
   })
 
   test(tier + ' a quick remount follows the rendered deck even between physics frames', async t => {
