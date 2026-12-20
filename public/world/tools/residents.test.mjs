@@ -219,6 +219,11 @@ test('the Willow Place chase view cuts only the spectator render, including befo
   state.mode = 'foot'
   actor.position.z -= .5
   assert.equal(frame(), 1, 'a step to the side brings the resident back')
+  // Switch the activity before the visible idle clip has faded to sit.
+  actor.position.set(-434.65, .17, -139.34)
+  actor.userData.animationState = 'sit'
+  assert.equal(frame(), 0, 'the animated head still covers the lens on the curb')
+  assert.equal(frame(false), 1, 'a photo still includes the guest mid-transition')
   cast.dispose()
   assert.equal(actor.userData.behindPlayer, undefined)
   assert.equal(actor.visible, true)

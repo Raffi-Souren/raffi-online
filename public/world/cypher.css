@@ -1,0 +1,76 @@
+/* The crowd remains in view over the sampler. */
+#cypher {
+  position: absolute; inset: 0; z-index: 57;
+  display: flex; flex-direction: column; justify-content: space-between;
+  align-items: center; color: #fff5df;
+  background: linear-gradient(#070510bf, transparent 25%, #08061280 65%, #080612ed);
+  padding: max(8px, var(--safe-t)) max(6px, var(--safe-r)) max(6px, var(--safe-b)) max(6px, var(--safe-l));
+  font: 14px/1.25 "Avenir Next", "Segoe UI", sans-serif;
+}
+#cypher button {
+  background: #21182e; color: #fae4ff; border: 1px solid #ffffff45;
+  border-radius: 6px; min-height: 40px; padding: 0 12px;
+  font-size: 13px; line-height: 1.1; font-family: inherit; font-weight: 700; cursor: pointer;
+  touch-action: manipulation;
+}
+#cypher button:focus-visible { outline: 2px solid white; outline-offset: 1px; }
+#cypher header {
+  flex: none; width: min(100%, 628px); display: flex; align-items: center;
+  justify-content: space-between; gap: 5px; margin-bottom: 6px;
+}
+#cypher strong, #cypher .cy-line b, #cy-grid b {
+  font: 700 12px/1.2 ui-monospace, Menlo, monospace;
+  letter-spacing: .06em; text-transform: uppercase; color: #ffd57b;
+}
+#cypher strong { text-shadow: 0 1px 4px black; }
+#cypher .cy-console {
+  width: min(100%, 628px); padding: 14px; overflow: auto; touch-action: pan-y;
+  border-radius: 12px; border: 1px solid #bb9ab956; background: #100c1bf5;
+  box-shadow: inset 0 2px #ffffff19, 0 8px 32px #08061090;
+}
+#cypher p { margin: 0; }
+#cypher .cy-line b { color: #ff92bc; }
+#cypher[data-mode="reply"] .cy-line b { color: #70f2de; }
+#cypher .cy-line p { margin: 3px 0 5px; font-size: clamp(14px, 3.6vw, 18px); font-weight: 650; }
+#cypher .cy-help { color: #d2c6e1; font-size: 13px; }
+#cypher .cy-cues { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin: 10px 0 6px; }
+#cypher .cy-cues span {
+  padding: 5px; border-top: 2px solid #554964; color: #dacde9;
+  font-size: 12px; text-align: center; font-weight: 600;
+}
+#cypher .cy-cues .met { color: #70f2de; border-color: currentColor; background: #70f2de0d; }
+#cy-grid {
+  display: grid; grid-template-columns: min-content repeat(8, minmax(0, 1fr));
+  align-items: center; gap: clamp(3px, 1vw, 6px);
+}
+#cy-grid b { padding-right: 4px; color: #d9cce3; }
+#cy-grid span { font: bold 12px/1.25 ui-monospace, Menlo, monospace; text-align: center; color: #ab9fbd; }
+#cy-grid span.lit { color: white; box-shadow: 0 2px #fff; }
+#cypher #cy-grid button {
+  min-height: 0; height: clamp(34px, 6.5vh, 49px); padding: 0; min-width: 0;
+  border: 1px solid #65576f; background: #2a2139;
+  box-shadow: inset 0 -4px #0003, inset 0 2px #fff1;
+}
+#cy-grid button[data-row="0"] { --pad: #ff709e; }
+#cy-grid button[data-row="1"] { --pad: #ffca66; }
+#cy-grid button[data-row="2"] { --pad: #51edda; }
+#cypher #cy-grid button[aria-pressed="true"] { background: var(--pad); border-color: var(--pad); }
+#cypher #cy-grid button.lit { border-color: white; }
+#cypher #cy-grid button[aria-pressed="true"]::before { content: ''; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #141023; }
+#cypher footer { display: grid; grid-template-columns: 1fr 2fr; gap: 8px; margin-top: 12px; }
+#cypher #cy-drop { background: #ffce75; color: #231627; }
+#cypher #cy-drop:disabled { opacity: .55; cursor: default; }
+@media (max-width: 410px), (max-height: 570px) {
+  #cypher .cy-console { padding: 10px 8px; }
+  #cypher .cy-help, #cypher strong { font-size: 12px; }
+  #cypher .cy-cues { margin: 7px 0 3px; }
+  #cypher .cy-cues span { font-size: 11px; padding: 4px 1px; }
+  #cypher button { padding: 0 6px; font-size: 12px; }
+  #cypher footer { margin-top: 8px; }
+  #cy-grid b { font-size: 10px; padding-right: 0; }
+}
+@media (max-height: 420px) {
+  #cypher .cy-line p { font-size: 13px; }
+  #cypher #cy-grid button { height: 29px; }
+  #cypher .cy-console { padding: 7px; }
+}

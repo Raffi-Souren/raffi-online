@@ -423,6 +423,7 @@ export async function createPlayerCharacter(player, { tier = 'medium', surfaceRo
       if (seat || bar) visual.quaternion.copy(rotation)
       else visual.quaternion.slerp(rotation, 1 - Math.exp(-18 * dt))
       interactionTime = Math.max(0, interactionTime - dt)
+      const dance = reducedMotion ? null : state.danceBeat
       const walking = !transition && interactionTime === 0 && !car && !vehicle
       jump.phase = gaitPhase
       jump.speed = Math.abs(p.speed || 0)
@@ -432,7 +433,7 @@ export async function createPlayerCharacter(player, { tier = 'medium', surfaceRo
         if (car) select('drive')
         else if (vehicle) select('idle')
         else {
-          const weights = updateGait(jump.speed * (pose ? 1 - (pose.plant ?? 1) : 1), dt)
+          const weights = updateGait(dance != null ? .85 : jump.speed * (pose ? 1 - (pose.plant ?? 1) : 1), dt)
           if (!pose && !move?.stair) visual.position.y += gaitIn * gaitSoleOffset(weights)
         }
       }
@@ -484,6 +485,12 @@ export async function createPlayerCharacter(player, { tier = 'medium', surfaceRo
       if (spine && !car && !bar) {
         spineRest.copy(spine.quaternion)
         spineApplied = true
+        if (dance != null) {
+          spine.rotation.x += .12 + .1 * Math.sin(2 * dance)
+          spine.rotation.y += .28 * Math.sin(dance)
+          spine.rotation.z += .14 * Math.cos(dance)
+          stats.animation = 'dance'
+        }
         spine.rotation.z += Math.max(-0.07, Math.min(0.07, -yawDelta * 0.16))
       }
       previousYaw = p.yaw

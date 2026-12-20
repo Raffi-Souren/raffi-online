@@ -148,6 +148,12 @@ export function makePed(npcData, archetypeId, seed, material, atlas, lighting, o
     color: shirt, rect: white,
   })
   addRound(builder, { x: 0, y: legLen + hipsH + torsoH * 0.98, z: 0, w: torsoW * 0.39, h: torsoH * 0.25, d: torsoD * 0.67, color: skin, rect: white, seg: 8, rings: 4 })
+  if (options.jacket) {
+    // A hem overlaps the hips. Full shoulders remain joined to the
+    // sleeves even with arms raised and the dancer at peak extension.
+    addRound(builder, { x: 0, y: legLen + hipsH, z: 0, w: torsoW, h: .27 * scale, d: torsoD * 1.1, color: shirt, rect: white })
+    addRound(builder, { x: 0, y: torsoCentreY + .14 * scale, z: 0, w: torsoW * 1.25, h: .29 * scale, d: torsoD, color: shirt, rect: white })
+  }
   torso.end = builder.vertCount
   const headCentreY = h - headR
   const head = addRound(builder, {
@@ -191,9 +197,12 @@ export function makePed(npcData, archetypeId, seed, material, atlas, lighting, o
   const arms = []
   const armLen = body.arm.length * scale
   for (const sx of [-1, 1]) {
-    const x = sx * (torsoW / 2 + body.arm.r * scale * 0.7)
+    const x = sx * (options.jacket ? torsoW * .48 : torsoW / 2 + body.arm.r * scale * .7)
     const pivotY = legLen + hipsH + torsoH * 0.92
     const start = builder.vertCount
+    if (options.jacket) {
+      addRound(builder, { x, y: pivotY, z: 0, w: .18 * scale, h: .2 * scale, d: .18 * scale, color: shirt, rect: white, seg: 6, rings: 4 })
+    }
     addRound(builder, {
       x, y: pivotY - armLen * 0.41, z: 0,
       w: body.arm.r * 2.18 * scale, h: armLen * 0.94, d: body.arm.r * 2.1 * scale,

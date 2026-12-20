@@ -14,6 +14,7 @@ import { planRoute, openGround } from './route.js'
 import { nearestRoad } from '../gen/roads.js'
 
 let els = {}
+let clubMap = false
 let toastTimer = 0
 let arrivalTimer = 0
 let dialogueOpen = false
@@ -351,6 +352,40 @@ function drawMinimap() {
   ctx.fillStyle = wash
   ctx.fillRect(0, 0, w, h)
 
+  // Room coordinates overlap Downtown. Show the venue without modifying
+  // the mission pin or rebuilding a street route from inside the building.
+  if (state.interior?.id === 'club-floor') {
+    clubMap = true
+    if (els.objective) els.objective.hidden = true
+    const k = radius / 39
+    const rect = (x, z, width, depth, color) => {
+      ctx.fillStyle = color
+      ctx.fillRect(cx + x * k, cy + (z - 5) * k, width * k, depth * k)
+    }
+    rect(-14, -28, 28, 66, '#413249')
+    rect(-7, -15, 14, 30, '#af4769')
+    rect(-11, -6, 2, 24, '#ffc068')
+    rect(-6, -24, 12, 4, '#63efd9')
+    rect(-3, 35, 6, 2, '#ffc068')
+    ctx.fillStyle = '#fffbef'
+    ctx.textAlign = 'center'
+    ctx.font = 'bold ' + Math.round(radius * .13) + 'px Tahoma, sans-serif'
+    ctx.fillText('DJ', cx, cy - 30 * k)
+    ctx.fillText('EXIT', cx, cy + 28 * k)
+    drawPlayerArrow(ctx, cx + px * k, cy + (pz - 5) * k, state.player.yaw)
+    ctx.restore()
+    const metres = Math.round(Math.hypot(px, pz + 22))
+    if (els.minimapLabel) els.minimapLabel.textContent = 'THE CLUB'
+    if (els.minimapDistance) els.minimapDistance.textContent = 'DJ ' + metres + ' M'
+    els.minimap?.setAttribute('aria-label', 'Club floor. Booth ' + metres + ' metres away. Exit at the south end.')
+    return
+  }
+  if (clubMap) {
+    clubMap = false
+    if (els.objective) els.objective.hidden = false
+    if (els.minimapLabel) els.minimapLabel.textContent = waypoint?.label || 'FREE ROAM'
+    if (!waypoint && els.minimapDistance) els.minimapDistance.textContent = '-- M'
+  }
   if (roadGraph?.segments) {
     // Two passes keep junctions clean: bright pavement/kerb beneath dark road.
     drawRoadPass(ctx, roadGraph.segments, px, pz, cx, cy, pixelsPerMetre, worldRadius, true)

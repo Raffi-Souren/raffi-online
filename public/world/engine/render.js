@@ -714,6 +714,16 @@ export function applyGrade(id, blend = 1, fromId = null) {
   hemi.intensity = lerp(previous.sky, level.sky, t)
   gfx.scene.environmentIntensity = lerp(previous.env, level.env, t)
   sunDirection.set(-blended.keyDir.x, -blended.keyDir.y, -blended.keyDir.z).normalize()
+  // Reuse the street key and fill as the booth wash. Glowing skin
+  // flattens faces, especially on the small resident textures.
+  if (state.interior?.id === 'club-floor') {
+    sunDirection.set(-.58, .43, -1).normalize()
+    sun.color.set('#ffd9c4')
+    sun.intensity = 2.05
+    hemi.color.set('#b4ceff')
+    hemi.groundColor.set('#a16192')
+    hemi.intensity = 1.55
+  }
   const u = sky.material.uniforms
   u.uTop.value.set(blended.skyTop)
   u.uHorizon.value.set(blended.skyBottom)

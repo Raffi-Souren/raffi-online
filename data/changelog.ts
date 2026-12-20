@@ -33,6 +33,7 @@ export const CHANGELOG: readonly ChangeDay[] = [
   {
     date: "2026-12-19",
     changes: [
+      { kind: "new", text: "Come back to The Club after Set Time. Dance with the crowd, spin three new paid sets, replay Union St Strut or battle Dot with a beat you make yourself.", open: "world" },
       { kind: "new", text: "Race Sol, Mina and Gus from East River on your phone. Win all three for the Nightline coupe. On foot, jump a low barrier or roll out of a moving car.", open: "world" },
       { kind: "new", text: "Hold Space and release to ollie. Catch a rail, pop out and land in a manual to keep the line going. The waterfront park has new ramps and a five-stair set.", open: "world" },
       { kind: "new", text: "Hold the gold lanes cleanly for a boost against Mina on the Waterfront Circuit. At night, look for the tug’s lights on the river at Hicks.", open: "world" },

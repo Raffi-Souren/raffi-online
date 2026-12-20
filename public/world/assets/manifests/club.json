@@ -1,0 +1,40 @@
+{
+  "name": "The Club residency",
+  "author": "Raffi World project",
+  "version": 1,
+  "license": "CC0-1.0",
+  "provenance": "Original procedural venue, crowd choreography and three synthesized charts and an original three-round beat battle. No samples or external downloads.",
+  "scope": "New artwork and music only. Existing instruments, Union St Strut, code, character rigs and atlas retain their existing terms.",
+  "sources": [
+    {
+      "path": "gen/club.js",
+      "bytes": 6056,
+      "sha256": "bb3fad0a4ebf556a844a1ff9231bb38bc6639d52c8e44af2c573d8cd08b191ab"
+    },
+    {
+      "path": "game/club.js",
+      "bytes": 9895,
+      "sha256": "df69eadaa465f93ffe3ccfdaffaa215578d976a4fd426971a78a472b5f67c290"
+    },
+    {
+      "path": "game/club-core.js",
+      "bytes": 4946,
+      "sha256": "d1fdeaf499fce304dbe52e0788d07dfb2c92e58cac7419f58b25104f390eefa9"
+    },
+    {
+      "path": "engine/club-pose.js",
+      "bytes": 3082,
+      "sha256": "770599efec5f6fba97a2c61e4decd9a44079b2de4c60ff2d63ea55bbf7a630d6"
+    },
+    {
+      "path": "game/cypher-core.js",
+      "bytes": 2700,
+      "sha256": "b9415911f60c2586d73b98fb8a28402d0a9149a49fbdd806a21d9daf13d9b85f"
+    },
+    {
+      "path": "game/cypher.js",
+      "bytes": 7388,
+      "sha256": "5963e49ec458af965ae32b0f6538b89efbe48d70d84d6da438e97fc9094897ac"
+    }
+  ]
+}

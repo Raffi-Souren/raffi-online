@@ -1,3 +1,4 @@
+import { furnishClub } from './club.js'
 /**
  * RAFFI WORLD — generated interior scenes.
  *
@@ -20,36 +21,12 @@ function wallBox(set, atlas, x, y, z, w, h, d, color) {
 
 function buildClub(spec, atlas, materials, props, lighting) {
   const set = makeBuilderSet(lighting, atlas)
-  const white = atlas.uv('white')
   const b = spec.bounds
   const w = b.maxX - b.minX
   const d = b.maxZ - b.minZ
   const colliders = []
-  const rng = makeRng('interior:club-floor')
-
-  set.opaque.plane({ x: 0, y: 0.02, z: 0, w, d, color: '#1a1220', rect: atlas.uv('road') })
-  set.emissive.plane({ x: 0, y: 0.03, z: 0, w: 18, d: 18, color: '#3a1840', rect: white, emissive: true })
-
-  const wallH = 8
-  colliders.push(wallBox(set, atlas, 0, wallH / 2, b.minZ + 0.4, w, wallH, 0.8, '#241828'))
-  colliders.push(wallBox(set, atlas, 0, wallH / 2, b.maxZ - 0.4, w, wallH, 0.8, '#241828'))
-  colliders.push(wallBox(set, atlas, b.minX + 0.4, wallH / 2, 0, 0.8, wallH, d, '#1c1422'))
-  colliders.push(wallBox(set, atlas, b.maxX - 0.4, wallH / 2, 0, 0.8, wallH, d, '#1c1422'))
-
-  // DJ booth at the south end — the player stands here for SET TIME.
-  colliders.push(wallBox(set, atlas, 0, 0.6, -22, 8, 1.2, 2.4, '#2a2030'))
-  set.emissive.box({
-    x: 0, y: 1.5, z: -22, w: 6.4, h: 0.18, d: 1.6,
-    color: '#39E6FF', rect: white, emissive: true, faces: ['up', 'south', 'east', 'west'],
-  })
-  for (const x of [-10, 10]) {
-    set.emissive.box({
-      x, y: 5.4, z: 0, w: 0.3, h: 3.2, d: 16,
-      color: '#FF3D8A', rect: white, emissive: true, faces: ['east', 'west', 'south', 'north'],
-    })
-  }
-  emitProp(set, atlas, props, 'blade-sign', -16, 0, 8, 1.57, rng)
-  emitProp(set, atlas, props, 'blade-sign', 16, 0, -6, -1.57, rng)
+  set.opaque.plane({ x: 0, y: 0.02, z: 0, w, d, color: '#43304a', rect: atlas.uv('white') })
+  furnishClub(set, atlas, colliders)
 
   const group = meshesFrom(set, materials, 'interior:club-floor')
   return { group, colliders, triangles: set.triangleCount }

@@ -31,9 +31,9 @@ const errors = []
 const report = { platform: MOBILE ? 'phone' : 'desktop', missions: [], checks: [], errors }
 let page
 
-async function readyPage() {
-  const page = await (await browser.newContext(MOBILE
-    ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 }
+async function readyPage(mobile = MOBILE, storageState) {
+  const page = await (await browser.newContext(mobile
+    ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1, storageState }
     : { viewport: { width: 1280, height: 720 } })).newPage()
   page.on('pageerror', (error) => errors.push('page: ' + error.message))
   page.on('console', (message) => { if (message.type() === 'error') errors.push('console: ' + message.text()) })
@@ -247,6 +247,72 @@ try {
   assert.equal(snap.interior, null)
   assert.equal(snap.offered, 'cold-boot', 'set-time did not advance the normal campaign')
 
+  // Return as a player who already cleared the DJ mission. Save inside,
+  // load at the exterior door, book another set and continue the campaign.
+  const clubShot = (name) => page.screenshot({
+    path: OUT + '/club-' + name + '.png', style: '#debug { display: none !important }',
+  })
+  const viewport = page.viewportSize()
+  const previousCamera = await page.evaluate(async () => {
+    const { setCameraMode, cam } = await import('/world/engine/camera.js')
+    const previous = cam.modeId
+    setCameraMode('chase')
+    return previous
+  })
+  async function visitClub() {
+    await page.evaluate(() => window.RAFFI_WORLD.teleport(140, 167.4))
+    await frames(page)
+    await pressKey(page, 'e')
+    await page.waitForFunction(() => window.RAFFI_WORLD.interiorSnapshot().active === 'club-floor')
+    await frames(page, 6)
+    assert.equal(await page.evaluate(() => window.RAFFI_WORLD.setTime().open), false)
+    assert.equal(await page.evaluate(async () => {
+      const { activeInterior } = await import('/world/game/interiors.js')
+      return activeInterior().club.guests.filter(g => g.mesh.visible && g.mesh.userData.actorBatched).length
+    }), 32)
+  }
+  await visitClub()
+  await page.waitForFunction(() => window.RAFFI_WORLD.nearCharacterStats().active >= 12)
+  await clubShot('door')
+  await page.evaluate(() => window.RAFFI_WORLD.teleport(0, 4))
+  await frames(page)
+  await pressKey(page, 'e')
+  assert.equal(await page.evaluate(async () => (await import('/world/game/club.js')).danceBeat() !== null), true)
+  await clubShot('floor')
+  assert.equal(await page.evaluate(() => window.RAFFI_WORLD.saveGame('slot-3').ok), true)
+  const clubSave = await page.context().storageState()
+  assert.equal(await page.evaluate(() => window.RAFFI_WORLD.loadGame('slot-3').ok), true)
+  assert.equal(await page.evaluate(() => window.RAFFI_WORLD.interiorSnapshot().active), null)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await visitClub()
+  await clubShot('return-390')
+  await page.evaluate(() => window.RAFFI_WORLD.teleport(0, -19.5))
+  await frames(page, 6)
+  await clubShot('booth-390')
+  const cash = () => page.evaluate(async () => (await import('/world/game/life.js')).walletCash())
+  const initial = await cash()
+  for (const [id, how] of [['dawn', 'miss'], ['lorimer', 'clean']]) {
+    await pressKey(page, 'e')
+    await page.waitForSelector('#st-booking', { state: 'visible', timeout: 15000 })
+    assert.equal(await page.locator('#st-booking option').count(), 4)
+    await page.selectOption('#st-booking', id)
+    assert.equal(await page.evaluate(() => window.RAFFI_WORLD.setTime().song), id)
+    if (how === 'clean') await clubShot('bill-390')
+    const result = await page.evaluate(style => window.RAFFI_WORLD.playSetTime(style), how)
+    assert.equal(result.status, how === 'clean' ? 'cleared' : 'emptied')
+    await page.click('#st-continue')
+    await frames(page)
+    assert.equal(await cash(), initial + (how === 'clean' ? 10 : 0))
+  }
+  await page.evaluate(() => window.RAFFI_WORLD.teleport(0, 35))
+  await frames(page)
+  await pressKey(page, 'e')
+  await page.waitForFunction(() => !window.RAFFI_WORLD.interiorSnapshot().active)
+  await page.setViewportSize(viewport)
+  await page.evaluate(async id => (await import('/world/engine/camera.js')).setCameraMode(id), previousCamera)
+  assert.equal(await page.evaluate(() => window.RAFFI_WORLD.missionSnapshot().offered), 'cold-boot')
+  report.checks.push('Club re-entry, dance, saved campaign, two sets, pay and exit')
+
   // COLD BOOT
   await startOfferedAndAccept(page, 'cold-boot')
   snap = await page.evaluate(() => window.RAFFI_WORLD.missionSnapshot())
@@ -347,6 +413,74 @@ try {
   assert.deepEqual(snap.available, [])
   report.completed = snap.completed
   await page.screenshot({ path: `${OUT}/campaign-complete.png` })
+
+  // Repeat from the same save in a fresh touch context. Viewport width
+  // alone doesn't enable the on-screen action button or mobile pad labels.
+  await page.context().close()
+  page = await readyPage(true, clubSave)
+  assert.equal(await page.evaluate(() => window.RAFFI_WORLD.loadGame('slot-3').ok), true)
+  await page.evaluate(() => {
+    window.RAFFI_WORLD.setCameraMode('chase')
+    window.RAFFI_WORLD.teleport(140, 167.4)
+  })
+  await frames(page, 4)
+  const button = page.locator('#btn-action')
+  await button.tap()
+  await page.waitForFunction(() => window.RAFFI_WORLD.interiorSnapshot().active === 'club-floor')
+  await frames(page, 6)
+  await page.waitForFunction(() => window.RAFFI_WORLD.nearCharacterStats().active >= 8)
+  await clubShot('touch-door')
+  for (const [z, label] of [[4, 'DANCE'], [-19.5, 'SPIN']]) {
+    await page.evaluate(z => window.RAFFI_WORLD.teleport(0, z), z)
+    await frames(page, 4)
+    assert.equal(await button.innerText(), label)
+    await button.tap()
+    await frames(page)
+    if (label === 'DANCE') {
+      assert.ok(await page.evaluate(async () => (await import('/world/game/club.js')).danceBeat() !== null))
+      await clubShot('touch-dance')
+    }
+  }
+  await page.waitForSelector('#st-booking', { state: 'visible' })
+  await page.selectOption('#st-booking', 'dawn')
+  await clubShot('touch-sets')
+  await page.locator('#st-cypher').tap()
+  for (const [row, step] of [[0, 5], [2, 3], [2, 7]]) {
+    const pad = page.locator('#cy-grid button[data-row="' + row + '"][data-step="' + step + '"]')
+    await pad.tap()
+    assert.equal(await pad.getAttribute('aria-pressed'), 'true')
+  }
+  await clubShot('make')
+  await page.locator('#cy-drop').tap()
+  await page.waitForSelector('#cypher[data-mode="reply"]')
+  await frames(page, 5)
+  assert.match(await page.locator('#cypher .cy-line b').innerText(), /round won/i)
+  await clubShot('reply')
+  await page.locator('#cy-drop').tap()
+  assert.match(await page.locator('#cypher strong').innerText(), /102 BPM/)
+  await page.locator('#cy-exit').tap()
+  await page.locator('#st-back').tap()
+  await page.waitForFunction(() => !window.RAFFI_WORLD.setTime().open)
+  assert.equal(await page.evaluate(() => window.RAFFI_WORLD.interiorSnapshot().active), 'club-floor')
+  await frames(page, 3)
+  await button.tap()
+  await page.locator('#st-start').tap()
+  await page.waitForFunction(() => window.RAFFI_WORLD.setTime().phase === 'playing' && window.RAFFI_WORLD.setTime().beat > -.5)
+  await page.locator('#st-pads [data-lane="0"]').tap()
+  await clubShot('stage')
+  const stage = await page.evaluate(async () => {
+    const { state } = await import('/world/engine/state.js')
+    const people = window.RAFFI_WORLD.nearCharacterStats()
+    return { people: people.active, draws: state.stats.visibleDrawCalls, triangles: state.stats.visibleTriangles }
+  })
+  console.info('booth view', JSON.stringify(stage))
+  assert.ok(stage.people >= 6 && stage.draws <= 250 && stage.triangles <= 150000)
+  await page.locator('#st-pause').tap()
+  await page.locator('#st-leave').tap()
+  await page.locator('#st-continue').tap()
+  await page.waitForFunction(() => !window.RAFFI_WORLD.setTime().open)
+  report.checks.push('Club phone beat battle, crowd camera and set walk-off')
+  report.checks.push('Club phone save, entry, Dance, Spin, set selector and Back to the floor')
 
   const realErrors = errors.filter((item) => !item.includes('favicon'))
   assert.equal(realErrors.length, 0, 'browser errors: ' + realErrors.join(' | '))

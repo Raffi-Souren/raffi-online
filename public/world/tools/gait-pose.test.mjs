@@ -587,3 +587,28 @@ test('the sports polo covers both shoulders and the waistband through the walk',
     }
   }
 })
+
+test('club guests lift their hands on the beat without stretching, sliding or accumulating drift', async t => {
+  t.mock.method(globalThis, 'fetch', localAsset)
+  const { createClubPose } = await import('../engine/club-pose.js')
+  for (const lod of ['near', 'far']) {
+    const rig = createResidentRig(await loadPopulationTemplate('malik', lod), { id: 'malik' }, lod)
+    t.after(() => disposeResidentRig(rig))
+    rig.model.rotation.y = 1.8
+    rig.actions.get('idle').play()
+    rig.mixer.update(.3)
+    const pose = createClubPose(rig.model)
+    const joint = name => rig.model.getObjectByName(name).getWorldPosition(new THREE.Vector3())
+    const idle = joint('hand_l'), foot = joint('foot_l')
+    const forearm = idle.distanceTo(joint('lowerarm_l'))
+    for (let i = 0; i < 20; i++) {
+      pose.update({ index: 2, role: 'dance', energy: 1, cheer: true, step: i * .314 })
+      const wrist = joint('hand_l')
+      assert.ok(wrist.y > joint('head').y, lod + ' hand clears head')
+      assert.ok(foot.distanceTo(joint('foot_l')) < 1e-5)
+      assert.ok(Math.abs(wrist.distanceTo(joint('lowerarm_l')) - forearm) < .001)
+      pose.restore()
+      assert.ok(idle.distanceTo(joint('hand_l')) < 1e-5)
+    }
+  }
+})

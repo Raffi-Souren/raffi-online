@@ -7,6 +7,7 @@
 <title>RAFFI WORLD — After hours</title>
 <link rel="icon" href="./icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="./style.css">
+<link rel="stylesheet" href="./cypher.css">
 <link rel="stylesheet" href="./game/loft-keeper.css">
 <link rel="stylesheet" href="./game/night-school.css">
 <script type="importmap">
@@ -139,6 +140,7 @@
     <div id="st-ready" class="st-card" role="group" aria-labelledby="st-ready-title">
       <p class="st-kicker">SET TIME · THE CLUB</p>
       <h2 id="st-ready-title">Your set.</h2>
+      <select id="st-booking" aria-label="Choose a club set" hidden></select>
       <p id="st-ready-line">Records slide down to the decks: hit each deck as its record lands on the line. Keep the room up.</p>
       <p class="st-keys"><span class="st-touch-only">Tap the decks.</span><span class="st-key-only">Keys: A S D or ← ↓ →.</span> <span class="st-pad-only">Gamepad: X A B.</span></p>
       <div class="st-sync" role="group" aria-labelledby="st-sync-label">
@@ -149,6 +151,8 @@
       </div>
       <p class="st-keys">On Bluetooth? Turn it up until the records land on the beat you hear.</p>
       <button id="st-start" type="button">Drop the needle</button>
+      <button id="st-cypher" type="button" hidden>Beat battle · Make your own</button>
+      <button id="st-back" class="st-quiet" type="button" hidden>Back to the floor</button>
     </div>
     <div id="st-paused" class="st-card hidden" role="group" aria-labelledby="st-paused-title" aria-hidden="true">
       <h2 id="st-paused-title">Set paused</h2>
