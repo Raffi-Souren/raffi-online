@@ -33,9 +33,9 @@ export const CHANGELOG: readonly ChangeDay[] = [
   {
     date: "2026-12-19",
     changes: [
-      { kind: "new", text: "Hold the gold lanes cleanly for a boost against Mina on the Waterfront Circuit. At night, look for the tug’s lights on the river at Hicks.", open: "world" },
       { kind: "new", text: "Race Sol, Mina and Gus from East River on your phone. Win all three for the Nightline coupe. On foot, jump a low barrier or roll out of a moving car.", open: "world" },
       { kind: "new", text: "Hold Space and release to ollie. Catch a rail, pop out and land in a manual to keep the line going. The waterfront park has new ramps and a five-stair set.", open: "world" },
+      { kind: "new", text: "Hold the gold lanes cleanly for a boost against Mina on the Waterfront Circuit. At night, look for the tug’s lights on the river at Hicks.", open: "world" },
       { kind: "new", text: "Slide up on Gas or hold Shift to boost. Follow a cab, slip past its bumper or straighten out a drift to refill the tank.", open: "world" },
       { kind: "tweak", text: "Listen for the gears on a long straight and the tires in a tight turn. Streetlamps sway when you clip them, and the chase camera ducks under awnings.", open: "world" },
       { kind: "fix", text: "People step aside when you pull away, even in reverse. Hold the gas to ease around a streetlamp if your bumper gets caught.", open: "world" },
