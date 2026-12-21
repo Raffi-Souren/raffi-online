@@ -139,6 +139,13 @@ function showNext() {
   if (els.next) els.next.hidden = !current.blocking
 }
 
+// A blocking call must finish typing even on a slow renderer. Limit the
+// jump after tab suspension. Passing lines still use the animation clock
+// because their expiry can trigger an offer or another queued action.
+export function updateDialogueFrame(realDt) {
+  updateDialogue(Math.min(realDt, current?.blocking ? 0.25 : 0.05))
+}
+
 export function updateDialogue(dt) {
   if (!current) return
   if (visibleCharacters < current.text.length) {
@@ -187,6 +194,24 @@ export function isDialogueBlocking() {
 
 export function isDialogueActive() {
   return !!current
+}
+
+/**
+ * A drill starts clean: passing street lines, on screen or waiting, give way
+ * at once instead of following the player into the room. A line to read
+ * stays, and a follow-up a dropped line carries still runs.
+ */
+export function clearPassingDialogue() {
+  const followUps = []
+  for (const item of [current, ...queue]) {
+    if (item && !item.blocking && item.onComplete) followUps.push(item.onComplete)
+  }
+  queue = queue.filter((item) => item.blocking)
+  if (current && !current.blocking) {
+    current = null
+    showNext()
+  }
+  for (const followUp of followUps) followUp()
 }
 
 /** Debug/audit hook; production flow advances through the normal input path. */

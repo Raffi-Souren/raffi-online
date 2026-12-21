@@ -312,7 +312,7 @@ const jobTips = {
   'cold-boot': 'Cross the tape vault and patch the signal',
   'yard-run': 'Load three cases and protect the gear',
   shootout: 'Read the keeper and score three',
-  escort: 'Get the engineer home in comfort',
+  escort: 'Drive the engineer home and play their requests',
   blackout: 'Bring five districts back on air',
 }
 

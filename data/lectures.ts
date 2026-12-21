@@ -23,6 +23,8 @@ export interface LectureSession {
   title: string
   hint: string
   app: "blogroll" | "world" | "crates" | "games" | "lab" | "replay"
+  /** A mural card: the wall's place in Raffi World, as its pin names it. */
+  wall?: string
   prompt: string
   items: {
     title: string
@@ -72,6 +74,12 @@ export const LECTURES: readonly LectureSession[] = [
         url: "https://podcasts.ox.ac.uk/games-short-talk-stuart-lee",
         kind: "Talk",
       },
+      {
+        title: "Bret Victor · Inventing on Principle",
+        source: "CUSEC · 2012",
+        url: "https://worrydream.com/InventingOnPrinciple/",
+        kind: "Talk",
+      },
     ],
   },
   {
@@ -107,6 +115,12 @@ export const LECTURES: readonly LectureSession[] = [
         url: "https://www.youtube.com/watch?v=y0KlhFlMpE4",
         kind: "Set",
       },
+      {
+        title: "Madlib",
+        source: "Red Bull Music Academy · New York 2016",
+        url: "https://redbullmusicacademy.com/lectures/madlib-2016",
+        kind: "Talk",
+      },
     ],
   },
   {
@@ -128,6 +142,12 @@ export const LECTURES: readonly LectureSession[] = [
         title: "Steve Jobs’ 2005 Stanford Commencement Address",
         source: "Stanford University",
         url: "https://www.youtube.com/watch?v=UF8uR6Z6KLc",
+        kind: "Talk",
+      },
+      {
+        title: "Andrej Karpathy · Deep Dive into LLMs like ChatGPT",
+        source: "Andrej Karpathy · 2025",
+        url: "https://www.youtube.com/watch?v=7xTGNNLPyMI",
         kind: "Talk",
       },
     ],
@@ -159,6 +179,18 @@ export const LECTURES: readonly LectureSession[] = [
         url: "https://www.youtube.com/watch?v=zxwfDlhJIpw",
         kind: "Interview",
       },
+      {
+        title: "Moodymann",
+        source: "Red Bull Music Academy · London 2010",
+        url: "https://www.redbullmusicacademy.com/lectures/moodymann-henny-and-kenny",
+        kind: "Talk",
+      },
+      {
+        title: "Larry Heard",
+        source: "Red Bull Music Academy · Moscow 2018",
+        url: "https://www.redbullmusicacademy.com/lectures/larry-heard-2018",
+        kind: "Talk",
+      },
     ],
   },
   {
@@ -168,6 +200,7 @@ export const LECTURES: readonly LectureSession[] = [
     title: "A beat for the stoop",
     hint: "Trace every mark at Crib Garage and sign your wall.",
     app: "world",
+    wall: "Crib Garage",
     prompt: "Tap out the stairs you painted. Add a dot on each step where you hear the kick drum. How does the climb sound now?",
     items: [
       {
@@ -185,6 +218,7 @@ export const LECTURES: readonly LectureSession[] = [
     title: "A rail in two inks",
     hint: "At the Skate Park, hit all marks, use two inks and sign.",
     app: "world",
+    wall: "Skate Park",
     prompt: "Trace the rail twice. Let the second color lift off where you’d pop an ollie and meet the first line again at the landing.",
     items: [
       {
@@ -208,6 +242,7 @@ export const LECTURES: readonly LectureSession[] = [
     title: "Hicks at two speeds",
     hint: "At Hicks Lookout, hit all marks, use two cap sizes and sign.",
     app: "world",
+    wall: "Hicks Lookout",
     prompt: "Paint the turn with the Fat cap. Hide a word inside it with the Fine cap. Ride past, then walk back and see when you can read it.",
     items: [
       {

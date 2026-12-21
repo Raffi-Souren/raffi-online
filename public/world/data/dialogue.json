@@ -66,6 +66,10 @@
     "compliance": {
       "label": "POLICE",
       "accent": "#5C8BFF"
+    },
+    "engineer": {
+      "label": "THE ENGINEER",
+      "accent": "#7CF29C"
     }
   },
   "lines": {
@@ -379,7 +383,7 @@
       "voice": "dispatch",
       "speaker": "manager",
       "delivery": "call",
-      "text": "Four lobbies before closing. Ease through at 15 mph or less for a $4 tip at each handoff."
+      "text": "Four lobbies before closing. Roll in at 15 mph or less and nobody looks twice. Every smooth handoff in a row tips a dollar more."
     },
     "m-deal-clock-stop": {
       "voice": "dispatch",
@@ -387,11 +391,41 @@
       "delivery": "call",
       "text": "Got it. On to the next one."
     },
+    "m-deal-clock-stop-1": {
+      "voice": "dispatch",
+      "speaker": "manager",
+      "delivery": "call",
+      "text": "Doorman says thanks. Nobody looked twice."
+    },
+    "m-deal-clock-stop-2": {
+      "voice": "dispatch",
+      "speaker": "manager",
+      "delivery": "call",
+      "text": "Smooth. The studio wants you on every run."
+    },
+    "m-deal-clock-stop-3": {
+      "voice": "dispatch",
+      "speaker": "manager",
+      "delivery": "call",
+      "text": "One left. Keep it quiet till closing."
+    },
+    "m-deal-clock-rushed": {
+      "voice": "dispatch",
+      "speaker": "manager",
+      "delivery": "call",
+      "text": "Too hot. Half the block saw that handoff."
+    },
     "m-deal-clock-win": {
       "voice": "dispatch",
       "speaker": "manager",
       "delivery": "call",
       "text": "All four. You came through. Bea at the record shop could use someone like you."
+    },
+    "m-deal-clock-win-rushed": {
+      "voice": "dispatch",
+      "speaker": "manager",
+      "delivery": "call",
+      "text": "All four in. Rushing that last stop drew Heat. Bea’s waiting at the record shop."
     },
     "m-deal-clock-fail": {
       "voice": "dispatch",
@@ -488,11 +522,33 @@
     },
     "m-escort-start": {
       "voice": "narrator",
-      "text": "I mixed your set. Get me home to the Heights? Keep it under 50 mph and take it easy on the brakes. I’ll tip."
+      "speaker": "engineer",
+      "text": "I mixed your set. Get me home to the Heights? Under 50 mph, easy on the brakes, and play what I ask for. I’ll tip."
     },
     "m-escort-speed": {
       "voice": "narrator",
+      "speaker": "engineer",
       "text": "Easy. I’m still holding the master."
+    },
+    "m-escort-request": {
+      "voice": "narrator",
+      "speaker": "engineer",
+      "text": "Put on {station} for me? I want to hear how the low end sits in a real car."
+    },
+    "m-escort-request-2": {
+      "voice": "narrator",
+      "speaker": "engineer",
+      "text": "One more. Find {station}? I mixed half their station IDs."
+    },
+    "m-escort-played": {
+      "voice": "narrator",
+      "speaker": "engineer",
+      "text": "There it is. Hear the kick under the road noise? That’s the mix."
+    },
+    "m-escort-lapsed": {
+      "voice": "narrator",
+      "speaker": "engineer",
+      "text": "Never mind. The engine’s got a nice hum anyway."
     },
     "m-escort-fail": {
       "voice": "narrator",
@@ -500,6 +556,7 @@
     },
     "m-escort-win": {
       "voice": "narrator",
+      "speaker": "engineer",
       "text": "I put your tape on the roof link. When the power goes, we’ll still have a signal."
     },
     "m-blackout-start": {

@@ -152,8 +152,9 @@ async function startOfferedAndAccept(page, id, approach = null) {
   return snap
 }
 
+/** Arrives at a stop and returns the Heat that arrival drew. */
 async function driveTo(page, point, approachSpeed = 6) {
-  await page.evaluate(async ({ x, z, speed }) => {
+  return page.evaluate(async ({ x, z, speed }) => {
     const { state } = await import('/world/engine/state.js')
     const { player } = await import('/world/game/player.js')
     const { updateMissions } = await import('/world/game/missions.js')
@@ -166,8 +167,56 @@ async function driveTo(page, point, approachSpeed = 6) {
     player.vehicle.z = z
     player.vehicle.speed = speed
     player.vehicle.mesh.position.set(x, 0, z)
+    const heat = state.compliance.tier
     updateMissions(0.2)
+    return state.compliance.tier - heat
   }, { ...point, speed: approachSpeed })
+}
+
+async function playRequest(page, touch) {
+  // Let the passenger settle in with the loaner parked. Use the actual
+  // station control and the same one-second confirmation as a player.
+  const request = await page.evaluate(async () => {
+    const { player } = await import('/world/game/player.js')
+    const { data, state } = await import('/world/engine/state.js')
+    const { updateMissions } = await import('/world/game/missions.js')
+    player.vehicle.speed = 0
+    const cue = () => document.querySelector('#courier[data-request] span')?.textContent
+    for (let i = 0; i < 9 * 60 && !cue(); i++) updateMissions(1 / 60)
+    const wanted = cue()?.match(/^Play (\w+) · \d+s$/)?.[1]
+    const stations = data.radio.stations.filter(s => s.unlocked)
+    const target = stations.find(s => s.id === wanted)
+    if (!target || target.talkStation) throw new Error('Invalid engineer request: ' + cue())
+    const current = stations.indexOf(data.radio.stations[state.radio.stationIndex])
+    const taps = (stations.indexOf(target) - current + stations.length) % stations.length || stations.length
+    return { wanted, taps }
+  })
+  if (touch) {
+    // Reproduce the quiet HUD after several seconds of driving, even on
+    // runners too slow to steer through the neighbourhood in real time.
+    const usable = await page.evaluate(() => {
+      const hud = document.getElementById('hud')
+      const prior = hud.dataset.quiet
+      hud.dataset.quiet = 'secondary objective'
+      const radio = getComputedStyle(document.getElementById('btn-radio')).pointerEvents
+      const cue = document.getElementById('courier')
+      const fits = cue.scrollWidth <= cue.clientWidth + 1
+      if (prior == null) delete hud.dataset.quiet
+      else hud.dataset.quiet = prior
+      return radio !== 'none' && fits
+    })
+    assert.ok(usable, 'Slow Jam needs a tappable radio and a readable request while moving')
+  }
+  await page.screenshot({ path: OUT + (touch ? '/slow-jam-touch.png' : '/slow-jam-request.png') })
+  for (let i = 0; i < request.taps; i++) {
+    if (touch) {
+      await page.locator('#btn-radio').tap()
+      await frames(page)
+    } else await pressKey(page, 'r')
+  }
+  await page.waitForFunction(() => document.querySelector('#courier span')?.textContent === 'Request played',
+    null, { timeout: 15_000 })
+  report.checks.push('Slow Jam tuned ' + request.wanted + ' using ' + (touch ? 'RADIO' : 'R'))
 }
 
 // Traverse with the same movement, collision and objective calls as the
@@ -244,9 +293,19 @@ try {
   // DEAL CLOCK — enter through the normal marker/action/briefing path.
   await startOfferedAndAccept(page, 'deal-clock')
   const dealClock = missions.missions.find((item) => item.id === 'deal-clock')
-  for (const point of dealClock.objectives.find((item) => item.kind === 'goto-vehicle').points) {
-    await driveTo(page, point)
+  // Rush the first lobby at 27 mph: it draws Heat and the manager says so.
+  // The rest are reached at 13 mph, and a smooth handoff draws none.
+  const lobbies = dealClock.objectives.find((item) => item.kind === 'goto-vehicle').points
+  const lobbyHeat = []
+  for (const [index, point] of lobbies.entries()) {
+    if (index === 0) await page.evaluate(async () => (await import('/world/game/dialogue.js')).dismissDialogue())
+    lobbyHeat.push(await driveTo(page, point, index === 0 ? 12 : 6))
+    if (index === 0) {
+      await page.waitForFunction(() => /Too hot/.test(document.getElementById('subtitle-text')?.textContent || ''),
+        null, { timeout: 10_000 })
+    }
   }
+  assert.deepEqual(lobbyHeat, [1, 0, 0, 0], 'DEAL CLOCK Heat should follow the handoff speed')
   await page.screenshot({ path: `${OUT}/deal-clock-complete-call.png` })
   await finishRewardDialogue(page)
   let snap = await page.evaluate(() => window.RAFFI_WORLD.missionSnapshot())
@@ -259,7 +318,7 @@ try {
   } finally { await page.keyboard.up('w') }
   const afterResumeDrive = await page.evaluate(() => window.__CAMPAIGN_STATE__.player)
   assert.ok(Math.hypot(afterResumeDrive.x - beforeResumeDrive.x, afterResumeDrive.z - beforeResumeDrive.z) > 0.1, 'DEAL CLOCK complete left driving frozen after the reward call')
-  report.checks.push('DEAL CLOCK fourth stop completes; reward call accepts normal E/touch; CRATE DIG unlocks and the mounted car drives again')
+  report.checks.push('DEAL CLOCK rushed lobby draws Heat and a reaction, smooth ones none; fourth stop completes; reward call accepts normal E/touch; CRATE DIG unlocks and the mounted car drives again')
 
   // CRATE DIG
   await startOfferedAndAccept(page, 'crate-dig')
@@ -462,6 +521,7 @@ try {
   await driveTo(page, escort.from)
   snap = await page.evaluate(() => window.RAFFI_WORLD.missionSnapshot())
   assert.equal(snap.escortBoarded, true, 'escort did not board: ' + JSON.stringify(snap))
+  await playRequest(page, MOBILE)
   await driveTo(page, escort.to)
   await finishDialogue(page)
   snap = await page.evaluate(() => window.RAFFI_WORLD.missionSnapshot())
@@ -614,10 +674,14 @@ try {
   await page.locator('#night-school [data-act=exit]').tap()
   const beforePractice = await page.evaluate(() => window.RAFFI_WORLD.missionSnapshot())
   const drill = async id => {
+    // Jules' first street line is still up when a quick player opens Contacts.
+    await page.evaluate(async () => (await import('/world/game/dialogue.js')).queueDialogue('garage-choice', { duration: 5.5 }))
     await page.locator('#btn-phone').tap()
     await page.locator('#phone-tabs [data-phone-app=contacts]').tap()
     await page.locator('#practice-' + id).tap()
     await frames(page, 3)
+    const caption = await page.locator('#subtitle-text').innerText()
+    assert.doesNotMatch(caption, /blue arrows/, id + ' practice kept the street line on screen')
   }
   await drill('yard-run')
   await clubShot('yard-touch')
@@ -649,7 +713,18 @@ try {
   assert.deepEqual(afterPractice.completed, beforePractice.completed)
   assert.equal(afterPractice.offered, beforePractice.offered)
   assert.equal(afterPractice.interior, null)
-  report.checks.push('Touch practice, save during a drill, leave vault, cancel crane, shoot three penalties without earning campaign credit')
+  report.checks.push('Touch practice clears street lines, save during a drill, leave vault, cancel crane, shoot three penalties without earning campaign credit')
+
+  // Reuse the phone session after verifying the drills left progress alone.
+  assert.ok(await page.evaluate(() => window.RAFFI_WORLD.startMissionById('escort')))
+  await finishDialogue(page)
+  const loaner = missions.missions.find(m => m.id === 'escort').startVehicle.at
+  await page.evaluate(({ x, z }) => window.RAFFI_WORLD.teleport(x - 2.2, z), loaner)
+  await frames(page)
+  await button.tap()
+  await frames(page)
+  await driveTo(page, escort.from)
+  await playRequest(page, true)
 
   const realErrors = errors.filter((item) => !item.includes('favicon'))
   assert.equal(realErrors.length, 0, 'browser errors: ' + realErrors.join(' | '))

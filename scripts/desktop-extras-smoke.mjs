@@ -9,6 +9,7 @@ import assert from "node:assert/strict"
 import fs from "node:fs/promises"
 import { createRequire } from "node:module"
 import { HICKS_TAPE } from "../public/world/game/hicks-tape-core.js"
+import { LESSONS } from "../public/world/game/school-core.js"
 
 const require = createRequire(new URL("../package.json", import.meta.url))
 const { chromium } = require("playwright")
@@ -329,6 +330,38 @@ try {
     await page.screenshot({ path: `${out}/lectures-practice.png` })
     await context.close()
     check("night school card from Blogroll, reload and narrow layout")
+  }
+
+  // A new visitor starts on the first card. Choose the actual mural to
+  // exercise its canvas, then load the signed two-ink print at the same size.
+  {
+    const { context, page } = await open({ viewport: { width: 320, height: 568 }, hasTouch: true })
+    const shelf = page.getByRole("region", { name: "Night School study cards" })
+    await page.goto(`${base}/?app=notes&tab=lectures`)
+    await shelf.getByRole("button", { name: /A rail in two inks/ }).tap()
+    const wall = shelf.getByRole("img", { name: /open wall at Skate Park/i })
+    await wall.waitFor()
+    await shelf.getByRole("button", { name: "Go to the Skate Park wall" }).waitFor()
+    await shelf.getByText("0 of 8 cards · 0 picks").waitFor()
+    assert.equal(await shelf.getByRole("link").count(), 0)
+    assert.equal(await shelf.locator("iframe").count(), 0)
+    assert.ok(await shelf.evaluate(node => node.scrollWidth <= node.clientWidth + 1), "locked mural fits at 320px")
+    await wall.screenshot({ path: `${out}/mural-locked.png` })
+    const signed = { issue: 4, name: 1, strokes: [
+      { ink: 0, cap: 1, points: LESSONS[1].path.flat() },
+      { ink: 1, cap: 1, points: [115, 290] },
+    ] }
+    await page.evaluate(piece => localStorage.setItem("raffi-world:wall:v1:rail-wall", JSON.stringify(piece)), signed)
+    await page.goto(`${base}/?app=notes&tab=lectures&card=rail-wall`)
+    const print = shelf.getByRole("img", { name: /Your print at Skate Park: SLIDE, edition 4/ })
+    await print.waitFor()
+    await shelf.getByRole("button", { name: "Back to the Skate Park wall" }).waitFor()
+    await shelf.getByText("1 of 8 cards · 2 picks").waitFor()
+    assert.equal(await shelf.getByRole("link").count(), 2)
+    assert.ok(await shelf.evaluate(node => node.scrollWidth <= node.clientWidth + 1), "earned mural fits at 320px")
+    await print.screenshot({ path: `${out}/mural-signed.png` })
+    await context.close()
+    check("locked and signed Skate Park prints at 320px")
   }
 
   // ------------------------------------------------------ phone targets

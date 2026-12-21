@@ -8,7 +8,7 @@
 import * as THREE from 'three'
 import { state, data, bus, clamp } from '../engine/state.js'
 import { setWaypoint, setObjective, setCompliance, setRadio, toast } from './hud.js'
-import { queueDialogue, dismissDialogue } from './dialogue.js'
+import { queueDialogue, dismissDialogue, clearPassingDialogue } from './dialogue.js'
 import { campaignUnlocks } from './save-core.js'
 import { makePropObject } from '../gen/props.js'
 import { makePed } from '../gen/peds.js'
@@ -209,7 +209,10 @@ export function noteMissionKick() {
 export function rehearse(id) {
   if (run || stationOpen() || state.interior || state.mode !== 'foot') return
   const mission = data.missions.missions.find(m => m.id === id)
-  if (!mission) return
+  if (!mission || !['yard-run', 'cold-boot', 'shootout'].includes(id)) return
+  // The drill is its own scene. Street chatter from the walk over, such as
+  // the first garage line, gives way instead of captioning the vault.
+  clearPassingDialogue()
   if (id === 'yard-run') {
     practiceStation = 'load'
     openYardLoad(result => {
@@ -218,7 +221,6 @@ export function rehearse(id) {
     })
     return
   }
-  if (!['cold-boot', 'shootout'].includes(id)) return
   const { x, z, yaw } = state.player
   startMission(mission, {
     street: { x, z, yaw }, waypoint: state.navigation.waypoint,
@@ -434,7 +436,10 @@ export function updateMissions(dt) {
 }
 
 function handleEvent(event) {
-  if (event.complianceDelta) {
+  // DEAL CLOCK: a smooth handoff draws no attention. A rushed lobby still
+  // adds Heat, and the manager calls it out.
+  const handoff = event.type === 'point' ? courierStop(run, event) : undefined
+  if (event.complianceDelta && handoff !== true) {
     state.compliance.tier = clamp(state.compliance.tier + event.complianceDelta, 0, 5)
     setCompliance(state.compliance.tier)
   }
@@ -442,12 +447,13 @@ function handleEvent(event) {
     case 'station':
       workStation(event.station)
       break
-    case 'point':
-      courierStop(run, event)
+    case 'point': {
       if (blackoutOn) restoreRelay(event.index)
-      if (event.line && run.mission.id !== 'yard-run') queueDialogue(event.line, { duration: 2.5 })
+      const line = event.line && ((handoff === false && run.route?.onEach?.rushedLine) || event.line)
+      if (line && run.mission.id !== 'yard-run') queueDialogue(line, { duration: 2.5 })
       pointToNextStop()
       break
+    }
     case 'collect':
       hidePickup(event.index)
       foundPressing(event.index, run.collectedIndexes.length)
@@ -491,7 +497,7 @@ function handleEvent(event) {
       failMission(event.line)
       break
     case 'complete':
-      completeMission()
+      completeMission(event.line)
       break
     default:
       break
@@ -557,7 +563,7 @@ function failMission(line) {
   queueDialogue(line || mission.objectives.find((item) => item.failLine)?.failLine, { blocking: resultMustBeRead() })
 }
 
-function completeMission() {
+function completeMission(line) {
   if (run?.practice) return finishPractice(true)
   const mission = run?.mission
   if (!mission) return
@@ -584,7 +590,7 @@ function completeMission() {
     try { localStorage.setItem('raffi:crate-pass', '1') } catch { /* The finale still plays when storage is full. */ }
     showEndCard()
   }
-  queueDialogue(mission.reward?.line, {
+  queueDialogue(line, {
     blocking: resultMustBeRead(),
     onComplete: () => {
       offered = nextSupportedMission()

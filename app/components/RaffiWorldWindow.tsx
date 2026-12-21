@@ -10,7 +10,7 @@ import GameShelfNav from "./GameShelfNav"
 import { useAudio } from "../context/AudioContext"
 import { BADCOMPANY_MIXES } from "@/data/audio-library"
 import { getLabPost, type LabSlug } from "@/data/lab"
-import { isWall, selectLecture, unlockLecture } from "@/lib/lectures"
+import { isWall, receiveWallEdition, selectLecture, unlockLecture } from "@/lib/lectures"
 import type { LectureId } from "@/data/lectures"
 import { validateSprintChallenge, type SprintChallenge, type SprintResult } from "@/lib/kart-race"
 
@@ -253,7 +253,7 @@ export default function RaffiWorldWindow({ isOpen, onClose, onOpenShelf, cheatRe
         }
       }
       if (isOpen && active && !questOpen && !arcade) {
-        if (event.data.type === "raffi-world:lecture" && isWall(event.data.id)) unlockLecture(event.data.id)
+        if (event.data.type === "raffi-world:lecture") receiveWallEdition(event.data.wall?.id, event.data.wall?.edition)
         if (event.data.type === "raffi-world:open-lectures" && isWall(event.data.id)) {
           selectLecture(event.data.id)
           onOpenLectures?.()

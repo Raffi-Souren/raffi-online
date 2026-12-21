@@ -114,7 +114,11 @@ function maybeComplete(run, events) {
   if (run.status !== 'active') return
   if (!allProgressComplete(run)) return
   run.status = 'complete'
-  events.push({ type: 'complete' })
+  // The final point has no separate call. Use the same approach speed
+  // verdict as the tip and Heat, even if earlier lobbies went differently.
+  const reward = run.mission.reward
+  const line = reward?.rushedLine && run.courier?.ready === false ? reward.rushedLine : reward?.line
+  events.push({ type: 'complete', line })
 }
 
 function stepRoute(run, actor, events) {
@@ -145,7 +149,7 @@ function stepRoute(run, actor, events) {
     events.push({
       type: 'point',
       index,
-      line: finishesRoute ? null : route.onEach?.line || null,
+      line: finishesRoute ? null : route.onEach?.lines?.[completed.size] || route.onEach?.line || null,
       complianceDelta: route.onEach?.complianceDelta || 0,
     })
     if (finishesRoute) {

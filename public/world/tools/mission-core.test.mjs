@@ -20,8 +20,10 @@ import {
   missionPrerequisitesMet,
 } from '../game/mission-core.js'
 import { createSet, tapLane, stepSet, lengthBeats } from '../game/set-time-core.js'
+import { scoreDrive, scoreHandoff, claimTip } from '../game/courier-core.js'
 
 const missionData = JSON.parse(fs.readFileSync(new URL('../data/missions.json', import.meta.url), 'utf8'))
+const dialogueData = JSON.parse(fs.readFileSync(new URL('../data/dialogue.json', import.meta.url), 'utf8'))
 const dealClock = missionData.missions.find((mission) => mission.id === 'deal-clock')
 
 function activeRun() {
@@ -83,6 +85,50 @@ test('DEAL CLOCK completes after four unique vehicle stops', () => {
   assert.deepEqual(run.completedPointIndexes, [0, 1, 2, 3])
   assert.equal(compliance, 4)
   assert.equal(finalPoint.line, null)
+})
+
+test('DEAL CLOCK folds a rushed final handoff into one win call and keeps the next booking', () => {
+  for (const [speeds, win, tip] of [
+    [[6.9, 6.9, 6.9, 6.9], 'm-deal-clock-win', 22],
+    [[7, 6.9, 6.9, 6.9], 'm-deal-clock-win', 15],
+    [[6.9, 6.9, 6.9, 7], 'm-deal-clock-win-rushed', 15],
+    [[7, 7, 7, 7], 'm-deal-clock-win-rushed', 0],
+  ]) {
+    const run = activeRun()
+    const calls = []
+    for (const [index, point] of run.route.points.entries()) {
+      // 6.9 and 7 m/s straddle the rounded 15 mph limit on the speedometer.
+      const car = { ...point, mode: 'vehicle', speed: speeds[index] }
+      scoreDrive(run, car, 1 / 60)
+      const events = stepMissionRun(run, car, 1 / 60)
+      const stop = events.find(e => e.type === 'point')
+      assert.equal(scoreHandoff(run, stop), speeds[index] === 6.9)
+      if (index === 3) assert.equal(stop.line, null, 'avoid a second call at the final lobby')
+      for (const event of events) if (event.type === 'complete') calls.push(event.line)
+    }
+    assert.deepEqual(calls, [win])
+    assert.equal(claimTip(run), tip)
+    assert.deepEqual(run.mission.reward.unlocks, ['crate-dig'])
+    assert.match(dialogueData.lines[win].text, /Bea/)
+    if (win === 'm-deal-clock-win-rushed') assert.match(dialogueData.lines[win].text, /Heat/)
+  }
+})
+
+test('DEAL CLOCK lobbies each have their own line, and every line a job names exists', () => {
+  const run = activeRun()
+  const lines = run.route.points.map((point) =>
+    stepMissionRun(run, { mode: 'vehicle', x: point.x, z: point.z }, 1).find((event) => event.type === 'point').line)
+  assert.deepEqual(lines, [...run.route.onEach.lines, null])
+  assert.ok(run.route.onEach.rushedLine)
+
+  const said = new Set(Object.keys(dialogueData.lines))
+  for (const mission of missionData.missions) {
+    const named = [mission.startLine, mission.reward?.line, mission.reward?.rushedLine]
+    for (const objective of mission.objectives || []) {
+      named.push(objective.failLine, objective.onEach?.line, objective.onEach?.rushedLine, ...(objective.onEach?.lines || []))
+    }
+    for (const id of named.filter(Boolean)) assert.ok(said.has(id), mission.id + ' names a missing line: ' + id)
+  }
 })
 
 test('DEAL CLOCK times out at its authored limit and remains retryable', () => {
