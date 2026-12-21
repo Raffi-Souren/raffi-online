@@ -21,14 +21,22 @@ export function el(name, className = '', html = '') {
 let sleeves = null
 /** The drawn sleeves, fetched once, the first time anybody is near a crate. */
 export const loadSleeves = () => (sleeves ||= import('./sleeve-art.js').then((art) => art.sleeveArt, (error) => { sleeves = null; throw error }))
-/** Puts a sleeve in an <img>. Its name is on the panel already, so the picture is decoration. */
+/**
+ * Puts a sleeve in an <img>: the record's real front if there is a picture of it, the drawn one if there isn't or it
+ * won't load. Its name is on the panel already, so the picture is decoration.
+ */
 export function sleeve(img, art) {
+  const drawn = () => loadSleeves().then((draw) => { img.src = draw(art) }, () => {})
   img.alt = ''
   img.draggable = false
   img.decoding = 'async'
-  loadSleeves().then((draw) => { img.src = draw(art) }, () => {})
+  if (record(art)?.front) {
+    img.onerror = () => { img.onerror = null; drawn() }
+    img.src = frontOf(art)
+  } else drawn()
   return img
 }
+const frontOf = (id) => new URL(`../assets/records/${id}.webp`, import.meta.url).href
 
 /**
  * A panel that answers `done` once: a result, or null for stepping away.
