@@ -52,7 +52,7 @@ function Mural({ session, earned }: { session: LectureSession; earned: boolean }
   return (
     <div style={{ padding: "0 14px 12px" }}>
       <canvas ref={canvas} width={960} height={480} role="img" aria-label={label}
-        style={{ display: "block", width: "100%", height: "auto", aspectRatio: "2 / 1", borderRadius: 3, background: "#1c305b" }} />
+        style={{ display: "block", width: "100%", maxWidth: 480, height: "auto", aspectRatio: "2 / 1", borderRadius: 3, background: "#1c305b" }} />
     </div>
   )
 }
