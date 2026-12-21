@@ -492,13 +492,29 @@ try {
   await worldFrame.locator('#sound-volume').evaluate((input) => { input.value = '25'; input.dispatchEvent(new Event('input', { bubbles: true })) })
   await page.waitForFunction(() => window.__cityAudio.volume === 20)
   await worldFrame.getByRole('button', { name: 'Back to the block', exact: true }).click()
+  // Something learned in the city earns its study card on the desktop, the
+  // note in the phone opens that card, and the card points back at the job.
+  await worldFrame.evaluate(async () => {
+    const [{ bus }, missions] = await Promise.all([import('/world/engine/state.js'), import('/world/game/missions.js')])
+    missions.restoreMissionProgress({ completed: ['deal-clock'], unlocked: ['deal-clock', 'crate-dig'] })
+    bus.emit('field-note', 'break')
+  })
+  await page.getByText('Study card collected').waitFor({ timeout: 10_000 })
+  await worldFrame.locator('#desktop-phone').click()
+  assert.equal(await worldFrame.locator('#phone-tabs [data-phone-app="notes"]').getAttribute('aria-label'), 'Notes (1 new)')
+  await worldFrame.locator('#phone-tabs [data-phone-app="notes"]').click()
+  await worldFrame.locator('[data-note="break"]').click()
+  assert.equal(await worldFrame.locator('#phone-tabs [data-phone-app="notes"]').getAttribute('data-unread'), null)
+  await worldFrame.locator('#phone-panel button', { hasText: 'Open the study card' }).click()
+  await page.getByRole('region', { name: 'Night School study cards' }).getByRole('button', { name: 'Back to Crate Dig' }).click()
+  await worldFrame.waitForFunction(() => document.getElementById('objective')?.textContent === 'GO TO · CRATE DIG', null, { timeout: 20_000 })
   await worldFrame.locator('#desktop-phone').click()
   await worldFrame.locator('#phone-tabs button', { hasText: 'Lab' }).click()
   await worldFrame.locator('#phone-panel button', { hasText: 'Research papers' }).click()
   await page.locator('[data-lab-post="research"]').waitFor({ timeout: 30_000 })
   await page.waitForFunction(() => !window.__cityAudio.playing && window.__cityAudio.volume === 80, null, { timeout: 10_000 })
   await page.screenshot({ path: `${out}/host-phone-to-lab.png` })
-  report.hosted = { phonePlaysWhilePaused: true, mute: true, volume: true, restoredDesktopVolume: true, phoneOpensLab: true, audio: 'Silent SoundCloud API fixture; no external stream.' }
+  report.hosted = { phonePlaysWhilePaused: true, mute: true, volume: true, restoredDesktopVolume: true, phoneOpensLab: true, noteEarnsStudyCard: true, audio: 'Silent SoundCloud API fixture; no external stream.' }
   await context.close()
 
   assert.deepEqual(errors, [], 'page errors')
