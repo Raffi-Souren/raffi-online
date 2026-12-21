@@ -8,10 +8,20 @@
  */
 import { openPatch, closePatch } from './signal.js'
 import { openYardLoad, closeYardLoad, updateYardLoad } from './yard-load.js'
+import { openTakes, openChain, closeCrate } from './dig-crate.js'
+import { openEcho, openTrace, openReply, closeHands } from './dig-hands.js'
+import { openTuner, openMix, closeTune } from './dig-tune.js'
 
 const STATIONS = {
   load: { open: (stop, done) => openYardLoad(done), close: closeYardLoad, update: updateYardLoad },
   patch: { open: (stop, done) => openPatch(false, done), close: closePatch },
+  takes: { open: openTakes, close: closeCrate },
+  chain: { open: openChain, close: closeCrate },
+  echo: { open: openEcho, close: closeHands },
+  trace: { open: openTrace, close: closeHands },
+  reply: { open: openReply, close: closeHands },
+  tuner: { open: openTuner, close: closeTune },
+  mix: { open: openMix, close: closeTune },
   broadcast: { open: (stop, done) => openPatch(true, done), close: closePatch },
 }
 
