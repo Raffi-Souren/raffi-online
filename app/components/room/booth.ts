@@ -549,9 +549,9 @@ function jacket(title: string, color: string, reverse: boolean) {
   })
 }
 
-// Eight of Raffi's own records, facing out. The sheet holds the hand-lettered
-// stand-ins drawn for Raffi World's crate, four across, never the cover art.
-const OWN = ["mulatu", "hamlet", "blonde", "tunisia", "bourj", "wamono", "soul", "endless"] as const
+// Eight of Raffi's own records, facing out, with their real fronts four across on
+// one sheet. The fronts belong to their artists and labels.
+const OWN = ["mulatu", "hamlet", "blonde", "tunisia", "bourj", "heard", "soul", "omar-s"] as const
 
 function ownRecord(parent: THREE.Group, sheet: THREE.Material, id: (typeof OWN)[number], x: number, y: number, z: number, lean: number, turn = 0) {
   const sleeve = group(parent, x, y, z)
@@ -585,7 +585,7 @@ function shelving(booth: THREE.Group, own: THREE.Material) {
     for (let row = 0; row < 2; row++) {
       const y = row ? 0.499 : 0.111
       const display = (col === -1 && row === 1) || (col === 2 && row === 0)
-      const mine = row ? (col === 2 ? "tunisia" : col === 0 && "endless") : col === -1 && "bourj"
+      const mine = row ? (col === 2 ? "tunisia" : col === 0 && "omar-s") : col === -1 && "bourj"
       const flat = (col === 1 && row === 1) || (col === -2 && row === 0)
       const count = flat ? 28 : 39 + ((col + row + 4) % 5)
       const z = display || mine ? 0.115 : 0.174
@@ -615,7 +615,7 @@ function shelving(booth: THREE.Group, own: THREE.Material) {
   }
 
   // Last night's pulls, still on the floor.
-  const pulls = [["soul", -0.02, 0.45, 0.1], ["wamono", 0.13, 0.475, -0.05]] as const
+  const pulls = [["soul", -0.02, 0.45, 0.1], ["heard", 0.13, 0.475, -0.05]] as const
   for (const [id, x, z, turn] of pulls) ownRecord(casework, own, id, x, 0.004, z, 0.24, turn)
   shadow(casework, 0.05, 0.007, 0.46, 0.6, 0.2)
 

@@ -33,6 +33,7 @@ export const CHANGELOG: readonly ChangeDay[] = [
   {
     date: "2026-12-21",
     changes: [
+      { kind: "new", text: "Some of my own records are out in the room: Mulatu of Ethiopia, Armenian Pop Music and Blonde behind the decks, with Omar S, Ara Kekedjian, Art Blakey, Idris Muhammad and Larry Heard around the shelf.", open: "room" },
       { kind: "new", text: "Escort is now Slow Jam. Drive the engineer home and tune in to their requests for one second each. Every match settles the ride and adds $3 to the tip.", open: "world" },
       { kind: "tweak", text: "Roll into each Deal Clock lobby at 15 mph or less to keep Heat down and earn a dollar more for every smooth handoff in a row. The manager calls out a rushed finish.", open: "world" },
       { kind: "fix", text: "Calls finish typing sooner on slow devices. You still choose when to move on.", open: "world" },
