@@ -1,10 +1,64 @@
-/** Optional driving tips. Nothing here can block the next stop, change Heat
- * or cause a mission to fail. A retry gets a fresh score with its new run. */
+/** Optional driving tips. Nothing here can block the next stop or cause a
+ * mission to fail. A retry gets a fresh score with its new run. The one
+ * thing a tip decides elsewhere: a smooth Deal Clock handoff draws no Heat. */
 const clamp01 = n => Math.min(1, Math.max(0, n))
 export const HANDOFF_MPH = 15
 const HANDOFF_TIP = 4
 
-export function scoreDrive(run, car, dt) {
+// SLOW JAM: on the ride home the engineer asks for a station twice. Playing
+// it settles them and adds to the tip. An ignored request lapses quietly.
+export const REQUEST_AFTER = 8
+export const REQUEST_WINDOW = 30
+export const REQUEST_GAP = 22
+export const REQUEST_LIMIT = 2
+export const REQUEST_TIP = 3
+const REQUEST_LIFT = .12
+
+/** A different station from the one playing and the last one asked for. The
+ * ride clock picks it, so two attempts rarely ask for the same thing. */
+export function pickRequest(choices, playing, last, clock) {
+  const fresh = choices.filter(id => id !== playing && id !== last)
+  const pool = fresh.length ? fresh : choices.filter(id => id !== playing)
+  if (!pool.length) return null
+  return pool[Math.floor(Math.abs(clock) * 7) % pool.length]
+}
+
+function stepRequest(run, score, radio, dt) {
+  const ask = score.requests ??= { asked: 0, played: 0, want: null, last: null, timer: REQUEST_AFTER }
+  if (ask.want) {
+    if (radio?.on && radio.station === ask.want) {
+      ask.played++
+      ask.last = ask.want
+      ask.want = null
+      ask.timer = REQUEST_GAP
+      score.quality = clamp01(score.quality + REQUEST_LIFT)
+      score.cue = 'Request played'
+      score.hold = 1.8
+      score.event = { type: 'played', station: ask.last }
+      return
+    }
+    ask.timer -= dt
+    if (ask.timer <= 0) {
+      score.event = { type: 'lapsed', station: ask.want }
+      ask.last = ask.want
+      ask.want = null
+      ask.timer = REQUEST_GAP
+    }
+    return
+  }
+  if (ask.asked >= REQUEST_LIMIT) return
+  ask.timer -= dt
+  if (ask.timer > 0) return
+  const station = pickRequest(radio?.choices || [], radio?.on ? radio.station : null, ask.last, run.elapsed)
+  // Nothing else to play: ask again later rather than for what is on.
+  if (!station) { ask.timer = REQUEST_GAP; return }
+  ask.asked++
+  ask.want = station
+  ask.timer = REQUEST_WINDOW
+  score.event = { type: 'request', station, first: ask.asked === 1 }
+}
+
+export function scoreDrive(run, car, dt, radio = null) {
   const id = run.mission.id
   if (run.status !== 'active' || !car || dt <= 0) return null
   if (id !== 'deal-clock' && id !== 'yard-run' && id !== 'escort') return null
@@ -15,9 +69,10 @@ export function scoreDrive(run, car, dt) {
 
   const score = run.courier ??= {
     quality: id === 'yard-run' ? .7 + .3 * clamp01(run.loadQuality ?? 1) : 1,
-    cue: '', hold: 0, contact: false, clean: 0, stops: [], claimed: false,
+    cue: '', hold: 0, contact: false, clean: 0, streak: 0, tips: 0, stops: [], claimed: false,
   }
   score.hold = Math.max(0, score.hold - dt)
+  score.event = null
   const speed = Math.abs(car.speed)
   if (id === 'deal-clock') {
     // Match the rounded HUD speed. Give the driver a braking cue before
@@ -56,22 +111,41 @@ export function scoreDrive(run, car, dt) {
   }
   score.contact = hit
   score.quality = clamp01(score.quality)
+  if (passenger) stepRequest(run, score, radio, dt)
   return score
 }
 
+/** What the next smooth handoff pays. */
+export function handoffTip(score) {
+  return HANDOFF_TIP + (score?.streak || 0)
+}
+
+/** Each clean handoff in a row tips a dollar more: $4, $5, $6, $7. Rushing a
+ * lobby resets the streak. Returns whether this stop was clean, or
+ * undefined when it isn't a Deal Clock handoff (or was already scored). */
 export function scoreHandoff(run, event) {
   const score = run.courier
   if (!score || run.mission.id !== 'deal-clock' || event.type !== 'point' ||
-      score.claimed || !run.route.points[event.index] || score.stops.includes(event.index)) return
+      score.claimed || !run.route.points[event.index] || score.stops.includes(event.index)) return undefined
   score.stops.push(event.index)
-  if (score.ready) score.clean++
-  score.cue = score.ready ? 'Clean +$' + HANDOFF_TIP : 'Too fast'
+  if (score.ready) {
+    score.clean++
+    score.streak++
+    const tip = handoffTip(score) - 1
+    score.tips += tip
+    score.cue = 'Clean +$' + tip
+  } else {
+    score.streak = 0
+    score.cue = 'Too fast'
+  }
   score.hold = 1.6
+  return score.ready
 }
 
 export function claimTip(run) {
   const score = run.courier
   if (run.status !== 'complete' || !score || score.claimed) return 0
   score.claimed = true
-  return run.mission.id === 'deal-clock' ? score.clean * HANDOFF_TIP : Math.round(score.quality * 20)
+  if (run.mission.id === 'deal-clock') return score.tips || 0
+  return Math.round(score.quality * 20) + (score.requests?.played || 0) * REQUEST_TIP
 }

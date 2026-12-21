@@ -31,6 +31,16 @@ export const CHANGE_KINDS: Record<ChangeKind, { mark: string; label: string }> =
 
 export const CHANGELOG: readonly ChangeDay[] = [
   {
+    date: "2026-12-21",
+    changes: [
+      { kind: "new", text: "Escort is now Slow Jam. Drive the engineer home and play the stations they ask for. Each request you play settles the ride and adds $3 to the tip.", open: "world" },
+      { kind: "tweak", text: "In Deal Clock, roll into each lobby at 15 mph or less and nobody looks twice: no Heat, and every smooth handoff in a row tips a dollar more. Rush one and the block notices.", open: "world" },
+      { kind: "tweak", text: "Locked cards in Notes → Lectures show what’s inside and the first step of the exercise. Mural cards show your wall and send you straight to it.", open: "lectures" },
+      { kind: "new", text: "New in Lectures: Bret Victor’s Inventing on Principle, Andrej Karpathy’s deep dive into LLMs, and Red Bull Music Academy lectures from Madlib, Moodymann and Larry Heard.", open: "lectures" },
+      { kind: "fix", text: "Practice drills start clean. Street lines from the walk over no longer follow you into the vault or onto the pitch.", open: "world" },
+    ],
+  },
+  {
     date: "2026-12-20",
     changes: [
       { kind: "new", text: "Borrow Bea’s scooter to dig up six parts of Union St Strut, play the club, cross the lit tape vault and patch your set back on air. Load the van by crane, read the keeper and earn tips for a smooth ride.", open: "world" },

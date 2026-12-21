@@ -4,7 +4,7 @@ import test from 'node:test'
 globalThis.location = { search: '' }; globalThis.matchMedia = () => ({ matches: false }); globalThis.window = { devicePixelRatio: 1 }; globalThis.screen = { width: 1280, height: 720 }
 const { data, device } = await import('../engine/state.js')
 data.dialogue = JSON.parse(fs.readFileSync(new URL('../data/dialogue.json', import.meta.url), 'utf8'))
-const { initDialogue, queueDialogue, updateDialogue, advanceDialogue, dismissDialogue, isDialogueBlocking, isDialogueActive } = await import('../game/dialogue.js')
+const { initDialogue, queueDialogue, updateDialogue, advanceDialogue, dismissDialogue, clearPassingDialogue, isDialogueBlocking, isDialogueActive } = await import('../game/dialogue.js')
 
 const classes = new Set()
 const els = {
@@ -101,4 +101,24 @@ test('vehicle tips name the live phone controls and keep keyboard instructions o
     assert.equal(showing(), data.dialogue.lines[id].text)
     dismissDialogue()
   }
+})
+
+test('a drill starts clean: street lines give way, a line to read stays and follow-ups still run', () => {
+  let rewarded = false
+  queueDialogue('garage-choice', { duration: 5.5 })
+  queueDialogue([{ text: 'Come back tomorrow.' }], { onComplete: () => { rewarded = true } })
+  assert.match(showing(), /blue arrows behind the garage/)
+  clearPassingDialogue()
+  assert.equal(isDialogueActive(), false, 'the garage line followed the player into the drill')
+  assert.equal(classes.has('show'), false, 'the caption box stayed open')
+  assert.equal(rewarded, true, 'a cleared line dropped its follow-up')
+  runFor(8)
+  assert.equal(isDialogueActive(), false, 'a cleared line came back')
+
+  queueDialogue([{ text: 'Read this first.' }], { blocking: true })
+  queueDialogue([{ text: 'Chatter' }])
+  clearPassingDialogue()
+  assert.equal(showing(), 'Read this first.', 'a line to read was cleared')
+  advanceDialogue()
+  assert.equal(isDialogueActive(), false, 'chatter waited behind the line to read')
 })

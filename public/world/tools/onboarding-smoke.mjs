@@ -457,7 +457,8 @@ const finished = await desktop.evaluate(() => ({
 }))
 assert.equal(finished.mission.active, null)
 assert.ok(finished.mission.completed.includes('deal-clock'))
-assert.equal(finished.state.compliance.tier, 4)
+// Every lobby was reached at rest: smooth handoffs draw no Heat.
+assert.equal(finished.state.compliance.tier, 0, 'smooth DEAL CLOCK handoffs drew Heat')
 
 // --- COMPLIANCE pursuit / calendar catch ------------------------------------
 async function advancePursuit(page, seconds, pull = false) {
@@ -580,7 +581,7 @@ await desktop.screenshot({ path: OUT + '/raffi-world-pursuit-desktop-dusk.png' }
 await desktop.evaluate((g) => window.RAFFI_WORLD.setGrade(g), 'night')
 await desktop.screenshot({ path: OUT + '/raffi-world-pursuit-desktop-night.png' })
 
-// --- Reply All Repaint: clear COMPLIANCE after DEAL CLOCK heat ---------------
+// --- Reply All Repaint: clear COMPLIANCE after a chase -----------------------
 // Free-roam guidance must point at an authored shop without hardcoding coords
 // in the engine (data-driven nearest shop).
 await desktop.evaluate(() => window.RAFFI_WORLD.dismissDialogue())
@@ -590,7 +591,7 @@ const repaintGuide = await desktop.evaluate(() => ({
   waypoint: window.RAFFI_WORLD.getWaypoint(),
   compliance: window.RAFFI_WORLD.getState().compliance,
 }))
-assert.ok(repaintGuide.compliance.tier > 0, 'DEAL CLOCK should leave nonzero COMPLIANCE for the repaint loop')
+assert.ok(repaintGuide.compliance.tier > 0, 'the chase above should leave nonzero COMPLIANCE for the repaint loop')
 assert.match(repaintGuide.label || '', /REPLY ALL REPAINT/i, 'nonzero COMPLIANCE without active mission must route to Reply All Repaint')
 assert.ok(repaintGuide.waypoint, 'repaint guidance missing waypoint')
 assert.ok(

@@ -118,7 +118,8 @@ for (const mission of data.missions.missions.filter(m => m.startVehicle)) {
     assert.equal(run.status, 'complete', 'Stopped at ' + v.x + ', ' + v.z)
     if (run.collect) assert.equal(run.collectedIndexes.length, 6)
     if (run.station) assert.equal(run.station.cleared, true)
-    if (mission.id === 'deal-clock') assert.equal(claimTip(run), 16)
+    // Four smooth handoffs in a row: $4 + $5 + $6 + $7.
+    if (mission.id === 'deal-clock') assert.equal(claimTip(run), 22)
     if (mission.id === 'yard-run' || run.escort) assert.ok(claimTip(run) > 0)
   })
 }

@@ -22,6 +22,7 @@ import {
 import { createSet, tapLane, stepSet, lengthBeats } from '../game/set-time-core.js'
 
 const missionData = JSON.parse(fs.readFileSync(new URL('../data/missions.json', import.meta.url), 'utf8'))
+const dialogueData = JSON.parse(fs.readFileSync(new URL('../data/dialogue.json', import.meta.url), 'utf8'))
 const dealClock = missionData.missions.find((mission) => mission.id === 'deal-clock')
 
 function activeRun() {
@@ -83,6 +84,23 @@ test('DEAL CLOCK completes after four unique vehicle stops', () => {
   assert.deepEqual(run.completedPointIndexes, [0, 1, 2, 3])
   assert.equal(compliance, 4)
   assert.equal(finalPoint.line, null)
+})
+
+test('DEAL CLOCK lobbies each have their own line, and every line a job names exists', () => {
+  const run = activeRun()
+  const lines = run.route.points.map((point) =>
+    stepMissionRun(run, { mode: 'vehicle', x: point.x, z: point.z }, 1).find((event) => event.type === 'point').line)
+  assert.deepEqual(lines, [...run.route.onEach.lines, null])
+  assert.ok(run.route.onEach.rushedLine)
+
+  const said = new Set(Object.keys(dialogueData.lines))
+  for (const mission of missionData.missions) {
+    const named = [mission.startLine, mission.reward?.line]
+    for (const objective of mission.objectives || []) {
+      named.push(objective.failLine, objective.onEach?.line, objective.onEach?.rushedLine, ...(objective.onEach?.lines || []))
+    }
+    for (const id of named.filter(Boolean)) assert.ok(said.has(id), mission.id + ' names a missing line: ' + id)
+  }
 })
 
 test('DEAL CLOCK times out at its authored limit and remains retryable', () => {

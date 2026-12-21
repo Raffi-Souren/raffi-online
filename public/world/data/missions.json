@@ -33,7 +33,12 @@
           "ordered": true,
           "repeat": 4,
           "radius": 7,
-          "onEach": { "line": "m-deal-clock-stop", "complianceDelta": 1 },
+          "onEach": {
+            "line": "m-deal-clock-stop",
+            "lines": ["m-deal-clock-stop-1", "m-deal-clock-stop-2", "m-deal-clock-stop-3"],
+            "rushedLine": "m-deal-clock-rushed",
+            "complianceDelta": 1
+          },
           "points": [
             { "x": 220, "z": -300 },
             { "x": 60, "z": -380 },
@@ -174,7 +179,7 @@
     },
     {
       "id": "escort",
-      "name": "ESCORT",
+      "name": "SLOW JAM",
       "district": "yards",
       "unlockedBy": "shootout",
       "marker": { "x": 540, "z": 20 },

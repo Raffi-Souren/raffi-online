@@ -4,7 +4,9 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react"
 import { ArrowRight, ArrowUpRight, Check, LockKeyhole, Play, X } from "lucide-react"
 import { useWindowActivity } from "@/components/ui/WindowShell"
 import { LECTURES, STUDY_PATHS, type LectureId, type LectureSession, type StudyPath } from "@/data/lectures"
-import { hasLecture, hasPracticed, latestLecture, nextLesson, selectLecture, stampPractice, subscribeLectures, type StudyStatus } from "@/lib/lectures"
+import { hasLecture, hasPracticed, isWall, latestLecture, nextLesson, selectLecture, stampPractice, subscribeLectures, wallEdition, wallIndex, type StudyStatus } from "@/lib/lectures"
+import { LESSONS } from "@/public/world/game/school-core"
+import { drawWall } from "@/public/world/game/school-art"
 import { useAudio } from "../context/AudioContext"
 
 const doors = { blogroll: "Blogroll", crates: "Digging in the Crates", games: "Games", lab: "Architecture Studio", replay: "REPLAY.EXE", world: "Raffi World" }
@@ -17,6 +19,43 @@ const paths = Object.keys(STUDY_PATHS) as StudyPath[]
 const getProgress = () => LECTURES.map(s => !hasLecture(s.id) ? "0" : hasPracticed(s.id) ? "2" : "1").join("")
 const action = { display: "inline-flex", gap: 6, alignItems: "center", justifyContent: "center", padding: "8px 12px", minHeight: 44, fontSize: 14, fontWeight: 700, background: blue, color: "white", borderRadius: 4 }
 export type VisitLesson = (app: LectureSession["app"], id: LectureId) => void
+// The first move of an exercise, enough to know what you'd be doing.
+const teaser = (prompt: string) => {
+  const first = /^.*?[.?!](?=\s|$)/.exec(prompt)?.[0] ?? prompt
+  return first.length < prompt.length ? first + " …" : first
+}
+const door = (session: LectureSession, app: LectureSession["app"], earned: boolean) =>
+  session.wall ? (earned ? "Back to the " : "Go to the ") + session.wall + " wall" : "Open " + doors[app]
+
+// A mural card shows its wall: the outline to trace until you earn it, then
+// the print you signed there. Redraws when the World saves a new edition.
+function Mural({ session, earned }: { session: LectureSession; earned: boolean }) {
+  const canvas = useRef<HTMLCanvasElement>(null)
+  const [label, setLabel] = useState("")
+  useEffect(() => {
+    const id = session.id
+    if (!isWall(id)) return
+    const draw = () => {
+      const index = wallIndex(id)
+      const lesson = LESSONS[index]
+      const piece = earned ? wallEdition(id) : null
+      const ctx = canvas.current?.getContext("2d")
+      if (ctx) drawWall(ctx, lesson, index, piece, !piece)
+      setLabel(piece
+        ? "Your print at " + session.wall + ": " + lesson.names[piece.name] + ", edition " + piece.issue
+        : "The open wall at " + session.wall + ", with the outline you trace to earn this card")
+    }
+    draw()
+    return subscribeLectures(draw)
+  }, [session, earned])
+  if (!isWall(session.id)) return null
+  return (
+    <div style={{ padding: "0 14px 12px" }}>
+      <canvas ref={canvas} width={960} height={480} role="img" aria-label={label}
+        style={{ display: "block", width: "100%", height: "auto", aspectRatio: "2 / 1", borderRadius: 3, background: "#1c305b" }} />
+    </div>
+  )
+}
 
 // A video only contacts YouTube after an explicit play request. Leaving the
 // class tears down its player, even when the desktop keeps a window mounted.
@@ -129,13 +168,27 @@ export default function LectureShelf({ onVisit }: { onVisit: VisitLesson }) {
           <span style={{ padding: "10px 12px" }}>{showing.title}</span>
         </h3>
         <p style={{ fontSize: 15, lineHeight: 1.4, fontWeight: 600, padding: "12px 14px" }}>{showing.question}</p>
+        <Mural session={showing} earned={status[showing.id] !== "locked"} />
         {status[showing.id] === "locked" ? (
           <div style={{ padding: "0 14px 14px", fontSize: 14, lineHeight: 1.45 }}>
-            <p style={{ fontSize: 12, color: "#435776", marginBottom: 10 }}>Unlock {showing.items.length} {showing.items.length === 1 ? "pick" : "picks"} · {showing.items[0].source}</p>
-            <p>{showing.hint}</p>
+            {/* A preview of what the card holds. Nothing here links or plays until it is earned. */}
+            <h4 style={{ fontSize: 12, fontWeight: 750, color: "#435776" }}>Inside · {showing.items.length} {showing.items.length === 1 ? "pick" : "picks"}</h4>
+            <ul aria-label={"Inside " + showing.title} style={{ margin: "4px 0 10px" }}>
+              {showing.items.map(item => (
+                <li key={item.url} style={{ display: "flex", gap: 8, padding: "6px 0", borderTop: "1px dashed #c0cde0" }}>
+                  <LockKeyhole size={13} aria-hidden style={{ flexShrink: 0, marginTop: 4, color: "#546785" }} />
+                  <span>
+                    <span style={{ display: "block", fontSize: 12, color: "#4c627a" }}>{item.kind} · {item.source}</span>
+                    <span style={{ fontWeight: 700 }}>{item.title}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+            <p style={{ background: "#fff4c9", padding: "8px 10px", borderRadius: 4 }}><strong>Then try this. </strong>{teaser(showing.prompt)}</p>
+            <p style={{ marginTop: 10 }}><strong>To unlock. </strong>{showing.hint}</p>
             <button type="button" className={focus + " hover:underline"}
               onClick={() => onVisit(showing.app, showing.id)}
-              style={{ ...action, marginTop: 10 }}>Open {doors[showing.app]} <ArrowRight size={15} /></button>
+              style={{ ...action, marginTop: 10 }}>{door(showing, showing.app, false)} <ArrowRight size={15} /></button>
           </div>
         ) : (
           <>
@@ -144,7 +197,7 @@ export default function LectureShelf({ onVisit }: { onVisit: VisitLesson }) {
               <p><strong>Try this. </strong>{showing.prompt}</p>
               <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 8, marginTop: 10 }}>
                 <button type="button" className={focus + " hover:underline"} style={action}
-                  onClick={() => onVisit(practice, showing.id)}>Open {doors[practice]} <ArrowRight size={15} /></button>
+                  onClick={() => onVisit(practice, showing.id)}>{door(showing, practice, true)} <ArrowRight size={15} /></button>
                 {status[showing.id] === "tried" ? (
                   <strong role="status" style={{ display: "inline-flex", alignItems: "center", gap: 5, color: "#205b3f" }}>
                     <Check size={16} /> {next ? "Tried" : "Path complete"}

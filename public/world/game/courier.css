@@ -11,6 +11,7 @@
   white-space: nowrap;
 }
 #courier[data-alert] { color: #ffca7c; }
+#courier[data-request] { color: #7cf29c; }
 #courier b { color: #fff8e6; }
 
 /* A portrait phone has 62px above the map. Keep the two-line objective

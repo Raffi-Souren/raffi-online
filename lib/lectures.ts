@@ -40,6 +40,16 @@ export function hasWallCredit(id: Wall, raw: string | null): boolean {
   return !!piece && piece.strokes.length > 0 && (piece.credit === true || lessonProgress(WALLS.indexOf(id), piece.strokes).passed)
 }
 
+/** The signed print this browser holds for a wall, or null. */
+export function wallEdition(id: Wall) {
+  const raw = readGameStorage(WALL_KEY + id)
+  return raw ? readEdition(raw) : null
+}
+
+export function wallIndex(id: Wall) {
+  return WALLS.indexOf(id)
+}
+
 function keyFor(id: LectureId) {
   return (isWall(id) ? WALL_KEY : KEY) + id
 }

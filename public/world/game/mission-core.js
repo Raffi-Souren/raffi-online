@@ -145,7 +145,7 @@ function stepRoute(run, actor, events) {
     events.push({
       type: 'point',
       index,
-      line: finishesRoute ? null : route.onEach?.line || null,
+      line: finishesRoute ? null : route.onEach?.lines?.[completed.size] || route.onEach?.line || null,
       complianceDelta: route.onEach?.complianceDelta || 0,
     })
     if (finishesRoute) {

@@ -152,8 +152,9 @@ async function startOfferedAndAccept(page, id, approach = null) {
   return snap
 }
 
+/** Arrives at a stop and returns the Heat that arrival drew. */
 async function driveTo(page, point, approachSpeed = 6) {
-  await page.evaluate(async ({ x, z, speed }) => {
+  return page.evaluate(async ({ x, z, speed }) => {
     const { state } = await import('/world/engine/state.js')
     const { player } = await import('/world/game/player.js')
     const { updateMissions } = await import('/world/game/missions.js')
@@ -166,7 +167,9 @@ async function driveTo(page, point, approachSpeed = 6) {
     player.vehicle.z = z
     player.vehicle.speed = speed
     player.vehicle.mesh.position.set(x, 0, z)
+    const heat = state.compliance.tier
     updateMissions(0.2)
+    return state.compliance.tier - heat
   }, { ...point, speed: approachSpeed })
 }
 
@@ -244,9 +247,19 @@ try {
   // DEAL CLOCK — enter through the normal marker/action/briefing path.
   await startOfferedAndAccept(page, 'deal-clock')
   const dealClock = missions.missions.find((item) => item.id === 'deal-clock')
-  for (const point of dealClock.objectives.find((item) => item.kind === 'goto-vehicle').points) {
-    await driveTo(page, point)
+  // Rush the first lobby at 27 mph: it draws Heat and the manager says so.
+  // The rest are reached at 13 mph, and a smooth handoff draws none.
+  const lobbies = dealClock.objectives.find((item) => item.kind === 'goto-vehicle').points
+  const lobbyHeat = []
+  for (const [index, point] of lobbies.entries()) {
+    if (index === 0) await page.evaluate(async () => (await import('/world/game/dialogue.js')).dismissDialogue())
+    lobbyHeat.push(await driveTo(page, point, index === 0 ? 12 : 6))
+    if (index === 0) {
+      await page.waitForFunction(() => /Too hot/.test(document.getElementById('subtitle-text')?.textContent || ''),
+        null, { timeout: 10_000 })
+    }
   }
+  assert.deepEqual(lobbyHeat, [1, 0, 0, 0], 'DEAL CLOCK Heat should follow the handoff speed')
   await page.screenshot({ path: `${OUT}/deal-clock-complete-call.png` })
   await finishRewardDialogue(page)
   let snap = await page.evaluate(() => window.RAFFI_WORLD.missionSnapshot())
@@ -259,7 +272,7 @@ try {
   } finally { await page.keyboard.up('w') }
   const afterResumeDrive = await page.evaluate(() => window.__CAMPAIGN_STATE__.player)
   assert.ok(Math.hypot(afterResumeDrive.x - beforeResumeDrive.x, afterResumeDrive.z - beforeResumeDrive.z) > 0.1, 'DEAL CLOCK complete left driving frozen after the reward call')
-  report.checks.push('DEAL CLOCK fourth stop completes; reward call accepts normal E/touch; CRATE DIG unlocks and the mounted car drives again')
+  report.checks.push('DEAL CLOCK rushed lobby draws Heat and a reaction, smooth ones none; fourth stop completes; reward call accepts normal E/touch; CRATE DIG unlocks and the mounted car drives again')
 
   // CRATE DIG
   await startOfferedAndAccept(page, 'crate-dig')
@@ -614,10 +627,14 @@ try {
   await page.locator('#night-school [data-act=exit]').tap()
   const beforePractice = await page.evaluate(() => window.RAFFI_WORLD.missionSnapshot())
   const drill = async id => {
+    // Jules' first street line is still up when a quick player opens Contacts.
+    await page.evaluate(async () => (await import('/world/game/dialogue.js')).queueDialogue('garage-choice', { duration: 5.5 }))
     await page.locator('#btn-phone').tap()
     await page.locator('#phone-tabs [data-phone-app=contacts]').tap()
     await page.locator('#practice-' + id).tap()
     await frames(page, 3)
+    const caption = await page.locator('#subtitle-text').innerText()
+    assert.doesNotMatch(caption, /blue arrows/, id + ' practice kept the street line on screen')
   }
   await drill('yard-run')
   await clubShot('yard-touch')
@@ -649,7 +666,7 @@ try {
   assert.deepEqual(afterPractice.completed, beforePractice.completed)
   assert.equal(afterPractice.offered, beforePractice.offered)
   assert.equal(afterPractice.interior, null)
-  report.checks.push('Touch practice, save during a drill, leave vault, cancel crane, shoot three penalties without earning campaign credit')
+  report.checks.push('Touch practice clears street lines, save during a drill, leave vault, cancel crane, shoot three penalties without earning campaign credit')
 
   const realErrors = errors.filter((item) => !item.includes('favicon'))
   assert.equal(realErrors.length, 0, 'browser errors: ' + realErrors.join(' | '))

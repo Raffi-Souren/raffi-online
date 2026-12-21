@@ -3,12 +3,12 @@ import { readFileSync } from "node:fs"
 import test from "node:test"
 import { LECTURES, STUDY_PATHS, type LectureId, type StudyPath } from "../data/lectures"
 import { LESSONS, wallSites } from "../public/world/game/school-core.js"
-import { hasLecture, hasPracticed, hasWallCredit, isWall, latestLecture, nextLesson, selectLecture, stampPractice, subscribeLectures, unlockLecture, type StudyStatus } from "./lectures"
+import { hasLecture, hasPracticed, hasWallCredit, isWall, latestLecture, nextLesson, selectLecture, stampPractice, subscribeLectures, unlockLecture, wallEdition, wallIndex, type StudyStatus } from "./lectures"
 
 test("each study card has a distinct doorway, assignment and public sources", () => {
   assert.equal(new Set(LECTURES.map(s => s.id)).size, 8)
   const picks = LECTURES.flatMap(s => s.items)
-  assert.equal(new Set(picks.map(item => item.url)).size, 17)
+  assert.equal(new Set(picks.map(item => item.url)).size, 22)
   for (const session of LECTURES) {
     assert.ok(session.hint && session.prompt && session.items.length)
     for (const item of session.items) {
@@ -22,6 +22,8 @@ test("each study card has a distinct doorway, assignment and public sources", ()
   }
   assert.equal(picks.find(item => item.title.includes("The Codes"))?.kind, "Exhibition")
   assert.equal(picks.filter(item => new URL(item.url).hostname === "podcasts.ox.ac.uk").length, 2)
+  // Lectures link to the academy's own archive pages.
+  assert.equal(picks.filter(item => /(^|\.)redbullmusicacademy\.com$/.test(new URL(item.url).hostname)).length, 3)
 })
 
 test("every mural earns its own lecture, including existing signed editions and later free paint", () => {
@@ -29,6 +31,10 @@ test("every mural earns its own lecture, including existing signed editions and 
   const ids = sites.map((site: { id: string }) => site.id)
   assert.deepEqual(ids, LECTURES.filter(s => s.app === "world").map(s => s.id))
   assert.deepEqual(LESSONS.map((lesson: { title: string }) => lesson.title), LECTURES.filter(s => s.app === "world").map(s => s.title))
+  // A card names its wall the way the pin on the map does.
+  assert.deepEqual(sites.map((site: { name: string }) => site.name.replace("Night School · ", "")),
+    LECTURES.filter(s => s.app === "world").map(s => s.wall))
+  assert.ok(LECTURES.every(s => !s.wall || isWall(s.id)))
   for (let i = 0; i < ids.length; i++) {
     const id: string = ids[i]
     assert.ok(isWall(id))
@@ -41,6 +47,24 @@ test("every mural earns its own lecture, including existing signed editions and 
     assert.equal(hasWallCredit(id, JSON.stringify(edition)), true)
   }
   for (const invalid of ["crates", "studio", "free-game", "__proto__", [], null, undefined]) assert.equal(isWall(invalid), false)
+})
+
+test("Notes shows the print a wall holds, and nothing for a wall never signed or a bad save", () => {
+  const print = { issue: 3, name: 1, strokes: [{ ink: 0, cap: 1, points: [3, 4] }] }
+  const saved = new Map([
+    ["raffi-world:wall:v1:rail-wall", JSON.stringify(print)],
+    ["raffi-world:wall:v1:hicks-wall", "{"],
+  ])
+  Object.assign(globalThis, { window: new EventTarget(), localStorage: { getItem: (key: string) => saved.get(key) ?? null } })
+  try {
+    assert.deepEqual(wallEdition("rail-wall"), print)
+    assert.equal(wallEdition("hicks-wall"), null)
+    assert.equal(wallEdition("garage-school"), null)
+    assert.deepEqual(["garage-school", "rail-wall", "hicks-wall"].map(id => wallIndex(id as "rail-wall")), [0, 1, 2])
+  } finally {
+    Reflect.deleteProperty(globalThis, "window")
+    Reflect.deleteProperty(globalThis, "localStorage")
+  }
 })
 
 test("a pull persists independently, signals once, and still works when storage is blocked", () => {

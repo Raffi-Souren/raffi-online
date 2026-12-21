@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import test from 'node:test'
-import { claimTip, scoreDrive, scoreHandoff } from '../game/courier-core.js'
+import { claimTip, handoffTip, pickRequest, REQUEST_AFTER, REQUEST_GAP, REQUEST_TIP, REQUEST_WINDOW, scoreDrive, scoreHandoff } from '../game/courier-core.js'
 import { activateMissionRun, createMissionRun, stepMissionRun } from '../game/mission-core.js'
 
 const { missions } = JSON.parse(fs.readFileSync(new URL('../data/missions.json', import.meta.url)))
@@ -26,6 +26,33 @@ test('Deal Clock accepts fast stops but only pays for slow approaches, once on w
   assert.equal(run.courier.clean, 2)
   assert.equal(claimTip(run), 8)
   assert.equal(claimTip(run), 0)
+})
+
+test('Deal Clock streak: each smooth handoff in a row tips a dollar more, a rushed one resets it', () => {
+  const run = start('deal-clock')
+  const handoff = (index, speed) => {
+    const ride = { ...car, ...run.route.points[index], speed }
+    scoreDrive(run, ride, tick)
+    const events = stepMissionRun(run, { ...ride, mode: 'vehicle' }, tick)
+    const point = events.find(event => event.type === 'point')
+    const clean = scoreHandoff(run, point)
+    // Counted once: the same stop again says nothing and pays nothing.
+    assert.equal(scoreHandoff(run, point), undefined)
+    return [clean, run.courier.cue]
+  }
+  assert.equal(handoffTip(null), 4)
+  assert.deepEqual(handoff(0, 5), [true, 'Clean +$4'])
+  assert.deepEqual(handoff(1, 5), [true, 'Clean +$5'])
+  assert.equal(handoffTip(run.courier), 6)
+  assert.deepEqual(handoff(2, 12), [false, 'Too fast'])
+  assert.equal(handoffTip(run.courier), 4)
+  assert.deepEqual(handoff(3, 5), [true, 'Clean +$4'])
+  assert.equal(run.status, 'complete')
+  assert.equal(run.courier.clean, 3)
+  assert.equal(claimTip(run), 13)
+  // Other jobs never report a handoff, so their Heat is untouched.
+  const other = start('yard-run')
+  assert.equal(scoreHandoff(other, { type: 'point', index: 0 }), undefined)
 })
 
 test('Deal Clock suggests braking earlier at high speed but never below the target', () => {
@@ -118,4 +145,60 @@ test('Failure, retries and other missions cannot inherit a pending tip', () => {
   assert.equal(claimTip(run), 0)
   assert.equal(scoreDrive(start('deal-clock'), car, tick).clean, 0)
   assert.equal(scoreDrive(start('blackout'), car, tick), null)
+})
+
+test('SLOW JAM: the engineer asks twice, a played request lifts comfort and adds to the tip', () => {
+  const run = start('escort')
+  stepMissionRun(run, { mode: 'vehicle', vehicleId: car.mesh.id, ...run.escort.from }, tick)
+  const radio = { on: true, station: 'SUNS', choices: ['WGRD', 'SUNS', 'MNFR'] }
+  let score
+  for (let t = 1; t < REQUEST_AFTER; t++) score = scoreDrive(run, car, 1, radio)
+  assert.equal(score.requests.want, null, 'asked before the ride settled in')
+  score = scoreDrive(run, car, 1.5, radio)
+  assert.deepEqual(score.event, { type: 'request', station: score.requests.want, first: true })
+  const first = score.requests.want
+  assert.ok(['WGRD', 'MNFR'].includes(first), 'asked for the station already playing')
+  assert.equal(scoreDrive(run, car, tick, radio).event, null, 'one request, announced once')
+
+  // A hard stop costs comfort. Playing the request wins some of it back.
+  scoreDrive(run, { ...car, longitudinalAccel: -12 }, 3, radio)
+  const shaken = run.courier.quality
+  assert.ok(shaken < .8)
+  score = scoreDrive(run, car, tick, { ...radio, station: first })
+  assert.deepEqual(score.event, { type: 'played', station: first })
+  assert.ok(score.quality > shaken + .11, 'the request did not settle the passenger')
+  assert.equal(score.cue, 'Request played')
+
+  // The second request waits, never repeats the first, and lapses quietly.
+  const playing = { ...radio, station: first }
+  for (let t = 0; t < REQUEST_GAP - 1; t++) assert.equal(scoreDrive(run, car, 1, playing).requests.want, null)
+  score = scoreDrive(run, car, 1.5, playing)
+  assert.equal(score.event.type, 'request')
+  assert.equal(score.event.first, false)
+  const second = score.requests.want
+  assert.notEqual(second, first)
+  const steady = score.quality
+  for (let t = 0; t < REQUEST_WINDOW - 1; t++) assert.equal(scoreDrive(run, car, 1, playing).event, null)
+  score = scoreDrive(run, car, 1.5, playing)
+  assert.deepEqual(score.event, { type: 'lapsed', station: second })
+  assert.ok(score.quality >= steady, 'an ignored request cost comfort')
+  for (let t = 0; t < 120; t++) assert.equal(scoreDrive(run, car, 1, playing).event, null, 'asked a third time')
+
+  stepMissionRun(run, { mode: 'vehicle', vehicleId: car.mesh.id, ...run.escort.to }, tick)
+  assert.equal(claimTip(run), Math.round(run.courier.quality * 20) + REQUEST_TIP)
+})
+
+test('SLOW JAM requests never ask for what is playing and vary with the ride clock', () => {
+  assert.equal(pickRequest([], 'SUNS', null, 3), null)
+  assert.equal(pickRequest(['SUNS'], 'SUNS', null, 3), null)
+  for (let clock = 0; clock < 20; clock += .37) assert.equal(pickRequest(['WGRD', 'SUNS', 'MNFR'], 'SUNS', 'WGRD', clock), 'MNFR')
+  assert.equal(pickRequest(['WGRD', 'SUNS'], 'SUNS', 'WGRD', 5), 'WGRD', 'gave up instead of asking again')
+  assert.equal(pickRequest(['WGRD', 'SUNS'], null, null, 5), pickRequest(['WGRD', 'SUNS'], null, null, 5))
+  const picks = new Set(Array.from({ length: 30 }, (_, i) => pickRequest(['A', 'B', 'C', 'D'], null, null, i * 1.3)))
+  assert.ok(picks.size >= 3, 'every ride asks for the same station')
+  // With nothing else to put on, the engineer waits instead of asking for the current station.
+  const run = start('escort')
+  stepMissionRun(run, { mode: 'vehicle', vehicleId: car.mesh.id, ...run.escort.from }, tick)
+  for (let t = 0; t < 60; t++) assert.equal(scoreDrive(run, car, 1, { on: true, station: 'SUNS', choices: ['SUNS'] }).event, null)
+  assert.equal(run.courier.requests.asked, 0)
 })
