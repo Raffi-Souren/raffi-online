@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react"
 import { ArrowRight, ArrowUpRight, Check, LockKeyhole, Play, X } from "lucide-react"
 import { useWindowActivity } from "@/components/ui/WindowShell"
 import { LECTURES, STUDY_PATHS, type LectureId, type LectureSession, type StudyPath } from "@/data/lectures"
-import { hasLecture, hasPracticed, isWall, latestLecture, nextLesson, selectLecture, stampPractice, subscribeLectures, wallEdition, wallIndex, type StudyStatus } from "@/lib/lectures"
+import { hasLecture, hasPracticed, isVisitPrint, isWall, latestLecture, nextLesson, selectLecture, stampPractice, subscribeLectures, wallEdition, wallIndex, type StudyStatus } from "@/lib/lectures"
 import { LESSONS } from "@/public/world/game/school-core"
 import { drawWall } from "@/public/world/game/school-art"
 import { useAudio } from "../context/AudioContext"
@@ -32,6 +32,7 @@ const door = (session: LectureSession, app: LectureSession["app"], earned: boole
 function Mural({ session, earned }: { session: LectureSession; earned: boolean }) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const [label, setLabel] = useState("")
+  const [temporary, setTemporary] = useState(false)
   useEffect(() => {
     const id = session.id
     if (!isWall(id)) return
@@ -41,9 +42,11 @@ function Mural({ session, earned }: { session: LectureSession; earned: boolean }
       const piece = earned ? wallEdition(id) : null
       const ctx = canvas.current?.getContext("2d")
       if (ctx) drawWall(ctx, lesson, index, piece, !piece)
+      setTemporary(earned && isVisitPrint(id))
       setLabel(piece
         ? "Your print at " + session.wall + ": " + lesson.names[piece.name] + ", edition " + piece.issue
-        : "The open wall at " + session.wall + ", with the outline you trace to earn this card")
+        : earned ? "Your study card is earned. This browser has no saved print for " + session.wall
+          : "The open wall at " + session.wall + ", with the outline you trace to earn this card")
     }
     draw()
     return subscribeLectures(draw)
@@ -53,6 +56,7 @@ function Mural({ session, earned }: { session: LectureSession; earned: boolean }
     <div style={{ padding: "0 14px 12px" }}>
       <canvas ref={canvas} width={960} height={480} role="img" aria-label={label}
         style={{ display: "block", width: "100%", maxWidth: 480, height: "auto", aspectRatio: "2 / 1", borderRadius: 3, background: "#1c305b" }} />
+      {temporary && <p role="status" style={{ fontSize: 13, marginTop: 6 }}>This print is saved for this visit only.</p>}
     </div>
   )
 }

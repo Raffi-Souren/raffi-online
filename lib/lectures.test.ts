@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs"
 import test from "node:test"
 import { LECTURES, STUDY_PATHS, type LectureId, type StudyPath } from "../data/lectures"
 import { LESSONS, wallSites } from "../public/world/game/school-core.js"
-import { hasLecture, hasPracticed, hasWallCredit, isWall, latestLecture, nextLesson, selectLecture, stampPractice, subscribeLectures, unlockLecture, wallEdition, wallIndex, type StudyStatus } from "./lectures"
+import { hasLecture, hasPracticed, hasWallCredit, isVisitPrint, isWall, latestLecture, nextLesson, receiveWallEdition, selectLecture, stampPractice, subscribeLectures, unlockLecture, wallEdition, wallIndex, type StudyStatus } from "./lectures"
 
 test("each study card has a distinct doorway, assignment and public sources", () => {
   assert.equal(new Set(LECTURES.map(s => s.id)).size, 8)
@@ -152,6 +152,57 @@ test("a practice stamp needs an earned card, updates once and still works when s
     assert.equal(updates, 3)
     unsubscribe()
   } finally {
+    Reflect.deleteProperty(globalThis, "window")
+    Reflect.deleteProperty(globalThis, "localStorage")
+  }
+})
+
+test("only valid credited signatures redraw Notes, including revisions with blocked or full storage", () => {
+  const id = "garage-school"
+  const key = "raffi-world:wall:v1:" + id
+  const print = { issue: 1, name: 0, strokes: [{ ink: 0, cap: 1, points: LESSONS[0].path.flat() }] }
+  const revision = { issue: 2, name: 1, credit: true, strokes: [{ ink: 1, cap: 0, points: [44, 72] }] }
+  const saved = new Map<string, string>()
+  let blocked = true
+  const store = {
+    getItem: (k: string) => {
+      if (blocked) throw Error("blocked")
+      return saved.get(k) ?? null
+    },
+    setItem: () => { throw Error("full") },
+  }
+  Object.assign(globalThis, { window: new EventTarget(), localStorage: store })
+  const drawn: number[] = []
+  const unsubscribe = subscribeLectures(() => drawn.push(wallEdition(id)?.issue))
+  try {
+    receiveWallEdition("studio", JSON.stringify(print))
+    for (const invalid of [undefined, null, print, "{", '{"credit":true}', JSON.stringify({ ...revision, credit: false })]) {
+      receiveWallEdition(id, invalid)
+    }
+    assert.equal(hasLecture(id), false)
+    assert.equal(wallEdition(id), null)
+    assert.deepEqual(drawn, [])
+    receiveWallEdition(id, JSON.stringify(print))
+    assert.equal(hasLecture(id), true)
+    assert.equal(isVisitPrint(id), true)
+    assert.deepEqual(wallEdition(id), print)
+
+    blocked = false
+    saved.set(key, JSON.stringify(print))
+    receiveWallEdition(id, JSON.stringify(revision))
+    receiveWallEdition(id, '{"credit":true,"strokes":[]}')
+    assert.deepEqual(wallEdition(id), revision)
+    assert.equal(isVisitPrint(id), true)
+    assert.equal(saved.get(key), JSON.stringify(print))
+
+    const restored = { ...revision, issue: 3 }
+    saved.set(key, JSON.stringify(restored))
+    receiveWallEdition(id, saved.get(key))
+    assert.equal(isVisitPrint(id), false)
+    assert.deepEqual(wallEdition(id), restored)
+    assert.deepEqual(drawn, [1, 2, 3])
+  } finally {
+    unsubscribe()
     Reflect.deleteProperty(globalThis, "window")
     Reflect.deleteProperty(globalThis, "localStorage")
   }

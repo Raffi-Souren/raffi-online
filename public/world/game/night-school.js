@@ -254,9 +254,12 @@ export function initNightSchool(world, scene, collision, callbacks) {
     draft.credit = wall.credit
     wall.piece = draft
     wall.stored = true
-    try { localStorage.setItem(archiveKey(wall.site), JSON.stringify(draft)) } catch { wall.stored = false }
-    // Let the desktop honour this credit for the session even when the save failed.
-    if (wall.credit && embedded) window.parent.postMessage({ type: 'raffi-world:lecture', id: wall.site.id }, location.origin)
+    const edition = JSON.stringify(draft)
+    try { localStorage.setItem(archiveKey(wall.site), edition) } catch { wall.stored = false }
+    // Send the signed strokes too. Notes may have no storage or an older print.
+    if (wall.credit && embedded) window.parent.postMessage({
+      type: 'raffi-world:lecture', wall: { id: wall.site.id, edition },
+    }, location.origin)
     drawWall(wall.canvas.getContext('2d'), lesson, index, draft)
     wall.texture.needsUpdate = true
     show('show')

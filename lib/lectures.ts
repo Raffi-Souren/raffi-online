@@ -11,6 +11,7 @@ const KEY = "raffi:lecture:v1:"
 const RESUME = "raffi:study:last"
 export const LECTURE_EVENT = "raffi:lecture"
 const visit = new Set<string>()
+const visitPrints = new Map<Wall, string>()
 let latest: LectureId | null = null
 
 export function latestLecture() {
@@ -40,9 +41,22 @@ export function hasWallCredit(id: Wall, raw: string | null): boolean {
   return !!piece && piece.strokes.length > 0 && (piece.credit === true || lessonProgress(WALLS.indexOf(id), piece.strokes).passed)
 }
 
-/** The signed print this browser holds for a wall, or null. */
+// Only signed prints from the active World frame reach this point. Check
+// them like saved editions before granting credit or drawing any strokes.
+export function receiveWallEdition(id: unknown, edition: unknown) {
+  if (!isWall(id) || typeof edition !== "string" || edition.length > 65536 || !hasWallCredit(id, edition)) return
+  if (readGameStorage(WALL_KEY + id) === edition) visitPrints.delete(id)
+  else visitPrints.set(id, edition)
+  unlockLecture(id)
+}
+
+export function isVisitPrint(id: Wall) {
+  return visitPrints.has(id)
+}
+
+/** An unsaved revision takes precedence over an older print left on disk. */
 export function wallEdition(id: Wall) {
-  const raw = readGameStorage(WALL_KEY + id)
+  const raw = visitPrints.get(id) ?? readGameStorage(WALL_KEY + id)
   return raw ? readEdition(raw) : null
 }
 
@@ -64,7 +78,8 @@ export function hasLecture(id: LectureId) {
 export function unlockLecture(id: LectureId) {
   if (typeof window === "undefined") return
   const key = keyFor(id)
-  if (visit.has(key)) return
+  // A new signature redraws an earned card even when progress stays at 1/8.
+  if (visit.has(key) && !isWall(id)) return
   const first = !hasLecture(id)
   if (first && !isWall(id)) writeGameStorage(key, "1")
   visit.add(key)
