@@ -63,6 +63,7 @@ import {
 } from '../game/missions.js'
 import { shootoutCamera } from '../game/shootout-view.js'
 import { updateStations } from '../game/stations.js'
+import { panelOpen, panelView, updatePanel } from '../game/panel.js'
 import { initRegulars, regularContext, regularsSnapshot, takeOffer, talkToRegular, updateRegulars } from '../game/regulars.js'
 import { initSideActivities, updateSideActivities, sideActivityOpen } from '../game/side-activities.js'
 import { soundHorn } from '../game/npc-sim.js'
@@ -134,7 +135,7 @@ const embedded = window.parent !== window
 const host = createHostActivity(!embedded || window.frameElement?.getAttribute('aria-hidden') !== 'true')
 let graphicsFailed = false
 const firstFrame = createFirstFrameGate(window, () => host.active, () => graphicsFailed)
-let boothAt = -Infinity
+let behindAt = -Infinity
 let actorBatcher = null
 let playerCharacter = null
 let nearCharacters = null
@@ -1539,6 +1540,27 @@ function updateFootControls(enabled, ctx, skating) {
   if (els.jump.textContent !== label) els.jump.textContent = label
 }
 
+/**
+ * The scene behind a panel or the decks, from its own camera. The hands and
+ * the sound run on every frame; the picture is budgeted separately, leaving
+ * the quality governor on the street clock.
+ */
+function drawBehind(from, now, aspect) {
+  if (now - behindAt < (aspect < 1 ? 65 : 45)) return
+  const view = from()
+  if (!view) return
+  const wasVisible = playerCharacter?.model.visible
+  if (playerCharacter) playerCharacter.model.visible = false
+  try {
+    nearCharacters?.update(Math.min(0.1, (now - behindAt) / 1000), state, view, cam.reducedMotion)
+    actorBatcher?.update(view)
+    renderFrame(view)
+    behindAt = now
+  } finally {
+    if (playerCharacter) playerCharacter.model.visible = wasVisible
+  }
+}
+
 function loop(now) {
   requestAnimationFrame(loop)
 
@@ -1560,6 +1582,14 @@ function loop(now) {
   const aspect = els.canvas.clientWidth / Math.max(els.canvas.clientHeight, 1)
 
   updateLoftKeeper(state.paused ? 0 : dt, player.traversal?.route)
+  if (panelOpen()) {
+    simulation.reset()
+    updatePanel(realDt)
+    drawBehind(() => panelView(aspect), now, aspect)
+    updateAudio({ dialogue: false, vehicle: null })
+    endInputFrame()
+    return
+  }
   if (stationOpen()) {
     simulation.reset()
     updateStations(realDt)
@@ -1595,21 +1625,7 @@ function loop(now) {
     simulation.reset()
     updateSetTime()
     const floor = liveFloor()
-    // The hands and audio run on every frame. Budget the optional reverse
-    // angle separately, leaving the quality governor on the street clock.
-    if (floor && state.interior?.id === 'club-floor' && now - boothAt >= (aspect < 1 ? 65 : 45)) {
-      const booth = boothView(activeInterior(), floor, aspect)
-      const wasVisible = playerCharacter.model.visible
-      playerCharacter.model.visible = false
-      try {
-        nearCharacters?.update(Math.min(.1, (now - boothAt) / 1000), state, booth, cam.reducedMotion)
-        actorBatcher?.update(booth)
-        renderFrame(booth)
-        boothAt = now
-      } finally {
-        playerCharacter.model.visible = wasVisible
-      }
-    }
+    if (floor && state.interior?.id === 'club-floor') drawBehind(() => boothView(activeInterior(), floor, aspect), now, aspect)
     updateAudio({ dialogue: false, vehicle: null })
     endInputFrame()
     return
@@ -1776,7 +1792,7 @@ function loop(now) {
     }
 
     // The parent now owns input; do not advance actors or mission clocks on this frame.
-    if (stationOpen() || isSetTimeOpen() || world.crateQuestActive || world.school.active || river.active || isStoryOpen() || isSportsOpen() || isPrintStudioOpen() || isKeeperOpen()) {
+    if (panelOpen() || stationOpen() || isSetTimeOpen() || world.crateQuestActive || world.school.active || river.active || isStoryOpen() || isSportsOpen() || isPrintStudioOpen() || isKeeperOpen()) {
       endInputFrame()
       return
     }
