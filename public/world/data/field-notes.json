@@ -17,7 +17,7 @@
       "stickers": [
         { "id": "done", "name": "CRATE DIGGER", "how": "Finish the job" },
         { "id": "clean", "name": "GOLDEN EARS", "how": "Six parts, first try each", "least": { "clean": 6 } },
-        { "id": "fast", "name": "BEFORE CLOSING", "how": "Done with 1:30 on the clock", "most": { "seconds": 270 } }
+        { "id": "fast", "name": "BEFORE CLOSING", "how": "Done with 2:00 on the clock", "most": { "seconds": 240 } }
       ]
     },
     "set-time": {

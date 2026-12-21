@@ -3,6 +3,7 @@ import { data, state, bus } from '../engine/state.js'
 import { cam } from '../engine/camera.js'
 import { makePed } from '../gen/peds.js'
 import { clubGuests, clubAction, BOOKINGS, settleBooking, readClubRecord } from './club-core.js'
+import { flippedSides } from './dig.js'
 import { openSetTime } from './set-time.js'
 import { toast } from './hud.js'
 import { earn } from './life.js'
@@ -124,7 +125,7 @@ export function playClub() {
   }
   if (!unlocked) return toast('Finish SET TIME to book your own sets.', 3)
   openSetTime({
-    bookings: BOOKINGS, best, venue: 'THE CLUB',
+    bookings: BOOKINGS, best, venue: 'THE CLUB', sides: flippedSides(),
     onEnd(summary, slot) {
       if (state.interior?.id !== 'club-floor' || !slot) return
       const result = settleBooking(slot, summary, best)

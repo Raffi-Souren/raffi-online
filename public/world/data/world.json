@@ -1060,7 +1060,7 @@
         }
       ],
       "spots": [
-        { "kind": "b-side", "id": "book", "x": -4.8, "z": -4.2, "radius": 0.8, "label": "LOOK", "prompt": "LOOK · THE RARE BOOK" },
+        { "kind": "b-side", "id": "book", "x": -4.8, "z": -4.2, "radius": 0.9, "label": "LOOK", "prompt": "LOOK · THE RARE BOOK" },
         { "kind": "b-side", "id": "booth", "x": 5.3, "z": -5.6, "radius": 1.7, "label": "LISTEN", "prompt": "LISTEN · UNION ST STRUT" },
         { "kind": "b-side", "id": "cat", "x": -1.0, "z": -5.4, "radius": 1.1, "label": "PET", "prompt": "PET SKIP" },
         { "kind": "b-side", "id": "own", "x": 5.8, "z": 4.1, "radius": 1.6, "label": "LOOK", "prompt": "LOOK · RAFFI’S SHELF" }

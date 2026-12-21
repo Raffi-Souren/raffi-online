@@ -54,6 +54,8 @@ test('an offer comes after a word, on the day you had it', () => {
   assert.equal(offerFrom(memory, someone, today).kind, 'cards')
   assert.equal(offerFrom(memory, someone, { ...today, day: '2026-01-02' }), null)
   assert.equal(offerFrom(addFlag(memory, 'sam', 'sore'), someone, today), null)
+  // Nothing to do together today is nothing to offer.
+  assert.equal(offerFrom(memory, someone, today, ({ kind }) => kind !== 'cards'), null)
   memory = addScore(addScore(memory, 'sam', 'won'), 'sam', 'won', 2)
   assert.equal(holds({ score: { won: 3 } }, memoryOf(memory, 'sam')), true)
   assert.equal(holds({ score: { won: 4 } }, memoryOf(memory, 'sam')), false)

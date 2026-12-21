@@ -38,7 +38,8 @@ export function initDig(options) {
   deps = options
   crate = readCrate(storage()?.getItem(CRATE_KEY), ids())
   ride = later = null
-  registerActivity('daily-dig', openDaily)
+  // Once a day. After that she would rather talk.
+  registerActivity('daily-dig', openDaily, () => crate.day !== today())
 }
 
 export const digCrate = () => crate
@@ -97,7 +98,6 @@ export function useShopSpot(id) {
 
 function openDaily() {
   const day = today()
-  if (crate.day === day) { bea(lines('closing').shut); return }
   openClosing(makeCustomers(ids(), day), crate.finds, ({ finds, tips }) => {
     // Walk out before helping anybody and the three of them are still there.
     if (!finds.length) return
@@ -126,7 +126,10 @@ export function digWorkDone({ part, mix, clean, answer }) {
 }
 
 /** The B-sides earned during a run, for its slip. */
-export const earnedSides = (work) => Object.values(work || {}).filter((result) => result.clean && B_SIDES[result.part]).map(({ part }) => B_SIDES[part].name + ' B-side')
+export function earnedSides(work) {
+  const won = Object.values(work || {}).filter((result) => result.clean && B_SIDES[result.part])
+  return won.length > 1 ? [`${won.length} B-sides`] : won.map(({ part }) => B_SIDES[part].name + ' B-side')
+}
 
 const partId = (part) => 'ride:' + part
 const dial = () => `${state.radio.on}:${state.radio.stationIndex}`

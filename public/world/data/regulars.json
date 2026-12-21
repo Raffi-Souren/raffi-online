@@ -6,7 +6,7 @@
     {
       "id": "bea", "name": "BEA", "accent": "#FF7FB2", "archetype": "commuter", "look": "sam", "outfit": { "dye": [1.15, 0.72, 0.6], "width": 0.98 },
       "posts": [{ "from": 10, "to": 2, "room": "b-side", "x": -3.7, "z": -6.35, "yaw": 0, "fixed": true }],
-      "offers": [{ "kind": "daily-dig", "label": "HELP", "prompt": "HELP BEA CLOSE UP", "when": { "done": "crate-dig" } }],
+      "offers": [{ "kind": "daily-dig", "label": "HELP", "prompt": "HELP BEA CLOSE UP", "first": true, "when": { "done": "crate-dig" } }],
       "lines": [
         { "id": "after-blackout", "when": { "done": "blackout" }, "say": ["I heard it through the wall. The whole street heard it through the wall.", "My father would’ve complained about the bass. Loudly. For a week."] },
         { "id": "after-dig", "when": { "done": "crate-dig" }, "say": ["Board’s full. First time I’ve seen that wall with nothing missing.", "Stick around at closing. Three people a day come in humming. I need somebody with ears."] },

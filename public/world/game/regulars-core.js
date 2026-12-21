@@ -113,8 +113,8 @@ export function hasNews(memory, person, facts = {}) {
 }
 
 /** What they would do with you now: a game, a job, a flash card. After a word first, on the day. */
-export function offerFrom(memory, person, facts = {}) {
+export function offerFrom(memory, person, facts = {}, ready = () => true) {
   const entry = memoryOf(memory, person.id)
   if (!entry.met || entry.day !== facts.day) return null
-  return (person.offers || []).find((offer) => holds(offer.when, entry, facts)) || null
+  return (person.offers || []).find((offer) => holds(offer.when, entry, facts) && ready(offer)) || null
 }

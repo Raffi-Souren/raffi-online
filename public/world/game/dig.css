@@ -56,6 +56,8 @@
 /* A narrow stage stacks the record over what there is to know about it. */
 @container (max-aspect-ratio: 1/1) {
   .pulled { grid-template-columns: 1fr; justify-items: center; align-content: center; gap: 14px; --p: min(50cqh, 62cqw); text-align: center; }
+  /* Sleeve and record sit in the middle together, with room for the record to turn. */
+  .pulled-sleeve, .pulled-disc { margin-right: calc(var(--p) * 0.24); }
   .pulled-words, .peek .pulled-words { padding: 0; width: 100%; }
   .pulled.peek { --p: min(46cqh, 50cqw); }
   .peek .pulled-sleeve, .peek .pulled-disc { margin-right: calc(var(--p) * 0.72); }

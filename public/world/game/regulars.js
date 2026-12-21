@@ -82,8 +82,8 @@ export function regularSpot(id) {
   return entry?.post ? { ...entry.post, ped: entry.ped } : null
 }
 
-/** An activity a regular can offer (their `offers[].kind`), and what opens it. */
-export function registerActivity(kind, open) { activities.set(kind, open) }
+/** An activity a regular can offer (their `offers[].kind`), what opens it and, for some, whether there is any today. */
+export function registerActivity(kind, open, ready = () => true) { activities.set(kind, { open, ready }) }
 
 /** Who is close enough to talk to, on foot, in this street or this room. */
 export function regularContext() {
@@ -100,9 +100,11 @@ export function regularContext() {
   if (!best) return null
   const { person, post } = best
   const now = facts()
-  const offer = hasNews(memory, person, now) ? null : offerFrom(memory, person, now)
+  const waiting = offerFrom(memory, person, now, ({ kind }) => !!activities.get(kind)?.ready())
+  // They finish what they were telling you first, unless the offer can't wait.
+  const offer = waiting?.first || !hasNews(memory, person, now) ? waiting : null
   const at = { x: post.x, z: post.z, radius, key: 'E' }
-  if (offer && activities.has(offer.kind)) return { ...at, kind: 'regular-offer', label: offer.label, prompt: offer.prompt, target: { id: person.id, offer } }
+  if (offer) return { ...at, kind: 'regular-offer', label: offer.label, prompt: offer.prompt, target: { id: person.id, offer } }
   return { ...at, kind: 'regular', label: 'TALK', prompt: `TALK · ${person.name}${hasNews(memory, person, now) ? ' ·  !' : ''}`, target: person.id }
 }
 
@@ -125,7 +127,7 @@ export function talkToRegular(id) {
 }
 
 export function takeOffer({ id, offer }) {
-  activities.get(offer.kind)?.(id, offer)
+  activities.get(offer.kind)?.open(id, offer)
 }
 
 /** Marks something between you and a regular, so their next words can turn on it. */
