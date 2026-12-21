@@ -101,9 +101,21 @@ export function activeInterior() {
   return activeId ? rooms.get(activeId) || null : null
 }
 
+/**
+ * A room's other ways in and out: `doors[]` in world.json, each with an `in`
+ * end in the room and an `out` end in the street, { x, z, yaw, radius, prompt }.
+ */
+function nearestDoor(doors, end) {
+  return doors?.find((door) => Math.hypot(door[end].x - state.player.x, door[end].z - state.player.z) <= door[end].radius) || null
+}
+
+const sideDoor = (room, id) => (id && room?.spec.doors?.find((door) => door.id === id)) || null
+
 export function interiorDoorContext() {
   if (activeId) {
     const room = rooms.get(activeId)
+    const side = nearestDoor(room?.spec.doors, 'in')
+    if (side) return { x: side.in.x, z: side.in.z, radius: side.in.radius, label: 'EXIT', prompt: side.out.prompt, kind: 'interior-exit', target: activeId, door: side.id }
     const spawn = room?.spec.spawn || { x: 0, z: 0 }
     // Somewhere the train brought you: the way out is the train home.
     const train = !!room?.spec.train
@@ -122,6 +134,8 @@ export function interiorDoorContext() {
   let best = null
   let bestD = Infinity
   for (const spec of data.world.interiors || []) {
+    const side = nearestDoor(spec.doors, 'out')
+    if (side) return { x: side.out.x, z: side.out.z, radius: side.out.radius, label: 'ENTER', prompt: side.in.prompt, kind: 'interior-enter', target: spec.id, door: side.id }
     const door = spec.exit
     // Rooms the train goes to have no door on the street.
     if (!door || spec.train) continue
@@ -168,7 +182,7 @@ export function enterInterior(id, options = {}) {
   state.interior = room.spec
   if (deps.world) deps.world.collision = room.collision
 
-  const spawn = options.spawn || room.spec.spawn
+  const spawn = options.spawn || sideDoor(room, options.door)?.in || room.spec.spawn
   teleportPlayer(spawn.x, spawn.z, id === 'club-floor' && !options.spawn ? Math.PI : spawn.yaw || 0)
 
   if (room.spec.grade) {
@@ -181,7 +195,8 @@ export function enterInterior(id, options = {}) {
   return true
 }
 
-export function exitInterior() {
+/** `door` is a side door's id; without one you leave the way you came. */
+export function exitInterior(door = null) {
   if (!activeId) return false
   const room = rooms.get(activeId)
   if (room) room.group.visible = false
@@ -189,7 +204,8 @@ export function exitInterior() {
   if (deps.world && cityCollision) deps.world.collision = cityCollision
 
   const exit = room?.spec.exit || returnPose
-  const pose = returnPose || exit
+  // Out by another door, or by the front after coming in round the back.
+  const pose = sideDoor(room, door)?.out || (room?.spec.doors ? exit : returnPose || exit)
   activeId = null
   state.interior = null
   if (pose) teleportPlayer(pose.x, pose.z, pose.yaw || 0)

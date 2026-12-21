@@ -64,6 +64,7 @@ import {
 import { shootoutCamera } from '../game/shootout-view.js'
 import { updateStations } from '../game/stations.js'
 import { panelOpen, panelView, updatePanel } from '../game/panel.js'
+import { enterShop, initDig, shopSpotContext } from '../game/dig.js'
 import { initRegulars, regularContext, regularsSnapshot, takeOffer, talkToRegular, updateRegulars } from '../game/regulars.js'
 import { initSideActivities, updateSideActivities, sideActivityOpen } from '../game/side-activities.js'
 import { soundHorn } from '../game/npc-sim.js'
@@ -1148,6 +1149,11 @@ async function boot() {
           cam.manualFootLook = true
         }
       }
+      if (room.spec.id === 'b-side') {
+        void enterShop()
+        // Eyes up: the shop is worth seeing from the door.
+        cam.desiredPitch = cam.pitch = 0.2
+      }
       if (room.spec.id === 'club-floor') enterClub(room, materials, atlas, missionSnapshot().completed.includes('set-time'))
     },
     onExit: (room) => {
@@ -1159,6 +1165,12 @@ async function boot() {
       if (room.spec.id === 'club-floor') leaveClub()
       const d = districtAt(state.player.x, state.player.z)
       if (d) { state.district = d.id; bus.emit('district', d) }
+    },
+  })
+  initDig({
+    facts: () => {
+      const { completed, collected = [] } = missionSnapshot(), hour = currentHour()
+      return { small: device.mobile || device.touch, done: completed.includes('crate-dig'), parts: collected, night: hour < 6.5 || hour >= 19 }
     },
   })
   // After the rooms, since some of them are indoors.
@@ -1708,7 +1720,7 @@ function loop(now) {
     const ctx = aboveStreet
       ? contextAction([], player.traversal.grounded ? [loftKeeperContext()] : [])
       : ['club-floor', 'mainframe', 'pitch'].includes(state.interior?.id) ? contextAction([], [state.interior.id === 'club-floor' && clubContext(), patchContext(), door])
-      : contextAction(world.vehicles, [workContext(), regularContext(), recordShopQuest(), world.school.context(), storyContext(), sportsContext(), printStudioContext(), offer, transitAction(), offer?.atDoor ? null : door, labFrontContext(), newsstandContext(), storefrontContext(), shopContext(), digContext(), boothContext(), gigContext(), coffeeContext(), streetStoryContext(), lastRecordContext(), raceCabinetContext(arcadeContext(state, embedded)), riverContext(state, world.riverStop)])
+      : contextAction(world.vehicles, [workContext(), regularContext(), recordShopQuest(), world.school.context(), storyContext(), sportsContext(), printStudioContext(), offer, transitAction(), offer?.atDoor ? null : door, labFrontContext(), newsstandContext(), storefrontContext(), shopContext(), shopSpotContext(), digContext(), boothContext(), gigContext(), coffeeContext(), streetStoryContext(), lastRecordContext(), raceCabinetContext(arcadeContext(state, embedded)), riverContext(state, world.riverStop)])
     const controls = player.vehicle?.controls
     const dialogueBlocking = isDialogueBlocking()
     const missionAction = missionActionLabel()
@@ -1790,8 +1802,8 @@ function loop(now) {
         else if (ctx.kind === 'print-studio') openPrintStudio()
         else if (ctx.kind === 'mission') startMission(ctx.target)
         else if (ctx.kind === 'crate-quest') openCrateQuest()
-        else if (ctx.kind === 'interior-enter') enterInterior(ctx.target)
-        else if (ctx.kind === 'interior-exit') leaveMissionRoom()
+        else if (ctx.kind === 'interior-enter') enterInterior(ctx.target, { door: ctx.door })
+        else if (ctx.kind === 'interior-exit') leaveMissionRoom(ctx.door)
         else if (ctx.kind === 'patch') practicePatch()
         else if (ctx.kind === 'lab-door') openLabRoom(ctx.target)
         else if (ctx.kind === 'arcade') openArcade(ctx.target, true)

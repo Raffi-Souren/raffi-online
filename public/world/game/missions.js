@@ -420,9 +420,9 @@ export function workContext() {
 
 export function askForWork(key) { askedStop = key }
 
-export function leaveMissionRoom() {
+export function leaveMissionRoom(door) {
   if (run?.mission.interior && run.mission.interior === state.interior?.id) failMission('m-job-left')
-  else exitInterior()
+  else exitInterior(door)
 }
 
 function workStation(station) {
