@@ -139,6 +139,13 @@ function showNext() {
   if (els.next) els.next.hidden = !current.blocking
 }
 
+// A blocking call must finish typing even on a slow renderer. Limit the
+// jump after tab suspension. Passing lines still use the animation clock
+// because their expiry can trigger an offer or another queued action.
+export function updateDialogueFrame(realDt) {
+  updateDialogue(Math.min(realDt, current?.blocking ? 0.25 : 0.05))
+}
+
 export function updateDialogue(dt) {
   if (!current) return
   if (visibleCharacters < current.text.length) {

@@ -144,7 +144,21 @@ try {
   // The failed job leaves Nico's call on screen. World time continues
   // during a blocking call, but the player cannot move or press the gas.
   const next = page.locator('#subtitle-next.ready:not([hidden])')
-  await next.click({ timeout: 15000 })
+  try {
+    await next.click({ timeout: 15000 })
+  } catch (error) {
+    report.caption = await page.evaluate(() => {
+      const { state } = window.__CRIME__
+      const button = document.getElementById('subtitle-next')
+      return {
+        fps: state.stats.fps, frameMs: state.stats.frameMs, paused: state.paused,
+        ready: button?.classList.contains('ready'), hidden: button?.hidden,
+        text: document.getElementById('subtitle-text')?.textContent,
+      }
+    }).catch(() => null)
+    console.error('Arrest caption at timeout', report.caption)
+    throw error
+  }
   await page.waitForFunction(async () => {
     const { isDialogueBlocking } = await import('/world/game/dialogue.js')
     return !isDialogueBlocking()

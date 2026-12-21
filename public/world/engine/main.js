@@ -52,7 +52,7 @@ import {
 } from '../game/hud.js'
 import { initHudContext, updateHudContext } from '../game/hud-context.js'
 import {
-  initDialogue, queueDialogue, updateDialogue, advanceDialogue,
+  initDialogue, queueDialogue, updateDialogueFrame, advanceDialogue,
   isDialogueBlocking, dismissDialogue,
 } from '../game/dialogue.js'
 import {
@@ -1904,7 +1904,7 @@ function loop(now) {
   updateRideCue(view, world.vehicles, onUpperLevel(state) || Boolean(photoCamera()) || isDialogueBlocking() || world.transitBusy || sideActivityOpen())
   updatePoliceCallouts(view, state.paused ? 0 : dt, Boolean(photoCamera()) || isDialogueBlocking() || world.transitBusy || sideActivityOpen() || Boolean(state.interior))
   updateHudContext()
-  if (!state.paused) updateDialogue(dt)
+  if (!state.paused) updateDialogueFrame(realDt)
   updateDebugReadout(dt)
   endInputFrame()
 }
