@@ -152,8 +152,8 @@ async function startOfferedAndAccept(page, id, approach = null) {
   return snap
 }
 
-async function driveTo(page, point) {
-  await page.evaluate(async ({ x, z }) => {
+async function driveTo(page, point, approachSpeed = 6) {
+  await page.evaluate(async ({ x, z, speed }) => {
     const { state } = await import('/world/engine/state.js')
     const { player } = await import('/world/game/player.js')
     const { updateMissions } = await import('/world/game/missions.js')
@@ -164,10 +164,10 @@ async function driveTo(page, point) {
     if (!player.vehicle?.archetypeId) throw new Error('A generated loaner must be mounted before a route check')
     player.vehicle.x = x
     player.vehicle.z = z
-    player.vehicle.speed = 6
+    player.vehicle.speed = speed
     player.vehicle.mesh.position.set(x, 0, z)
     updateMissions(0.2)
-  }, point)
+  }, { ...point, speed: approachSpeed })
 }
 
 // Traverse with the same movement, collision and objective calls as the
@@ -265,20 +265,22 @@ try {
   await startOfferedAndAccept(page, 'crate-dig')
   const crate = missions.missions.find((item) => item.id === 'crate-dig')
   const records = crate.objectives.find((item) => item.kind === 'collect').points
+  // Moving only the avatar races the next physics tick, which puts it
+  // back on Bea's scooter. Carry the real mount through all six stops.
+  await finishDialogue(page)
   for (let i = 0; i < records.length; i++) {
-    const after = await page.evaluate(async ({ x, z }) => {
-      window.RAFFI_WORLD.dismissDialogue()
-      window.RAFFI_WORLD.teleport(x, z)
-      const { updateMissions } = await import('/world/game/missions.js')
-      updateMissions(0.2)
-      return window.RAFFI_WORLD.missionSnapshot()
-    }, records[i])
+    await driveTo(page, records[i], 0)
+    await frames(page)
+    const after = await page.evaluate(() => window.RAFFI_WORLD.missionSnapshot())
+    assert.equal(await page.evaluate(() => window.RAFFI_WORLD.getState().player.vehicle), 'scooter')
     if (!i) await page.screenshot({ path: OUT + '/club-sleeve.png' })
     assert.ok(
       after.collected.includes(i),
       'crate-dig missed record ' + i + ' at ' + JSON.stringify(records[i]) + ' snap=' + JSON.stringify(after),
     )
   }
+  await pressKey(page, 'e')
+  assert.equal(await page.evaluate(() => window.__CAMPAIGN_STATE__.mode), 'foot')
   snap = await page.evaluate(() => window.RAFFI_WORLD.missionSnapshot())
   assert.equal(snap.collected.length, 6, 'crate-dig collect: ' + JSON.stringify(snap))
   await page.evaluate(async ({ x, z }) => {
