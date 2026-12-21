@@ -33,7 +33,7 @@ export const CHANGELOG: readonly ChangeDay[] = [
   {
     date: "2026-12-20",
     changes: [
-      { kind: "new", text: "Dig up six parts of Union St Strut, play the club, cross the lit tape vault and patch your set back on air. Load the van by crane, read the keeper and earn tips for a smooth ride.", open: "world" },
+      { kind: "new", text: "Borrow Bea’s scooter to dig up six parts of Union St Strut, play the club, cross the lit tape vault and patch your set back on air. Load the van by crane, read the keeper and earn tips for a smooth ride.", open: "world" },
       { kind: "tweak", text: "Pick a path in Notes → Lectures. Find a wall in Night School, try a design idea and bring your work back to the shelf.", open: "lectures" },
     ],
   },

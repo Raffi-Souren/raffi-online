@@ -307,7 +307,7 @@ function tapes() {
 
 const jobTips = {
   'deal-clock': 'Slow handoffs at four lobbies',
-  'crate-dig': 'Find six parts of one track',
+  'crate-dig': 'Borrow Bea’s scooter and find six records',
   'set-time': 'Play the records at The Club',
   'cold-boot': 'Cross the tape vault and patch the signal',
   'yard-run': 'Load three cases and protect the gear',

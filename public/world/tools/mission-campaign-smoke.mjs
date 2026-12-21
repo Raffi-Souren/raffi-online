@@ -408,7 +408,8 @@ try {
     if (point === yard.objectives.find(item => item.kind === 'goto-vehicle').points[0]) {
       await clubShot('yard')
       await loadCases(page)
-      await frames(page)
+      // Let the chase rig settle after the assisted drive from the loaner.
+      await frames(page, 18)
       await clubShot('cargo')
       assert.equal((await page.evaluate(() => window.RAFFI_WORLD.missionSnapshot())).completedPoints.length, 1)
     }

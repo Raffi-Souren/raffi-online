@@ -1128,6 +1128,8 @@ async function boot() {
     onEnter: (room) => {
       bus.emit('district', { id: 'interior:' + room.spec.id, name: room.spec.name })
       if (room.spec.id === 'mainframe') {
+        // Replace any advice from the last venue with the room's own cue.
+        toast('MNFR · Follow the gold path to the reels', 2.4)
         streetView = [cam.desiredYaw, cam.currentYaw, cam.manualFootLook, cam.desiredPitch, cam.pitch]
         cam.target.set(state.player.x, state.player.y, state.player.z)
         if (cam.modeId === 'chase' || cam.modeId === 'free') {
