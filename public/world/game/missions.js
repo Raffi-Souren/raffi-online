@@ -164,6 +164,24 @@ export function focusFirstMission() {
   return offered
 }
 
+/** Points at one job: open, finished, or still behind the job before it. */
+export function pointToMission(id) {
+  if (run || stationOpen()) return false
+  if (completed.has(id)) return runItBack(id)
+  const mission = availableMissions().find((item) => item.id === id)
+  if (!mission) {
+    const next = focusFirstMission()
+    const name = data.missions.missions.find((item) => item.id === id)?.name
+    if (next && name) toast(name + ' OPENS LATER · ' + next.name + ' IS NEXT', 5)
+    return !!next
+  }
+  offered = mission
+  setMarker(mission.marker)
+  setWaypoint(mission.marker, mission.name)
+  setObjective('GO TO · ' + mission.name)
+  return true
+}
+
 /** Points the player back at a finished job. It pays no story credit, and starts at its own marker. */
 export function runItBack(id) {
   const mission = data.missions.missions.find((item) => item.id === id)

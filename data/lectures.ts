@@ -7,6 +7,8 @@ export type LectureId =
   | "garage-school"
   | "rail-wall"
   | "hicks-wall"
+  | "groove"
+  | "grid"
 
 export const STUDY_PATHS = {
   street: "Street design",
@@ -25,12 +27,15 @@ export interface LectureSession {
   app: "blogroll" | "world" | "crates" | "games" | "lab" | "replay"
   /** A mural card: the wall's place in Raffi World, as its pin names it. */
   wall?: string
+  /** A card from a job or a person in Raffi World: the field note that earns it, and where its button goes. */
+  note?: string
+  spot?: string
   prompt: string
   items: {
     title: string
     source: string
     url: string
-    kind: "Talk" | "Interview" | "Set" | "Exhibition" | "Course"
+    kind: "Talk" | "Interview" | "Set" | "Exhibition" | "Course" | "Video" | "Podcast"
   }[]
 }
 
@@ -256,6 +261,62 @@ export const LECTURES: readonly LectureSession[] = [
         source: "The New York Times",
         url: "https://www.youtube.com/watch?v=XbuQAbG2AZ0",
         kind: "Interview",
+      },
+    ],
+  },
+  {
+    id: "groove",
+    path: "sound",
+    question: "How do you know a part belongs to a song?",
+    title: "The part that fits",
+    hint: "Finish Crate Dig in Raffi World.",
+    app: "world",
+    note: "break",
+    spot: "Crate Dig",
+    prompt: "Play a song you love and hum only the bass until you lose it. Then hum a part of your own. Does it leave the bass room?",
+    items: [
+      {
+        title: "Questlove",
+        source: "Red Bull Music Academy · New York 2013",
+        url: "https://www.redbullmusicacademy.com/lectures/questlove-new-york-2013/",
+        kind: "Talk",
+      },
+      {
+        title: "Greg Phillinganes",
+        source: "Red Bull Music Academy · Montréal 2016",
+        url: "https://www.redbullmusicacademy.com/lectures/greg-phillinganes-lecture",
+        kind: "Talk",
+      },
+    ],
+  },
+  {
+    id: "grid",
+    path: "play",
+    question: "How do you switch a whole city back on?",
+    title: "One light at a time",
+    hint: "Bring all five districts back in Blackout, the last job in Raffi World.",
+    app: "world",
+    note: "black-start",
+    spot: "Blackout",
+    prompt: "Play two songs with the same tempo. Nudge one until the kicks land together, then count the beats before they drift apart. Two generators have to match the same way.",
+    items: [
+      {
+        title: "What Is a Black Start of the Power Grid?",
+        source: "Practical Engineering",
+        url: "https://practical.engineering/blog/2022/12/5/what-is-a-black-start-of-the-power-grid",
+        kind: "Video",
+      },
+      {
+        title: "How Electricity Generation Really Works",
+        source: "Practical Engineering",
+        url: "https://practical.engineering/blog/2019/7/23/how-electricity-generation-really-works",
+        kind: "Video",
+      },
+      {
+        title: "Lights Out",
+        source: "99% Invisible · New York, July 1977",
+        url: "https://99percentinvisible.org/episode/lights-out/",
+        kind: "Podcast",
       },
     ],
   },

@@ -10,8 +10,8 @@ import GameShelfNav from "./GameShelfNav"
 import { useAudio } from "../context/AudioContext"
 import { BADCOMPANY_MIXES } from "@/data/audio-library"
 import { getLabPost, type LabSlug } from "@/data/lab"
-import { isWall, receiveWallEdition, selectLecture, unlockLecture } from "@/lib/lectures"
-import type { LectureId } from "@/data/lectures"
+import { isWall, receiveFieldNote, receiveWallEdition, selectLecture, unlockLecture } from "@/lib/lectures"
+import { LECTURES, type LectureId } from "@/data/lectures"
 import { validateSprintChallenge, type SprintChallenge, type SprintResult } from "@/lib/kart-race"
 
 const CrateQuestGame = dynamic(() => import("./CrateQuestGame"), {
@@ -27,8 +27,9 @@ interface RaffiWorldWindowProps {
   inRoom: boolean
   fromWindow?: boolean
   hicksRequest: number
-  firstWall?: LectureId
-  wallRequest?: { id: LectureId }
+  /** A study card earned in the World: where a first visit starts, or a trip in an open one. */
+  firstCard?: LectureId
+  cardRequest?: { id: LectureId }
   /** The iframe stays mounted when hidden so reopening preserves the run. */
   isOpen: boolean
   onClose: () => void
@@ -43,7 +44,7 @@ interface RaffiWorldWindowProps {
 const WORLD_SRC = "/world/index.html"
 const FORWARDED_WORLD_PARAMS = ["entry", "wall", "debug", "auto", "seed", "to", "grade", "district", "hour", "lowfi", "quality", "tier"]
 
-function resolveWorldSrc(fromWindow: boolean, firstWall?: LectureId) {
+function resolveWorldSrc(fromWindow: boolean, firstCard?: LectureId) {
   if (typeof window === "undefined") return WORLD_SRC
   const incoming = new URLSearchParams(window.location.search)
   const forwarded = new URLSearchParams()
@@ -52,10 +53,10 @@ function resolveWorldSrc(fromWindow: boolean, firstWall?: LectureId) {
     const value = incoming.get(key)
     if (value !== null) forwarded.set(key, value)
   }
-  if (isWall(firstWall)) {
+  if (isWall(firstCard)) {
     forwarded.set("entry", "school")
-    forwarded.set("wall", firstWall)
-  }
+    forwarded.set("wall", firstCard)
+  } else if (firstCard) forwarded.set("card", firstCard)
   const query = forwarded.toString()
   return query ? `${WORLD_SRC}?${query}` : WORLD_SRC
 }
@@ -63,9 +64,9 @@ function resolveWorldSrc(fromWindow: boolean, firstWall?: LectureId) {
 // The strip above an immersive World that holds the floating Back and window controls.
 const IMMERSIVE_STRIP = "calc(env(safe-area-inset-top, 0px) + 60px)"
 
-export default function RaffiWorldWindow({ isOpen, onClose, onOpenShelf, cheatRequest, onOpenLab, onOpenLectures, inRoom, fromWindow = false, firstWall, wallRequest, hicksRequest }: RaffiWorldWindowProps) {
+export default function RaffiWorldWindow({ isOpen, onClose, onOpenShelf, cheatRequest, onOpenLab, onOpenLectures, inRoom, fromWindow = false, firstCard, cardRequest, hicksRequest }: RaffiWorldWindowProps) {
   // Resolve once: changing iframe src would restart the game.
-  const [src] = useState(() => resolveWorldSrc(fromWindow, firstWall))
+  const [src] = useState(() => resolveWorldSrc(fromWindow, firstCard))
   const [compact, setCompact] = useState(false)
   // A phone held sideways: the window's title bar, shelf bar and the taskbar left the
   // game about 250px of height, and its touch buttons ran into each other. There the
@@ -134,13 +135,14 @@ export default function RaffiWorldWindow({ isOpen, onClose, onOpenShelf, cheatRe
   const [frameLoaded, setFrameLoaded] = useState(false)
   // A new object represents a new map request, including a repeat trip.
   // Keep a paused arcade game or crate hunt intact until the player returns.
-  const handledWall = useRef<typeof wallRequest>()
+  const handledCard = useRef<typeof cardRequest>()
   useEffect(() => {
-    if (!wallRequest || handledWall.current === wallRequest || !isWall(wallRequest.id)) return
+    if (!cardRequest || handledCard.current === cardRequest) return
     if (isOpen && (!frameLoaded || !active || inRoom || arcade || questOpen)) return
-    handledWall.current = wallRequest
-    if (isOpen) iframeRef.current?.contentWindow?.postMessage({ type: "raffi-world:route-wall", id: wallRequest.id }, window.location.origin)
-  }, [active, arcade, frameLoaded, inRoom, isOpen, questOpen, wallRequest])
+    handledCard.current = cardRequest
+    const type = isWall(cardRequest.id) ? "raffi-world:route-wall" : "raffi-world:route-card"
+    if (isOpen) iframeRef.current?.contentWindow?.postMessage({ type, id: cardRequest.id }, window.location.origin)
+  }, [active, arcade, cardRequest, frameLoaded, inRoom, isOpen, questOpen])
   const handledHicks = useRef(0)
   const [resumeNotice, setResumeNotice] = useState(0)
   useEffect(() => {
@@ -253,9 +255,13 @@ export default function RaffiWorldWindow({ isOpen, onClose, onOpenShelf, cheatRe
         }
       }
       if (isOpen && active && !questOpen && !arcade) {
-        if (event.data.type === "raffi-world:lecture") receiveWallEdition(event.data.wall?.id, event.data.wall?.edition)
-        if (event.data.type === "raffi-world:open-lectures" && isWall(event.data.id)) {
-          selectLecture(event.data.id)
+        if (event.data.type === "raffi-world:lecture") {
+          if (event.data.note) receiveFieldNote(event.data.note)
+          else receiveWallEdition(event.data.wall?.id, event.data.wall?.edition)
+        }
+        const card = event.data.type === "raffi-world:open-lectures" && LECTURES.find(s => s.app === "world" && s.id === event.data.id)
+        if (card) {
+          selectLecture(card.id)
           onOpenLectures?.()
         }
         if (event.data.type === "raffi-world:arcade" && event.data.game === "menu") enterBar()

@@ -25,7 +25,8 @@ const teaser = (prompt: string) => {
   return first.length < prompt.length ? first + " …" : first
 }
 const door = (session: LectureSession, app: LectureSession["app"], earned: boolean) =>
-  session.wall ? (earned ? "Back to the " : "Go to the ") + session.wall + " wall" : "Open " + doors[app]
+  session.wall ? (earned ? "Back to the " : "Go to the ") + session.wall + " wall"
+    : session.spot ? (earned ? "Back to " : "Go to ") + session.spot : "Open " + doors[app]
 
 // A mural card shows its wall: the outline to trace until you earn it, then
 // the print you signed there. Redraws when the World saves a new edition.

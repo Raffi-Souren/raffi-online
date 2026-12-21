@@ -16,7 +16,7 @@
       "note": "break",
       "stickers": [
         { "id": "done", "name": "CRATE DIGGER", "how": "Finish the job" },
-        { "id": "clean", "name": "GOLDEN EARS", "how": "Six parts, first try each", "least": { "clean": 6 } },
+        { "id": "cool", "name": "NO TICKETS", "how": "Never go over Heat 1", "most": { "heat": 1 } },
         { "id": "fast", "name": "BEFORE CLOSING", "how": "Done with 1:30 on the clock", "most": { "seconds": 270 } }
       ]
     },
@@ -70,8 +70,8 @@
       "note": "black-start",
       "stickers": [
         { "id": "done", "name": "LIGHTS ON", "how": "Finish the job" },
-        { "id": "clean", "name": "GOOD CONNECTION", "how": "All five relays clean", "least": { "clean": 5 } },
-        { "id": "cool", "name": "STAY COOL", "how": "Never go over Heat 3", "most": { "heat": 3 } }
+        { "id": "fast", "name": "LAST TRAIN", "how": "Done in 5:30", "most": { "seconds": 330 } },
+        { "id": "express", "name": "EXPRESS TRACK", "how": "Done in 4:45", "most": { "seconds": 285 } }
       ]
     }
   },
@@ -125,72 +125,8 @@
       "id": "black-start", "title": "Black start", "who": "The whole block", "card": "grid",
       "did": "You brought five dark districts back.",
       "why": "A grid that goes fully dark can’t switch itself on. One small plant starts alone, then wakes the next one, and so on.",
-      "next": [{ "label": "Go hear the block tonight", "at": { "x": -60, "z": 112 }, "to": "THE BLOCK PARTY" }],
-      "read": { "label": "Watch how it works", "from": "Practical Engineering", "url": "https://practical.engineering/blog/2022/12/5/what-is-a-black-start-of-the-power-grid" }
-    },
-    {
-      "id": "pocket", "title": "The pocket", "who": "Bea, B-Side Records",
-      "did": "You found the part that sat right in the groove.",
-      "why": "Players call it the pocket: you hold the groove and never rush it or slow it down.",
-      "next": [{ "label": "Dig another crate at B-Side", "at": { "x": -60, "z": 112 }, "to": "B-SIDE RECORDS" }],
-      "read": { "label": "Hear Greg Phillinganes explain it", "from": "Red Bull Music Academy", "url": "https://www.redbullmusicacademy.com/lectures/greg-phillinganes-lecture/" }
-    },
-    {
-      "id": "subdivide", "title": "One e and a", "who": "Otis, behind Union St",
-      "did": "You tapped Otis’s part back to him.",
-      "why": "Say “one e and a” and you have cut a beat into four. Drummers count it so the fast parts land on time.",
-      "next": [{ "label": "Go sit with Otis", "at": { "x": -61.1, "z": 143 }, "to": "OTIS" }]
-    },
-    {
-      "id": "call", "title": "Call and answer", "who": "Lonnie, behind The Club",
-      "did": "You answered the horn.",
-      "why": "One voice asks and the crowd answers. Church, work songs, jazz and hip-hop all run on it.",
-      "next": [{ "label": "Find Lonnie by The Club", "at": { "x": 148, "z": 205 }, "to": "LONNIE" }]
-    },
-    {
-      "id": "beating", "title": "Chase the wobble", "who": "Winston, the subway plaza",
-      "did": "You tuned an organ by ear.",
-      "why": "Two notes that nearly match pulse against each other. Turn the key until the pulse slows to a stop, and they match.",
-      "next": [{ "label": "Back to Winston", "at": { "x": 170, "z": -127.4 }, "to": "WINSTON" }]
-    },
-    {
-      "id": "scratch", "title": "The first scratch", "who": "Tasha, the Bowl",
-      "did": "You cut the record in time.",
-      "why": "Grand Wizzard Theodore found this sound as a kid in the Bronx. He was holding a record still while his mother talked to him.",
-      "next": [{ "label": "Find Tasha at the Bowl", "at": { "x": -248, "z": 192 }, "to": "TASHA" }],
-      "read": { "label": "Theodore tells it himself", "from": "Red Bull Music Academy Daily", "url": "https://daily.redbullmusicacademy.com/2017/03/grand-wizard-theodore-interview" }
-    },
-    {
-      "id": "sync", "title": "Two clocks, one switch", "who": "Lena, the Strip relay",
-      "did": "You closed the switch on the beat.",
-      "why": "Before a generator joins the grid, its speed and timing have to match. DJs line up two records the same way.",
       "next": [{ "run": "blackout" }],
-      "read": { "label": "Watch how it works", "from": "Practical Engineering", "url": "https://practical.engineering/blog/2019/7/23/how-electricity-generation-really-works" }
-    },
-    {
-      "id": "carrier", "title": "Get it up high", "who": "The Engineer, the Heights mast",
-      "did": "You lined up the mast and found the signal.",
-      "why": "FM radio travels in nearly straight lines. That’s why stations put the antenna on the tallest thing around.",
-      "next": [{ "run": "blackout" }]
-    },
-    {
-      "id": "vitals", "title": "Fifteen seconds, times four", "who": "Amina, Sunrise Deli",
-      "did": "You helped Amina study on the night shift.",
-      "why": "Most adults have a resting pulse of 60 to 100 beats a minute. Count for 15 seconds and multiply by four.",
-      "next": [{ "label": "Stop by the deli", "at": { "x": -71, "z": 114.5 }, "to": "SUNRISE DELI" }]
-    },
-    {
-      "id": "cpr", "title": "The 112", "who": "Amina, Sunrise Deli", "card": "pulse",
-      "did": "You kept 30 pushes on the beat.",
-      "why": "If an adult suddenly collapses, call 911. Then push hard and fast in the center of the chest, 100 to 120 times a minute.",
-      "next": [{ "label": "Practice again at the deli", "at": { "x": -71, "z": 114.5 }, "to": "SUNRISE DELI" }],
-      "read": { "label": "Watch how it’s done", "from": "American Heart Association", "url": "https://cpr.heart.org/en/cpr-courses-and-kits/hands-only-cpr/hands-only-cpr-resources" }
-    },
-    {
-      "id": "dominoes", "title": "Count the bones", "who": "Otis, behind Union St",
-      "did": "You took a match off Otis.",
-      "why": "Each number is on seven tiles in a double-six set. When you can see six of them, you know somebody is stuck with the last.",
-      "next": [{ "label": "Ask for a rematch", "at": { "x": -61.1, "z": 143 }, "to": "OTIS" }]
+      "read": { "label": "Watch how it works", "from": "Practical Engineering", "url": "https://practical.engineering/blog/2022/12/5/what-is-a-black-start-of-the-power-grid" }
     }
   ]
 }

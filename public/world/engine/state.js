@@ -127,6 +127,8 @@ export const query = {
   fromWindow: params.get('entry') === 'window',
   fromSchool: params.get('entry') === 'school',
   schoolWall: params.get('wall'),
+  /** A study card on the desktop, asking for the job or the person who teaches it. */
+  card: params.get('card'),
   fromRiver: params.get('entry') === 'river',
   debug: params.get('debug') === '1',
   seed: params.get('seed') || null,

@@ -57,7 +57,7 @@ import {
 } from '../game/dialogue.js'
 import {
   initMissions, updateMissions, missionContext, patchContext, practicePatch, startMission,
-  focusFirstMission, missionSnapshot, startMissionById, confirmMissionBriefing,
+  focusFirstMission, pointToMission, missionSnapshot, startMissionById, confirmMissionBriefing,
   missionWantsAction, missionActionLabel, noteMissionKick, noteAimLane,
   completeCrateQuest, failMissionForArrest, leaveMissionRoom, stationOpen, workContext, askForWork,
 } from '../game/missions.js'
@@ -132,6 +132,7 @@ import { HICKS_TAPE, readHicksTape } from '../game/hicks-tape-core.js'
 
 let hicks
 let pendingHicks = false
+let pendingCard = query.card
 const embedded = window.parent !== window
 const host = createHostActivity(!embedded || window.frameElement?.getAttribute('aria-hidden') !== 'true')
 let graphicsFailed = false
@@ -170,6 +171,11 @@ window.addEventListener('message', (event) => {
       if (!gameStarted) startGame()
       else startTapeRace()
     }
+    return
+  }
+  if (embedded && value?.type === 'raffi-world:route-card' && typeof value.id === 'string' && Object.keys(value).length === 2) {
+    pendingCard = value.id
+    if (gameStarted) routeToCard()
     return
   }
   if (value && typeof value === 'object' && !Array.isArray(value) && Object.keys(value).length === 2 && value.type === 'raffi-world:host-audio' && typeof value.playing === 'boolean') { setHostMusicPlaying(value.playing); return }
@@ -1214,7 +1220,7 @@ async function boot() {
       setPaused(false)
     },
     route: site => {
-      if (state.mission.active || state.interior || gigSnapshot() || world.transitBusy || hicks?.active() || hicks?.streets?.active() || river.active) return false
+      if (!freeToRoute()) return false
       world.atSchool = false
       setWaypoint(site.at, site.name, 'map')
       setObjective('NIGHT SCHOOL · ' + site.short.toUpperCase())
@@ -1406,6 +1412,21 @@ async function boot() {
   }
 }
 
+const freeToRoute = () => !(state.mission.active || state.interior || gigSnapshot() || world.transitBusy || hicks?.active() || hicks?.streets?.active() || river.active)
+
+/** A card on the desktop's study shelf sends you to the job or the person who teaches it. */
+function routeToCard() {
+  const { jobs, notes } = data['field-notes']
+  const note = notes.find((item) => item.card === pendingCard)
+  pendingCard = null
+  if (!note) return
+  if (!freeToRoute()) return toast('Finish your activity and step outside first.', 4)
+  if (pointToMission(Object.keys(jobs).find((id) => jobs[id].note === note.id))) return
+  const { at, to } = note.next.find((step) => step.at)
+  setWaypoint(at, to, 'map')
+  setObjective('GO TO · ' + to)
+}
+
 function startTapeRace() {
   pendingHicks = false
   if (state.paused || !hicks.available() || sideActivityOpen() || isStoryOpen() || isKeeperOpen()) {
@@ -1448,6 +1469,7 @@ function startGame() {
   if (d) bus.emit('district', d)
   if (!query.auto && !pendingHicks) toast(device.touch ? 'Left thumb: move · Drag the view: look · Pinch: zoom' : 'WASD move · Drag to look · E interact · R radio · P phone', 4.5)
   if (pendingHicks) startTapeRace()
+  else if (pendingCard) routeToCard()
   else if (world.atSchool) {
     setWaypoint(null)
     setObjective('NIGHT SCHOOL · ' + world.atSchool.short.toUpperCase())

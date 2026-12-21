@@ -62,7 +62,7 @@ test('stickers go to the run that earned them', () => {
   const dig = config.jobs['crate-dig']
   const work = { 'collect:0': { clean: true }, 'collect:1': { clean: false }, 'route:0': { quality: 'clean' } }
   assert.equal(measure({ work }).clean, 2)
-  assert.deepEqual(earned(dig, { elapsed: 300, work }), ['done'])
+  assert.deepEqual(earned(dig, { elapsed: 300, work, peakHeat: 2 }), ['done'])
 
   assert.deepEqual(earned(config.jobs['set-time'], { elapsed: .1, setSummary: { bestCombo: 60, accuracy: .93 } }), ['done', 'clean'])
   assert.deepEqual(earned(config.jobs.escort, { elapsed: 80, courier: { quality: .96, requests: { played: 2 } } }), ['done', 'clean', 'requests'])
@@ -114,16 +114,16 @@ test('the book keeps every sticker and the best time across runs', () => {
 })
 
 test('notes are learned once, counted until read, and survive a bad save', () => {
-  let book = addNote(emptyBook(), 'cpr', config)
-  assert.equal(addNote(book, 'cpr', config), book)
+  let book = addNote(emptyBook(), 'break', config)
+  assert.equal(addNote(book, 'break', config), book)
   assert.equal(addNote(book, 'nope', config), book)
   assert.equal(unread(book), 1)
-  assert.equal(readNote(book, 'pocket'), book, 'a note you never learned cannot be read')
-  book = readNote(addNote(book, 'pocket', config), 'cpr')
+  assert.equal(readNote(book, 'keeper'), book, 'a note you never learned cannot be read')
+  book = readNote(addNote(book, 'keeper', config), 'break')
   assert.equal(unread(book), 1)
   book = recordRun(book, 'shootout', config.jobs.shootout, { elapsed: 9 }).book
   assert.deepEqual(readBook(JSON.stringify(book), config), book)
-  const messy = { ...book, notes: ['cpr', 'cpr', 'gone', 7], read: ['pocket'], jobs: { shootout: { got: ['done', 'gone'], best: 'fast' }, gone: { got: ['done'] } } }
-  assert.deepEqual(readBook(JSON.stringify(messy), config), { version: 1, notes: ['cpr'], read: [], jobs: { shootout: { got: ['done'], best: null } } })
+  const messy = { ...book, notes: ['break', 'break', 'gone', 7], read: ['keeper'], jobs: { shootout: { got: ['done', 'gone'], best: 'fast' }, gone: { got: ['done'] } } }
+  assert.deepEqual(readBook(JSON.stringify(messy), config), { version: 1, notes: ['break'], read: [], jobs: { shootout: { got: ['done'], best: null } } })
   for (const bad of [null, '', '{', '[]', '{"version":2}', 'x'.repeat(20_000)]) assert.deepEqual(readBook(bad, config), emptyBook())
 })

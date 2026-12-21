@@ -2,13 +2,14 @@ import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
 import test from "node:test"
 import { LECTURES, STUDY_PATHS, type LectureId, type StudyPath } from "../data/lectures"
+import { NOTES_KEY } from "../public/world/game/field-notes-core.js"
 import { LESSONS, wallSites } from "../public/world/game/school-core.js"
-import { hasLecture, hasPracticed, hasWallCredit, isVisitPrint, isWall, latestLecture, nextLesson, receiveWallEdition, selectLecture, stampPractice, subscribeLectures, unlockLecture, wallEdition, wallIndex, type StudyStatus } from "./lectures"
+import { hasLecture, hasPracticed, hasWallCredit, isVisitPrint, isWall, latestLecture, nextLesson, receiveFieldNote, receiveWallEdition, selectLecture, stampPractice, subscribeLectures, unlockLecture, wallEdition, wallIndex, type StudyStatus } from "./lectures"
 
 test("each study card has a distinct doorway, assignment and public sources", () => {
-  assert.equal(new Set(LECTURES.map(s => s.id)).size, 8)
+  assert.equal(new Set(LECTURES.map(s => s.id)).size, 10)
   const picks = LECTURES.flatMap(s => s.items)
-  assert.equal(new Set(picks.map(item => item.url)).size, 22)
+  assert.equal(new Set(picks.map(item => item.url)).size, 27)
   for (const session of LECTURES) {
     assert.ok(session.hint && session.prompt && session.items.length)
     for (const item of session.items) {
@@ -23,17 +24,18 @@ test("each study card has a distinct doorway, assignment and public sources", ()
   assert.equal(picks.find(item => item.title.includes("The Codes"))?.kind, "Exhibition")
   assert.equal(picks.filter(item => new URL(item.url).hostname === "podcasts.ox.ac.uk").length, 2)
   // Lectures link to the academy's own archive pages.
-  assert.equal(picks.filter(item => /(^|\.)redbullmusicacademy\.com$/.test(new URL(item.url).hostname)).length, 3)
+  assert.equal(picks.filter(item => /(^|\.)redbullmusicacademy\.com$/.test(new URL(item.url).hostname)).length, 5)
 })
 
 test("every mural earns its own lecture, including existing signed editions and later free paint", () => {
   const sites = wallSites(JSON.parse(readFileSync("public/world/data/world.json", "utf-8")))
   const ids = sites.map((site: { id: string }) => site.id)
-  assert.deepEqual(ids, LECTURES.filter(s => s.app === "world").map(s => s.id))
-  assert.deepEqual(LESSONS.map((lesson: { title: string }) => lesson.title), LECTURES.filter(s => s.app === "world").map(s => s.title))
+  const murals = LECTURES.filter(s => s.wall)
+  assert.ok(murals.every(s => s.app === "world" && !s.note))
+  assert.deepEqual(ids, murals.map(s => s.id))
+  assert.deepEqual(LESSONS.map((lesson: { title: string }) => lesson.title), murals.map(s => s.title))
   // A card names its wall the way the pin on the map does.
-  assert.deepEqual(sites.map((site: { name: string }) => site.name.replace("Night School · ", "")),
-    LECTURES.filter(s => s.app === "world").map(s => s.wall))
+  assert.deepEqual(sites.map((site: { name: string }) => site.name.replace("Night School · ", "")), murals.map(s => s.wall))
   assert.ok(LECTURES.every(s => !s.wall || isWall(s.id)))
   for (let i = 0; i < ids.length; i++) {
     const id: string = ids[i]
@@ -47,6 +49,55 @@ test("every mural earns its own lecture, including existing signed editions and 
     assert.equal(hasWallCredit(id, JSON.stringify(edition)), true)
   }
   for (const invalid of ["crates", "studio", "free-game", "__proto__", [], null, undefined]) assert.equal(isWall(invalid), false)
+})
+
+test("a card taught in Raffi World is earned by the World's own notebook, open or closed, and announced once", () => {
+  const taught = LECTURES.filter(s => s.app === "world" && !s.wall)
+  const { notes, jobs } = JSON.parse(readFileSync("public/world/data/field-notes.json", "utf-8"))
+  // The two sides name each other: every card has its note, and every note's card exists.
+  assert.deepEqual(taught.map(s => [s.id, s.note]).sort(),
+    notes.filter((note: { card?: string }) => note.card).map((note: { id: string, card: string }) => [note.card, note.id]).sort())
+  assert.ok(taught.length >= 2 && taught.every(s => s.spot && !isWall(s.id)))
+  assert.equal(jobs["crate-dig"].note, "break")
+  const saved = new Map<string, string>()
+  const store = {
+    getItem: (key: string) => saved.get(key) ?? null,
+    setItem: (key: string, value: string) => { saved.set(key, value) },
+  }
+  const target = new EventTarget()
+  Object.assign(globalThis, { window: target, localStorage: store })
+  try {
+    const heard: { id: string, announce: boolean }[] = []
+    target.addEventListener("raffi:lecture", event => heard.push((event as CustomEvent).detail))
+    let redraws = 0
+    const stop = subscribeLectures(() => { redraws++ })
+    for (const bad of [undefined, null, "", "keeper", "nope", {}, ["break"]]) receiveFieldNote(bad)
+    for (const bad of ["{", "null", "[]", '{"notes":"break"}', '{"notes":["keeper"]}']) {
+      saved.set(NOTES_KEY, bad)
+      assert.equal(hasLecture("groove"), false)
+    }
+    assert.deepEqual(heard, [])
+    // The World writes its save first, then says so.
+    saved.set(NOTES_KEY, '{"version":1,"notes":["break"],"read":[],"jobs":{}}')
+    target.dispatchEvent(Object.assign(new Event("storage"), { key: NOTES_KEY }))
+    assert.equal(redraws, 1)
+    assert.equal(hasLecture("groove"), true)
+    assert.equal(hasLecture("grid"), false)
+    receiveFieldNote("break")
+    receiveFieldNote("break")
+    assert.deepEqual(heard, [{ id: "groove", announce: true }])
+    assert.equal(latestLecture(), "groove")
+    // With storage blocked the message alone earns it, for this visit.
+    const blocked = () => { throw Error("private browsing") }
+    Object.assign(store, { getItem: blocked, setItem: blocked })
+    receiveFieldNote("black-start")
+    assert.equal(hasLecture("grid"), true)
+    assert.equal(heard.length, 2)
+    stop()
+  } finally {
+    Reflect.deleteProperty(globalThis, "window")
+    Reflect.deleteProperty(globalThis, "localStorage")
+  }
 })
 
 test("Notes shows the print a wall holds, and nothing for a wall never signed or a bad save", () => {
@@ -105,7 +156,7 @@ test("a pull persists independently, signals once, and still works when storage 
 
 test("each path starts with a find, favors a card in hand and ends after every exercise", () => {
   const status = Object.fromEntries(LECTURES.map(s => [s.id, "locked"])) as Record<LectureId, StudyStatus>
-  assert.equal(new Set(LECTURES.map(s => s.question)).size, 8)
+  assert.equal(new Set(LECTURES.map(s => s.question)).size, LECTURES.length)
   for (const path of Object.keys(STUDY_PATHS) as StudyPath[]) {
     const cards = LECTURES.filter(s => s.path === path)
     assert.ok(cards.length >= 2)
