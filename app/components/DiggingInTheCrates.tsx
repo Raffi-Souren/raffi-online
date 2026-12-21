@@ -7,6 +7,7 @@ import { GRAIL_MIX, GRAIL_STORY, SOUNDCLOUD_TRACKS, getRandomTrackIndex, type Tr
 import { SKIPPED_REPORT, type DigReport } from "@/lib/crate-run-engine"
 import { unlockGrail } from "@/lib/grail"
 import { unlockLecture } from "@/lib/lectures"
+import LectureDoor from "./LectureDoor"
 import { hasCratePass, subscribeCratePass } from "@/lib/crate-pass"
 import worldCheats from "../../public/world/data/cheats.json"
 import WindowShell from "../../components/ui/WindowShell"
@@ -14,6 +15,7 @@ import CrateRunGame from "./crate-run/CrateRunGame"
 import CrateDig from "./crate-run/CrateDig"
 
 interface DiggingInTheCratesProps {
+  onOpenLectures: () => void
   isOpen: boolean
   onClose?: () => void
   onWorldCheat?: (code: string | null) => void
@@ -27,7 +29,7 @@ const PHASE_TITLES: Record<CratePhase, string> = {
   reward: "Raf’s crate",
 }
 
-export default function DiggingInTheCrates({ isOpen, onClose, onWorldCheat }: DiggingInTheCratesProps) {
+export default function DiggingInTheCrates({ isOpen, onClose, onOpenLectures, onWorldCheat }: DiggingInTheCratesProps) {
   const { currentTrack, isPlaying, isLoading, needsTap, error, playTrack, retryTrack, setPlaylist, togglePlay } = useAudio()
   // Playing means sound is coming out; a press while it loads or waits for a tap starts it.
   const audible = isPlaying && !isLoading && !needsTap
@@ -299,6 +301,7 @@ export default function DiggingInTheCrates({ isOpen, onClose, onWorldCheat }: Di
             OK
           </button>
         </div>
+        <LectureDoor id="crates" onOpen={onOpenLectures} />
         {onWorldCheat && (
           <section aria-label="Raffi World cheat sheet" style={{ marginTop: 24, paddingTop: 20, borderTop: "1px solid #d7d6cc" }}>
             <h2 style={{ margin: "0 0 6px", color: "#2f382e", fontSize: 18 }}>A few keys to the city.</h2>

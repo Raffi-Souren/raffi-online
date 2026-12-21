@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { LESSONS, MAX_POINTS, readEdition, wallDraft, wallSites, lessonHint, lessonProgress, muralContext } from '../game/school-core.js'
+import { LESSONS, MAX_POINTS, readEdition, wallDraft, wallSites, lessonHint, lessonProgress, muralContext, paintGuide, requestedWall } from '../game/school-core.js'
 const world = JSON.parse(readFileSync(new URL('../data/world.json', import.meta.url)))
 const walls = wallSites(world)
 const stroke = (points, ink=0, cap=1) => ({ points, ink, cap })
@@ -64,5 +64,34 @@ test('a straight swipe cannot complete a class and each wall awards its specific
     const accent = stroke([5,15], 0, 0)
     assert.equal(lessonProgress(i,[...outline,accent]).passed,i!==1)
     assert.equal(lessonProgress(i,[...outline,offset,accent]).passed,true)
+  }
+})
+
+test('Notes routes accept only an exact request for one of the authored walls', () => {
+  const request = id => ({ type: 'raffi-world:route-wall', id })
+  for (const wall of walls) assert.equal(requestedWall(request(wall.id), walls), wall)
+  for (const bad of [null, [], request('missing'), request(1), { ...request(walls[0].id), credit: true },
+    { type: 'raffi-world:lecture', id: walls[0].id }]) assert.equal(requestedWall(bad, walls), null)
+})
+
+test('the sign button and counter follow real technique, undo, exhausted paint and existing credit', () => {
+  for (const [index, { path }] of LESSONS.entries()) {
+    const strokes = [stroke(path.slice(0,-1).flat())]
+    const guide = (credit = false, full = false) => paintGuide(index, lessonProgress(index, strokes), credit, full)
+    assert.equal(guide().sign, 'Sign only')
+    assert.ok(guide().status.startsWith((path.length - 1) + '/' + path.length))
+    assert.match(guide(false, true).hint, /Undo/)
+    strokes.push(stroke(path.at(-1)))
+    if (index) {
+      assert.equal(guide().sign, 'Sign only')
+      assert.match(guide().hint, index === 1 ? /ink/ : /cap/)
+      strokes.push(stroke(path.at(-1), index === 1 ? 1 : 0, index === 2 ? 0 : 1))
+      assert.match(guide().status, /✓/)
+    }
+    assert.equal(guide().sign, 'Sign for card')
+    assert.equal(guide(false, true).sign, 'Sign for card')
+    strokes.pop()
+    assert.equal(guide().sign, 'Sign only')
+    assert.equal(guide(true).sign, 'Update wall')
   }
 })

@@ -46,12 +46,12 @@ export function initSaves(options = {}) {
 
 export function captureSave() {
   const mission = missionSnapshot()
-  const active = data.missions.missions.find((item) => item.id === mission.active)
+  const active = !mission.practiceStart && data.missions.missions.find((item) => item.id === mission.active)
   // Active missions reload their authored briefing; free-roam rooms reopen at
   // their exterior door. Never save room-local coordinates as city coordinates.
-  const pose = active ? { ...active.marker, yaw: 0 }
+  const pose = mission.practiceStart || (active ? { ...active.marker, yaw: 0 }
     : state.interior?.exit ? { ...state.interior.exit, yaw: 0 }
-      : state.player
+      : state.player)
   const currentStation = data.radio.stations[state.radio.stationIndex] || data.radio.stations[0]
   const position = { x: pose.x, z: pose.z, yaw: pose.yaw || 0 }
   if (pose.traversal?.grounded && pose.traversal.phase === 'ground' && pose.traversal.surface) {
@@ -65,7 +65,7 @@ export function captureSave() {
     story: storySnapshot(),
     sports: sportsProgressSnapshot(),
     printing: printProgressSnapshot(),
-    activeMission: mission.active,
+    activeMission: mission.practiceStart ? null : mission.active,
     radio: { on: state.radio.on, station: currentStation.id, unlocked: data.radio.stations.filter((station) => station.unlocked).map((station) => station.id) },
     grade: state.grade.forced,
     vehicle: !active && !state.interior && player.vehicle ? { archetype: player.vehicle.archetypeId, sourceId: player.vehicle.id || null } : null,

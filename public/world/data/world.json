@@ -793,10 +793,10 @@
       "grade": "mainframe",
       "fog": false,
       "bounds": {
-        "minX": -90,
-        "maxX": 90,
-        "minZ": -60,
-        "maxZ": 120
+        "minX": -22,
+        "maxX": 22,
+        "minZ": -10,
+        "maxZ": 55
       },
       "exit": {
         "x": 60,
@@ -805,8 +805,8 @@
       },
       "spawn": {
         "x": 0,
-        "z": 100,
-        "yaw": 0
+        "z": 45,
+        "yaw": 3.141592653589793
       }
     },
     {

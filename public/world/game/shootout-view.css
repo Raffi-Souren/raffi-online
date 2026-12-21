@@ -1,0 +1,74 @@
+/* Keep pause, aim and the action button. The corner targets sit on the goal. */
+#hud:has(#shootout-view) :is(.hud-top-left,.hud-top-right,.hud-bottom-left,#minimap,#toast,
+  #game-question,#btn-phone,#interaction-prompt,#buttons .tbtn:not(#btn-action),
+  #desktop-camera,#desktop-phone,#subtitle.caption) { display: none !important; }
+#hud:has(#shootout-view) #btn-pause { top: calc(10px + var(--safe-t)); }
+#hud:has(#shootout-view) #buttons { display: block; }
+#shootout-view {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  color: #fff8e6;
+  background: linear-gradient(#08152499, transparent 26%, transparent 71%, #08152480);
+  font-variant-numeric: tabular-nums;
+  z-index: 12;
+}
+#shot-score, #shot-hint {
+  position: absolute;
+  border-radius: 6px;
+  background: #0e1e30ee;
+  box-shadow: 0 2px 12px #0003;
+}
+#shot-score {
+  top: calc(10px + var(--safe-t));
+  left: calc(12px + var(--safe-l));
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 12px;
+  font-size: clamp(12px, 2vw, 15px);
+}
+#shot-score b { color: var(--amber); letter-spacing: .08em; }
+#shot-score span { color: #bbe4ee; }
+#shootout-view button {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: clamp(52px, 10vw, 80px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  color: #fff8e6;
+  background: #0c2236cc;
+  border: 2px solid #fff8e6;
+  font-family: inherit;
+  font-size: clamp(11px, 2vw, 14px);
+  font-weight: 800;
+  letter-spacing: .04em;
+  box-shadow: 0 0 0 4px #0b182155;
+  pointer-events: auto;
+  touch-action: manipulation;
+}
+#shootout-view button:is(.aim,:hover,:focus-visible) { background: #ffe294; color: #112031; }
+#shootout-view button:disabled { visibility: hidden; }
+#shot-hint {
+  left: 50%;
+  bottom: calc(14px + var(--safe-b));
+  transform: translateX(-50%);
+  max-width: calc(100% - 24px);
+  width: max-content;
+  text-align: center;
+  padding: 10px 18px;
+}
+#shot-hint b { font-size: clamp(15px, 2vw, 20px); }
+#shot-hint small { display: block; margin-top: 3px; color: #daebf4; font-size: 13px; }
+#shootout-view[data-feedback="goal"] #shot-hint b { color: #9bffd1; }
+#shootout-view[data-feedback="save"] #shot-hint b { color: var(--amber); }
+@media (max-width: 550px) {
+  #shot-score b { display: none; }
+  #shot-hint { bottom: calc(9px + var(--safe-b)); padding: 7px 9px; max-width: calc(100% - 162px); }
+  #shot-hint small { font-size: 12px; }
+}
+@media (max-height: 540px) {
+  #shot-hint { bottom: 3%; padding: 4px 12px; }
+  #shot-hint small { display: none; }
+  #shot-score { padding: 5px 8px; font-size: 12px; }
+}

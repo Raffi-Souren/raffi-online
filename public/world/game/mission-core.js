@@ -1,5 +1,7 @@
 /** Pure mission-state helpers. Browser wiring lives in missions.js. */
 
+import { makeSeededRng } from './replay-core.js'
+
 export const CONSTRAINT_KINDS = new Set(['timer', 'avoid'])
 export const EFFECT_KINDS = new Set(['blackoutCity'])
 
@@ -132,6 +134,12 @@ function stepRoute(run, actor, events) {
     if (Math.hypot(point.x - actor.x, point.z - actor.z) > (route.radius || 4)) continue
     if (completed.has(index)) continue
 
+    // A staffed stop reserves this checkpoint while the player works.
+    if (run.station?.index === index && !run.station.cleared) {
+      if (!run.station.open) events.push({ type: 'station', station: run.station })
+      run.station.open = true
+      return
+    }
     run.completedPointIndexes.push(index)
     const finishesRoute = run.completedPointIndexes.length >= route.points.length
     events.push({
@@ -201,8 +209,15 @@ export function buildSensorCells(spec, origin = { x: 0, z: 0 }) {
   const cellSize = grid.cellSize || 4
   const ox = origin.x - (cols * cellSize) / 2 + cellSize / 2
   const oz = origin.z - (rows * cellSize) / 2 + cellSize / 2
+  // The illuminated cable is continuous, even at turns. Shortcuts around
+  // its two bends change with the clock, but the cable itself never moves.
+  const center = Math.floor(cols / 2)
+  const middle = Math.floor(rows / 2)
   const cells = []
+  let from = center
   for (let row = 0; row < rows; row++) {
+    const to = row >= rows - 2 ? center
+      : row < middle ? Math.min(cols - 1, center + 1) : Math.max(0, center - 1)
     for (let col = 0; col < cols; col++) {
       cells.push({
         id: row * cols + col,
@@ -211,25 +226,33 @@ export function buildSensorCells(spec, origin = { x: 0, z: 0 }) {
         x: ox + col * cellSize,
         z: oz + row * cellSize,
         size: cellSize,
+        guide: col >= Math.min(from, to) && col <= Math.max(from, to),
         active: false,
       })
     }
+    from = to
   }
   return cells
 }
 
-export function shuffleSensorCells(cells, spec, rng = Math.random) {
+export function shuffleSensorCells(cells, spec, rng = makeSeededRng(1), occupied = null) {
   const fraction = spec.sensorGrid?.activeFraction ?? 0.34
-  const count = Math.max(1, Math.round(cells.length * fraction))
-  const order = cells.map((cell, index) => index)
-  for (let i = order.length - 1; i > 0; i--) {
+  const count = Math.round(cells.length * fraction)
+  const center = Math.floor((spec.sensorGrid?.cols || 9) / 2)
+  // Leave a way back to the cable when the player took a shortcut.
+  const refuge = occupied && cells.find(c => c.row === occupied.row && c.guide)
+  const candidates = cells.filter(c => !c.guide && !(refuge && c.row === occupied.row &&
+    c.col >= Math.min(occupied.col, refuge.col) && c.col <= Math.max(occupied.col, refuge.col)))
+  for (let i = candidates.length - 1; i > 0; i--) {
     const j = Math.floor(rng() * (i + 1))
-    const tmp = order[i]
-    order[i] = order[j]
-    order[j] = tmp
+    const tmp = candidates[i]
+    candidates[i] = candidates[j]
+    candidates[j] = tmp
   }
-  const live = new Set(order.slice(0, count))
-  for (const cell of cells) cell.active = live.has(cell.id)
+  // A straight sprint down the middle always hits a live sensor.
+  candidates.sort((a, b) => Number(b.col === center) - Number(a.col === center))
+  for (const cell of cells) cell.active = false
+  for (const cell of candidates.slice(0, count)) cell.active = true
   return cells
 }
 
@@ -245,43 +268,39 @@ function cellAt(cells, x, z) {
 function stepAvoid(run, actor, events) {
   const spec = run.avoid
   if (!spec) return
-  if (!run.activeCells.length) {
-    run.activeCells = shuffleSensorCells(
-      buildSensorCells(spec, spec.origin || { x: 0, z: 0 }),
-      spec,
-    )
-    run.avoidShuffleAt = run.elapsed + (spec.sensorGrid?.shufflePeriod || 5.5)
-  }
-  if (run.elapsed >= run.avoidShuffleAt) {
-    shuffleSensorCells(run.activeCells, spec)
-    run.avoidShuffleAt = run.elapsed + (spec.sensorGrid?.shufflePeriod || 5.5)
-    events.push({ type: 'sensors-shuffle', cells: run.activeCells })
-  }
+  const first = !run.activeCells.length
+  if (first) run.activeCells = buildSensorCells(spec, spec.origin)
   const cell = cellAt(run.activeCells, actor.x, actor.z)
+  if (first || run.elapsed >= run.avoidShuffleAt) {
+    run.sensorCycle = (run.sensorCycle || 0) + 1
+    const safe = !first && cell && !cell.active ? cell : run.lastSafe
+    const occupied = safe && cellAt(run.activeCells, safe.x, safe.z)
+    shuffleSensorCells(run.activeCells, spec, makeSeededRng(run.sensorCycle), occupied)
+    run.avoidShuffleAt = run.elapsed + (spec.sensorGrid?.shufflePeriod || 5.5)
+    if (!first) events.push({ type: 'sensors-shuffle', cells: run.activeCells })
+  }
   if (cell && !cell.active) {
-    run.lastSafe = { x: actor.x, z: actor.z }
+    // The center gives the player time to stop even if they crossed at a run.
+    if (run.lastSafe?.x !== cell.x || run.lastSafe?.z !== cell.z) {
+      run.lastSafe = { x: cell.x, z: cell.z }
+    }
   } else if (!cell && run.lastSafe === null) {
     run.lastSafe = { x: actor.x, z: actor.z }
   }
-  if (cell?.active) {
-    const safe = run.lastSafe || spec.origin || { x: 0, z: 0 }
-    events.push({
-      type: 'sensor-trip',
-      line: spec.onTrip?.line || null,
-      respawn: spec.onTrip?.respawnAtLastSafe ? safe : null,
-      penaltySeconds: spec.onTrip?.penaltySeconds || 0,
-    })
-    if (spec.onTrip?.respawnAtLastSafe) {
-      run.lastSafe = safe
-    }
-    if (spec.onTrip?.penaltySeconds) {
-      run.elapsed += spec.onTrip.penaltySeconds
-    }
-    // Step off the live tile so one walk-on does not retrigger every frame.
-    if (run.lastSafe) {
-      actor.x = run.lastSafe.x
-      actor.z = run.lastSafe.z
-    }
+  if (!cell?.active) return
+  if (!run.lastSafe) {
+    const guide = run.activeCells.find(c => c.row === cell.row && c.guide)
+    run.lastSafe = { x: guide.x, z: guide.z }
+  }
+  const respawn = spec.onTrip?.respawnAtLastSafe ? run.lastSafe : null
+  const penaltySeconds = spec.onTrip?.penaltySeconds || 0
+  events.push({ type: 'sensor-trip', line: spec.onTrip?.line || null, respawn, penaltySeconds })
+  // Lose mission time without also advancing the floor's independent clock.
+  run.elapsed += penaltySeconds
+  run.avoidShuffleAt += penaltySeconds
+  if (respawn) {
+    actor.x = respawn.x
+    actor.z = respawn.z
   }
 }
 
@@ -342,7 +361,11 @@ function stepEscort(run, actor, events) {
 
 function stepEvade(run, actor, events) {
   const spec = run.evade
-  if (!spec || kindDone(run, 'evade')) return
+  if (!spec) return
+  if (kindDone(run, 'evade')) {
+    if (!(actor.compliance > 0)) return
+    run.completedKinds.splice(run.completedKinds.indexOf('evade'), 1)
+  }
   if (!run.evadeArmed) {
     run.evadeArmed = true
     events.push({ type: 'evade-start', compliance: spec.startCompliance || 0 })
@@ -448,6 +471,7 @@ export function stepMissionRun(run, actor, dt) {
   const events = []
   if (run.status !== 'active') return events
 
+  if (run.station?.open) return events
   run.elapsed += Math.max(0, dt)
   const limit = missionTimeLimit(run)
   if (limit !== null && run.elapsed >= limit) {
@@ -565,6 +589,10 @@ export function formatObjective(run, templates = {}) {
   if (run.route && !kindDone(run, run.route.kind) && routeReady(run)) {
     const total = run.route.points.length
     const done = run.completedPointIndexes.length
+    if (run.avoid) return withClock(run.pastSensors ? 'PATCH THE TAPE' : 'FOLLOW GOLD · AVOID X')
+    if (run.mission.id === 'yard-run') return withClock(done ? 'DELIVERY ' + done + '/' + (total - 1) : 'PICK UP THE GEAR')
+    if (run.mission.id === 'blackout') return withClock('RELAYS ' + done + '/' + total)
+    if (run.collect) return withClock('RETURN TO BEA')
     const verb = run.route.kind === 'goto-vehicle'
       ? (templates['goto-vehicle'] || 'DRIVE TO THE MARKER ({done}/{total})')
       : (templates.goto || 'GET TO THE MARKER')

@@ -1,6 +1,6 @@
 import * as THREE from 'three'
-import { state } from '../engine/state.js'
-import { INKS, LESSONS, MAX_POINTS, lessonHint, lessonProgress, muralContext, readEdition, wallDraft, wallSites } from './school-core.js'
+import { bus, state } from '../engine/state.js'
+import { INKS, LESSONS, MAX_POINTS, lessonHint, lessonProgress, muralContext, paintGuide, readEdition, requestedWall, wallDraft, wallSites } from './school-core.js'
 import { getOutputVolume } from '../engine/audio.js'
 import { drawWall, drawStudy, spray } from './school-art.js'
 
@@ -9,6 +9,17 @@ const readings = [
   ['RISD', 'https://digitalcommons.risd.edu/visitingartistsandspeakers_video/5/'],
   ['Columbia GSAPP', 'https://www.arch.columbia.edu/events/455-virgil-abloh'],
 ]
+// Both a signed print and the phone map open the corresponding study card.
+function cardLink(id) {
+  return '/?app=notes&tab=lectures&card=' + encodeURIComponent(id)
+}
+
+export function openStudyCard(id) {
+  if (window.parent !== window) {
+    window.parent.postMessage({ type: 'raffi-world:open-lectures', id }, location.origin)
+  } else window.open(cardLink(id), '_blank', 'noopener,noreferrer')
+}
+
 const archiveKey = site => 'raffi-world:wall:v1:' + site.id
 
 /** Each edition lives on the actual street. The studio reuses its canvas
@@ -46,13 +57,14 @@ export function initNightSchool(world, scene, collision, callbacks) {
   dialog.setAttribute('aria-labelledby', 'ns-title')
   dialog.innerHTML = `
     <header><b>BK / NIGHT SCHOOL</b><span id="ns-credit"></span><button data-act="exit" aria-label="Leave class">×</button></header>
+    <p id="ns-route" role="status" hidden></p>
     <div class="ns-sheet">
       <div class="ns-lecture">
-        <small>FIELD LECTURES &nbsp; / &nbsp; STUDYING VIRGIL ABLOH</small>
+        <small id="ns-place"></small>
         <h2 id="ns-title"></h2><p id="ns-copy"></p>
-        <div class="ns-links"><a href="https://free-game.virgilabloh.com/" target="_blank" rel="noopener noreferrer">FREE GAME ↗</a>
+        <details><summary>Sources · Virgil Abloh</summary><div class="ns-links"><a href="https://free-game.virgilabloh.com/" target="_blank" rel="noopener noreferrer">FREE GAME ↗</a>
           <a id="ns-source" target="_blank" rel="noopener noreferrer"></a>
-          <a href="https://www.theshed.org/program/602-virgil-abloh-the-codes" target="_blank" rel="noopener noreferrer">The Codes ↗</a></div>
+          <a href="https://www.theshed.org/program/602-virgil-abloh-the-codes" target="_blank" rel="noopener noreferrer">The Codes ↗</a></div></details>
       </div>
       <div class="ns-proof"><canvas tabindex="0" width="960" height="480" aria-label="Spray wall. Drag to paint, or use the arrow keys and hold Space."></canvas><img hidden alt="Your Night School field sheet"></div>
       <div class="ns-tools">
@@ -61,20 +73,21 @@ export function initNightSchool(world, scene, collision, callbacks) {
         <button data-act="undo">Undo</button>
         <button data-act="name" title="Change your print name"></button>
       </div>
+      <div id="ns-progress" role="status" hidden></div>
       <p id="ns-task" aria-live="polite"></p>
       <footer></footer>
     </div>`
   document.body.append(dialog)
   const get = selector => dialog.querySelector(selector)
-  const embedded = window.parent !== window
+  const embedded = !!window.parent && window.parent !== window
   const lectures = document.createElement('a')
-  lectures.textContent = 'NOTES → Lectures'
+  lectures.textContent = 'Open card in Notes ↗'
   lectures.href = '/?app=notes&tab=lectures'
   lectures.target = '_blank'
   lectures.rel = 'noopener noreferrer'
   if (embedded) lectures.onclick = event => {
     event.preventDefault()
-    window.parent.postMessage({ type: 'raffi-world:open-lectures', id: wall.site.id }, location.origin)
+    openStudyCard(wall.site.id)
   }
   const view = get('canvas'), ctx = view.getContext('2d')
   const layer = document.createElement('canvas')
@@ -82,6 +95,24 @@ export function initNightSchool(world, scene, collision, callbacks) {
   layer.height = view.height
   const paint = layer.getContext('2d')
   let index, wall, lesson, draft, phase, ink = 0, cap = 1, cursor, active, pointer
+  let pendingRoute
+  function route(site) {
+    if (callbacks.route(site) === false) bus.emit('toast', 'Finish your activity and step outside to map a wall.')
+  }
+  // Notes may return to an existing game. Never discard an unsigned print.
+  if (embedded) window.addEventListener('message', event => {
+    if (event.source !== window.parent || event.origin !== location.origin) return
+    const site = requestedWall(event.data, sites)
+    if (!site) return
+    if (!dialog.open) { route(site); return }
+    // "Open wall" on an earned card returns to the visitor's actual piece
+    // for the follow-up exercise. A live draft always takes priority.
+    pendingRoute = site === wall.site ? null : site
+    if (!pendingRoute && wall.credit && (phase === 'show' || phase === 'proof')) revise()
+    get('#ns-route').hidden = !pendingRoute
+    if (get('#ns-map')) get('#ns-map').hidden = !!pendingRoute
+    get('#ns-route').textContent = pendingRoute ? 'Back on the street, follow the map to ' + site.short + '.' : ''
+  })
   let playback
   function stopStudy() {
     playback?.close().catch(() => {})
@@ -130,6 +161,9 @@ export function initNightSchool(world, scene, collision, callbacks) {
     stopStudy()
     dialog.close()
     callbacks.resume()
+    if (pendingRoute) route(pendingRoute)
+    pendingRoute = null
+    get('#ns-route').hidden = true
   }
   function revise() {
     draft = wallDraft(wall.piece, { revise: true })
@@ -142,13 +176,17 @@ export function initNightSchool(world, scene, collision, callbacks) {
     phase = what
     const editing = phase === 'paint'
     dialog.dataset.phase = phase
+    dialog.setAttribute('aria-labelledby', editing ? 'ns-progress' : 'ns-title')
     get('.ns-proof img').hidden = true
     view.hidden = false
     view.tabIndex = editing ? 0 : -1
     get('.ns-tools').hidden = !editing
+    get('#ns-progress').hidden = !editing
+    get('details').open = false
     get('.ns-lecture').hidden = editing
-    get('#ns-credit').textContent = enrolled() + ' / ' + walls.length + ' CREDITS'
-    get('#ns-title').textContent = (index+1) + '. ' + lesson.title
+    get('#ns-credit').textContent = enrolled() + ' / ' + walls.length + ' WALL CARDS'
+    get('#ns-place').textContent = 'STREET DESIGN  /  ' + wall.site.short.toUpperCase()
+    get('#ns-title').textContent = lesson.title
     get('#ns-copy').textContent = lesson.lesson
     const [source, url] = readings[index]
     get('#ns-source').textContent = source + ' lecture ↗'
@@ -176,25 +214,38 @@ export function initNightSchool(world, scene, collision, callbacks) {
       const next = nextWall()
       const credit = wall.credit
       const task = get('#ns-task')
+      const resume = wall.piece && !draft.strokes.length
       if (phase === 'show') {
         get('#ns-title').textContent = lesson.names[wall.piece.name] + ' / ' + wall.piece.issue
-        get('#ns-copy').textContent = wall.site.short + ' · ' + (!wall.stored ? 'Session only. Storage is full or blocked. ' : 'Saved on this device. ') +
-          (!next ? 'You earned all three credits. Print the full set.' : credit ? 'Credit earned. Map the next class.' : 'Finish the brief to unlock a lecture in NOTES.')
-        task.textContent = !credit ? lessonHint(index, lessonProgress(index, wall.piece.strokes)) :
-          wall.stored || embedded ? 'Lecture unlocked' : 'Credit in this tab only'
-      } else task.textContent = lesson.task
+        get('#ns-copy').textContent = (!wall.stored ? 'Saved for this visit only. ' : 'Signed on this device. ') +
+          (!next ? 'Three wall cards earned. Print the set.' : credit ? lesson.title + ' is yours.' : 'Free paint. Finish the challenge for the card.')
+        task.textContent = credit ? (wall.stored || embedded ? 'Study card earned' : 'Card in this tab only') :
+          lessonHint(index, lessonProgress(index, wall.piece.strokes))
+      } else if (credit) task.textContent = 'Wall complete'
+      else if (resume) task.textContent = 'Continue your signed print. ' + lessonHint(index, lessonProgress(index, wall.piece.strokes))
+      else task.textContent = lesson.task + ' Sign for a study card in Notes.'
       if (credit && (wall.stored || embedded)) {
-        lectures.href = '/?app=notes&tab=lectures&card=' + encodeURIComponent(wall.site.id)
+        lectures.href = cardLink(wall.site.id)
         task.append(' · ', lectures)
       }
-      if (phase === 'show' && wall.piece) button(footer, next ? 'Print PNG' : 'Print set', proof)
-      if (phase === 'show' && !credit) button(footer, 'Finish brief', revise)
-      if (phase === 'show' && credit && next) button(footer, 'Map ' + next.site.short, () => { close(); callbacks.route(next.site) })
-      if (phase === 'class' && wall.piece && !draft.strokes.length) {
-        button(footer, 'View print', () => show('show'))
-        button(footer, 'Edit', revise)
+      if (phase === 'show') {
+        button(footer, next ? 'Print PNG' : 'Print set', proof)
+        if (!credit) button(footer, 'Finish brief', revise)
+        if (credit && next) {
+          const map = button(footer, 'Map ' + next.site.short, () => { pendingRoute = next.site; close() })
+          map.id = 'ns-map'
+          map.hidden = !!pendingRoute
+        }
+        button(footer, 'Back to street', close, true).focus()
+      } else {
+        if (resume) {
+          button(footer, 'View print', () => show('show'))
+          button(footer, 'New print', () => show('paint'))
+          button(footer, credit ? 'Edit print' : 'Finish brief', revise, true).focus()
+        } else {
+          button(footer, draft.strokes.length ? 'Continue' : 'Spray paint', () => show('paint'), true).focus()
+        }
       }
-      button(footer, phase === 'show' ? 'Back to street' : draft.strokes.length ? 'Continue' : 'Spray paint', () => phase === 'show' ? close() : show('paint'), true).focus()
     }
   }
   function sign() {
@@ -223,6 +274,7 @@ export function initNightSchool(world, scene, collision, callbacks) {
     p.fillText('RAFFI WORLD   /   BROOKLYN NIGHT SCHOOL',40,62)
     prints.forEach((w,i) => p.drawImage(w.canvas,40,103+520*i))
     phase = dialog.dataset.phase = 'proof'
+    dialog.setAttribute('aria-labelledby', 'ns-task')
     get('.ns-lecture').hidden = true
     view.hidden = true
     const print = get('.ns-proof img')
@@ -242,7 +294,7 @@ export function initNightSchool(world, scene, collision, callbacks) {
   function refresh() {
     ctx.drawImage(layer,0,0)
     const progress = lessonProgress(index, draft.strokes)
-    const { marks, passed, count } = progress
+    const { marks, count } = progress
     lesson.path.forEach(([x,y],i) => {
       if (marks[i]) return
       ctx.beginPath()
@@ -256,10 +308,14 @@ export function initNightSchool(world, scene, collision, callbacks) {
       ctx.lineWidth = 2
       ctx.strokeRect(cursor[0]-11,cursor[1]-11,22,22)
     }
+    const full = count >= MAX_POINTS || draft.strokes.length >= 240
+    const guide = paintGuide(index, progress, wall.credit, full)
     get('#ns-sign').disabled = !count
-    get('#ns-task').textContent = count >= MAX_POINTS || draft.strokes.length >= 240 ? 'Out of paint. Undo or sign this edition.' :
-      passed ? (wall.credit ? 'Credit earned. Sign to update your wall.' : 'Sign for credit and a lecture in NOTES.') :
-        (count ? '' : 'Drag to spray · ') + lessonHint(index, progress)
+    // Announce newly hit marks once, not on every pointer move.
+    for (const [id, text] of [['#ns-progress', guide.status], ['#ns-sign', guide.sign], ['#ns-task', guide.hint]]) {
+      if (get(id).textContent !== text) get(id).textContent = text
+    }
+    get('#ns-progress').dataset.ready = String(progress.passed)
   }
   function tools() {
     for (const [id,n] of [['inks',ink],['caps',cap]]) {
@@ -337,8 +393,11 @@ export function initNightSchool(world, scene, collision, callbacks) {
   return {
     get active() { return dialog.open },
     courses() {
-      return walls.map(({ site, piece, credit }, i) => ({
+      return walls.map(({ site, piece, credit, stored }, i) => ({
         site, credit, title: LESSONS[i].title, issue: piece?.issue,
+        task: piece && !credit ? lessonHint(i, lessonProgress(i, piece.strokes)) : LESSONS[i].task,
+        canRead: credit && (stored || embedded),
+        mapWall: () => route(site),
       }))
     },
     context() { return muralContext(state, sites) },

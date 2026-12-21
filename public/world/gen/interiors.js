@@ -7,7 +7,7 @@ import { furnishClub } from './club.js'
  */
 
 import { makeBuilderSet, meshesFrom } from './builder.js'
-import { emitProp } from './props.js'
+import { furnishMainframe } from './mainframe.js'
 import { makeRng } from '../engine/state.js'
 import { CollisionWorld } from '../engine/physics.js'
 
@@ -32,51 +32,10 @@ function buildClub(spec, atlas, materials, props, lighting) {
   return { group, colliders, triangles: set.triangleCount }
 }
 
-function buildMainframe(spec, atlas, materials, props, lighting) {
+function buildMainframe(spec, atlas, materials, _props, lighting) {
   const set = makeBuilderSet(lighting, atlas)
-  const white = atlas.uv('white')
-  const b = spec.bounds
-  const w = b.maxX - b.minX
-  const d = b.maxZ - b.minZ
   const colliders = []
-  const rng = makeRng('interior:mainframe')
-
-  set.opaque.plane({ x: 0, y: 0.02, z: 30, w, d, color: '#0c1824', rect: atlas.uv('dirt') })
-
-  const wallH = 7
-  colliders.push(wallBox(set, atlas, 0, wallH / 2, b.minZ + 0.5, w, wallH, 1, '#163044'))
-  colliders.push(wallBox(set, atlas, 0, wallH / 2, b.maxZ - 0.5, w, wallH, 1, '#163044'))
-  colliders.push(wallBox(set, atlas, b.minX + 0.5, wallH / 2, 30, 1, wallH, d, '#122838'))
-  colliders.push(wallBox(set, atlas, b.maxX - 0.5, wallH / 2, 30, 1, wallH, d, '#122838'))
-
-  // Server cabinets along the long walls.
-  for (let i = 0; i < 8; i++) {
-    const z = 90 - i * 16
-    for (const x of [-28, 28]) {
-      set.opaque.box({
-        x, y: 1.8, z, w: 4.2, h: 3.6, d: 2.2,
-        color: '#2a3a48', rect: white, faces: ['east', 'west', 'south', 'north', 'up'],
-      })
-      set.emissive.box({
-        x: x + (x > 0 ? -2.05 : 2.05), y: 1.8, z, w: 0.08, h: 2.4, d: 1.6,
-        color: i % 2 ? '#39E6FF' : '#3DFF9E', rect: white, emissive: true,
-        faces: ['east', 'west', 'south', 'north'],
-      })
-      colliders.push({ type: 'box', x, z, hx: 2.2, hz: 1.2, tag: 'cabinet' })
-    }
-  }
-
-  // Terminal at the authored goto.
-  set.opaque.box({
-    x: 0, y: 1.1, z: -48, w: 3.4, h: 2.2, d: 1.6,
-    color: '#1a2834', rect: white, faces: ['east', 'west', 'south', 'north', 'up'],
-  })
-  set.emissive.box({
-    x: 0, y: 1.6, z: -47.1, w: 2.4, h: 1.3, d: 0.08,
-    color: '#7ecbff', rect: white, emissive: true, faces: ['south', 'east', 'west'],
-  })
-  colliders.push({ type: 'box', x: 0, z: -48, hx: 1.8, hz: 0.9, tag: 'terminal' })
-  emitProp(set, atlas, props, 'beacon', 0, 0, 100, 0, rng)
+  furnishMainframe(set, atlas, colliders, spec.bounds)
 
   const group = meshesFrom(set, materials, 'interior:mainframe')
   return { group, colliders, triangles: set.triangleCount }

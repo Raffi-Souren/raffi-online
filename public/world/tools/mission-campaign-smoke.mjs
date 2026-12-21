@@ -76,7 +76,7 @@ async function finishDialogue(page) {
 }
 
 /** The mission-passed call is a real player interaction, never a debug dismiss. */
-async function finishRewardDialogue(page) {
+async function finishRewardDialogue(page, touch = MOBILE) {
   for (let i = 0; i < 180; i++) {
     const current = await page.evaluate(() => ({
       active: window.__CAMPAIGN_DIALOGUE__.isDialogueActive(),
@@ -85,7 +85,7 @@ async function finishRewardDialogue(page) {
     }))
     if (!current.active) return
     if (current.blocking) {
-      if (MOBILE) await page.locator('#btn-action').tap()
+      if (touch) await page.locator('#btn-action').tap()
       else await page.keyboard.press('e')
       await frames(page)
     } else {
@@ -97,24 +97,24 @@ async function finishRewardDialogue(page) {
 
 // Closing the decks and reaching the exit both resolve on a simulation tick.
 // Require the on-foot reward to appear before sending the player's NEXT input.
-async function readMissionReward(page, id) {
+async function readMissionReward(page, id, touch = MOBILE) {
   await page.waitForFunction(
     (missionId) => window.RAFFI_WORLD.missionSnapshot().completed.includes(missionId)
       && window.__CAMPAIGN_DIALOGUE__.isDialogueBlocking(),
     id,
     { timeout: 15_000 },
   )
-  await finishRewardDialogue(page)
+  await finishRewardDialogue(page, touch)
 }
 
-async function startOfferedAndAccept(page, id) {
+async function startOfferedAndAccept(page, id, approach = null) {
   const spec = missions.missions.find((mission) => mission.id === id)
   if (await page.evaluate(() => Boolean(window.RAFFI_WORLD.getState().player.vehicle))) await pressKey(page, 'e')
   const before = await page.evaluate(() => window.RAFFI_WORLD.missionSnapshot())
   assert.equal(before.offered, id, 'normal campaign offered ' + before.offered + ' instead of ' + id)
   assert.ok(before.available.includes(id), id + ' was offered but unavailable: ' + JSON.stringify(before))
 
-  await page.evaluate(({ x, z }) => window.RAFFI_WORLD.teleport(x, z), spec.marker)
+  await page.evaluate(({ x, z }) => window.RAFFI_WORLD.teleport(x, z), approach || spec.marker)
   await frames(page)
   await pressKey(page, 'e')
   await page.waitForFunction(
@@ -152,8 +152,8 @@ async function startOfferedAndAccept(page, id) {
   return snap
 }
 
-async function driveTo(page, point) {
-  await page.evaluate(async ({ x, z }) => {
+async function driveTo(page, point, approachSpeed = 6) {
+  await page.evaluate(async ({ x, z, speed }) => {
     const { state } = await import('/world/engine/state.js')
     const { player } = await import('/world/game/player.js')
     const { updateMissions } = await import('/world/game/missions.js')
@@ -164,10 +164,69 @@ async function driveTo(page, point) {
     if (!player.vehicle?.archetypeId) throw new Error('A generated loaner must be mounted before a route check')
     player.vehicle.x = x
     player.vehicle.z = z
-    player.vehicle.speed = 6
+    player.vehicle.speed = speed
     player.vehicle.mesh.position.set(x, 0, z)
     updateMissions(0.2)
-  }, point)
+  }, { ...point, speed: approachSpeed })
+}
+
+// Traverse with the same movement, collision and objective calls as the
+// game. Step synchronously so the CI GPU speed cannot alter steering timing.
+async function walkVault(page, points) {
+  return page.evaluate(async points => {
+    const { updatePlayer } = await import('/world/game/player.js')
+    const { movementBasis } = await import('/world/engine/camera.js')
+    const { activeInterior } = await import('/world/game/interiors.js')
+    const { updateMissions, stationOpen } = await import('/world/game/missions.js')
+    const { player, radio } = window.__CAMPAIGN_STATE__
+    const collision = activeInterior().collision
+    for (const [x, z] of points) {
+      for (let tick = 0; tick <= 900; tick++) {
+        if (stationOpen()) return true
+        const dx = x - player.x, dz = z - player.z
+        const d = Math.hypot(dx, dz)
+        if (d < .35) break
+        if (tick === 900) throw new Error('Blocked on tape floor ' + JSON.stringify([player.x, player.z, x, z]))
+        const { fx, fz, rx, rz } = movementBasis()
+        const move = { x: (dx * rx + dz * rz) / d, y: (dx * fx + dz * fz) / d }
+        updatePlayer(1 / 60, { move }, collision, radio.beatPhase)
+        updateMissions(1 / 60)
+      }
+    }
+    return stationOpen()
+  }, points)
+}
+
+async function patchTape(page, touch = false) {
+  const tap = selector => page.locator(selector)[touch ? 'tap' : 'click']()
+  await page.waitForSelector('#relay[open]')
+  assert.ok(await page.locator('#relay-send').isDisabled())
+  for (let i = 0; i < 27 && await page.locator('#relay-send').isDisabled(); i++) {
+    await tap('#relay-hint')
+    await tap('#patch-board .hinted')
+  }
+  assert.ok(await page.locator('#relay-send').isEnabled())
+  await tap('#relay-send')
+  await page.waitForSelector('#relay', { state: 'detached' })
+}
+
+async function loadCases(page) {
+  await page.waitForSelector('#yard-load')
+  const result = await page.evaluate(async () => {
+    const { yardLoadSnapshot } = await import('/world/game/yard-load.js')
+    let last
+    for (let i = 0; i < 3600; i++) {
+      const snap = yardLoadSnapshot()
+      if (!snap) return last
+      last = snap
+      const button = document.querySelector('#yard-drop[data-ready="yes"]')
+      if (button) button.click()
+      await new Promise(requestAnimationFrame)
+    }
+    throw new Error('Hoist stuck ' + JSON.stringify(last))
+  })
+  assert.equal(result.mistakes, 0)
+  assert.ok((await page.evaluate(() => window.RAFFI_WORLD.missionSnapshot())).loaded > .5)
 }
 
 try {
@@ -206,19 +265,22 @@ try {
   await startOfferedAndAccept(page, 'crate-dig')
   const crate = missions.missions.find((item) => item.id === 'crate-dig')
   const records = crate.objectives.find((item) => item.kind === 'collect').points
+  // Moving only the avatar races the next physics tick, which puts it
+  // back on Bea's scooter. Carry the real mount through all six stops.
+  await finishDialogue(page)
   for (let i = 0; i < records.length; i++) {
-    const after = await page.evaluate(async ({ x, z }) => {
-      window.RAFFI_WORLD.dismissDialogue()
-      window.RAFFI_WORLD.teleport(x, z)
-      const { updateMissions } = await import('/world/game/missions.js')
-      updateMissions(0.2)
-      return window.RAFFI_WORLD.missionSnapshot()
-    }, records[i])
+    await driveTo(page, records[i], 0)
+    await frames(page)
+    const after = await page.evaluate(() => window.RAFFI_WORLD.missionSnapshot())
+    assert.equal(await page.evaluate(() => window.RAFFI_WORLD.getState().player.vehicle), 'scooter')
+    if (!i) await page.screenshot({ path: OUT + '/club-sleeve.png' })
     assert.ok(
       after.collected.includes(i),
       'crate-dig missed record ' + i + ' at ' + JSON.stringify(records[i]) + ' snap=' + JSON.stringify(after),
     )
   }
+  await pressKey(page, 'e')
+  assert.equal(await page.evaluate(() => window.__CAMPAIGN_STATE__.mode), 'foot')
   snap = await page.evaluate(() => window.RAFFI_WORLD.missionSnapshot())
   assert.equal(snap.collected.length, 6, 'crate-dig collect: ' + JSON.stringify(snap))
   await page.evaluate(async ({ x, z }) => {
@@ -314,10 +376,25 @@ try {
   report.checks.push('Club re-entry, dance, saved campaign, two sets, pay and exit')
 
   // COLD BOOT
-  await startOfferedAndAccept(page, 'cold-boot')
+  await page.evaluate(async () => {
+    const { cam, setCameraMode } = await import('/world/engine/camera.js')
+    setCameraMode('chase')
+    cam.manualFootLook = true
+    cam.desiredYaw = cam.currentYaw = Math.PI
+  })
+  await startOfferedAndAccept(page, 'cold-boot', { x: 60, z: -201 })
   snap = await page.evaluate(() => window.RAFFI_WORLD.missionSnapshot())
   assert.equal(snap.interior, 'mainframe')
-  await page.evaluate(({ x, z }) => window.RAFFI_WORLD.teleport(x, z), { x: 0, z: -48 })
+  await frames(page, 6)
+  await clubShot('vault')
+  assert.equal(await walkVault(page, [[0, 32], [0,28]]), false)
+  await frames(page, 5)
+  await clubShot('tiles')
+  assert.ok(await walkVault(page, [[-4,28], [-4,20], [4,20], [4,8], [0,8], [0,-3]]))
+  assert.equal((await page.evaluate(() => window.RAFFI_WORLD.missionSnapshot())).station, 'patch')
+  await clubShot('patch')
+  await patchTape(page)
+  report.checks.push('South lift, manual street orbit, 60 Hz vault walk, signal trace and send')
   await readMissionReward(page, 'cold-boot')
   snap = await page.evaluate(() => window.RAFFI_WORLD.missionSnapshot())
   assert.ok(snap.completed.includes('cold-boot'), 'cold-boot: ' + JSON.stringify(snap))
@@ -330,6 +407,14 @@ try {
   const yard = missions.missions.find((item) => item.id === 'yard-run')
   for (const point of yard.objectives.find((item) => item.kind === 'goto-vehicle').points) {
     await driveTo(page, point)
+    if (point === yard.objectives.find(item => item.kind === 'goto-vehicle').points[0]) {
+      await clubShot('yard')
+      await loadCases(page)
+      // Let the chase rig settle after the assisted drive from the loaner.
+      await frames(page, 18)
+      await clubShot('cargo')
+      assert.equal((await page.evaluate(() => window.RAFFI_WORLD.missionSnapshot())).completedPoints.length, 1)
+    }
   }
   await finishDialogue(page)
   snap = await page.evaluate(() => window.RAFFI_WORLD.missionSnapshot())
@@ -342,6 +427,13 @@ try {
   await startOfferedAndAccept(page, 'shootout')
   snap = await page.evaluate(() => window.RAFFI_WORLD.missionSnapshot())
   assert.equal(snap.interior, 'pitch')
+  await page.waitForSelector('#shootout-view[data-phase="aim"]')
+  await clubShot('pitch')
+  await page.locator('#shot-' + (snap.shootout.dive < 0 ? 'right' : 'left')).click()
+  await page.waitForFunction(() => {
+    const shot = window.RAFFI_WORLD.missionSnapshot().shootout
+    return shot?.scored === 1 && shot.phase === 'aim'
+  })
   await page.evaluate(async () => {
     const { state } = await import('/world/engine/state.js')
     const missions = await import('/world/game/missions.js')
@@ -392,6 +484,8 @@ try {
   const route = missions.missions.find((item) => item.id === 'blackout')
     .objectives.find((item) => item.kind === 'goto-vehicle').points
   for (const point of route) await driveTo(page, point)
+  await clubShot('broadcast')
+  await patchTape(page)
   snap = await page.evaluate(() => window.RAFFI_WORLD.missionSnapshot())
   assert.equal(snap.active, 'blackout', 'BLACKOUT completed from stale pre-escalation compliance')
   assert.equal(snap.completedKinds.includes('evade'), false)
@@ -409,6 +503,7 @@ try {
   )
   await finishDialogue(page)
   snap = await page.evaluate(() => window.RAFFI_WORLD.missionSnapshot())
+  assert.equal(snap.darkWindows, 0)
   assert.equal(snap.offered, null)
   assert.deepEqual(snap.available, [])
   report.completed = snap.completed
@@ -481,6 +576,80 @@ try {
   await page.waitForFunction(() => !window.RAFFI_WORLD.setTime().open)
   report.checks.push('Club phone beat battle, crowd camera and set walk-off')
   report.checks.push('Club phone save, entry, Dance, Spin, set selector and Back to the floor')
+
+  await page.evaluate(() => window.RAFFI_WORLD.teleport(0, 35))
+  await frames(page)
+  await button.tap()
+  await page.waitForFunction(() => !window.RAFFI_WORLD.interiorSnapshot().active)
+  await page.evaluate(() => window.RAFFI_WORLD.teleport(60, -206))
+  await frames(page, 3)
+  await button.tap()
+  await page.waitForFunction(() => window.RAFFI_WORLD.missionSnapshot().active === 'cold-boot')
+  await finishDialogue(page)
+  await frames(page, 5)
+  await clubShot('vault-touch')
+  assert.ok(await walkVault(page, [[0,28], [-4,28], [-4,20], [4,20], [4,8], [0,8], [0,-3]]))
+  await clubShot('patch-touch')
+  await patchTape(page, true)
+  await readMissionReward(page, 'cold-boot', true)
+  assert.ok((await page.evaluate(() => window.RAFFI_WORLD.missionSnapshot())).completed.includes('cold-boot'))
+  report.checks.push('Touch lift, walk across vault and tap cable switches on a restored save')
+  await page.evaluate(() => window.RAFFI_WORLD.teleport(-340.5, -427))
+  await frames(page, 3)
+  await button.tap()
+  await page.locator('#night-school[data-phase="class"] .ns-primary').tap()
+  const canvas = page.locator('#night-school canvas')
+  await canvas.scrollIntoViewIfNeeded()
+  const box = await canvas.boundingBox()
+  for (const [x, y] of [[115,290],[246,175],[464,175],[682,175],[835,282]]) {
+    if (x === 835) await page.locator('#ns-inks button').nth(1).tap()
+    await canvas.tap({ position: { x: x * box.width / 960, y: y * box.height / 480 } })
+  }
+  await clubShot('paint-touch')
+  await page.locator('#ns-sign').tap()
+  await page.waitForSelector('#ns-task a[href$="card=rail-wall"]')
+  await clubShot('study-touch')
+  report.checks.push('Touch Night School, five marks, two inks and the specific Notes card')
+
+  await page.locator('#night-school [data-act=exit]').tap()
+  const beforePractice = await page.evaluate(() => window.RAFFI_WORLD.missionSnapshot())
+  const drill = async id => {
+    await page.locator('#btn-phone').tap()
+    await page.locator('#phone-tabs [data-phone-app=contacts]').tap()
+    await page.locator('#practice-' + id).tap()
+    await frames(page, 3)
+  }
+  await drill('yard-run')
+  await clubShot('yard-touch')
+  await page.locator('#yard-slow').tap()
+  await page.locator('#yard-exit').tap()
+  await drill('cold-boot')
+  const receipt = await page.evaluate(async () => (await import('/world/game/saves.js')).captureSave())
+  assert.ok(receipt.ok)
+  assert.equal(receipt.save.activeMission, null)
+  assert.ok(Math.abs(receipt.save.player.x + 340.5) < 4)
+  await page.evaluate(() => window.RAFFI_WORLD.teleport(0, 51))
+  await frames(page, 3)
+  assert.equal(await button.innerText(), 'EXIT')
+  await button.tap()
+  await frames(page, 3)
+  assert.equal(await page.evaluate(() => window.RAFFI_WORLD.interiorSnapshot().active), null)
+  await drill('shootout')
+  await clubShot('pitch-touch')
+  for (let i = 0; i < 3; i++) {
+    await page.waitForSelector('#shootout-view[data-phase="aim"]')
+    const shot = await page.evaluate(() => window.RAFFI_WORLD.missionSnapshot().shootout)
+    await page.locator('#shot-' + (shot.dive < 0 ? 'right' : 'left')).tap()
+    await page.waitForFunction(i => {
+      const snap = window.RAFFI_WORLD.missionSnapshot()
+      return i === 2 ? !snap.active : snap.shootout?.scored === i + 1 && snap.shootout.phase === 'aim'
+    }, i)
+  }
+  const afterPractice = await page.evaluate(() => window.RAFFI_WORLD.missionSnapshot())
+  assert.deepEqual(afterPractice.completed, beforePractice.completed)
+  assert.equal(afterPractice.offered, beforePractice.offered)
+  assert.equal(afterPractice.interior, null)
+  report.checks.push('Touch practice, save during a drill, leave vault, cancel crane, shoot three penalties without earning campaign credit')
 
   const realErrors = errors.filter((item) => !item.includes('favicon'))
   assert.equal(realErrors.length, 0, 'browser errors: ' + realErrors.join(' | '))

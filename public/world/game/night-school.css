@@ -1,7 +1,7 @@
 #night-school {
   box-sizing: border-box; width: min(730px, 96vw, 105vh); max-width: 96vw; max-height: 96dvh;
   padding: 0; margin: auto; background: #f5f0dc; color: #191c29; border: 2px solid #181927;
-  border-radius: 5px; font: 15px/1.32 system-ui,sans-serif; overscroll-behavior: contain;
+  border-radius: 5px; font: 15px/1.32 system-ui,sans-serif; overscroll-behavior: contain; overflow-y: auto; touch-action: pan-y;
 }
 #night-school::backdrop { background: rgba(7,13,27,.68) }
 #night-school header, #night-school footer, .ns-tools, .ns-tools div, .ns-links {
@@ -13,6 +13,12 @@
 #night-school small { font: bold 12px monospace; letter-spacing: .04em }
 #night-school h2 { font-size: clamp(21px,4.6vw,33px); line-height: 1.1; margin: 6px 0; letter-spacing: -.04em }
 #night-school p { margin: 8px 0; font-size: 14px }
+#night-school summary { font: 600 12px/1.6 system-ui; cursor: pointer; color: #36485b; margin-bottom: 6px }
+#night-school #ns-route { margin: 0; padding: 6px 12px; background: #ffda5b; font-size: 12px }
+#night-school #ns-progress { margin-top: 10px; padding: 5px 9px; color: #ffe673; background: #1c243d; font: 700 12px/1.3 monospace }
+#night-school #ns-progress[data-ready=true] { color: #101f28; background: #78e5cf }
+#night-school #ns-progress[data-ready=false] ~ footer #ns-sign { background: #fff9e8 }
+#night-school #ns-task a { padding: 2px 6px; border-radius: 3px; background: #dce7ff }
 #night-school .ns-links { margin: 0 0 12px; gap: 16px; font-size: 13px }
 #night-school a { color: #1431a0; font-weight: 700; text-decoration: underline }
 #night-school canvas { display: block; width: 100%; height: auto; }
@@ -43,11 +49,12 @@
 @media (orientation:landscape) and (max-height: 540px) {
   #night-school { width: 96vw }
   #night-school .ns-sheet { display: grid; grid-template-columns: 54% 1fr; column-gap: 12px; padding: 10px }
-  #night-school .ns-proof { grid-column: 1; grid-row: 1 / span 3; align-self: center }
+  #night-school .ns-proof { grid-column: 1; grid-row: 1 / span 4; align-self: center }
   #night-school p, #night-school #ns-task, #night-school small, #night-school .ns-links { font-size: 11px; margin: 4px 0 }
   #night-school button { min-height: 29px; font-size: 12px; padding: 3px 6px }
   #night-school h2 { font-size: 18px }
   #night-school .ns-tools { margin: 0 }
+  #night-school #ns-progress { font-size: 11px; margin-top: 6px; padding: 3px 5px }
 }
 #night-school .ns-proof img:not([hidden]) { display: block; width: 100%; max-height: 64dvh; object-fit: contain; background: #18243b }
 #night-school footer a { font: 700 14px system-ui; padding: 8px 14px; background: #ffda5b; border: 1px solid; border-radius: 3px }

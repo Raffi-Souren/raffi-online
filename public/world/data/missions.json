@@ -54,6 +54,7 @@
       "grade": "night",
       "station": "KFLP",
       "targetSeconds": 360,
+      "startVehicle": { "archetype": "scooter", "at": { "x": -54, "z": 111 }, "yaw": 1.5708 },
       "objectives": [
         {
           "kind": "collect",
@@ -64,7 +65,7 @@
             { "x": 210, "z": 235, "hint": "parking lot, on a roof rack" },
             { "x": -430, "z": -205, "hint": "The Heights, apartment stoop" },
             { "x": 585, "z": 70, "hint": "The Yards, top of a container stack" },
-            { "x": -415, "z": 122, "hint": "The Bowl, base of the ramp spiral" },
+            { "x": -415, "z": 112, "hint": "The Bowl, base of the ramp spiral" },
             { "x": 64, "z": -246, "hint": "Downtown, campus plaza planter" },
             { "x": 148, "z": 205, "hint": "The Strip, behind the club" }
           ]
@@ -109,10 +110,11 @@
         {
           "kind": "avoid",
           "tag": "floor-sensor",
+          "origin": { "x": 0, "z": 20 },
           "onTrip": { "line": "m-cold-boot-trip", "respawnAtLastSafe": true, "penaltySeconds": 6 },
           "sensorGrid": { "rows": 7, "cols": 9, "cellSize": 4.0, "activeFraction": 0.34, "shufflePeriod": 5.5 }
         },
-        { "kind": "goto", "radius": 3, "points": [{ "x": 0, "z": -48 }] }
+        { "kind": "goto", "radius": 3, "points": [{ "x": 0, "z": -3 }] }
       ],
       "reward": { "unlocks": ["shootout", "yard-run"], "line": "m-cold-boot-win" }
     },
@@ -133,7 +135,7 @@
           "handler": "penaltyShootout",
           "rounds": 5,
           "winAt": 3,
-          "keeperTell": { "leadFrames": 14, "readableFraction": 0.75 },
+          "keeperTell": { "leadFrames": 52, "readableFraction": 0.75 },
           "scoreLine": "m-shootout-score",
           "missLine": "m-shootout-miss"
         }
@@ -150,7 +152,7 @@
       "grade": "haze",
       "station": "MNFR",
       "targetSeconds": 120,
-      "startVehicle": { "archetype": "compact", "at": { "x": 368, "z": 48 }, "yaw": 0.4 },
+      "startVehicle": { "archetype": "van", "at": { "x": 368, "z": 48 }, "yaw": 0.4 },
       "objectives": [
         { "kind": "timer", "seconds": 120 },
         {
@@ -159,7 +161,7 @@
           "radius": 9,
           "onEach": { "line": "m-yard-run-check" },
           "points": [
-            { "x": 420, "z": 80 },
+            { "x": 380, "z": 120 },
             { "x": 560, "z": 140 },
             { "x": 610, "z": 260 },
             { "x": 470, "z": 330 },
@@ -211,11 +213,11 @@
       "objectives": [
         { "kind": "custom", "handler": "blackoutCity", "killLights": true, "keepEmissive": ["headlight", "strobe", "mission-marker"] },
         { "kind": "goto-vehicle", "ordered": true, "radius": 12, "points": [
-          { "x": 220, "z": -300 },
-          { "x": 560, "z": 140 },
-          { "x": 220, "z": 300 },
-          { "x": -400, "z": 300 },
-          { "x": -420, "z": -395 }
+          { "x": 220, "z": -300, "relay": "downtown" },
+          { "x": 560, "z": 140, "relay": "yards" },
+          { "x": 220, "z": 300, "relay": "strip" },
+          { "x": -260, "z": 268, "relay": "bowl" },
+          { "x": -420, "z": -395, "relay": "heights" }
         ] },
         { "kind": "evade", "startCompliance": 5 }
       ],

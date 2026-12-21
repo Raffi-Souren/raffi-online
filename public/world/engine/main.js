@@ -56,11 +56,13 @@ import {
   isDialogueBlocking, dismissDialogue,
 } from '../game/dialogue.js'
 import {
-  initMissions, updateMissions, missionContext, startMission,
+  initMissions, updateMissions, missionContext, patchContext, practicePatch, startMission,
   focusFirstMission, missionSnapshot, startMissionById, confirmMissionBriefing,
   missionWantsAction, missionActionLabel, noteMissionKick, noteAimLane,
-  completeCrateQuest, failMissionForArrest,
+  completeCrateQuest, failMissionForArrest, leaveMissionRoom, stationOpen,
 } from '../game/missions.js'
+import { shootoutCamera } from '../game/shootout-view.js'
+import { updateYardLoad } from '../game/yard-load.js'
 import { initSideActivities, updateSideActivities, sideActivityOpen } from '../game/side-activities.js'
 import { soundHorn } from '../game/npc-sim.js'
 import { initTraffic, updateTraffic, updateTrafficCabins, trafficSnapshot } from '../game/traffic.js'
@@ -876,7 +878,9 @@ function onRideMounted(vehicle) {
 
 function startMissionPresentation(mission) {
   world.managerBriefed = true
-  if (mission.grade) requestGrade(mission.grade)
+  // The vault applies its own grade on entry. Never capture it as the
+  // exterior lighting to restore when the lift opens back onto the street.
+  if (mission.grade && mission.grade !== 'mainframe') requestGrade(mission.grade)
   const stationIndex = data.radio.stations.findIndex((station) => station.id === mission.station)
   // A job's station is a suggestion: it never talks over one you picked.
   if (stationIndex >= 0 && !(state.radio.picked && state.radio.on)) {
@@ -1110,6 +1114,7 @@ async function boot() {
     text: els.subtitleText,
     next: els.subtitleNext,
   })
+  let streetView
   initInteriors({
     scene: gfx.scene,
     materials,
@@ -1122,9 +1127,26 @@ async function boot() {
     // The HUD names the room you walked into, and the district again on the way out.
     onEnter: (room) => {
       bus.emit('district', { id: 'interior:' + room.spec.id, name: room.spec.name })
+      if (room.spec.id === 'mainframe') {
+        // Replace any advice from the last venue with the room's own cue.
+        toast('MNFR · Follow the gold path to the reels', 2.4)
+        streetView = [cam.desiredYaw, cam.currentYaw, cam.manualFootLook, cam.desiredPitch, cam.pitch]
+        cam.target.set(state.player.x, state.player.y, state.player.z)
+        if (cam.modeId === 'chase' || cam.modeId === 'free') {
+          cam.desiredYaw = cam.currentYaw = 0
+          cam.desiredPitch = cam.pitch = .36
+          // Hold the floor's forward axis through sideways steps and stops.
+          cam.manualFootLook = true
+        }
+      }
       if (room.spec.id === 'club-floor') enterClub(room, materials, atlas, missionSnapshot().completed.includes('set-time'))
     },
     onExit: (room) => {
+      if (room.spec.id === 'mainframe' && streetView) {
+        [cam.desiredYaw, cam.currentYaw, cam.manualFootLook, cam.desiredPitch, cam.pitch] = streetView
+        cam.target.set(state.player.x, state.player.y, state.player.z)
+        streetView = null
+      }
       if (room.spec.id === 'club-floor') leaveClub()
       const d = districtAt(state.player.x, state.player.z)
       if (d) { state.district = d.id; bus.emit('district', d) }
@@ -1183,9 +1205,11 @@ async function boot() {
       setPaused(false)
     },
     route: site => {
-      if (state.mission.active || gigSnapshot()) return
+      if (state.mission.active || state.interior || gigSnapshot() || world.transitBusy || hicks?.active() || hicks?.streets?.active() || river.active) return false
+      world.atSchool = false
       setWaypoint(site.at, site.name, 'map')
       setObjective('NIGHT SCHOOL · ' + site.short.toUpperCase())
+      return true
     },
   })
   registerSport('tennis', createTennis)
@@ -1530,6 +1554,13 @@ function loop(now) {
   const aspect = els.canvas.clientWidth / Math.max(els.canvas.clientHeight, 1)
 
   updateLoftKeeper(state.paused ? 0 : dt, player.traversal?.route)
+  if (stationOpen()) {
+    simulation.reset()
+    updateYardLoad(realDt)
+    updateAudio({ dialogue: true, vehicle: null })
+    endInputFrame()
+    return
+  }
   if (isKeeperOpen()) {
     simulation.reset()
     updateAudio({ dialogue: true, vehicle: null })
@@ -1626,10 +1657,12 @@ function loop(now) {
     // Context priority: dialogue → mission/transit → nearby ride. Touch GAS
     // is a distinct input from keyboard E, so it can never eject the rider.
     const aboveStreet = onUpperLevel(state)
+    const door = interiorDoorContext()
+    const offer = missionContext(door)
     const ctx = aboveStreet
       ? contextAction([], player.traversal.grounded ? [loftKeeperContext()] : [])
-      : state.interior?.id === 'club-floor' ? contextAction([], [clubContext(), interiorDoorContext()])
-      : contextAction(world.vehicles, [recordShopQuest(), world.school.context(), storyContext(), sportsContext(), printStudioContext(), missionContext(), transitAction(), interiorDoorContext(), labFrontContext(), newsstandContext(), storefrontContext(), shopContext(), digContext(), boothContext(), gigContext(), coffeeContext(), streetStoryContext(), lastRecordContext(), raceCabinetContext(arcadeContext(state, embedded)), riverContext(state, world.riverStop)])
+      : ['club-floor', 'mainframe', 'pitch'].includes(state.interior?.id) ? contextAction([], [state.interior.id === 'club-floor' && clubContext(), patchContext(), door])
+      : contextAction(world.vehicles, [recordShopQuest(), world.school.context(), storyContext(), sportsContext(), printStudioContext(), offer, transitAction(), offer?.atDoor ? null : door, labFrontContext(), newsstandContext(), storefrontContext(), shopContext(), digContext(), boothContext(), gigContext(), coffeeContext(), streetStoryContext(), lastRecordContext(), raceCabinetContext(arcadeContext(state, embedded)), riverContext(state, world.riverStop)])
     const controls = player.vehicle?.controls
     const dialogueBlocking = isDialogueBlocking()
     const missionAction = missionActionLabel()
@@ -1712,7 +1745,8 @@ function loop(now) {
         else if (ctx.kind === 'mission') startMission(ctx.target)
         else if (ctx.kind === 'crate-quest') openCrateQuest()
         else if (ctx.kind === 'interior-enter') enterInterior(ctx.target)
-        else if (ctx.kind === 'interior-exit') exitInterior()
+        else if (ctx.kind === 'interior-exit') leaveMissionRoom()
+        else if (ctx.kind === 'patch') practicePatch()
         else if (ctx.kind === 'lab-door') openLabRoom(ctx.target)
         else if (ctx.kind === 'arcade') openArcade(ctx.target, true)
         else if (ctx.kind === 'river') boardRiver()
@@ -1733,12 +1767,13 @@ function loop(now) {
     }
 
     // The parent now owns input; do not advance actors or mission clocks on this frame.
-    if (isSetTimeOpen() || world.crateQuestActive || world.school.active || river.active || isStoryOpen() || isSportsOpen() || isPrintStudioOpen() || isKeeperOpen()) {
+    if (stationOpen() || isSetTimeOpen() || world.crateQuestActive || world.school.active || river.active || isStoryOpen() || isSportsOpen() || isPrintStudioOpen() || isKeeperOpen()) {
       endInputFrame()
       return
     }
     const flying = state.debug.on && updateDebugCamera(dt, input)
     const simulationFrame = simulation.advance(realDt, (dt) => {
+      if (stationOpen()) return false
       previousPlayer = { ...state.player }
       renderPoses.capture(gfx.scene)
       state.dt = dt
@@ -1750,7 +1785,7 @@ function loop(now) {
         updateTraffic(dt)
         updateCoastingCars(dt, world.collision)
       }
-      if (!flying && !world.transitBusy && !isDialogueBlocking()) {
+      if (!flying && !world.transitBusy && !isDialogueBlocking() && !missionWantsAction()) {
         if (!onUpperLevel(state)) streetCombat?.update(dt)
         updatePlayer(dt, input, world.collision, state.radio.beatPhase, world.vehicles)
         input.jumpPressed = false
@@ -1764,6 +1799,7 @@ function loop(now) {
       }
 
       if (!world.transitBusy && !isDialogueBlocking()) { updateMissions(dt); updateSideActivities(dt) }
+      if (stationOpen()) return false
       if (!world.transitBusy) updateCompliance(dt)
       if (!world.transitBusy) updateCarDamage(dt)
       if (!world.transitBusy && !state.interior) updatePursuit(dt)
@@ -1829,7 +1865,7 @@ function loop(now) {
   }
 
   // Fog-depth cull opaque city chunks only (never emissive/alpha/actors).
-  const view = photoCamera() || cam.camera
+  const view = photoCamera() || shootoutCamera(aspect) || cam.camera
   if (world.cityRoot && view) {
     view.updateMatrixWorld(true)
     updateOpaqueFogCull(view, world.cityRoot)

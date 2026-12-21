@@ -4,24 +4,24 @@ export const INKS = ['#ff673d', '#ffe673', '#78e5cf', '#5487ff', '#f5efe1', '#17
 export const CAPS = [9, 29, 62]
 export const LESSONS = [
   {
-    title: 'Five steps up', label: 'Stoop', names: ['5 UP', 'LANDING', 'STOOP'],
-    lesson: 'Start with a place you know. Follow the edge of a Brooklyn stoop with your eye. Can you hear a bass line in those steps?',
+    title: 'A beat for the stoop', label: 'Stoop', names: ['5 UP', 'LANDING', 'STOOP'],
+    lesson: 'Trace a Brooklyn stoop with your eyes. What would those steps sound like?',
     flip: 'Play the steps', study: 'Give each step a pitch. Now the treads tell you how long to hold each note. What would you call this record?',
-    task: 'Join the stair corners. Pick a name for your piece.',
+    task: 'Trace all eight stair corners.',
     path: [[102,350],[250,350],[250,241],[466,241],[466,132],[708,132],[708,84],[853,84]],
   },
   {
-    title: 'The second pass', label: 'Rail', names: ['B-SIDE', 'SLIDE', 'FIFTY'],
-    lesson: 'A skater and a printer both repeat a line. Mae lines up the second ink exactly over the first. What happens if you move it by a finger?',
+    title: 'A rail in two inks', label: 'Rail', names: ['B-SIDE', 'SLIDE', 'FIFTY'],
+    lesson: 'Mae prints the rail twice, ink over ink. Slide the top layer and see the edge lift.',
     flip: 'Shift the ink', study: 'The orange edge gives the rail depth. Printers call the alignment registration. Try shifting only half your line to make the rail twist.',
-    task: 'Hit the rail marks in two inks. Leave some of the first pass visible.',
+    task: 'Hit all five circles. Use two inks.',
     path: [[115,290],[246,175],[464,175],[682,175],[835,282]],
   },
   {
-    title: 'Last stop, first issue', label: 'Turn', names: ['LOOP', 'HICKS', 'RETURN'],
-    lesson: 'Design for two speeds. From a car, the end of Hicks reads as one big loop. What would make someone on foot stop for a closer look?',
+    title: 'Hicks at two speeds', label: 'Turn', names: ['LOOP', 'HICKS', 'RETURN'],
+    lesson: 'Drivers see one big loop at the end of Hicks. What can you hide there for someone on foot?',
     flip: 'Walk closer', study: 'The curve holds a row of tiny waves. Use a wide cap for the driver and hide a detail inside for the walker. This is the cover of your three-print set.',
-    task: 'Use two cap sizes around the turn. Print your field sheet when you finish.',
+    task: 'Hit all five circles. Use two cap sizes.',
     path: [[251,313],[291,167],[480,102],[669,167],[709,313]],
   },
 ]
@@ -75,6 +75,30 @@ export function lessonHint(index, { marks, technique }) {
   if (left) return left + (left === 1 ? ' mark left' : ' marks left') + ' · ' + LESSONS[index].task
   if (technique) return ''
   return index === 1 ? 'Add another ink for credit.' : 'Try a second cap size for credit.'
+}
+
+/** The wall can always be signed as free paint. The same test that earns
+ * the card drives the button and the live counter, including after Undo. */
+export function paintGuide(index, progress, hasCredit, full) {
+  const { marks, passed, technique, count } = progress
+  const done = marks.filter(Boolean).length
+  const techniqueName = index === 1 ? '2 inks' : index === 2 ? '2 cap sizes' : ''
+  const status = done + '/' + marks.length + ' marks' +
+    (techniqueName ? ' · ' + (technique ? '✓ ' : '') + techniqueName : '')
+  const sign = hasCredit ? 'Update wall' : passed ? 'Sign for card' : 'Sign only'
+  let hint
+  if (hasCredit) hint = 'Your study card is safe. Paint freely.'
+  else if (passed) hint = 'Sign to collect your study card in Notes.'
+  else if (full) hint = 'Out of paint. Undo a stroke to keep going.'
+  else if (done === marks.length) hint = lessonHint(index, progress)
+  else hint = !count ? 'Drag through the circles to earn a card.' : 'Fill the circles for a card, or sign as free paint.'
+  return { status, hint, sign }
+}
+
+/** A Notes shortcut can request only one of the three real mural pins. */
+export function requestedWall(message, sites) {
+  if (!message || message.type !== 'raffi-world:route-wall' || Object.keys(message).length !== 2) return null
+  return sites.find(site => site.id === message.id) ?? null
 }
 
 export function wallSites(world) {

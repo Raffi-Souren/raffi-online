@@ -4,8 +4,7 @@ import { useEffect, useState } from "react"
 import { SUBSTACK_ARTICLES } from "@/lib/substack"
 import { RESEARCH_PAPERS } from "@/data/research-papers"
 import { TALKS, TALKS_URL, talkPlayUrl, talkUrl } from "@/data/talks"
-import type { LectureSession } from "@/data/lectures"
-import LectureShelf from "./LectureShelf"
+import LectureShelf, { type VisitLesson } from "./LectureShelf"
 import WindowShell from "../../components/ui/WindowShell"
 
 interface Article {
@@ -225,7 +224,7 @@ interface NotesWindowProps {
   initialTab?: NotesTab
   tabRequest?: number
   onOpenLabResearch?: () => void
-  onVisit: (session: LectureSession) => void
+  onVisit: VisitLesson
 }
 
 export type NotesTab = "articles" | "research" | "talks" | "lectures"

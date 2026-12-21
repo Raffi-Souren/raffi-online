@@ -12,7 +12,8 @@
 
 import { state, data, clockText } from '../engine/state.js'
 import { setObjective, setWaypoint } from './hud.js'
-import { openMissions } from './missions.js'
+import { openStudyCard } from './night-school.js'
+import { openMissions, rehearse, missionSnapshot } from './missions.js'
 import { tapesSnapshot } from './tapes.js'
 import { dropGig, gigBoard, gigSnapshot, startGig } from './gigs.js'
 import { ARCADE, ARCADE_DOOR } from './arcade-core.js'
@@ -304,17 +305,41 @@ function tapes() {
   }
 }
 
+const jobTips = {
+  'deal-clock': 'Slow handoffs at four lobbies',
+  'crate-dig': 'Borrow Bea’s scooter and find six records',
+  'set-time': 'Play the records at The Club',
+  'cold-boot': 'Cross the tape vault and patch the signal',
+  'yard-run': 'Load three cases and protect the gear',
+  shootout: 'Read the keeper and score three',
+  escort: 'Get the engineer home in comfort',
+  blackout: 'Bring five districts back on air',
+}
+
 function contacts() {
   const open = openMissions()
-  heading('Contacts', open.length ? 'Who has work for you. Pick one to get a route.' : 'Nobody’s calling right now. Check back after the next job.')
+  const done = missionSnapshot().completed.filter(id => jobTips[id]).length
+  heading('Contacts · ' + done + '/8', open.length ? 'Pick a job to mark the route.' : 'The whole set is on air. Run a drill anytime.')
   for (const mission of open) {
     const district = data.world.districts.find((entry) => entry.id === mission.district)?.name || mission.district
-    row(mission.name, district, () => {
+    row(mission.name, district + ' · ' + jobTips[mission.id], () => {
       if (state.mission.active) { panel.querySelector('p').textContent = 'Finish the job you’re on first.'; return }
       setWaypoint(mission.marker, mission.name)
       setObjective('GO TO · ' + mission.name)
       deps.close()
     })
+  }
+  const ready = state.mode === 'foot' && deps.hicks.available() && !deps.hicks.active() && !deps.hicks.streets?.active()
+  heading('Practice', ready ? 'Jump in from here. No cash or story credit.' : 'Step outside on foot with no active job, race or Heat.')
+  for (const [id, label, note] of [
+    ['cold-boot', 'Tape vault', 'Follow gold, dodge Xs and connect the cables.'],
+    ['yard-run', 'Loading crane', 'Drop the gear when the line turns green.'],
+    ['shootout', 'Five kicks', 'First to three. The keeper can bluff.'],
+  ]) {
+    row(label, note, () => {
+      deps.close()
+      rehearse(id)
+    }, { disabled: !ready }).id = 'practice-' + id
   }
 }
 
@@ -354,15 +379,21 @@ function map() {
   row('Open the map', null, () => deps.openMap())
   const courses = deps.courses()
   const earned = courses.filter(c => c.credit).length
-  heading('Night School · ' + earned + ' / ' + courses.length, earned === courses.length
-    ? 'Class complete. Visit a wall to print the set or start a new edition.'
-    : 'Study Virgil Abloh’s process on three Brooklyn walls. Pick a class, walk up and press E or PAINT.')
-  for (const { site, title, credit, issue } of courses) {
-    row(site.short + ' · ' + title, credit ? 'Credit earned · Edition ' + issue : issue ? 'Free paint · Try the lesson' : 'Set a route to the spray wall', () => {
-      setWaypoint(site.at, site.name, 'map')
-      setObjective('NIGHT SCHOOL · ' + site.short.toUpperCase())
+  const busy = Boolean(state.mission.active || gigSnapshot() || state.interior || deps.hicks?.active() || deps.hicks?.streets?.active())
+  heading('Night School · ' + earned + ' / ' + courses.length + ' wall cards',
+    busy ? 'Finish your activity and step outside to map a wall.' :
+      earned === courses.length ? 'Visit any wall to print your full set. Your cards are in Notes.' :
+        'Choose a wall. Walk up and press E or PAINT. Finish the challenge and sign for a study card in Notes.')
+  for (const { site, title, credit, issue, task, canRead, mapWall } of courses) {
+    const detail = credit ? 'Card earned · Edition ' + issue : (issue ? 'Finish your print · ' : '') + task
+    row('Map ' + site.short + ' · ' + title, detail, () => {
       deps.close()
-    }, { disabled: Boolean(state.mission.active || gigSnapshot() || state.interior) })
+      mapWall()
+    }, { disabled: busy })
+    if (canRead) row('Read in Notes · ' + title, null, () => {
+      deps.close()
+      openStudyCard(site.id)
+    })
   }
 }
 

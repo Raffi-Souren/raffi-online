@@ -287,8 +287,28 @@ function scheduleTrack() {
 
 function playTrackEvent(event, when) {
   const instrument = track.spec.instruments[event.part]
-  if (!instrument) return
   const out = event.lane === null || event.lane === undefined ? track.bus : track.lanes[event.lane]
+  playInstrument(instrument, event, when, out)
+}
+
+/** A pickup can play a few notes from the set without taking over the radio or deck transport. */
+export function playTrackPreview(events, instruments, bpm) {
+  if (!audioAudible() || state.paused || track || hostMusicPlaying) return
+  const preview = context.createGain()
+  preview.gain.value = 0.7
+  preview.connect(master)
+  const start = context.currentTime + 0.02
+  for (const event of events) {
+    playInstrument(instruments[event.part], event, start + event.beat * 60 / bpm, preview)
+  }
+  return () => {
+    preview.gain.setTargetAtTime(0, context.currentTime, 0.01)
+    setTimeout(() => preview.disconnect(), 100)
+  }
+}
+
+function playInstrument(instrument, event, when, out) {
+  if (!instrument) return
   const chord = 1 / Math.sqrt(event.hz.length)
   for (const layer of instrument.layers || [instrument]) {
     for (const hz of event.hz) voice(layer, layer.hz || hz || 220, when + (layer.delay || 0), out, event.gain * chord, { pan: instrument.pan || 0 })

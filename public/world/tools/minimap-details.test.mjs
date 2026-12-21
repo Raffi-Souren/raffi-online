@@ -80,6 +80,27 @@ test("every named pin clears city walls and storefronts, with parking room insid
   const ctx = new Proxy({}, { get: () => () => ({ width: 0 }) })
   globalThis.document = { createElement: () => ({ getContext: () => ctx }) }
   initStorefronts({ scene, collision })
+  // A trigger radius can graze the street even when the pin itself is
+  // inside a building. Check exact targets, including the van's clearance.
+  const { missions } = JSON.parse(fs.readFileSync(new URL("../data/missions.json", import.meta.url)))
+  const blocked = []
+  for (const mission of missions) {
+    const check = (point, radius) => {
+      const hit = resolveCircle(collision, point.x, point.z, radius)
+      if (hit.hit) blocked.push([mission.id, point.x, point.z, hit.collider?.tag])
+    }
+    check(mission.marker, .5)
+    if (mission.interior) continue // The room owns its local coordinates.
+    if (mission.startVehicle) check(mission.startVehicle.at, 2.6)
+    for (const goal of mission.objectives) {
+      for (const point of goal.points ?? []) check(point, goal.kind === "goto-vehicle" ? 2.6 : .5)
+      if (goal.kind === "escort") {
+        check(goal.from, 2.6)
+        check(goal.to, 2.6)
+      }
+    }
+  }
+  assert.deepEqual(blocked, [], "campaign destinations should be clear at the center")
   const places = mapPlaces(world)
   for (const { x, z, label, kind } of places) {
     const radius = kind === "paint" ? 1.7 : .45

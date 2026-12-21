@@ -6,6 +6,7 @@ import { ArrowLeft, ExternalLink, Gamepad2, Search, Trophy, Maximize2, Minimize2
 import WindowShell from "../../components/ui/WindowShell"
 import GameShelfNav from "./GameShelfNav"
 import { unlockLecture } from "@/lib/lectures"
+import LectureDoor from "./LectureDoor"
 import { ARCADE } from "@/public/world/game/arcade-core"
 import Leaderboard from "./Leaderboard"
 import { SCOREBOARD_IDS, SCOREBOARDS, type ScoreboardId } from "@/lib/scoreboards"
@@ -38,6 +39,7 @@ interface WebGame extends Omit<Game, "id"> {
 }
 
 interface GameSelectorProps {
+  onOpenLectures: () => void
   isOpen: boolean
   onClose: () => void
   onOpenWorld?: () => void
@@ -134,7 +136,7 @@ const floatingButton = {
 // reserve that strip so no game header sits underneath them.
 const FLOATING_CHROME_INSET = "calc(env(safe-area-inset-top, 0px) + 60px)"
 
-export default function GameSelector({ isOpen, onClose, onOpenWorld }: GameSelectorProps) {
+export default function GameSelector({ isOpen, onClose, onOpenLectures, onOpenWorld }: GameSelectorProps) {
   const [searchTerm, setSearchTerm] = useState("")
   const [category, setCategory] = useState<(typeof CATEGORIES)[number]>("Desktop")
   const [activeGame, setActiveGame] = useState<GameId | null>(null)
@@ -361,6 +363,7 @@ export default function GameSelector({ isOpen, onClose, onOpenWorld }: GameSelec
           </div>
         </header>
 
+        <LectureDoor id="games" onOpen={onOpenLectures} />
         <button
           type="button"
           onClick={() => setLeaderboardGame("snake")}

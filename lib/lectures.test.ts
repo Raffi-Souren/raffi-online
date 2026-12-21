@@ -1,9 +1,9 @@
 import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
 import test from "node:test"
-import { LECTURES } from "../data/lectures"
+import { LECTURES, STUDY_PATHS, type LectureId, type StudyPath } from "../data/lectures"
 import { LESSONS, wallSites } from "../public/world/game/school-core.js"
-import { hasLecture, hasWallCredit, isWall, latestLecture, subscribeLectures, unlockLecture } from "./lectures"
+import { hasLecture, hasPracticed, hasWallCredit, isWall, latestLecture, nextLesson, selectLecture, stampPractice, subscribeLectures, unlockLecture, type StudyStatus } from "./lectures"
 
 test("each study card has a distinct doorway, assignment and public sources", () => {
   assert.equal(new Set(LECTURES.map(s => s.id)).size, 8)
@@ -28,6 +28,7 @@ test("every mural earns its own lecture, including existing signed editions and 
   const sites = wallSites(JSON.parse(readFileSync("public/world/data/world.json", "utf-8")))
   const ids = sites.map((site: { id: string }) => site.id)
   assert.deepEqual(ids, LECTURES.filter(s => s.app === "world").map(s => s.id))
+  assert.deepEqual(LESSONS.map((lesson: { title: string }) => lesson.title), LECTURES.filter(s => s.app === "world").map(s => s.title))
   for (let i = 0; i < ids.length; i++) {
     const id: string = ids[i]
     assert.ok(isWall(id))
@@ -72,6 +73,60 @@ test("a pull persists independently, signals once, and still works when storage 
     unlockLecture("rail-wall")
     assert.equal(hasLecture("rail-wall"), true)
     assert.equal(notifications, 2)
+  } finally {
+    Reflect.deleteProperty(globalThis, "window")
+    Reflect.deleteProperty(globalThis, "localStorage")
+  }
+})
+
+test("each path starts with a find, favors a card in hand and ends after every exercise", () => {
+  const status = Object.fromEntries(LECTURES.map(s => [s.id, "locked"])) as Record<LectureId, StudyStatus>
+  assert.equal(new Set(LECTURES.map(s => s.question)).size, 8)
+  for (const path of Object.keys(STUDY_PATHS) as StudyPath[]) {
+    const cards = LECTURES.filter(s => s.path === path)
+    assert.ok(cards.length >= 2)
+    assert.equal(nextLesson(path, status), cards[0])
+    const last = cards[cards.length - 1]
+    status[last.id] = "collected"
+    assert.equal(nextLesson(path, status), last)
+    status[last.id] = "tried"
+    for (const card of cards.slice(0, -1)) {
+      assert.equal(nextLesson(path, status), card)
+      status[card.id] = "tried"
+    }
+    assert.equal(nextLesson(path, status), undefined)
+  }
+})
+
+test("a practice stamp needs an earned card, updates once and still works when storage fails", () => {
+  const saved = new Map([["raffi:practice:v1:hicks-wall", "1"], ["raffi:lecture:v1:games", "1"]])
+  const store = {
+    getItem: (key: string) => saved.get(key) ?? null,
+    setItem: (key: string, value: string) => { saved.set(key, value) },
+  }
+  Object.assign(globalThis, { window: new EventTarget(), localStorage: store })
+  try {
+    let updates = 0
+    const unsubscribe = subscribeLectures(() => { updates++ })
+    stampPractice("garage-school")
+    assert.equal(hasLecture("garage-school"), false)
+    assert.equal(hasPracticed("hicks-wall"), false)
+    assert.equal(updates, 0)
+    stampPractice("games")
+    stampPractice("games")
+    assert.equal(updates, 1)
+    assert.equal(saved.get("raffi:practice:v1:games"), "1")
+    assert.equal(saved.get("raffi:study:last"), "games")
+    selectLecture("garage-school")
+    assert.equal(latestLecture(), "games")
+    const blocked = () => { throw Error("blocked") }
+    Object.assign(store, { getItem: blocked, setItem: blocked })
+    unlockLecture("studio")
+    stampPractice("studio")
+    assert.ok(hasPracticed("studio"))
+    assert.equal(latestLecture(), "studio")
+    assert.equal(updates, 3)
+    unsubscribe()
   } finally {
     Reflect.deleteProperty(globalThis, "window")
     Reflect.deleteProperty(globalThis, "localStorage")

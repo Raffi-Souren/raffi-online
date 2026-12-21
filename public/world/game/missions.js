@@ -23,6 +23,14 @@ import {
   formatObjective,
   missionPrerequisitesMet,
 } from './mission-core.js'
+import { resetInput } from '../engine/input.js'
+import { missionStation } from './signal-core.js'
+import { openPatch, closePatch } from './signal.js'
+import { openYardLoad, closeYardLoad } from './yard-load.js'
+import { openShootoutView, updateShootoutView, closeShootoutView } from './shootout-view.js'
+import { stepCourier, courierStop, closeCourier, finishCourier } from './courier.js'
+import { foundPressing, closePressing } from './pressing.js'
+import { updatePassenger, clearPassenger as releasePassenger } from './passenger.js'
 import { openSetTime, closeSetTime, isSetTimeOpen } from './set-time.js'
 
 const SUPPORTED_KINDS = new Set([
@@ -40,10 +48,9 @@ let loaners = new Map()
 const unlocked = new Set()
 const completed = new Set()
 const pickups = []
-const sensorTiles = []
+let sensorTiles = null
 let passenger = null
-let ball = null
-let keeper = null
+let practiceStation = null
 let blackoutOn = false
 let kickQueued = false
 let aimLane = 0
@@ -150,14 +157,18 @@ export function focusFirstMission() {
   return offered
 }
 
-export function missionContext() {
-  if (run) return null
+export function missionContext(door) {
+  if (run || state.interior) return null
   const open = availableMissions()
   const px = state.player.x
   const pz = state.player.z
   let best = null
   let bestD = Infinity
   for (const mission of open) {
+    // Catch both the street lift and the marker six metres beyond it.
+    if (door?.kind === 'interior-enter' && door.target === 'mainframe' && mission.interior === door.target) {
+      return { ...door, label: 'START', prompt: 'START ' + mission.name, kind: 'mission', target: mission, atDoor: true }
+    }
     const dist = Math.hypot(mission.marker.x - px, mission.marker.z - pz)
     if (dist <= 8 && dist < bestD) {
       bestD = dist
@@ -193,31 +204,64 @@ export function noteMissionKick() {
   kickQueued = true
 }
 
-export function startMission(mission = offered) {
+// Contacts lets a new player try a job's skill without taking a shortcut
+// through the campaign. Keep the street position for saves and the way back.
+export function rehearse(id) {
+  if (run || stationOpen() || state.interior || state.mode !== 'foot') return
+  const mission = data.missions.missions.find(m => m.id === id)
+  if (!mission) return
+  if (id === 'yard-run') {
+    practiceStation = 'load'
+    openYardLoad(result => {
+      practiceStation = null
+      if (result) toast('PRACTICE · LOAD ' + Math.round(result.quality * 100) + '%')
+    })
+    return
+  }
+  if (!['cold-boot', 'shootout'].includes(id)) return
+  const { x, z, yaw } = state.player
+  startMission(mission, {
+    street: { x, z, yaw }, waypoint: state.navigation.waypoint,
+    objective: document.getElementById('objective')?.textContent, offered,
+  })
+}
+
+function finishPractice(won) {
+  const previous = run.practice
+  const time = Math.ceil(run.elapsed)
+  const shots = run.customState.shootout
+  const result = shots ? shots.scored + '/' + shots.taken + ' SCORED' : won ? 'TAPE LINKED · ' + time + 'S' : 'BACK OUTSIDE'
+  teardownRun()
+  offered = previous.offered
+  setMarker(offered?.marker)
+  setWaypoint(previous.waypoint, previous.waypoint?.label, previous.waypoint?.source)
+  setObjective(previous.objective)
+  toast('PRACTICE · ' + result, 4)
+}
+
+export function startMission(mission = offered, practice = null) {
   if (!mission || run || !isSupported(mission)) return false
   offered = mission
   ensureLoaner(mission)
   run = createMissionRun(mission)
+  run.station = missionStation(mission.id)
+  run.practice = practice
   state.mission.active = mission.id
   state.mission.objectiveIndex = 0
   state.mission.elapsed = 0
   state.mission.data = mission
   setObjective(mission.name + ' · BRIEFING')
+  if (practice) {
+    confirmMissionBriefing()
+    return true
+  }
   deps?.onStart?.(mission)
 
   queueDialogue(mission.startLine, {
     blocking: true,
     onComplete: () => {
       if (!run || run.mission.id !== mission.id) return
-      activateMissionRun(run)
-      if (mission.interior) enterInterior(mission.interior)
-      if (mission.forceNight) forceNight(true)
-      spawnCollectibles(run)
-      spawnEscortPassenger(run)
-      spawnShootoutActors(run)
-      spawnSensorTiles(run)
-      pointToNextStop()
-      beginSet(mission)
+      confirmMissionBriefing()
     },
   })
   return true
@@ -231,7 +275,7 @@ export function startMissionById(id) {
   return startMission(mission)
 }
 
-/** Debug/audit helper: skip the typewriter and arm the live run. */
+/** Arm the run once, after the briefing or its audit equivalent. */
 export function confirmMissionBriefing() {
   if (!run || run.status !== 'briefing') return false
   const mission = run.mission
@@ -241,7 +285,6 @@ export function confirmMissionBriefing() {
   spawnCollectibles(run)
   spawnEscortPassenger(run)
   spawnShootoutActors(run)
-  spawnSensorTiles(run)
   pointToNextStop()
   beginSet(mission)
   return true
@@ -296,8 +339,58 @@ function defaultLoaner(mission) {
   }
 }
 
+export function patchContext() {
+  if (run || state.interior?.id !== 'mainframe') return null
+  const point = data.missions.missions.find(m => m.id === 'cold-boot').objectives.find(o => o.kind === 'goto').points[0]
+  return { ...point, kind: 'patch', label: 'PATCH', prompt: 'REMIX THE TAPE', radius: 4 }
+}
+
+export function practicePatch() {
+  if (!patchContext() || practiceStation) return
+  resetInput()
+  practiceStation = 'patch'
+  openPatch(completed.has('blackout'), linked => {
+    practiceStation = null
+    resetInput()
+    toast(linked ? 'TAPE LINKED · LIFT BEHIND YOU' : 'LIFT BEHIND YOU')
+  })
+}
+
+export function stationOpen() { return !!practiceStation || !!run?.station?.open }
+
+export function leaveMissionRoom() {
+  if (run?.mission.interior && run.mission.interior === state.interior?.id) failMission('m-job-left')
+  else exitInterior()
+}
+
+function workStation(station) {
+  const job = run
+  resetInput()
+  if (player.vehicle) {
+    player.vehicle.speed = player.vehicle.lateral = player.vehicle.angularVel = 0
+  } else {
+    teleportPlayer(state.player.x, state.player.z, state.player.yaw)
+  }
+  const finish = result => {
+    if (job !== run || !station.open) return
+    resetInput()
+    station.open = false
+    if (!result) return failMission('m-job-left')
+    station.cleared = true
+    if (station.type === 'load') {
+      run.loadQuality = result.quality
+      run.courier = null
+      toast('ALL THREE LOADED · EASY ON THE CORNERS')
+    }
+    // Commit the stop at the held pose, before the first resumed input.
+    updateMissions(0)
+  }
+  if (station.type === 'load') openYardLoad(finish)
+  else openPatch(station.type === 'broadcast', finish)
+}
+
 export function updateMissions(dt) {
-  if (!run || run.status !== 'active') {
+  if (!run || run.status !== 'active' || stationOpen()) {
     kickQueued = false
     return
   }
@@ -321,6 +414,8 @@ export function updateMissions(dt) {
   kickQueued = false
   setOutcome = null
 
+  if (run.avoid) run.pastSensors = actor.z < 6
+  if (run.station?.type !== 'load' || run.station.cleared) stepCourier(run, player.vehicle, dt)
   const events = stepMissionRun(run, actor, dt)
   state.mission.elapsed = run.elapsed
   if (actor.x !== state.player.x || actor.z !== state.player.z) {
@@ -332,8 +427,8 @@ export function updateMissions(dt) {
   if (run?.status === 'active') {
     updateObjectiveLine()
     updateCollectSpin(dt)
-    updatePassenger()
-    updateShootoutVisuals()
+    if (passenger) updatePassenger(passenger, run, player.vehicle, deps)
+    if (run.customState.shootout) updateShootoutView(run.customState.shootout, actor.aim, dt)
     updateSensorTiles()
   }
 }
@@ -344,13 +439,18 @@ function handleEvent(event) {
     setCompliance(state.compliance.tier)
   }
   switch (event.type) {
+    case 'station':
+      workStation(event.station)
+      break
     case 'point':
-      if (event.line) queueDialogue(event.line, { duration: 2.5 })
+      courierStop(run, event)
+      if (blackoutOn) restoreRelay(event.index)
+      if (event.line && run.mission.id !== 'yard-run') queueDialogue(event.line, { duration: 2.5 })
       pointToNextStop()
       break
     case 'collect':
       hidePickup(event.index)
-      if (event.line) queueDialogue(event.line, { duration: 2.0 })
+      foundPressing(event.index, run.collectedIndexes.length)
       pointToNextStop()
       break
     case 'collect-complete':
@@ -387,10 +487,6 @@ function handleEvent(event) {
     case 'shootout-round':
       aimLane = 0
       break
-    case 'shootout-score':
-    case 'shootout-miss':
-      if (event.line) queueDialogue(event.line, { duration: 1.4 })
-      break
     case 'failed':
       failMission(event.line)
       break
@@ -405,20 +501,26 @@ function handleEvent(event) {
 function pointToNextStop() {
   if (!run) return
   const next = nextMissionPoint(run, state.player)
+  if (run.customState.shootout || run.customs.some(item => item.handler === 'penaltyShootout')) {
+    setMarker(null)
+    setWaypoint(null)
+    return
+  }
   if (!next) {
     if (run.evade && !run.completedKinds.includes('evade')) {
+      setMarker(null)
       setWaypoint(null)
       setObjective(formatObjective(run, data.missions.templates))
     }
     return
   }
-  setMarker(next.point)
+  setMarker(run.avoid ? null : next.point)
   const label = next.kind === 'collect'
     ? (run.mission.name + ' · RECORD ' + (run.collectedIndexes.length + 1))
     : next.kind === 'escort'
       ? (run.escortWaiting ? 'YOUR CAR' : run.escortBoarded ? 'DROP OFF' : 'PICK UP')
       : (run.mission.name + ' · STOP ' + (run.completedPointIndexes.length + 1))
-  setWaypoint(next.point, label)
+  setWaypoint(next.point, run.avoid ? 'TAPE ROOM' : label)
   updateObjectiveLine()
 }
 
@@ -444,6 +546,7 @@ export function failMissionForArrest() {
 }
 
 function failMission(line) {
+  if (run?.practice) return finishPractice(false)
   const mission = run?.mission
   if (!mission) return
   teardownRun()
@@ -455,8 +558,11 @@ function failMission(line) {
 }
 
 function completeMission() {
+  if (run?.practice) return finishPractice(true)
   const mission = run?.mission
   if (!mission) return
+  const before = new Set(availableMissions().map(m => m.id))
+  const tip = finishCourier(run)
   completed.add(mission.id)
   for (const id of mission.reward?.unlocks || []) unlocked.add(id)
   unlockRadio(mission.reward?.radioUnlock || [])
@@ -465,8 +571,9 @@ function completeMission() {
   setMarker(null)
   setWaypoint(null)
   setObjective(mission.name + ' COMPLETE')
-  const unlockedNames = (mission.reward?.unlocks || []).map((id) => data.missions.missions.find((item) => item.id === id)?.name || id).join(' + ')
-  if (unlockedNames) bus.emit('toast', unlockedNames + ' UNLOCKED')
+  const unlockedNames = availableMissions().filter(m => !before.has(m.id)).map(m => m.name).join(' + ')
+  const message = [tip, unlockedNames && unlockedNames + ' UNLOCKED'].filter(Boolean).join(' · ')
+  if (message) bus.emit('toast', message)
   if (mission.id === 'crate-dig') {
     // The pressing belongs to the visitor. The room can also read the
     // mission checkpoint for campaigns completed before this reward.
@@ -495,7 +602,13 @@ function teardownRun() {
   clearSensors()
   if (isSetTimeOpen()) closeSetTime()
   setOutcome = null
-  clearShootoutActors()
+  practiceStation = null
+  closePatch()
+  closeYardLoad()
+  closePressing()
+  closeCourier()
+  closeShootoutView()
+  aimLane = 0
   clearPassenger()
   if (blackoutOn) applyBlackout(false)
   if (mission?.forceNight) forceNight(false)
@@ -528,18 +641,38 @@ function forceNight(on) {
   }
 }
 
+const darkWindows = new Map()
+function restoreRelay(index) {
+  const id = run.route.points[index].relay
+  for (const [mesh, mask] of darkWindows) {
+    if (!mesh.name.startsWith('district:' + id + ':')) continue
+    mesh.layers.mask = mask
+    darkWindows.delete(mesh)
+  }
+  bus.emit('sfx', 'pickup')
+  toast(id.toUpperCase() + ' · BACK ON AIR')
+}
+
 function applyBlackout(on) {
   blackoutOn = on
+  if (!on) {
+    for (const [mesh, mask] of darkWindows) mesh.layers.mask = mask
+    darkWindows.clear()
+    return
+  }
   const root = deps?.cityRoot || deps?.scene
   if (!root) return
   root.traverse((obj) => {
     if (!obj.isMesh) return
     const name = obj.name || ''
     if (/emissive/i.test(name) && !/headlight|strobe|mission-marker|beacon/i.test(name)) {
-      obj.visible = !on
+      // Distance culling rewrites .visible each frame. Preserve the mesh's
+      // original camera layers so even a failed chase restores the street.
+      darkWindows.set(obj, obj.layers.mask)
+      obj.layers.disable(0)
     }
   })
-  if (on) forceNight(true)
+  forceNight(true)
 }
 
 function spawnCollectibles(current) {
@@ -600,125 +733,84 @@ function spawnEscortPassenger(current) {
     deps.atlas,
     data.blocks.vertexLighting,
   )
-  mesh.userData.npcId = 'mission:' + current.id + ':escort-passenger'
+  mesh.userData.npcId = 'mission:' + current.mission.id + ':escort-passenger'
   mesh.position.set(current.escort.from.x, 0, current.escort.from.z)
   deps.scene.add(mesh)
   passenger = mesh
 }
 
-function updatePassenger() {
-  if (!passenger) return
-  if (!run.escortBoarded) {
-    passenger.position.set(run.escort.from.x, 0, run.escort.from.z)
-  } else if (!run.escortWaiting && player.vehicle) {
-    passenger.position.set(player.vehicle.x + 0.7, 0.2, player.vehicle.z)
-    passenger.rotation.y = player.vehicle.yaw
-  }
-}
-
 function clearPassenger() {
+  if (passenger) releasePassenger(passenger)
   passenger?.removeFromParent()
   passenger = null
 }
 
 function spawnShootoutActors(current) {
-  clearShootoutActors()
-  if (!current.customs.some((item) => item.handler === 'penaltyShootout')) return
-  keeper = makePed(
-    data.npcs,
-    'tailgater',
-    'keeper',
-    deps.materials.actor,
-    deps.atlas,
-    data.blocks.vertexLighting,
-  )
-  keeper.userData.npcId = 'mission:penalty-shootout:keeper'
-  keeper.position.set(0, 0, -28)
-  deps.scene.add(keeper)
-  ball = new THREE.Mesh(
-    new THREE.SphereGeometry(0.22, 10, 8),
-    new THREE.MeshBasicMaterial({ color: '#f4f0e0', toneMapped: false })
-  )
-  ball.position.set(0, 0.24, 16)
-  deps.scene.add(ball)
+  if (!current.customs.some(item => item.handler === 'penaltyShootout')) return
+  openShootoutView(deps.scene, lane => {
+    if (!missionWantsAction() || run.customState.shootout?.phase === 'resolve') return
+    aimLane = lane
+    kickQueued = true
+  })
 }
 
-function updateShootoutVisuals() {
-  const shoot = run?.customState.shootout
-  if (!shoot || !keeper) return
-  const tell = shoot.tellTimer > 0 ? shoot.tell : (shoot.phase === 'resolve' ? shoot.keeperDive : 0)
-  keeper.position.x = tell * 3.2
-  keeper.position.z = -28
-  if (ball) {
-    if (shoot.phase === 'resolve') {
-      ball.position.x = (aimLane || -shoot.keeperDive) * 3.4
-      ball.position.z = -26
-      ball.position.y = 0.8
-    } else {
-      ball.position.set(aimLane * 1.4, 0.24, 16)
-    }
-  }
-}
-
-function clearShootoutActors() {
-  keeper?.parent?.remove(keeper)
-  ball?.parent?.remove(ball)
-  keeper = null
-  ball = null
-}
-
-function spawnSensorTiles(current) {
-  clearSensors()
-  if (!current.avoid) return
-  const origin = current.avoid.origin || { x: 0, z: 20 }
-  current.avoid.origin = origin
-}
-
+// One instanced floor and one for the crossed hazard markings. The floor is
+// legible without bloom and the X marks survive red/green colour blindness.
 function updateSensorTiles() {
   if (!run?.activeCells?.length) return
-  if (!sensorTiles.length) {
-    const geo = new THREE.PlaneGeometry(1, 1)
-    geo.rotateX(-Math.PI / 2)
-    for (const cell of run.activeCells) {
-      const mesh = new THREE.Mesh(
-        geo,
-        new THREE.MeshBasicMaterial({
-          color: '#1a3040',
-          transparent: true,
-          opacity: 0.55,
-          toneMapped: false,
-        })
-      )
-      mesh.position.set(cell.x, 0.06, cell.z)
-      mesh.scale.set(cell.size * 0.92, 1, cell.size * 0.92)
-      mesh.name = 'sensor:' + cell.id
-      deps.scene.add(mesh)
-      sensorTiles.push(mesh)
+  const cells = run.activeCells
+  if (sensorTiles?.cycle === run.sensorCycle) return
+  if (!sensorTiles) {
+    const geometry = new THREE.PlaneGeometry(1, 1)
+    geometry.rotateX(-Math.PI / 2)
+    const tiles = new THREE.InstancedMesh(geometry, new THREE.MeshBasicMaterial({ toneMapped: false }), cells.length)
+    const marks = new THREE.InstancedMesh(geometry, new THREE.MeshBasicMaterial({ color: '#ffb399', toneMapped: false }), 2 * cells.length)
+    tiles.name = 'sensor-floor'
+    marks.name = 'sensor-warnings'
+    deps.scene.add(tiles, marks)
+    sensorTiles = { tiles, marks }
+  }
+  const { tiles, marks } = sensorTiles
+  const stamp = new THREE.Object3D()
+  const ink = new THREE.Color()
+  let cross = 0
+  for (const cell of cells) {
+    stamp.rotation.y = 0
+    stamp.position.set(cell.x, .07, cell.z)
+    stamp.scale.set(cell.size * .92, 1, cell.size * .92)
+    stamp.updateMatrix()
+    tiles.setMatrixAt(cell.id, stamp.matrix)
+    tiles.setColorAt(cell.id, ink.set(cell.active ? '#a62554' : cell.guide ? '#e7ac4f' : '#255465'))
+    if (!cell.active) continue
+    stamp.position.y = .083
+    stamp.scale.set(.24, 1, 2.7)
+    for (const sign of [-1, 1]) {
+      stamp.rotation.y = sign * Math.PI / 4
+      stamp.updateMatrix()
+      marks.setMatrixAt(cross++, stamp.matrix)
     }
   }
-  for (let i = 0; i < sensorTiles.length; i++) {
-    const cell = run.activeCells[i]
-    const mesh = sensorTiles[i]
-    if (!cell || !mesh) continue
-    mesh.material.color.set(cell.active ? '#FF3D8A' : '#1a3040')
-    mesh.material.opacity = cell.active ? 0.72 : 0.28
-  }
+  marks.count = cross
+  marks.instanceMatrix.needsUpdate = tiles.instanceMatrix.needsUpdate = true
+  marks.computeBoundingSphere()
+  tiles.instanceColor.needsUpdate = true
+  sensorTiles.cycle = run.sensorCycle
 }
 
 function clearSensors() {
-  for (const mesh of sensorTiles) {
-    mesh.parent?.remove(mesh)
-    mesh.material?.dispose?.()
+  if (!sensorTiles) return
+  sensorTiles.tiles.geometry.dispose()
+  for (const mesh of [sensorTiles.tiles, sensorTiles.marks]) {
+    mesh.removeFromParent()
+    mesh.material.dispose()
+    mesh.dispose()
   }
-  sensorTiles.length = 0
-}
-
-function aimFromInput() {
-  // Stick / A-D live in input.move; missions.js reads the last noted lane.
+  sensorTiles = null
 }
 
 export function noteAimLane(lane) {
-  aimLane = lane < 0 ? -1 : lane > 0 ? 1 : 0
+  if (!missionWantsAction() || kickQueued || run.customState.shootout?.phase === 'resolve' || Math.abs(lane) < .25) return
+  aimLane = Math.sign(lane)
 }
 
 function showEndCard() {
@@ -756,6 +848,10 @@ export function missionSnapshot() {
     completedKinds: run ? [...run.completedKinds] : [],
     set: run?.setSummary || null,
     setOpen: isSetTimeOpen(),
+    station: practiceStation || (run?.station?.open ? run.station.type : null),
+    loaded: run?.loadQuality ?? null,
+    darkWindows: darkWindows.size,
+    practiceStart: run?.practice ? { ...run.practice.street } : null,
     escortBoarded: !!run?.escortBoarded,
     shootout: run?.customState.shootout
       ? { scored: run.customState.shootout.scored, dive: run.customState.shootout.keeperDive, phase: run.customState.shootout.phase }

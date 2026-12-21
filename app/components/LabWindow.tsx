@@ -9,6 +9,7 @@ import { DEFAULT_LAB_SLUG, getLabPost, isArchivedLabPost, LAB_POSTS, type LabSlu
 import type { ResearchArchitectureId } from "@/data/research-architectures"
 import type { ProjectRoom } from "@/data/projects"
 import { unlockLecture } from "@/lib/lectures"
+import LectureDoor from "./LectureDoor"
 
 const loading = () => <p role="status" style={{ padding: 24, color: "#454c56", fontSize: 13 }}>Opening experiment…</p>
 const TapeShelf = dynamic(() => import("./lab/TapeShelf"), { ssr: false, loading })
@@ -19,6 +20,7 @@ const ProjectBench = dynamic(() => import("./lab/ProjectBench"), { ssr: false, l
 const roomIcons = { "tape-shelf": Music2, projects: Hammer, research: FileText, "architecture-studio": Boxes }
 
 interface LabWindowProps {
+  onOpenLectures: () => void
   isOpen: boolean
   active: boolean
   slug: LabSlug
@@ -29,7 +31,7 @@ interface LabWindowProps {
   onOpenWindow?: (name: "replay" | "changelog") => void
 }
 
-export default function LabWindow({ isOpen, active, slug, onSelect, onClose, onOpenNotes, onOpenWindow }: LabWindowProps) {
+export default function LabWindow({ isOpen, active, onOpenLectures, slug, onSelect, onClose, onOpenNotes, onOpenWindow }: LabWindowProps) {
   const post = getLabPost(slug) ?? getLabPost(DEFAULT_LAB_SLUG)!
   const { reducedMotion } = useMotionPreference()
   const stageRef = useRef<HTMLDivElement>(null)
@@ -188,6 +190,7 @@ export default function LabWindow({ isOpen, active, slug, onSelect, onClose, onO
                 onSelect("architecture-studio")
               }} /> : <ResearchArchitecture key={visit} onLinkChange={setStudioSearch} active={running} motionPaused={motionPaused} initialProject={architectureProject} onOpenResearch={() => onSelect("research")} />)}
             </div>
+            {studio && <div style={{ margin: "0 16px" }}><LectureDoor id="studio" onOpen={onOpenLectures} /></div>}
             <details key={post.slug} style={{ margin: "12px 16px 20px", border: "1px solid #b8c9df", background: "#f4f8fd", padding: "0 12px", fontSize: 12 }}>
               <summary className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#245dda]" style={{ cursor: "pointer", minHeight: 44, lineHeight: "44px", color: "#0a246a", fontWeight: 700 }}>Build notes & references</summary>
               {studio && <p style={{ lineHeight: 1.6 }}>{post.description} <time dateTime={post.date}>{post.date}</time></p>}

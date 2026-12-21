@@ -1,4 +1,4 @@
-import type { LectureId } from "../data/lectures"
+import { LECTURES, type LectureId, type StudyPath } from "../data/lectures"
 import { lessonProgress, readEdition } from "../public/world/game/school-core.js"
 import { readGameStorage, writeGameStorage } from "./game-utils"
 
@@ -8,6 +8,7 @@ const WALLS = ["garage-school", "rail-wall", "hicks-wall"] as const
 type Wall = typeof WALLS[number]
 const WALL_KEY = "raffi-world:wall:v1:"
 const KEY = "raffi:lecture:v1:"
+const RESUME = "raffi:study:last"
 export const LECTURE_EVENT = "raffi:lecture"
 const visit = new Set<string>()
 let latest: LectureId | null = null
@@ -15,13 +16,19 @@ let latest: LectureId | null = null
 export function latestLecture() {
   if (latest === null && typeof window !== "undefined" && window.location) {
     const id = new URLSearchParams(window.location.search).get("card")
-    if (isWall(id)) return id
+    const explicit = LECTURES.find(s => s.id === id)
+    if (explicit && hasLecture(explicit.id)) return explicit.id
+    const saved = readGameStorage(RESUME)
+    const last = LECTURES.find(s => s.id === saved)
+    if (last && hasLecture(last.id)) return last.id
   }
   return latest
 }
 
 export function selectLecture(id: LectureId) {
-  if (hasLecture(id)) latest = id
+  if (!hasLecture(id)) return
+  latest = id
+  writeGameStorage(RESUME, id)
 }
 
 export function isWall(id: unknown): id is Wall {
@@ -50,15 +57,15 @@ export function unlockLecture(id: LectureId) {
   if (visit.has(key)) return
   const first = !hasLecture(id)
   if (first && !isWall(id)) writeGameStorage(key, "1")
-  if (first || isWall(id)) latest = id
   visit.add(key)
+  if (first || isWall(id)) selectLecture(id)
   // A wall also gives feedback in the studio, after writing its edition.
   window.dispatchEvent(new CustomEvent(LECTURE_EVENT, { detail: { id, announce: first && !isWall(id) } }))
 }
 
 export function subscribeLectures(notify: () => void) {
   const changed = (event: StorageEvent) => {
-    if (event.key === null || event.key.startsWith(KEY) || event.key.startsWith(WALL_KEY)) notify()
+    if (event.key === null || event.key.startsWith(KEY) || event.key.startsWith(WALL_KEY) || event.key.startsWith(PRACTICE)) notify()
   }
   window.addEventListener(LECTURE_EVENT, notify)
   window.addEventListener("storage", changed)
@@ -66,4 +73,28 @@ export function subscribeLectures(notify: () => void) {
     window.removeEventListener(LECTURE_EVENT, notify)
     window.removeEventListener("storage", changed)
   }
+}
+
+// A stamp is the visitor's own check-in after trying a prompt. It never
+// confers a card, including when a mural is erased or a device has no save.
+const PRACTICE = "raffi:practice:v1:"
+
+export function hasPracticed(id: LectureId): boolean {
+  return hasLecture(id) && (visit.has(PRACTICE + id) || readGameStorage(PRACTICE + id) === "1")
+}
+
+export function stampPractice(id: LectureId) {
+  if (typeof window === "undefined" || !hasLecture(id) || hasPracticed(id)) return
+  writeGameStorage(PRACTICE + id, "1")
+  visit.add(PRACTICE + id)
+  selectLecture(id)
+  window.dispatchEvent(new CustomEvent(LECTURE_EVENT, { detail: { id, announce: false } }))
+}
+
+export type StudyStatus = "locked" | "collected" | "tried"
+
+// Give a card already in hand priority over sending someone on a new hunt.
+export function nextLesson(path: StudyPath, status: Record<LectureId, StudyStatus>) {
+  const cards = LECTURES.filter(s => s.path === path)
+  return cards.find(s => status[s.id] === "collected") ?? cards.find(s => status[s.id] === "locked")
 }
