@@ -47,7 +47,7 @@
           ]
         }
       ],
-      "reward": { "unlocks": ["crate-dig"], "cash": 0, "line": "m-deal-clock-win" }
+      "reward": { "unlocks": ["crate-dig"], "cash": 0, "line": "m-deal-clock-win", "rushedLine": "m-deal-clock-win-rushed" }
     },
     {
       "id": "crate-dig",

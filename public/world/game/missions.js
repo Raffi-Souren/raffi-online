@@ -497,7 +497,7 @@ function handleEvent(event) {
       failMission(event.line)
       break
     case 'complete':
-      completeMission()
+      completeMission(event.line)
       break
     default:
       break
@@ -563,7 +563,7 @@ function failMission(line) {
   queueDialogue(line || mission.objectives.find((item) => item.failLine)?.failLine, { blocking: resultMustBeRead() })
 }
 
-function completeMission() {
+function completeMission(line) {
   if (run?.practice) return finishPractice(true)
   const mission = run?.mission
   if (!mission) return
@@ -590,7 +590,7 @@ function completeMission() {
     try { localStorage.setItem('raffi:crate-pass', '1') } catch { /* The finale still plays when storage is full. */ }
     showEndCard()
   }
-  queueDialogue(mission.reward?.line, {
+  queueDialogue(line, {
     blocking: resultMustBeRead(),
     onComplete: () => {
       offered = nextSupportedMission()

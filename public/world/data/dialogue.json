@@ -421,6 +421,12 @@
       "delivery": "call",
       "text": "All four. You came through. Bea at the record shop could use someone like you."
     },
+    "m-deal-clock-win-rushed": {
+      "voice": "dispatch",
+      "speaker": "manager",
+      "delivery": "call",
+      "text": "All four in. Rushing that last stop drew Heat. Bea’s waiting at the record shop."
+    },
     "m-deal-clock-fail": {
       "voice": "dispatch",
       "speaker": "manager",
