@@ -17,9 +17,10 @@ jobs:
   release-gate:
     runs-on: ubuntu-latest
     # The browser gate grew past 25 minutes on the hosted runner with the
-    # street-life, graphics and desktop-extras smokes. With SIGNAL and Dead
-    # Wax it runs 22-30 minutes, and a slow runner took it past 35.
-    timeout-minutes: 45
+    # street-life, graphics and desktop-extras smokes. On main it now runs
+    # 26-40 minutes. A slow runner has passed in 44, and another was stopped
+    # at the old 45-minute limit during the last gate.
+    timeout-minutes: 60
 
     steps:
       - name: Check out repository
