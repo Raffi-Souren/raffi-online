@@ -31,7 +31,7 @@ initStorefronts({ scene: new THREE.Scene(), collision })
 // Static geometry only. The browser exercises the crew, chase and stations.
 const turns = {
   'crate-dig': [
-    [-40, 112], [-34, 110], [-24, 103], [54, 102], [60, 108], [60, 150], [68, 164], [114, 204], [148, 205],
+    [-40, 112], [-34, 110], [-24, 103], [54, 102], [60, 108], [60, 150], [68, 164], [114, 206], [148, 206.5],
     [197, 209], [214, 206], [220, 196], [220, -112], [212, -120],
     [172, -121], [66, -120], [60, -114], [60, 96], [54, 102], [-94, 102], [-100, 108], [-100, 154],
     [-106, 160], [-240, 160], [-248, 168], [-244, 184], [-236, 184], [-232, 168], [-224, 160],
@@ -194,7 +194,7 @@ test('crate-dig: three parts on the block on foot, three by scooter, and the mix
 
   const path = drivingLine(at, turns['crate-dig'])
   let d = 0
-  for (const [index, park] of [[5, [148, 205]], [4, [172, -121]], [3, [-244, 184]], [null, [-60, 104]]]) {
+  for (const [index, park] of [[5, [148, 206.5]], [4, [172, -121]], [3, [-244, 184]], [null, [-60, 104]]]) {
     const near = () => Math.hypot(park[0] - v.x, park[1] - v.z)
     for (let k = 0; k < 120 * 60 && near() > 3; k++) {
       d = follow(v, path, d, Math.min(17, Math.sqrt(9 + near() * 11)))

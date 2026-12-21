@@ -334,7 +334,8 @@ export function openClosing(day, found, done) {
 
 /** Raffi's own records, on loan to the shop: nothing to win, just a good shelf. */
 export function openShelf(done) {
-  const cards = data.crate.records.filter(({ own }) => own).map(({ id, title, by }) => ({ art: id, name: title, note: by }))
+  const cards = data.crate.records.filter(({ own }) => own)
+    .sort((a, b) => !!b.front - !!a.front).map(({ id, title, by }) => ({ art: id, name: title, note: by }))
   let out = null
   const panel = shown = digPanel({
     id: 'dig-shelf', place: 'B-SIDE RECORDS', title: 'Raffi’s shelf', music: false, exit: 'Leave', done,

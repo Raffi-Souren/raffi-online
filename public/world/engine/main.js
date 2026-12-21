@@ -1162,6 +1162,8 @@ async function boot() {
         cam.target.set(state.player.x, state.player.y, state.player.z)
         streetView = null
       }
+      // Cut to the street rather than swinging out to it from the room.
+      cam.target.set(state.player.x, state.player.y + (data.world.camera.footFocusHeight ?? 1.45), state.player.z)
       if (room.spec.id === 'club-floor') leaveClub()
       const d = districtAt(state.player.x, state.player.z)
       if (d) { state.district = d.id; bus.emit('district', d) }

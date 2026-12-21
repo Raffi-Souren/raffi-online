@@ -503,7 +503,7 @@ export function updateMissions(dt) {
     if (run.roomSeen !== sideRoom()) {
       run.roomSeen = sideRoom()
       pointToNextStop()
-    }
+    } else if (passedByNearerStop()) pointToNextStop()
     updateObjectiveLine()
     updateCollectSpin(dt)
     if (passenger) updatePassenger(passenger, run, player.vehicle, deps)
@@ -582,9 +582,18 @@ function handleEvent(event) {
   }
 }
 
+/** Stops in any order: ride toward a different one and the arrow comes with you, once there is no doubt which. */
+function passedByNearerStop() {
+  if (!run.aimedAt || run.roomSeen) return false
+  const next = nextMissionPoint(run, state.player)
+  const far = (point) => Math.hypot(point.x - state.player.x, point.z - state.player.z)
+  return !!next && next.point !== run.aimedAt && far(next.point) < far(run.aimedAt) - 20
+}
+
 function pointToNextStop() {
   if (!run) return
   const next = nextMissionPoint(run, state.player)
+  run.aimedAt = next?.point || null
   if (run.customState.shootout || run.customs.some(item => item.handler === 'penaltyShootout')) {
     setMarker(null)
     setWaypoint(null)
@@ -935,7 +944,13 @@ function showMarker() {
   const here = !!marked && marked.room === (state.interior?.id || null)
   if (marker) {
     marker.visible = here
-    if (here) marker.position.set(marked.x, 0.04, marked.z)
+    if (here) {
+      const off = Math.hypot(marked.x - state.player.x, marked.z - state.player.z)
+      // Up on the kerb with you, or the pavement swallows it. Its post sinks into the ring as you arrive too, and
+      // there is no sky indoors to put one in.
+      marker.position.set(marked.x, 0.04 + (off < 9 ? clamp(state.player.y, 0, 0.24) : 0), marked.z)
+      marker.scale.set(marked.room ? 0.5 : 1, marked.room ? 0.02 : clamp((off - 4) / 14, 0.02, 1), marked.room ? 0.5 : 1)
+    }
   }
   if (!beacon) return
   const away = here ? clamp((Math.hypot(marked.x - state.player.x, marked.z - state.player.z) - 12) / 34, 0, 1) : 0

@@ -68,7 +68,7 @@
     {
       "id": "lonnie", "name": "LONNIE", "accent": "#FFB35C", "archetype": "raver", "look": "noah",
       "outfit": { "dye": [1.15, 0.7, 0.5] },
-      "posts": [{ "from": 15, "to": 4, "x": 148, "z": 205, "yaw": 3.1416 }],
+      "posts": [{ "from": 15, "to": 4, "x": 144, "z": 202.3, "yaw": 0 }],
       "lines": [
         { "id": "after-blackout", "when": { "done": "blackout" }, "say": ["My mom’s line. Whole street singing it. I had to stop playing for a second.", "Allergies."] },
         { "id": "hello", "when": { "met": 0 }, "say": ["Shh. Club’s on a break, so I’ve got the alley for ten minutes.", "Great echo. Terrible smell. You get used to one of them."] },

@@ -33,6 +33,10 @@ export const CHANGELOG: readonly ChangeDay[] = [
   {
     date: "2026-12-21",
     changes: [
+      { kind: "new", text: "Crate Dig is a real dig now. Six people have the six parts of Union St Strut: find the bass take that fits, follow a chain of wrong jackets, echo a drummer, trace a scratch, tune an organ, answer a horn. Then Bea hands you the faders.", open: "world" },
+      { kind: "new", text: "Walk into B-Side Records. Flip through the crates, see some of Raffi’s own shelf and meet Skip the cat. Get a part first try and you earn its B-side, which plays in your next set at The Club.", open: "world" },
+      { kind: "new", text: "Help Bea close up once a day. Three people can’t remember what it’s called. Find the record, earn a tip and fill the rare book, 25 real records in all.", open: "world" },
+      { kind: "fix", text: "Mission markers sink into the pavement as you arrive, so they no longer stand in front of the person you came to see. The map arrow follows whichever stop is nearest.", open: "world" },
       { kind: "new", text: "Finish a job and you get a slip: what you did, what it opened and three stickers to earn. Your phone’s Contacts lets you run any finished job back for the ones you missed.", open: "world" },
       { kind: "new", text: "Your phone in Raffi World keeps field notes: what each job teaches, why it matters outside the game and where to go next. Crate Dig and Blackout now earn cards in Notes → Lectures.", open: "lectures" },
       { kind: "new", text: "Say hello to Otis behind Union St, Lorna on her stoop, Winston by the subway and Lonnie behind The Club. They keep their own hours and remember what you’ve talked about.", open: "world" },

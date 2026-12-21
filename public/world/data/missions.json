@@ -69,9 +69,9 @@
             { "x": -60, "z": 114.2, "radius": 2.4, "station": "takes", "opens": "ask", "room": { "id": "b-side", "x": -3.7, "z": -4.3, "radius": 1.7 }, "who": { "id": "bea", "room": "b-side", "x": -3.7, "z": -6.35, "yaw": 0, "fixed": true }, "label": "DIG", "prompt": "DIG · RAY’S BASS", "hint": "B-Side Records, at Bea’s counter" },
             { "x": -79, "z": 110.9, "radius": 2.6, "station": "chain", "opens": "ask", "who": { "id": "lorna", "x": -79, "z": 112.6, "yaw": 3.1416 }, "label": "DIG", "prompt": "DIG · WALT’S KEYS", "hint": "Lorna’s stoop, two doors west of the shop" },
             { "x": -59.6, "z": 143, "radius": 2.6, "station": "echo", "opens": "ask", "who": { "id": "otis", "x": -61.1, "z": 143, "yaw": 1.5708, "pose": "sit" }, "label": "PLAY", "prompt": "PLAY · OTIS’S DRUMS", "hint": "The yard, out the shop’s back door" },
-            { "x": -248, "z": 193.6, "radius": 3, "station": "trace", "opens": "ask", "label": "PLAY", "prompt": "PLAY · THE SCRATCH", "hint": "Tasha, by the Bowl" },
+            { "x": -248, "z": 190.2, "radius": 3, "station": "trace", "opens": "ask", "label": "PLAY", "prompt": "PLAY · THE SCRATCH", "hint": "Tasha, by the Bowl" },
             { "x": 170, "z": -125.8, "radius": 2.6, "station": "tuner", "opens": "ask", "who": { "id": "winston", "x": 170, "z": -127.4, "yaw": 0 }, "label": "TUNE", "prompt": "TUNE · WINSTON’S ORGAN", "hint": "Winston, on the subway plaza" },
-            { "x": 148, "z": 203.4, "radius": 2.6, "station": "reply", "opens": "ask", "who": { "id": "lonnie", "x": 148, "z": 205, "yaw": 3.1416 }, "label": "PLAY", "prompt": "PLAY · ANSWER THE HORN", "hint": "Lonnie, behind The Club" }
+            { "x": 144, "z": 204, "radius": 2.6, "station": "reply", "opens": "ask", "who": { "id": "lonnie", "x": 144, "z": 202.3, "yaw": 0 }, "label": "PLAY", "prompt": "PLAY · ANSWER THE HORN", "hint": "Lonnie, behind The Club" }
           ]
         },
         {

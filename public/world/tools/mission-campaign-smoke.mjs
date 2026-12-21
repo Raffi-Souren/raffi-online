@@ -5,6 +5,7 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
 import { chromium } from 'playwright'
+import { playDig } from './play-dig.mjs'
 
 const BASE = process.env.RAFFI_WORLD_URL || 'http://127.0.0.1:3000/world/index.html'
 const OUT = process.env.RAFFI_SMOKE_OUT || '/tmp/raffi-mission-campaign'
@@ -320,37 +321,62 @@ try {
   assert.ok(Math.hypot(afterResumeDrive.x - beforeResumeDrive.x, afterResumeDrive.z - beforeResumeDrive.z) > 0.1, 'DEAL CLOCK complete left driving frozen after the reward call')
   report.checks.push('DEAL CLOCK rushed lobby draws Heat and a reaction, smooth ones none; fourth stop completes; reward call accepts normal E/touch; CRATE DIG unlocks and the mounted car drives again')
 
-  // CRATE DIG
+  // CRATE DIG: six people, each with their own way of handing over a part, then the mix.
   await startOfferedAndAccept(page, 'crate-dig')
   const crate = missions.missions.find((item) => item.id === 'crate-dig')
   const records = crate.objectives.find((item) => item.kind === 'collect').points
-  // Moving only the avatar races the next physics tick, which puts it
-  // back on Bea's scooter. Carry the real mount through all six stops.
+  const store = crate.objectives.find((item) => item.kind === 'goto').points[0]
   await finishDialogue(page)
-  for (let i = 0; i < records.length; i++) {
-    await driveTo(page, records[i], 0)
-    await frames(page)
-    const after = await page.evaluate(() => window.RAFFI_WORLD.missionSnapshot())
-    assert.equal(await page.evaluate(() => window.RAFFI_WORLD.getState().player.vehicle), 'scooter')
-    if (!i) await page.screenshot({ path: OUT + '/club-sleeve.png' })
-    assert.ok(
-      after.collected.includes(i),
-      'crate-dig missed record ' + i + ' at ' + JSON.stringify(records[i]) + ' snap=' + JSON.stringify(after),
-    )
-  }
+  // Riding past somebody hands over nothing: parts are earned on foot.
+  await driveTo(page, records[1], 9)
+  await frames(page)
+  assert.equal(await page.evaluate(() => window.RAFFI_WORLD.getState().player.vehicle), 'scooter')
+  assert.deepEqual(await page.evaluate(() => window.RAFFI_WORLD.missionSnapshot().collected), [], 'a part came along for the ride')
   await pressKey(page, 'e')
   assert.equal(await page.evaluate(() => window.__CAMPAIGN_STATE__.mode), 'foot')
+  /** Goes to a stop, asks with the action control and plays it. Shop work goes in by the front door. */
+  async function dig(point, key, done) {
+    const room = await page.evaluate(() => window.__CAMPAIGN_STATE__.interior?.id || null)
+    if (point.room && !room) {
+      await page.evaluate(({ x, z }) => window.RAFFI_WORLD.teleport(x, z), point)
+      await frames(page)
+      await pressKey(page, 'e')
+      assert.equal(await page.evaluate(() => window.__CAMPAIGN_STATE__.interior?.id), point.room.id, 'the shop door did not open')
+      await page.waitForFunction(async () => (await import('/world/game/interiors.js')).interiorById('b-side').shop.painted, null, { timeout: 30_000 })
+    } else if (!point.room && room) await page.evaluate(() => window.RAFFI_WORLD.exitInterior())
+    const at = point.room || point
+    await page.evaluate(({ x, z }) => window.RAFFI_WORLD.teleport(x, z), at)
+    await frames(page)
+    await pressKey(page, 'e')
+    const { said, take } = await playDig(page, point.station, { touch: MOBILE })
+    await page.screenshot({ path: `${OUT}/crate-dig-${point.station}.png` })
+    await take()
+    await page.waitForFunction(done, key, { timeout: 15_000 })
+    await finishDialogue(page)
+    return said
+  }
+  report.dig = {}
+  for (const [i, point] of records.entries()) {
+    report.dig[point.station] = await dig(point, i, (index) => window.RAFFI_WORLD.missionSnapshot().collected.includes(index))
+    const after = await page.evaluate(() => window.RAFFI_WORLD.missionSnapshot())
+    assert.equal(after.collected.length, i + 1, `crate-dig ${point.station}: ` + JSON.stringify(after))
+    assert.equal(after.active, 'crate-dig')
+  }
+  await dig(store, null, () => window.RAFFI_WORLD.missionSnapshot().completed.includes('crate-dig'))
   snap = await page.evaluate(() => window.RAFFI_WORLD.missionSnapshot())
-  assert.equal(snap.collected.length, 6, 'crate-dig collect: ' + JSON.stringify(snap))
-  await page.evaluate(async ({ x, z }) => {
-    window.RAFFI_WORLD.teleport(x, z)
-    const { updateMissions } = await import('/world/game/missions.js')
-    updateMissions(0.2)
-  }, crate.objectives.find((item) => item.kind === 'goto').points[0])
-  await finishDialogue(page)
-  snap = await page.evaluate(() => window.RAFFI_WORLD.missionSnapshot())
-  assert.ok(snap.completed.includes('crate-dig'), 'crate-dig: ' + JSON.stringify(snap))
   assert.equal(snap.offered, 'set-time', 'crate-dig did not advance the normal campaign')
+  const kept = await page.evaluate(async () => {
+    const { digSnapshot } = await import('/world/game/dig.js')
+    return { ...digSnapshot(), saved: JSON.parse(localStorage.getItem('raffi-world:crate:v1')) }
+  })
+  assert.ok(kept.sides.includes(0) && kept.sides.includes(1), 'clean finds earned no B-sides: ' + JSON.stringify(kept))
+  assert.deepEqual(kept.flips, kept.sides, 'a new B-side should be the one that plays')
+  assert.ok(kept.answer?.length >= 3, 'the horn line was not kept')
+  assert.deepEqual(kept.saved.sides, kept.sides)
+  // The job leaves you in the shop. Go out the front and on with the night.
+  await page.evaluate(() => { document.querySelector('#job-slip button')?.click(); window.RAFFI_WORLD.exitInterior() })
+  await frames(page)
+  report.checks.push('CRATE DIG: riding past gives nothing; six stops and the mix are asked for and played by hand; clean finds earn B-sides that are saved and switched on')
 
   // SET TIME: the decks take the screen. Play the set through its own pads.
   await startOfferedAndAccept(page, 'set-time')

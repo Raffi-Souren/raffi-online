@@ -5,7 +5,7 @@
  */
 import { loopBeat, playSfx, setLoopLevel, setLoopPart, startDrone } from '../engine/audio.js'
 import { B_SIDES, createMix, createTuner, DIG_INSTRUMENTS, dropMix, HOLD, instrumentsFor, PART_NAMES, partLoop, REEDS, stepMix, stepTuner, toggleMix, TRUE_WITHIN, wobble } from './dig-core.js'
-import { panelButton, panelStick } from './panel.js'
+import { lensAt, panelButton, panelStick } from './panel.js'
 import { digPanel, el, fill, lines } from './dig-kit.js'
 
 let shown = null
@@ -175,7 +175,7 @@ export function openMix(stop, done) {
       if (name === 'left' || name === 'right') { at = (at + (name === 'left' ? 5 : 1)) % 6; faders[at].focus(); return true }
       return false
     },
-    view: () => (point?.view ? { position: point.view.slice(0, 3), target: point.view.slice(3) } : null),
+    view: (aspect) => (point?.view ? lensAt(point.view, aspect) : null),
     update,
     onClose: () => { shown = null },
   })

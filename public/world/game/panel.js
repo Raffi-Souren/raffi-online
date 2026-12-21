@@ -10,6 +10,7 @@
  * `onPad(name, down)` as action, second, punch, radio, left, right, up, down…;
  * whatever it leaves alone, A presses the focused button and B or Start steps back.
  */
+import * as THREE from 'three'
 import { pollPanelPad, resetInput } from '../engine/input.js'
 
 let shown = null
@@ -18,6 +19,19 @@ export const panelOpen = () => !!shown
 
 /** The camera a panel wants the scene drawn from behind it, or null to leave the last frame there. */
 export const panelView = (aspect) => shown?.view?.(aspect) || null
+
+let lens = null
+/** A camera for a panel's `view`, from [x, y, z, x, y, z]: where it stands and what it looks at. */
+export function lensAt([x, y, z, ...at], aspect) {
+  lens ||= new THREE.PerspectiveCamera(50, 1, 0.1, 400)
+  lens.fov = aspect < 1 ? 62 : 46
+  lens.aspect = aspect
+  lens.position.set(x, y, z)
+  lens.lookAt(...at)
+  lens.updateProjectionMatrix()
+  lens.updateMatrixWorld(true)
+  return lens
+}
 
 /** The stick, as of the last `updatePanel`. */
 export const panelStick = { x: 0, y: 0 }

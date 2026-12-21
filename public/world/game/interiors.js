@@ -208,7 +208,11 @@ export function exitInterior(door = null) {
   const pose = sideDoor(room, door)?.out || (room?.spec.doors ? exit : returnPose || exit)
   activeId = null
   state.interior = null
-  if (pose) teleportPlayer(pose.x, pose.z, pose.yaw || 0)
+  if (pose) {
+    // `clear`: how far out to step, so the camera behind you isn't in the wall you came through.
+    const { x, z, yaw = 0, clear = 0 } = pose
+    teleportPlayer(x + Math.sin(yaw) * clear, z + Math.cos(yaw) * clear, yaw)
+  }
 
   if (returnGrade) {
     restoreGradeState(state.grade, returnGrade)

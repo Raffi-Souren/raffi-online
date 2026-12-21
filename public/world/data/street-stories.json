@@ -55,6 +55,7 @@
       "district": "bowl",
       "archetype": "raver",
       "at": { "x": -248, "z": 192 },
+      "yaw": 3.1416,
       "done": "Ninety tries. Worth every one.",
       "beats": [
         { "lines": ["I’ve been trying the long rail for a week.", "Every time I commit, my back foot chickens out."] },
