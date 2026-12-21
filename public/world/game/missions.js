@@ -22,11 +22,14 @@ import {
   nextMissionPoint,
   formatObjective,
   missionPrerequisitesMet,
+  openWork,
+  stopKey,
+  workInReach,
 } from './mission-core.js'
 import { resetInput } from '../engine/input.js'
 import { missionStation } from './signal-core.js'
-import { openPatch, closePatch } from './signal.js'
-import { openYardLoad, closeYardLoad } from './yard-load.js'
+import { openStation, closeStations } from './stations.js'
+import { postRegular, releaseRegulars } from './regulars.js'
 import { openShootoutView, updateShootoutView, closeShootoutView } from './shootout-view.js'
 import { stepCourier, courierStop, closeCourier, finishCourier } from './courier.js'
 import { foundPressing, closePressing } from './pressing.js'
@@ -51,6 +54,7 @@ const pickups = []
 let sensorTiles = null
 let passenger = null
 let practiceStation = null
+let askedStop = null
 let blackoutOn = false
 let kickQueued = false
 let aimLane = 0
@@ -215,7 +219,7 @@ export function rehearse(id) {
   clearPassingDialogue()
   if (id === 'yard-run') {
     practiceStation = 'load'
-    openYardLoad(result => {
+    openStation('load', null, result => {
       practiceStation = null
       if (result) toast('PRACTICE · LOAD ' + Math.round(result.quality * 100) + '%')
     })
@@ -284,6 +288,10 @@ export function confirmMissionBriefing() {
   activateMissionRun(run)
   if (mission.interior) enterInterior(mission.interior)
   if (mission.forceNight) forceNight(true)
+  // Whoever has the work is at their stop, whatever the hour.
+  for (const spec of [run.collect, run.route]) {
+    for (const point of spec?.points || []) if (point.who) postRegular(point.who.id, point.who)
+  }
   spawnCollectibles(run)
   spawnEscortPassenger(run)
   spawnShootoutActors(run)
@@ -351,7 +359,7 @@ export function practicePatch() {
   if (!patchContext() || practiceStation) return
   resetInput()
   practiceStation = 'patch'
-  openPatch(completed.has('blackout'), linked => {
+  openStation(completed.has('blackout') ? 'broadcast' : 'patch', null, linked => {
     practiceStation = null
     resetInput()
     toast(linked ? 'TAPE LINKED · LIFT BEHIND YOU' : 'LIFT BEHIND YOU')
@@ -359,6 +367,22 @@ export function practicePatch() {
 }
 
 export function stationOpen() { return !!practiceStation || !!run?.station?.open }
+
+/** Which room of the city the player is in during a street job; null outdoors or in the job's own room. */
+function sideRoom() {
+  return state.interior && state.interior.id !== run?.mission.interior ? state.interior.id : null
+}
+
+/** The work at this stop that starts by asking: the action button beside whoever has it. */
+export function workContext() {
+  if (!run || stationOpen() || state.mode !== 'foot') return null
+  const work = workInReach(run, { x: state.player.x, z: state.player.z, mode: 'foot', room: sideRoom() })
+  if (!work) return null
+  const { point, spot, key, radius } = work
+  return { x: spot.x, z: spot.z, radius: spot.radius || point.radius || radius, kind: 'work', key: 'E', label: point.label || 'START', prompt: point.prompt || 'START', target: key }
+}
+
+export function askForWork(key) { askedStop = key }
 
 export function leaveMissionRoom() {
   if (run?.mission.interior && run.mission.interior === state.interior?.id) failMission('m-job-left')
@@ -373,25 +397,32 @@ function workStation(station) {
   } else {
     teleportPlayer(state.player.x, state.player.z, state.player.yaw)
   }
-  const finish = result => {
+  const point = (station.stage === 'collect' ? run.collect : run.route).points[station.index]
+  openStation(station.type, { run, stage: station.stage || 'route', index: station.index, point }, result => {
     if (job !== run || !station.open) return
     resetInput()
     station.open = false
-    if (!result) return failMission('m-job-left')
+    if (!result) {
+      // A job built round one staffed stop ends when you quit it. Anywhere
+      // else you are back on the street, and the work waits.
+      if (!point.station) return failMission('m-job-left')
+      run.steppedAway = stopKey(station.stage, station.index)
+      return
+    }
     station.cleared = true
-    if (station.type === 'load') {
+    run.work[stopKey(station.stage || 'route', station.index)] = result
+    if (station.type === 'load' && run.mission.id === 'yard-run') {
       run.loadQuality = result.quality
       run.courier = null
       toast('ALL THREE LOADED · EASY ON THE CORNERS')
     }
     // Commit the stop at the held pose, before the first resumed input.
     updateMissions(0)
-  }
-  if (station.type === 'load') openYardLoad(finish)
-  else openPatch(station.type === 'broadcast', finish)
+  })
 }
 
 export function updateMissions(dt) {
+  showMarker()
   if (!run || run.status !== 'active' || stationOpen()) {
     kickQueued = false
     return
@@ -409,12 +440,15 @@ export function updateMissions(dt) {
     kick: kickQueued,
     aim: aimLane,
     set: setOutcome,
+    room: sideRoom(),
+    ask: askedStop,
   }
   if (run.escortCar && run.escortCar.id !== actor.vehicleId) {
     actor.escortCarRemoved = !deps.vehicles.some(ride => ride.mesh.id === run.escortCar.id)
   }
   kickQueued = false
   setOutcome = null
+  askedStop = null
 
   if (run.avoid) run.pastSensors = actor.z < 6
   if (run.station?.type !== 'load' || run.station.cleared) stepCourier(run, player.vehicle, dt)
@@ -427,6 +461,10 @@ export function updateMissions(dt) {
   for (const event of events) handleEvent(event)
 
   if (run?.status === 'active') {
+    if (run.roomSeen !== sideRoom()) {
+      run.roomSeen = sideRoom()
+      pointToNextStop()
+    }
     updateObjectiveLine()
     updateCollectSpin(dt)
     if (passenger) updatePassenger(passenger, run, player.vehicle, deps)
@@ -510,6 +548,14 @@ function pointToNextStop() {
   if (run.customState.shootout || run.customs.some(item => item.handler === 'penaltyShootout')) {
     setMarker(null)
     setWaypoint(null)
+    return
+  }
+  // Inside a shop, mark its own work and leave the street's for outside.
+  const room = sideRoom()
+  if (room) {
+    const inside = openWork(run).find(({ point }) => point.room?.id === room)
+    setMarker(inside?.point.room, room)
+    updateObjectiveLine()
     return
   }
   if (!next) {
@@ -608,9 +654,9 @@ function teardownRun() {
   clearSensors()
   if (isSetTimeOpen()) closeSetTime()
   setOutcome = null
-  practiceStation = null
-  closePatch()
-  closeYardLoad()
+  practiceStation = askedStop = null
+  closeStations()
+  releaseRegulars()
   closePressing()
   closeCourier()
   closeShootoutView()
@@ -618,7 +664,8 @@ function teardownRun() {
   clearPassenger()
   if (blackoutOn) applyBlackout(false)
   if (mission?.forceNight) forceNight(false)
-  if (state.interior) exitInterior()
+  // A street job that ends inside a shop leaves you there.
+  if (state.interior && !(run && sideRoom())) exitInterior()
   run = null
   state.mission.active = null
   state.mission.data = null
@@ -688,6 +735,8 @@ function spawnCollectibles(current) {
   const visual = data.missions.pickups?.[spec.tag] || data.missions.pickups?.record
   for (let i = 0; i < spec.points.length; i++) {
     const point = spec.points[i]
+    // Work at a stop hands the record over itself.
+    if (point.station) continue
     const mesh = makePropObject(
       deps.atlas,
       data.props,
@@ -832,15 +881,29 @@ function showEndCard() {
   card.addEventListener('click', dismiss)
 }
 
-function setMarker(point) {
+let marked = null
+function setMarker(point, room = null) {
+  marked = point ? { x: point.x, z: point.z, room } : null
+  showMarker()
+}
+
+/**
+ * The ring stays on the spot. Its beam finds the spot from across the city,
+ * so it thins out as you arrive, rather than standing in front of the door.
+ */
+function showMarker() {
+  const here = !!marked && marked.room === (state.interior?.id || null)
   if (marker) {
-    marker.visible = !!point
-    if (point) marker.position.set(point.x, 0.04, point.z)
+    marker.visible = here
+    if (here) marker.position.set(marked.x, 0.04, marked.z)
   }
-  if (beacon) {
-    beacon.visible = !!point
-    if (point) beacon.position.set(point.x, 11, point.z)
-  }
+  if (!beacon) return
+  const away = here ? clamp((Math.hypot(marked.x - state.player.x, marked.z - state.player.z) - 12) / 34, 0, 1) : 0
+  beacon.visible = away > 0
+  if (!beacon.visible) return
+  beacon.position.set(marked.x, 11, marked.z)
+  beacon.material.opacity = 0.42 * away
+  beacon.children[0].material.opacity = 0.85 * away
 }
 
 export function missionSnapshot() {

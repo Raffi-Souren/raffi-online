@@ -1,0 +1,63 @@
+{
+  "$comment": "The regulars: people with a place in the city, hours they keep and a memory of you. Original characters only; no real people. `look` is a body from population.json and `outfit.dye` tints its clothes (linear multipliers). `posts` run from hour `from` up to `to` on the city clock and may pass midnight; a post with `room` is indoors. `lines` are tried in order: the first that fits is said, once, unless it says `again`; those take turns. `when` can ask: met, metAtLeast, done / notDone (missions), during (the mission on now), night, hours, heat, newDay, flag / noFlag, score. `offers` are what they would do with you after a word that day.",
+  "$story": "UNION ST STRUT was cut in the back room of B-Side Records in the summer of '78 by the block's own band, the Union Street Regulars: Ray on bass (Bea's father; the bass rode on his wagon's roof rack), Walt on keys (Lorna's husband; he wrote the part on their stoop), Otis on drums (the room was too small, so he played in the yard), Winston on organ, and Lonnie's mother Dolores on the horn (through the back door, so the neighbours could sleep). Tasha's aunt cut the scratches over it at the Bowl years later. The night the power went out across the city they played it in the street by headlights until morning. The master tape was never seen again. Six pressings are left, one part on each.",
+  "talkRadius": 2.6,
+  "people": [
+    {
+      "id": "otis", "name": "OTIS", "accent": "#F0A35B", "archetype": "commuter", "look": "owen",
+      "outfit": { "dye": [0.62, 0.8, 1.15], "width": 1.03 },
+      "posts": [{ "from": 8, "to": 1, "x": -61.1, "z": 143, "yaw": 1.5708, "pose": "sit" }],
+      "lines": [
+        { "id": "party-on", "when": { "during": "blackout" }, "say": ["Last time it got this dark, we played till the sun came up.", "Bring me one light. I’ll bring the sticks."] },
+        { "id": "after-blackout", "when": { "done": "blackout" }, "say": ["Forty-something years I waited to hear that song outside again.", "You did that. Sit down. Your tiles."] },
+        { "id": "after-dig", "when": { "done": "crate-dig" }, "say": ["You found all six. Ray would have bought you a car. A bad one, but a car."] },
+        { "id": "hello", "when": { "met": 0 }, "say": ["You walk like you’re late. Nobody’s late back here.", "I’m Otis. I sit, I play dominoes, I remember things. In that order."] },
+        { "id": "yard", "say": ["You hear that snare on Union St Strut? That’s this yard.", "Back room was too small for a kit. Ray ran the cable out the window."] },
+        { "id": "band", "say": ["Five of us. Union Street Regulars. We never played farther than the corner.", "Didn’t need to. Everybody came to the corner."] },
+        { "id": "morning", "again": true, "when": { "hours": [8, 12] }, "say": ["Coffee first. Then I beat you."] },
+        { "id": "late", "again": true, "when": { "night": true }, "say": ["Quietest table in Brooklyn. Listen to that. Nothing."] },
+        { "id": "easy", "again": true, "say": ["Don’t count your tiles out loud. Rookie move."] },
+        { "id": "easy-2", "again": true, "say": ["I had a drum kit where that fig tree is. Fig tree’s louder."] }
+      ]
+    },
+    {
+      "id": "lorna", "name": "LORNA", "accent": "#E78FB3", "archetype": "commuter", "look": "inez",
+      "outfit": { "dye": [1.12, 0.86, 0.7] },
+      "posts": [{ "from": 8, "to": 22, "x": -79, "z": 112.6, "yaw": 3.1416 }],
+      "lines": [
+        { "id": "after-blackout", "when": { "done": "blackout" }, "say": ["I opened the window and there it was. Walt’s part, coming down the street.", "I’m not moving, by the way. I told the movers to go home."] },
+        { "id": "after-dig", "when": { "done": "crate-dig" }, "say": ["You found his record. Keep it. It wants to be played, not kept."] },
+        { "id": "hello", "when": { "met": 0 }, "say": ["Everything’s a dollar. The lamp’s two. The lamp works.", "Thirty-one years in that building. You’d be surprised what fits in a closet."] },
+        { "id": "walt", "say": ["My husband wrote songs on this stoop. Loudly.", "He’d play one line over and over till somebody across the street hummed it back. Then he’d write it down."] },
+        { "id": "jackets", "say": ["Careful with the records. Walt never put one back in the right jacket in his life."] },
+        { "id": "easy", "again": true, "say": ["Make me an offer. Make me laugh, that’s also an offer."] },
+        { "id": "easy-2", "again": true, "when": { "night": true }, "say": ["I’ll pack up in a minute. I’ve been saying that since six."] },
+        { "id": "easy-3", "again": true, "say": ["That toaster has outlived two landlords and a marriage. Not mine."] }
+      ]
+    },
+    {
+      "id": "winston", "name": "WINSTON", "accent": "#C6A2F2", "archetype": "commuter", "look": "kai",
+      "outfit": { "dye": [0.82, 0.62, 0.74] },
+      "posts": [{ "from": 7, "to": 23, "x": 170, "z": -127.4, "yaw": 0 }],
+      "lines": [
+        { "id": "after-blackout", "when": { "done": "blackout" }, "say": ["I played for nine thousand commuters and one block party last week.", "Guess which one danced."] },
+        { "id": "hello", "when": { "met": 0 }, "say": ["Requests are free. Good requests are rare.", "This organ’s older than the station. It goes flat when a train comes in. So do I."] },
+        { "id": "otis", "say": ["You know Otis? Behind the record shop? Tell him he still rushes the fill.", "He’ll know which fill."] },
+        { "id": "easy", "again": true, "say": ["That was an A. Mostly."] },
+        { "id": "easy-2", "again": true, "say": ["Best room in the city, a train station. High ceiling, and everybody leaves before you get boring."] }
+      ]
+    },
+    {
+      "id": "lonnie", "name": "LONNIE", "accent": "#FFB35C", "archetype": "raver", "look": "noah",
+      "outfit": { "dye": [1.15, 0.7, 0.5] },
+      "posts": [{ "from": 15, "to": 4, "x": 148, "z": 205, "yaw": 3.1416 }],
+      "lines": [
+        { "id": "after-blackout", "when": { "done": "blackout" }, "say": ["My mom’s line. Whole street singing it. I had to stop playing for a second.", "Allergies."] },
+        { "id": "hello", "when": { "met": 0 }, "say": ["Shh. Club’s on a break, so I’ve got the alley for ten minutes.", "Great echo. Terrible smell. You get used to one of them."] },
+        { "id": "mom", "say": ["This was my mother’s horn. Dolores. She cut her part through a back door so the neighbours could sleep.", "They came out and danced instead."] },
+        { "id": "easy", "again": true, "say": ["Don’t mind the dumpster. It keeps better time than the drummer."] },
+        { "id": "easy-2", "again": true, "say": ["Long tones. Every night. That’s the whole secret, and nobody wants to hear it."] }
+      ]
+    }
+  ]
+}

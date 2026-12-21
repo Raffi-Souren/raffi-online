@@ -152,7 +152,7 @@ export const device = {
 
 // -------------------------------------------------------------- data ---
 
-const DATA_FILES = ['world', 'blocks', 'props', 'vehicles', 'npcs', 'dialogue', 'missions', 'radio', 'cheats', 'conversations', 'traffic', 'sports', 'movement', 'tapes', 'life', 'street-stories', 'looks', 'finds']
+const DATA_FILES = ['world', 'blocks', 'props', 'vehicles', 'npcs', 'dialogue', 'missions', 'radio', 'cheats', 'conversations', 'traffic', 'sports', 'movement', 'tapes', 'life', 'street-stories', 'regulars', 'looks', 'finds']
 
 export const data = {}
 

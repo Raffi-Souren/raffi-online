@@ -295,8 +295,8 @@ function drawTapeMarkers(ctx, px, pz, cx, cy, scale, reach) {
 
 /** Where open gigs start (gold) and where coffee is (cream), from game/gigs.js and game/life.js. */
 function drawLifeMarkers(ctx, px, pz, cx, cy, scale, reach) {
-  // Street stories: a dot in their colour, ringed when there is something new to hear.
-  for (const person of state.storyMarkers || []) {
+  // Street stories and regulars: a dot in their colour, ringed when there is something new to hear.
+  for (const person of [...(state.storyMarkers || []), ...(state.regularMarkers || [])]) {
     const dx = person.x - px, dz = person.z - pz
     if (Math.hypot(dx, dz) > reach) continue
     const x = cx + dx * scale, y = cy + dz * scale

@@ -81,8 +81,8 @@
     {
       "path": "engine/resident-core.js",
       "art": "Resident clothing and silhouettes",
-      "bytes": 3144,
-      "sha256": "76bb4499d00c6b50892fbfe36d3d97822456986b637202f47564aa8901d8568b"
+      "bytes": 3285,
+      "sha256": "f882e92e526e892c448ea47cb97495dcda7dd0b2eb7d2099bfa2b48aa91c2dee"
     },
     {
       "path": "engine/resident-pose.js",

@@ -3,6 +3,7 @@
  */
 import { data, state, bus, clamp } from './state.js'
 import { hostPlaysStation, normalizeVolume, skateContactSound, smoothClock, stepFootsteps, stepVariation, tireSqueal, vehicleMotorSignature } from './audio-core.js'
+import { createTransport, loopHits } from './loop-core.js'
 
 let context, master, music, engine, ambience, filter, analyser, noise
 let motor, motorGain, motorFilter, windGain, hum, humGain
@@ -15,6 +16,8 @@ let volume = 1, settingsLoaded = false, footstepState = null, lastSurface = null
 let footfalls = 0, lastFootfallAt = -Infinity
 // SET TIME's band while it plays (see startTrack), and the smoothed listening clock.
 let track = null, heard = null
+// A loop whose parts come and go while it plays (see startLoop).
+let loop = null
 const NOTES = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }
 const SCALES = { minor: [0, 2, 3, 5, 7, 8, 10], major: [0, 2, 4, 5, 7, 9, 11], minorPentatonic: [0, 3, 5, 7, 10], hijaz: [0, 1, 4, 5, 7, 8, 10] }
 
@@ -117,7 +120,7 @@ export async function unlockAudio() {
     })
     bus.on('impact', playImpact)
     bus.on('mission-complete', () => playSfx('compliance-clear'))
-    timer = setInterval(() => { schedule(); scheduleTrack() }, Math.max(20, (data.radio.clock.lookaheadMs || 120) / 4))
+    timer = setInterval(() => { schedule(); scheduleTrack(); scheduleLoop() }, Math.max(20, (data.radio.clock.lookaheadMs || 120) / 4))
   }
   if (active && context.state === 'suspended') await context.resume().catch(() => {})
   return context.state === 'running'
@@ -167,7 +170,7 @@ function currentStation() {
 function schedule() {
   if (!context || context.state !== 'running' || !active || muted || volume === 0 || (!state.radio.on && !state.storyPlayingMusic) || (state.paused && !state.storyPlayingMusic)) return
   // A song on the decks has the room; the station waits.
-  if (track) return
+  if (track || loop) return
   const station = currentStation()
   if (!station) return
   // BADCO FM is the desktop's real mix when there is a desktop; the synth is only its standalone fallback.
@@ -211,6 +214,7 @@ export function resetAudioTransport() { stationId = null; step = 0; beatOrigin =
 
 export function audioBeat() {
   if (track && context?.state === 'running') return (context.currentTime - track.origin) * track.spec.bpm / 60
+  if (loop) return loopBeat()
   if (state.storyPlayingMusic || !context || context.state !== 'running' || !state.radio.on || stationId !== data.radio.stations[state.radio.stationIndex]?.id) return null
   return Math.max(0, context.currentTime - beatOrigin) * state.radio.bpm / 60
 }
@@ -293,7 +297,7 @@ function playTrackEvent(event, when) {
 
 /** A pickup can play a few notes from the set without taking over the radio or deck transport. */
 export function playTrackPreview(events, instruments, bpm) {
-  if (!audioAudible() || state.paused || track || hostMusicPlaying) return
+  if (!audioAudible() || state.paused || track || loop || hostMusicPlaying) return
   const preview = context.createGain()
   preview.gain.value = 0.7
   preview.connect(master)
@@ -310,8 +314,146 @@ export function playTrackPreview(events, instruments, bpm) {
 function playInstrument(instrument, event, when, out) {
   if (!instrument) return
   const chord = 1 / Math.sqrt(event.hz.length)
+  const shape = { pan: instrument.pan || 0, rate: event.rate || 1, bright: event.bright || 1 }
   for (const layer of instrument.layers || [instrument]) {
-    for (const hz of event.hz) voice(layer, layer.hz || hz || 220, when + (layer.delay || 0), out, event.gain * chord, { pan: instrument.pan || 0 })
+    for (const hz of event.hz) voice(layer, layer.hz || hz || 220, when + (layer.delay || 0), out, event.gain * chord, shape)
+  }
+}
+
+// ----------------------------------------------------------- a loop ---
+
+/**
+ * A loop you can change while it plays: records tried over a groove, or a song
+ * that gains a part as the lights come back. Every part has its own gain, so
+ * one can come in, drop out or be swapped with the beat never stopping.
+ * `beats` is its length. With no sound it still keeps time (loopBeat), so
+ * whatever is drawn or tapped to it works muted. One plays at a time.
+ */
+export function startLoop({ bpm, beats, instruments, gain = 1, lead = 0.12 }) {
+  stopLoop(0.05)
+  const own = performance.now() / 1000
+  const playing = audioHeardTime() !== null
+  loop = {
+    bpm, beats, instruments, gain, parts: new Map(), bus: null,
+    transport: createTransport(own + lead, playing ? context.currentTime + lead : null),
+  }
+  scheduleLoop()
+}
+
+/** Beats since the loop's first downbeat, as heard now: under zero during its short lead-in. 0 with no loop. */
+export function loopBeat() {
+  if (!loop) return 0
+  return loop.transport.seconds(performance.now() / 1000, audioHeardTime()) * loop.bpm / 60
+}
+
+/** Whether a loop is playing, and which parts are in it. */
+export function loopParts() { return loop ? [...loop.parts.keys()] : null }
+
+/**
+ * Puts a part into the loop at once, in place of whatever it was playing, or
+ * takes it out with `events` null. `events` are { beat, part, gain, hz[] }
+ * with beats inside the loop; `instruments` overrides the loop's own.
+ */
+export function setLoopPart(id, events, { gain = 1, instruments = null } = {}) {
+  if (!loop) return
+  const old = loop.parts.get(id)
+  if (old?.out) hushLoopPart(old)
+  if (!events?.length) { loop.parts.delete(id); return }
+  loop.parts.set(id, { events, gain, instruments, out: null, next: Math.max(0, loopBeat()) })
+  scheduleLoop()
+}
+
+/** Leans on one part's level without touching its notes. */
+export function setLoopLevel(id, gain) {
+  const part = loop?.parts.get(id)
+  if (!part) return
+  part.gain = gain
+  part.out?.gain.setTargetAtTime(gain, context.currentTime, 0.03)
+}
+
+/** One sound from the loop's instruments, now: a pad, a scratch, a tile on the table. */
+export function hitLoop(event, instruments = loop?.instruments) {
+  if (!audioAudible() || state.paused || !instruments) return
+  playInstrument(instruments[event.part], { gain: 1, hz: [null], ...event }, context.currentTime + 0.003, loop?.bus || master)
+}
+
+export function stopLoop(fade = 0.25) {
+  if (!loop) return
+  const { bus } = loop
+  loop = null
+  if (!context || !bus) return
+  bus.gain.cancelScheduledValues(context.currentTime)
+  bus.gain.setTargetAtTime(0, context.currentTime, Math.max(0.005, fade / 3))
+  setTimeout(() => bus.disconnect(), fade * 1000 + 800)
+}
+
+function hushLoopPart(part) {
+  const { out } = part
+  out.gain.cancelScheduledValues(context.currentTime)
+  out.gain.setTargetAtTime(0, context.currentTime, 0.006)
+  setTimeout(() => out.disconnect(), 200)
+}
+
+function scheduleLoop() {
+  if (!loop || !context || context.state !== 'running') return
+  const { transport, beats } = loop
+  transport.seconds(performance.now() / 1000, audioHeardTime())
+  if (!loop.bus) {
+    loop.bus = context.createGain()
+    loop.bus.gain.value = loop.gain
+    loop.bus.connect(master)
+  }
+  const spb = 60 / loop.bpm
+  const now = (context.currentTime - transport.origin) / spb
+  const horizon = now + (data.radio.clock.scheduleAheadSec || 0.22) / spb
+  for (const part of loop.parts.values()) {
+    if (!part.out) {
+      part.out = context.createGain()
+      part.out.gain.value = part.gain
+      part.out.connect(loop.bus)
+    }
+    // A hit that can't start on time is left out rather than played late.
+    const from = Math.max(part.next, now - 0.005 / spb)
+    for (const { event, beat } of loopHits(part.events, beats, from, horizon)) {
+      playInstrument((part.instruments || loop.instruments)[event.part], event, transport.origin + beat * spb, part.out)
+    }
+    part.next = Math.max(part.next, horizon)
+  }
+}
+
+/**
+ * A held chord you can lean on while it sounds: two of them a few cents apart
+ * beat against each other, and lock when they agree. Returns { bend(cents),
+ * level(0..1), stop() }, which do nothing when there is no sound.
+ */
+export function startDrone(hz, { type = 'triangle', gain = 0.05, lpf = 1800, pan = 0 } = {}) {
+  if (!audioAudible()) return { bend() {}, level() {}, stop() {} }
+  const out = context.createGain()
+  const tone = context.createBiquadFilter()
+  tone.frequency.value = lpf
+  out.gain.value = 0
+  let end = tone.connect(out)
+  if (pan && context.createStereoPanner) { const side = context.createStereoPanner(); side.pan.value = pan; end = end.connect(side) }
+  end.connect(master)
+  const reeds = hz.map((note) => {
+    const reed = context.createOscillator()
+    reed.type = type
+    reed.frequency.value = note
+    reed.connect(tone)
+    reed.start()
+    return reed
+  })
+  const full = gain / Math.sqrt(hz.length)
+  out.gain.setTargetAtTime(full, context.currentTime, 0.08)
+  return {
+    bend(cents) { for (const reed of reeds) reed.detune.setTargetAtTime(cents, context.currentTime, 0.02) },
+    level(value) { out.gain.setTargetAtTime(full * clamp(value, 0, 1), context.currentTime, 0.05) },
+    stop() {
+      out.gain.cancelScheduledValues(context.currentTime)
+      out.gain.setTargetAtTime(0, context.currentTime, 0.04)
+      for (const reed of reeds) reed.stop(context.currentTime + 0.4)
+      setTimeout(() => end.disconnect(), 700)
+    },
   }
 }
 
@@ -453,5 +595,5 @@ export function audioSnapshot() {
     analyser.getFloatTimeDomainData(sample)
     rms = Math.sqrt(sample.reduce((sum, value) => sum + value * value, 0) / sample.length)
   }
-  return { supported: !!(window.AudioContext || window.webkitAudioContext), state: context?.state || 'locked', muted, volume: getVolume(), footsteps: footstepState?.total || 0, steps: footfalls, footstepSurface: lastSurface, hostMusicPlaying, station: stationId, step, voices, rms: clamp(rms, 0, 1), scheduled: timer !== null, track: track ? { bar: track.bar, held: track.held, lanes: track.lanes.map((lane) => +lane.gain.value.toFixed(2)) } : null }
+  return { supported: !!(window.AudioContext || window.webkitAudioContext), state: context?.state || 'locked', muted, volume: getVolume(), footsteps: footstepState?.total || 0, steps: footfalls, footstepSurface: lastSurface, hostMusicPlaying, station: stationId, step, voices, rms: clamp(rms, 0, 1), scheduled: timer !== null, track: track ? { bar: track.bar, held: track.held, lanes: track.lanes.map((lane) => +lane.gain.value.toFixed(2)) } : null, loop: loopParts() }
 }

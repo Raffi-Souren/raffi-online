@@ -59,17 +59,18 @@ import {
   initMissions, updateMissions, missionContext, patchContext, practicePatch, startMission,
   focusFirstMission, missionSnapshot, startMissionById, confirmMissionBriefing,
   missionWantsAction, missionActionLabel, noteMissionKick, noteAimLane,
-  completeCrateQuest, failMissionForArrest, leaveMissionRoom, stationOpen,
+  completeCrateQuest, failMissionForArrest, leaveMissionRoom, stationOpen, workContext, askForWork,
 } from '../game/missions.js'
 import { shootoutCamera } from '../game/shootout-view.js'
-import { updateYardLoad } from '../game/yard-load.js'
+import { updateStations } from '../game/stations.js'
+import { initRegulars, regularContext, regularsSnapshot, takeOffer, talkToRegular, updateRegulars } from '../game/regulars.js'
 import { initSideActivities, updateSideActivities, sideActivityOpen } from '../game/side-activities.js'
 import { soundHorn } from '../game/npc-sim.js'
 import { initTraffic, updateTraffic, updateTrafficCabins, trafficSnapshot } from '../game/traffic.js'
 import { prepareDriver, beginDriverHandoff } from './driver-handoff.js'
 import { CRATE_QUEST_MESSAGE, crateQuestContext, isCrateQuestReturn } from '../game/crate-quest-core.js'
 import {
-  initInteriors, enterInterior, exitInterior, interiorDoorContext, interiorSnapshot, activeInterior,
+  initInteriors, enterInterior, exitInterior, interiorDoorContext, interiorSnapshot, activeInterior, interiorById,
 } from '../game/interiors.js'
 import {
   initCompliance, updateCompliance, setComplianceTier, complianceSnapshot, addHeat,
@@ -1152,6 +1153,11 @@ async function boot() {
       if (d) { state.district = d.id; bus.emit('district', d) }
     },
   })
+  // After the rooms, since some of them are indoors.
+  initRegulars({
+    scene: gfx.scene, materials, atlas, room: (id) => interiorById(id)?.group,
+    facts: () => { const { active, completed } = missionSnapshot(); return { active, completed } },
+  })
   initMissions({
     scene: gfx.scene,
     materials,
@@ -1308,7 +1314,7 @@ async function boot() {
     /** The route the minimap is drawing to the current waypoint. */
     route: currentRoute,
     tapes: tapesSnapshot,
-    streetStories: streetStoriesSnapshot, wardrobe: wardrobeSnapshot, street: streetSnapshot, storefronts: storefrontsSnapshot, shops: shopsSnapshot, upstate: upstateSnapshot, dj: djSnapshot, endSet, carDamage: carDamageSnapshot, crashCar: debugCrashCar, carHits: carHitCount, setTime: setTimeSnapshot, playSetTime: debugPlaySetTime, pressSetTime: debugSetTimePress,
+    streetStories: streetStoriesSnapshot, regulars: regularsSnapshot, wardrobe: wardrobeSnapshot, street: streetSnapshot, storefronts: storefrontsSnapshot, shops: shopsSnapshot, upstate: upstateSnapshot, dj: djSnapshot, endSet, carDamage: carDamageSnapshot, crashCar: debugCrashCar, carHits: carHitCount, setTime: setTimeSnapshot, playSetTime: debugPlaySetTime, pressSetTime: debugSetTimePress,
     labFronts: labFrontsSnapshot,
     arcadeStops: () => embedded ? ARCADE.map(stop => ({ ...stop })) : [],
     life: lifeSnapshot,
@@ -1556,7 +1562,7 @@ function loop(now) {
   updateLoftKeeper(state.paused ? 0 : dt, player.traversal?.route)
   if (stationOpen()) {
     simulation.reset()
-    updateYardLoad(realDt)
+    updateStations(realDt)
     updateAudio({ dialogue: true, vehicle: null })
     endInputFrame()
     return
@@ -1662,7 +1668,7 @@ function loop(now) {
     const ctx = aboveStreet
       ? contextAction([], player.traversal.grounded ? [loftKeeperContext()] : [])
       : ['club-floor', 'mainframe', 'pitch'].includes(state.interior?.id) ? contextAction([], [state.interior.id === 'club-floor' && clubContext(), patchContext(), door])
-      : contextAction(world.vehicles, [recordShopQuest(), world.school.context(), storyContext(), sportsContext(), printStudioContext(), offer, transitAction(), offer?.atDoor ? null : door, labFrontContext(), newsstandContext(), storefrontContext(), shopContext(), digContext(), boothContext(), gigContext(), coffeeContext(), streetStoryContext(), lastRecordContext(), raceCabinetContext(arcadeContext(state, embedded)), riverContext(state, world.riverStop)])
+      : contextAction(world.vehicles, [workContext(), regularContext(), recordShopQuest(), world.school.context(), storyContext(), sportsContext(), printStudioContext(), offer, transitAction(), offer?.atDoor ? null : door, labFrontContext(), newsstandContext(), storefrontContext(), shopContext(), digContext(), boothContext(), gigContext(), coffeeContext(), streetStoryContext(), lastRecordContext(), raceCabinetContext(arcadeContext(state, embedded)), riverContext(state, world.riverStop)])
     const controls = player.vehicle?.controls
     const dialogueBlocking = isDialogueBlocking()
     const missionAction = missionActionLabel()
@@ -1755,6 +1761,9 @@ function loop(now) {
         else if (ctx.kind === 'gig') { const problem = startGig(ctx.target); if (problem) toast(problem, 3) }
         else if (ctx.kind === 'coffee') buyCoffee()
         else if (ctx.kind === 'street-story') talkToStreetStory(ctx.target)
+        else if (ctx.kind === 'work') askForWork(ctx.target)
+        else if (ctx.kind === 'regular') talkToRegular(ctx.target)
+        else if (ctx.kind === 'regular-offer') takeOffer(ctx.target)
         else if (ctx.kind === 'shop') openShopPanel(ctx.target)
         else if (ctx.kind === 'train') void rideTrain('up')
         else if (ctx.kind === 'train-back') void rideTrain('home')
@@ -1794,6 +1803,7 @@ function loop(now) {
           updateTapes()
           updateStreetStories(dt)
         }
+        updateRegulars(dt)
         updateLife(dt, state.mode === 'vehicle' ? player.vehicle?.kind || 'car' : null)
         updateGigs(dt)
       }

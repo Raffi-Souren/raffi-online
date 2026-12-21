@@ -41,7 +41,8 @@ function belongsTo(object, root) {
  */
 export function hideExteriorEntities(root, playerRoot = null, hidden = new Set()) {
   root?.traverse((object) => {
-    if (!object.visible || !isExteriorEntity(object) || belongsTo(object, playerRoot)) return
+    // People who belong to a room stay in it.
+    if (!object.visible || object.userData?.room || !isExteriorEntity(object) || belongsTo(object, playerRoot)) return
     object.visible = false
     hidden.add(object)
   })
