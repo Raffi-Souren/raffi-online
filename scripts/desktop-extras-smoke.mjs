@@ -311,6 +311,12 @@ try {
     await shelf.getByRole("link", { name: /Naomi Campbell/ }).waitFor()
     assert.equal(await shelf.getByRole("link").count(), 2)
     assert.ok(await shelf.evaluate(node => node.scrollWidth <= node.clientWidth + 1), "lecture shelf fits narrow phones")
+    const serialLines = await shelf.locator("article h3 > span").first().evaluate(serial => {
+      const range = document.createRange()
+      range.selectNodeContents(serial)
+      return new Set(Array.from(range.getClientRects(), rect => rect.top)).size
+    })
+    assert.equal(serialLines, 1, "the two-digit lesson number stays together on a narrow phone")
     await page.screenshot({ path: `${out}/lectures-collected.png` })
     const paths = shelf.getByRole("group", { name: "Night School paths" }).getByRole("button")
     assert.equal(await paths.count(), 3)

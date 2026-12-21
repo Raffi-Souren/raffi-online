@@ -125,7 +125,7 @@ export default function LectureShelf({ onVisit }: { onVisit: VisitLesson }) {
       </div>
       <article ref={lesson} tabIndex={-1} aria-label={showing.title} style={{ border: "2px solid " + ink, borderRadius: 5, overflow: "hidden", background: "white" }}>
         <h3 style={{ display: "flex", alignItems: "center", background: yellow, fontWeight: 800, fontSize: 19, lineHeight: 1.2 }}>
-          <span style={{ alignSelf: "stretch", display: "grid", placeItems: "center", color: ink, fontWeight: 800, fontSize: 17, padding: "10px 12px", borderRight: "2px dashed #947a2d" }}>{serial(LECTURES.indexOf(showing))}</span>
+          <span style={{ alignSelf: "stretch", flexShrink: 0, whiteSpace: "nowrap", display: "grid", placeItems: "center", color: ink, fontWeight: 800, fontSize: 17, padding: "10px 12px", borderRight: "2px dashed #947a2d" }}>{serial(LECTURES.indexOf(showing))}</span>
           <span style={{ padding: "10px 12px" }}>{showing.title}</span>
         </h3>
         <p style={{ fontSize: 15, lineHeight: 1.4, fontWeight: 600, padding: "12px 14px" }}>{showing.question}</p>
