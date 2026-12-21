@@ -361,6 +361,7 @@ try {
     assert.ok(await shelf.evaluate(node => node.scrollWidth <= node.clientWidth + 1), "earned mural fits at 320px")
     await print.screenshot({ path: `${out}/mural-signed.png` })
     // A card taught in the World reads the World's own notebook as its receipt.
+    await shelf.getByRole("group", { name: "Night School paths" }).getByRole("button", { name: /Sound/ }).tap()
     await shelf.getByRole("button", { name: /The part that fits/ }).tap()
     await shelf.getByRole("button", { name: "Go to Crate Dig" }).waitFor()
     await page.evaluate(() => localStorage.setItem("raffi-world:notes:v1", JSON.stringify({ version: 1, notes: ["break"], read: [], jobs: {} })))
