@@ -11,7 +11,16 @@
   white-space: nowrap;
 }
 #courier[data-alert] { color: #ffca7c; }
-#courier[data-request] { color: #7cf29c; }
+#courier[data-request] { color: #7cf29c; position: relative; }
+#courier[data-request]::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 -2px;
+  height: 2px;
+  background: currentColor;
+  transform: scaleX(var(--tuned, 0));
+  transform-origin: left;
+}
 #courier b { color: #fff8e6; }
 
 /* A portrait phone has 62px above the map. Keep the two-line objective

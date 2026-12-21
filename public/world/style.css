@@ -1441,10 +1441,12 @@ body.photo-mode #hud, body.photo-mode #side-activities { visibility: hidden; }
 #hud :is(#btn-zoom-in, #btn-zoom-out, #btn-radio, #btn-cam, #game-question, #btn-phone, .hud-top-right, .hud-top-left) {
   transition: opacity 0.3s ease, visibility 0s linear 0s;
 }
-#hud[data-quiet~="secondary"] :is(#btn-zoom-in, #btn-zoom-out, #btn-radio, #btn-cam, #game-question),
+/* A moving player still needs the handoff cue and the engineer's radio. */
+#hud[data-quiet~="secondary"] :is(#btn-zoom-in, #btn-zoom-out, #btn-cam, #game-question),
+#hud[data-quiet~="secondary"]:not(:has(#courier[data-request])) #btn-radio,
 #hud[data-quiet~="phone"] #btn-phone,
 #hud[data-quiet~="heat"] .hud-top-right,
-#hud[data-quiet~="objective"] .hud-top-left:has(#district-name[hidden]) {
+#hud[data-quiet~="objective"] .hud-top-left:has(#district-name[hidden]):not(:has(#courier)) {
   opacity: 0;
   visibility: hidden;
   pointer-events: none;

@@ -173,6 +173,52 @@ async function driveTo(page, point, approachSpeed = 6) {
   }, { ...point, speed: approachSpeed })
 }
 
+async function playRequest(page, touch) {
+  // Let the passenger settle in with the loaner parked. Use the actual
+  // station control and the same one-second confirmation as a player.
+  const request = await page.evaluate(async () => {
+    const { player } = await import('/world/game/player.js')
+    const { data, state } = await import('/world/engine/state.js')
+    const { updateMissions } = await import('/world/game/missions.js')
+    player.vehicle.speed = 0
+    const cue = () => document.querySelector('#courier[data-request] span')?.textContent
+    for (let i = 0; i < 9 * 60 && !cue(); i++) updateMissions(1 / 60)
+    const wanted = cue()?.match(/^Play (\w+) · \d+s$/)?.[1]
+    const stations = data.radio.stations.filter(s => s.unlocked)
+    const target = stations.find(s => s.id === wanted)
+    if (!target || target.talkStation) throw new Error('Invalid engineer request: ' + cue())
+    const current = stations.indexOf(data.radio.stations[state.radio.stationIndex])
+    const taps = (stations.indexOf(target) - current + stations.length) % stations.length || stations.length
+    return { wanted, taps }
+  })
+  if (touch) {
+    // Reproduce the quiet HUD after several seconds of driving, even on
+    // runners too slow to steer through the neighbourhood in real time.
+    const usable = await page.evaluate(() => {
+      const hud = document.getElementById('hud')
+      const prior = hud.dataset.quiet
+      hud.dataset.quiet = 'secondary objective'
+      const radio = getComputedStyle(document.getElementById('btn-radio')).pointerEvents
+      const cue = document.getElementById('courier')
+      const fits = cue.scrollWidth <= cue.clientWidth + 1
+      if (prior == null) delete hud.dataset.quiet
+      else hud.dataset.quiet = prior
+      return radio !== 'none' && fits
+    })
+    assert.ok(usable, 'Slow Jam needs a tappable radio and a readable request while moving')
+  }
+  await page.screenshot({ path: OUT + (touch ? '/slow-jam-touch.png' : '/slow-jam-request.png') })
+  for (let i = 0; i < request.taps; i++) {
+    if (touch) {
+      await page.locator('#btn-radio').tap()
+      await frames(page)
+    } else await pressKey(page, 'r')
+  }
+  await page.waitForFunction(() => document.querySelector('#courier span')?.textContent === 'Request played',
+    null, { timeout: 15_000 })
+  report.checks.push('Slow Jam tuned ' + request.wanted + ' using ' + (touch ? 'RADIO' : 'R'))
+}
+
 // Traverse with the same movement, collision and objective calls as the
 // game. Step synchronously so the CI GPU speed cannot alter steering timing.
 async function walkVault(page, points) {
@@ -475,6 +521,7 @@ try {
   await driveTo(page, escort.from)
   snap = await page.evaluate(() => window.RAFFI_WORLD.missionSnapshot())
   assert.equal(snap.escortBoarded, true, 'escort did not board: ' + JSON.stringify(snap))
+  await playRequest(page, MOBILE)
   await driveTo(page, escort.to)
   await finishDialogue(page)
   snap = await page.evaluate(() => window.RAFFI_WORLD.missionSnapshot())
@@ -667,6 +714,17 @@ try {
   assert.equal(afterPractice.offered, beforePractice.offered)
   assert.equal(afterPractice.interior, null)
   report.checks.push('Touch practice clears street lines, save during a drill, leave vault, cancel crane, shoot three penalties without earning campaign credit')
+
+  // Reuse the phone session after verifying the drills left progress alone.
+  assert.ok(await page.evaluate(() => window.RAFFI_WORLD.startMissionById('escort')))
+  await finishDialogue(page)
+  const loaner = missions.missions.find(m => m.id === 'escort').startVehicle.at
+  await page.evaluate(({ x, z }) => window.RAFFI_WORLD.teleport(x - 2.2, z), loaner)
+  await frames(page)
+  await button.tap()
+  await frames(page)
+  await driveTo(page, escort.from)
+  await playRequest(page, true)
 
   const realErrors = errors.filter((item) => !item.includes('favicon'))
   assert.equal(realErrors.length, 0, 'browser errors: ' + realErrors.join(' | '))

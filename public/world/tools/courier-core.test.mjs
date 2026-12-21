@@ -164,6 +164,9 @@ test('SLOW JAM: the engineer asks twice, a played request lifts comfort and adds
   scoreDrive(run, { ...car, longitudinalAccel: -12 }, 3, radio)
   const shaken = run.courier.quality
   assert.ok(shaken < .8)
+  for (let i = 0; i < 59; i++) {
+    assert.equal(scoreDrive(run, car, tick, { ...radio, station: first }).event, null)
+  }
   score = scoreDrive(run, car, tick, { ...radio, station: first })
   assert.deepEqual(score.event, { type: 'played', station: first })
   assert.ok(score.quality > shaken + .11, 'the request did not settle the passenger')
@@ -201,4 +204,92 @@ test('SLOW JAM requests never ask for what is playing and vary with the ride clo
   stepMissionRun(run, { mode: 'vehicle', vehicleId: car.mesh.id, ...run.escort.from }, tick)
   for (let t = 0; t < 60; t++) assert.equal(scoreDrive(run, car, 1, { on: true, station: 'SUNS', choices: ['SUNS'] }).event, null)
   assert.equal(run.courier.requests.asked, 0)
+})
+
+function rideHome() {
+  const run = start('escort')
+  stepMissionRun(run, { mode: 'vehicle', vehicleId: car.mesh.id, ...run.escort.from }, tick)
+  const radio = { on: true, station: 'SUNS', choices: ['WGRD', 'SUNS', 'MNFR'] }
+  return { run, radio }
+}
+
+test('SLOW JAM credits one uninterrupted second in the right car, even with muted sound', () => {
+  for (const hz of [30, 60, 120]) {
+    const { run, radio } = rideHome()
+    const score = scoreDrive(run, car, REQUEST_AFTER, radio)
+    const tuned = { ...radio, station: score.requests.want, volume: 0 }
+    assert.ok(tuned.station)
+    for (const [ride, other] of [[car, radio], [car, { ...tuned, on: false }], [null, tuned], [{ ...car, mesh: { id: 45 } }, tuned]]) {
+      scoreDrive(run, car, .85, tuned)
+      scoreDrive(run, ride, tick, other)
+      assert.equal(score.requests.played, 0, 'scrolling past the station counted')
+    }
+    for (let frame = 1; frame < hz; frame++) {
+      scoreDrive(run, car, 1 / hz, tuned)
+      assert.equal(score.requests.played, 0)
+    }
+    assert.equal(scoreDrive(run, car, 1 / hz, tuned).event.type, 'played')
+    assert.equal(score.requests.played, 1)
+    assert.equal(scoreDrive(run, car, 2, tuned).event, null)
+    stepMissionRun(run, { mode: 'vehicle', vehicleId: car.mesh.id, ...run.escort.to }, tick)
+    assert.equal(claimTip(run), 23)
+    assert.equal(claimTip(run), 0)
+  }
+})
+
+test('SLOW JAM times the second request to the remaining road after a missed cue', () => {
+  const { run, radio } = rideHome()
+  const score = scoreDrive(run, car, REQUEST_AFTER, radio)
+  const first = score.requests.want
+  scoreDrive(run, car, REQUEST_WINDOW, radio)
+  assert.equal(score.event.type, 'lapsed')
+  const approaching = { ...car, x: run.escort.to.x + 350, z: run.escort.to.z }
+  assert.equal(scoreDrive(run, approaching, 1, radio).event, null, 'the engineer talked over the missed request')
+  scoreDrive(run, approaching, 5, radio)
+  assert.equal(score.event?.type, 'request')
+  assert.notEqual(score.requests.want, first)
+  assert.equal(score.requests.timer, REQUEST_WINDOW)
+})
+
+test('SLOW JAM does not start a request near home, on the arrival tick or at the deadline', () => {
+  for (const stop of ['near', 'there', 'timeout']) {
+    const { run, radio } = rideHome()
+    const ride = { ...car, ...run.escort.to }
+    if (stop === 'near') ride.x += 60
+    if (stop === 'timeout') {
+      Object.assign(ride, run.escort.from)
+      run.elapsed = run.mission.targetSeconds - 3
+    }
+    const score = scoreDrive(run, ride, REQUEST_AFTER, radio)
+    assert.equal(score.event, null, stop)
+    assert.equal(score.requests.asked, 0)
+  }
+  const { run, radio } = rideHome()
+  scoreDrive(run, car, REQUEST_AFTER, radio)
+  scoreDrive(run, car, REQUEST_WINDOW, radio)
+  assert.equal(scoreDrive(run, { ...car, ...run.escort.to }, REQUEST_GAP, radio).event, null)
+})
+
+test('SLOW JAM waits for a fresh choice after a missed request on a two-station radio', () => {
+  const { run, radio } = rideHome()
+  radio.choices = ['WGRD', 'SUNS']
+  const score = scoreDrive(run, car, REQUEST_AFTER, radio)
+  assert.equal(score.requests.want, 'WGRD')
+  scoreDrive(run, car, REQUEST_WINDOW, radio)
+  scoreDrive(run, car, REQUEST_GAP, radio)
+  assert.equal(score.requests.want, null)
+  assert.equal(score.requests.asked, 1)
+  radio.station = 'WGRD'
+  scoreDrive(run, car, REQUEST_GAP, radio)
+  assert.equal(score.requests.want, 'SUNS')
+})
+
+test('SLOW JAM cannot bank a partial listen by staying tuned beyond the deadline', () => {
+  const { run, radio } = rideHome()
+  const score = scoreDrive(run, car, REQUEST_AFTER, radio)
+  const tuned = { ...radio, station: score.requests.want }
+  scoreDrive(run, car, REQUEST_WINDOW - .5, radio)
+  scoreDrive(run, car, 1, tuned)
+  assert.equal(score.event.type, 'lapsed')
+  assert.equal(score.requests.played, 0)
 })

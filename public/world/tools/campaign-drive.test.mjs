@@ -72,8 +72,15 @@ function drivingLine(start, corners) {
 
 const clamp = (x, min = -1) => Math.min(1, Math.max(min, x))
 const dt = 1 / 60
-for (const mission of data.missions.missions.filter(m => m.startVehicle)) {
-  test(mission.id + ' can be driven in the loaner before time runs out', () => {
+const routes = data.missions.missions.filter(m => m.startVehicle)
+for (const mission of routes) checkRoute(mission)
+checkRoute(routes.find(m => m.id === 'escort'), true)
+
+function checkRoute(mission, fastRide = false) {
+  test(fastRide ? 'Slow Jam leaves time to tune after missing the first request at 49 mph'
+    : mission.id + ' can be driven in the loaner before time runs out', () => {
+    const radio = fastRide ? { on: true, station: 'SUNS', choices: ['WGRD', 'SUNS', 'MNFR'] } : null
+    let secondAt = null
     const { at, yaw, archetype } = mission.startVehicle
     const v = spawnVehicle(new THREE.Scene(), { actor: new THREE.MeshBasicMaterial() }, atlas,
       archetype, at.x, at.z, yaw, 'mission:' + mission.id)
@@ -88,7 +95,7 @@ for (const mission of data.missions.missions.filter(m => m.startVehicle)) {
       const aim = sample(d + Math.max(5, Math.round(v.speed * .45)))
       const angle = Math.atan2(aim.x - v.x, aim.z - v.z) - v.yaw
       const steer = clamp(Math.atan2(Math.sin(angle), Math.cos(angle)) * 3.4 - v.angularVel * .2)
-      let pace = run.collect ? 15 : run.escort ? 17 : 23
+      let pace = fastRide ? 21.9 : run.collect ? 15 : run.escort ? 17 : 23
       // Anticipate bends and aim for a clean handoff before the lobby radius.
       for (let i = 2; i < 48; i += 2) {
         const a = sample(d + i - 2), b = sample(d + i + 4)
@@ -102,7 +109,9 @@ for (const mission of data.missions.missions.filter(m => m.startVehicle)) {
       const throttle = clamp((pace - v.speed) * 1.5, 0)
       const brake = clamp((v.speed - pace) * .95, 0)
       stepVehicle(v, v.handling, { throttle, brake, steer, serviceBrake: true }, dt, collision)
-      scoreDrive(run, v, dt)
+      const score = scoreDrive(run, v, dt, radio)
+      if (fastRide && score?.event?.type === 'request' && !score.event.first) secondAt = run.elapsed
+      if (secondAt !== null && run.elapsed >= secondAt + 10 && score.requests.want) radio.station = score.requests.want
       const actor = { x: v.x, z: v.z, speed: v.speed, mode: 'vehicle', vehicleKind: v.kind,
         vehicleId: v.mesh.id, compliance: run.evade && k < 200 ? 5 : 0 }
       const events = stepMissionRun(run, actor, dt)
@@ -118,6 +127,10 @@ for (const mission of data.missions.missions.filter(m => m.startVehicle)) {
     assert.equal(run.status, 'complete', 'Stopped at ' + v.x + ', ' + v.z)
     if (run.collect) assert.equal(run.collectedIndexes.length, 6)
     if (run.station) assert.equal(run.station.cleared, true)
+    if (fastRide) {
+      assert.ok(secondAt !== null && run.elapsed - secondAt >= 15)
+      assert.equal(run.courier.requests.played, 1)
+    }
     // Four smooth handoffs in a row: $4 + $5 + $6 + $7.
     if (mission.id === 'deal-clock') assert.equal(claimTip(run), 22)
     if (mission.id === 'yard-run' || run.escort) assert.ok(claimTip(run) > 0)
