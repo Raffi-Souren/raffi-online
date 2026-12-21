@@ -16,7 +16,7 @@
       "note": "break",
       "stickers": [
         { "id": "done", "name": "CRATE DIGGER", "how": "Finish the job" },
-        { "id": "cool", "name": "NO TICKETS", "how": "Never go over Heat 1", "most": { "heat": 1 } },
+        { "id": "clean", "name": "GOLDEN EARS", "how": "Six parts, first try each", "least": { "clean": 6 } },
         { "id": "fast", "name": "BEFORE CLOSING", "how": "Done with 1:30 on the clock", "most": { "seconds": 270 } }
       ]
     },
@@ -89,6 +89,11 @@
       "next": [{ "label": "Back to the shop", "at": { "x": -60, "z": 112 }, "to": "B-SIDE RECORDS" }],
       "read": { "label": "Read about that night", "from": "NPR", "url": "https://www.npr.org/2023/07/11/1186407223/50-years-ago-teenagers-partied-in-the-bronx-and-gave-rise-to-hip-hop" }
     },
+    {"id": "pocket", "title": "The pocket", "who": "Bea, B-Side Records", "did": "You found the part that sat right in the groove.", "why": "Players call it the pocket: you hold the groove and never rush it or slow it down.", "next": [{"label": "Dig another crate at B-Side", "at": {"x": -60, "z": 112}, "to": "B-SIDE RECORDS"}], "read": {"label": "Hear Greg Phillinganes explain it", "from": "Red Bull Music Academy", "url": "https://www.redbullmusicacademy.com/lectures/greg-phillinganes-lecture/"}},
+    {"id": "subdivide", "title": "One e and a", "who": "Otis, behind Union St", "did": "You tapped Otis’s part back to him.", "why": "Say “one e and a” and you have cut a beat into four. Drummers count it so the fast parts land on time.", "next": [{"label": "Go sit with Otis", "at": {"x": -61.1, "z": 143}, "to": "OTIS"}]},
+    {"id": "call", "title": "Call and answer", "who": "Lonnie, behind The Club", "did": "You answered the horn.", "why": "One voice asks and the crowd answers. Church, work songs, jazz and hip-hop all run on it.", "next": [{"label": "Find Lonnie by The Club", "at": {"x": 148, "z": 205}, "to": "LONNIE"}]},
+    {"id": "beating", "title": "Chase the wobble", "who": "Winston, the subway plaza", "did": "You tuned an organ by ear.", "why": "Two notes that nearly match pulse against each other. Turn the key until the pulse slows to a stop, and they match.", "next": [{"label": "Back to Winston", "at": {"x": 170, "z": -127.4}, "to": "WINSTON"}]},
+    {"id": "scratch", "title": "The first scratch", "who": "Tasha, the Bowl", "did": "You cut the record in time.", "why": "Grand Wizzard Theodore found this sound as a kid in the Bronx. He was holding a record still while his mother talked to him.", "next": [{"label": "Find Tasha at the Bowl", "at": {"x": -248, "z": 192}, "to": "TASHA"}], "read": {"label": "Theodore tells it himself", "from": "Red Bull Music Academy Daily", "url": "https://daily.redbullmusicacademy.com/2017/03/grand-wizard-theodore-interview"}},
     {
       "id": "phrase", "title": "Count to eight", "who": "Lena, The Club",
       "did": "You played 32 bars and kept the room.",

@@ -13,6 +13,9 @@ const midiHz = (midi) => 440 * 2 ** ((midi - 69) / 12)
 /** A note of the song's scale, in semitones from its key, at an instrument's own octave. */
 const pitch = (part, semitones) => midiHz(SONG.key + (INSTRUMENTS[part]?.octave || 0) + semitones)
 
+/** The same shuffle for the same words: a day, a run, a name. */
+const seeded = (words) => makeSeededRng([...String(words)].reduce((hash, char) => Math.imul(hash ^ char.codePointAt(0), 16777619), 2166136261))
+
 export function shuffled(list, rng) {
   const out = [...list]
   for (let i = out.length - 1; i > 0; i--) {
@@ -111,7 +114,7 @@ export const takeLoop = (line) => [0, 8].flatMap((turn) => line.map(([step, note
 
 /** Bea's back crate: four real rarities and Ray's three white labels, `white-0` to `white-2`. */
 export function makeTakes(records, seed) {
-  const rng = makeSeededRng(seed)
+  const rng = seeded(seed)
   const whites = shuffled(['right', 'late', 'sour'], rng).map((take, i) => ({ art: 'white-' + i, take }))
   const strangers = shuffled(records, rng).slice(0, 4).map((id) => ({ art: id }))
   // Never open on an answer: the first thing you see is something you would stop for anyway.
@@ -126,7 +129,7 @@ export function makeTakes(records, seed) {
  * is always `hops` jackets, whatever else is in the box.
  */
 export function makeChain(jackets, seed, { hops = 3, size = 8 } = {}) {
-  const rng = makeSeededRng(seed)
+  const rng = seeded(seed)
   const [...ids] = shuffled(jackets, rng).slice(0, size - 1)
   const trail = ids.slice(0, hops)
   const rest = ids.slice(hops)
@@ -214,7 +217,7 @@ export function tapEcho(echo, pad, beat) {
 // ---------------------------------------------------- Tasha: by hand ---
 
 /** Following her line: how close the hand has to be, and how much of eight beats has to be on it. */
-export const TRACE = { reach: 0.42, pass: 0.55, clean: 0.8, beats: 8 }
+export const TRACE = { reach: 0.5, pass: 0.55, clean: 0.8, beats: 8 }
 
 export function createTrace(beat) {
   return { start: nextBar(beat, 2), on: 0, total: 0, passes: 0, best: 0, done: false }
@@ -377,7 +380,7 @@ export function stepMix(mix, beat) {
 // ----------------------------------------------------- what you take home ---
 
 export const CRATE_KEY = 'raffi-world:crate:v1'
-export const emptyCrate = () => ({ version: 1, sides: [], answer: null, finds: [], day: null, digs: 0, spin: true })
+export const emptyCrate = () => ({ version: 1, sides: [], flips: [], answer: null, finds: [], day: null, digs: 0 })
 
 /** The crate as saved, or as much of it as makes sense. `records` are the ids there are to find. */
 export function readCrate(raw, records) {
@@ -387,12 +390,13 @@ export function readCrate(raw, records) {
   if (!saved || typeof saved !== 'object' || saved.version !== 1) return crate
   const list = (value) => (Array.isArray(value) ? value : [])
   crate.sides = [...new Set(list(saved.sides).filter((side) => Number.isInteger(side) && side >= 0 && side < PARTS.length))].sort()
+  // A part can only be turned over once its other side has been earned.
+  crate.flips = [...new Set(list(saved.flips).filter((side) => crate.sides.includes(side)))].sort()
   crate.finds = [...new Set(list(saved.finds).filter((id) => records.includes(id)))]
   const answer = list(saved.answer).filter((note) => Array.isArray(note) && Number.isInteger(note[0]) && note[0] >= 0 && note[0] < 16 && WINDOWS[note[1]]).slice(0, 10)
   crate.answer = answer.length ? answer : null
   crate.day = /^\d{4}-\d\d-\d\d$/.test(saved.day) ? saved.day : null
   crate.digs = Number.isInteger(saved.digs) && saved.digs > 0 ? Math.min(saved.digs, 100_000) : 0
-  crate.spin = saved.spin !== false
   return crate
 }
 
@@ -425,7 +429,7 @@ export function instrumentsFor(sides, base = INSTRUMENTS) {
 export const PATIENCE = 30
 /** Three people who can't remember what it's called. The same three for everybody, all day. */
 export function makeCustomers(records, day, { customers = 3, size = 10 } = {}) {
-  const rng = makeSeededRng('closing:' + day)
+  const rng = seeded('closing:' + day)
   const crate = shuffled(records, rng).slice(0, size)
   return { crate, wants: shuffled(crate, rng).slice(0, customers) }
 }

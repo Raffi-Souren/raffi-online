@@ -436,17 +436,12 @@
     "m-crate-dig-start": {
       "voice": "clerk",
       "speaker": "clerk",
-      "text": "Six sleeves, one track. Borrow my scooter out front or take your own ride. Bring me all six in any order and I’ll get you a set."
-    },
-    "m-crate-dig-pick": {
-      "voice": "clerk",
-      "speaker": "clerk",
-      "text": "That's one."
+      "text": "Six pressings of one song, one part on each. My father’s is inside with me. The people who played the rest still have theirs. Take my scooter, any order."
     },
     "m-crate-dig-win": {
       "voice": "clerk",
       "speaker": "clerk",
-      "text": "Union St Strut, all six parts. Your stations are open. I left a pressing at home. You’re on at the club."
+      "text": "Union St Strut, all of it, in one room. I left a pressing at your place. You’re on at the club, so go play it for people."
     },
     "m-set-time-start": {
       "voice": "dj",

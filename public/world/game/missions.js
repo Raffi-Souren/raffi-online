@@ -33,6 +33,7 @@ import { postRegular, releaseRegulars } from './regulars.js'
 import { openShootoutView, updateShootoutView, closeShootoutView } from './shootout-view.js'
 import { stepCourier, courierStop, closeCourier, finishCourier } from './courier.js'
 import { foundPressing, closePressing } from './pressing.js'
+import { digCrate, digWorkDone, earnedSides, flippedSides } from './dig.js'
 import { updatePassenger, clearPassenger as releasePassenger } from './passenger.js'
 import { openSetTime, closeSetTime, isSetTimeOpen } from './set-time.js'
 import { creditJobs, finishJob, showSlip, tellNotes } from './field-notes.js'
@@ -350,6 +351,7 @@ function beginSet(mission) {
   openSetTime({
     bars: run.rhythm.bars || 32,
     venue: room?.spec.name || 'THE CLUB',
+    sides: flippedSides(),
     onEnd: (summary) => { if (run?.mission.id === mission.id) setOutcome = summary },
   })
 }
@@ -434,7 +436,7 @@ function workStation(station) {
     teleportPlayer(state.player.x, state.player.z, state.player.yaw)
   }
   const point = (station.stage === 'collect' ? run.collect : run.route).points[station.index]
-  openStation(station.type, { run, stage: station.stage || 'route', index: station.index, point }, result => {
+  openStation(station.type, { run, stage: station.stage || 'route', index: station.index, point, answer: digCrate().answer, seed: run.digSeed ??= 'dig:' + state.time.toFixed(2) }, result => {
     if (job !== run || !station.open) return
     resetInput()
     station.open = false
@@ -447,6 +449,7 @@ function workStation(station) {
     }
     station.cleared = true
     run.work[stopKey(station.stage || 'route', station.index)] = result
+    digWorkDone(result)
     if (station.type === 'load' && run.mission.id === 'yard-run') {
       run.loadQuality = result.quality
       run.courier = null
@@ -530,7 +533,8 @@ function handleEvent(event) {
     }
     case 'collect':
       hidePickup(event.index)
-      foundPressing(event.index, run.collectedIndexes.length)
+      // The part itself starts going round as you leave, so no preview over it.
+      foundPressing(event.index, run.collectedIndexes.length, { quiet: true })
       pointToNextStop()
       break
     case 'collect-complete':
@@ -656,7 +660,7 @@ function completeMission(line) {
   for (const id of mission.reward?.unlocks || []) unlocked.add(id)
   const stations = unlockRadio(mission.reward?.radioUnlock || [])
   const endCard = !!mission.reward?.endCard
-  finishJob(run, { tip, opened: [...availableMissions().filter(m => !before.has(m.id)).map(m => m.name), ...stations] })
+  finishJob(run, { tip, opened: [...earnedSides(run.work), ...availableMissions().filter(m => !before.has(m.id)).map(m => m.name), ...stations] })
   teardownRun()
   encore = null
   setMarker(null)

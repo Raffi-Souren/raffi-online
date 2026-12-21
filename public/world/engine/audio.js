@@ -395,7 +395,7 @@ function hushLoopPart(part) {
 }
 
 function scheduleLoop() {
-  if (!loop || !context || context.state !== 'running') return
+  if (!loop || !context || context.state !== 'running' || state.paused) return
   const { transport, beats } = loop
   transport.seconds(performance.now() / 1000, audioHeardTime())
   if (!loop.bus) {
@@ -545,7 +545,7 @@ export function updateAudio({ dialogue = false, vehicle = null } = {}) {
   squealFilter.Q.setTargetAtTime(contact.q, now, .025)
   squealGain.gain.setTargetAtTime(riding && vehicle.kind !== 'scooter' ? contact.gain : 0, now, board ? .012 : .035)
   filter.frequency.setTargetAtTime(mounted ? 11000 : data.radio.mix.outOfVehicleMuffle.hz, now, 0.2)
-  music.gain.setTargetAtTime((state.storyPlayingMusic || (!state.paused && state.radio.on)) && !hostMusicPlaying ? (dialogue ? data.radio.mix.duckUnderDialogue : 1) : 0, now, dialogue ? 0.08 : 0.3)
+  music.gain.setTargetAtTime((state.storyPlayingMusic || (!state.paused && state.radio.on)) && !hostMusicPlaying && !loop ? (dialogue ? data.radio.mix.duckUnderDialogue : 1) : 0, now, dialogue ? 0.08 : 0.3)
 }
 
 export function playSfx(id, { gain = 1, rate = 1, bright = 1, pan = 0 } = {}) {

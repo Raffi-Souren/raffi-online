@@ -194,6 +194,9 @@ test('CRATE DIG ignores the store until every record is collected', () => {
   const run = of(crateDig)
   const store = crateDig.objectives.find((item) => item.kind === 'goto').points[0]
   stepMissionRun(run, { mode: 'foot', x: store.x, z: store.z }, 1)
+  // Asking Bea at the counter gets you her father's part, never the mix.
+  const asked = { mode: 'foot', ...store.room, room: 'b-side', ask: 'route:0' }
+  assert.deepEqual(stepMissionRun(run, asked, 1), [])
   assert.equal(run.status, 'active')
   assert.deepEqual(run.completedPointIndexes, [])
 })
@@ -202,14 +205,24 @@ test('CRATE DIG collects each record once and then requires the store return', (
   const run = of(crateDig)
   const collect = crateDig.objectives.find((item) => item.kind === 'collect')
   const store = crateDig.objectives.find((item) => item.kind === 'goto').points[0]
-  for (const point of collect.points) {
-    const events = stepMissionRun(run, { mode: 'foot', x: point.x, z: point.z }, 0.2)
-    assert.equal(events.some((event) => event.type === 'collect'), true)
+  // Each part belongs to somebody: you ask, you do the work, and then it is yours.
+  const visit = (stage, index, point) => {
+    const here = { mode: 'foot', ...(point.room ? { ...point.room, room: point.room.id } : { x: point.x, z: point.z }) }
+    assert.deepEqual(stepMissionRun(run, here, 0.2), [], 'nothing is handed over for turning up')
+    assert.equal(stepMissionRun(run, { ...here, ask: `${stage}:${index}` }, 0.2)[0].station.type, point.station)
+    run.station.open = false
+    run.station.cleared = true
+    return stepMissionRun(run, here, 0.2)
   }
+  collect.points.forEach((point, index) => {
+    const events = visit('collect', index, point)
+    assert.equal(events.filter((event) => event.type === 'collect').length, 1)
+    assert.equal(events.find((event) => event.type === 'collect').index, index)
+  })
   assert.equal(run.collectedIndexes.length, 6)
   assert.equal(run.status, 'active')
   assert.equal(nextMissionPoint(run, store).kind, 'goto')
-  const finish = stepMissionRun(run, { mode: 'foot', x: store.x, z: store.z }, 0.2)
+  const finish = visit('route', 0, store)
   assert.equal(run.status, 'complete')
   assert.equal(finish.some((event) => event.type === 'complete'), true)
 })

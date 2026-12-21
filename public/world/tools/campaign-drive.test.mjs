@@ -14,7 +14,7 @@ const { spawnVehicle } = await import('../game/player.js')
 const { data } = await import('../engine/state.js')
 const { CollisionWorld, stepVehicle } = await import('../engine/physics.js')
 const { buildWorld } = await import('../gen/world.js')
-for (const name of ['world', 'props', 'blocks', 'traffic', 'vehicles', 'life', 'npcs', 'radio', 'tapes', 'missions']) {
+for (const name of ['world', 'props', 'blocks', 'traffic', 'vehicles', 'life', 'npcs', 'radio', 'tapes', 'missions', 'movement']) {
   data[name] = JSON.parse(fs.readFileSync(new URL('../data/' + name + '.json', import.meta.url)))
 }
 const atlas = { uv: () => [0, 0, 1, 1], uvAt: (_rect, u, v) => [u, v], shopCount: 8 }
@@ -31,13 +31,11 @@ initStorefronts({ scene: new THREE.Scene(), collision })
 // Static geometry only. The browser exercises the crew, chase and stations.
 const turns = {
   'crate-dig': [
-    [-40, 112], [-34, 110], [-28, 110], [-4, 144], [114, 204], [148, 205],
-    [197, 209], [208, 212], [210, 235], [214, 245], [224, 242], [232, 218],
-    [270, 220], [280, 228], [384, 226], [442, 170], [460, 164], [585, 70],
-    [594, 59], [590, 44], [580, 40], [540, 20], [220, 20], [220, -250],
-    [64, -246], [-54, -254], [-390, -244], [-430, -205], [-432, -196], [-408, -180],
-    [-402, -148], [-402, 32], [-415, 96], [-415, 112], [-406, 118], [-316, 118],
-    [-166, 86], [-82, 88], [-60, 112],
+    [-40, 112], [-34, 110], [-24, 103], [54, 102], [60, 108], [60, 150], [68, 164], [114, 204], [148, 205],
+    [197, 209], [214, 206], [220, 196], [220, -112], [212, -120],
+    [172, -121], [66, -120], [60, -114], [60, 96], [54, 102], [-94, 102], [-100, 108], [-100, 154],
+    [-106, 160], [-240, 160], [-248, 168], [-244, 184], [-236, 184], [-232, 168], [-224, 160],
+    [-106, 160], [-100, 154], [-100, 108], [-94, 102], [-60, 104],
   ],
   'deal-clock': [
     [98, -256], [218, -286], [220, -306], [220, -380], [60, -380], [-100, -380],
@@ -72,7 +70,7 @@ function drivingLine(start, corners) {
 
 const clamp = (x, min = -1) => Math.min(1, Math.max(min, x))
 const dt = 1 / 60
-const routes = data.missions.missions.filter(m => m.startVehicle)
+const routes = data.missions.missions.filter(m => m.startVehicle && m.id !== 'crate-dig')
 for (const mission of routes) checkRoute(mission)
 checkRoute(routes.find(m => m.id === 'escort'), true)
 
@@ -136,3 +134,84 @@ function checkRoute(mission, fastRide = false) {
     if (mission.id === 'yard-run' || run.escort) assert.ok(claimTip(run) > 0)
   })
 }
+
+/** Steering, gas and service brake along a line, easing off for its bends. Returns where on the line the ride is. */
+function follow(v, path, d, cruise) {
+  const sample = index => path[Math.min(path.length - 1, index)]
+  const gap = p => Math.hypot(p.x - v.x, p.z - v.z)
+  while (d + 1 < path.length && gap(sample(d + 1)) < gap(sample(d))) d++
+  const aim = sample(d + Math.max(5, Math.round(v.speed * .45)))
+  const angle = Math.atan2(aim.x - v.x, aim.z - v.z) - v.yaw
+  let pace = cruise
+  for (let i = 2; i < 48; i += 2) {
+    const a = sample(d + i - 2), b = sample(d + i + 4)
+    const turn = Math.abs(Math.sin(Math.atan2(b.x - a.x, b.z - a.z) - v.yaw))
+    if (turn > .22) pace = Math.min(pace, Math.sqrt(28 / turn + Math.max(0, i - 6) * 13))
+  }
+  stepVehicle(v, v.handling, {
+    throttle: clamp((pace - v.speed) * 1.5, 0), brake: clamp((v.speed - pace) * .95, 0),
+    steer: clamp(Math.atan2(Math.sin(angle), Math.cos(angle)) * 3.4 - v.angularVel * .2), serviceBrake: true,
+  }, dt, collision)
+  return d
+}
+
+test('crate-dig: three parts on the block on foot, three by scooter, and the mix, before time runs out', () => {
+  const mission = data.missions.missions.find(m => m.id === 'crate-dig')
+  const { at, yaw, archetype } = mission.startVehicle
+  const v = spawnVehicle(new THREE.Scene(), { actor: new THREE.MeshBasicMaterial() }, atlas, archetype, at.x, at.z, yaw, 'mission:crate-dig')
+  const run = activateMissionRun(createMissionRun(mission))
+  const collect = run.collect.points
+  const foot = { x: mission.marker.x, z: mission.marker.z }
+  /** Every metre on foot runs the clock, at a walk, and nothing opens by itself on the way. */
+  function walk(to, room = null) {
+    const far = Math.hypot(to.x - foot.x, to.z - foot.z), from = { ...foot }
+    const steps = Math.ceil(far / data.movement.walkSpeed * 60)
+    for (let i = 1; i <= steps; i++) {
+      foot.x = from.x + (to.x - from.x) * i / steps
+      foot.z = from.z + (to.z - from.z) * i / steps
+      assert.deepEqual(stepMissionRun(run, { mode: 'foot', room, ...foot }, dt), [])
+    }
+  }
+  function work(stage, index, room = null) {
+    const events = stepMissionRun(run, { mode: 'foot', room, ...foot, ask: `${stage}:${index}` }, dt)
+    assert.deepEqual(events.map(({ type }) => type), ['station'], `nobody to ask at ${stage} ${index}`)
+    run.station.open = false
+    run.station.cleared = true
+    return stepMissionRun(run, { mode: 'foot', room, ...foot }, 0)
+  }
+  const shop = data.world.interiors.find(({ id }) => id === 'b-side')
+  const yard = shop.doors.find(({ id }) => id === 'yard')
+  function through(door) { foot.x = door.x; foot.z = door.z }
+
+  // In at the front for Ray's bass, out the back to Otis, round the corner to Lorna.
+  walk(shop.exit); through(shop.spawn)
+  walk({ x: 0, z: -4 }, 'b-side'); walk(collect[0].room, 'b-side'); work('collect', 0, 'b-side')
+  walk({ x: 0, z: -4 }, 'b-side'); walk(yard.in, 'b-side'); through(yard.out)
+  walk(collect[2]); work('collect', 2)
+  walk({ x: -100, z: 143 }); walk({ x: -100, z: 111 }); walk(collect[1]); work('collect', 1)
+  walk(at)
+  assert.deepEqual([...run.collectedIndexes].sort(), [0, 1, 2])
+
+  const path = drivingLine(at, turns['crate-dig'])
+  let d = 0
+  for (const [index, park] of [[5, [148, 205]], [4, [172, -121]], [3, [-244, 184]], [null, [-60, 104]]]) {
+    const near = () => Math.hypot(park[0] - v.x, park[1] - v.z)
+    for (let k = 0; k < 120 * 60 && near() > 3; k++) {
+      d = follow(v, path, d, Math.min(17, Math.sqrt(9 + near() * 11)))
+      stepMissionRun(run, { x: v.x, z: v.z, speed: v.speed, mode: 'vehicle', vehicleKind: v.kind, vehicleId: v.mesh.id, compliance: 0 }, dt)
+      assert.equal(run.status, 'active', `out of time at ${Math.round(v.x)}, ${Math.round(v.z)}`)
+    }
+    assert.ok(near() <= 3, `never got to ${park}: stuck at ${v.x}, ${v.z}`)
+    v.speed = v.lateral = v.angularVel = 0
+    foot.x = v.x; foot.z = v.z
+    if (index === null) break
+    walk(collect[index]); work('collect', index); walk({ x: v.x, z: v.z })
+  }
+  assert.equal(run.collectedIndexes.length, 6)
+  walk(shop.exit); through(shop.spawn)
+  walk({ x: 0, z: -4 }, 'b-side'); walk(run.route.points[0].room, 'b-side')
+  assert.ok(work('route', 0, 'b-side').some(({ type }) => type === 'complete'))
+  assert.equal(run.status, 'complete')
+  // Walking every step and driving at a sane pace still leaves time to spare.
+  assert.ok(run.elapsed < mission.targetSeconds - 45, `took ${run.elapsed.toFixed(1)} s`)
+})

@@ -19,7 +19,8 @@ import {
 } from './set-time-core.js'
 import { openCypher, updateCypher, cypherFrame, closeCypher } from './cypher.js'
 import { floorResponse, clubChart, clubBar } from './club-core.js'
-import { SONG, INSTRUMENTS, barEvents } from './set-time-song.js'
+import { SONG, barEvents } from './set-time-song.js'
+import { B_SIDES, instrumentsFor } from './dig-core.js'
 
 const LANE_COLORS = ['#39E6FF', '#FFC94A', '#FF3D8A']
 const LANE_NAMES = ['Deck A', 'FX', 'Deck B']
@@ -99,13 +100,13 @@ export function isSetTimeOpen() {
  * Opens the set. `onEnd(summary)` runs once when the player leaves the result
  * card (summary.status 'cleared' or 'emptied', or 'walked' for walking off).
  */
-export function openSetTime({ bars = SET.bars, venue = 'THE CLUB', onEnd = null, bookings = null, best = {} } = {}) {
+export function openSetTime({ bars = SET.bars, venue = 'THE CLUB', onEnd = null, bookings = null, best = {}, sides = [] } = {}) {
   if (!els?.root || open) return false
   // The band takes the room: the desktop's mix gives way, and the station
   // waits while the song plays (audio.js), then comes back as it was.
   requestMusicFocus()
   open = {
-    bookings, best, slot: null,
+    bookings, best, slot: null, instruments: instrumentsFor(sides),
     set: createSet({ bpm: SONG.bpm, bars }),
     phase: 'ready',
     clock: null,
@@ -121,7 +122,7 @@ export function openSetTime({ bars = SET.bars, venue = 'THE CLUB', onEnd = null,
     summary: null,
   }
   if (els.station) els.station.textContent = `${venue} · ${SONG.title} · ${SONG.bpm} BPM`
-  if (els.readyLine) els.readyLine.textContent = `${bars} bars of ${titleCase(SONG.title)}. Every record is a hit in the band: Deck A the bass, FX the snare, Deck B the keys and horns. Hit each one as it lands and the part plays; miss and it drops out. Keep the room up.`
+  if (els.readyLine) els.readyLine.textContent = `${bars} bars of ${titleCase(SONG.title)}. Every record is a hit in the band: Deck A the bass, FX the snare, Deck B the keys and horns. Hit each one as it lands and the part plays; miss and it drops out. Keep the room up.${sides.length ? ` B-sides in tonight: ${sides.map((side) => B_SIDES[side].name).join(', ')}.` : ''}`
   els.root.classList.toggle('live-booth', !!bookings)
   els.cypher.hidden = els.booking.hidden = els.back.hidden = !bookings
   els.heading.textContent = bookings ? 'Pick your set' : 'Your set.'
@@ -193,7 +194,7 @@ function setBeat() {
 /** The song's description for the audio engine: a bar of stick clicks, then the set. */
 function trackSpec() {
   const { slot, set: { bars } } = open
-  return { bpm: open.set.bpm, firstBar: -1, lastBar: bars - 1, lanes: LANES, instruments: INSTRUMENTS, events: (bar) => slot ? clubBar(slot, bar) : barEvents(bar, bars) }
+  return { bpm: open.set.bpm, firstBar: -1, lastBar: bars - 1, lanes: LANES, instruments: open.instruments, events: (bar) => slot ? clubBar(slot, bar) : barEvents(bar, bars) }
 }
 
 function begin() {

@@ -332,6 +332,40 @@ export function openClosing(day, found, done) {
   }
 }
 
+/** Raffi's own records, on loan to the shop: nothing to win, just a good shelf. */
+export function openShelf(done) {
+  const cards = data.crate.records.filter(({ own }) => own).map(({ id, title, by }) => ({ art: id, name: title, note: by }))
+  let out = null
+  const panel = shown = digPanel({
+    id: 'dig-shelf', place: 'B-SIDE RECORDS', title: 'Raffi’s shelf', music: false, exit: 'Leave', done,
+    ...flipping(() => (out ? null : crate)),
+    update(dt) { crate.update(dt) },
+    onClose: () => { shown = null },
+  })
+  const crate = flipCrate(panel.stage, cards, { tag: 'RAFFI’S', onPull: look })
+  shelf()
+  function shelf() {
+    out?.remove()
+    out = null
+    crate.show(true)
+    panel.say(lines('shop').own)
+    panel.buttons(crateButtons(crate))
+  }
+  function look({ art }) {
+    const item = record(art)
+    playSfx('ui', { rate: 0.8 })
+    crate.show(false)
+    out = pulled(pressing(item))
+    out.classList.add('playing')
+    panel.stage.append(out)
+    panel.say('')
+    panel.buttons([
+      { id: 'crate-back', label: 'Put it back', primary: true, onPress: shelf },
+      { id: 'book-read', label: 'Read about it ↗', onPress: () => window.open(item.source, '_blank', 'noopener') },
+    ])
+  }
+}
+
 /** Everything you have found for somebody, and gaps for the rest. */
 export function openBook(found, done) {
   const { records } = data.crate

@@ -64,7 +64,7 @@ import {
 import { shootoutCamera } from '../game/shootout-view.js'
 import { updateStations } from '../game/stations.js'
 import { panelOpen, panelView, updatePanel } from '../game/panel.js'
-import { enterShop, initDig, shopSpotContext } from '../game/dig.js'
+import { digSnapshot, enterShop, initDig, shopSpotContext, updateDig, useShopSpot } from '../game/dig.js'
 import { initRegulars, regularContext, regularsSnapshot, takeOffer, talkToRegular, updateRegulars } from '../game/regulars.js'
 import { initSideActivities, updateSideActivities, sideActivityOpen } from '../game/side-activities.js'
 import { soundHorn } from '../game/npc-sim.js'
@@ -1169,8 +1169,8 @@ async function boot() {
   })
   initDig({
     facts: () => {
-      const { completed, collected = [] } = missionSnapshot(), hour = currentHour()
-      return { small: device.mobile || device.touch, done: completed.includes('crate-dig'), parts: collected, night: hour < 6.5 || hour >= 19 }
+      const { active, completed, collected = [] } = missionSnapshot(), hour = currentHour()
+      return { small: device.mobile || device.touch, done: completed.includes('crate-dig'), parts: active === 'crate-dig' ? collected : [], night: state.grade.forced === 'night' || hour < 6.5 || hour >= 19, busy: !!workContext() }
     },
   })
   // After the rooms, since some of them are indoors.
@@ -1716,11 +1716,13 @@ function loop(now) {
     // is a distinct input from keyboard E, so it can never eject the rider.
     const aboveStreet = onUpperLevel(state)
     const door = interiorDoorContext()
+    // Whoever has work for you is not also here to chat.
+    const work = workContext()
     const offer = missionContext(door)
     const ctx = aboveStreet
       ? contextAction([], player.traversal.grounded ? [loftKeeperContext()] : [])
       : ['club-floor', 'mainframe', 'pitch'].includes(state.interior?.id) ? contextAction([], [state.interior.id === 'club-floor' && clubContext(), patchContext(), door])
-      : contextAction(world.vehicles, [workContext(), regularContext(), recordShopQuest(), world.school.context(), storyContext(), sportsContext(), printStudioContext(), offer, transitAction(), offer?.atDoor ? null : door, labFrontContext(), newsstandContext(), storefrontContext(), shopContext(), shopSpotContext(), digContext(), boothContext(), gigContext(), coffeeContext(), streetStoryContext(), lastRecordContext(), raceCabinetContext(arcadeContext(state, embedded)), riverContext(state, world.riverStop)])
+      : contextAction(world.vehicles, [work, work ? null : regularContext(), recordShopQuest(), world.school.context(), storyContext(), sportsContext(), printStudioContext(), offer, transitAction(), offer?.atDoor ? null : door, labFrontContext(), newsstandContext(), storefrontContext(), shopContext(), shopSpotContext(), digContext(), boothContext(), gigContext(), coffeeContext(), work ? null : streetStoryContext(), lastRecordContext(), raceCabinetContext(arcadeContext(state, embedded)), riverContext(state, world.riverStop)])
     const controls = player.vehicle?.controls
     const dialogueBlocking = isDialogueBlocking()
     const missionAction = missionActionLabel()
@@ -1814,6 +1816,7 @@ function loop(now) {
         else if (ctx.kind === 'coffee') buyCoffee()
         else if (ctx.kind === 'street-story') talkToStreetStory(ctx.target)
         else if (ctx.kind === 'work') askForWork(ctx.target)
+        else if (ctx.kind === 'b-side') useShopSpot(ctx.target)
         else if (ctx.kind === 'regular') talkToRegular(ctx.target)
         else if (ctx.kind === 'regular-offer') takeOffer(ctx.target)
         else if (ctx.kind === 'shop') openShopPanel(ctx.target)
@@ -1856,6 +1859,7 @@ function loop(now) {
           updateStreetStories(dt)
         }
         updateRegulars(dt)
+        updateDig(dt, missionSnapshot().active === 'crate-dig' && !stationOpen())
         updateLife(dt, state.mode === 'vehicle' ? player.vehicle?.kind || 'car' : null)
         updateGigs(dt)
       }

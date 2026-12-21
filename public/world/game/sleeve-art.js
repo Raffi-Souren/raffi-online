@@ -208,8 +208,8 @@ export const JACKET_IDS = Object.keys(JACKETS)
 
 // ------------------------------------------------------- the rare records ---
 
-// Real records, but not their covers: these are the stand-ins Bea letters for the crate, so the real ones can stay in
-// the case. Title and artist are the records' own; every picture is a joke on the title, drawn here.
+// What a rare record wears when there is no picture of its real front: a stand-in Bea lettered. Title and artist are the
+// record's own; every picture is a joke on the title, drawn here.
 const RARE = {
   // The line outside a shop on Black Friday, under a very large four.
   tlop4: () => rect(0, 0, 200, 200, '#f4b12f') + path('M108 34L128 34L128 104L144 104L144 122L128 122L128 146L106 146L106 122L52 122L52 106ZM106 62L76 104L106 104Z', '#12324f') +

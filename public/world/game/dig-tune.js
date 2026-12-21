@@ -4,9 +4,9 @@
  * back at the shop, Bea hands you the faders with everybody in the room.
  */
 import { loopBeat, playSfx, setLoopLevel, setLoopPart, startDrone } from '../engine/audio.js'
-import { createMix, createTuner, dropMix, HOLD, PART_NAMES, partLoop, REEDS, stepMix, stepTuner, toggleMix, TRUE_WITHIN, wobble } from './dig-core.js'
+import { B_SIDES, createMix, createTuner, DIG_INSTRUMENTS, dropMix, HOLD, instrumentsFor, PART_NAMES, partLoop, REEDS, stepMix, stepTuner, toggleMix, TRUE_WITHIN, wobble } from './dig-core.js'
 import { panelButton, panelStick } from './panel.js'
-import { digPanel, el, lines } from './dig-kit.js'
+import { digPanel, el, fill, lines } from './dig-kit.js'
 
 let shown = null
 export const closeTune = () => shown?.close()
@@ -102,6 +102,53 @@ export function openTuner(stop, done) {
       }
     }
   }
+}
+
+// -------------------------------------------------------- the listening booth ---
+
+/** All six going round. A part you have the B-side of turns over when you touch it; `flip(sides)` keeps the choice. */
+export function openBooth(crate, flip, done) {
+  const say = lines('shop')
+  let flips = [...crate.flips]
+  const turn = (part) => {
+    if (!crate.sides.includes(part)) { playSfx('ui', { rate: 0.55 }); panel.say(fill(say.locked, { part: PART_NAMES[part] })); return }
+    flips = flips.includes(part) ? flips.filter((side) => side !== part) : [...flips, part].sort()
+    playSfx('ui', { rate: flips.includes(part) ? 1.3 : 0.9, gain: 0.5 })
+    flip(flips)
+    play(part)
+    paint()
+    panel.say(flips.includes(part) ? fill(say.flipped, { side: B_SIDES[part].name }) : fill(say.unflipped, { part: PART_NAMES[part] }))
+  }
+  const panel = shown = digPanel({
+    id: 'dig-booth', place: 'B-SIDE RECORDS · THE BOOTH', title: 'Flip it over', exit: 'Leave', done,
+    onKey(event, down) {
+      const part = FADERS[event.code]
+      if (part === undefined) return false
+      if (down && !event.repeat) turn(part)
+      return true
+    },
+    onClose: () => { shown = null },
+  })
+  const desk = el('div', 'mixer booth', '<div class="mixer-faders"></div>')
+  const faders = PART_NAMES.map((name, part) => panelButton({ html: '<i></i><b></b><small></small>', label: name, pressed: false, onPress: () => turn(part) }))
+  desk.firstChild.append(...faders)
+  panel.stage.append(desk)
+  function play(part) {
+    setLoopPart(part, partLoop(part, crate.answer), { instruments: instrumentsFor(flips, DIG_INSTRUMENTS) })
+  }
+  function paint() {
+    faders.forEach((fader, part) => {
+      const have = crate.sides.includes(part), over = flips.includes(part)
+      fader.setAttribute('aria-pressed', String(over))
+      fader.classList.toggle('locked', !have)
+      fader.children[1].textContent = PART_NAMES[part].split(' ').at(-1)
+      fader.children[2].textContent = !have ? 'A only' : over ? B_SIDES[part].name.split(' ').slice(0, -1).join(' ') : 'A-side'
+      fader.setAttribute('aria-label', have ? `${PART_NAMES[part]}, ${over ? 'B-side: ' + B_SIDES[part].name : 'A-side'}` : PART_NAMES[part] + ', A-side only')
+    })
+  }
+  PART_NAMES.forEach((_, part) => play(part))
+  paint()
+  panel.say(crate.sides.length ? say.listen : say.none)
 }
 
 // -------------------------------------------------------------------- Bea ---

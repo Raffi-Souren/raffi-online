@@ -135,6 +135,17 @@
       "late": "A hair late. Ray says hi.",
       "won": "Hear that? That’s the block."
     },
+    "shop": {
+      "who": "bea",
+      "cat": ["Skip allows it.", "Skip has moved one inch. That’s a yes.", "Skip is a ten-dollar cat in a one-dollar bin.", "That’s enough. Skip has opinions about enough."],
+      "booth": "Booth’s for hearing the whole song, and I haven’t got the whole song. Yet.",
+      "listen": "All six, going round. Touch a part to turn it over. Your sets play whatever you leave here.",
+      "none": "All six, going round. Get a part in one try next time you dig and you can turn it over in here.",
+      "locked": "{part}: you only have the A-side. Get it in one try and the B-side’s yours.",
+      "flipped": "{side}. Same notes, different night.",
+      "unflipped": "Back to the A-side. {part}, the way they cut it.",
+      "own": "These are Raffi’s. On loan, so no, there’s no price on them. Yes, people have asked."
+    },
     "closing": {
       "who": "bea",
       "open": "Three more before I lock up. Nobody ever knows what it’s called.",
