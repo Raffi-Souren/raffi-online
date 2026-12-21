@@ -88,7 +88,8 @@ import { unlockAudio, updateAudio, setAudioActive, audioBeat, audioSnapshot, tog
 import { hostPlaysStation } from './audio-core.js'
 import { initWorldMap, showWorldMap, hideWorldMap, isWorldMapOpen } from '../game/world-map.js'
 import { initCheats, showCheats, hideCheats, cheatsOpen } from '../game/cheats.js'
-import { initPhone, showPhone, hidePhone, isPhoneOpen, setPhoneUnread } from '../game/phone.js'
+import { initPhone, showPhone, hidePhone, isPhoneOpen, setPhoneUnread, setNotesUnread } from '../game/phone.js'
+import { fieldNotesSnapshot, initFieldNotes, updateFieldNotes } from '../game/field-notes.js'
 import { initLabFronts, labFrontContext, labFrontsSnapshot } from '../game/lab-fronts.js'
 import { ARCADE, arcadeContext, arcadeStop } from '../game/arcade-core.js'
 import { initLastRecord, raceCabinetContext, lastRecordContext, openFlyerTag, isFlyerTagOpen, requestRace } from '../game/last-record.js'
@@ -1155,6 +1156,7 @@ async function boot() {
     },
   })
   // After the rooms, since some of them are indoors.
+  initFieldNotes({ unreadChanged: setNotesUnread })
   initRegulars({
     scene: gfx.scene, materials, atlas, room: (id) => interiorById(id)?.group,
     facts: () => { const { active, completed } = missionSnapshot(); return { active, completed } },
@@ -1315,7 +1317,7 @@ async function boot() {
     /** The route the minimap is drawing to the current waypoint. */
     route: currentRoute,
     tapes: tapesSnapshot,
-    streetStories: streetStoriesSnapshot, regulars: regularsSnapshot, wardrobe: wardrobeSnapshot, street: streetSnapshot, storefronts: storefrontsSnapshot, shops: shopsSnapshot, upstate: upstateSnapshot, dj: djSnapshot, endSet, carDamage: carDamageSnapshot, crashCar: debugCrashCar, carHits: carHitCount, setTime: setTimeSnapshot, playSetTime: debugPlaySetTime, pressSetTime: debugSetTimePress,
+    streetStories: streetStoriesSnapshot, regulars: regularsSnapshot, fieldNotes: fieldNotesSnapshot, wardrobe: wardrobeSnapshot, street: streetSnapshot, storefronts: storefrontsSnapshot, shops: shopsSnapshot, upstate: upstateSnapshot, dj: djSnapshot, endSet, carDamage: carDamageSnapshot, crashCar: debugCrashCar, carHits: carHitCount, setTime: setTimeSnapshot, playSetTime: debugPlaySetTime, pressSetTime: debugSetTimePress,
     labFronts: labFrontsSnapshot,
     arcadeStops: () => embedded ? ARCADE.map(stop => ({ ...stop })) : [],
     life: lifeSnapshot,
@@ -1824,7 +1826,7 @@ function loop(now) {
         updateGigs(dt)
       }
 
-      if (!world.transitBusy && !isDialogueBlocking()) { updateMissions(dt); updateSideActivities(dt) }
+      if (!world.transitBusy && !isDialogueBlocking()) { updateMissions(dt); updateFieldNotes(); updateSideActivities(dt) }
       if (stationOpen()) return false
       if (!world.transitBusy) updateCompliance(dt)
       if (!world.transitBusy) updateCarDamage(dt)

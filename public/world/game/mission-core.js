@@ -67,6 +67,9 @@ export function createMissionRun(mission) {
     collectedIndexes: [],
     setSummary: null,
     lastSafe: null,
+    /** Kept for the stickers: X's stepped on, and the most Heat the run drew. */
+    trips: 0,
+    peakHeat: 0,
     avoidShuffleAt: 0,
     activeCells: [],
     escortBoarded: false,
@@ -371,6 +374,7 @@ function stepAvoid(run, actor, events) {
   const respawn = spec.onTrip?.respawnAtLastSafe ? run.lastSafe : null
   const penaltySeconds = spec.onTrip?.penaltySeconds || 0
   events.push({ type: 'sensor-trip', line: spec.onTrip?.line || null, respawn, penaltySeconds })
+  run.trips += 1
   // Lose mission time without also advancing the floor's independent clock.
   run.elapsed += penaltySeconds
   run.avoidShuffleAt += penaltySeconds
@@ -463,6 +467,8 @@ export function createShootoutState(spec) {
     scored: 0,
     missed: 0,
     taken: 0,
+    /** Goals scored while the keeper leaned the wrong way on purpose. */
+    bluffs: 0,
     phase: 'aim',
     keeperDive: 0,
     tell: 0,
@@ -490,6 +496,7 @@ export function resolveShootoutKick(state, aim) {
   state.taken += 1
   if (scored) state.scored += 1
   else state.missed += 1
+  if (scored && !state.honest) state.bluffs += 1
   state.phase = 'resolve'
   state.resolveTimer = 0.7
   return scored
@@ -549,6 +556,7 @@ export function stepMissionRun(run, actor, dt) {
 
   if (run.station?.open) return events
   run.elapsed += Math.max(0, dt)
+  run.peakHeat = Math.max(run.peakHeat, actor.compliance || 0)
   const limit = missionTimeLimit(run)
   if (limit !== null && run.elapsed >= limit) {
     run.status = 'failed'

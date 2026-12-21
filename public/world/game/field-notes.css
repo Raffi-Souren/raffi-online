@@ -1,0 +1,78 @@
+/* The slip you get after a job, and the notebook in the phone. */
+
+#job-slip {
+  position: absolute;
+  left: calc(12px + var(--safe-l));
+  top: calc(96px + var(--safe-t));
+  width: 292px;
+  padding: 12px 14px 13px;
+  color: #17202b;
+  background: #f5edcf;
+  border: 2px solid #17202b;
+  box-shadow: 5px 5px 0 rgba(8, 12, 20, 0.45);
+  font: 13px/1.4 "Avenir Next", Avenir, "Segoe UI", sans-serif;
+  text-shadow: none;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateX(-14px) rotate(-1.2deg);
+  transition: opacity 0.2s, transform 0.25s cubic-bezier(0.2, 0.9, 0.3, 1.2), visibility 0s linear 0.25s;
+  z-index: 24;
+}
+#job-slip.show { opacity: 1; visibility: visible; transform: rotate(-1.2deg); transition-delay: 0s; pointer-events: auto; cursor: pointer; }
+#job-slip header { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+#job-slip header strong { font-size: 17px; font-weight: 800; letter-spacing: -0.01em; }
+#job-slip header b { font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+#job-slip p { margin: 2px 0 9px; }
+#job-slip ul { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+#job-slip li { display: flex; align-items: center; gap: 8px; min-height: 24px; }
+/* A sticker you have looks stuck on; one you don't is an outline to fill. */
+#job-slip li strong {
+  flex: none;
+  padding: 3px 8px;
+  color: #55606c;
+  border: 1.5px dashed #8b8f8a;
+  border-radius: 5px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+}
+#job-slip li[data-got] strong { color: #17202b; border: 1.5px solid #17202b; background: #ffd34d; transform: rotate(-1.5deg); }
+#job-slip li[data-got]:nth-child(2) strong { background: #ff8f6b; transform: rotate(1.2deg); }
+#job-slip li[data-got]:nth-child(3) strong { background: #6fd6c4; transform: rotate(-0.8deg); }
+#job-slip li span { font-size: 12px; line-height: 1.25; }
+#job-slip dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 3px 10px; margin: 10px 0 0; padding-top: 9px; border-top: 1.5px dashed #b3a878; font-size: 12px; }
+#job-slip dt { color: #5d5637; }
+#job-slip dd { margin: 0; font-weight: 700; }
+
+/* Under the map on an upright phone, clear of the thumbs. */
+@media (max-width: 700px) and (orientation: portrait) {
+  #job-slip { top: calc(214px + var(--safe-t)); left: calc(14px + var(--safe-l)); width: min(292px, calc(100vw - 28px - var(--safe-l) - var(--safe-r))); }
+}
+/* No room to explain on a short phone: the stickers alone, beside the
+   controls. The phone's Contacts has the rest. */
+@media (max-width: 700px) and (orientation: portrait) and (max-height: 640px), (max-height: 540px) {
+  #job-slip { width: 148px; padding: 8px 9px 9px; }
+  #job-slip header { display: block; }
+  #job-slip header strong { font-size: 14px; }
+  #job-slip header b { display: block; font-size: 11px; }
+  #job-slip :is(p, dl, li span) { display: none; }
+  #job-slip ul { margin-top: 6px; gap: 3px; }
+  #job-slip li strong { padding: 2px 6px; font-size: 10px; }
+}
+@media (max-height: 540px) and (orientation: landscape) {
+  #job-slip { top: calc(72px + var(--safe-t)); left: calc(120px + var(--safe-l)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  #job-slip, #job-slip.show { transform: none; transition: opacity 0.1s; }
+}
+
+/* ------------------------------------------------- the notebook --- */
+.phone-row[data-stickers]::before { content: attr(data-stickers) / ""; position: absolute; right: 26px; top: 12px; color: #a35c00; font-size: 14px; letter-spacing: 2px; }
+.phone-row[data-stickers] strong { padding-right: 62px; }
+#phone-panel .phone-row[aria-expanded]::after { transform: rotate(135deg); top: calc(50% - 7px); }
+#phone-panel .phone-row[aria-expanded="true"]::after { transform: rotate(-45deg); top: calc(50% - 1px); }
+#phone-panel .phone-row[aria-expanded="true"] { border-bottom-color: transparent; }
+.phone-note { margin-bottom: 4px; padding: 0 0 6px 12px; border-bottom: 1px solid #dbe4e5; }
+#phone-panel .phone-why { margin: 8px 0 4px; padding: 10px 12px; border-radius: 12px; background: #fff0cb; color: var(--phone-ink); }
+.phone-why strong { display: block; margin-bottom: 2px; font-size: 13px; }
+.phone-note .phone-row:last-child { border-bottom: 0; }

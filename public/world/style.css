@@ -1216,7 +1216,7 @@ body:has(#crib-garage[open]) #side-activities {
 #phone-tabs button {
   position: relative;
   display: flex;
-  flex: 1 0 20%;
+  flex: 1 0 25%;
   flex-direction: column;
   align-items: center;
   justify-content: center;
@@ -1230,7 +1230,6 @@ body:has(#crib-garage[open]) #side-activities {
   line-height: 1.15;
   color: #e0edf0;
 }
-#phone-tabs:has([data-phone-app="arcade"]) button { flex-basis: 25%; }
 #phone-tabs svg { width: 23px; height: 23px; stroke: #a7dcd4; stroke-width: 1.85; stroke-linecap: round; stroke-linejoin: round; fill: none; }
 #phone-tabs button[aria-pressed="true"] { background: #d4f4e9; color: #103e3a; font-weight: 750; }
 #phone-tabs button[aria-pressed="true"] svg { stroke: currentColor; }
@@ -1327,7 +1326,7 @@ body:has(#crib-garage[open]) #side-activities {
   .phone-screen { display: grid; grid-template: auto minmax(0, 1fr) / min(43%, 250px) minmax(0, 1fr); border-radius: 18px; }
   .phone-title { grid-column: 1 / -1; }
   #phone-tabs { min-height: 0; padding: 4px; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; align-content: start; scrollbar-width: thin; }
-  #phone-tabs button, #phone-tabs:has([data-phone-app="arcade"]) button { flex-basis: 33.333%; min-height: clamp(44px, 15dvh, 62px); font-size: 12px; }
+  #phone-tabs button { flex-basis: 33.333%; min-height: clamp(44px, 15dvh, 62px); font-size: 12px; }
   #phone-panel { padding: 12px 14px 16px; border-radius: 16px 0 0; }
   #phone-panel #phone-app-title { font-size: 21px; }
   .phone-row { padding-block: 9px; }

@@ -35,6 +35,7 @@ import { stepCourier, courierStop, closeCourier, finishCourier } from './courier
 import { foundPressing, closePressing } from './pressing.js'
 import { updatePassenger, clearPassenger as releasePassenger } from './passenger.js'
 import { openSetTime, closeSetTime, isSetTimeOpen } from './set-time.js'
+import { creditJobs, finishJob, showSlip, tellNotes } from './field-notes.js'
 
 const SUPPORTED_KINDS = new Set([
   'timer', 'goto', 'goto-vehicle', 'collect', 'rhythm',
@@ -46,6 +47,8 @@ let deps = null
 let marker = null
 let beacon = null
 let offered = null
+/** A finished job the player chose to run back, for the stickers and the fun of it. */
+let encore = null
 let run = null
 let loaners = new Map()
 const unlocked = new Set()
@@ -161,9 +164,20 @@ export function focusFirstMission() {
   return offered
 }
 
+/** Points the player back at a finished job. It pays no story credit, and starts at its own marker. */
+export function runItBack(id) {
+  const mission = data.missions.missions.find((item) => item.id === id)
+  if (!mission || run || stationOpen() || !completed.has(id) || !isSupported(mission)) return false
+  encore = offered = mission
+  setMarker(mission.marker)
+  setWaypoint(mission.marker, mission.name)
+  setObjective('RUN IT BACK · ' + mission.name)
+  return true
+}
+
 export function missionContext(door) {
   if (run || state.interior) return null
-  const open = availableMissions()
+  const open = encore ? [...availableMissions(), encore] : availableMissions()
   const px = state.player.x
   const pz = state.player.z
   let best = null
@@ -171,7 +185,7 @@ export function missionContext(door) {
   for (const mission of open) {
     // Catch both the street lift and the marker six metres beyond it.
     if (door?.kind === 'interior-enter' && door.target === 'mainframe' && mission.interior === door.target) {
-      return { ...door, label: 'START', prompt: 'START ' + mission.name, kind: 'mission', target: mission, atDoor: true }
+      return { ...door, label: 'START', prompt: startPrompt(mission), kind: 'mission', target: mission, atDoor: true }
     }
     const dist = Math.hypot(mission.marker.x - px, mission.marker.z - pz)
     if (dist <= 8 && dist < bestD) {
@@ -185,11 +199,13 @@ export function missionContext(door) {
     z: best.marker.z,
     radius: 8,
     label: 'START',
-    prompt: 'START ' + best.name,
+    prompt: startPrompt(best),
     kind: 'mission',
     target: best,
   }
 }
+
+const startPrompt = (mission) => (mission === encore ? 'RUN BACK ' : 'START ') + mission.name
 
 export function missionWantsAction() {
   if (!run || run.status !== 'active') return false
@@ -243,11 +259,13 @@ function finishPractice(won) {
   setWaypoint(previous.waypoint, previous.waypoint?.label, previous.waypoint?.source)
   setObjective(previous.objective)
   toast('PRACTICE · ' + result, 4)
+  tellNotes()
 }
 
 export function startMission(mission = offered, practice = null) {
   if (!mission || run || !isSupported(mission)) return false
   offered = mission
+  if (mission !== encore) encore = null
   ensureLoaner(mission)
   run = createMissionRun(mission)
   run.station = missionStation(mission.id)
@@ -607,6 +625,7 @@ function failMission(line) {
   setObjective('TRY AGAIN · ' + mission.name)
   offered = mission
   queueDialogue(line || mission.objectives.find((item) => item.failLine)?.failLine, { blocking: resultMustBeRead() })
+  tellNotes()
 }
 
 function completeMission(line) {
@@ -617,15 +636,14 @@ function completeMission(line) {
   const tip = finishCourier(run)
   completed.add(mission.id)
   for (const id of mission.reward?.unlocks || []) unlocked.add(id)
-  unlockRadio(mission.reward?.radioUnlock || [])
+  const stations = unlockRadio(mission.reward?.radioUnlock || [])
   const endCard = !!mission.reward?.endCard
+  finishJob(run, { tip, opened: [...availableMissions().filter(m => !before.has(m.id)).map(m => m.name), ...stations] })
   teardownRun()
+  encore = null
   setMarker(null)
   setWaypoint(null)
   setObjective(mission.name + ' COMPLETE')
-  const unlockedNames = availableMissions().filter(m => !before.has(m.id)).map(m => m.name).join(' + ')
-  const message = [tip, unlockedNames && unlockedNames + ' UNLOCKED'].filter(Boolean).join(' · ')
-  if (message) bus.emit('toast', message)
   if (mission.id === 'crate-dig') {
     // The pressing belongs to the visitor. The room can also read the
     // mission checkpoint for campaigns completed before this reward.
@@ -642,6 +660,7 @@ function completeMission(line) {
       offered = nextSupportedMission()
       if (offered) focusFirstMission()
       else setObjective('FREE ROAM · NEW YORK IS YOURS')
+      showSlip()
     },
   })
   bus.emit('mission-complete', { id: mission.id })
@@ -672,14 +691,13 @@ function teardownRun() {
   kickQueued = false
 }
 
+/** Opens a job's stations. Returns the names of the ones that were still shut. */
 function unlockRadio(ids) {
-  if (!ids.length) return
-  for (const station of data.radio.stations) {
-    if (ids.includes(station.id)) station.unlocked = true
-  }
-  toast('STATIONS UNLOCKED · ' + ids.join(' + '))
-  const first = data.radio.stations.find((station) => station.id === ids[0])
+  const opened = data.radio.stations.filter((station) => ids.includes(station.id) && !station.unlocked)
+  for (const station of opened) station.unlocked = true
+  const first = opened.find((station) => station.id === ids[0])
   if (first) setRadio(first)
+  return opened.map((station) => station.name + ' radio')
 }
 
 function forceNight(on) {
@@ -957,10 +975,12 @@ export function restoreMissionProgress(saved, { restart = true } = {}) {
     if (index >= 0) deps.vehicles.splice(index, 1)
   }
   loaners.clear()
+  encore = null
   completed.clear()
   unlocked.clear()
   const ids = new Set([...data.missions.missions.map((mission) => mission.id), 'crate-quest'])
   for (const id of saved.completed || []) if (ids.has(id)) completed.add(id)
+  creditJobs(completed)
   for (const id of campaignUnlocks([...completed], data.missions.missions)) unlocked.add(id)
   state.mission.elapsed = 0
   state.mission.objectiveIndex = 0
