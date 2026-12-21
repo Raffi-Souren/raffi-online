@@ -379,7 +379,7 @@
       "voice": "dispatch",
       "speaker": "manager",
       "delivery": "call",
-      "text": "Four lobbies before the desk closes. I’ve marked the route. Watch the turns."
+      "text": "Four lobbies before closing. Ease through at 15 mph or less for a $4 tip at each handoff."
     },
     "m-deal-clock-stop": {
       "voice": "dispatch",
@@ -402,7 +402,7 @@
     "m-crate-dig-start": {
       "voice": "clerk",
       "speaker": "clerk",
-      "text": "Six records walked out of here. Find them and I'll unlock the good stations."
+      "text": "Six sleeves, one track. Pick them up in any order. Bring me all six and I’ll get you a set."
     },
     "m-crate-dig-pick": {
       "voice": "clerk",
@@ -412,15 +412,15 @@
     "m-crate-dig-win": {
       "voice": "clerk",
       "speaker": "clerk",
-      "text": "All six. Stations are yours. I kept a Downtown pressing for your crate at home. Flip it."
+      "text": "Union St Strut, all six parts. Your stations are open. I left a pressing at home. You’re on at the club."
     },
     "m-set-time-start": {
       "voice": "dj",
-      "text": "Booth's yours. Catch each record as it lands on the deck and keep the room up."
+      "text": "Bea sent the records. Catch each one as it lands on the deck. We’re taping this for MNFR."
     },
     "m-set-time-win": {
       "voice": "dj",
-      "text": "Clean set. The room noticed."
+      "text": "Whole room sang the hook. MNFR lost the feed, but your tape’s in the vault. Take the lift downtown."
     },
     "m-set-time-fail": {
       "voice": "dj",
@@ -436,6 +436,10 @@
       "delivery": "call",
       "text": "They had you in cuffs, so the job's off. Let it cool down and run it back."
     },
+    "m-job-left": {
+      "voice": "dispatch",
+      "text": "We’ll hold the spot. Come back when you’re ready."
+    },
     "m-out-of-time": {
       "voice": "dispatch",
       "speaker": "manager",
@@ -444,19 +448,19 @@
     },
     "m-cold-boot-start": {
       "voice": "dispatch",
-      "text": "Sub-level. Raised floor, pressure sensors. Reach the terminal without lighting one."
+      "text": "Follow the gold tiles to the tape deck. The blue ones are shortcuts. Avoid red Xs and patch your set back in."
     },
     "m-cold-boot-trip": {
       "voice": "dispatch",
-      "text": "Sensor. Reset and try the other row."
+      "text": "That cost six seconds. Follow the gold."
     },
     "m-cold-boot-win": {
       "voice": "dispatch",
-      "text": "Terminal's up. Cold boot complete."
+      "text": "There’s the hook. The Yards has a rig for us. Or try your luck at the Bowl."
     },
     "m-shootout-start": {
       "voice": "dispatch",
-      "text": "Best of five. The keeper has a tell."
+      "text": "Three out of five wins the field. Read the keeper’s lean, then pick a corner. He bluffs sometimes."
     },
     "m-shootout-score": {
       "voice": "dispatch",
@@ -464,15 +468,15 @@
     },
     "m-shootout-miss": {
       "voice": "dispatch",
-      "text": "Wide."
+      "text": "He read you. Take another five."
     },
     "m-shootout-win": {
       "voice": "dispatch",
-      "text": "That'll do it."
+      "text": "You’ve got the field. Our sound engineer needs a ride home from the Yards."
     },
     "m-yard-run-start": {
       "voice": "dispatch",
-      "text": "Follow the markers through the yard. Mind the loading ramps."
+      "text": "Grab the van. Line up three cases under the crane, then take the bends easy. We tip for gear that works."
     },
     "m-yard-run-check": {
       "voice": "dispatch",
@@ -480,15 +484,15 @@
     },
     "m-yard-run-win": {
       "voice": "dispatch",
-      "text": "Good run. Meet us by the water when you’re done."
+      "text": "Deck, amp, cabinet. Nothing rattling. We can take the set outside now."
     },
     "m-escort-start": {
       "voice": "narrator",
-      "text": "Can you take my friend home to the Heights? Go easy. It’s been a long day."
+      "text": "I mixed your set. Get me home to the Heights? Keep it under 50 mph and take it easy on the brakes. I’ll tip."
     },
     "m-escort-speed": {
       "voice": "narrator",
-      "text": "That's — that's quite fast."
+      "text": "Easy. I’m still holding the master."
     },
     "m-escort-fail": {
       "voice": "narrator",
@@ -496,15 +500,15 @@
     },
     "m-escort-win": {
       "voice": "narrator",
-      "text": "Home safe. Thanks for looking out."
+      "text": "I put your tape on the roof link. When the power goes, we’ll still have a signal."
     },
     "m-blackout-start": {
       "voice": "dispatch",
-      "text": "Lights are out across all five. Everyone wants a word. Drive."
+      "text": "Five dark districts. Bring the relays back by van or car. Patch the tape on the last one and lose the tail."
     },
     "m-blackout-win": {
       "voice": "dispatch",
-      "text": "Lost them. The lights are coming back on. Let’s get home."
+      "text": "Hear that? Your set’s coming out of every window on the block."
     },
     "radio-id-wgrd": {
       "voice": "ad",

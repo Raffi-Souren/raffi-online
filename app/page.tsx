@@ -10,7 +10,7 @@ import KonamiBalloon from "../components/easter/KonamiBalloon"
 import Taskbar from "./components/Taskbar"
 import RadioTuner from "./components/RadioTuner"
 import { LECTURE_EVENT, isWall } from "@/lib/lectures"
-import type { LectureId } from "@/data/lectures"
+import { LECTURES, type LectureId } from "@/data/lectures"
 import DesktopWelcome from "./components/DesktopWelcome"
 import DesktopMarni from "./components/DesktopMarni"
 import { WindowActivityProvider } from "../components/ui/WindowShell"
@@ -128,6 +128,7 @@ export default function Home() {
   const [worldFromWindow, setWorldFromWindow] = useState(false)
   const [hicksRequest, setHicksRequest] = useState(0)
   const [firstWall, setFirstWall] = useState<LectureId>()
+  const [wallRequest, setWallRequest] = useState<{ id: LectureId }>()
   const [worldCheatRequest, setWorldCheatRequest] = useState<{ id: number; code: string | null } | null>(null)
   // Closing the terminal ends its request, while its mounted session survives.
   // Minimizing only hides the shell, so a running request can still finish.
@@ -370,13 +371,14 @@ export default function Home() {
       case "games":
         return (
           <GameSelector
+            onOpenLectures={() => openNotesOn("lectures")}
             isOpen={openWindows.games}
             onClose={() => closeWindow("games")}
             onOpenWorld={() => openWindow("world")}
           />
         )
       case "crates":
-        return <DiggingInTheCrates isOpen={openWindows.crates} onClose={() => closeWindow("crates")} onWorldCheat={(code) => {
+        return <DiggingInTheCrates onOpenLectures={() => openNotesOn("lectures")} isOpen={openWindows.crates} onClose={() => closeWindow("crates")} onWorldCheat={(code) => {
           setWorldCheatRequest((previous) => ({ id: (previous?.id ?? 0) + 1, code }))
           openWindow("world")
         }} />
@@ -384,8 +386,11 @@ export default function Home() {
         return <BlogrollWindow isOpen={openWindows.blogroll} onClose={() => closeWindow("blogroll")} onOpenLectures={() => openNotesOn("lectures")} />
       case "notes":
         return <NotesWindow isOpen={openWindows.notes} onClose={() => closeWindow("notes")} initialTab={notesTab} tabRequest={notesTabRequest}
-          onVisit={({ app, id }) => {
-            if (!worldLaunched && app === "world" && isWall(id)) setFirstWall(id)
+          onVisit={(app, id) => {
+            if (app === "world" && isWall(id)) {
+              if (worldLaunched) setWallRequest({ id })
+              else setFirstWall(id)
+            }
             openWindow(app, app === "lab" ? "architecture-studio" : undefined)
           }} onOpenLabResearch={() => {
           openWindow("lab", "research")
@@ -396,6 +401,7 @@ export default function Home() {
         return (
           <RaffiWorldWindow
             firstWall={firstWall}
+            wallRequest={wallRequest}
             fromWindow={worldFromWindow}
             hicksRequest={hicksRequest}
             inRoom={inRoom}
@@ -446,7 +452,7 @@ export default function Home() {
           />
         )
       case "replay":
-        return <ReplayWindow isOpen={openWindows.replay} onClose={() => closeWindow("replay")} />
+        return <ReplayWindow onOpenLectures={() => openNotesOn("lectures")} isOpen={openWindows.replay} onClose={() => closeWindow("replay")} />
       case "changelog":
         return (
           <ChangelogWindow
@@ -464,7 +470,7 @@ export default function Home() {
           />
         )
       case "lab":
-        return <LabWindow isOpen={openWindows.lab} active={!inRoom && activeWindow === "lab" && !showStartMenu && !radioOpen} slug={labSlug} onClose={() => closeWindow("lab")} onSelect={selectLabPost} onOpenWindow={(name) => openWindow(name)} onOpenNotes={() => {
+        return <LabWindow onOpenLectures={() => openNotesOn("lectures")} isOpen={openWindows.lab} active={!inRoom && activeWindow === "lab" && !showStartMenu && !radioOpen} slug={labSlug} onClose={() => closeWindow("lab")} onSelect={selectLabPost} onOpenWindow={(name) => openWindow(name)} onOpenNotes={() => {
           setNotesTab("research")
           setNotesTabRequest((request) => request + 1)
           minimizeWindow("lab")
@@ -652,14 +658,14 @@ export default function Home() {
 
 // A first find should never take focus from the game or intercept a tap.
 function LectureNotice() {
-  const [show, setShow] = useState(false)
+  const [title, setTitle] = useState("")
   useEffect(() => {
     let timer: number
     const found = (event: Event) => {
       if (!(event instanceof CustomEvent) || !event.detail?.announce) return
-      setShow(true)
+      setTitle(LECTURES.find(s => s.id === event.detail.id)?.title ?? "Study card collected")
       window.clearTimeout(timer)
-      timer = window.setTimeout(() => setShow(false), 4200)
+      timer = window.setTimeout(() => setTitle(""), 4200)
     }
     window.addEventListener(LECTURE_EVENT, found)
     return () => {
@@ -667,7 +673,7 @@ function LectureNotice() {
       window.clearTimeout(timer)
     }
   }, [])
-  return show ? <div role="status" style={{ position: "fixed", right: 10, bottom: "calc(54px + env(safe-area-inset-bottom))", maxWidth: "calc(100vw - 20px)", zIndex: 10100, pointerEvents: "none", border: "1px solid #896e21", borderRadius: 5, padding: "8px 12px", background: "#fff2b8", color: "#10285a", fontSize: 13 }}>
-    <strong>Study card collected</strong> · NOTES → Lectures
+  return title ? <div role="status" style={{ position: "fixed", right: 10, bottom: "calc(54px + env(safe-area-inset-bottom))", maxWidth: "calc(100vw - 20px)", zIndex: 10100, pointerEvents: "none", border: "1px solid #896e21", borderRadius: 5, padding: "8px 12px", background: "#fff2b8", color: "#10285a", fontSize: 13 }}>
+    <strong>{title}</strong><br />Card earned · NOTES → Lectures
   </div> : null
 }

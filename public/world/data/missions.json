@@ -109,10 +109,11 @@
         {
           "kind": "avoid",
           "tag": "floor-sensor",
+          "origin": { "x": 0, "z": 20 },
           "onTrip": { "line": "m-cold-boot-trip", "respawnAtLastSafe": true, "penaltySeconds": 6 },
           "sensorGrid": { "rows": 7, "cols": 9, "cellSize": 4.0, "activeFraction": 0.34, "shufflePeriod": 5.5 }
         },
-        { "kind": "goto", "radius": 3, "points": [{ "x": 0, "z": -48 }] }
+        { "kind": "goto", "radius": 3, "points": [{ "x": 0, "z": -3 }] }
       ],
       "reward": { "unlocks": ["shootout", "yard-run"], "line": "m-cold-boot-win" }
     },
@@ -133,7 +134,7 @@
           "handler": "penaltyShootout",
           "rounds": 5,
           "winAt": 3,
-          "keeperTell": { "leadFrames": 14, "readableFraction": 0.75 },
+          "keeperTell": { "leadFrames": 52, "readableFraction": 0.75 },
           "scoreLine": "m-shootout-score",
           "missLine": "m-shootout-miss"
         }
@@ -150,7 +151,7 @@
       "grade": "haze",
       "station": "MNFR",
       "targetSeconds": 120,
-      "startVehicle": { "archetype": "compact", "at": { "x": 368, "z": 48 }, "yaw": 0.4 },
+      "startVehicle": { "archetype": "van", "at": { "x": 368, "z": 48 }, "yaw": 0.4 },
       "objectives": [
         { "kind": "timer", "seconds": 120 },
         {
@@ -211,11 +212,11 @@
       "objectives": [
         { "kind": "custom", "handler": "blackoutCity", "killLights": true, "keepEmissive": ["headlight", "strobe", "mission-marker"] },
         { "kind": "goto-vehicle", "ordered": true, "radius": 12, "points": [
-          { "x": 220, "z": -300 },
-          { "x": 560, "z": 140 },
-          { "x": 220, "z": 300 },
-          { "x": -400, "z": 300 },
-          { "x": -420, "z": -395 }
+          { "x": 220, "z": -300, "relay": "downtown" },
+          { "x": 560, "z": 140, "relay": "yards" },
+          { "x": 220, "z": 300, "relay": "strip" },
+          { "x": -400, "z": 300, "relay": "bowl" },
+          { "x": -420, "z": -395, "relay": "heights" }
         ] },
         { "kind": "evade", "startCompliance": 5 }
       ],

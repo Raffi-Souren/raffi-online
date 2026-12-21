@@ -8,7 +8,17 @@ export type LectureId =
   | "rail-wall"
   | "hicks-wall"
 
+export const STUDY_PATHS = {
+  street: "Street design",
+  sound: "Sound",
+  play: "Games & systems",
+} as const
+export type StudyPath = keyof typeof STUDY_PATHS
+
 export interface LectureSession {
+  path: StudyPath
+  question: string
+  practiceApp?: LectureSession["app"]
   id: LectureId
   title: string
   hint: string
@@ -25,9 +35,12 @@ export interface LectureSession {
 export const LECTURES: readonly LectureSession[] = [
   {
     id: "free-game",
+    path: "street",
+    question: "How does a neighborhood fit on a T-shirt?",
     title: "From street sign to shirt",
     hint: "Collect the study card beside FREE GAME in Blogroll.",
     app: "blogroll",
+    practiceApp: "world",
     prompt: "Find a sign in Raffi World. Sketch it on a shirt. How much can you leave out before you lose the block it came from?",
     items: [
       {
@@ -46,6 +59,8 @@ export const LECTURES: readonly LectureSession[] = [
   },
   {
     id: "games",
+    path: "play",
+    question: "Could one earlier turn save your next run?",
     title: "The turn you chose",
     hint: "Open Snake, Brick Breaker, Minesweeper or a Willow Arcade cabinet.",
     app: "games",
@@ -61,10 +76,12 @@ export const LECTURES: readonly LectureSession[] = [
   },
   {
     id: "crates",
+    path: "sound",
+    question: "Which drum, voice or scratch could tie two records together?",
     title: "The next record",
-    hint: "Pull a record in Digging in the Crates.",
+    hint: "Play Downtown Dig, then pull a record at Raf’s Records.",
     app: "crates",
-    prompt: "Pull two records. Find a sound they share and count the beats to the spot where you’d bring in the second one.",
+    prompt: "Listen to your pick, then hit Shuffle. Find a sound they share and count the beats to where you’d bring in the second record.",
     items: [
       {
         title: "Making Music with Sound Archives",
@@ -94,27 +111,31 @@ export const LECTURES: readonly LectureSession[] = [
   },
   {
     id: "studio",
+    path: "play",
+    question: "Where did the work of an old chip go?",
     title: "Inside the machine",
     hint: "Open Architecture Studio in the Lab.",
     app: "lab",
     prompt: "Pull a machine apart in the Studio. Pick one layer, jump ahead an era and find the part that took over its job.",
     items: [
       {
-        title: "Steve Jobs’ 2005 Stanford Commencement Address",
-        source: "Stanford University",
-        url: "https://www.youtube.com/watch?v=UF8uR6Z6KLc",
-        kind: "Talk",
-      },
-      {
         title: "Onur Mutlu · Computer Architecture, Lecture 1",
         source: "Carnegie Mellon University · 2015",
         url: "https://www.youtube.com/watch?v=zLP_X4wyHbY&list=PL5PHm2jkkXmi5CxxI7b3JCL1TWybTDtKq",
         kind: "Course",
       },
+      {
+        title: "Steve Jobs’ 2005 Stanford Commencement Address",
+        source: "Stanford University",
+        url: "https://www.youtube.com/watch?v=UF8uR6Z6KLc",
+        kind: "Talk",
+      },
     ],
   },
   {
     id: "replay",
+    path: "sound",
+    question: "What would you ask a DJ who took two different paths to the same drop?",
     title: "Two takes, one question",
     hint: "Choose “To the split” in REPLAY.EXE.",
     app: "replay",
@@ -142,6 +163,8 @@ export const LECTURES: readonly LectureSession[] = [
   },
   {
     id: "garage-school",
+    path: "street",
+    question: "What rhythm do you hear in a Brooklyn stoop?",
     title: "A beat for the stoop",
     hint: "Trace every mark at Crib Garage and sign your wall.",
     app: "world",
@@ -157,6 +180,8 @@ export const LECTURES: readonly LectureSession[] = [
   },
   {
     id: "rail-wall",
+    path: "street",
+    question: "Can two colors show the moment a skater leaves the rail?",
     title: "A rail in two inks",
     hint: "At the Skate Park, hit all marks, use two inks and sign.",
     app: "world",
@@ -178,6 +203,8 @@ export const LECTURES: readonly LectureSession[] = [
   },
   {
     id: "hicks-wall",
+    path: "street",
+    question: "Can a mural say something different on foot and at speed?",
     title: "Hicks at two speeds",
     hint: "At Hicks Lookout, hit all marks, use two cap sizes and sign.",
     app: "world",

@@ -109,7 +109,7 @@ export function interiorDoorContext() {
     return {
       x: spawn.x,
       z: (room?.spec.bounds.maxZ || 30) - 4,
-      radius: room?.spec.doorRadius ? Math.min(6, room.spec.doorRadius + 1) : 6,
+      radius: activeId === 'mainframe' ? 4 : room?.spec.doorRadius ? Math.min(6, room.spec.doorRadius + 1) : 6,
       label: train ? 'TRAIN' : 'EXIT',
       prompt: train ? 'TRAIN BACK TO BROOKLYN' : 'EXIT ' + (room?.spec.name || 'INTERIOR'),
       kind: train ? 'train-back' : 'interior-exit',
@@ -158,7 +158,7 @@ export function enterInterior(id, options = {}) {
   } else {
     const prev = rooms.get(activeId)
     if (prev) prev.group.visible = false
-    if (prev?.club) deps.onExit?.(prev)
+    if (prev?.club || prev?.spec.id === 'mainframe') deps.onExit?.(prev)
   }
 
   if (deps.cityRoot) deps.cityRoot.visible = false

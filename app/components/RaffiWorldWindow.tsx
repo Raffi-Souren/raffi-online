@@ -28,6 +28,7 @@ interface RaffiWorldWindowProps {
   fromWindow?: boolean
   hicksRequest: number
   firstWall?: LectureId
+  wallRequest?: { id: LectureId }
   /** The iframe stays mounted when hidden so reopening preserves the run. */
   isOpen: boolean
   onClose: () => void
@@ -62,7 +63,7 @@ function resolveWorldSrc(fromWindow: boolean, firstWall?: LectureId) {
 // The strip above an immersive World that holds the floating Back and window controls.
 const IMMERSIVE_STRIP = "calc(env(safe-area-inset-top, 0px) + 60px)"
 
-export default function RaffiWorldWindow({ isOpen, onClose, onOpenShelf, cheatRequest, onOpenLab, onOpenLectures, inRoom, fromWindow = false, firstWall, hicksRequest }: RaffiWorldWindowProps) {
+export default function RaffiWorldWindow({ isOpen, onClose, onOpenShelf, cheatRequest, onOpenLab, onOpenLectures, inRoom, fromWindow = false, firstWall, wallRequest, hicksRequest }: RaffiWorldWindowProps) {
   // Resolve once: changing iframe src would restart the game.
   const [src] = useState(() => resolveWorldSrc(fromWindow, firstWall))
   const [compact, setCompact] = useState(false)
@@ -131,6 +132,15 @@ export default function RaffiWorldWindow({ isOpen, onClose, onOpenShelf, cheatRe
   // A single press of Race ghost can open a new iframe or resume a warm one.
   // Never replay the request on focus, iframe reload or exiting another game.
   const [frameLoaded, setFrameLoaded] = useState(false)
+  // A new object represents a new map request, including a repeat trip.
+  // Keep a paused arcade game or crate hunt intact until the player returns.
+  const handledWall = useRef<typeof wallRequest>()
+  useEffect(() => {
+    if (!wallRequest || handledWall.current === wallRequest || !isWall(wallRequest.id)) return
+    if (isOpen && (!frameLoaded || !active || inRoom || arcade || questOpen)) return
+    handledWall.current = wallRequest
+    if (isOpen) iframeRef.current?.contentWindow?.postMessage({ type: "raffi-world:route-wall", id: wallRequest.id }, window.location.origin)
+  }, [active, arcade, frameLoaded, inRoom, isOpen, questOpen, wallRequest])
   const handledHicks = useRef(0)
   const [resumeNotice, setResumeNotice] = useState(0)
   useEffect(() => {

@@ -1,0 +1,60 @@
+{
+  "name": "After hours campaign",
+  "author": "Raffi World project",
+  "version": 1,
+  "license": "CC0-1.0",
+  "provenance": "Original procedural tape vault, cable puzzle, crane and flight cases, record sleeves, penalty ground and passenger pose. No third party downloads.",
+  "scope": "New original art only. Existing audio, text, code, character rigs and atlases retain their existing terms.",
+  "sources": [
+    {
+      "path": "gen/mainframe.js",
+      "bytes": 7616,
+      "sha256": "1c64a26d5cc8b1d6380fc76ce07ce238f1a68d3313fbfc05230726aed5d9b1c1"
+    },
+    {
+      "path": "game/signal.css",
+      "bytes": 2773,
+      "sha256": "bd736ec121f268248cde9668ebcbe16c1efcaa861ddfb0690a2c1cd532ad32a0"
+    },
+    {
+      "path": "game/signal.js",
+      "bytes": 3920,
+      "sha256": "2621f3eda940806b71dbaf5c159056daac6c5a89c285d8eaebe05b558d1c550d"
+    },
+    {
+      "path": "game/yard-load.js",
+      "bytes": 11959,
+      "sha256": "edc674e539f35011c8980e84d06b715c9a92e5a7a445c3904d6fbcdf599a0a5b"
+    },
+    {
+      "path": "game/yard-load.css",
+      "bytes": 3106,
+      "sha256": "28330086a658fe94a1800373f34b94692851de69cbff5225221d03a0687f8a25"
+    },
+    {
+      "path": "game/pressing.css",
+      "bytes": 2596,
+      "sha256": "b5e1dccdb79d3b9453ac1e1294f0b4659a42f316230d71ef825dc2a0b24647ec"
+    },
+    {
+      "path": "game/pressing-core.js",
+      "bytes": 1012,
+      "sha256": "c89e3f5e758b3f1d3f2c159e5efe19fe165edccc8bc0129e03e3a5459b59eae2"
+    },
+    {
+      "path": "game/shootout-view.js",
+      "bytes": 12136,
+      "sha256": "90b6ccbc6186014dbebad77928de18f1b4afb129043b4c8e3f05b802fc8d23ac"
+    },
+    {
+      "path": "game/shootout-view.css",
+      "bytes": 2554,
+      "sha256": "2f38a115b47a910c43b0bc0945f804d468665aa8a17541a47b79331bedcd418f"
+    },
+    {
+      "path": "game/passenger.js",
+      "bytes": 3248,
+      "sha256": "e4b8bdf337e10ff688a596eb81b212677477eabf3b6e2c7a7a1d99d9d04551e5"
+    }
+  ]
+}

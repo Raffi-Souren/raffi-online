@@ -1,0 +1,65 @@
+/* Six two-ink jackets. The record peeks out for the length of the pickup. */
+#toast:has(.pressing) {
+  padding: 7px 11px 7px 7px;
+  border-radius: 4px;
+  width: max-content;
+  text-align: left;
+  background: #111822f5;
+}
+.pressing {
+  position: relative;
+  display: grid;
+  align-content: center;
+  min-height: 42px;
+  padding-left: 63px;
+  font: 700 15px/1.22 "Avenir Next", sans-serif;
+  color: #fff5d9;
+  letter-spacing: .01em;
+  --paper-ink: #201b30;
+  --jacket: #f2958f;
+}
+.pressing small {
+  color: var(--jacket);
+  font: 700 10px/1.5 ui-monospace, monospace;
+  letter-spacing: .04em;
+}
+.pressing::before, .pressing::after {
+  position: absolute;
+  content: "";
+  top: calc(50% - 20px);
+  left: 0;
+  width: 40px;
+  height: 40px;
+}
+.pressing::before {
+  z-index: 1;
+  background: repeating-radial-gradient(circle at 80% 50%, var(--paper-ink) 0 3px, var(--jacket) 3px 7px);
+  box-shadow: inset 0 0 0 2px var(--jacket), 1px 0 2px #0007;
+}
+.pressing::after {
+  left: 13px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #111 1px, var(--jacket) 2px 8px, transparent 9px),
+    repeating-radial-gradient(#131319 0 2px, #31303a 2px 3px);
+  box-shadow: 0 0 0 1px #fff4;
+}
+.pressing[data-cut="1"] { --jacket: #fad565; }
+.pressing[data-cut="1"]::before { background: repeating-linear-gradient(135deg, var(--paper-ink) 0 4px, var(--jacket) 4px 9px); }
+.pressing[data-cut="2"] { --jacket: #a3e7d4; }
+.pressing[data-cut="2"]::before { background: radial-gradient(circle, var(--paper-ink) 4px, var(--jacket) 5px) 0 0 / 10px 10px; }
+.pressing[data-cut="3"] { --jacket: #8cbeff; }
+.pressing[data-cut="3"]::before { background: repeating-radial-gradient(ellipse at top, var(--paper-ink) 0 3px, var(--jacket) 3px 7px); }
+.pressing[data-cut="4"] { --jacket: #d1a7ff; }
+.pressing[data-cut="4"]::before { background: conic-gradient(var(--paper-ink) 25%, var(--jacket) 0 50%, var(--paper-ink) 0 75%, var(--jacket) 0) 0 0 / 16px 16px; }
+.pressing[data-cut="5"] { --jacket: #ffb46b; }
+.pressing[data-cut="5"]::before { background: repeating-conic-gradient(from 0deg at 25% 65%, var(--paper-ink) 0deg 15deg, var(--jacket) 15deg 30deg); }
+@media (max-width: 375px), (max-height: 640px) {
+  .pressing { font-size: 12px; padding-left: 44px; min-height: 32px; }
+  .pressing small { font-size: 9px; line-height: 1.2; }
+  .pressing::before, .pressing::after { transform: scale(.72); transform-origin: left center; }
+  .pressing::after { left: 9px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pressing::after { animation: sleeve-peek .4s ease-out; }
+}
+@keyframes sleeve-peek { from { left: 0; } }

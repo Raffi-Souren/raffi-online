@@ -5,9 +5,11 @@ import { ArrowUpRight, Pause, Play, RotateCcw, Rows3, SkipForward, Split } from 
 import WindowShell from "../../components/ui/WindowShell"
 import { REPLAYS, type Replay } from "@/data/replay"
 import { unlockLecture } from "@/lib/lectures"
+import LectureDoor from "./LectureDoor"
 import { agreement, alignRuns, describeSplit, samePath, type ReplayRun, type ReplayStep } from "@/lib/replay"
 
 interface ReplayWindowProps {
+  onOpenLectures: () => void
   isOpen: boolean
   onClose: () => void
 }
@@ -158,7 +160,7 @@ function Deck({ replay, compare, onCompare, head }: { replay: Replay; compare: s
  * both runs end the same way, and the replay shows where their paths split,
  * the point of DFAH-Bench: agreeing on the answer isn't agreeing on the work.
  */
-export default function ReplayWindow({ isOpen, onClose }: ReplayWindowProps) {
+export default function ReplayWindow({ isOpen, onClose, onOpenLectures }: ReplayWindowProps) {
   const [compare, setCompare] = useState<Compare>(() => ({ mix: REPLAYS[0].compare, agent: REPLAYS[1].compare }))
   const pairs = useMemo(() => REPLAYS.map((replay) => pairUp(replay, compare[replay.id])), [compare])
   const length = Math.max(...pairs.map((pair) => pair.rows.length))
@@ -247,6 +249,7 @@ export default function ReplayWindow({ isOpen, onClose }: ReplayWindowProps) {
             <span className="replay-counter" role="status" data-replay-counter>{counter}</span>
           </div>
         </div>
+        <LectureDoor id="replay" onOpen={onOpenLectures} />
         <div className="replay-decks">
           {REPLAYS.map((replay) => (
             <Deck
