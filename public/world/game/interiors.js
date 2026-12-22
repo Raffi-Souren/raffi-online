@@ -6,6 +6,7 @@ import { state, data } from '../engine/state.js'
 import { applyGrade } from '../engine/render.js'
 import { teleportPlayer } from './player.js'
 import { buildAllInteriors } from '../gen/interiors.js'
+import { frontDoor } from './room-core.js'
 
 let deps = null
 let rooms = new Map()
@@ -116,15 +117,13 @@ export function interiorDoorContext() {
     const room = rooms.get(activeId)
     const side = nearestDoor(room?.spec.doors, 'in')
     if (side) return { x: side.in.x, z: side.in.z, radius: side.in.radius, label: 'EXIT', prompt: side.out.prompt, kind: 'interior-exit', target: activeId, door: side.id }
-    const spawn = room?.spec.spawn || { x: 0, z: 0 }
+    const { sign, ...door } = frontDoor(room.spec, state.mission.data)
     // Somewhere the train brought you: the way out is the train home.
-    const train = !!room?.spec.train
+    const { train, name } = room.spec
     return {
-      x: spawn.x,
-      z: (room?.spec.bounds.maxZ || 30) - 4,
-      radius: activeId === 'mainframe' ? 4 : room?.spec.doorRadius ? Math.min(6, room.spec.doorRadius + 1) : 6,
-      label: train ? 'TRAIN' : 'EXIT',
-      prompt: train ? 'TRAIN BACK TO BROOKLYN' : 'EXIT ' + (room?.spec.name || 'INTERIOR'),
+      ...door,
+      label: sign,
+      prompt: train ? 'TRAIN BACK TO BROOKLYN' : 'EXIT ' + name,
       kind: train ? 'train-back' : 'interior-exit',
       target: activeId,
     }
@@ -183,7 +182,7 @@ export function enterInterior(id, options = {}) {
   if (deps.world) deps.world.collision = room.collision
 
   const spawn = options.spawn || sideDoor(room, options.door)?.in || room.spec.spawn
-  teleportPlayer(spawn.x, spawn.z, id === 'club-floor' && !options.spawn ? Math.PI : spawn.yaw || 0)
+  teleportPlayer(spawn.x, spawn.z, spawn.yaw || 0)
 
   if (room.spec.grade) {
     state.grade.current = room.spec.grade

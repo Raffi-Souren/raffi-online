@@ -839,7 +839,7 @@
       "spawn": {
         "x": 0,
         "z": 30,
-        "yaw": 0
+        "yaw": 3.141592653589793
       }
     },
     {
@@ -861,9 +861,19 @@
       },
       "spawn": {
         "x": 0,
-        "z": 26,
-        "yaw": 0
-      }
+        "z": 31,
+        "yaw": 3.141592653589793
+      },
+      "spots": [
+        {
+          "kind": "penalties",
+          "x": 0,
+          "z": 18,
+          "radius": 3,
+          "label": "KICK",
+          "prompt": "TAKE PENALTIES"
+        }
+      ]
     },
     {
       "id": "barber",

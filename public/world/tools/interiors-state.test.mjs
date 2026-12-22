@@ -85,3 +85,22 @@ test('interior grade round-trip preserves an in-flight automatic transition', ()
     forced: null,
   })
 })
+
+test('every room has its way out in reach where you arrive, and turns you to face the room', async () => {
+  const { readFileSync } = await import('node:fs')
+  const { frontDoor } = await import('../game/room-core.js')
+  const world = JSON.parse(readFileSync(new URL('../data/world.json', import.meta.url)))
+  const spare = (room, job) => {
+    const door = frontDoor(room, job)
+    return door.radius - Math.hypot(door.x - room.spawn.x, door.z - room.spawn.z)
+  }
+  for (const room of world.interiors) {
+    assert.ok(spare(room) >= 0, `${room.id}: the way out is ${-spare(room)} m out of reach on arrival`)
+    const facing = Math.cos(room.spawn.yaw) * (frontDoor(room).z - room.spawn.z)
+    assert.ok(facing < 0 || Math.cos(room.spawn.yaw) < -.99, `${room.id}: you arrive facing the door instead of the room`)
+  }
+  // Leaving ends a job held in the room, so during one you step up to the door first.
+  const vault = world.interiors.find(room => room.id === 'mainframe')
+  assert.ok(spare(vault, { interior: 'mainframe' }) < 0)
+  assert.ok(spare(vault, { interior: 'club-floor' }) >= 0)
+})

@@ -58,7 +58,7 @@ import {
   isDialogueBlocking, dismissDialogue,
 } from '../game/dialogue.js'
 import {
-  initMissions, updateMissions, finaleOpen, dismissFinale, missionContext, patchContext, practicePatch, startMission,
+  initMissions, updateMissions, finaleOpen, dismissFinale, missionContext, patchContext, practicePatch, penaltyContext, rehearse, startMission,
   focusFirstMission, pointToMission, missionSnapshot, startMissionById, confirmMissionBriefing,
   missionWantsAction, missionActionLabel, noteMissionKick, noteAimLane,
   completeCrateQuest, failMissionForArrest, leaveMissionRoom, stationOpen, workContext, askForWork,
@@ -1157,17 +1157,21 @@ async function boot() {
     // The HUD names the room you walked into, and the district again on the way out.
     onEnter: (room) => {
       bus.emit('district', { id: 'interior:' + room.spec.id, name: room.spec.name })
-      if (room.spec.id === 'mainframe') {
-        // Replace any advice from the last venue with the room's own cue.
-        toast('MNFR · Follow the gold path to the reels', 2.4)
+      const vault = room.spec.id === 'mainframe'
+      if (vault || room.spec.id === 'pitch') {
+        // Cut to the far end rather than swinging round from the street.
         streetView = [cam.desiredYaw, cam.currentYaw, cam.manualFootLook, cam.desiredPitch, cam.pitch]
         cam.target.set(state.player.x, state.player.y, state.player.z)
         if (cam.modeId === 'chase' || cam.modeId === 'free') {
           cam.desiredYaw = cam.currentYaw = 0
-          cam.desiredPitch = cam.pitch = .36
-          // Hold the floor's forward axis through sideways steps and stops.
-          cam.manualFootLook = true
+          if (vault) {
+            cam.desiredPitch = cam.pitch = .36
+            // Hold the floor's forward axis through sideways steps and stops.
+            cam.manualFootLook = true
+          }
         }
+        // Replace any advice from the last venue with the room's own cue.
+        if (vault) toast('MNFR · Follow the gold path to the reels', 2.4)
       }
       if (room.spec.id === 'b-side') {
         void enterShop()
@@ -1177,7 +1181,7 @@ async function boot() {
       if (room.spec.id === 'club-floor') enterClub(room, materials, atlas, missionSnapshot().completed.includes('set-time'))
     },
     onExit: (room) => {
-      if (room.spec.id === 'mainframe' && streetView) {
+      if (streetView) {
         [cam.desiredYaw, cam.currentYaw, cam.manualFootLook, cam.desiredPitch, cam.pitch] = streetView
         cam.target.set(state.player.x, state.player.y, state.player.z)
         streetView = null
@@ -1762,7 +1766,7 @@ function loop(now) {
     const atDecks = work && nightOn()
     const ctx = aboveStreet
       ? contextAction([], player.traversal.grounded ? [loftKeeperContext()] : [])
-      : ['club-floor', 'mainframe', 'pitch'].includes(state.interior?.id) ? contextAction([], [state.interior.id === 'club-floor' && clubContext(), patchContext(), door])
+      : ['club-floor', 'mainframe', 'pitch'].includes(state.interior?.id) ? contextAction([], [state.interior.id === 'club-floor' && clubContext(), patchContext(), penaltyContext(), door])
       : contextAction(world.vehicles, [work, work ? null : partyContext(), work ? null : regularContext(), recordShopQuest(), world.school.context(), storyContext(), sportsContext(), printStudioContext(), offer, transitAction(), offer?.atDoor || atDecks ? null : door, labFrontContext(), newsstandContext(), storefrontContext(), shopContext(), shopSpotContext(), digContext(), boothContext(), gigContext(), coffeeContext(), work ? null : streetStoryContext(), lastRecordContext(), raceCabinetContext(arcadeContext(state, embedded)), riverContext(state, world.riverStop)])
     const controls = player.vehicle?.controls
     const dialogueBlocking = isDialogueBlocking()
@@ -1848,6 +1852,7 @@ function loop(now) {
         else if (ctx.kind === 'interior-enter') enterInterior(ctx.target, { door: ctx.door })
         else if (ctx.kind === 'interior-exit') leaveMissionRoom(ctx.door)
         else if (ctx.kind === 'patch') practicePatch()
+        else if (ctx.kind === 'practice') rehearse(ctx.target)
         else if (ctx.kind === 'lab-door') openLabRoom(ctx.target)
         else if (ctx.kind === 'arcade') openArcade(ctx.target, true)
         else if (ctx.kind === 'river') boardRiver()

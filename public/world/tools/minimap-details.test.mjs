@@ -190,9 +190,53 @@ test("unlit relay bolts use world positions, point to distant districts and vani
   assert.deepEqual(draw(), [[128 + 30 * (radius / 115), 128], rim])
   state.relayMarkers = state.relayMarkers.slice(1)
   assert.deepEqual(draw(), [rim])
-  state.interior = { id: "mainframe" }
+  state.interior = world.interiors.find((room) => room.id === "mainframe")
   assert.deepEqual(draw(), [], "street power stays off interior maps")
   state.interior = null
   state.relayMarkers = []
   assert.deepEqual(draw(), [])
+})
+
+test("indoors the map shows the room and its way out, never a street route through its walls", async () => {
+  const { data, state } = await import("../engine/state.js")
+  const { initHud, setWaypoint, updateHud } = await import("../game/hud.js")
+  data.world = world
+  const words = []
+  const ctx = new Proxy({
+    createRadialGradient: () => ({ addColorStop() {} }),
+    fillText: (text) => words.push(text),
+  }, { get: (target, key) => target[key] ?? (() => {}) })
+  const els = {
+    minimapCanvas: { width: 256, height: 256, getContext: () => ctx },
+    minimapLabel: {}, minimapDistance: {}, objective: { hidden: false },
+    minimap: { setAttribute: (_name, text) => { els.spoken = text } },
+  }
+  initHud(els)
+  Object.assign(state.mission, { active: null, data: null })
+  const look = (room, x, z) => {
+    state.interior = world.interiors.find((item) => item.id === room) || null
+    Object.assign(state.player, { x, z })
+    words.length = 0
+    updateHud(1 / 60)
+    return [els.minimapDistance.textContent, els.minimapLabel.textContent, els.objective.hidden]
+  }
+  // Shootout is done and Slow Jam waits across town.
+  setWaypoint({ x: 540, z: 20 }, "SLOW JAM")
+  assert.equal(look(null, -420, 120)[1], "SLOW JAM")
+  assert.deepEqual(look("pitch", 0, 26), ["12 M", "EXIT", true])
+  assert.ok(words.includes("EXIT"))
+  assert.match(els.spoken, /THE BOWL.*Exit 12 metres/)
+  for (const room of world.interiors) {
+    assert.equal(look(room.id, room.spawn.x, room.spawn.z)[2], true, room.id)
+    assert.ok(words.includes(room.train ? "TRAIN" : "EXIT"), room.id)
+  }
+  assert.deepEqual(look(null, -420, 120).slice(1), ["SLOW JAM", false])
+  // A job held in the room keeps its own stop and its objective.
+  Object.assign(state.mission, { active: "cold-boot", data: { interior: "mainframe" } })
+  setWaypoint({ x: 0, z: -4 }, "TAPE ROOM")
+  assert.deepEqual(look("mainframe", 0, 45), ["49 M", "TAPE ROOM", false])
+  assert.ok(words.includes("EXIT"))
+  Object.assign(state.mission, { active: null, data: null })
+  state.interior = null
+  setWaypoint(null)
 })

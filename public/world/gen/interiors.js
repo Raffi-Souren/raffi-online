@@ -7,7 +7,7 @@ import { furnishClub } from './club.js'
  */
 
 import { makeBuilderSet, meshesFrom } from './builder.js'
-import { furnishMainframe } from './mainframe.js'
+import { EXIT_SIGN, furnishMainframe, marquee } from './mainframe.js'
 import { buildBSide } from './b-side.js'
 import { makeRng } from '../engine/state.js'
 import { CollisionWorld } from '../engine/physics.js'
@@ -50,7 +50,11 @@ function buildPitch(spec, atlas, materials, _props, lighting) {
   const d = b.maxZ - b.minZ
   const colliders = []
 
-  set.opaque.plane({ x: 0, y: 0.02, z: 0, w, d, color: '#2f6b38', rect: atlas.uv('grass') })
+  // Mown stripes under the floodlights, the same two greens you kick on.
+  const stripe = d / 12
+  for (let i = 0; i < 12; i++) {
+    set.emissive.plane({ x: 0, y: 0.02, z: b.minZ + (i + 0.5) * stripe, w, d: stripe, color: i % 2 ? '#123a2a' : '#15412f', rect: white, emissive: true })
+  }
   set.opaque.plane({ x: 0, y: 0.04, z: 0, w: 0.2, d, color: '#f4f0e0', rect: white })
   set.opaque.plane({ x: 0, y: 0.04, z: 0, w, d: 0.2, color: '#f4f0e0', rect: white })
 
@@ -72,7 +76,18 @@ function buildPitch(spec, atlas, materials, _props, lighting) {
     x: 0, y: 3.2, z: -30, w: 8.8, h: 0.24, d: 0.24,
     color: '#f2f2f0', rect: white, faces: ['east', 'west', 'south', 'north', 'up'],
   })
-  set.emissive.plane({ x: 0, y: 0.05, z: 18, w: 2.4, d: 2.4, color: '#FFE347', rect: white, emissive: true })
+  // Step on the lit spot to take penalties.
+  const kick = spec.spots.find((spot) => spot.kind === 'penalties')
+  set.emissive.plane({ x: kick.x, y: 0.05, z: kick.z, w: 2.4, d: 2.4, color: '#FFE347', rect: white, emissive: true })
+
+  // The players' tunnel at the end you come in by. The sign stands clear of
+  // the wall so it reads from the far goal.
+  const wall = b.maxZ - 0.8
+  set.opaque.box({ x: 0, y: 1.5, z: wall - 0.05, w: 4.2, h: 3, d: 0.1, color: '#1b2430', rect: white, faces: ['north'] })
+  set.emissive.box({ x: 0, y: 1.35, z: wall - 0.12, w: 3.4, h: 2.7, d: 0.04, color: '#f6e9c4', rect: white, emissive: true, faces: ['north'] })
+  set.emissive.box({ x: 0, y: 5.3, z: wall - 0.05, w: 6.8, h: 2.1, d: 0.1, color: '#0f1a26', rect: white, emissive: true, faces: ['north'] })
+  marquee(set, atlas, EXIT_SIGN, { y: 5.3, z: wall - 0.16, unit: 0.3, color: '#ffcd86', faces: 'north' })
+  set.emissive.plane({ x: 0, y: 0.05, z: wall - 1.6, w: 3.4, d: 2.8, color: '#7d7351', rect: white, emissive: true })
 
   const group = meshesFrom(set, materials, 'interior:pitch')
   return { group, colliders, triangles: set.triangleCount }

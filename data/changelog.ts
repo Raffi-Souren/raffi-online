@@ -31,6 +31,13 @@ export const CHANGE_KINDS: Record<ChangeKind, { mark: string; label: string }> =
 
 export const CHANGELOG: readonly ChangeDay[] = [
   {
+    date: "2026-12-22",
+    changes: [
+      { kind: "new", text: "Take penalties at The Bowl the way you shoot hoops in the room: drag to aim, let go to shoot, or tap a side. Step on the lit spot for five kicks any time.", open: "world" },
+      { kind: "fix", text: "Every room in Raffi World shows its way out. The map draws the room you are in with its exit, and the pitch has a lit tunnel where you walk in.", open: "world" },
+    ],
+  },
+  {
     date: "2026-12-21",
     changes: [
       { kind: "fix", text: "Parked cars leave room to turn at intersections. Your map pin stays put when Heat rises. Clear it to get directions to a repaint shop.", open: "world" },
