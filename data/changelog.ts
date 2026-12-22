@@ -33,6 +33,7 @@ export const CHANGELOG: readonly ChangeDay[] = [
   {
     date: "2026-12-21",
     changes: [
+      { kind: "fix", text: "Keep the street in view as a Blackout relay lights up. Quiet arrivals add no new Heat. A neighborhood pin clears when you join the game.", open: "world" },
       { kind: "new", text: "Beat Jules on the waterfront court to meet four more tennis regulars. Read Nico’s angles, chase Imani’s drop shots, pass Mateo at the net and keep Rosa guessing. Win 3–0 to mark a sweep.", open: "world" },
       { kind: "new", text: "Spend an afternoon on Bedford. Play dominoes with Otis behind B-Side, help Lorna match a stoop-sale find to a neighbor, or take a shift at Sunrise Deli. Amina keeps the counter open all night.", open: "world" },
       { kind: "new", text: "July 13, 1977. Bring five neighborhoods back in any order. Each relay brings back part of Union St Strut, then the whole block turns up for your set on Bedford Street.", open: "world" },

@@ -231,7 +231,7 @@ export function relayDone(run, index) {
       if (!night) return
       if (done.heat) setComplianceTier(state.compliance.tier + done.heat)
       run.peakHeat = Math.max(run.peakHeat, state.compliance.tier)
-      toast(done.heat ? 'THEY HEARD YOU ROLL IN · HEAT UP' : 'QUIET AS A CAT · NO HEAT', 3)
+      toast(done.heat ? 'THEY HEARD YOU ROLL IN · HEAT UP' : 'QUIET ARRIVAL · NO ADDED HEAT', 3)
       say(id, 'lit')
       if (last) later.push({ left: 4.2, run: () => say(id, 'last') })
     },

@@ -69,6 +69,29 @@ test('the camera clears the road, keeping both the relay and its sidewalk lamp o
   }
 })
 
+test('a relay cutaway brings back the street chunks hidden by the previous camera', async t => {
+  const { gfx } = await import('../engine/render.js')
+  const { updateOpaqueFogCull } = await import('../engine/cull-opaque.js')
+  const before = gfx.scene
+  const scene = gfx.scene = new THREE.Scene()
+  scene.fog = new THREE.Fog(0, 30, 200)
+  const box = new THREE.BoxGeometry(8, 1, 8)
+  const road = new THREE.Mesh(box, new THREE.MeshBasicMaterial())
+  t.after(() => { gfx.scene = before; box.dispose(); road.material.dispose() })
+  road.userData.opaqueChunk = true
+  scene.add(road)
+  for (const [i, stop] of stops.entries()) {
+    box.computeBoundingSphere()
+    box.boundingSphere.center.set(stop.x, 0, stop.z)
+    updateOpaqueFogCull(lensAt([stop.x, 2, stop.z + 350, stop.x, 0, stop.z], 1), scene)
+    assert.equal(road.visible, false)
+    for (const time of [0, 1.7, 3.4]) {
+      updateOpaqueFogCull(lensAt(waveFrame(stop, feeds[i].bounds, time, false), 1), scene)
+      assert.ok(road.visible, stop.relay + ' at ' + time)
+    }
+  }
+})
+
 test('one grid powers street and windows, spares headlights, settles on skip and restores the source', t => {
   t.after(restorePower)
   const scene = new THREE.Scene()

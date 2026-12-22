@@ -1613,6 +1613,12 @@ function drawBehind(from, now, aspect, fullRate = false) {
   const wasVisible = playerCharacter?.model.visible
   if (playerCharacter) playerCharacter.model.visible = false
   try {
+    // Pausing for a relay bypasses the street camera's visibility pass.
+    // Re-evaluate the neighborhood from the aerial lens, including on a skip.
+    if (world.cityRoot && !state.interior) {
+      view.updateMatrixWorld(true)
+      updateOpaqueFogCull(view, world.cityRoot)
+    }
     nearCharacters?.update(Math.min(0.1, (now - behindAt) / 1000), state, view, cam.reducedMotion)
     actorBatcher?.update(view)
     renderFrame(view)
@@ -1855,7 +1861,15 @@ function loop(now) {
         else if (ctx.kind === 'party-encore') playEncore()
         else if (ctx.kind === 'b-side') useShopSpot(ctx.target)
         else if (ctx.kind === 'regular') talkToRegular(ctx.target)
-        else if (ctx.kind === 'regular-offer') takeOffer(ctx.target)
+        else if (ctx.kind === 'regular-offer') {
+          // Retire just the pin we followed. Keep another errand en route.
+          const pin = getWaypoint()
+          if (pin?.source === 'map' && pin.x === ctx.x && pin.z === ctx.z) {
+            setWaypoint(null)
+            setObjective('')
+          }
+          takeOffer(ctx.target)
+        }
         else if (ctx.kind === 'shop') openShopPanel(ctx.target)
         else if (ctx.kind === 'train') void rideTrain('up')
         else if (ctx.kind === 'train-back') void rideTrain('home')

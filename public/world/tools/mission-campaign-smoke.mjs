@@ -598,11 +598,18 @@ try {
     assert.equal(live.station, station)
     assert.deepEqual(live.night.lit, lit)
     assert.equal(live.party.held, false)
+    // The first paint of the panel is transparent on a slow compositor.
+    await page.locator('#' + station).evaluate(root =>
+      Promise.all(root.getAnimations().map(animation => animation.finished)))
     await clubShot(station)
     await playRelay(page, station, level, MOBILE)
     lit.push(point.relay)
     assert.match(await page.locator('#blackout-wave .panel-place').innerText(), new RegExp(lit.length + ' of 5', 'i'))
-    if (level === 0) await clubShot('light-wave')
+    if (level === 0) {
+      await page.locator('#blackout-wave').evaluate(root =>
+        Promise.all(root.getAnimations().map(animation => animation.finished)))
+      await clubShot('light-wave')
+    }
     if (level === 1) await press('#blackout-wave-exit')
     await page.waitForSelector('#blackout-wave', { state: 'detached' })
     await page.waitForFunction(n => window.RAFFI_WORLD.missionSnapshot().night?.song.length === n, lit.length, { timeout: 15_000 })

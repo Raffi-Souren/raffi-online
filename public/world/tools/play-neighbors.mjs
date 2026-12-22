@@ -68,6 +68,8 @@ export async function playNeighbors(page, out) {
   await tap('#neighbor-next')
   assert.notDeepEqual(await ticket(), layers)
   await leaveDeli('#sunrise-deli-exit')
+  assert.equal(await page.evaluate(() => window.RAFFI_WORLD.getWaypoint()), null)
+  assert.doesNotMatch(await page.locator('#objective').textContent(), /cook with amina/i)
 
   const leaveSale = await visit('lorna', 'SELL', 'stoop-sale', 0, -1.7)
   await tap('#sale-clock')
