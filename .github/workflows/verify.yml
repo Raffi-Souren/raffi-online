@@ -208,3 +208,36 @@ jobs:
             /tmp/raffi-tennis-ladder
             /tmp/world-server.log
           retention-days: 14
+
+  # Real-time city traversal, without debug positioning or a simulated clock.
+  park-journey:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      - name: Drive from the garage to the waterfront and serve
+        shell: bash
+        run: |
+          python3 -m http.server 3100 --bind 127.0.0.1 --directory public > /tmp/world-server.log 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          export RAFFI_WORLD_URL=http://127.0.0.1:3100/world/index.html?tier=medium
+          curl --retry 6 --retry-connrefused --fail --silent "$RAFFI_WORLD_URL" > /dev/null
+          node public/world/tools/park-journey-smoke.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: park-journey-evidence
+          path: |
+            /tmp/raffi-park-journey
+            /tmp/world-server.log
+          retention-days: 14
