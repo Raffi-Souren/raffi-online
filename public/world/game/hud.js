@@ -9,7 +9,7 @@
 import { state, bus, data, device, clockText } from '../engine/state.js'
 import { nextHeatFill } from './police-core.js'
 import { cam } from '../engine/camera.js'
-import { mapPlaces, drawMapDetails } from './minimap-details.js'
+import { mapPlaces, drawMapDetails, drawRelayMarkers } from './minimap-details.js'
 import { planRoute, openGround } from './route.js'
 import { nearestRoad } from '../gen/roads.js'
 
@@ -422,6 +422,8 @@ function drawMinimap() {
     drawRoute(ctx, cx, cy, pixelsPerMetre, px, pz)
   }
   if (waypoint) drawWaypoint(ctx, cx, cy, radius, pixelsPerMetre, px, pz)
+  const dark = !state.interior && state.relayMarkers?.length
+  if (dark) drawRelayMarkers(ctx, state.relayMarkers, { x: px, z: pz, cx, cy, radius, scale: pixelsPerMetre })
   drawPlayerArrow(ctx, cx, cy, state.player.yaw)
 
   ctx.restore()
@@ -431,7 +433,8 @@ function drawMinimap() {
   ctx.lineWidth = 2
   ctx.stroke()
 
-  const nearbyLabel = nearby.length ? ` Nearby: ${nearby.map((place) => place.label).join(', ')}.` : ''
+  const relays = dark ? ` ${dark} unlit ${dark === 1 ? 'relay' : 'relays'}.` : ''
+  const nearbyLabel = relays + (nearby.length ? ` Nearby: ${nearby.map((place) => place.label).join(', ')}.` : '')
   if (waypoint) {
     const distance = routeDistance(px, pz)
     const rounded = distance >= 1000

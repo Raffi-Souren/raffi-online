@@ -334,7 +334,7 @@ export const LECTURES: readonly LectureSession[] = [
     path: "play",
     question: "How do you switch a whole city back on?",
     title: "One light at a time",
-    hint: "Bring all five districts back in Blackout, the last job in Raffi World.",
+    hint: "Bring all five districts back in Blackout, then play the block party on Bedford Street.",
     app: "world",
     note: "black-start",
     spot: "Blackout",

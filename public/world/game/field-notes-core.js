@@ -3,6 +3,7 @@
  * earned, the best time on it, and the field notes picked up on the way.
  * Jobs, stickers and notes are in data/field-notes.json.
  */
+import { stopKey } from './mission-core.js'
 
 export const NOTES_KEY = 'raffi-world:notes:v1'
 
@@ -22,8 +23,11 @@ export function readBook(raw, config) {
   for (const [id, job] of Object.entries(config.jobs)) {
     const saved = object(value.jobs) ? value.jobs[id] : null
     if (!object(saved)) continue
+    // Keep credit for retired stickers without paying out again on replay.
+    const renamed = new Map(job.stickers.filter(s => s.replaces).map(s => [s.replaces, s.id]))
+    const got = Array.isArray(saved.got) ? saved.got.map(key => renamed.get(key) || key) : []
     book.jobs[id] = {
-      got: known(saved.got, job.stickers.map((sticker) => sticker.id)),
+      got: known(got, job.stickers.map((sticker) => sticker.id)),
       best: Number.isFinite(saved.best) && saved.best > 0 ? Math.round(saved.best * 10) / 10 : null,
     }
   }
@@ -33,12 +37,15 @@ export function readBook(raw, config) {
 /** What a run is judged on. Work done at a stop counts as clean when its panel said so. */
 export function measure(run) {
   const shots = run.customState?.shootout
+  // A perfect party set can't stand in for a relay that only graded steady.
+  const relays = run.route?.points.flatMap((point, index) => point.relay ? [run.work?.[stopKey('route', index)]] : [])
+  const panels = relays?.length ? relays : Object.values(run.work || {})
   return {
     seconds: run.elapsed || 0,
     handoffs: run.courier?.clean || 0,
     quality: run.courier?.quality ?? 0,
     requests: run.courier?.requests?.played || 0,
-    clean: Object.values(run.work || {}).filter((work) => work?.clean === true || work?.quality === 'clean').length,
+    clean: panels.filter((work) => work?.clean === true || work?.quality === 'clean').length,
     trips: run.trips || 0,
     heat: run.peakHeat || 0,
     misses: shots?.missed || 0,

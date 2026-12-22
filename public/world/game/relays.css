@@ -130,3 +130,17 @@
 #relay-mast[data-near="Clear"] .rm-read { color: #ffd37a; }
 #relay-mast .beacon { fill: #4a1a22; }
 #relay-mast.thrown .beacon { fill: #ff4a4a; }
+
+/* The city is the stage when a relay comes back. Leave the street clear on phones in either orientation. */
+body:has(#blackout-wave) :is(#hud, #side-activities) { visibility: hidden; }
+#blackout-wave {
+  grid-template: auto 1fr auto / minmax(0, 1fr);
+  place-content: stretch;
+  padding: calc(18px + var(--safe-t)) calc(20px + var(--safe-r)) calc(18px + var(--safe-b)) calc(20px + var(--safe-l));
+  background: linear-gradient(#020816ef, #02081600 32%, #02081600 73%, #020816ee);
+  text-shadow: 0 2px 6px #000;
+  animation: none;
+}
+#blackout-wave > * { grid-area: auto; }
+#blackout-wave .panel-place { text-transform: uppercase; letter-spacing: .14em; }
+#blackout-wave .panel-say { color: #ffe5a9; font-weight: bold; letter-spacing: .06em; }

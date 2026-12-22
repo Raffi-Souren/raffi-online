@@ -66,12 +66,12 @@
       ]
     },
     "blackout": {
-      "did": "Five districts, back on. Your song in every window.",
+      "did": "You lit five districts and played Bedford Street. The Engineer got it all on tape.",
       "note": "black-start",
       "stickers": [
-        { "id": "done", "name": "LIGHTS ON", "how": "Finish the job" },
-        { "id": "fast", "name": "LAST TRAIN", "how": "Done in 5:30", "most": { "seconds": 330 } },
-        { "id": "express", "name": "EXPRESS TRACK", "how": "Done in 4:45", "most": { "seconds": 285 } }
+        { "id": "done", "name": "LIGHTS ON", "how": "Play the block party" },
+        { "id": "clean", "replaces": "fast", "name": "GOOD CONNECTION", "how": "Clear all five relays clean", "least": { "clean": 5 } },
+        { "id": "cool", "replaces": "express", "name": "STAY COOL", "how": "Keep Heat at 3 or less", "most": { "heat": 3 } }
       ]
     }
   },
@@ -125,6 +125,18 @@
       "why": "Slow jams got their own late-night radio show in 1976 at WHUR, Howard University’s station. A student, Melvin Lindsey, was the host.",
       "next": [{ "run": "escort" }],
       "read": { "label": "Hear the story", "from": "99% Invisible", "url": "https://99percentinvisible.org/episode/636-quiet-storm/" }
+    },
+    {
+      "id": "sync", "title": "Two clocks, one switch", "who": "Lena, the Strip",
+      "did": "You matched Lena’s generator to the city grid.",
+      "why": "Two records can run at the same speed and still miss the downbeat. Generators need both speed and timing to match. Twelve on Lena’s dial is where the beats meet.",
+      "next": [{ "run": "set-time" }]
+    },
+    {
+      "id": "carrier", "title": "Get it up high", "who": "The Engineer, the Heights",
+      "did": "You aimed the roof dish and held the signal through the drift.",
+      "why": "A roof gives a radio signal a clear path over the buildings. Aim a dish like a flashlight beam. Even a small turn can take the other roof out of the beam.",
+      "next": [{ "run": "escort" }]
     },
     {
       "id": "black-start", "title": "Black start", "who": "The whole block", "card": "grid",

@@ -98,6 +98,7 @@ const swapped = new Map()
 /** The lit material with a power cut in it. Shares its colour, so dusk still drives how bright "on" is. */
 function poweredMaterial(source) {
   if (litMaterial?.userData.source === source) return litMaterial
+  litMaterial?.dispose()
   litMaterial = source.clone()
   litMaterial.name = 'world:emission-powered'
   litMaterial.color = source.color
@@ -107,7 +108,12 @@ function poweredMaterial(source) {
   litMaterial.onBeforeCompile = (shader, renderer) => {
     wobble.call(litMaterial, shader, renderer)
     Object.assign(shader.uniforms, uniforms)
-    shader.vertexShader = LAMPS + shader.vertexShader.replace('#include <fog_vertex>', '#include <fog_vertex>\nvPower = cityPower((modelMatrix * vec4(position, 1.0)).xz) * uPulse;')
+    shader.vertexShader = LAMPS + shader.vertexShader.replace('#include <fog_vertex>', `#include <fog_vertex>
+      vec4 lampAt = vec4(position, 1.0);
+      #ifdef USE_INSTANCING
+        lampAt = instanceMatrix * lampAt;
+      #endif
+      vPower = cityPower((modelMatrix * lampAt).xz) * uPulse;`)
     shader.fragmentShader = 'varying float vPower;\n' + shader.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= vPower + 0.012;')
   }
   const key = litMaterial.customProgramCacheKey.bind(litMaterial)
@@ -142,11 +148,12 @@ export function cutPower(root, source, districts) {
   })
 }
 
-/** Power leaves a relay and runs out through its district. `instant`: it was already back when you got here. */
+/** Power leaves a relay. Skip, reduced motion and retry can all settle a wave immediately. */
 export function feedDistrict(id, instant = false) {
   const index = grid?.districts.findIndex((district) => district.id === id) ?? -1
   if (index < 0) return false
-  if (grid.districts[index].since < 0) grid.districts[index].since = instant ? WAVE_SECONDS : 0
+  if (instant) grid.districts[index].since = WAVE_SECONDS
+  else if (grid.districts[index].since < 0) grid.districts[index].since = 0
   feeds[index].z = grid.districts[index].since
   return true
 }

@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createMissionRun, activateMissionRun, stepMissionRun } from '../game/mission-core.js'
+import { createMissionRun, activateMissionRun, stepMissionRun, PARKED_SPEED } from '../game/mission-core.js'
+import { createNight, stepApproach, relight } from '../game/blackout-core.js'
 import { scoreDrive, scoreHandoff, claimTip } from '../game/courier-core.js'
 import { missionStation } from '../game/signal-core.js'
 import * as THREE from 'three'
@@ -52,7 +53,8 @@ const turns = {
   'blackout': [
     [-355, -380], [220, -380], [220, -300], [220, 20], [540, 20], [540, 110],
     [560, 140], [569, 170], [540, 244], [540, 300], [220, 300], [-260, 300],
-    [-260, 268], [-260, -380], [-410, -380], [-420, -396],
+    [-260, 268], [-260, -380], [-410, -380], [-420, -396], [-410, -380], [-106, -380],
+    [-100, -374], [-100, 96], [-94, 102], [-60, 104],
   ],
 }
 
@@ -70,7 +72,7 @@ function drivingLine(start, corners) {
 
 const clamp = (x, min = -1) => Math.min(1, Math.max(min, x))
 const dt = 1 / 60
-const routes = data.missions.missions.filter(m => m.startVehicle && m.id !== 'crate-dig')
+const routes = data.missions.missions.filter(m => m.startVehicle && m.id !== 'crate-dig' && m.id !== 'blackout')
 for (const mission of routes) checkRoute(mission)
 checkRoute(routes.find(m => m.id === 'escort'), true)
 
@@ -154,6 +156,59 @@ function follow(v, path, d, cruise) {
   }, dt, collision)
   return d
 }
+
+test('BLACKOUT: drive the loaner quietly to all five relays, then park on Bedford and walk to the decks', () => {
+  const mission = data.missions.missions.find(m => m.id === 'blackout')
+  const { at, yaw, archetype } = mission.startVehicle
+  const v = spawnVehicle(new THREE.Scene(), { actor: new THREE.MeshBasicMaterial() }, atlas, archetype, at.x, at.z, yaw, 'mission:blackout')
+  const run = activateMissionRun(createMissionRun(mission))
+  const relays = run.route.points.filter(point => point.relay)
+  assert.equal(relays.length, 5)
+  const night = createNight(relays.map(({ x, z, relay }) => ({ x, z, id: relay })))
+  const path = drivingLine(at, turns.blackout)
+  let d = 0
+  const park = path.at(-1)
+  for (const stop of [...relays, park]) {
+    const near = () => Math.hypot(stop.x - v.x, stop.z - v.z)
+    for (let k = 0; k < 120 * 60; k++) {
+      // Brake before we're heard, then pull up within range of the cabinet.
+      const pace = Math.min(23, Math.sqrt(25 + Math.max(0, near() - 35) * 12), Math.sqrt(1 + Math.max(0, near() - 5) * 8))
+      d = follow(v, path, d, pace)
+      const actor = { mode: 'vehicle', x: v.x, z: v.z, speed: v.speed, compliance: 1 }
+      stepApproach(night, actor)
+      stepMissionRun(run, actor, dt)
+      if (run.station?.open || (stop === park && near() <= 3 && Math.abs(v.speed) <= PARKED_SPEED)) break
+    }
+    const where = 'at ' + v.x + ', ' + v.z + ' on the way to ' + (stop.relay || 'Bedford')
+    assert.ok(Math.abs(v.speed) <= PARKED_SPEED, where)
+    v.speed = v.lateral = v.angularVel = 0
+    if (stop === park) {
+      assert.ok(near() <= 3, where)
+      assert.equal(run.station.open, false)
+      break
+    }
+    assert.equal(run.station?.open, true, where)
+    assert.equal(run.station.type, stop.station)
+    run.station.open = false
+    run.station.cleared = true
+    const events = stepMissionRun(run, { mode: 'vehicle', x: v.x, z: v.z, speed: 0, compliance: 1 }, 0)
+    assert.equal(events[0].type, 'point')
+    assert.equal(relight(night, stop.relay).quiet, true, where)
+  }
+  assert.equal(run.completedPointIndexes.length, 5)
+  const decks = run.route.points.at(-1)
+  const walk = drivingLine(v, [[decks.x, decks.z]])
+  for (const { x, z } of walk) {
+    stepMissionRun(run, { mode: 'foot', x, z, compliance: 0 }, 1 / data.movement.walkSpeed)
+    assert.equal(run.station.open, false)
+  }
+  const here = { mode: 'foot', x: decks.x, z: decks.z, compliance: 0 }
+  assert.equal(stepMissionRun(run, { ...here, ask: 'route:5' }, dt)[0].station.type, 'block-party')
+  run.station.open = false
+  run.station.cleared = true
+  stepMissionRun(run, here, 0)
+  assert.equal(run.status, 'complete')
+})
 
 test('crate-dig: three parts on the block on foot, three by scooter, and the mix, before time runs out', () => {
   const mission = data.missions.missions.find(m => m.id === 'crate-dig')

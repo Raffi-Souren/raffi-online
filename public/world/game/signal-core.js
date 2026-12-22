@@ -49,6 +49,5 @@ export function patchHint(patch) {
 export function missionStation(id) {
   if (id === 'cold-boot') return { type: 'patch', index: 0 }
   if (id === 'yard-run') return { type: 'load', index: 0 }
-  if (id === 'blackout') return { type: 'broadcast', index: 4 }
   return null
 }

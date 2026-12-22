@@ -1,6 +1,6 @@
 /** Full city navigator. All roads, districts and destinations use world data. */
-import { state, data } from '../engine/state.js'
-import { mapPlaces } from './minimap-details.js'
+import { state, data, districtAt } from '../engine/state.js'
+import { drawRelayMarkers, mapPlaces } from './minimap-details.js'
 import { LOFT } from './loft-layout-core.js'
 import { getWaypoint, setWaypoint, setObjective } from './hud.js'
 
@@ -147,17 +147,21 @@ function draw() {
     ctx.strokeStyle = '#ffce6b'; ctx.lineWidth = 3
     ctx.beginPath(); ctx.arc(x(target.x), y(target.z), 11, 0, Math.PI * 2); ctx.stroke()
   }
+  if (state.relayMarkers?.length) drawRelayMarkers(ctx, state.relayMarkers, { cx: ox, cy: oy, scale })
   const p = state.interior?.exit ? { ...state.interior.exit, yaw: state.player.yaw } : state.player
   ctx.save(); ctx.translate(x(p.x), y(p.z)); ctx.rotate(-p.yaw)
   ctx.fillStyle = '#c2f5f4'; ctx.strokeStyle = '#102939'; ctx.lineWidth = 2
   ctx.beginPath(); ctx.moveTo(0, 11); ctx.lineTo(-7, -7); ctx.lineTo(0, -3); ctx.lineTo(7, -7); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore()
   ctx.fillStyle = '#a9c2c8'; ctx.textAlign = 'left'; ctx.font = '13px sans-serif'; ctx.fillText('N ↑', 14, 24)
-  canvas.setAttribute('aria-label', `Neighborhood map. You are in ${state.district}. ${target ? 'Destination: ' + target.label : 'No destination set'}. Select a named place below to set a route.`)
+  const dark = state.relayMarkers?.map((relay) => districtAt(relay.x, relay.z)?.name).filter(Boolean)
+  const guide = dark?.length ? `Restore power in ${dark.join(', ')} in any order.` : 'Select a named place below to set a route.'
+  canvas.setAttribute('aria-label', `Neighborhood map. You are in ${state.district}. ${target ? 'Destination: ' + target.label : 'No destination set'}. ${guide}`)
 }
 
 export function showWorldMap() {
   root.classList.remove('hidden')
-  notice.textContent = state.mission.active ? 'Active mission route. Named places remain available after the mission.' : 'Choose a place or tap a road to set your route.'
+  notice.textContent = state.relayMarkers?.length ? 'Bolts mark the relays still dark. Visit them in any order.'
+    : state.mission.active ? 'Active mission route. Named places remain available after the mission.' : 'Choose a place or tap a road to set your route.'
   draw()
   document.getElementById('world-map-back').focus()
 }

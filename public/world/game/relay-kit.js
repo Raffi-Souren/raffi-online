@@ -6,6 +6,7 @@
  * A relay answers `done({ quality: 'clean' | 'steady' })` once the switch has
  * gone over, or `done(null)` when the player steps away.
  */
+import { hashSeed, state } from '../engine/state.js'
 import { cam } from '../engine/camera.js'
 import { hitLoop, loopParts, setLoopLevel } from '../engine/audio.js'
 import { createFixedClock } from '../engine/fixed-step.js'
@@ -45,6 +46,10 @@ export function relitDistricts({ run, stage }) {
 /** Asked for once, the slower way stays on for the rest of the night. */
 let slowly = null
 
+/** A detached snapshot for the campaign smoke. All actions still go through the panel. */
+let active = null
+export const relaySnapshot = () => active && structuredClone(active.state)
+
 /**
  * Opens one relay. `spec`: { id, place, title, create(level, seed), step(state), paint(view) → svg,
  * bind(relay), draw(relay, dt), heard(event, relay), onKey, onPad, slow, buttons(relay), end: { title, say }, music }.
@@ -52,7 +57,9 @@ let slowly = null
  */
 export function openRelay(stop, done, spec) {
   const level = Math.min(4, stop?.run?.completedPointIndexes?.length || 0)
-  const seed = 1 + Math.floor(Math.random() * 9999)
+  // Returning to a panel on the same night must give the same puzzle, including on replay.
+  const source = stop?.seed ?? `${state.seed}:${spec.id}:${level}`
+  const seed = typeof source === 'string' ? hashSeed(source) : source
   slowly ??= cam.reducedMotion
   const clock = createFixedClock()
   // The song the city has so far steps back while you work, and comes forward after.
@@ -62,7 +69,7 @@ export function openRelay(stop, done, spec) {
 
   const relay = {
     level, stop, relit: relitDistricts(stop || {}), still: cam.reducedMotion, time: 0, parts: {}, view: null,
-    state: { ...spec.create(level, stop?.seed ?? seed), gentle: slowly },
+    state: { ...spec.create(level, seed), gentle: slowly },
     /** Runs a verb on the state and hears what it did. */
     act(verb, ...rest) { if (!ending) { relay.state = verb(relay.state, ...rest); notice() } },
     say(text) { panel.say(text) },
@@ -88,11 +95,13 @@ export function openRelay(stop, done, spec) {
     },
     update,
     onClose() {
+      active = null
       shape.disconnect()
       for (const part of song) setLoopLevel(part, 1)
       spec.closed?.(relay)
     },
   })
+  active = relay
   relay.stage = panel.stage
   relay.root = panel.root
   panel.root.classList.add('relay')

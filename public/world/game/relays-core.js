@@ -240,9 +240,9 @@ export function liftPose(lift) {
 
 export function createLift(level = 0, seed = 1) {
   // Skip a night where simply holding the lever down happens to land it.
-  for (let night = seed; ; night++) {
-    const lift = rig(level, night)
-    if (night > seed + 60 || !nods(lift)) return lift
+  for (let offset = 0; ; offset++) {
+    const lift = rig(level, (seed >>> 0) + offset)
+    if (offset > 60 || !nods(lift)) return lift
   }
 }
 
@@ -521,20 +521,22 @@ export function stepMast(mast) {
   const need = at(HOLD_SECONDS, mast.level)
   if (song >= LOCK) {
     next.held = mast.held + TICK
+    // Remember the peak before the first tick of losing the carrier.
+    next.best = Math.max(mast.best, next.held)
     next.lost = 0
     if (!mast.held) next.event = { type: 'found' }
-    if (next.held >= need) return { ...next, phase: 'done', ticks: 0, event: { type: 'locked' } }
+    if (next.held + 1e-10 >= need) return { ...next, held: need, phase: 'done', ticks: 0, event: { type: 'locked' } }
     return next
   }
   next.lost = mast.held ? mast.lost + 1 : 0
   next.held = Math.max(0, mast.held - TICK * 0.6)
   // A quick correction is flying it. Letting it go for half a second is dropping it.
-  if (next.lost === 30 && mast.best >= 0.6) {
+  if (next.lost === 30 && mast.best + 1e-10 >= 0.6) {
     const spot = carrierAt(next)
     const dx = spot.x - next.aim.x, dy = spot.y - next.aim.y
     Object.assign(next, { drops: mast.drops + 1, mistakes: mast.mistakes + 1, best: 0, event: { type: 'dropped', way: Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : dy > 0 ? 'up' : 'down' } })
     return next
   }
-  next.best = Math.max(next.lost ? mast.best : 0, next.held)
+  if (!next.held) next.best = 0
   return next
 }

@@ -139,6 +139,7 @@ export const stopKey = (stage, index) => stage + ':' + index
  * one names it: `room: { id, x, z }`. The stop's own x and z are then the door.
  */
 function atStop(run, stage, index, point, actor, radius) {
+  if (point.onFoot && actor.mode !== 'foot') return false
   const spot = actor.room ? point.room?.id === actor.room && point.room : !point.room && point
   const near = !!spot && Math.hypot(spot.x - actor.x, spot.z - actor.z) <= (spot.radius || point.radius || radius)
   // Walking off a job you stepped away from lets the next visit start it.
@@ -672,7 +673,11 @@ export function formatObjective(run, templates = {}) {
     const done = run.completedPointIndexes.length
     if (run.avoid) return withClock(run.pastSensors ? 'PATCH THE TAPE' : 'FOLLOW GOLD · AVOID X')
     if (run.mission.id === 'yard-run') return withClock(done ? 'DELIVERY ' + done + '/' + (total - 1) : 'PICK UP THE GEAR')
-    if (run.mission.id === 'blackout') return withClock('RELAYS ' + done + '/' + total)
+    if (run.mission.id === 'blackout') {
+      // The last stop is a set, not a sixth relay.
+      const relays = total - 1
+      return done < relays ? 'RELAYS ' + done + '/' + relays : 'BEDFORD · WALK TO THE DECKS'
+    }
     if (run.collect) return withClock('RETURN TO BEA')
     const verb = run.route.kind === 'goto-vehicle'
       ? (templates['goto-vehicle'] || 'DRIVE TO THE MARKER ({done}/{total})')

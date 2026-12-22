@@ -340,7 +340,7 @@ const jobTips = {
   'yard-run': 'Load three cases and protect the gear',
   shootout: 'Read the keeper and score three',
   escort: 'Drive the engineer home and play their requests',
-  blackout: 'Bring five districts back on air',
+  blackout: 'Walk or park at five relays, then DJ on Bedford',
 }
 
 function contacts() {

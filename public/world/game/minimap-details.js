@@ -55,6 +55,34 @@ export function mapViewAngle(cameraYaw) {
   return Math.atan2(-Math.cos(cameraYaw), -Math.sin(cameraYaw))
 }
 
+/** The same bolt on both maps. On the HUD, distant relays sit on the
+ * compass rim with the active waypoint's ring still visible around its bolt. */
+export function drawRelayMarkers(ctx, markers, { x = 0, z = 0, cx, cy, scale, radius }) {
+  for (const relay of markers) {
+    const dx = relay.x - x, dz = relay.z - z
+    const k = radius ? Math.min(scale, (radius - 16) / (Math.hypot(dx, dz) || 1)) : scale
+    ctx.save()
+    ctx.translate(cx + dx * k, cy + dz * k)
+    ctx.beginPath()
+    ctx.arc(0, 0, 8, 0, Math.PI * 2)
+    ctx.fillStyle = relay.accent || "#ffce6b"
+    ctx.fill()
+    ctx.lineWidth = 1.5
+    ctx.strokeStyle = "#091521"
+    ctx.stroke()
+    ctx.beginPath()
+    ctx.moveTo(2, -6)
+    ctx.lineTo(-5, 1)
+    ctx.lineTo(-1, 1)
+    ctx.lineTo(-2, 6)
+    ctx.lineTo(5, -1)
+    ctx.lineTo(1, -1)
+    ctx.fillStyle = "#091521"
+    ctx.fill()
+    ctx.restore()
+  }
+}
+
 export function visibleMapPlaces(places, { x, z, scale, radius, waypoint }) {
   let target = null
   if (waypoint) {

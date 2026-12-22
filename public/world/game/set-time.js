@@ -76,7 +76,7 @@ export function initSetTime() {
     })
   })
   els.booking?.addEventListener('change', chooseBooking)
-  els.back?.addEventListener('click', () => { if (open?.bookings && open.phase === 'ready') closeSetTime() })
+  els.back?.addEventListener('click', leaveReady)
   els.start?.addEventListener('click', () => begin())
   els.pause?.addEventListener('click', () => pause())
   els.resume?.addEventListener('click', () => resume())
@@ -99,14 +99,15 @@ export function isSetTimeOpen() {
 /**
  * Opens the set. `onEnd(summary)` runs once when the player leaves the result
  * card (summary.status 'cleared' or 'emptied', or 'walked' for walking off).
+ * Street sets can also walk away before the count-in.
  */
-export function openSetTime({ bars = SET.bars, venue = 'THE CLUB', onEnd = null, bookings = null, best = {}, sides = [] } = {}) {
+export function openSetTime({ bars = SET.bars, venue = 'THE CLUB', onEnd = null, bookings = null, best = {}, sides = [], street = false } = {}) {
   if (!els?.root || open) return false
   // The band takes the room: the desktop's mix gives way, and the station
   // waits while the song plays (audio.js), then comes back as it was.
   requestMusicFocus()
   open = {
-    bookings, best, slot: null, instruments: instrumentsFor(sides),
+    bookings, best, street, slot: null, instruments: instrumentsFor(sides),
     set: createSet({ bpm: SONG.bpm, bars }),
     phase: 'ready',
     clock: null,
@@ -122,10 +123,21 @@ export function openSetTime({ bars = SET.bars, venue = 'THE CLUB', onEnd = null,
     summary: null,
   }
   if (els.station) els.station.textContent = `${venue} · ${SONG.title} · ${SONG.bpm} BPM`
-  if (els.readyLine) els.readyLine.textContent = `${bars} bars of ${titleCase(SONG.title)}. Every record is a hit in the band: Deck A the bass, FX the snare, Deck B the keys and horns. Hit each one as it lands and the part plays; miss and it drops out. Keep the room up.${sides.length ? ` B-sides in tonight: ${sides.map((side) => B_SIDES[side].name).join(', ')}.` : ''}`
-  els.root.classList.toggle('live-booth', !!bookings)
-  els.cypher.hidden = els.booking.hidden = els.back.hidden = !bookings
+  if (els.readyLine && !street) els.readyLine.textContent = `${bars} bars of ${titleCase(SONG.title)}. Every record is a hit in the band: Deck A the bass, FX the snare, Deck B the keys and horns. Hit each one as it lands and the part plays; miss and it drops out. Keep the room up.${sides.length ? ` B-sides in tonight: ${sides.map((side) => B_SIDES[side].name).join(', ')}.` : ''}`
+  for (const label of els.root.querySelectorAll('.st-kicker')) label.textContent = 'SET TIME · ' + venue
+  for (const label of els.root.querySelectorAll('.st-crowd span')) label.textContent = street ? 'BLOCK' : 'ROOM'
+  for (const label of els.paused.querySelectorAll('p')) label.textContent = street
+    ? 'The block’s still dancing. You’ll come back in a bar before where you stopped.'
+    : 'The room’s still dancing. You’ll come back in a bar before where you stopped.'
+  els.root.classList.toggle('live-booth', !!bookings || street)
+  els.cypher.hidden = els.booking.hidden = !bookings
+  els.back.hidden = !bookings && !street
+  els.back.textContent = street ? 'Back to Bedford' : 'Back to the floor'
   els.heading.textContent = bookings ? 'Pick your set' : 'Your set.'
+  if (street) {
+    els.heading.textContent = 'The block is yours.'
+    els.readyLine.textContent = `${bars} bars of ${titleCase(SONG.title)} on Bedford Street. Tap Deck A for bass, FX for the backbeat and Deck B for melody as each record lands. The Engineer is rolling tape.${sides.length ? ' B-sides on deck · ' + sides.map(side => B_SIDES[side].name).join(', ') + '.' : ''}`
+  }
   if (bookings) {
     els.booking.replaceChildren(...bookings.map(s => new Option(titleCase(s.title) + ' · ' + s.bpm + ' BPM', s.id)))
     chooseBooking()
@@ -142,6 +154,13 @@ export function openSetTime({ bars = SET.bars, venue = 'THE CLUB', onEnd = null,
   requestAnimationFrame(() => (bookings ? els.booking : els.start)?.focus({ preventScroll: true }))
   bus.emit('set-time', { event: 'open' })
   return true
+}
+
+function leaveReady() {
+  if (open?.phase !== 'ready') return
+  const { street, onEnd, bookings } = open
+  if (street || bookings) closeSetTime()
+  if (street) onEnd?.({ status: 'walked' })
 }
 
 function chooseBooking() {
@@ -271,7 +290,7 @@ function onKey(event) {
   const code = event.code
   if (code === 'Escape' || code === 'KeyP') {
     event.preventDefault(); event.stopImmediatePropagation()
-    if (open.bookings && open.phase === 'ready' && code === 'Escape') return closeSetTime()
+    if (open.phase === 'ready' && code === 'Escape') return leaveReady()
     if (!event.repeat) { if (open.phase === 'paused') resume(); else if (open.phase === 'playing') pause() }
     return
   }
@@ -318,6 +337,7 @@ function pollPad() {
 
 /** One frame while the set is up: time, misses, the end, and the picture. */
 export function liveFloor() {
+  if (open?.street) return floorResponse(open.set, open.lastBeat)
   if (!open?.bookings) return null
   return cypherFrame() || (open.phase === 'playing' ? floorResponse(open.set, open.lastBeat) : null)
 }
@@ -360,7 +380,7 @@ function endSet() {
   // A cleared set lets the last chord ring; anything else lifts the needle.
   stopTrack(cleared ? 0.8 : 0.12)
   const timing = open.timing.count >= 12 ? Math.round((open.timing.sum / open.timing.count) * 1000) : null
-  if (els.resultTitle) els.resultTitle.textContent = cleared ? (summary.grade === 'S' || summary.grade === 'A' ? 'THE ROOM WENT OFF' : 'YOU HELD THE ROOM') : summary.status === 'walked' ? 'YOU WALKED OFF' : 'THE ROOM EMPTIED'
+  if (els.resultTitle && !open.street) els.resultTitle.textContent = cleared ? (summary.grade === 'S' || summary.grade === 'A' ? 'THE ROOM WENT OFF' : 'YOU HELD THE ROOM') : summary.status === 'walked' ? 'YOU WALKED OFF' : 'THE ROOM EMPTIED'
   if (els.grade) { els.grade.textContent = summary.grade; els.grade.dataset.grade = summary.grade }
   if (els.stats) {
     els.stats.innerHTML = ''
@@ -378,14 +398,20 @@ function endSet() {
   const drift = open.clock?.source === 'audio' && timing !== null && Math.abs(timing) >= 30
     ? ` You hit ${Math.abs(timing)} ms ${timing > 0 ? 'late' : 'early'} on average: if that's the speaker, set Sound sync to ${formatSync(clampSync(syncMs + timing))} next time.`
     : ''
-  if (els.resultLine) els.resultLine.textContent = (cleared
+  if (els.resultLine && !open.street) els.resultLine.textContent = (cleared
     ? `${Math.round(summary.hit * 100)}% of the records on the beat.`
     : summary.status === 'walked' ? 'The decks are still warm. Try again from the club door.' : 'The floor thinned out. Take the booth again from the club door.') + drift
   if (open.slot && els.resultLine) {
     els.resultLine.textContent = (cleared ? open.slot.title + ' · +$' + open.slot.fee + ' · ' +
       Math.round(summary.hit * 100) + '% on the beat.' : 'The booth is yours for another try.') + drift
   }
-  if (els.cont) els.cont.textContent = open.slot ? 'Back to the floor' : 'Continue'
+  if (open.street) {
+    const steppedAway = summary.status === 'walked'
+    els.resultTitle.textContent = steppedAway ? 'YOU STEPPED AWAY' : cleared ? 'BEDFORD WENT OFF' : 'THE FLOOR THINNED OUT'
+    els.resultLine.textContent = steppedAway ? 'The decks will be here when you come back.' :
+      (cleared ? Math.round(summary.hit * 100) + '% on the beat. ' : '') + 'The Engineer caught it on tape.' + drift
+  }
+  if (els.cont) els.cont.textContent = open.street ? 'Back to Bedford' : open.slot ? 'Back to the floor' : 'Continue'
   show(els.result, true)
   playSfx(cleared ? 'crowd-cheer' : 'deck-miss')
   requestAnimationFrame(() => els.cont?.focus({ preventScroll: true }))
@@ -409,7 +435,7 @@ function updateMeter() {
   if (!open || !els.meter) return
   const bars = crowdBars(open.set.crowd)
   els.meter.style.setProperty('--bars', String(bars))
-  els.meter.setAttribute('aria-label', `Room ${bars} of 5`)
+  els.meter.setAttribute('aria-label', `${open.street ? 'Block' : 'Room'} ${bars} of 5`)
   els.meter.dataset.low = bars <= 1 ? '1' : '0'
 }
 
@@ -451,7 +477,7 @@ function lerp(a, b, t) { return a + (b - a) * t }
 function layout(width, height) {
   const padH = Math.max(96, Math.min(150, height * 0.2))
   const hitY = height - padH
-  const topY = Math.max(64, height * (open?.bookings ? .37 : .16))
+  const topY = Math.max(64, height * (open?.bookings || open?.street ? .37 : .16))
   const bottomW = Math.min(width * 0.94, 560)
   const topW = bottomW * 0.34
   return { width, height, padH, hitY, topY, bottomW, topW, cx: width / 2 }
@@ -492,7 +518,7 @@ function draw(beat) {
   const section = beat >= 0 ? sectionAt(Math.floor(beat / 4), open.set.bars) : 'intro'
   const hot = section === 'drop' ? 1 : section === 'build' ? 0.6 : 0.35
 
-  if (open.bookings) {
+  if (open.bookings || open.street) {
     c.clearRect(0, 0, L.width, L.height)
   } else {
     // The room: dark, purple, the lights going.

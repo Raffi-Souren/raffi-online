@@ -12,6 +12,7 @@ import { earn } from './life.js'
 import { STREET_STORIES_KEY, readProgress, storyStatus, talk, writeProgress } from './street-stories-core.js'
 
 const storage = () => { try { return globalThis.localStorage } catch { return null } }
+const cast = []
 let people = []
 let progress = null
 
@@ -47,8 +48,27 @@ export function initStreetStories({ scene, materials, atlas, collision, graph })
     ped.userData.activityRole = 'street-story'
     ped.position.set(spot.x, 0, spot.z)
     ped.rotation.y = character.yaw ?? 0
-    scene.add(ped)
-    people.push({ character, ped, x: spot.x, z: spot.z, phase: 0 })
+    cast.push({ character, ped, scene, x: spot.x, z: spot.z, phase: 0 })
+  }
+  hideStories([])
+}
+
+// A job can release someone while the street is hidden inside a room.
+function takePost({ ped, scene }) {
+  if (!ped.parent && !state.interior) scene.add(ped)
+}
+
+/** A job borrows some neighbors. Keep their progress and original meshes,
+ * but remove them from collisions, rendering, TALK and map dots together. */
+export function hideStories(ids) {
+  people = []
+  for (const person of cast) {
+    if (ids.includes(person.character.id)) {
+      person.ped.removeFromParent()
+      continue
+    }
+    people.push(person)
+    takePost(person)
   }
   publish()
 }
@@ -90,6 +110,7 @@ export function talkToStreetStory(id) {
 /** They turn to you when you come close, and stand easy otherwise. */
 export function updateStreetStories(dt) {
   for (const person of people) {
+    takePost(person)
     const dx = state.player.x - person.x, dz = state.player.z - person.z
     const near = state.mode === 'foot' && !state.interior && Math.hypot(dx, dz) < 6
     if (near) {

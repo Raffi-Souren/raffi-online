@@ -57,13 +57,17 @@ import {
   isDialogueBlocking, dismissDialogue,
 } from '../game/dialogue.js'
 import {
-  initMissions, updateMissions, missionContext, patchContext, practicePatch, startMission,
+  initMissions, updateMissions, finaleOpen, dismissFinale, missionContext, patchContext, practicePatch, startMission,
   focusFirstMission, pointToMission, missionSnapshot, startMissionById, confirmMissionBriefing,
   missionWantsAction, missionActionLabel, noteMissionKick, noteAimLane,
   completeCrateQuest, failMissionForArrest, leaveMissionRoom, stationOpen, workContext, askForWork,
 } from '../game/missions.js'
 import { shootoutCamera } from '../game/shootout-view.js'
 import { updateStations } from '../game/stations.js'
+import { nightOn, playSong, songPulse } from '../game/blackout.js'
+import { waveOpen } from '../game/blackout-view.js'
+import { isPartySet, partyContext, partyView, playEncore, stepParty } from '../game/block-party.js'
+import { updateCityPower } from './city-power.js'
 import { panelOpen, panelView, updatePanel } from '../game/panel.js'
 import { digSnapshot, enterShop, initDig, shopSpotContext, updateDig, useShopSpot } from '../game/dig.js'
 import { initRegulars, regularContext, regularsSnapshot, takeOffer, talkToRegular, updateRegulars } from '../game/regulars.js'
@@ -461,7 +465,7 @@ let hostedTape = null
 let hostedVolume = null
 function syncHostedMix() {
   const station = data.radio?.stations[state.radio.stationIndex]
-  const want = host.active && !document.hidden && !graphicsFailed && !world.crateQuestActive && state.radio.on && hostPlaysStation(station, { hosted: window.parent !== window, storyPlayingMusic: state.storyPlayingMusic })
+  const want = host.active && !document.hidden && !graphicsFailed && !world.crateQuestActive && state.radio.on && !state.radio.blackout && hostPlaysStation(station, { hosted: window.parent !== window, storyPlayingMusic: state.storyPlayingMusic })
   if (!want) hostedTape = null
   else if (state.radio.tape && state.radio.tape !== hostedTape) {
     hostedTape = state.radio.tape
@@ -1598,8 +1602,8 @@ function updateFootControls(enabled, ctx, skating) {
  * the sound run on every frame; the picture is budgeted separately, leaving
  * the quality governor on the street clock.
  */
-function drawBehind(from, now, aspect) {
-  if (now - behindAt < (aspect < 1 ? 65 : 45)) return
+function drawBehind(from, now, aspect, fullRate = false) {
+  if (!fullRate && now - behindAt < (aspect < 1 ? 65 : 45)) return
   const view = from()
   if (!view) return
   const wasVisible = playerCharacter?.model.visible
@@ -1638,12 +1642,12 @@ function loop(now) {
   if (panelOpen()) {
     simulation.reset()
     updatePanel(realDt)
-    drawBehind(() => panelView(aspect), now, aspect)
+    drawBehind(() => panelView(aspect), now, aspect, waveOpen())
     updateAudio({ dialogue: false, vehicle: null })
     endInputFrame()
     return
   }
-  if (stationOpen()) {
+  if (stationOpen() && !isSetTimeOpen()) {
     simulation.reset()
     updateStations(realDt)
     updateAudio({ dialogue: true, vehicle: null })
@@ -1679,12 +1683,21 @@ function loop(now) {
     updateSetTime()
     const floor = liveFloor()
     if (floor && state.interior?.id === 'club-floor') drawBehind(() => boothView(activeInterior(), floor, aspect), now, aspect)
+    else if (floor && isPartySet()) drawBehind(() => partyView(floor, aspect), now, aspect)
     updateAudio({ dialogue: false, vehicle: null })
     endInputFrame()
     return
   }
 
   updateInput(state.mode, player.vehicle?.kind || null)
+  // The Engineer waits for the player to turn over the tape. Do not consume
+  // the same tap as NEXT or let an unseen line type under the end card.
+  if (finaleOpen()) {
+    simulation.reset()
+    if (consume('action') || consume('primary') || consume('space') || consume('pause')) dismissFinale()
+    endInputFrame()
+    return
+  }
 
   updateSports()
   updatePrintStudio(dt)
@@ -1736,10 +1749,12 @@ function loop(now) {
     // Whoever has work for you is not also here to chat.
     const work = workContext()
     const offer = missionContext(door)
+    // At the decks, B-Side’s door also covers the last metre of the party.
+    const atDecks = work && nightOn()
     const ctx = aboveStreet
       ? contextAction([], player.traversal.grounded ? [loftKeeperContext()] : [])
       : ['club-floor', 'mainframe', 'pitch'].includes(state.interior?.id) ? contextAction([], [state.interior.id === 'club-floor' && clubContext(), patchContext(), door])
-      : contextAction(world.vehicles, [work, work ? null : regularContext(), recordShopQuest(), world.school.context(), storyContext(), sportsContext(), printStudioContext(), offer, transitAction(), offer?.atDoor ? null : door, labFrontContext(), newsstandContext(), storefrontContext(), shopContext(), shopSpotContext(), digContext(), boothContext(), gigContext(), coffeeContext(), work ? null : streetStoryContext(), lastRecordContext(), raceCabinetContext(arcadeContext(state, embedded)), riverContext(state, world.riverStop)])
+      : contextAction(world.vehicles, [work, work ? null : partyContext(), work ? null : regularContext(), recordShopQuest(), world.school.context(), storyContext(), sportsContext(), printStudioContext(), offer, transitAction(), offer?.atDoor || atDecks ? null : door, labFrontContext(), newsstandContext(), storefrontContext(), shopContext(), shopSpotContext(), digContext(), boothContext(), gigContext(), coffeeContext(), work ? null : streetStoryContext(), lastRecordContext(), raceCabinetContext(arcadeContext(state, embedded)), riverContext(state, world.riverStop)])
     const controls = player.vehicle?.controls
     const dialogueBlocking = isDialogueBlocking()
     const missionAction = missionActionLabel()
@@ -1833,6 +1848,7 @@ function loop(now) {
         else if (ctx.kind === 'coffee') buyCoffee()
         else if (ctx.kind === 'street-story') talkToStreetStory(ctx.target)
         else if (ctx.kind === 'work') askForWork(ctx.target)
+        else if (ctx.kind === 'party-encore') playEncore()
         else if (ctx.kind === 'b-side') useShopSpot(ctx.target)
         else if (ctx.kind === 'regular') talkToRegular(ctx.target)
         else if (ctx.kind === 'regular-offer') takeOffer(ctx.target)
@@ -1862,6 +1878,8 @@ function loop(now) {
       // Pole sways run on simulation time, so they pause and settle with the game.
       updateFeel(dt)
       updateTransport(dt)
+      stepParty(dt)
+      if (nightOn()) updateCityPower(dt, state.player, cam.reducedMotion ? 0 : songPulse())
       if (!world.transitBusy && !state.interior) {
         updateTraffic(dt)
         updateCoastingCars(dt, world.collision)
@@ -1877,6 +1895,7 @@ function loop(now) {
         }
         updateRegulars(dt)
         updateDig(dt, missionSnapshot().active === 'crate-dig' && !stationOpen())
+        if (nightOn() && !stationOpen() && !isSetTimeOpen()) playSong()
         updateLife(dt, state.mode === 'vehicle' ? player.vehicle?.kind || 'car' : null)
         updateGigs(dt)
       }

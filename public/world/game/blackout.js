@@ -10,12 +10,13 @@ import { loopBeat, loopParts, requestMusicFocus, setLoopPart, startLoop, stopLoo
 import { makePed, animatePed } from '../gen/peds.js'
 import { makePropObject } from '../gen/props.js'
 import { allLit, approachCue, coolingIn, coverIn, createNight, isLit, keepNight, LOOP_BARS, nightTally, relight, stepApproach, STRUT, strutLoop, watchIn } from './blackout-core.js'
-import { makeRelayLamps, showWave } from './blackout-view.js'
-import { openParty, partyHeld, partyPeople } from './block-party.js'
+import { closePanel } from './panel.js'
+import { makeRelayLamps, showWave, waveOpen } from './blackout-view.js'
+import { endParty, openParty, partyHeld, partyPeople } from './block-party.js'
 import { setComplianceTier } from './compliance.js'
 import { closeCourier, courierRow } from './courier.js'
 import { queueDialogue } from './dialogue.js'
-import { toast } from './hud.js'
+import { setRadio, toast } from './hud.js'
 import { stopKey } from './mission-core.js'
 import { onComplianceCleared, setPursuitRules } from './pursuit.js'
 import { INSTRUMENTS, SONG } from './set-time-song.js'
@@ -54,7 +55,7 @@ export function startNight(run) {
   people()
   warned = 0
   later = []
-  song = { parts: [], next: null, dial: dial(), mine: false }
+  song = { parts: [], dial: dial(), mine: false, joinAt: 0 }
   // Whatever an earlier try lit is still lit, and still counts.
   for (const id of night.lit) {
     const { index } = stopOf(id)
@@ -65,12 +66,15 @@ export function startNight(run) {
   }
   if (kept) {
     run.elapsed = kept.elapsed
-    run.peakHeat = kept.peakHeat
+    run.peakHeat = Math.max(run.peakHeat, kept.peakHeat)
     toast(`${night.lit.length} OF ${stops.length} STILL LIT FROM LAST TIME`, 4)
   }
-  // Nothing is on the air. The first relay brings back more than the lamps.
-  if (state.radio.on) { state.radio.on = false; song.dial = dial() }
-  if (allLit(night)) openParty(night)
+  // Leave the saved dial alone, even when the player saves in the dark.
+  state.radio.blackout = true
+  setRadio(null)
+  lamps.update(state.time, night)
+  if (allLit(night)) gather()
+  playSong()
   mark()
 }
 
@@ -82,13 +86,22 @@ export function endNight(run, won) {
   kept = light && { night: light, work: { ...run.work }, elapsed: run.elapsed, peakHeat: run.peakHeat }
   setPursuitRules(null)
   restorePower()
+  if (ownsLoop()) stopLoop(0.6)
+  state.radio.blackout = false
+  setRadio(state.radio.on ? data.radio.stations[state.radio.stationIndex] : null)
+  if (!partyHeld()) for (const { ped } of cast) {
+    ped.removeFromParent()
+    ped.geometry.dispose()
+  }
+  endParty(won)
   hideStories([])
-  // The party keeps the song, and the people who are at it.
-  if (song.mine && !partyHeld()) stopLoop(0.6)
-  if (!partyHeld()) for (const { ped } of cast) ped.removeFromParent()
-  for (const prop of props) prop.removeFromParent()
+  for (const prop of props) {
+    prop.removeFromParent()
+    prop.traverse(mesh => mesh.geometry?.dispose())
+  }
   lamps?.dispose()
   lamps = song = night = null
+  if (waveOpen()) closePanel()
   cast = []; props = []; stops = []; later = []
   state.relayMarkers = []
   closeCourier()
@@ -102,7 +115,7 @@ export function forgetNight() { kept = null }
 
 function people() {
   for (const { relay, who, cabinet } of stops) {
-    const ped = makePed(data.npcs, who.archetype || 'commuter', 'relay-' + who.id, deps.materials.actor, deps.atlas, data.blocks.vertexLighting)
+    const ped = makePed(data.npcs, who.archetype || 'commuter', (who.story ? 'story-' : 'relay-') + who.id, deps.materials.actor, deps.atlas, data.blocks.vertexLighting)
     Object.assign(ped.userData, {
       npcId: who.story ? 'story-' + who.id : 'relay:' + who.id, storyCharacter: who.id, activityRole: 'regular',
       ...(who.story ? { appearanceSeed: 'street-story:' + who.id } : { appearanceId: who.look, outfit: who.outfit || null }),
@@ -172,7 +185,8 @@ export function stepNight(dt, run, { x, z, speed, mode }) {
     const yaw = distance < 26 ? Math.atan2(dx, dz) : entry.who.yaw || 0, ped = entry.ped
     ped.rotation.y += Math.atan2(Math.sin(yaw - ped.rotation.y), Math.cos(yaw - ped.rotation.y)) * Math.min(1, dt * 4)
     entry.phase += dt * 0.4
-    animatePed(ped, data.npcs, distance < 26 && !isLit(night, entry.relay) ? 'talk' : 'idle', dt, 0, entry.phase)
+    ped.userData.animationState = distance < 26 && !isLit(night, entry.relay) ? 'talk' : 'idle'
+    animatePed(ped, data.npcs, ped.userData.animationState, dt, 0, entry.phase)
     if (distance < 48 && !entry.met && !isLit(night, entry.relay)) {
       entry.met = true
       say(entry.relay, 'hail', { ambient: true, duration: 4 })
@@ -199,53 +213,70 @@ export function relayDone(run, index) {
   const id = stop.relay, done = relight(night, id)
   if (!done) return
   feedDistrict(id)
+  lamps.update(state.time, night)
   mark()
-  song.next = done.part?.id || null
+  paintCue(null)
+  state.radio.blackout = true
+  song.dial = dial()
+  // Look slightly ahead of the downbeat. A slow frame crossing it must still add the part.
+  song.joinAt = ownsLoop() ? Math.ceil(loopBeat() / 4) * 4 - 0.15 : 0
+  playSong()
   const last = allLit(night)
   if (stop.note) bus.emit('field-note', stop.note)
-  if (last) openParty(night)
+  if (last) gather()
   showWave({
     stop, name: named(id).name, part: done.part?.name, count: `${night.lit.length} of ${stops.length}`,
     district: named(id).bounds, song: playSong,
     onDone() {
       if (!night) return
       if (done.heat) setComplianceTier(state.compliance.tier + done.heat)
+      run.peakHeat = Math.max(run.peakHeat, state.compliance.tier)
       toast(done.heat ? 'THEY HEARD YOU ROLL IN · HEAT UP' : 'QUIET AS A CAT · NO HEAT', 3)
       say(id, 'lit')
-      if (last) later.push({ left: 4.2, run: () => { say(id, 'last'); partyPeople(cast) } })
+      if (last) later.push({ left: 4.2, run: () => say(id, 'last') })
     },
   })
 }
 
 // ------------------------------------------------------------------ the song ---
 
-const dial = () => `${state.radio.on}:${state.radio.stationIndex}`
+function gather() {
+  openParty(night)
+  partyPeople(cast)
+}
+
+const dial = () => `${state.radio.on}:${state.radio.stationIndex}:${state.radio.tape || ''}`
 const partId = (part) => 'night:' + part
 
-/**
- * UNION ST STRUT, as much of it as the city has. The newest part waits for the
- * top of the bar. Touch the radio and it is the radio's turn, until the next relay.
- */
+const ownsLoop = () => song?.mine && loopParts()?.includes(partId(STRUT[0].id))
+
+/** A small breathing accent on lit streets. It never feeds the simulation. */
+export const songPulse = () => song?.mine ? 0.09 * (1 - Math.max(0, loopBeat()) % 1) ** 3 : 0
+
+/** The player can always take the dial back. The next relay cues the band again. */
 export function playSong() {
   if (!song) return
-  if (song.dial !== dial()) { song.dial = dial(); if (song.mine) { stopLoop(0.4); song.mine = false; song.quiet = true } }
-  if (song.next) song.quiet = false
-  if (song.quiet || (!song.parts.length && !song.next)) return
-  if (!song.mine || !loopParts()?.some((id) => String(id).startsWith('night:'))) {
+  if (song.dial !== dial()) {
+    song.dial = dial()
+    if (ownsLoop()) stopLoop(0.4)
+    song.mine = false
+    state.radio.blackout = false
+  }
+  if (!state.radio.blackout || !night.lit.length) return
+  if (!ownsLoop()) {
     requestMusicFocus()
     startLoop({ bpm: SONG.bpm, beats: LOOP_BARS * 4, instruments: INSTRUMENTS, gain: 0.55 })
     song.mine = true
+    song.joinAt = -Infinity
     for (const part of song.parts) setLoopPart(partId(part), strutLoop(part))
-    if (!song.parts.length) addPart()
-    return
+    setRadio({ id: 'LIVE', name: 'UNION ST STRUT', bpm: SONG.bpm })
   }
-  if (song.next && loopBeat() % 4 > 3.8) addPart()
-}
-
-function addPart() {
-  setLoopPart(partId(song.next), strutLoop(song.next))
-  song.parts.push(song.next)
-  song.next = null
+  if (loopBeat() < song.joinAt) return
+  while (song.parts.length < night.lit.length) {
+    const part = STRUT[song.parts.length].id
+    setLoopPart(partId(part), strutLoop(part))
+    song.parts.push(part)
+  }
 }
 
 /** Read-only, for smokes. */

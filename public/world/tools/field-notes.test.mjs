@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { addNote, clockTime, creditJob, earned, emptyBook, measure, nextSticker, readBook, readNote, recordRun, unread } from '../game/field-notes-core.js'
-import { activateMissionRun, createMissionRun, stepMissionRun } from '../game/mission-core.js'
+import { activateMissionRun, createMissionRun, stepMissionRun, stopKey } from '../game/mission-core.js'
 
 const read = (name) => JSON.parse(readFileSync(new URL('../data/' + name + '.json', import.meta.url)))
 const config = read('field-notes')
@@ -66,6 +66,62 @@ test('stickers go to the run that earned them', () => {
 
   assert.deepEqual(earned(config.jobs['set-time'], { elapsed: .1, setSummary: { bestCombo: 60, accuracy: .93 } }), ['done', 'clean'])
   assert.deepEqual(earned(config.jobs.escort, { elapsed: 80, courier: { quality: .96, requests: { played: 2 } } }), ['done', 'clean', 'requests'])
+})
+
+test('BLACKOUT grades only the five relays for GOOD CONNECTION and peak Heat for STAY COOL', () => {
+  const job = config.jobs.blackout
+  const run = createMissionRun(mission('blackout'))
+  assert.deepEqual(job.stickers.map(s => s.name), ['LIGHTS ON', 'GOOD CONNECTION', 'STAY COOL'])
+  run.elapsed = 880
+  run.peakHeat = 3
+  for (const index of [3, 0, 4, 2, 1]) run.work[stopKey('route', index)] = { quality: 'clean' }
+  run.work[stopKey('route', 5)] = { status: 'emptied', clean: false }
+  assert.deepEqual(earned(job, run), ['done', 'clean', 'cool'], 'take as long as you like')
+  run.peakHeat = 4
+  assert.deepEqual(earned(job, run), ['done', 'clean'])
+  run.work[stopKey('route', 5)] = { status: 'cleared', clean: true }
+  run.work[stopKey('route', 0)].quality = 'steady'
+  assert.deepEqual(earned(job, run), ['done'], 'a clean party cannot replace a clean patch')
+  run.peakHeat = 1
+  assert.deepEqual(earned(job, run), ['done', 'cool'])
+})
+
+test('BLACKOUT keeps old sticker credit and never pays again for a retired speed sticker', () => {
+  const saved = { ...emptyBook(), jobs: { blackout: { got: ['done', 'fast', 'express', 'clean'], best: 280 } } }
+  const book = readBook(saved, config)
+  assert.deepEqual(book.jobs.blackout, { got: ['done', 'clean', 'cool'], best: 280 })
+  assert.deepEqual(readBook(JSON.stringify(book), config), book)
+  assert.deepEqual(recordRun(book, 'blackout', config.jobs.blackout, { elapsed: 620, peakHeat: 2 }).fresh, [])
+})
+
+test('each district has a friend, and the generator and dish teach their own field notes', () => {
+  const night = mission('blackout')
+  const relays = createMissionRun(night).route.points.filter(point => point.relay)
+  const stories = read('street-stories').characters
+  const looks = read('population').identities
+  const archetypes = read('npcs').archetypes
+  assert.deepEqual(relays.map(point => point.relay).sort(), read('world').districts.map(d => d.id).sort())
+  assert.equal(new Set(relays.map(point => point.who.id)).size, 5)
+  for (const { who, cabinet, x, z } of relays) {
+    assert.ok(archetypes[who.archetype])
+    if (who.story) {
+      const friend = stories.find(s => s.id === who.id)
+      for (const key of ['name', 'accent', 'archetype']) assert.equal(who[key], friend[key])
+    } else assert.ok(looks.some(look => look.id === who.look))
+    for (const key of ['hail', 'lit', 'cover', 'last']) assert.ok(who[key]?.[0]?.trim(), who.id + ' ' + key)
+    assert.match(who.last.join(' '), /Bedford/, 'any friend can give directions to the party')
+    for (const prop of [who, cabinet]) assert.ok(Math.hypot(prop.x - x, prop.z - z) >= 4)
+  }
+  const notes = relays.filter(point => point.note)
+  assert.deepEqual(notes.map(point => [point.station, point.note]), [['relay-sync', 'sync'], ['relay-mast', 'carrier']])
+  for (const { who, note } of notes) {
+    const entry = config.notes.find(n => n.id === note)
+    assert.ok(entry.who.toUpperCase().startsWith(who.name))
+    assert.deepEqual(addNote(emptyBook(), note, config).notes, [note])
+  }
+  const reveal = read('dialogue').lines[night.reward.line]
+  assert.equal(reveal.speaker, 'engineer')
+  assert.match(reveal.text, /lost master/i)
 })
 
 test('a run counts its missteps, its Heat and the bluffs it beat', () => {

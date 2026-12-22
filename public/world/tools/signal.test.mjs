@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { createPatch, rotateJack, jackLabel, patchHint, tracePatch, missionStation } from '../game/signal-core.js'
-import { createMissionRun, activateMissionRun, stepMissionRun } from '../game/mission-core.js'
+import { createMissionRun, activateMissionRun, stepMissionRun, PARKED_SPEED, stopKey } from '../game/mission-core.js'
 
 const { missions } = JSON.parse(readFileSync(new URL('../data/missions.json', import.meta.url)))
 
@@ -29,7 +29,7 @@ test('each tape board is dark at first and solvable with accessible hints from a
 })
 
 test('a stop opens once, freezes its clock, requires work, and advances exactly once', () => {
-  for (const id of ['cold-boot','yard-run','blackout']) {
+  for (const id of ['cold-boot','yard-run']) {
     const run = activateMissionRun(createMissionRun(missions.find(m => m.id === id)))
     run.station = missionStation(id)
     const visit = i => stepMissionRun(run, { mode: 'vehicle', compliance: 5, ...run.route.points[i] }, 1)
@@ -47,16 +47,45 @@ test('a stop opens once, freezes its clock, requires work, and advances exactly 
     assert.equal(visit(i).some(e => e.type === 'point'), false)
   }
   assert.equal(missionStation('crate-dig'), null)
+  assert.equal(missionStation('blackout'), null)
 })
 
-test('a fresh chase cancels early escape even at the final relay', () => {
+test('BLACKOUT holds each relay until solved, a fresh chase cancels early escape even at the last one', () => {
   const run = activateMissionRun(createMissionRun(missions.find(m => m.id === 'blackout')))
-  const pass = (index, compliance) => stepMissionRun(run, { mode: 'vehicle', compliance, ...run.route.points[index] }, .01)
-  for (let i = 0; i < 4; i++) pass(i, 0)
-  assert.ok(run.completedKinds.includes('evade'))
-  pass(4, 2)
-  assert.equal(run.status, 'active')
+  const stations = ['relay-patch', 'relay-lift', 'relay-sync', 'relay-kick', 'relay-mast']
+  for (const [index, type] of stations.entries()) {
+    const { x, z } = run.route.points[index]
+    const compliance = index === 4 ? 2 : 0
+    const pass = speed => stepMissionRun(run, { mode: 'vehicle', x, z, speed, compliance }, 1)
+    if (index === 4) assert.ok(run.completedKinds.includes('evade'))
+    assert.equal(pass(PARKED_SPEED + .01).some(event => event.type === 'station'), false, 'no drive-by')
+    assert.equal(pass(PARKED_SPEED)[0].station.type, type)
+    const time = run.elapsed
+    assert.deepEqual(pass(0), [])
+    assert.equal(run.elapsed, time)
+    assert.equal(run.completedPointIndexes.length, index)
+    // Walk away from this panel. It must not pull you back in until a new approach.
+    run.station.open = false
+    run.steppedAway = stopKey('route', index)
+    assert.deepEqual(pass(0), [])
+    assert.deepEqual(stepMissionRun(run, { mode: 'vehicle', x: x + 13, z, compliance }, 1), [])
+    assert.equal(pass(0)[0].station.type, type)
+    run.station.open = false
+    run.station.cleared = true
+    assert.equal(pass(0)[0].type, 'point')
+    assert.deepEqual(pass(0), [])
+    assert.equal(run.status, 'active')
+  }
   assert.ok(!run.completedKinds.includes('evade'))
-  pass(4, 0)
+  const { x, z } = run.route.points.at(-1)
+  const here = { mode: 'foot', x, z, ask: 'route:5' }
+  assert.equal(stepMissionRun(run, { ...here, compliance: 2 }, .01)[0].station.type, 'block-party')
+  assert.deepEqual(stepMissionRun(run, { ...here, compliance: 0 }, 1), [])
+  assert.equal(run.status, 'active')
+  run.station.open = false
+  run.station.cleared = true
+  const finish = stepMissionRun(run, { ...here, compliance: 0 }, 0)
+  assert.deepEqual(finish.map(event => event.type), ['point', 'route-complete', 'evade-complete', 'complete'])
   assert.equal(run.status, 'complete')
+  assert.deepEqual(stepMissionRun(run, here, .01), [])
 })

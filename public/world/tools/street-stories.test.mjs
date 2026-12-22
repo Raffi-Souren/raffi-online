@@ -67,3 +67,49 @@ test('progress saves the part reached and survives bad data', () => {
     assert.ok(!(progress.characters.del?.beat > del.beats.length))
   }
 })
+
+test('relay friends leave no double, collider, TALK or dot and return at the same beat', async () => {
+  globalThis.location = { search: '' }
+  globalThis.matchMedia = () => ({ matches: false })
+  globalThis.window = { devicePixelRatio: 1 }
+  globalThis.screen = { width: 1280, height: 800 }
+  const { Scene, MeshBasicMaterial } = await import('three')
+  const { CollisionWorld } = await import('../engine/physics.js')
+  const { actorCollisionBodies } = await import('../engine/actor-collisions.js')
+  const { data, state } = await import('../engine/state.js')
+  const { hideStories, initStreetStories, streetStoriesSnapshot, streetStoryContext, talkToStreetStory, updateStreetStories } = await import('../game/street-stories.js')
+  data['street-stories'] = config
+  for (const name of ['npcs', 'blocks', 'dialogue']) data[name] = JSON.parse(fs.readFileSync(new URL('../data/' + name + '.json', import.meta.url)))
+  const scene = new Scene()
+  const atlas = { uv: () => [0, 0, 1, 1], uvAt: (_rect, u, v) => [u, v] }
+  initStreetStories({ scene, materials: { actor: new MeshBasicMaterial() }, atlas, collision: new CollisionWorld() })
+  const maya = scene.children.find((ped) => ped.userData.storyCharacter === 'maya')
+  const { x, z } = maya.position
+  Object.assign(state.player, { x, z })
+  const hasDot = () => state.storyMarkers.some((m) => m.x === x && m.z === z)
+  const hasBody = () => actorCollisionBodies(scene.children, x, z).some((body) => body.source === maya)
+  assert.equal(streetStoryContext().target, 'maya')
+  assert.ok(talkToStreetStory('maya'))
+  assert.ok(hasDot() && hasBody())
+  const afterTalk = streetStoriesSnapshot()
+  hideStories(['maya', 'tasha', 'engineer'])
+  assert.equal(scene.children.length, config.characters.length - 2)
+  assert.equal(hasDot(), false)
+  assert.equal(hasBody(), false)
+  assert.equal(streetStoryContext(), null)
+  assert.equal(talkToStreetStory('maya'), false)
+  updateStreetStories(1 / 60)
+  assert.equal(hasDot(), false)
+  state.interior = { id: 'club-floor' }
+  hideStories([])
+  assert.equal(hasBody(), false, 'nobody appears inside the club')
+  state.interior = null
+  updateStreetStories(1 / 60)
+  assert.equal(streetStoryContext().target, 'maya')
+  assert.ok(hasDot() && hasBody())
+  assert.deepEqual(streetStoriesSnapshot(), afterTalk)
+  hideStories(['maya'])
+  hideStories([])
+  assert.equal(scene.children.length, config.characters.length)
+  assert.ok(hasBody())
+})

@@ -11,6 +11,7 @@ import { openYardLoad, closeYardLoad, updateYardLoad } from './yard-load.js'
 import { openTakes, openChain, closeCrate } from './dig-crate.js'
 import { openEcho, openTrace, openReply, closeHands } from './dig-hands.js'
 import { openTuner, openMix, closeTune } from './dig-tune.js'
+import { PARTY_STATION } from './block-party.js'
 import { RELAY_STATIONS } from './relays.js'
 
 const STATIONS = {
@@ -25,6 +26,7 @@ const STATIONS = {
   mix: { open: openMix, close: closeTune },
   broadcast: { open: (stop, done) => openPatch(true, done), close: closePatch },
   ...RELAY_STATIONS,
+  'block-party': PARTY_STATION,
 }
 
 export const STATION_TYPES = Object.keys(STATIONS)
