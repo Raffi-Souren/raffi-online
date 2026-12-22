@@ -30,6 +30,29 @@ test("explicit map pins keep ownership until a new objective or clear replaces t
   assert.equal(state.navigation.waypoint, null)
 })
 
+test("Heat suggests a repaint only when the player has no map route", async () => {
+  const { data } = await import("../engine/state.js")
+  const { setWaypoint, getWaypoint } = await import("../game/hud.js")
+  const { initCompliance, setComplianceTier, complianceOwnsWaypoint } = await import("../game/compliance.js")
+  data.world = world
+  initCompliance()
+  const park = mapPlaces(world).find(place => place.kind === "sports")
+  setWaypoint(park, park.label, "map")
+  const route = getWaypoint()
+  setComplianceTier(1, 6)
+  assert.deepEqual(getWaypoint(), route)
+  assert.equal(complianceOwnsWaypoint(), false)
+  setWaypoint(null)
+  setComplianceTier(1, 6)
+  assert.equal(complianceOwnsWaypoint(), true)
+  assert.match(getWaypoint().label, /repaint/i)
+  setWaypoint(park, park.label, "map")
+  setComplianceTier(0, 0)
+  assert.equal(complianceOwnsWaypoint(), false)
+  assert.deepEqual(getWaypoint(), route)
+  setWaypoint(null)
+})
+
 test("map destinations follow authored garage, subway and repaint locations", () => {
   const places = mapPlaces(world)
   const hub = world.landmarks.find((landmark) => landmark.type === "mobility-hub")

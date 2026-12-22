@@ -39,6 +39,7 @@ import { dialStops, nextStop } from '../game/tapes-core.js'
 import { initStreetStories, streetStoriesSnapshot, streetStoryContext, talkToStreetStory, updateStreetStories } from '../game/street-stories.js'
 import { buildAtlas } from '../gen/atlas.js'
 import { buildWorld } from '../gen/world.js'
+import { parkingPose, trafficBodiesOverlap, trafficEnvelope } from '../game/traffic-core.js'
 import { findOpenSpots } from '../gen/blocks.js'
 import { nearestRoad } from '../gen/roads.js'
 import { makeRng } from './state.js'
@@ -364,26 +365,24 @@ function spawnParkedCars(scene, materials, atlas) {
   const perDistrict = device.mobile ? 3 : 5
   for (const district of data.world.districts) {
     const lots = world.districts.get(district.id)?.lots || []
-    const spots = findOpenSpots(district, lots, world.graph, data.world, perDistrict * 3, 'cars', 6)
+    const spots = findOpenSpots(district, lots, world.graph, data.world, perDistrict * 16, 'cars', 6)
     let placed = 0
+    let archetype, body
     for (const spot of spots) {
       if (placed >= perDistrict) break
       const { segment, distance } = nearestRoad(world.graph, spot.x, spot.z)
       if (!segment || segment.local || distance > 26) continue
-      // Park against the kerb, nose along the street.
-      const offset = segment.halfWidth - data.vehicles.parked.curbOffset
-      const side = segment.horizontal
-        ? Math.sign(spot.z - segment.az) || 1
-        : Math.sign(spot.x - segment.ax) || 1
-      const x = segment.horizontal ? spot.x : segment.ax + side * offset
-      const z = segment.horizontal ? segment.az + side * offset : spot.z
-      const yaw = segment.horizontal ? Math.PI / 2 : 0
-
-      // Each neighbourhood has a small deliberate first pass; weighted extras
-      // retain seeded variety. The track coupe is curated only in the yards.
-      const weighted = rng.weighted(weights)
-      const archetype = data.vehicles.parked.curated?.[district.id]?.[placed] || weighted
-      const v = spawnVehicle(scene, materials, atlas, archetype, x, z, yaw, rng.int(0, 999999))
+      // Consume one weighted pick per ride, even for curated models. A
+      // rejected berth must not change later cars, their seeds or paints.
+      if (!body) {
+        const weighted = rng.weighted(weights)
+        archetype = data.vehicles.parked.curated?.[district.id]?.[placed] || weighted
+        body = trafficEnvelope(data.vehicles.archetypes, [archetype])
+      }
+      const pose = parkingPose(segment, spot, body, data.vehicles.parked)
+      if (!pose || world.vehicles.some(other => trafficBodiesOverlap({ ...pose, ...body }, other))) continue
+      const v = spawnVehicle(scene, materials, atlas, archetype, pose.x, pose.z, pose.yaw, rng.int(0, 999999))
+      body = null
       if (v) {
         world.vehicles.push(v)
         placed++

@@ -30,9 +30,12 @@ const report = { contentHash, errors: [], checks: [], checkpoints: [], districts
 const started = Date.now(); let page, context, keys = new Set(), driven = 0, previousDrive = null
 async function observe() {
   return page.evaluate(() => {
-    const { state, player, movementBasis, storySnapshot, isDialogueBlocking, data } = window.__LOOP_OBSERVERS__
+    const { state, player, movementBasis, storySnapshot, isDialogueBlocking, data, trafficSnapshot } = window.__LOOP_OBSERVERS__
     const v = player.vehicle
-    return { time: state.time, heat: state.compliance.heat, frame: state.frame, paused: state.paused, waypoint: state.navigation.waypoint && { ...state.navigation.waypoint }, player: { ...state.player }, ride: v && { x: v.x, z: v.z, yaw: v.yaw, speed: v.speed, angularVel: v.angularVel, impact: v.lastImpact }, basis: movementBasis(), story: storySnapshot(), dialogue: document.querySelector('#subtitle').classList.contains('show'), blocking: isDialogueBlocking(), prompt: document.querySelector('#interaction-prompt').textContent.trim(), districts: data.world.districts.filter((d) => state.player.x >= d.bounds.minX && state.player.x <= d.bounds.maxX && state.player.z >= d.bounds.minZ && state.player.z <= d.bounds.maxZ).map((d) => d.id) }
+    const traffic = v ? trafficSnapshot().cars.filter(car =>
+      car.active && !car.claimed && Math.hypot(car.x - v.x, car.z - v.z) < 25
+    ) : []
+    return { traffic, time: state.time, heat: state.compliance.heat, frame: state.frame, paused: state.paused, waypoint: state.navigation.waypoint && { ...state.navigation.waypoint }, player: { ...state.player }, ride: v && { x: v.x, z: v.z, yaw: v.yaw, speed: v.speed, angularVel: v.angularVel, impact: v.lastImpact }, basis: movementBasis(), story: storySnapshot(), dialogue: document.querySelector('#subtitle').classList.contains('show'), blocking: isDialogueBlocking(), prompt: document.querySelector('#interaction-prompt').textContent.trim(), districts: data.world.districts.filter((d) => state.player.x >= d.bounds.minX && state.player.x <= d.bounds.maxX && state.player.z >= d.bounds.minZ && state.player.z <= d.bounds.maxZ).map((d) => d.id) }
   })
 }
 async function setKeys(next) { const wanted = new Set(next); for (const key of keys) if (!wanted.has(key)) await page.keyboard.up(key); for (const key of wanted) if (!keys.has(key)) await page.keyboard.down(key); keys = wanted }
@@ -105,6 +108,16 @@ async function driveRoute(points, label, maxSpeed = 7.2) {
     let goal=maxSpeed
     if(upcoming>0.3 || Math.abs(diff)>0.18) goal=4
     if(cursor>route.length-16) goal=Math.min(goal,Math.max(0.4,remaining*0.9))
+    // Leave two metres between bumpers. Follow moving traffic through the
+    // light and let crossing cars clear the lane before applying gas again.
+    for (const car of s.traffic) {
+      const dx = car.x - v.x, dz = car.z - v.z
+      const ahead = dx * Math.sin(v.yaw) + dz * Math.cos(v.yaw)
+      const side = dx * Math.cos(v.yaw) - dz * Math.sin(v.yaw)
+      if (ahead <= 0 || Math.abs(side) > 2.2) continue
+      const gap = ahead - 2.36 - car.length / 2
+      goal = Math.min(goal, Math.max(0, (gap - 2) * 0.9))
+    }
     const next=[]
     if(Math.abs(predicted)>0.036) next.push(predicted>0?'a':'d')
     if(v.speed<goal-0.3) next.push('w')
@@ -137,7 +150,7 @@ try {
   page.on('pageerror',e=>report.errors.push(e.message));page.on('console',m=>{if(m.type()==='error')report.errors.push(m.text())})
   await page.goto(url.href,{waitUntil:'domcontentloaded',timeout:120000});await page.locator('#boot-start').waitFor({state:'visible',timeout:120000});assert.equal(await page.evaluate(()=>Boolean(window.RAFFI_WORLD)),false)
   await page.locator('#boot-start').click()
-  await page.evaluate(async()=>{const {state,data}=await import('/world/engine/state.js');const{player}=await import('/world/game/player.js');const{movementBasis}=await import('/world/engine/camera.js');const{storySnapshot}=await import('/world/game/story.js');const{isDialogueBlocking}=await import('/world/game/dialogue.js');const{buildRoadGraph}=await import('/world/gen/roads.js');const{trafficNetwork,trafficPath}=await import('/world/game/traffic-core.js');window.__LOOP_OBSERVERS__={state,data,player,movementBasis,storySnapshot,isDialogueBlocking,network:trafficNetwork(buildRoadGraph(data.world)),trafficPath,cfg:data.traffic}})
+  await page.evaluate(async()=>{const {state,data}=await import('/world/engine/state.js');const{player}=await import('/world/game/player.js');const{movementBasis}=await import('/world/engine/camera.js');const{storySnapshot}=await import('/world/game/story.js');const{isDialogueBlocking}=await import('/world/game/dialogue.js');const{buildRoadGraph}=await import('/world/gen/roads.js');const{trafficNetwork,trafficPath}=await import('/world/game/traffic-core.js');const {trafficSnapshot}=await import('/world/game/traffic.js');window.__LOOP_OBSERVERS__={state,data,player,trafficSnapshot,movementBasis,storySnapshot,isDialogueBlocking,network:trafficNetwork(buildRoadGraph(data.world)),trafficPath,cfg:data.traffic}})
   await frames();await finishCall();await page.keyboard.press('Escape');await page.locator('#pause').waitFor({state:'visible'});assert.match(await page.locator('[data-pause=grade]').textContent(), /AUTO/);await page.locator('[data-pause=resume]').click();await frames();await checkpoint('01-manual-boot')
   const destination=await page.evaluate(async()=>{const {mapPlaces}=await import('/world/game/minimap-details.js');return mapPlaces(window.__LOOP_OBSERVERS__.data.world).find(place=>place.kind==='sports')})
   assert.ok(destination,'Authored map destination missing');await page.keyboard.press('m');await page.locator('#world-map').waitFor({state:'visible'});await page.locator('#world-map-places').getByRole('button',{name:destination.label,exact:true}).click();await page.locator('#world-map-back').click();await page.locator('[data-pause=resume]').click();await frames();assert.equal((await observe()).paused,false);report.mapDestination={x:destination.x,z:destination.z,label:destination.label}

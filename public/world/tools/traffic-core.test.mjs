@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import test from 'node:test'
-import { trafficNetwork, trafficPath, trafficPose, createTrafficFleet, stepTraffic, claimTrafficCar, shoveTrafficCar, trafficSignal, trafficBodiesOverlap, trafficSummary } from '../game/traffic-core.js'
+import { parkingPose, trafficEnvelope, trafficNetwork, trafficPath, trafficPose, createTrafficFleet, stepTraffic, claimTrafficCar, shoveTrafficCar, trafficSignal, trafficBodiesOverlap, trafficSummary } from '../game/traffic-core.js'
 globalThis.location = { search: '' }; globalThis.matchMedia = () => ({ matches: false }); globalThis.window = { devicePixelRatio: 1 }; globalThis.screen = { width: 1280, height: 720 }
 const { buildRoadGraph, isOnRoad } = await import('../gen/roads.js')
 const read = (id) => JSON.parse(fs.readFileSync(new URL(`../data/${id}.json`, import.meta.url), 'utf8'))
@@ -15,6 +15,27 @@ function overlap(a, b) {
   }
   return true
 }
+
+test('parked cars leave the Henry Street approach, opposing turns and both kerbs clear', () => {
+  const { parked, archetypes } = read('vehicles')
+  const pickup = trafficEnvelope(archetypes, ['pickup'])
+  const henry = graph.segments.find(s => s.ax === -400 && s.bx === -400 && Math.min(s.az,s.bz) === -380)
+  assert.ok(henry)
+  // A pickup here left 17.47m to the turn. No driver could complete a pass.
+  for (const z of [-354.83, -255, -400]) {
+    assert.equal(parkingPose(henry, { x: -386, z }, pickup, parked), null)
+  }
+  const berth = parkingPose(henry, { x: -386, z: -315 }, pickup, parked)
+  assert.equal(berth.yaw, 0)
+  assert.ok(Math.abs(berth.x + pickup.width / 2 - (henry.ax + henry.halfWidth - parked.curbGap)) < 1e-6)
+  const gt = trafficEnvelope(archetypes, ['grand-tourer'])
+  assert.equal(trafficBodiesOverlap({ ...berth, ...pickup }, { ...gt, x: -398.2, z: -315, yaw: Math.PI }, .2), false)
+  const reversed = { horizontal: true, ax: 100, bx: 0, az: 0, bz: 0, halfWidth: 5.2 }
+  assert.equal(parkingPose(reversed, { x: 95, z: -10 }, pickup, parked), null)
+  const across = parkingPose(reversed, { x: 50, z: -10 }, pickup, parked)
+  assert.equal(across.yaw, Math.PI / 2)
+  assert.ok(across.z < 0 && across.x === 50)
+})
 
 test('lane paths honor the connected local street, authored width and smooth intersection joins', () => {
   const network = trafficNetwork(graph)

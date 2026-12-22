@@ -125,7 +125,7 @@ function applyRepaintClear(shop, tuning) {
   toast(tuning.toast, 3.2)
   if (tuning.sfx) bus.emit('sfx', tuning.sfx)
 
-  if (ownsWaypoint && !state.mission.active) {
+  if (ownsWaypoint && !routeInUse()) {
     ownsWaypoint = false
     setWaypoint(null)
   }
@@ -134,13 +134,18 @@ function applyRepaintClear(shop, tuning) {
   hooks.onClear?.(shop)
 }
 
+// A new pin may arrive between the last guidance update and a repaint.
+function routeInUse() {
+  const source = state.navigation.waypoint?.source
+  return state.mission.active || source === 'race' || source === 'map'
+}
+
 /**
- * When free of an active mission and carrying heat, point the minimap at the
- * nearest authored shop. Never replaces an active mission waypoint.
+ * Suggest the nearest shop unless a mission, race or player pin owns the route.
  * If heat drops to zero away from a shop, drop a compliance-owned waypoint.
  */
 function updateRepaintGuidance() {
-  if (state.mission.active || state.navigation.waypoint?.source === 'race') {
+  if (routeInUse()) {
     ownsWaypoint = false
     return
   }
