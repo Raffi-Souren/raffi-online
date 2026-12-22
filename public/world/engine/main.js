@@ -67,7 +67,7 @@ import { shootoutCamera } from '../game/shootout-view.js'
 import { updateStations } from '../game/stations.js'
 import { initDominoes } from '../game/dominoes.js'
 import { initNeighbors } from '../game/bedford-neighbors.js'
-import { nightOn, playSong, songPulse } from '../game/blackout.js'
+import { nightOn, playSong, repainted, songPulse } from '../game/blackout.js'
 import { waveOpen } from '../game/blackout-view.js'
 import { isPartySet, partyContext, partyView, playEncore, stepParty } from '../game/block-party.js'
 import { updateCityPower } from './city-power.js'
@@ -1227,7 +1227,10 @@ async function boot() {
   bus.on('impact-dust', impactDust)
   initCompliance({
     // Repainted: they lose you and drive off.
-    onClear: () => onComplianceCleared({ leave: true }),
+    onClear: () => {
+      repainted()
+      onComplianceCleared({ leave: true })
+    },
     onTierChange: (next) => onComplianceTierChange(next),
   })
   initReplay({

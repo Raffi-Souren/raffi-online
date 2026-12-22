@@ -3,11 +3,14 @@
  * clock of its own, so the tests play the same night the city does.
  *
  * Light is safety. The dark is where they look for you, harder with every
- * district you bring back. A relay hears you coming: arrive fast and it costs a
- * tier of Heat, roll in at the speed DEAL CLOCK taught you and it costs nothing.
- * Heat cools quickly in a district you have relit and never in the dark, and
- * there a friend covers for you, once. Being caught costs you the street,
- * not the light: what you relit is still lit when you try again.
+ * district you bring back. A relay hears you coming: roll in at the speed DEAL
+ * CLOCK taught you and nobody knows, and Heat cools quickly in that district from
+ * then on, where a friend covers for you, once. Arrive fast and it comes back
+ * lit but watched: a tier of Heat now, no cooling, no cover, hotter dark
+ * streets, and patrols waiting at the next relay. The next quiet arrival calls
+ * one watch off. A repaint calls off all of them, and nobody knows the car until
+ * the next relay. Being caught costs you the street, not the light: what you
+ * relit is still lit when you try again, and by then nobody is watching it.
  */
 import { barEvents } from './set-time-song.js'
 
@@ -20,6 +23,12 @@ export const QUIET_MPH = 15
 export const EARSHOT = 30
 /** Clear of them in the light, Heat holds this long and then falls a tier every so often, in seconds. */
 export const LIT_COOLING = { wait: 2, each: 4 }
+/** With the whole city lit nowhere is watched, but each one you woke makes them this much slower to let go. */
+export const GRUDGE = 3
+/** Nobody opens a relay with a patrol in earshot of it. Shake them first. */
+export const TAILED = EARSHOT
+/** The most Heat there is. */
+const TOP_HEAT = 5
 
 /**
  * One attempt at the night. `relays` are the stops that have one, as
@@ -31,6 +40,8 @@ export function createNight(relays, kept = null) {
     relays,
     lit: known(kept?.lit), // in the order they came back
     quiet: known(kept?.quiet),
+    watched: [], // lit, but they heard you: oldest first, and forgotten between attempts
+    fresh: false, // repainted since the last relay: they do not know this car
     covered: [], // whose friend has already stepped in, this attempt
     covers: kept?.covers || 0,
     tries: (kept?.tries || 0) + 1,
@@ -77,29 +88,72 @@ export function approachCue(night, { x, z, speed = 0, onFoot = false }) {
   return fast && near.distance <= EARSHOT + 12 + speed * speed / 16 ? { kind: 'ease', id: near.id } : null
 }
 
-/** A relay goes over: its district is lit from here on. Returns { quiet, heat, part }, or null if it already was. */
+/**
+ * A relay goes over: its district is lit from here on, and watched if they heard
+ * you. Returns { quiet, heat, part, eased }, or null if it already was. `eased` is
+ * the watched district a quiet arrival called them off, if there was one.
+ */
 export function relight(night, id) {
   if (isLit(night, id) || !night.relays.some((relay) => relay.id === id)) return null
   const quiet = !(night.approach?.id === id && night.approach.heard)
+  const eased = quiet ? night.watched.shift() || null : null
   if (quiet) night.quiet.push(id)
+  else night.watched.push(id)
   night.lit.push(id)
+  night.fresh = false
   night.approach = null
-  return { quiet, heat: quiet ? 0 : 1, part: STRUT[night.lit.length - 1] || null }
+  return { quiet, heat: quiet ? 0 : 1, part: STRUT[night.lit.length - 1] || null, eased }
+}
+
+/** Lit, but they heard you there: no cooling and no cover until it is called off, or the whole city is lit. */
+export const isWatched = (night, id) => !allLit(night) && night.watched.includes(id)
+
+/** A different car: every watch is off, and the dark is safe as far as the next relay. */
+export function freshCoat(night) {
+  night.watched = []
+  night.fresh = true
+}
+
+/**
+ * Heard once, they know the job: the dark relay they expect you at next, going
+ * by where you are and which way you are headed, or null while nowhere is
+ * watched. `now` is their last guess, which they drop only for a better one.
+ */
+export function expectedAt(night, { x, z, yaw }, now = null) {
+  if (allLit(night) || !night.watched.length) return null
+  let best = null, least = Infinity
+  for (const relay of night.relays) {
+    if (isLit(night, relay.id)) continue
+    const dx = relay.x - x, dz = relay.z - z, d = Math.hypot(dx, dz)
+    const ahead = d ? (dx * Math.sin(yaw) + dz * Math.cos(yaw)) / d : 1
+    const score = d * (1.6 - ahead) * (relay.id === now?.id ? 0.7 : 1)
+    if (score < least) { least = score; best = relay }
+  }
+  return best
 }
 
 /**
  * The least Heat you can have where you stand. None in the light; in the dark
- * they are out looking, and harder in what is left of it with every district back.
+ * they are out looking, harder in what is left of it with every district back,
+ * and one you woke counts twice. None either in a car they have not seen.
  */
 export const watchIn = (night, district) =>
-  isLit(night, district) || !night.relays.some((relay) => relay.id === district) ? 0 : 1 + Math.floor(night.lit.length / 2)
+  night.fresh || isLit(night, district) || !night.relays.some((relay) => relay.id === district) ? 0
+    : Math.min(TOP_HEAT, 1 + Math.floor((night.lit.length + night.watched.length) / 2))
 
-/** How Heat cools where you stand: { wait, each } in seconds, or null in the dark, where it does not. */
-export const coolingIn = (night, district) => (isLit(night, district) ? LIT_COOLING : null)
+/**
+ * How Heat cools where you stand: { wait, each } in seconds, or null where it
+ * does not, in the dark or a watched district. The last relay lights the whole
+ * way home, slower for whoever made the most noise getting there.
+ */
+export function coolingIn(night, district) {
+  if (allLit(night)) return { wait: LIT_COOLING.wait, each: LIT_COOLING.each + GRUDGE * night.watched.length }
+  return isLit(night, district) && !isWatched(night, district) ? LIT_COOLING : null
+}
 
 /** Caught in the light: whose friend steps in, once each an attempt, or null when nobody can. */
 export function coverIn(night, district) {
-  if (!isLit(night, district) || night.covered.includes(district)) return null
+  if (!isLit(night, district) || isWatched(night, district) || night.covered.includes(district)) return null
   night.covered.push(district)
   night.covers++
   return district

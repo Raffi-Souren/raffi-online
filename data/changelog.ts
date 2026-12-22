@@ -31,6 +31,13 @@ export const CHANGE_KINDS: Record<ChangeKind, { mark: string; label: string }> =
 
 export const CHANGELOG: readonly ChangeDay[] = [
   {
+    date: "2026-12-22",
+    changes: [
+      { kind: "tweak", text: "Blackout listens now. Arrive loud and the block lights up watched: no cooling, no cover, and patrols waiting at your next relay. Roll in quietly to shake one off, or repaint the car and lose them all.", open: "world" },
+      { kind: "fix", text: "At high Heat, patrol cars no longer jam each other at a corner or park in a ring just out of reach. Stop moving and one pulls up beside you.", open: "world" },
+    ],
+  },
+  {
     date: "2026-12-21",
     changes: [
       { kind: "fix", text: "Parked cars leave room to turn at intersections. Your map pin stays put when Heat rises. Clear it to get directions to a repaint shop.", open: "world" },

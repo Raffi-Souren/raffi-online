@@ -8,7 +8,7 @@
 import * as THREE from 'three'
 import { state, data, bus, clamp } from '../engine/state.js'
 import { powerSnapshot } from '../engine/city-power.js'
-import { endNight, forgetNight, initBlackout, nightOn, nightSnapshot, relayDone, startNight, stepNight } from './blackout.js'
+import { endNight, forgetNight, initBlackout, nightOn, nightSnapshot, relayDone, startNight, stepNight, tailedAt } from './blackout.js'
 import { initParty, partySnapshot, resetParty } from './block-party.js'
 import { setComplianceTier } from './compliance.js'
 import { onComplianceCleared } from './pursuit.js'
@@ -512,6 +512,7 @@ export function updateMissions(dt) {
   if (nightOn()) {
     if (!actor.room) stepNight(dt, run, actor)
     actor.compliance = state.compliance.tier
+    actor.tailed = tailedAt(actor)
   } else if (run.station?.type !== 'load' || run.station.cleared) stepCourier(run, player.vehicle, dt)
   const events = stepMissionRun(run, actor, dt)
   state.mission.elapsed = run.elapsed

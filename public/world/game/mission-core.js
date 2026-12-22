@@ -159,6 +159,8 @@ function workWaiting(run, stage, index, point, actor, events) {
   const held = run.station
   const here = !!held && held.index === index && (held.stage || 'route') === stage
   if (here ? held.cleared : !point.station) return false
+  // With a patrol right behind you the work waits: `tailed` is the job's own rule (BLACKOUT).
+  if (actor.tailed) return true
   const key = stopKey(stage, index)
   const parked = actor.mode !== 'vehicle' || Math.abs(actor.speed || 0) <= PARKED_SPEED
   const pullsUp = (point.opens || 'park') === 'park' && parked && run.steppedAway !== key

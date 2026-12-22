@@ -9,16 +9,17 @@ import { cutPower, feedDistrict, restorePower } from '../engine/city-power.js'
 import { loopBeat, loopParts, requestMusicFocus, setLoopPart, startLoop, stopLoop } from '../engine/audio.js'
 import { makePed, animatePed } from '../gen/peds.js'
 import { makePropObject } from '../gen/props.js'
-import { allLit, approachCue, coolingIn, coverIn, createNight, isLit, keepNight, LOOP_BARS, nightTally, relight, stepApproach, STRUT, strutLoop, watchIn } from './blackout-core.js'
+import { allLit, approachCue, coolingIn, coverIn, createNight, expectedAt, freshCoat, isLit, isWatched, keepNight, LOOP_BARS, nightTally, relight, stepApproach, STRUT, strutLoop, TAILED, watchIn } from './blackout-core.js'
 import { closePanel } from './panel.js'
 import { makeRelayLamps, showWave, waveOpen } from './blackout-view.js'
+import { BOOTH } from './block-party-core.js'
 import { endParty, openParty, partyHeld, partyPeople } from './block-party.js'
 import { setComplianceTier } from './compliance.js'
 import { closeCourier, courierRow } from './courier.js'
 import { queueDialogue } from './dialogue.js'
 import { setRadio, toast } from './hud.js'
 import { stopKey } from './mission-core.js'
-import { onComplianceCleared, setPursuitRules } from './pursuit.js'
+import { onComplianceCleared, pursuerNear, setPursuitRules } from './pursuit.js'
 import { INSTRUMENTS, SONG } from './set-time-song.js'
 import { hideStories } from './street-stories.js'
 
@@ -31,6 +32,10 @@ let cast = []
 let props = []
 let lamps = null
 let warned = 0
+let told = false
+let inWatched = null
+let expecting = null
+let warnedOf = null
 let song = null
 let later = []
 
@@ -50,10 +55,12 @@ export function startNight(run) {
   stops = run.route.points.map((point, index) => ({ ...point, index })).filter(({ relay }) => relay)
   night = createNight(stops.map(({ relay, x, z }) => ({ id: relay, x, z })), kept?.night)
   cutPower(deps.scene, deps.materials.emissive, stops.map(({ relay, x, z }) => ({ id: relay, x, z, bounds: named(relay).bounds })))
-  setPursuitRules({ cooling, cover })
+  setPursuitRules({ cooling, cover, post, posted })
   hideStories(stops.map(({ who }) => who.id))
   people()
   warned = 0
+  told = false
+  inWatched = expecting = warnedOf = null
   later = []
   song = { parts: [], dial: dial(), mine: false, joinAt: 0 }
   // Whatever an earlier try lit is still lit, and still counts.
@@ -140,11 +147,36 @@ const mark = () => { state.relayMarkers = stops.filter(({ relay }) => !isLit(nig
 
 // ---------------------------------------------------------- light is safety ---
 
-const cooling = () => coolingIn(night, allLit(night) ? night.lit[0] : state.district)
+const cooling = () => coolingIn(night, state.district)
+
+/** Too close to a patrol to work a relay. Once the city is lit, the block has your back. */
+export const tailedAt = ({ x, z, room }) => !!night && !room && !allLit(night) && pursuerNear(x, z, TAILED)
+
+/** Where they think you are going, once somebody has heard you. */
+const post = () => (expecting = night && expectedAt(night, state.player, expecting))
+
+/** Said once a relay: their first car is already there. */
+function posted({ id }) {
+  if (warnedOf === id) return
+  warnedOf = id
+  toast(`THEY’RE WAITING · ${named(id).name}`, 3.4)
+}
+
+/** Reply All Repaint: they were looking for the old car, on every block that heard it. */
+export function repainted() {
+  if (!night || allLit(night)) return
+  freshCoat(night)
+  inWatched = null
+  warned = 0
+  later.push({ left: 0.2, run: () => toast('NEW COLOR · THEY DON’T KNOW THIS CAR', 3.4) })
+}
+
+/** How far a block party looks after its own, in metres. */
+const BLOCK = 90
 
 /** Caught where the lights are on: somebody walks over. True when they talked the officers round. */
 function cover() {
-  if (allLit(night) && partyHeld()) {
+  if (allLit(night) && partyHeld() && Math.hypot(state.player.x - BOOTH.x, state.player.z - BOOTH.z) < BLOCK) {
     queueDialogue({ text: 'It’s a block party, officer. You want to arrest the block?', label: 'MR. OKAFOR', accent: '#7FD1AE' }, { duration: 3.4 })
   } else {
     const friend = coverIn(night, state.district)
@@ -163,7 +195,7 @@ export function stepNight(dt, run, { x, z, speed, mode }) {
   if (!night) return
   const here = { x, z, speed, onFoot: mode !== 'vehicle' }
   stepApproach(night, here)
-  paintCue(approachCue(night, here), here)
+  paintCue(approachCue(night, here), tailedAt({ x, z }))
   for (const line of later) line.left -= dt
   for (const line of later.filter(({ left }) => left <= 0)) line.run()
   later = later.filter(({ left }) => left > 0)
@@ -176,6 +208,12 @@ export function stepNight(dt, run, { x, z, speed, mode }) {
       toast(watch === 1 ? 'DARK STREETS · THE HEAT WON’T COOL HERE' : 'THEY’RE LOOKING HARDER IN THE DARK', 3.4)
       warned = watch
     }
+  }
+  // Say it once each time you drive into a lit district that is no shelter.
+  const watched = isWatched(night, state.district) ? state.district : null
+  if (watched !== inWatched) {
+    inWatched = watched
+    if (watched && state.compliance.tier) toast('WATCHED BLOCK · HEAT WON’T COOL HERE', 3)
   }
 
   for (const entry of cast) {
@@ -195,11 +233,12 @@ export function stepNight(dt, run, { x, z, speed, mode }) {
   lamps?.update(state.time, night)
 }
 
-function paintCue(cue) {
+function paintCue(cue, tailed = false) {
   if (!cue) { if (night.cued) closeCourier(); night.cued = false; return }
   night.cued = true
   const { who } = stopOf(cue.id)
-  if (cue.kind === 'heard') courierRow('They heard you', '+1 Heat', { alert: true })
+  if (tailed && cue.kind !== 'ease') courierRow('Lose the patrol', 'Too close to work', { alert: true })
+  else if (cue.kind === 'heard') courierRow('They heard you', 'Block watched', { alert: true })
   else if (cue.kind === 'ease') courierRow('Ease off ≤15 mph', 'They hear engines', { alert: true })
   else courierRow('Rolling in quiet', who.name.replace('THE ', ''))
 }
@@ -231,8 +270,14 @@ export function relayDone(run, index) {
       if (!night) return
       if (done.heat) setComplianceTier(state.compliance.tier + done.heat)
       run.peakHeat = Math.max(run.peakHeat, state.compliance.tier)
-      toast(done.heat ? 'THEY HEARD YOU ROLL IN · HEAT UP' : 'QUIET ARRIVAL · NO ADDED HEAT', 3)
+      inWatched = done.quiet ? null : id
+      toast(done.eased ? `QUIET · THEY’VE LEFT ${named(done.eased).name}`
+        : done.quiet ? 'QUIET ARRIVAL · SAFE BLOCK' : 'THEY HEARD YOU · BLOCK WATCHED', 3.4)
       say(id, 'lit')
+      if (!done.quiet && !told && !last) {
+        told = true
+        later.push({ left: 3.8, run: () => queueDialogue({ text: 'Lit, but they’re parked on it. Roll into the next one quietly and they’ll drop it. Or get the car repainted.', label: 'THE ENGINEER', accent: '#7CF29C' }, { duration: 5 }) })
+      }
       if (last) later.push({ left: 4.2, run: () => say(id, 'last') })
     },
   })
@@ -281,7 +326,7 @@ export function playSong() {
 
 /** Read-only, for smokes. */
 export const nightSnapshot = () => night && {
-  lit: [...night.lit], quiet: [...night.quiet], covers: night.covers, tries: night.tries,
+  lit: [...night.lit], quiet: [...night.quiet], watched: [...night.watched], covers: night.covers, tries: night.tries,
   heard: !!night.approach?.heard, song: [...song.parts], kept: !!kept,
   people: cast.map(({ who, ped }) => ({ id: who.id, x: ped.position.x, z: ped.position.z })),
 }
