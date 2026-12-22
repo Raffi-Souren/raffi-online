@@ -169,6 +169,13 @@ export const LECTURES: readonly LectureSession[] = [
        url: "https://www.youtube.com/watch?v=7xTGNNLPyMI",
         kind: "Talk",
       },
+      {
+        by: "Peter Steinberger",
+        title: "AI@GSB: Personal AI Agents",
+        source: "Stanford Graduate School of Business · 2026",
+        url: "https://www.youtube.com/watch?v=0qr8Ir_ySsw",
+        kind: "Talk",
+      },
     ],
   },
   {
