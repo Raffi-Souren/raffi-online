@@ -19,7 +19,13 @@ const OUT = process.env.RAFFI_SMOKE_OUT || '/tmp/raffi-park-journey'
 await fs.mkdir(OUT, { recursive: true })
 const url = new URL(process.env.RAFFI_WORLD_URL || 'http://127.0.0.1:3081/world/index.html')
 url.searchParams.delete('debug'); url.searchParams.delete('auto'); url.searchParams.set('tier', 'medium'); url.searchParams.set('seed', 'FIXED'); url.searchParams.set('hour', '14')
-const browser = await chromium.launch({ headless: true, args: ['--no-sandbox', ...(process.env.RAFFI_GPU === 'metal' ? ['--use-angle=metal'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'])] })
+const mesa = process.env.RAFFI_GPU === 'mesa'
+const browser = await chromium.launch({
+  headless: !mesa,
+  args: ['--no-sandbox', ...(mesa
+    ? ['--use-gl=angle', '--use-angle=gl', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader']
+    : process.env.RAFFI_GPU === 'metal' ? ['--use-angle=metal'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'])],
+})
 const report = { contentHash, errors: [], checks: [], checkpoints: [], districts: [], noDebug: true, fixturePositions: false, realKeyboardDriving: true, realTime: true }
 const started = Date.now(); let page, context, keys = new Set(), driven = 0, previousDrive = null
 async function observe() {
@@ -34,7 +40,36 @@ async function hold(next, seconds, since) { await setKeys(next); const time = (s
 async function frames() { const frame = (await observe()).frame + 3; await page.waitForFunction((f) => window.__LOOP_OBSERVERS__.state.frame >= f, frame) }
 async function action() { await setKeys([]); await page.keyboard.press('e'); await frames() }
 async function finishCall() { for (let i = 0; i < 180 && (await observe()).dialogue; i++) { if ((await observe()).blocking) await action(); else await hold([], 0.25) } assert.equal((await observe()).dialogue, false) }
-async function checkpoint(label) { await setKeys([]); const sample = await observe(); report.checkpoints.push({ label, elapsedSeconds: (Date.now() - started) / 1000, drivenMeters: driven, ...sample }); await page.screenshot({ path: `${OUT}/${label}.png` }); process.stdout.write(`Core loop: ${label} (${((Date.now() - started) / 1000).toFixed(1)} s)\n`); }
+// Playwright's recorder and a second screenshot can starve one another on
+// CPU-only Chromium. Save the next frame from the same uncut recording.
+let latest, waiting
+function capture({ data }) {
+  latest = data
+  waiting?.(data)
+}
+async function checkpoint(label) {
+  await setKeys([])
+  const sample = await observe()
+  report.checkpoints.push({ label, elapsedSeconds: (Date.now() - started) / 1000, drivenMeters: driven, ...sample })
+  const nextImage = new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      waiting = null
+      reject(new Error('No frame within 30s at ' + label))
+    }, 30000)
+    waiting = data => {
+      clearTimeout(timer)
+      waiting = null
+      resolve(data)
+    }
+  })
+  // Jules's reply freezes city draws. Focus the field for the next request
+  // so Chromium also paints a new frame of the stationary menu.
+  if (label === '05-question-to-jules') await page.locator('#sports-intent').focus()
+  const image = await nextImage
+  assert.ok(image.length > 0)
+  await fs.writeFile(OUT + '/' + label + '.jpg', image)
+  process.stdout.write(`Core loop: ${label} (${((Date.now() - started) / 1000).toFixed(1)} s)\n`)
+}
 async function walkTo(x, z, radius = 1) {
   let previous = Infinity, stuck = 0
   for (let i = 0; i < 220; i++) {
@@ -93,7 +128,12 @@ async function graphRoute(reverse=false) {
   },reverse)
 }
 try {
-  context=await browser.newContext({viewport:{width:1440,height:900},recordVideo:{dir:OUT+'/video',size:{width:1440,height:900}}});page=await context.newPage()
+  const viewport = { width: 1440, height: 900 }
+  context = await browser.newContext({ viewport })
+  page = await context.newPage()
+  await fs.mkdir(OUT + '/video', { recursive: true })
+  report.video = OUT + '/video/park.webm'
+  await page.screencast.start({ size: viewport, path: report.video, onFrame: capture })
   page.on('pageerror',e=>report.errors.push(e.message));page.on('console',m=>{if(m.type()==='error')report.errors.push(m.text())})
   await page.goto(url.href,{waitUntil:'domcontentloaded',timeout:120000});await page.locator('#boot-start').waitFor({state:'visible',timeout:120000});assert.equal(await page.evaluate(()=>Boolean(window.RAFFI_WORLD)),false)
   await page.locator('#boot-start').click()
@@ -127,5 +167,5 @@ try {
   await page.keyboard.press('Escape');await frames();assert.equal((await observe()).paused,false);for(const[x,z]of[[-310,-411],[-300,-411],[-294,-411]])await walkTo(x,z,.8);await checkpoint('07-park-bench-spectator');report.park=await page.evaluate(async()=>(await import('/world/game/sports.js')).parkSnapshot());assert.equal(report.park.find(p=>p.id==='park:imani').action,'sit');assert.ok(driven>350);assert.deepEqual(report.errors,[])
   report.checks.push('Explicit map destination chosen by UI survives garage mount and ordinary route arrival','Manual boot and real garage GT mount','Actual keyboard drive north on connected streets and ordinary foot approach through the park gate','Typed tennis question explains without joining; explicit choice opens practice and real Space serves','Escape restores waterfront exploration, followed by a real walk to the seated park spectator')
   process.stdout.write('Normal-input park journey passed\n')
-}catch(error){report.failure=error.stack||String(error);try{report.last=await observe();await page.screenshot({path:OUT+'/failure.png'})}catch{};console.error(report.failure);process.exitCode=1}
-finally{if(page){await setKeys([]);report.video=await page.video()?.path()}report.elapsedSeconds=(Date.now()-started)/1000;report.drivenMeters=driven;await context?.close();await browser.close();report.contentHashAfter=await buildFingerprint();if(report.contentHashAfter!==contentHash){report.failure='Runtime or assets changed during this recording';process.exitCode=1}await fs.writeFile(OUT+'/report.json',JSON.stringify(report,null,2))}
+}catch(error){report.failure=error.stack||String(error);try{report.last=await observe();if (latest) await fs.writeFile(OUT + '/failure.jpg', latest)}catch{};console.error(report.failure);process.exitCode=1}
+finally{if(page){await setKeys([]);await page.screencast.stop()}report.elapsedSeconds=(Date.now()-started)/1000;report.drivenMeters=driven;await context?.close();await browser.close();report.contentHashAfter=await buildFingerprint();if(report.contentHashAfter!==contentHash){report.failure='Runtime or assets changed during this recording';process.exitCode=1}await fs.writeFile(OUT+'/report.json',JSON.stringify(report,null,2))}
