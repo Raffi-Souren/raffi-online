@@ -520,7 +520,7 @@ export function updateMissions(dt) {
 
   if (run.avoid) run.pastSensors = actor.z < 6
   if (nightOn()) {
-    if (!actor.room) stepNight(dt, run, actor)
+    stepNight(dt, run, actor)
     actor.compliance = state.compliance.tier
     actor.tailed = tailedAt(actor)
   } else if (run.station?.type !== 'load' || run.station.cleared) stepCourier(run, player.vehicle, dt)
