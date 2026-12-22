@@ -38,7 +38,7 @@ export const CHANGELOG: readonly ChangeDay[] = [
       { kind: "fix", text: "Calls finish typing sooner on slow devices. You still choose when to move on.", open: "world" },
       { kind: "tweak", text: "Night School in Notes now says whose work it is. Raffi’s writing, papers and talks sit together, and other people’s lectures have their own shelf with the speaker’s name first.", open: "lectures" },
       { kind: "tweak", text: "Locked cards in Notes → Lectures show what’s inside and the first step of the exercise. Mural cards show your latest print and flag when it’s only saved for this visit.", open: "lectures" },
-      { kind: "new", text: "New in Lectures: Bret Victor’s Inventing on Principle, Andrej Karpathy’s deep dive into LLMs, and Red Bull Music Academy lectures from Madlib, Moodymann and Larry Heard.", open: "lectures" },
+      { kind: "new", text: "New in Lectures: Peter Steinberger on personal AI agents at Stanford, Bret Victor’s Inventing on Principle, Andrej Karpathy’s deep dive into LLMs, and Red Bull Music Academy lectures from Madlib, Moodymann and Larry Heard.", open: "lectures" },
       { kind: "fix", text: "Practice drills start clean. Street lines from the walk over no longer follow you into the vault or onto the pitch.", open: "world" },
     ],
   },
