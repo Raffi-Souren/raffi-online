@@ -12,6 +12,9 @@ import {
   approachAngles,
   rosterSummary,
   groundUnitNear,
+  leadCar,
+  postSpot,
+  waitsAtPost,
 } from '../game/pursuit-core.js'
 import { LOFT } from '../game/loft-layout-core.js'
 
@@ -256,6 +259,16 @@ test('data mutations alter counts, speeds, radii, and timing', () => {
   assert.equal(tracker.caught, true)
 })
 
+// At Heat 4 and 5 every car held a place in the ring, 11 m or more out, so
+// someone standing still in the middle of it was never arrested.
+test('once you stop, one car of the surround pulls up beside you and the rest hold the ring', () => {
+  const cars = [{ x: 40, z: 0 }, { x: 0, z: 12 }, { x: -30, z: 0 }]
+  assert.equal(leadCar(cars, 0, 0, true), cars[1])
+  assert.equal(leadCar(cars, 0, 0, false), null, 'moving, they all go for the ring')
+  assert.equal(leadCar([], 0, 0, true), null)
+  assert.equal(leadCar([{ x: 5, z: 0 }, { x: -5, z: 0 }], 0, 0, true).x, 5, 'a tie goes to the first called')
+})
+
 test('approachAngles spreads multi-unit box attempts', () => {
   const a = approachAngles(3)
   assert.equal(a.length, 3)
@@ -288,4 +301,20 @@ test('bystanders see officers and patrol cars near them, not drones or units dri
   assert.equal(groundUnitNear([at('foot', 1, 1, { leaving: true })], 0, 0, 7), false)
   assert.equal(groundUnitNear([at('foot', 1, 1, { active: false })], 0, 0, 7), false)
   assert.equal(groundUnitNear([at('drone', 1, 1), at('foot', 40, 40), at('vehicle', -2, 0)], 0, 0, 7), true)
+})
+
+// Outrun once, patrol cars trailed 100 m behind for the rest of BLACKOUT.
+test('a car sent ahead waits near the place, out of sight and apart, until you turn up', () => {
+  const post = { id: 'strip', x: 0, z: 0 }
+  const spots = [{ x: 5, z: 0 }, { x: 0, z: 20 }, { x: 24, z: 0 }, { x: 50, z: 0 }, { x: 90, z: 0 }]
+  assert.equal(postSpot(spots, post), spots[1], 'the nearest that leaves the place itself clear')
+  assert.equal(postSpot(spots, post, { taken: [{ x: 0, z: 24 }] }), spots[2])
+  assert.equal(postSpot(spots, post, { seen: (spot) => spot !== spots[3] }), spots[3])
+  assert.equal(postSpot([spots[0], spots[4]], post), null)
+  const car = { x: 50, z: 0, post }
+  assert.equal(waitsAtPost(car, -200, 0), true)
+  assert.equal(waitsAtPost(car, 120, 0), true)
+  assert.equal(waitsAtPost(car, 85, 0), false, 'you drove past it')
+  assert.equal(waitsAtPost(car, 0, -55), false, 'you are at the relay')
+  assert.equal(waitsAtPost({ ...car, post: null }, -200, 0), false)
 })

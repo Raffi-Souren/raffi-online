@@ -44,6 +44,10 @@ import {
   stepContactTracker,
   stepNoContactDecay,
   approachAngles,
+  leadCar,
+  POST,
+  postSpot,
+  waitsAtPost,
   spawnPointOnRing,
   distance2d,
   rosterSummary,
@@ -78,9 +82,12 @@ let lastCallout = null
  * What a job may change about the chase, or null: `cooling()` answers how Heat
  * falls where you are ({ wait, each } in seconds, or null for not at all), and
  * `cover()` is asked before an arrest and answers true when somebody stepped in.
+ * `post()` is where they expect you next ({ id, x, z }) or null, and `posted(post)`
+ * hears of it when the first car gets there.
  */
 let rules = null
-export function setPursuitRules(next) { rules = next }
+let postT = 0
+export function setPursuitRules(next) { rules = next; postT = 0 }
 // Past this a car is a few pixels in the fog; a unit heading off is put away there even in view.
 const SIGHT_FAR = 190
 const LEAVE_SPEED = { vehicle: 12, foot: 1.5, drone: 6 }
@@ -251,7 +258,7 @@ function spawnUnit(slot, placed = []) {
   actor.y = slot.kind === 'drone' ? (slot.hoverY || 5.5) : 0
   actor.yaw = at.yaw
   // A fresh driver: no route, wheels straight, already rolling as if round the corner at speed.
-  Object.assign(actor, { lateral: 0, angularVel: 0, wheel: 0, slip: 0, drive: null, stuckFrames: 0 })
+  Object.assign(actor, { lateral: 0, angularVel: 0, wheel: 0, slip: 0, drive: null, stuckFrames: 0, post: null })
   actor.speed = slot.kind === 'vehicle' ? Math.min(10, (slot.speed || 18) * 0.5) : 0
   actor.mesh.visible = true
   syncActorMesh(actor)
@@ -307,6 +314,39 @@ function settle(point) {
   if (!deps.collision) return point
   const res = resolveCircle(deps.collision, point.x, point.z, 0.6, 4)
   return { x: res.x, z: res.z, yaw: point.yaw }
+}
+
+/**
+ * They radio ahead. A patrol car you have left well behind, out of sight, is
+ * next seen waiting on a street by the place they expect you, facing your way.
+ * Only for a job whose rules name such a place.
+ */
+function stepPosts(cars, dt) {
+  const post = rules?.post?.() || null
+  for (const car of cars) if (car.post && car.post.id !== post?.id) car.post = null
+  const px = state.player.x, pz = state.player.z
+  postT -= dt
+  if (postT > 0 || !post || distance2d(post.x, post.z, px, pz) < POST.behind) return
+  postT = 0.5
+  const waiting = cars.filter((car) => car.post)
+  // One keeps after you, if there is more than one.
+  if (waiting.length >= Math.min(POST.cars, Math.max(1, cars.length - 1))) return
+  const view = sightView()
+  const hidden = (at) => goneFromView(at.x, at.z, { px, pz, view, clear: 60, far: SIGHT_FAR })
+  const car = cars.find((other) => !other.post && distance2d(other.x, other.z, px, pz) > POST.behind && hidden(other))
+  if (!car) return
+  const reach = POST.far + 30
+  const spots = nav.nodes.filter((node) => distance2d(node.x, node.z, post.x, post.z) < reach)
+    .map((node) => pursuitSpawn(nav, node.x, node.z, px, pz)).filter(Boolean)
+  const taken = cars.filter((other) => other !== car)
+  const spot = postSpot(spots, post, {
+    taken,
+    seen: (at) => !hidden(at) || actorCollisionBodies(deps.scene.children, at.x, at.z, car.mesh, 5, 0).length > 0,
+  })
+  if (!spot) return
+  Object.assign(car, spot, { speed: 0, lateral: 0, angularVel: 0, wheel: 0, slip: 0, drive: null, stuckFrames: 0, post })
+  syncActorMesh(car)
+  if (!waiting.length) rules.posted?.(post)
 }
 
 /** No longer needed: siren off, head away from the player, put away once out of sight. */
@@ -594,6 +634,7 @@ export function updatePursuit(dt) {
   let catchReach = 0
   let bestGap = Infinity
 
+  stepPosts(chasing.filter((actor) => actor.kind === 'vehicle'), dt)
   for (const actor of chasing) {
     if (!actor.slot) continue
     stepActor(actor, px, pz, dt)
@@ -735,28 +776,36 @@ function stepActor(actor, px, pz, dt) {
     return
   }
 
+  if (waitsAtPost(actor, px, pz)) {
+    actor.speed = actor.mesh.userData.speed = 0
+    animateVehicle(actor.mesh, dt, 0, 0, true)
+    syncActorMesh(actor)
+    return
+  }
+
   // Vehicle: drive toward an approach offset (alongside / box angles).
   let targetX = px
   let targetZ = pz
-  if (slot.behaviour === 'pull-alongside') {
+  const cars = active.filter((a) => a.kind === 'vehicle' && !a.leaving)
+  const ring = slot.behaviour === 'box-in' || slot.behaviour === 'block-intersections'
+  const closing = ring && leadCar(cars.filter((a) => a.active && !a.mesh.userData.knockdown), px, pz, playerCanBeArrested()) === actor
+  if (slot.behaviour === 'pull-alongside' || closing) {
     // Leave room between the doors when pulling alongside a stopped car.
     const stopped = playerCanBeArrested()
     const side = stopped ? slot.interceptRadius - (player.vehicle ? .05 : .3) : 4.2
     targetX = px + Math.cos(state.player.yaw || 0) * side
     targetZ = pz - Math.sin(state.player.yaw || 0) * side
-  } else if (slot.behaviour === 'box-in' || slot.behaviour === 'block-intersections') {
+  } else if (ring) {
     // Honest multi-unit surround: each sedan holds a ring point around the player
     // and drives toward it — not fake intersection-blocking pathfinding.
-    const cars = active.filter((a) => a.kind === 'vehicle' && !a.leaving)
-    const idx = cars.indexOf(actor)
-    const ring = approachAngles(Math.max(1, cars.length))
-    const ang = ring[Math.max(0, idx)] || 0
+    const angles = approachAngles(Math.max(1, cars.length))
+    const ang = angles[Math.max(0, cars.indexOf(actor))] || 0
     const hold = slot.behaviour === 'block-intersections' ? 14 : 11
     targetX = px + Math.sin(ang) * hold
     targetZ = pz + Math.cos(ang) * hold
   }
 
-  if (slot.behaviour === 'pull-alongside' || slot.behaviour === 'box-in' || slot.behaviour === 'block-intersections') {
+  if (slot.behaviour === 'pull-alongside' || ring) {
     const street = onStreet(targetX, targetZ)
     targetX = street.x
     targetZ = street.z
@@ -959,6 +1008,7 @@ export function pursuitSnapshot() {
       behaviour: a.slot?.behaviour || null,
       canCatch: !!a.slot?.canCatch && !a.mesh.userData.knockdown,
       interceptRadius: a.slot?.interceptRadius ?? 0,
+      post: a.post?.id || null,
       distance: distance2d(a.x, a.z, state.player.x, state.player.z),
       x: a.x,
       z: a.z,

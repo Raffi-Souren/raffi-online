@@ -72,3 +72,17 @@ test('a pursuit car pinned against a wall backs out instead of grinding into it'
   }
   assert.ok(backedOff, `stayed pinned at z ${cop.z.toFixed(2)}`)
 })
+
+// Seen at Heat 4 outside Downtown Dig: three patrol cars met at a corner, each
+// took the other two for a finished surround, and none moved again.
+test('patrol cars that meet at a corner a block short of you sort themselves out', () => {
+  const cops = [[214.7, -269.59, 3.083], [217.77, -267.36, 2.49], [218.33, -271.67, 4.619]].map(([x, z, yaw]) => car(x, z, yaw))
+  const spots = [[220, -189], [223.9, -205.5], [216.1, -205.5]].map(([x, z]) => ({ x, z, speed: 0 }))
+  const body = (cop) => ({ type: 'box', tag: 'vehicle', x: cop.x, z: cop.z, hx: 1, hz: 2.35, ry: -cop.yaw })
+  const world = new CollisionWorld()
+  for (let i = 0; i < 60 * 30; i++) {
+    cops.forEach((cop, k) => stepPursuitCar(cop, spots[k], nav, handling, 20, dt, world, cops.filter((other) => other !== cop).map(body)))
+  }
+  const short = cops.map((cop, k) => Math.round(Math.hypot(cop.x - spots[k].x, cop.z - spots[k].z)))
+  assert.ok(short.every((gap) => gap < 16), `still ${short.join(', ')} m short`)
+})

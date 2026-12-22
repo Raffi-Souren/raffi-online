@@ -181,6 +181,42 @@ export function stepNoContactDecay(state, {
   return { noContactSeconds: noContact, decaySeconds: decay, tier: nextTier, decayed }
 }
 
+/**
+ * A surround is a ring, and nobody makes an arrest from the ring: once you
+ * have stopped, the nearest car leaves it and pulls up beside you.
+ */
+export function leadCar(cars, x, z, stopped) {
+  let lead = null, nearest = Infinity
+  for (const car of stopped ? cars : []) {
+    const d = Math.hypot(car.x - x, car.z - z)
+    if (d < nearest) { nearest = d; lead = car }
+  }
+  return lead
+}
+
+/**
+ * Radioing ahead, in metres: a car this far `behind` you may be sent to wait
+ * `near` to `far` from where they expect you, no more than `cars` of them, and
+ * sets off once you are within `wake` of the place or `spot` of the car itself.
+ */
+export const POST = { behind: 120, near: 16, far: 70, cars: 2, wake: 60, spot: 40 }
+
+/** Whether a car waiting at its post still has nobody to go after. */
+export const waitsAtPost = (car, x, z) =>
+  !!car.post && Math.hypot(car.post.x - x, car.post.z - z) > POST.wake && Math.hypot(car.x - x, car.z - z) > POST.spot
+
+/** Where to wait: the spot nearest the post that is not on top of it, taken, or in view. Null when there is none. */
+export function postSpot(spots, post, { taken = [], seen = () => false } = {}) {
+  let best = null, nearest = Infinity
+  for (const spot of spots) {
+    const d = Math.hypot(spot.x - post.x, spot.z - post.z)
+    if (d < POST.near || d > POST.far || d >= nearest || seen(spot)) continue
+    if (taken.some((other) => Math.hypot(other.x - spot.x, other.z - spot.z) < 12)) continue
+    nearest = d; best = spot
+  }
+  return best
+}
+
 /** Evenly spaced approach angles for multi-unit box attempts. */
 export function approachAngles(count, baseYaw = 0) {
   const n = Math.max(0, Math.floor(count))
