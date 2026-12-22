@@ -208,6 +208,10 @@ test('each batched car carries its own dents, and a repair clears them', () => {
   const shadow = { uniforms: {}, vertexShader: '#include <common>\n#include <begin_vertex>' }
   instance.customDepthMaterial.onBeforeCompile(shadow, {})
   assert.match(shadow.vertexShader, /bendActor/, 'the shadow is bent too')
+  // Front bumper hanging, both front caps gone, one at the back.
+  b.userData.crumple = { zones: [0, 0, 0, 0, 0, 0], lost: 1 | 2 | 8 }
+  batcher.update()
+  assert.deepEqual(row(1).slice(6), [4 * 3, 4 * 2], 'the wheels ride along with the bumper')
   b.userData.crumple = null
   batcher.update()
   assert.deepEqual(row(1), [0, 0, 0, 0, 0, 0, 0, 0])
