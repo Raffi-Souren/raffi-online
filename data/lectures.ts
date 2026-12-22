@@ -171,6 +171,13 @@ export const LECTURES: readonly LectureSession[] = [
         url: "https://www.youtube.com/watch?v=0qr8Ir_ySsw",
         kind: "Talk",
       },
+      {
+        by: "Bret Taylor",
+        title: "Applied AI, tokens, renting intelligence and owning the context",
+        source: "ICONIQ · 2026",
+        url: "https://www.youtube.com/watch?v=YKB69rWPnvM",
+        kind: "Interview",
+      },
     ],
   },
   {

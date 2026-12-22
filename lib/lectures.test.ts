@@ -8,7 +8,7 @@ import { hasLecture, hasPracticed, hasWallCredit, isVisitPrint, isWall, latestLe
 test("each study card has a distinct doorway, assignment and public sources", () => {
   assert.equal(new Set(LECTURES.map(s => s.id)).size, 8)
   const picks = LECTURES.flatMap(s => s.items)
-  assert.equal(new Set(picks.map(item => item.url)).size, 23)
+  assert.equal(new Set(picks.map(item => item.url)).size, 24)
   for (const session of LECTURES) {
     assert.ok(session.hint && session.prompt && session.items.length)
     for (const item of session.items) {
