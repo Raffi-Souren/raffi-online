@@ -224,9 +224,13 @@ button:focus-visible { outline: 3px solid var(--paper); outline-offset: 4px; }
   border-left: 3px solid var(--cyan);
 }
 #radio-id { color: var(--cyan); font-weight: 700; }
-#radio-name { font-size: 11px; color: #d8d2c0; }
+#radio-name { overflow: hidden; min-width: 0; font-size: 11px; color: #d8d2c0; text-overflow: ellipsis; white-space: nowrap; }
 #radio-bpm { font-size: 10px; color: #8e8a7c; }
 #radio-bpm::after { content: " BPM"; }
+/* An upright phone's buttons take the right 148px, so a long tape title stops short of them. */
+@media (pointer: coarse) and (orientation: portrait) {
+  #radio { max-width: calc(100vw - 168px - var(--safe-l) - var(--safe-r)); box-sizing: border-box; }
+}
 
 #interaction-prompt {
   position: absolute;

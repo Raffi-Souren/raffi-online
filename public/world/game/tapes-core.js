@@ -28,6 +28,26 @@ export function collectTape(found, id, validIds) {
   return { added: true, count: found.size }
 }
 
+/**
+ * Every stop on the dial, in order: the open stations, then each tape you have
+ * found, the newest first. Each is { index, tape }.
+ */
+export function dialStops(stations, found) {
+  const tapes = [...found].reverse()
+  return stations.flatMap((station, index) => {
+    if (!station.unlocked) return []
+    return station.hostMixes && tapes.length ? tapes.map((tape) => ({ index, tape })) : [{ index, tape: null }]
+  })
+}
+
+/** The stop after (or before) the one you are on. */
+export function nextStop(stops, { index, tape = null }, dir = 1) {
+  if (!stops.length) return null
+  let at = stops.findIndex((stop) => stop.index === index && stop.tape === tape)
+  if (at < 0) at = stops.findIndex((stop) => stop.index === index)
+  return stops[(at + dir + stops.length) % stops.length]
+}
+
 /** The nearest tape not yet found within `radius` of a point, or null. */
 export function tapeInReach(tapes, found, x, z, radius) {
   let best = null, bestDistance = radius

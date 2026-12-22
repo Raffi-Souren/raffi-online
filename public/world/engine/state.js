@@ -214,7 +214,8 @@ export const state = {
 
   grade: { current: 'dusk', target: 'dusk', blend: 1, forced: null },
 
-  radio: { on: false, stationIndex: 0, bpm: 92, beat: 0, bar: 0, beatPhase: 0 },
+  /** `tape`: which found tape BADCO FM is on, null until you choose one or the desktop says. */
+  radio: { on: false, stationIndex: 0, tape: null, bpm: 92, beat: 0, bar: 0, beatPhase: 0 },
 
   compliance: { tier: 0, heat: 0, lastContact: -999 },
 
