@@ -2,10 +2,11 @@
  * RAFFI WORLD — the rules of the blackout. Pure: no DOM, no Three.js and no
  * clock of its own, so the tests play the same night the city does.
  *
- * Light is safety. A relay hears you coming: arrive fast and it costs a tier of
- * Heat, roll in at the speed DEAL CLOCK taught you and it costs nothing. Heat
- * cools quickly in a district you have relit and never in the dark. In a relit
- * district a friend covers for you, once. Being caught costs you the street,
+ * Light is safety. The dark is where they look for you, harder with every
+ * district you bring back. A relay hears you coming: arrive fast and it costs a
+ * tier of Heat, roll in at the speed DEAL CLOCK taught you and it costs nothing.
+ * Heat cools quickly in a district you have relit and never in the dark, and
+ * there a friend covers for you, once. Being caught costs you the street,
  * not the light: what you relit is still lit when you try again.
  */
 import { barEvents } from './set-time-song.js'
@@ -85,6 +86,13 @@ export function relight(night, id) {
   night.approach = null
   return { quiet, heat: quiet ? 0 : 1, part: STRUT[night.lit.length - 1] || null }
 }
+
+/**
+ * The least Heat you can have where you stand. None in the light; in the dark
+ * they are out looking, and harder in what is left of it with every district back.
+ */
+export const watchIn = (night, district) =>
+  isLit(night, district) || !night.relays.some((relay) => relay.id === district) ? 0 : 1 + Math.floor(night.lit.length / 2)
 
 /** How Heat cools where you stand: { wait, each } in seconds, or null in the dark, where it does not. */
 export const coolingIn = (night, district) => (isLit(night, district) ? LIT_COOLING : null)
