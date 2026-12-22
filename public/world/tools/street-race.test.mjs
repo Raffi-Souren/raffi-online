@@ -180,7 +180,8 @@ test('a rival stops for walkers without sending them through the car damage syst
   assert.equal(run.hit, null)
 })
 
-test('Gus leaning on the player earns the same rub once even when both report it', async t => {
+/** A live race on the real streets, with nobody else about unless a test parks them there. */
+async function liveRace(t) {
   const { initStreetRaces } = await import('../game/street-race.js')
   const { spawnVehicle, player } = await import('../game/player.js')
   const { initCrashes } = await import('../game/crashes.js')
@@ -204,6 +205,11 @@ test('Gus leaning on the player earns the same rub once even when both report it
     if (doc) globalThis.document = doc
     else delete globalThis.document
   })
+  return { race, car, park: (type, pose) => spawnVehicle(scene, materials, atlas, type, pose.x, pose.z, pose.yaw, 'parked') }
+}
+
+test('Gus leaning on the player earns the same rub once even when both report it', async t => {
+  const { race, car } = await liveRace(t)
   race.list()[2].start(false, car)
   const course = courses[2]
   for (let i = 0; i < 240 && !race.snapshot().rubs; i++) {
@@ -221,6 +227,38 @@ test('Gus leaning on the player earns the same rub once even when both report it
   for (let i = 0; i < 24; i++) race.update(dt)
   bump()
   assert.equal(race.snapshot().rubs, 2, 'a later contact still counts')
+})
+
+test('a rival who ploughs into a parked truck wears it, but never knocks himself out', async t => {
+  const { race, car, park } = await liveRace(t)
+  const { state } = await import('../engine/state.js')
+  race.list()[2].start(false, car)
+  car.pedal = 1
+  // Puts a truck across his bows at speed and runs until he has hit it.
+  const plough = () => {
+    let truck = null
+    for (let i = 0; i < 600 && !truck?.mesh.userData.crumple; i++) {
+      const { rival } = race.snapshot()
+      truck?.mesh.removeFromParent()
+      if (rival.speed > 16) truck = park('pickup', streetPose(courses[2], rival.distance + 4.9, rival.offset))
+      state.time += dt
+      race.update(dt)
+    }
+    assert.ok(truck.mesh.userData.crumple, 'the truck was hit')
+    truck.mesh.removeFromParent()
+    return race.snapshot()
+  }
+  const first = plough()
+  const { zones } = race.rivalCar().mesh.userData.crumple
+  assert.ok(zones[0] + zones[1] > 0, 'his nose took it')
+  assert.equal(zones[2] + zones[3], 0)
+  assert.ok(first.rivalDamage > .05 && first.rivalDamage < .3, 'one crash: ' + first.rivalDamage)
+  assert.ok(first.rival.pace < 1, 'and he is slower for it')
+  race.rivalCar().damage = .84
+  assert.equal(plough().rivalDamage, .85)
+  race.rivalCar().damage = .95
+  assert.equal(plough().rivalDamage, .95, 'what you did to him stays done')
+  assert.equal(race.snapshot().rubs, 0, 'none of that was you')
 })
 
 test('a shoved rival loses the line, gathers it up and goes back to a lane', () => {

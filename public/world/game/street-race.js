@@ -5,7 +5,8 @@ import { actorCollisionBodies } from '../engine/actor-collisions.js'
 import { animateVehicle, paintVehicle } from '../gen/vehicles.js'
 import { ROAD_Y } from '../gen/roads.js'
 import { player, spawnVehicle } from './player.js'
-import { crash, repairBody, touchPoint } from './crashes.js'
+import { bendCar, crash, repairBody, touchPoint } from './crashes.js'
+import { beaten } from './crumple-core.js'
 import { earn } from './life.js'
 import { getWaypoint, setWaypoint, toast } from './hud.js'
 import { setRaceRival } from './traffic.js'
@@ -15,6 +16,8 @@ import { shoveRival, streetCourse, streetGrid, startStreet, stepStreet, streetCu
 
 const KEY = 'raffi-world:street-race:v1:'
 const PRIZE_ID = 'nightline-coupe'
+// The worst a rival can do to their own car.
+const SPENT = .85
 const sec = n => n.toFixed(2) + 's'
 const arrows = { left: '← Left', right: 'Right →', straight: '↑ Straight', finish: 'Finish', missed: '↶ Missed gate' }
 
@@ -242,9 +245,10 @@ export function initStreetRaces({ scene, graph, vehicles, materials, atlas, coll
   function rivalStruck(blow, hitter, by) {
     if (!run) return
     shoveRival(run, blow.push, blow.spin)
-    run.rival.pace = rival.damage >= 1 ? 0 : 1 - .28 * rival.damage
+    limpOn()
     if (by === 'player') countRub()
   }
+  const limpOn = () => { run.rival.pace = rival.damage >= 1 ? 0 : 1 - .28 * rival.damage }
   /** They leaned on you, or ran into something in the road. */
   function rivalHits(hit) {
     const mesh = hit.racer ? car.mesh : hit.body?.body?.source
@@ -254,7 +258,12 @@ export function initStreetRaces({ scene, graph, vehicles, materials, atlas, coll
     const point = touchPoint(rival, body, { width: rival.mesh.userData.width, length: rival.mesh.userData.length })
     const dx = rival.x - mesh.position.x, dz = rival.z - mesh.position.z, away = Math.hypot(dx, dz) || 1
     const normal = hit.normal || { x: dx / away, z: dz / away }
-    if (crash(rival, mesh, { point, normal, closing: hit.closing, by: 'rival' }) && hit.racer) countRub()
+    if (!crash(rival, mesh, { point, normal, closing: hit.closing, by: 'rival' })) return
+    // What they hit, they wear, like a patrol car. Only you can finish one off.
+    bendCar(rival.mesh, rival, point, hit.closing * .85)
+    if (rival.damage < SPENT) rival.damage = Math.min(SPENT, beaten(rival.damage, hit.closing, .5))
+    limpOn()
+    if (hit.racer) countRub()
   }
   function moveRival(dt) {
     const { x, z, speed } = run.rival
