@@ -13,6 +13,9 @@ test("each study card has a distinct doorway, assignment and public sources", ()
   for (const session of LECTURES) {
     assert.ok(session.hint && session.prompt && session.items.length)
     for (const item of session.items) {
+      // Night School is other people's work: every pick says whose, and none of it is Raffi's.
+      assert.ok(item.by.trim(), `${item.title} says who made it`)
+      assert.doesNotMatch(item.by, /raffi/i)
       const url = new URL(item.url)
       assert.equal(url.protocol, "https:")
       if (url.hostname === "www.youtube.com") {

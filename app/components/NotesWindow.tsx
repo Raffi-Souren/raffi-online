@@ -229,6 +229,12 @@ interface NotesWindowProps {
 
 export type NotesTab = "articles" | "research" | "talks" | "lectures"
 const NOTES_TABS: readonly NotesTab[] = ["articles", "research", "talks", "lectures"]
+const MY_TABS: readonly { tab: NotesTab; label: string }[] = [
+  { tab: "articles", label: "📝 Articles" },
+  { tab: "research", label: "🎓 Papers" },
+  { tab: "talks", label: "🎤 Talks" },
+]
+const shelfLabel = { fontSize: 12, fontWeight: 700, color: "#4b5563", padding: "0 0.25rem 4px" }
 // Events and Podcasts were tabs of their own before they joined Talks.
 const OLD_TABS: Record<string, NotesTab> = { events: "talks", podcasts: "talks" }
 
@@ -340,39 +346,35 @@ export default function NotesWindow({ isOpen, onClose, initialTab, tabRequest, o
         </div>}
 
         {/* Tab Buttons */}
-        <div className="notes-tabs" style={{ display: "grid", gap: 4, borderBottom: "1px solid #b9c7d9" }}>
-          <button
-            aria-pressed={activeTab === "articles"}
-            className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
-            onClick={() => setActiveTab("articles")}
-            style={tabButtonStyle(activeTab === "articles")}
-          >
-            📝 Articles
-          </button>
-          <button
-            aria-pressed={activeTab === "research"}
-            className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
-            onClick={() => setActiveTab("research")}
-            style={tabButtonStyle(activeTab === "research")}
-          >
-            🎓 Papers
-          </button>
-          <button
-            aria-pressed={activeTab === "talks"}
-            className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
-            onClick={() => setActiveTab("talks")}
-            style={tabButtonStyle(activeTab === "talks")}
-          >
-            🎤 Talks
-          </button>
-          <button
-            aria-pressed={activeTab === "lectures"}
-            className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
-            onClick={() => setActiveTab("lectures")}
-            style={tabButtonStyle(activeTab === "lectures")}
-          >
-            🎧 Lectures
-          </button>
+        <div className="notes-tabs">
+          <div role="group" aria-labelledby="notes-mine" className="notes-shelf">
+            <h2 id="notes-mine" style={shelfLabel}>By Raffi</h2>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 4 }}>
+              {MY_TABS.map(({ tab, label }) => (
+                <button
+                  key={tab}
+                  aria-pressed={activeTab === tab}
+                  className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
+                  onClick={() => setActiveTab(tab)}
+                  style={tabButtonStyle(activeTab === tab)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+          {/* Night School is a shelf of other people's work, so it never sits in the row above. */}
+          <div role="group" aria-labelledby="notes-others" className="notes-shelf notes-others">
+            <h2 id="notes-others" style={{ ...shelfLabel, color: "#7a5a00" }}>By others, picked by Raffi</h2>
+            <button
+              aria-pressed={activeTab === "lectures"}
+              className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
+              onClick={() => setActiveTab("lectures")}
+              style={{ ...tabButtonStyle(activeTab === "lectures"), width: "100%", color: "#10285a", backgroundColor: activeTab === "lectures" ? "#ffda59" : "#fff4c9", borderBottom: "2px solid " + (activeTab === "lectures" ? "#10285a" : "transparent") }}
+            >
+              🎧 Night School
+            </button>
+          </div>
         </div>
 
         {/* Tab Content */}
@@ -929,10 +931,9 @@ export default function NotesWindow({ isOpen, onClose, initialTab, tabRequest, o
           )}
         </div>}
         <style jsx>{`
-          .notes-tabs { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-          @media (max-width: 540px) {
-            .notes-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-          }
+          .notes-tabs { display: flex; flex-wrap: wrap; gap: 10px 14px; padding-bottom: 8px; border-bottom: 1px solid #b9c7d9; }
+          .notes-shelf { flex: 3 1 250px; min-width: 0; }
+          .notes-others { flex: 1 1 190px; }
           .notes-article-card {
             display: grid;
             grid-template-columns: auto minmax(0, 1fr) auto;
