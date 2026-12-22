@@ -9,8 +9,8 @@
   "sources": [
     {
       "path": "gen/vehicle-kit.js",
-      "bytes": 30475,
-      "sha256": "cb03135b59eda512e11b5f38d2e633852baf7590cf018124f3e6d8aa8a552193"
+      "bytes": 30597,
+      "sha256": "208821a4acf0d1b1b3f14a4457660c5d166de004dfab45dc5437d546cf3d5e66"
     },
     {
       "path": "gen/traffic-cabins.js",
@@ -19,8 +19,8 @@
     },
     {
       "path": "gen/vehicles.js",
-      "bytes": 15225,
-      "sha256": "af762bb792fe7eedcf02025f7e654965ccf888a525dd822f3fe24f84c6d8f08f"
+      "bytes": 15245,
+      "sha256": "9806b4ecad7ba84d4095d35634c88eb3d26ae99c56a051c39461752aa677935d"
     },
     {
       "path": "gen/atlas.js",
@@ -29,8 +29,8 @@
     },
     {
       "path": "engine/actor-batching.js",
-      "bytes": 18583,
-      "sha256": "02e26f0dad75e0bd9638aef8a9e349dba98dcc8d7a7fceae383ee15854de7704"
+      "bytes": 22648,
+      "sha256": "47f410213e9aa9500ed520dfe2b1b6a88a2c3d41754289a61a8001e5b1abb484"
     },
     {
       "path": "engine/driver-handoff.js",
@@ -39,13 +39,13 @@
     },
     {
       "path": "engine/audio-core.js",
-      "bytes": 5369,
-      "sha256": "d677fe43dc68bb9fc1ff6f67f82978818e58933ec28d56b296ec9bcd62f7d2cd"
+      "bytes": 7247,
+      "sha256": "583ea22308c901544acb9502b50ef977ba59b274562aac6c6c139490e23906f9"
     },
     {
       "path": "data/vehicles.json",
-      "bytes": 29485,
-      "sha256": "450e1c4a4373002c4023a58ec55008ffb09d04e769df7ff73a60e99add47a8c1"
+      "bytes": 29531,
+      "sha256": "cec87b1e7e728bcf0cb134acc9dd5ef94893c54a8f4d8e147d3d2e14dd8d5468"
     },
     {
       "path": "data/traffic.json",

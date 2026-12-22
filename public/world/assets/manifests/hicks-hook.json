@@ -33,14 +33,14 @@
     {
       "path": "engine/render.js",
       "art": "Road aggregate, wheel tracks, worn asphalt and rippled tug reflections",
-      "bytes": 55642,
-      "sha256": "ba28499506308684ea949f584ad2ef39c7259eff79cadb6b39470dbdcefa4007"
+      "bytes": 57479,
+      "sha256": "f391f8d6b6ebfe2c610e17a841c0294c2a68adf89179642879e4c530fecdf1c1"
     },
     {
       "path": "game/street-race.js",
       "art": "Gold lane surface lights and approach chevrons",
-      "bytes": 12314,
-      "sha256": "3ff51cc6d8dcd0e396f7f51698531fb47a93497102f0e5332ee8920e469069d1"
+      "bytes": 15386,
+      "sha256": "1aa3e2aa782a9c554b527917e136931c5c1c9c625a3d4935af3156b373b5c447"
     }
   ]
 }
