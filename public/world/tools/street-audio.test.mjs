@@ -1,0 +1,79 @@
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import test from 'node:test'
+globalThis.location ||= { search: '' }; globalThis.matchMedia ||= () => ({ matches: false }); globalThis.window ||= { devicePixelRatio: 1 }; globalThis.screen ||= { width: 1280, height: 720 }
+const { data } = await import('../engine/state.js')
+const { placeSound, crashSound, sirenPitch, scrapeSound } = await import('../engine/audio-core.js')
+const { createStreetVoices } = await import('../engine/street-audio.js')
+data.vehicles = JSON.parse(fs.readFileSync(new URL('../data/vehicles.json', import.meta.url)))
+const radio = JSON.parse(fs.readFileSync(new URL('../data/radio.json', import.meta.url)))
+
+test('sound comes from where it happened, and stops at the end of its reach', () => {
+  const ear = { x: 0, z: 0, yaw: 0 }
+  const near = placeSound({ x: 0, z: 5 }, ear), far = placeSound({ x: 0, z: 60 }, ear)
+  assert.ok(near.gain > far.gain && near.bright > far.bright && far.gain > 0)
+  assert.equal(placeSound({ x: 0, z: 81 }, ear), null)
+  assert.ok(placeSound({ x: 20, z: 0 }, ear).pan < -.5, 'facing +z, +x is on the left')
+  assert.ok(placeSound({ x: 20, z: 0 }, { ...ear, yaw: Math.PI }).pan > .5, 'turn round and it is on the right')
+  assert.ok(Math.abs(placeSound({ x: 0, z: 0 }, ear).pan) < 1e-9)
+})
+
+test('harder crashes sound bigger, and every one of them is an instrument we have', () => {
+  assert.equal(crashSound(1), null)
+  const heard = [2, 6, 12, 22].map(crashSound)
+  assert.deepEqual(heard.map((h) => h.id), ['crash-tap', 'car-hit', 'crash', 'crash-heavy'])
+  assert.ok(heard.every((h) => h.gain > 0 && h.gain <= 1.5))
+  assert.ok(crashSound(400).gain <= 1.5)
+  for (const id of [...heard.map((h) => h.id), 'hubcap', 'hubcap-settle', 'bumper-drop', 'car-alarm']) assert.ok(radio.sfx[id], id)
+})
+
+test('the siren sweeps smoothly, quicker when they are close, and metal only drags while you move', () => {
+  for (const yelp of [false, true]) {
+    const notes = Array.from({ length: 600 }, (_, i) => sirenPitch(i / 60, { yelp }))
+    assert.ok(Math.min(...notes) >= 640 && Math.max(...notes) <= 1340 && Math.max(...notes) - Math.min(...notes) > 500)
+    assert.ok(notes.every((n, i) => !i || Math.abs(n - notes[i - 1]) < 120), 'no jumps')
+  }
+  assert.equal(scrapeSound(null).gain, 0)
+  assert.equal(scrapeSound({ kind: 'car', stuckFrames: 5, speed: 0 }).gain, 0)
+  assert.equal(scrapeSound({ kind: 'car', stuckFrames: 0, speed: 20 }).gain, 0)
+  const drag = scrapeSound({ kind: 'car', stuckFrames: 5, speed: 12 })
+  assert.ok(drag.gain > .1 && drag.gain <= .2)
+})
+
+/** Counts what gets built and keeps the last level asked of each control. */
+function fakeContext() {
+  const made = []
+  const param = (value = 0) => ({ value, setTargetAtTime(v) { assert.ok(Number.isFinite(v)); this.value = v } })
+  const node = (kind, more) => { const n = { kind, connect(to) { this.to = to }, start() {}, ...more }; made.push(n); return n }
+  return { made,
+    createGain: () => node('gain', { gain: param(1) }),
+    createStereoPanner: () => node('pan', { pan: param() }),
+    createBiquadFilter: () => node('filter', { frequency: param(), Q: param() }),
+    createOscillator: () => node('osc', { frequency: param() }),
+    createBufferSource: () => node('noise', {}) }
+}
+
+test('a chase builds no new voices, bends the siren as it passes and goes quiet after', () => {
+  const context = fakeContext(), update = createStreetVoices(context, {}, { kind: 'out' })
+  const built = context.made.length
+  const [first] = context.made.filter((n) => n.kind === 'osc')
+  const loud = () => context.made.filter((n) => n.kind === 'gain').reduce((sum, n) => sum + n.gain.value, 0)
+  assert.equal(loud(), 0, 'silent until there is something to hear')
+  const ear = { x: 0, z: 0, yaw: 0 }
+  const step = (time, street) => update(street, { vehicle: null, dialogue: false, time, now: time, level: 1 })
+  let coming, going
+  for (let i = 0; i <= 240; i++) {
+    const time = i / 60, z = -60 + 30 * time
+    step(time, { ear, sirens: [{ id: 'a', x: 3, z }, { id: 'b', x: 30, z: 40 }, { id: 'c', x: 90, z: 90 }], cars: [{ id: 'a', x: 3, z, speed: 30, slip: .9, archetypeId: 'rideshare-sedan' }] })
+    const bend = first.frequency.value / sirenPitch(time)
+    if (i === 90) coming = bend
+    if (i === 180) going = bend
+  }
+  assert.ok(coming > 1.04 && going < .96, 'sharp on the way in, flat on the way out')
+  assert.ok(loud() > 0)
+  step(4.1, { ear, sirens: [], cars: [] })
+  assert.equal(loud(), 0)
+  step(4.2, null)
+  assert.equal(loud(), 0)
+  assert.equal(context.made.length, built, 'everything was made at the start')
+})

@@ -273,3 +273,44 @@ test('a mixed truck fleet traverses five simulated minutes without body overlap'
   }
   assert.ok(fleet.traversals>50,JSON.stringify(trafficSummary(fleet)))
 })
+
+test('a car shunted into another hands on what speed it had left, once', () => {
+  const fleet = longStraight('pile-up'), car = fleet.cars[0]
+  for (let i = 0; i < 40; i++) stepTraffic(fleet, cfg, 0.05)
+  const fx = Math.sin(car.yaw), fz = Math.cos(car.yaw)
+  const parked = { id: 'parked', x: car.x + fx * 7, z: car.z + fz * 7, yaw: car.yaw, width: 1.9, length: 4.6 }
+  shoveTrafficCar(fleet, car.id, fx * 12, fz * 12, 0, 'rammer')
+  for (let i = 0; i < 20; i++) stepTraffic(fleet, cfg, 0.05, [parked])
+  assert.equal(fleet.knocks.length, 1)
+  const [knock] = fleet.knocks
+  assert.equal(knock.car, car); assert.equal(knock.other, parked)
+  assert.ok(knock.vx * fx + knock.vz * fz > 3, 'still moving when it got there')
+  assert.equal(overlap(car, parked), false)
+})
+
+test('a second shove adds to the first instead of replacing it', () => {
+  const fleet = longStraight('twice'), car = fleet.cars[0]
+  for (let i = 0; i < 40; i++) stepTraffic(fleet, cfg, 0.05)
+  shoveTrafficCar(fleet, car.id, 3, 0, 1, 'a')
+  const before = { ...car.shove }
+  shoveTrafficCar(fleet, car.id, 2, 1, 9, 'b')
+  assert.ok(Math.abs(car.shove.vx - before.vx - 2) < 1e-9 && Math.abs(car.shove.vz - before.vz - 1) < 1e-9)
+  assert.equal(car.shove.spin, 3)
+})
+
+test('a beaten car limps along, and a wrecked one stays where it stopped', () => {
+  const settle = (limp) => {
+    const fleet = longStraight('limp'), car = fleet.cars[0]
+    car.limp = limp
+    let top = 0
+    for (let i = 0; i < 100; i++) { stepTraffic(fleet, cfg, 0.05); top = Math.max(top, car.speed) }
+    return { fleet, car, top }
+  }
+  const well = settle(undefined), hurt = settle(.55)
+  assert.ok(hurt.top > 1 && hurt.top < well.top * .8, `${hurt.top} against ${well.top}`)
+  const { fleet, car } = settle(.55)
+  car.limp = 0
+  shoveTrafficCar(fleet, car.id, .8, 0, 0, 'rammer')
+  for (let i = 0; i < 80; i++) stepTraffic(fleet, cfg, 0.05)
+  assert.deepEqual([car.active, car.abandoned, car.speed], [false, true, 0])
+})

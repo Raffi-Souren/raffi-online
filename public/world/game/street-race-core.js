@@ -5,8 +5,8 @@ import { trafficNetwork, trafficPath, trafficPose } from './traffic-core.js'
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n))
 const GRID = 26
 const PASS = 3.6
-// How far off its two lanes a shove can carry the rival before the kerb.
-const EDGE = .6
+// Half a car and a coat of paint, kept between the rival and the kerb.
+const SKIRT = 1
 /**
  * How each of them races when you are close. `cover`: moves across to sit in
  * front of you. `lean`: comes over on you when you are door to door, at that
@@ -129,13 +129,21 @@ function raceRival(run, dt, blocked, car) {
   const corner = leg && leg.end > r.distance && turning(course.gates[r.splits.length - 1])
   let target = corner ? 9 : turning(gate) ? Math.min(peak, Math.sqrt(81 + 22 * gap)) : peak
   if (r.pace <= 0) target = 0
-  const near = offset => [5, 11, 17].some(a => blocked(streetPose(course, r.distance + a, offset)))
-  const lane = r.lane ?? r.offset
-  const shut = near(lane)
+  const near = (offset, apartFromYou = false) => [5, 11, 17].some(a => {
+    const met = blocked(streetPose(course, r.distance + a, offset))
+    return met && !(apartFromYou && met.racer)
+  })
+  // Shoved wide, they come back to whichever lane is nearer.
+  const lane = r.lane ?? (r.offset > PASS / 2 ? PASS : 0)
+  // The road runs out here, on both sides of their two lanes.
+  const verge = corner ? .6 : Math.max(.6, course.gates[r.splits.length].halfWidth - PASS / 2 - SKIRT)
+  // You are not in the way of someone who is coming over on you.
+  const shut = near(lane, r.leaning)
   r.lane = (!corner || r.speed < 2) && shut && !near(PASS - lane) ? PASS - lane : lane
   // Nowhere to go: brake for it instead of driving into the back of it.
   if (shut && r.lane === lane) target = Math.min(target, 6)
-  let rate = 4.6
+  // There is no steering out of a slide until it has scrubbed off.
+  let rate = 4.6 * (1 - Math.min(1, Math.abs(r.slide)))
   if (!shut && !corner && run.stage === 'racing' && run.elapsed > r.grudgeAt) {
     const lead = r.distance - run.distance
     const side = sideOf(course, run.distance, car)
@@ -145,15 +153,18 @@ function raceRival(run, dt, blocked, car) {
       r.grudgeAt = run.elapsed + 2.2
     } else if (temper.lean && Math.abs(lead) < 3.4 && Math.abs(side - r.offset) < 3.4) {
       // Door to door: over they come until the two cars touch.
-      r.lane = side > r.offset ? PASS + EDGE : -EDGE
-      rate = temper.lean
-      r.leaning = true
+      const over = side > r.offset ? Math.min(PASS + verge, side) : Math.max(-verge, side)
+      if (!near(over, true)) {
+        r.lane = over
+        rate = temper.lean
+        r.leaning = true
+      }
     }
   }
   if (r.leaning && (Math.abs(r.distance - run.distance) > 4 || run.elapsed <= r.grudgeAt)) { r.leaning = false; r.lane = r.offset > PASS / 2 ? PASS : 0 }
   const speed = r.speed + clamp(target - r.speed, -12 * dt, 7.5 * dt)
   const distance = r.distance + speed * dt
-  const offset = clamp(r.offset + r.slide * dt + clamp(r.lane - r.offset, -rate * dt, rate * dt), -EDGE, PASS + EDGE)
+  const offset = clamp(r.offset + r.slide * dt + clamp(r.lane - r.offset, -rate * dt, rate * dt), -verge, PASS + verge)
   const pose = streetPose(course, distance, offset)
   const met = blocked(pose)
   if (met?.racer) {

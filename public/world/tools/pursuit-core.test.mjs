@@ -318,3 +318,24 @@ test('a car sent ahead waits near the place, out of sight and apart, until you t
   assert.equal(waitsAtPost(car, 0, -55), false, 'you are at the relay')
   assert.equal(waitsAtPost({ ...car, post: null }, -200, 0), false)
 })
+
+test('nobody rams a car that is stopping, sits ahead or has only been noticed', async () => {
+  const { RAM, ramPoint, chasePace } = await import('../game/pursuit-core.js')
+  const you = { x: 0, z: 0, yaw: 0, speed: 20 }
+  const behind = { x: .5, z: -9 }
+  const go = (unit, target = you, tier = 3, time = 10) => ramPoint(unit, target, { tier, time })
+  assert.equal(go(behind, you, RAM.tier - 1), null, 'low Heat only follows')
+  assert.equal(go(behind, { ...you, speed: 3 }), null, 'pull over and they pull in behind')
+  assert.equal(go({ x: 0, z: 8 }), null, 'one that got ahead waits to be passed')
+  assert.equal(go({ x: 0, z: -40 }), null, 'too far back')
+  assert.equal(go({ ...behind, ramAt: 12 }), null, 'one try at a time')
+  const left = go(behind), right = go({ x: -2, z: -4 })
+  assert.ok(left.x > 0 && right.x < 0, 'they go for the corner on their own side')
+  assert.ok(left.z > 0 && left.z < 4, 'aimed at the rear quarter you are about to have there')
+  // Turned a quarter: same place on the car, in the street's terms.
+  const turned = ramPoint({ x: -9, z: -.5 }, { ...you, yaw: Math.PI / 2 }, { tier: 3, time: 10 })
+  assert.ok(Math.abs(turned.x - left.z) < 1e-9 && Math.abs(turned.z + left.x) < 1e-9)
+  assert.equal(chasePace(18, 10, 30), 18, 'close in, nobody has a secret gear')
+  assert.equal(chasePace(18, 80, 8), 18)
+  assert.ok(chasePace(18, 80, 20) > 20 && chasePace(18, 80, 60) <= 18 * 1.3)
+})
