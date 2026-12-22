@@ -192,6 +192,12 @@ export function setCompliance(tier) {
   }
 }
 
+/** What the dial says: a station's call sign and name, or TAPE and the title of the one you put on. */
+export function radioReads(station) {
+  if (!station.hostMixes) return { id: station.id, name: station.name }
+  return { id: 'TAPE', name: data.tapes?.tapes.find((tape) => tape.id === state.radio.tape)?.title || 'BADCOMPANY MIX' }
+}
+
 export function setRadio(station) {
   if (!els.radio) return
   if (!station) {
@@ -199,9 +205,12 @@ export function setRadio(station) {
     return
   }
   els.radio.classList.remove('hidden')
-  els.radioId.textContent = station.id
-  els.radioName.textContent = station.name
+  const { id, name } = radioReads(station)
+  els.radioId.textContent = id
+  els.radioName.textContent = name
   els.radioBpm.textContent = String(station.bpm)
+  // A mix changes tempo as it goes.
+  els.radioBpm.hidden = !!station.hostMixes
 }
 
 /** The named street at (x, z) if you are on it or its pavement, else null. */

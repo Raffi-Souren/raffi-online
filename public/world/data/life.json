@@ -90,7 +90,7 @@
 
   "texts": [
     { "id": "welcome", "from": "Bea", "when": { "event": "start" }, "body": "You’re on the block now. If you need pocket money, open Gigs on your phone. I always have a crate that’s late." },
-    { "id": "first-tape", "from": "Bea", "when": { "event": "tape", "count": 1 }, "body": "You found one of Raf’s tapes?? BADCO FM should be up on your dial now. There are more out there. Stoops, mostly." },
+    { "id": "first-tape", "from": "Bea", "when": { "event": "tape", "count": 1 }, "body": "You found one of Raf’s tapes?? It’s on your radio now. Press R till it comes round, or pick it under Your tapes. There are more out there. Stoops, mostly." },
     { "id": "five-tapes", "from": "Lena", "when": { "event": "tape", "count": 5 }, "body": "Five tapes. You’re digging properly. If you get stuck, the Tapes app sells tips. I’m not proud of it." },
     { "id": "all-tapes", "from": "Bea", "when": { "event": "tape-all" }, "body": "The whole shelf. Nobody’s done that. Go look at it in the Lab, every spine has a sticker." },
     { "id": "first-gig", "from": "Bea", "when": { "event": "gig", "result": "done", "count": 1 }, "body": "Paid. See, the city’s nicer with twenty dollars in your pocket. Coffee carts take cash." },

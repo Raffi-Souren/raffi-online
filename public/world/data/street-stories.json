@@ -83,11 +83,11 @@
       "district": "yards",
       "archetype": "dockworker",
       "at": { "x": 541, "z": 121 },
-      "done": "Listen for it late night on BADCO FM.",
+      "done": "Listen for it late night on GROUND FLOOR.",
       "beats": [
         { "lines": ["The cranes hum in B-flat when the wind’s right.", "I’m writing something in that key. Don’t tell the cranes."] },
         { "gate": { "night": true }, "lines": ["Wind came in off the water tonight and the whole yard sang.", "I got eight bars down before it stopped."] },
-        { "gate": { "after": 150 }, "lines": ["Finished it. Called it “Gantry”.", "BADCO FM says they’ll spin it late night. Listen for it."], "reward": 12 }
+        { "gate": { "after": 150 }, "lines": ["Finished it. Called it “Gantry”.", "GROUND FLOOR says they’ll spin it late night. Listen for it."], "reward": 12 }
       ]
     }
   ]

@@ -2,7 +2,7 @@
  * RAFFI WORLD — Raf's phone (P, or the PHONE button on touch).
  *
  * The phone pauses the street like the other overlays.
- * Radio tunes any unlocked station, Tapes lists your finds, Contacts routes
+ * Radio tunes any unlocked station or tape, Tapes lists and plays your finds, Contacts routes
  * you to whoever has work, Lab opens a Lab room on the desktop, Map opens the
  * neighborhood map. Gigs lists paid work, Texts is what people sent you, Me is
  * your wallet and skills, Camera is photo mode, and News is today's RAF DAILY
@@ -14,7 +14,7 @@ import { state, data, clockText } from '../engine/state.js'
 import { setObjective, setWaypoint } from './hud.js'
 import { openStudyCard } from './night-school.js'
 import { openMissions, rehearse, missionSnapshot } from './missions.js'
-import { tapesSnapshot } from './tapes.js'
+import { foundTapes, tapesSnapshot } from './tapes.js'
 import { dropGig, gigBoard, gigSnapshot, startGig } from './gigs.js'
 import { ARCADE, ARCADE_DOOR } from './arcade-core.js'
 import { riverLanding } from './landing-core.js'
@@ -168,17 +168,15 @@ function row(label, detail, onClick, options = {}) {
   return button
 }
 
+/** Two things to listen to: the city's stations, which play what they play, and the tapes you own. */
 function radio() {
-  heading('Radio', state.radio.on ? null : 'Pick a station to tune in.')
-  // Keep the real station index when putting available frequencies first.
-  const stations = data.radio.stations.map((station, index) => ({ station, index }))
-  stations.sort((a, b) => Number(b.station.unlocked) - Number(a.station.unlocked))
-  for (const { station, index } of stations) {
+  heading('Radio', 'Stations play whatever’s on. Your tapes are mixes you found, so you pick.')
+  const tapesAt = data.radio.stations.findIndex((station) => station.hostMixes)
+  // What you can play first; each row keeps its real place on the dial.
+  const stations = data.radio.stations.map((station, index) => ({ station, index })).filter(({ station }) => !station.hostMixes)
+  heading('Stations')
+  for (const { station, index } of stations.filter(({ station }) => station.unlocked)) {
     const tuned = state.radio.on && state.radio.stationIndex === index
-    if (!station.unlocked) {
-      row(`${station.id} · ${station.name}`, station.hostMixes ? 'Find a tape out on the street to tune in' : station.unlockHint || 'Locked for now', () => {}, { disabled: true })
-      continue
-    }
     const stationRow = row(`${station.id} · ${station.name}`, tuned ? 'On air' : station.tagline, () => {
       deps.tune(index)
       show('radio')
@@ -186,6 +184,20 @@ function radio() {
     }, { pressed: tuned })
     stationRow.dataset.station = index
   }
+  heading('Your tapes')
+  // The newest first: the same order R goes round them.
+  const mine = foundTapes().reverse()
+  for (const tape of mine) tapeRow(tape, tapesAt, `BADCOMPANY mix · found on ${tape.street}`, 'radio')
+  if (!mine.length) {
+    // The MIXTAPE code opens the deck before you have found anything.
+    if (data.radio.stations[tapesAt]?.unlocked) {
+      const tuned = state.radio.on && state.radio.stationIndex === tapesAt
+      row('Any BADCOMPANY mix', tuned ? 'Playing' : 'Find a tape to pick your own', () => { deps.tune(tapesAt); show('radio') }, { pressed: tuned })
+    } else row('No tapes yet', 'They’re out on sidewalks and stoops. Walk over one and it’s yours.', () => {}, { disabled: true })
+  }
+  const locked = stations.filter(({ station }) => !station.unlocked)
+  if (locked.length) heading('Stations to unlock')
+  for (const { station } of locked) row(`${station.id} · ${station.name}`, station.unlockHint || 'Locked for now', () => {}, { disabled: true })
   if (state.radio.on) {
     const off = row('Radio off', null, () => {
       deps.radioOff()
@@ -195,6 +207,17 @@ function radio() {
     off.classList.add('phone-off')
     panel.firstElementChild.after(off)
   }
+}
+
+/** A tape you found, ready to play. */
+function tapeRow(tape, index, detail, app, number = '') {
+  const tuned = state.radio.on && state.radio.stationIndex === index && state.radio.tape === tape.id
+  const button = row(number + tape.title, tuned ? 'Playing' : detail, () => {
+    deps.tune(index, tape.id)
+    show(app)
+    panel.querySelector(`[data-tape="${tape.id}"]`)?.focus()
+  }, { pressed: tuned })
+  button.dataset.tape = tape.id
 }
 
 function river() {
@@ -280,7 +303,7 @@ function pickCar(cars) {
 
 function tapes() {
   const snapshot = tapesSnapshot()
-  heading('Tapes', `${snapshot.found.length}/${snapshot.total} found. They’re on sidewalks and stoops all over.`)
+  heading('Tapes', `${snapshot.found.length}/${snapshot.total} found. They’re on sidewalks and stoops all over. ${snapshot.found.length ? 'Tap one to play it.' : 'Find one and it plays on your radio.'}`)
   const found = new Set(snapshot.found)
   // A tip routes you to the nearest tape you have not found. Each tape is paid for once.
   const missing = (data.tapes?.tapes || []).filter((tape) => !found.has(tape.id))
@@ -301,7 +324,8 @@ function tapes() {
   for (const [index, tape] of (data.tapes?.tapes || []).entries()) {
     const district = data.world.districts.find((entry) => entry.id === tape.district)?.name || tape.district
     const number = String(index + 1).padStart(2, '0')
-    row(found.has(tape.id) ? `${number} · ${tape.title}` : `${number} · ???`, found.has(tape.id) ? `${tape.street}, ${district}` : `Somewhere in ${district}`, () => {}, { disabled: true })
+    if (found.has(tape.id)) tapeRow(tape, data.radio.stations.findIndex((station) => station.hostMixes), `Play · ${tape.street}, ${district}`, 'tapes', `${number} · `)
+    else row(`${number} · ???`, `Somewhere in ${district}`, () => {}, { disabled: true })
   }
 }
 

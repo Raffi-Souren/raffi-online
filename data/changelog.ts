@@ -33,6 +33,7 @@ export const CHANGELOG: readonly ChangeDay[] = [
   {
     date: "2026-12-21",
     changes: [
+      { kind: "new", text: "Every tape you find in Raffi World is on your radio. Press R to go round your stations and tapes, or play one from Radio or Tapes on your phone.", open: "world" },
       { kind: "new", text: "Escort is now Slow Jam. Drive the engineer home and tune in to their requests for one second each. Every match settles the ride and adds $3 to the tip.", open: "world" },
       { kind: "tweak", text: "Roll into each Deal Clock lobby at 15 mph or less to keep Heat down and earn a dollar more for every smooth handoff in a row. The manager calls out a rushed finish.", open: "world" },
       { kind: "fix", text: "Calls finish typing sooner on slow devices. You still choose when to move on.", open: "world" },
