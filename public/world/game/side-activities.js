@@ -8,7 +8,7 @@ import { paintVehicle } from '../gen/vehicles.js'
 import { cam, setCameraMode } from '../engine/camera.js'
 import { createVehicleVfx } from '../engine/vehicle-vfx.js'
 import { setWaypoint, toast } from './hud.js'
-import { createSprint, stepSprint, createHandheld, stepHandheld } from './side-activities-core.js'
+import { createSprint, stepSprint, createHandheld, stepHandheld, garageCar } from './side-activities-core.js'
 
 let garage,
   panel,
@@ -223,17 +223,8 @@ function canVisit() {
 }
 function openGarage() {
   if (!canVisit()) return
-  vehicle =
-    player.vehicle?.kind === 'car'
-      ? player.vehicle
-      : cars
-          .filter((car) => car.kind === 'car' && !car.occupied)
-          .sort(
-            (a, b) =>
-              Math.hypot(a.x - state.player.x, a.z - state.player.z) -
-              Math.hypot(b.x - state.player.x, b.z - state.player.z)
-          )[0]
-  if (!vehicle || Math.hypot(vehicle.x - garagePoint.x, vehicle.z - garagePoint.z) > 30) {
+  vehicle = garageCar(cars, player.vehicle, state.player, garagePoint)
+  if (!vehicle) {
     toast('Bring a car to the garage.')
     return
   }

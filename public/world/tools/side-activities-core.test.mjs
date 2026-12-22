@@ -70,3 +70,17 @@ test('handheld idle play can lose and terminal results freeze', () => {
   stepHandheld(run, 1, 0.05)
   assert.equal(JSON.stringify(run), before)
 })
+
+test('the garage works on your car, never on a cab that happens to be passing', async () => {
+  const { garageCar } = await import('../game/side-activities-core.js')
+  const door = { x: 0, z: 0 }
+  const cab = { kind: 'car', id: 'cab', x: 2, z: 0, traffic: true }
+  const job = { kind: 'car', id: 'job', x: 3, z: 0, missionId: 'deal-clock' }
+  const taken = { kind: 'car', id: 'taken', x: 4, z: 0, occupied: true }
+  const board = { kind: 'board', id: 'board', x: 1, z: 0 }
+  const yours = { kind: 'car', id: 'crib-car', x: 11, z: 0 }
+  assert.equal(garageCar([cab, job, taken, board, yours], null, door, door), yours)
+  assert.equal(garageCar([cab, yours], cab, door, door), cab, 'a cab you drove in yourself still counts')
+  assert.equal(garageCar([cab], null, door, door), null)
+  assert.equal(garageCar([{ ...yours, x: 40 }], null, door, door), null, 'too far away to work on')
+})
