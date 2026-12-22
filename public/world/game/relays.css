@@ -101,3 +101,32 @@
 @keyframes rl-lower { from { transform: rotate(38deg); } to { transform: rotate(68deg); } }
 #relay-lift #rl-hook.gone { opacity: 0; transition: opacity 0.4s; }
 @media (prefers-reduced-motion: reduce) { #relay-lift #rl-maya .arm { animation: none; transition: none; } }
+
+/* ---------------------------------------- The Strip: into step --- */
+#relay-sync { background: radial-gradient(ellipse at 50% 30%, #3a1e4def, #0a0714fa 80%); }
+#relay-sync .panel-stage { cursor: ew-resize; touch-action: none; }
+#relay-sync #rs-fader { position: absolute; border-radius: 10px; }
+#relay-sync .rs-waves path { mix-blend-mode: screen; }
+#relay-sync[data-phase="charge"] .rs-waves { opacity: 0.35; }
+
+/* ------------------------------------------ The Bowl: the breakers --- */
+#relay-kick { background: radial-gradient(ellipse at 50% 30%, #2b3a6eef, #060a18fa 80%); }
+#relay-kick .panel-stage { cursor: crosshair; touch-action: none; }
+#relay-kick .pilot { fill: #ff5a4a; }
+#relay-kick .arm.thrown .pilot { fill: #6dffa8; }
+#relay-kick .handle .cord { fill: none; }
+#relay-kick .handle .halo { fill: #ffd34d; fill-opacity: 0.13; stroke: #ffd34d; stroke-opacity: 0.55; stroke-width: 2; stroke-dasharray: 5 5; }
+#relay-kick .handle .ring { fill: none; stroke: #ffd34d; stroke-width: 7; }
+#relay-kick .handle .grip { stroke: #fff4c4; stroke-width: 7; stroke-linecap: round; }
+#relay-kick .handle.thrown .halo { opacity: 0; }
+#relay-kick .handle.thrown .ring { stroke: #6dffa8; }
+#relay-kick .handle.thrown .grip { stroke: #d6ffe6; }
+#relay-kick .rk-wind, #relay-mast .rm-read { position: absolute; left: 12px; top: 10px; margin: 0; padding: 6px 10px; border-radius: 8px; background: #050a18b8; color: #f3f6ff; font: 700 14px/1.2 Tahoma, Verdana, sans-serif; pointer-events: none; }
+
+/* --------------------------------------- The Heights: the carrier --- */
+#relay-mast { background: radial-gradient(ellipse at 50% 30%, #16224aef, #03050efa 80%); }
+#relay-mast .panel-stage { cursor: move; touch-action: none; }
+#relay-mast #rm-noise.theirs { stroke: #ff7a6b; }
+#relay-mast[data-near="Clear"] .rm-read { color: #ffd37a; }
+#relay-mast .beacon { fill: #4a1a22; }
+#relay-mast.thrown .beacon { fill: #ff4a4a; }

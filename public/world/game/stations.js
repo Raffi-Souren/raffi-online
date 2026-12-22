@@ -11,6 +11,7 @@ import { openYardLoad, closeYardLoad, updateYardLoad } from './yard-load.js'
 import { openTakes, openChain, closeCrate } from './dig-crate.js'
 import { openEcho, openTrace, openReply, closeHands } from './dig-hands.js'
 import { openTuner, openMix, closeTune } from './dig-tune.js'
+import { RELAY_STATIONS } from './relays.js'
 
 const STATIONS = {
   load: { open: (stop, done) => openYardLoad(done), close: closeYardLoad, update: updateYardLoad },
@@ -23,6 +24,7 @@ const STATIONS = {
   tuner: { open: openTuner, close: closeTune },
   mix: { open: openMix, close: closeTune },
   broadcast: { open: (stop, done) => openPatch(true, done), close: closePatch },
+  ...RELAY_STATIONS,
 }
 
 export const STATION_TYPES = Object.keys(STATIONS)

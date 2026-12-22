@@ -14,8 +14,14 @@
 import { closePanel, panelOpen } from './panel.js'
 import { openPatchRelay } from './relay-patch.js'
 import { openLiftRelay } from './relay-lift.js'
+import { openSyncRelay } from './relay-sync.js'
+import { openKickRelay } from './relay-kick.js'
+import { openMastRelay } from './relay-mast.js'
 
-const open = { 'relay-patch': openPatchRelay, 'relay-lift': openLiftRelay }
+const open = {
+  'relay-patch': openPatchRelay, 'relay-lift': openLiftRelay, 'relay-sync': openSyncRelay,
+  'relay-kick': openKickRelay, 'relay-mast': openMastRelay,
+}
 
 export const RELAY_STATIONS = Object.fromEntries(Object.entries(open).map(([type, start]) => [type, {
   open: start,
