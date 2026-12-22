@@ -549,7 +549,24 @@ function jacket(title: string, color: string, reverse: boolean) {
   })
 }
 
-function shelving(booth: THREE.Group) {
+// Eight of Raffi's own records, facing out, with their real fronts four across on
+// one sheet. The fronts belong to their artists and labels.
+const OWN = ["mulatu", "hamlet", "blonde", "tunisia", "bourj", "heard", "soul", "omar-s"] as const
+
+function ownRecord(parent: THREE.Group, sheet: THREE.Material, id: (typeof OWN)[number], x: number, y: number, z: number, lean: number, turn = 0) {
+  const sleeve = group(parent, x, y, z)
+  sleeve.rotation.set(-lean, turn, 0, "YXZ")
+  box(sleeve, 0, 0.1585, 0, 0.317, 0.317, 0.006, cream)
+  const print = new THREE.PlaneGeometry(0.317, 0.317)
+  const uv = print.attributes.uv
+  const cell = OWN.indexOf(id)
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, ((cell % 4) + uv.getX(i)) / 4, ((cell < 4 ? 1 : 0) + uv.getY(i)) / 2)
+  const front = new THREE.Mesh(print, sheet)
+  front.position.set(0, 0.1585, 0.0033)
+  sleeve.add(front)
+}
+
+function shelving(booth: THREE.Group, own: THREE.Material) {
   const rand = random(72824)
   const walnut = wood("#995d3a")
   const casework = group(booth, 0, 0, 0, "crate")
@@ -568,9 +585,10 @@ function shelving(booth: THREE.Group) {
     for (let row = 0; row < 2; row++) {
       const y = row ? 0.499 : 0.111
       const display = (col === -1 && row === 1) || (col === 2 && row === 0)
+      const mine = row ? (col === 2 ? "tunisia" : col === 0 && "omar-s") : col === -1 && "bourj"
       const flat = (col === 1 && row === 1) || (col === -2 && row === 0)
       const count = flat ? 28 : 39 + ((col + row + 4) % 5)
-      const z = display ? 0.115 : 0.174
+      const z = display || mine ? 0.115 : 0.174
       for (let i = 0; i < count; i++) {
         const h = 0.313 + rand() * 0.01
         const color = swatches[Math.floor(rand() * swatches.length)]
@@ -592,8 +610,14 @@ function shelving(booth: THREE.Group) {
         box(sleeve, 0, 0, 0, 0.317, 0.317, 0.006, cream)
         face(sleeve, 0, 0, 0.0033, 0.317, 0.317, prints[row])
       }
+      if (mine) ownRecord(casework, own, mine, x, y + 0.001, 0.36, 0.15, row ? 0.05 : -0.06)
     }
   }
+
+  // Last night's pulls, still on the floor.
+  const pulls = [["soul", -0.02, 0.45, 0.1], ["heard", 0.13, 0.475, -0.05]] as const
+  for (const [id, x, z, turn] of pulls) ownRecord(casework, own, id, x, 0.004, z, 0.24, turn)
+  shadow(casework, 0.05, 0.007, 0.46, 0.6, 0.2)
 
   // A scuffed milk crate, low rails in front so you can see the first sleeve.
   const crate = group(casework, 0.55, 0, 0.8)
@@ -637,7 +661,12 @@ function shelving(booth: THREE.Group) {
   box(front, 0, 0, 0, 0.318, 0.318, 0.006, cream)
 }
 
-export function buildBooth(parent: THREE.Group) {
-  shelving(parent)
+export function buildBooth(parent: THREE.Group, own: THREE.Material) {
+  shelving(parent, own)
   decks(parent)
+  // Propped on the brick behind the gear, where you'd stand what you're about to play.
+  const next = group(parent, 0, 0.911, -0.385, "decks")
+  ownRecord(next, own, "hamlet", -0.42, 0, 0, 0.4, 0.05)
+  ownRecord(next, own, "mulatu", 0.01, 0, 0, 0.42, -0.03)
+  ownRecord(next, own, "blonde", 0.43, 0, 0, 0.4, -0.06)
 }

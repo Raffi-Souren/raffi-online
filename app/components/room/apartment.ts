@@ -379,7 +379,8 @@ export function apartment(root: THREE.Group, art: WallArt) {
   parquet(root)
   wallArt(root, art)
   buildDesk(group(root, -1.7, 0, 0.64))
-  buildBooth(group(root, 0.61, 0, 0.55))
+  const own = wallTexture("own-records.webp", 1536, 768, art.requestFrame, (c, image) => c.drawImage(image, 0, 0, 1536, 768))
+  buildBooth(group(root, 0.61, 0, 0.55), new THREE.MeshStandardMaterial({ map: own, roughness: 0.62 }))
   for (const x of [-1.7, 0.61]) shadow(root, x, 0.004, 0.47, 3.4, 2, 0.9)
   return setVista
 }

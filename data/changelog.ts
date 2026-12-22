@@ -41,6 +41,7 @@ export const CHANGELOG: readonly ChangeDay[] = [
       { kind: "new", text: "Your phone in Raffi World keeps field notes: what each job teaches, why it matters outside the game and where to go next. Crate Dig and Blackout now earn cards in Night School, in Notes.", open: "lectures" },
       { kind: "new", text: "Say hello to Otis behind Union St, Lorna on her stoop, Winston by the subway and Lonnie behind The Club. They keep their own hours and remember what you’ve talked about.", open: "world" },
       { kind: "new", text: "Every tape you find in Raffi World is on your radio. Press R to go round your stations and tapes, or play one from Radio or Tapes on your phone.", open: "world" },
+      { kind: "new", text: "Some of my own records are out in the room: Mulatu of Ethiopia, Armenian Pop Music and Blonde behind the decks, with Omar S, Ara Kekedjian, Art Blakey, Idris Muhammad and Larry Heard around the shelf.", open: "room" },
       { kind: "new", text: "Escort is now Slow Jam. Drive the engineer home and tune in to their requests for one second each. Every match settles the ride and adds $3 to the tip.", open: "world" },
       { kind: "tweak", text: "Roll into each Deal Clock lobby at 15 mph or less to keep Heat down and earn a dollar more for every smooth handoff in a row. The manager calls out a rushed finish.", open: "world" },
       { kind: "fix", text: "Calls finish typing sooner on slow devices. You still choose when to move on.", open: "world" },

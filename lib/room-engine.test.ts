@@ -127,6 +127,8 @@ test("room prints have small first views, detailed originals and a complete stil
     bytes += size
   }
   assert.ok(bytes < 400000, "12 print previews should fit within 400 kB")
+  const records = statSync("public/room/own-records.webp").size
+  assert.ok(records > 0 && records < 200000, "Raffi's own record fronts share one sheet under 200 kB")
   for (const shot of ["overview", "decks", "window", "door", "overview-phone", "decks-phone", "window-phone"]) {
     assert.ok(statSync("public/room/still/" + shot + ".webp").size > 0)
   }
