@@ -420,7 +420,8 @@ function takeHit(actor, blow) {
 /** Out of the chase: it rolls to a stop, lights out, and waits for a tow. */
 function wreck(actor) {
   if (!actor.active) return
-  const slot = actor.slot
+  // One already on its way home leaves nobody to replace.
+  const slot = actor.leaving ? null : actor.slot
   actor.wrecked = actor.leaving = true
   actor.leftFor = 0
   actor.mesh.userData.strobeDead = true
