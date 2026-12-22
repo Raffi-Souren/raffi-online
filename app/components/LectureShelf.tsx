@@ -142,7 +142,7 @@ export default function LectureShelf({ onVisit }: { onVisit: VisitLesson }) {
       <header style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 8, padding: "12px 14px", color: "white", background: ink, borderRadius: "6px 6px 0 0" }}>
         <div style={{ flex: "1 1 140px" }}>
           <h2 style={{ fontWeight: 850, fontSize: 24, lineHeight: 1.15, letterSpacing: "-.035em" }}>Night School</h2>
-          <p style={{ fontSize: 14, lineHeight: 1.4, marginTop: 2 }}>Other people’s lectures, interviews and sets, picked by Raffi.</p>
+          <p style={{ fontSize: 14, lineHeight: 1.4, marginTop: 2 }}>Other people’s lectures, interviews and sets, curated by RAF.</p>
           <p role="status" style={{ color: "#e4edff", fontSize: 13, marginTop: 3 }}>
             {collected.length} of {LECTURES.length} cards · {finds} {finds === 1 ? "pick" : "picks"}
           </p>

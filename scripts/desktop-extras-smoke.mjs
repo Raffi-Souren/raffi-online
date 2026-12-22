@@ -312,9 +312,9 @@ try {
     await shelf.getByRole("link", { name: /Naomi Campbell/ }).waitFor()
     assert.equal(await shelf.getByRole("link").count(), 2)
     // It sits in Notes, so it has to say plainly that it is not Raffi's own work.
-    await page.getByRole("group", { name: "By Raffi", exact: true }).getByRole("button", { name: /Talks/ }).waitFor()
-    await page.getByRole("group", { name: "By others, picked by Raffi" }).getByRole("button", { name: /Night School/, pressed: true }).waitFor()
-    await shelf.getByText("Other people’s lectures, interviews and sets, picked by Raffi.").waitFor()
+    await page.getByRole("group", { name: "By RAF", exact: true }).getByRole("button", { name: /Talks/ }).waitFor()
+    await page.getByRole("group", { name: "By others, curated by RAF" }).getByRole("button", { name: /Night School/, pressed: true }).waitFor()
+    await shelf.getByText("Other people’s lectures, interviews and sets, curated by RAF.").waitFor()
     assert.ok((await shelf.getByRole("link").allInnerTexts()).every(text => text.startsWith("Virgil Abloh")), "each pick leads with who is speaking")
     assert.ok(await shelf.evaluate(node => node.scrollWidth <= node.clientWidth + 1), "lecture shelf fits narrow phones")
     const serialLines = await shelf.locator("article h3 > span").first().evaluate(serial => {
