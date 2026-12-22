@@ -4,6 +4,7 @@ import test from 'node:test'
 
 import {
   compilePursuitRoster,
+  reconcileRoster,
   canReachForArrest,
   complianceTuning,
   createContactTracker,
@@ -317,6 +318,21 @@ test('a car sent ahead waits near the place, out of sight and apart, until you t
   assert.equal(waitsAtPost(car, 85, 0), false, 'you drove past it')
   assert.equal(waitsAtPost(car, 0, -55), false, 'you are at the relay')
   assert.equal(waitsAtPost({ ...car, post: null }, -200, 0), false)
+})
+
+test('replacement calls keep the earliest outstanding deadline only while a vehicle slot remains vacant', () => {
+  const three = compilePursuitRoster(npcs, 3)
+  const four = compilePursuitRoster(npcs, 4)
+  const pending = [{ slot: four[0], at: 12 }, { slot: four[2], at: 9 }]
+  const plan = reconcileRoster([], three, pending)
+  assert.deepEqual(plan.spawn, [])
+  assert.deepEqual(plan.refills, [{ slot: three[0], at: 9 }])
+  assert.deepEqual(reconcileRoster([{ id: 'a', kind: 'vehicle' }], three, pending).refills, [])
+  const foot = reconcileRoster([], compilePursuitRoster(npcs, 2), pending)
+  assert.deepEqual(foot.refills, [])
+  assert.equal(foot.spawn[0].kind, 'foot')
+  assert.deepEqual(reconcileRoster([], [], pending).refills, [])
+  assert.deepEqual(pending.map(call => call.at), [12, 9])
 })
 
 test('nobody rams a car that is stopping, sits ahead or has only been noticed', async () => {

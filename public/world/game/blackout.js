@@ -193,6 +193,9 @@ function cover() {
 
 export function stepNight(dt, run, { x, z, speed, mode }) {
   if (!night) return
+  // A skipped light wave may close before the next downbeat. Keep
+  // listening for that bar even when the camera owns player input.
+  playSong()
   const here = { x, z, speed, onFoot: mode !== 'vehicle' }
   stepApproach(night, here)
   paintCue(approachCue(night, here), tailedAt({ x, z }))

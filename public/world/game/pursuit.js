@@ -235,8 +235,8 @@ function syncRosterToTier(tier) {
   const roster = t > 0 ? compilePursuitRoster(data.npcs, t) : []
   // Units already out keep chasing under the new slots; the rest head off;
   // only the slots nobody fills bring someone new, from out of sight.
-  if (t < before) refills = []
-  const plan = reconcileRoster(active.filter((actor) => !actor.wrecked).map((actor) => ({ id: actor.id, kind: actor.kind, leaving: Boolean(actor.leaving) })), roster)
+  const plan = reconcileRoster(active.filter(actor => !actor.wrecked), roster, refills)
+  refills = plan.refills
   const byId = new Map(active.map((actor) => [actor.id, actor]))
   for (const { id, slot } of plan.keep) {
     const actor = byId.get(id)
@@ -438,7 +438,10 @@ function stepRefills() {
   const { slot } = refills.shift()
   if (currentTier <= 0) return
   const placed = active.filter((actor) => !actor.leaving).map((actor) => ({ x: actor.x, z: actor.z }))
-  if (!spawnUnit(slot, placed)) refills.push({ slot, at: state.time + 3 })
+  if (!spawnUnit(slot, placed)) {
+    refills.push({ slot, at: state.time + 3 })
+    refills.sort((a, b) => a.at - b.at)
+  }
 }
 
 /** One tick at the wheel of a patrol car: what it hits, it dents, and so is it. */

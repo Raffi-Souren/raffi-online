@@ -319,9 +319,10 @@ export function rosterSummary(roster) {
  * needed); slots nobody fills are new arrivals; the rest head off. Nobody
  * vanishes in plain sight and nobody appears out of nowhere.
  * @param units [{ id, kind, leaving }]
- * @returns {{ keep: Array<{ id, slot }>, spawn: object[], leave: Array<string|number> }}
+ * @param pending Replacement calls for wrecked units, with their due times.
+ * @returns {{ keep: Array<{ id, slot }>, spawn: object[], leave: Array<string|number>, refills: Array<{ slot, at }> }}
  */
-export function reconcileRoster(units, roster) {
+export function reconcileRoster(units, roster, pending = []) {
   const order = [...units.filter((unit) => !unit.leaving), ...units.filter((unit) => unit.leaving)]
   const taken = new Set()
   const keep = [], spawn = []
@@ -330,7 +331,16 @@ export function reconcileRoster(units, roster) {
     if (unit) { taken.add(unit.id); keep.push({ id: unit.id, slot }) } else spawn.push(slot)
   }
   const leave = units.filter((unit) => !taken.has(unit.id) && !unit.leaving).map((unit) => unit.id)
-  return { keep, spawn, leave }
+  // A pending replacement reserves one vacancy in the new tier, retaining
+  // its deadline but taking the new assignment. Cancel any surplus calls.
+  const refills = []
+  for (const call of [...pending].sort((a, b) => a.at - b.at)) {
+    const index = spawn.findIndex(slot => slot.kind === call.slot.kind)
+    if (index < 0) continue
+    const [slot] = spawn.splice(index, 1)
+    refills.push({ slot, at: call.at })
+  }
+  return { keep, spawn, leave, refills }
 }
 
 /**

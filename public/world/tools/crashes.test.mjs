@@ -137,3 +137,30 @@ test('there is no room inside a wall or another car', () => {
   assert.equal(roomFor({ x: 0, z: 10, yaw: 0 }, size, [a.mesh]).mesh, b.mesh)
   assert.equal(roomFor({ x: 18.6, z: 0, yaw: 0 }, size, []).wall, true)
 })
+
+test('a thrown cap and broken lamp start on the damaged corner even on a rotated car', async () => {
+  const { initWreckBits, updateWreckBits } = await import('../engine/wreck-bits.js')
+  const { crumple, freshBody, carFrame } = await import('../game/crumple-core.js')
+  const scene = new THREE.Scene()
+  const car = new THREE.Group()
+  car.userData = { width: 2, length: 4 }
+  car.position.set(state.player.x, 0, state.player.z)
+  initWreckBits(scene)
+  const matrix = new THREE.Matrix4()
+  let first = 0
+  for (const [x, z] of [[1, 2], [-1, -2], [1, -2], [-1, 2]]) {
+    car.rotation.y += 1.1
+    const pose = { x: car.position.x, z: car.position.z, yaw: car.rotation.y }
+    for (const piece of crumple(freshBody(), { x, z }, 16, car.userData)) {
+      if (piece.part !== 'bumper') bus.emit('wreck-part', { mesh: car, ...piece, rolling: true, speed: 16 })
+    }
+    updateWreckBits(0)
+    const mesh = scene.getObjectByName('wreck-bits')
+    assert.equal(mesh.count - first, 5, 'one cap and four glass fragments')
+    for (; first < mesh.count; first++) {
+      mesh.getMatrixAt(first, matrix)
+      const local = carFrame(pose, matrix.elements[12], matrix.elements[14])
+      assert.ok(local.x * x > 0 && local.z * z > 0, 'wrong corner at ' + x + ', ' + z)
+    }
+  }
+})

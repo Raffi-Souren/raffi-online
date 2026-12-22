@@ -157,6 +157,72 @@ test('only the rough one leans on you, on either side and right up to the kerb',
   }
 })
 
+test('a rear hit pushes forward, never sideways, and opening a gap causes no blow', () => {
+  for (const speed of [6, 30]) {
+    const run = startStreet(sprint, grid)
+    const car = { ...streetPose(sprint, run.rival.distance + 4.5), speed, pedal: 1 }
+    Object.assign(run, { x: car.x, z: car.z })
+    run.rival.speed = 20
+    stepStreet(run, car, dt, () => ({ racer: true, speed }))
+    const { normal, closing } = run.hit
+    const sin = Math.sin(car.yaw), cos = Math.cos(car.yaw)
+    assert.ok(normal && Math.abs(normal.x + sin) < 1e-6 && Math.abs(normal.z + cos) < 1e-6)
+    if (speed < 20) assert.ok(closing > 13 && closing < 15)
+    else assert.equal(closing, 0)
+  }
+})
+
+test('a rival stops for walkers without sending them through the car damage system', () => {
+  const run = startStreet(sprint, grid)
+  run.rival.speed = 15
+  stepStreet(run, { ...grid.player, speed: 20, pedal: 1 }, dt, () => ({ body: { tag: 'pedestrian' } }))
+  assert.equal(run.rival.speed, 0)
+  assert.equal(run.hit, null)
+})
+
+test('Gus leaning on the player earns the same rub once even when both report it', async t => {
+  const { initStreetRaces } = await import('../game/street-race.js')
+  const { spawnVehicle, player } = await import('../game/player.js')
+  const { initCrashes } = await import('../game/crashes.js')
+  const scene = new THREE.Scene()
+  const materials = { actor: new THREE.MeshStandardMaterial() }
+  const car = spawnVehicle(scene, materials, atlas, 'grand-tourer', 0, 0, 0, 'crib')
+  const previous = player.vehicle
+  const doc = globalThis.document
+  globalThis.document = { getElementById: () => null }
+  initCrashes({ scene, vehicles: [car] })
+  const race = initStreetRaces({
+    scene, graph: city.graph, vehicles: [car], materials, atlas, collision,
+    available: () => true, reset() {}, mount(v, pose) { player.vehicle = v; Object.assign(v, pose) },
+    title: {}, hint: {}, clock: {}, split: {},
+    hud: { dataset: {}, setAttribute() {}, toggleAttribute() {} },
+  })
+  t.after(() => {
+    race.clear()
+    player.vehicle = previous
+    initCrashes(null)
+    if (doc) globalThis.document = doc
+    else delete globalThis.document
+  })
+  race.list()[2].start(false, car)
+  const course = courses[2]
+  for (let i = 0; i < 240 && !race.snapshot().rubs; i++) {
+    const r = race.snapshot().rival
+    Object.assign(car, streetPose(course, r.distance, 3.1), { speed: r.speed, pedal: 1 })
+    car.mesh.position.set(car.x, 0, car.z)
+    car.mesh.rotation.y = car.yaw
+    race.update(dt)
+  }
+  assert.ok(car.lateral > 0, 'Gus should push outwards')
+  assert.equal(race.snapshot().rubs, 1)
+  const bump = () => race.rivalCar().mesh.userData.struck({ push: { x: 0, z: 0 }, spin: 0 }, car, 'player')
+  bump()
+  assert.equal(race.snapshot().rubs, 1)
+  for (let i = 0; i < 24; i++) race.update(dt)
+  bump()
+  assert.equal(race.snapshot().rubs, 2, 'a later contact still counts')
+})
+
 test('a shoved rival loses the line, gathers it up and goes back to a lane', () => {
   const [course] = courses
   const line = streetGrid(course, () => true)

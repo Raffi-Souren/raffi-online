@@ -230,15 +230,20 @@ export function initStreetRaces({ scene, graph, vehicles, materials, atlas, coll
     run.lineNo = (run.lineNo || 0) + 1
     run.said = { text: lines[run.lineNo % lines.length], at: run.elapsed }
   }
+  // Either bumper can report the same contact. Share a single window
+  // across both directions, matching the pair cooldown in crashes.js.
+  function countRub() {
+    if (run.stage !== 'racing' || run.elapsed - run.lastRubAt < .35) return
+    run.lastRubAt = run.elapsed
+    run.rubs++
+    say('rub')
+  }
   /** You got them, or something you shoved did. */
   function rivalStruck(blow, hitter, by) {
     if (!run) return
     shoveRival(run, blow.push, blow.spin)
     run.rival.pace = rival.damage >= 1 ? 0 : 1 - .28 * rival.damage
-    if (by === 'player' && run.stage === 'racing') {
-      run.rubs++
-      say('rub')
-    }
+    if (by === 'player') countRub()
   }
   /** They leaned on you, or ran into something in the road. */
   function rivalHits(hit) {
@@ -248,9 +253,8 @@ export function initStreetRaces({ scene, graph, vehicles, materials, atlas, coll
     const body = c || { type: 'box', x: car.x, z: car.z, hx: (car.mesh.userData.width || 1.8) / 2, hz: (car.mesh.userData.length || 4.5) / 2, ry: -car.yaw }
     const point = touchPoint(rival, body, { width: rival.mesh.userData.width, length: rival.mesh.userData.length })
     const dx = rival.x - mesh.position.x, dz = rival.z - mesh.position.z, away = Math.hypot(dx, dz) || 1
-    const sin = Math.sin(rival.yaw), cos = Math.cos(rival.yaw)
-    const normal = hit.racer ? { x: -cos * hit.side, z: sin * hit.side } : { x: dx / away, z: dz / away }
-    if (crash(rival, mesh, { point, normal, closing: hit.closing, by: 'rival' }) && hit.racer) say('rub')
+    const normal = hit.normal || { x: dx / away, z: dz / away }
+    if (crash(rival, mesh, { point, normal, closing: hit.closing, by: 'rival' }) && hit.racer) countRub()
   }
   function moveRival(dt) {
     const { x, z, speed } = run.rival

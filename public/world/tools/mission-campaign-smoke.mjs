@@ -560,7 +560,8 @@ try {
   await page.waitForFunction(() => document.querySelector('#minimap-label').textContent === 'EXIT')
   assert.equal(await page.locator('#objective').isHidden(), true, 'a street errand is not this room’s business')
   await clubShot('pitch-exit')
-  await page.evaluate(() => window.RAFFI_WORLD.teleport(0, 18, Math.PI))
+  // Supplying an altitude here would leave the free camera enabled for the rest of the campaign.
+  await page.evaluate(() => window.RAFFI_WORLD.teleport(0, 18))
   await prompted('TAKE PENALTIES')
   await pressKey(page, 'e')
   await page.waitForSelector('#shootout-view[data-phase="aim"]')
@@ -587,6 +588,8 @@ try {
   await prompted('EXIT')
   await pressKey(page, 'e')
   await inRoom(null)
+  assert.equal(await page.evaluate(async () => (await import('/world/engine/debug.js')).debugState.fly),
+    false, 'leaving the pitch must return to the player camera')
 
   // ESCORT
   await startOfferedAndAccept(page, 'escort')

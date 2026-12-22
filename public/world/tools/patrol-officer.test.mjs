@@ -147,6 +147,25 @@ test('a sideways slide cannot start an arrest hold', () => {
   cancelPursuit()
 })
 
+test('a wreck at Heat 3 followed by Heat 4 keeps its nine-second delay without a fourth cruiser', () => {
+  const { scene } = chase(3)
+  const cruiser = scene.children.find(o => o.visible && o.name === 'vehicle:compliance-sedan')
+  cruiser.userData.driver.damage = 1
+  cruiser.userData.struck({ push: { x: 0, z: 0 }, spin: 0 })
+  assert.equal(pursuitSnapshot().active.length, 0)
+  state.compliance.tier = 4
+  state.time = 9 - 1 / 60
+  updatePursuit(1 / 60)
+  const before = pursuitSnapshot().active.length
+  state.time = 9
+  updatePursuit(1 / 60)
+  const cars = pursuitSnapshot().active
+  assert.deepEqual([before, cars.length], [2, 3], 'two more cars now, one replacement at nine seconds')
+  assert.equal(new Set(cars.map(car => car.key)).size, 3)
+  assert.ok(cars.every(car => car.behaviour === 'box-in'), 'the replacement takes its current assignment')
+  cancelPursuit()
+})
+
 test('a car arrest has one visible officer without adding to the pursuing roster', () => {
   const { scene } = chase(3)
   for (let i = 0; i < 100 && pursuitSnapshot().phase !== 'catching'; i++) {

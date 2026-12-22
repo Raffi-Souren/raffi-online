@@ -19,7 +19,7 @@ globalThis.document={body:new Element(), createElement:()=>new Element(),getElem
 const {data,state}=await import('../engine/state.js')
 for(const k of ['world','npcs','blocks','props','vehicles','missions','regulars','street-stories','radio','dialogue'])
   data[k]=JSON.parse(readFileSync(new URL('../data/'+k+'.json', import.meta.url),'utf8'))
-const {initBlackout,playSong,startNight,stepNight,endNight,nightSnapshot,relayDone,repainted,tailedAt}=await import('../game/blackout.js')
+const {forgetNight,initBlackout,playSong,startNight,stepNight,endNight,nightSnapshot,relayDone,repainted,tailedAt}=await import('../game/blackout.js')
 const {createMissionRun}=await import('../game/mission-core.js')
 const {initParty,partySnapshot}=await import('../game/block-party.js')
 const {initRegulars}=await import('../game/regulars.js')
@@ -103,4 +103,36 @@ test('driving in loud leaves the block watched until a quiet arrival or a repain
   endNight(run, false)
   repainted()
   state.compliance.tier = 0
+})
+
+test('skipping the second wave before the downbeat joins the bass on a night tick without player input', t => {
+  let ms = 1000
+  t.mock.method(performance, 'now', () => ms)
+  forgetNight()
+  setUp()
+  const run = fresh()
+  startNight(run)
+  const light = index => {
+    const point = run.route.points[index]
+    state.district = point.relay
+    const actor = { ...point, speed: 0, mode: 'vehicle' }
+    stepNight(1 / 60, run, actor)
+    relayDone(run, index)
+    closePanel()
+    return actor
+  }
+  try {
+    light(3)
+    ms += 600
+    const actor = light(1)
+    assert.deepEqual(nightSnapshot().lit, ['bowl', 'yards'])
+    assert.deepEqual(nightSnapshot().song, ['drums'], 'wait for the next bar')
+    ms += 1900
+    stepNight(1 / 60, run, actor)
+    assert.deepEqual(nightSnapshot().song, ['drums', 'bass'])
+    assert.deepEqual(loopParts(), ['night:drums', 'night:bass'])
+  } finally {
+    endNight(run, true)
+    state.compliance.tier = 0
+  }
 })

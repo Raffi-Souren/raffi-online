@@ -39,7 +39,7 @@ export function initWreckBits(target) {
 function dropPart({ mesh: car, part, at, x, z, speed, rolling }) {
   const ud = car.userData, yaw = car.rotation.y
   const sin = Math.sin(yaw), cos = Math.cos(yaw)
-  const end = at.startsWith('front') || at === 'front' ? 1 : -1, side = at.endsWith('Left') ? 1 : -1
+  const end = at.startsWith('front') ? 1 : -1, side = at.endsWith('-left') ? 1 : -1
   const w = ud.width / 2, l = ud.length / 2
   const place = (across, along) => ({ x: car.position.x + cos * across + sin * along, z: car.position.z - sin * across + cos * along })
   const vx = ud.vx || 0, vz = ud.vz || 0

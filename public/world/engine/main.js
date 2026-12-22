@@ -68,7 +68,7 @@ import { shootoutCamera } from '../game/shootout-view.js'
 import { updateStations } from '../game/stations.js'
 import { initDominoes } from '../game/dominoes.js'
 import { initNeighbors } from '../game/bedford-neighbors.js'
-import { nightOn, playSong, repainted, songPulse } from '../game/blackout.js'
+import { nightOn, repainted, songPulse } from '../game/blackout.js'
 import { waveOpen } from '../game/blackout-view.js'
 import { isPartySet, partyContext, partyView, playEncore, stepParty } from '../game/block-party.js'
 import { updateCityPower } from './city-power.js'
@@ -1937,7 +1937,6 @@ function loop(now) {
         }
         updateRegulars(dt)
         updateDig(dt, missionSnapshot().active === 'crate-dig' && !stationOpen())
-        if (nightOn() && !stationOpen() && !isSetTimeOpen()) playSong()
         updateLife(dt, state.mode === 'vehicle' ? player.vehicle?.kind || 'car' : null)
         updateGigs(dt)
       }

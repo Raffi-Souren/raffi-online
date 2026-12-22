@@ -74,7 +74,7 @@ export function startStreet(course, grid) {
   return {
     gold: 0, lane: null, refillAt: -Infinity,
     course, stage: 'ready', elapsed: 0, splits: [], rival: { ...grid.rival, splits: [], slide: 0, twist: 0, pace: 1, grudgeAt: 0 },
-    rubs: 0, hit: null,
+    rubs: 0, lastRubAt: -Infinity, hit: null,
     x: grid.player.x, z: grid.player.z, distance: GRID, place: 1, settled: false,
   }
 }
@@ -99,6 +99,21 @@ export function shoveRival(run, push, spin = 0) {
   r.slide = clamp(r.slide + push.x * cos - push.z * sin, -7, 7)
   r.twist = clamp(r.twist + spin * .3, -.55, .55)
   r.lane = null
+}
+
+// Look at the face of the player's car the rival reached. Only motion
+// towards that face can shove it. Passing speed along its door cannot.
+function playerContact(r, pose, car, dt) {
+  const sin = Math.sin(car.yaw), cos = Math.cos(car.yaw)
+  const dx = r.x - car.x, dz = r.z - car.z
+  const across = dx * cos - dz * sin, along = dx * sin + dz * cos
+  const { width = 1.82, length = 4.5 } = car.mesh?.userData || {}
+  const door = Math.abs(across) * length > Math.abs(along) * width
+  const sign = Math.sign(door ? across : along)
+  const normal = door ? { x: cos * sign, z: -sin * sign } : { x: sin * sign, z: cos * sign }
+  const rivalSpeed = ((pose.x - r.x) * normal.x + (pose.z - r.z) * normal.z) / dt
+  const playerSpeed = sign * (door ? car.lateral || 0 : car.speed)
+  return { racer: true, normal, closing: Math.max(0, playerSpeed - rivalSpeed) }
 }
 
 /** The opponent can change lanes to clear a stopped car, but can't pass
@@ -169,7 +184,7 @@ function raceRival(run, dt, blocked, car) {
   const met = blocked(pose)
   if (met?.racer) {
     // Touching you: they rub along at your pace, they don't park.
-    run.hit = { racer: true, closing: Math.max(Math.abs(offset - r.offset) / dt, Math.abs(speed - met.speed) * .6), side: Math.sign(offset - r.offset) || 1 }
+    run.hit = playerContact(r, pose, car, dt)
     r.slide = 0
     r.grudgeAt = run.elapsed + 1.6
     r.speed = Math.max(0, Math.min(speed, Math.max(met.speed, speed - 16 * dt)))
@@ -180,7 +195,7 @@ function raceRival(run, dt, blocked, car) {
     return
   }
   if (met) {
-    if (r.speed > 3) run.hit = { closing: r.speed, body: met }
+    if (r.speed > 3 && met.body?.tag === 'vehicle') run.hit = { closing: r.speed, body: met }
     // Don't deadlock behind a parked car just because a forward step is blocked.
     const slide = streetPose(course, r.distance, offset)
     if (offset !== r.offset && !blocked(slide)) Object.assign(r, slide, { offset })
