@@ -34,7 +34,7 @@ export const CHANGELOG: readonly ChangeDay[] = [
     date: "2026-12-21",
     changes: [
       { kind: "new", text: "Finish a job and you get a slip: what you did, what it opened and three stickers to earn. Your phone’s Contacts lets you run any finished job back for the ones you missed.", open: "world" },
-      { kind: "new", text: "Your phone in Raffi World keeps field notes: what each job teaches, why it matters outside the game and where to go next. Crate Dig and Blackout now earn cards in Notes → Lectures.", open: "lectures" },
+      { kind: "new", text: "Your phone in Raffi World keeps field notes: what each job teaches, why it matters outside the game and where to go next. Crate Dig and Blackout now earn cards in Night School, in Notes.", open: "lectures" },
       { kind: "new", text: "Say hello to Otis behind Union St, Lorna on her stoop, Winston by the subway and Lonnie behind The Club. They keep their own hours and remember what you’ve talked about.", open: "world" },
       { kind: "new", text: "Escort is now Slow Jam. Drive the engineer home and tune in to their requests for one second each. Every match settles the ride and adds $3 to the tip.", open: "world" },
       { kind: "tweak", text: "Roll into each Deal Clock lobby at 15 mph or less to keep Heat down and earn a dollar more for every smooth handoff in a row. The manager calls out a rushed finish.", open: "world" },
