@@ -3,7 +3,7 @@ import * as THREE from 'three'
 import { bus, state, device, createRng } from '../engine/state.js'
 import { cam } from '../engine/camera.js'
 import { createSportsActor } from './sports-actors.js'
-import { shootoutFrame, shootoutPose } from './shootout-view-core.js'
+import { kickPath, shootoutFrame, shootoutPose, strokeLane } from './shootout-view-core.js'
 
 let view = null
 
@@ -165,7 +165,76 @@ function keeperRig(root) {
   }
 }
 
-export function openShootoutView(scene, queueShot) {
+// The dotted line the bedroom hoop draws, from the ball to the corner you mean.
+function aimLine(root) {
+  const dots = new THREE.InstancedMesh(new THREE.SphereGeometry(.055, 8, 6), new THREE.MeshBasicMaterial({
+    color: '#ffdf90', transparent: true, opacity: .9, depthTest: false, toneMapped: false,
+  }), 11)
+  dots.frustumCulled = dots.visible = false
+  dots.renderOrder = 3
+  root.add(dots)
+  const matrix = new THREE.Matrix4()
+  let drawn = 0
+  return lane => {
+    dots.visible = !!lane
+    if (!lane || lane === drawn) return
+    drawn = lane
+    for (let i = 0; i < dots.count; i++) {
+      const { x, y, z } = kickPath(lane, (i + 1) / dots.count)
+      dots.setMatrixAt(i, matrix.makeTranslation(x, y, z))
+    }
+    dots.instanceMatrix.needsUpdate = true
+  }
+}
+
+/**
+ * Drag, swipe or tap anywhere on the pitch. The panel hears the corner
+ * buttons too, so a stroke may start or finish on one.
+ */
+function takeAim(game, shoot, aim) {
+  const { panel } = game
+  const ready = () => view === game && !game.pending && !state.paused && game.phase === 'aim'
+  const kick = lane => {
+    if (!ready() || !lane) return
+    game.pending = true
+    shoot(lane)
+  }
+  const point = event => {
+    const box = panel.getBoundingClientRect(), unit = box.width * game.corner.x
+    return { x: (event.clientX - box.left - box.width / 2) / unit, y: (event.clientY - box.top - box.height * game.corner.y) / unit }
+  }
+  const steer = event => {
+    const { from, start } = game.stroke, to = point(event)
+    game.stroke.lane = strokeLane(from, to, (event.timeStamp - start) / 1000)
+    // A tap above the goal is a tap on the stands.
+    if (to.y < -1 && Math.hypot(to.x - from.x, to.y - from.y) < .2) game.stroke.lane = 0
+    if (ready()) aim(game.stroke.lane)
+  }
+  panel.addEventListener('pointerdown', event => {
+    if (event.button || game.stroke || !game.corner || !ready()) return
+    game.stroke = { id: event.pointerId, from: point(event), start: event.timeStamp, lane: 0 }
+    panel.setPointerCapture(event.pointerId)
+    steer(event)
+  })
+  panel.addEventListener('pointermove', event => { if (game.stroke?.id === event.pointerId) steer(event) })
+  panel.addEventListener('pointerup', event => {
+    if (game.stroke?.id !== event.pointerId) return
+    steer(event)
+    const { lane } = game.stroke
+    game.stroke = null
+    kick(lane)
+  })
+  for (const type of ['pointercancel', 'lostpointercapture']) panel.addEventListener(type, event => {
+    if (game.stroke?.id !== event.pointerId) return
+    game.stroke = null
+    if (ready()) aim(0)
+  })
+  // Keyboard and screen reader presses arrive without a pointer.
+  game.buttons.forEach((button, i) => button.addEventListener('click', () => kick(i ? 1 : -1)))
+}
+
+/** `shoot(lane)` takes the kick; `aim(lane)` follows a finger that is still down. */
+export function openShootoutView(scene, shoot, aim) {
   closeShootoutView()
   const root = new THREE.Group()
   root.name = 'shootout'
@@ -183,6 +252,7 @@ export function openShootoutView(scene, queueShot) {
   panel.id = 'shootout-view'
   panel.setAttribute('aria-label', 'The Bowl penalty shootout')
   panel.innerHTML = `
+    <div id="shot-pad"></div>
     <div id="shot-score"><b>THE BOWL</b><strong></strong><span></span></div>
     <button type="button" id="shot-left" aria-label="Shoot left">LEFT</button>
     <button type="button" id="shot-right" aria-label="Shoot right">RIGHT</button>
@@ -193,13 +263,9 @@ export function openShootoutView(scene, queueShot) {
     camera: new THREE.PerspectiveCamera(45, 1, .1, 90), panel, buttons, clock: 0,
     tally: panel.querySelector('#shot-score strong'), count: panel.querySelector('#shot-score span'),
     hint: panel.querySelector('#shot-hint b'), help: panel.querySelector('#shot-hint small'),
-    phase: '', lane: 0, feedback: '', aspect: null,
+    phase: '', lane: 0, feedback: '', aspect: null, line: aimLine(root), stroke: null, corner: null,
   }
-  buttons.forEach((button, i) => button.addEventListener('click', () => {
-    if (view !== game || game.pending || state.paused || game.phase !== 'aim') return
-    game.pending = true
-    queueShot(i ? 1 : -1)
-  }))
+  takeAim(game, shoot, aim)
   document.getElementById('hud').append(panel)
   scene.add(root)
   view = game
@@ -225,6 +291,8 @@ export function shootoutCamera(aspect) {
       const p = new THREE.Vector3(i ? 3.08 : -3.08, 1.4, -30).project(camera)
       button.style.left = (1 + p.x) * 50 + '%'
       button.style.top = (1 - p.y) * 50 + '%'
+      // How far a corner is from the middle of the goal, and how far down, as shares of the panel.
+      if (i) view.corner = { x: p.x / 2, y: (1 - p.y) / 2 }
     }
   }
   return camera
@@ -238,6 +306,7 @@ export function updateShootoutView(shoot, aimLane, dt = 0) {
   if (v.phase !== shoot.phase) {
     v.phase = shoot.phase
     v.pending = false
+    v.stroke = null
     v.feedback = ''
     if (!aiming) bus.emit('sfx', 'tennis-hit')
     for (const button of v.buttons) button.disabled = !aiming
@@ -256,10 +325,13 @@ export function updateShootoutView(shoot, aimLane, dt = 0) {
     v.feedback = pose.result
     bus.emit('sfx', pose.result === 'goal' ? 'crowd-cheer' : 'boxing-guard')
   }
-  if (v.shownTaken === shoot.taken && v.shownLane === v.lane &&
+  v.line(aiming ? v.lane : 0)
+  const held = !!v.stroke
+  if (v.shownTaken === shoot.taken && v.shownLane === v.lane && v.shownHeld === held &&
       v.shownPhase === v.phase && v.shownResult === v.feedback) return
   v.shownTaken = shoot.taken
   v.shownLane = v.lane
+  v.shownHeld = held
   v.shownPhase = v.phase
   v.shownResult = v.feedback
   v.panel.dataset.phase = v.phase
@@ -273,7 +345,8 @@ export function updateShootoutView(shoot, aimLane, dt = 0) {
   if (aiming || pose.result) v.tally.textContent = shoot.scored + '/' + shoot.winAt + ' goals'
   if (aiming) {
     v.hint.textContent = 'Leaning ' + (shoot.tell < 0 ? 'left' : 'right') + ' · He can bluff'
-    v.help.textContent = device.touch ? 'Tap a corner to shoot' : 'Click a corner or aim with ← → and press E'
+    v.help.textContent = held ? v.lane ? 'Let go to shoot ' + (v.lane < 0 ? 'left' : 'right') : 'Slide left or right'
+      : device.touch ? 'Swipe or tap left or right' : 'Drag or click a side, or aim with ← → and press E'
   } else {
     v.hint.textContent = !pose.result ? 'Shot away' : pose.result === 'goal' ? 'Goal!' : 'Saved!'
     v.help.textContent = !pose.result ? '' : !v.lane ? 'Pick a corner' : shoot.honest ? 'He followed the lean' : 'He bluffed'

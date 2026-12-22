@@ -187,3 +187,19 @@ test('the authored car clears the Henry rear curb on both LODs without lifting a
   }
   mesh.geometry.dispose()
 })
+
+test('an old cab heaves over and rocks back once, a track car stays flat', () => {
+  const corner = (id) => {
+    const s = create(id)
+    for (let i = 0; i < 90; i++) stepSuspension(s, 1 / 60, 15, 0, { lateralAccel: 8 })
+    const lean = s.roll * 180 / Math.PI
+    let back = 0, wobble = 0
+    for (let i = 0; i < 120; i++) { stepSuspension(s, 1 / 60, 15, 0); back = Math.min(back, s.roll); if (i > 90) wobble = Math.max(wobble, Math.abs(s.roll)) }
+    return { lean, back: -back * 180 / Math.PI, wobble: wobble * 180 / Math.PI }
+  }
+  const cab = corner('yellow-cab'), track = corner('track-coupe')
+  assert.ok(cab.lean > 3.5 && cab.lean < 6, 'visible, not a boat: ' + cab.lean)
+  assert.ok(track.lean < cab.lean / 2)
+  assert.ok(cab.back > .5 && track.back < .1, 'only one of them rocks')
+  assert.ok(cab.wobble < .25, 'and it is over in a second and a half')
+})

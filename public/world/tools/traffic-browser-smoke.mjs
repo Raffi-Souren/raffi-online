@@ -11,6 +11,30 @@ const report = { checks: [], errors: [] }; let page
 async function frames(n = 3) { const target = await page.evaluate((n) => window.__CITY__.state.frame + n, n); await page.waitForFunction((n) => window.__CITY__.state.frame >= n, target, { timeout: 15000 }) }
 async function sim(seconds) { const target = await page.evaluate((n) => window.__TRAFFIC__.trafficSnapshot().time + n, seconds); await page.waitForFunction((n) => window.__TRAFFIC__.trafficSnapshot().time >= n, target, { timeout: 120000 }) }
 async function snapshot() { return page.evaluate(() => window.__TRAFFIC__.trafficSnapshot()) }
+// The fleet stops simulating a claimed car. Its live ride still brakes on fixed
+// ticks after a moving exit, so only that ride can tell us when it has parked.
+async function watchReleasedRide(parked = null) {
+  const since = (await snapshot()).time
+  const result = await page.waitForFunction(({ since, parked }) => {
+    const ride = window.__CLAIMED__, mode = window.__CITY__.state.mode
+    const fleet = window.__TRAFFIC__.trafficSnapshot()
+    const car = fleet.cars.find(c => c.id === ride.id)
+    if (!car?.claimed || car.active || ride.traffic !== false || ride.occupied || mode !== 'foot') {
+      throw new Error('Exited car returned to traffic or remained occupied')
+    }
+    const stopped = ride.coastingOut === false && ride.speed === 0 && ride.lateral === 0
+    const elapsed = fleet.time - since
+    if (parked) {
+      if (!stopped || ride.x !== parked.x || ride.z !== parked.z) throw new Error('Parked car moved after stopping')
+      if (elapsed < 3) return false
+    } else {
+      if (elapsed > 3) throw new Error('Car failed to coast to rest within three simulation seconds')
+      if (!stopped) return false
+    }
+    return { x: ride.x, z: ride.z, ai: ride.traffic, mode, elapsed }
+  }, { since, parked }, { timeout: 120000 })
+  return result.jsonValue()
+}
 try {
   page = await (await browser.newContext({ viewport: { width: 1280, height: 720 } })).newPage()
   page.on('pageerror', (e) => report.errors.push(e.message)); page.on('console', (m) => { if (m.type() === 'error') report.errors.push(m.text()) }); page.on('response', (r) => { if (r.status() >= 400) report.errors.push(`${r.status()} ${r.url()}`) })
@@ -32,8 +56,9 @@ try {
   assert.equal(mounted.id, first.id); assert.equal(mounted.mode, 'vehicle')
   assert.equal((await snapshot()).cars.find((car) => car.id === first.id).claimed, true)
   await page.keyboard.down('w'); await sim(1); await page.keyboard.up('w'); await page.keyboard.press('e'); await frames()
-  const parked = await page.evaluate(() => ({ x: window.__CLAIMED__.x, z: window.__CLAIMED__.z }))
-  await sim(3); const after = await page.evaluate(() => ({ x: window.__CLAIMED__.x, z: window.__CLAIMED__.z, ai: window.__CLAIMED__.traffic, mode: window.__CITY__.state.mode }))
+  const parked = await watchReleasedRide()
+  const after = await watchReleasedRide(parked)
+  report.exit = { parked, after }
   assert.equal(after.x, parked.x); assert.equal(after.z, parked.z); assert.equal(after.ai, false); assert.equal(after.mode, 'foot')
   report.checks.push('Real E claims stopped traffic car; W drives it; E exits and AI never takes it back')
   await page.keyboard.press('Escape'); await frames(); const frozen = await snapshot(); await frames(14); assert.deepEqual(await snapshot(), frozen); await page.locator('[data-pause="resume"]').click(); await frames()

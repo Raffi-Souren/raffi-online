@@ -3,6 +3,8 @@ import * as THREE from 'three'
 import { GLTFLoader } from '../vendor/loaders/GLTFLoader.js'
 import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js'
 import { MeshBuilder } from '../gen/builder.js'
+import { bodyEnds, CRUMPLE_FRAGMENT, CRUMPLE_VERTEX } from './crumple-shader.js'
+import { CRUMPLE } from '../game/crumple-core.js'
 import { appendSteeringWheel, appendWheelLiners } from '../gen/vehicle-kit.js'
 
 // The original Grove mesh batches the four panes, mirror faces and lamp
@@ -25,6 +27,39 @@ function tintCabin(model) {
     Object.assign(part.material, { vertexColors: true, transparent: true, depthWrite: false, forceSinglePass: true,
       roughness: .095, metalness: .32 })
   })
+}
+
+/** Bends this car's own materials. Its wheels sit too near their own centres to be touched. */
+function bendable(materials, { width, length }) {
+  const bend = { ends: { value: new THREE.Vector4() }, rest: { value: new THREE.Vector4() }, half: { value: new THREE.Vector2(width / 2, length / 2) } }
+  for (const [name, material] of materials) {
+    const lamp = name === 'grove-headlight' || name === 'grove-taillight'
+    const painted = name === 'grove-paint'
+    material.onBeforeCompile = (shader) => {
+      Object.assign(shader.uniforms, { bendEnds: bend.ends, bendRest: bend.rest, bendHalf: bend.half })
+      const varying = 'varying vec4 vCrumple;'
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', `#include <common>
+uniform vec4 bendEnds, bendRest;
+uniform vec2 bendHalf;
+${CRUMPLE_VERTEX}${varying}`)
+        .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal = crumpleNormal(objectNormal, position, bendEnds, bendRest, bendHalf);')
+        .replace('#include <begin_vertex>', `#include <begin_vertex>
+float bentHere = crumpleEnd(position, bendEnds, bendHalf);
+vCrumple = vec4(position, min(1., bentHere + crumpleFlank(position, bendRest, bendHalf)) * (1. - .8 * smoothstep(1.05, 1.45, position.y)));
+transformed = crumpleBody(transformed, bendEnds, bendRest, bendHalf);`)
+      // The near model's panels are far larger than the fleet's, so a fold needs its own light.
+      if (painted) shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', '#include <common>\n' + varying)
+        .replace('#include <color_fragment>', '#include <color_fragment>\n' + CRUMPLE_FRAGMENT)
+        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, .72, vCrumple.w);')
+      else if (lamp) shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', '#include <common>\n' + varying)
+        .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\nif (vCrumple.w >= ${CRUMPLE.lamp}) totalEmissiveRadiance *= .04;`)
+    }
+    material.customProgramCacheKey = () => 'grove:bent:' + (painted ? 'paint' : lamp ? 'lamp' : 'trim')
+  }
+  return bend
 }
 
 export async function prepareHeroVehicle(atlas) {
@@ -72,7 +107,20 @@ export function attachHeroVehicle(proxy, atlas, silhouette) {
   }
   proxy.add(lod)
   proxy.geometry.setDrawRange(0, 0)
-  proxy.userData.heroVehicle = { lod, wheels, bodies, materials }
+  proxy.userData.heroVehicle = { lod, wheels, bodies, materials, bend: bendable(materials, proxy.userData) }
+  // Read on the way to the screen, so a parked one bends when it is hit too.
+  const { bend } = proxy.userData.heroVehicle
+  const caps = wheels.map((wheel) => ({ face: wheel.children.find((part) => part.material.name === 'grove-alloy'),
+    bit: 1 << (wheel.position.z > 0 ? 0 : 2) + (wheel.position.x > 0 ? 0 : 1) })).filter((cap) => cap.face)
+  const readDents = () => {
+    const dents = proxy.userData.crumple
+    bend.ends.value.fromArray(bodyEnds(dents))
+    bend.rest.value.set(dents?.zones[4] || 0, dents?.zones[5] || 0, 0, 0)
+    // Its caps are the alloy faces. Behind them is plain dark steel.
+    const lost = dents?.lost || 0
+    for (const { face, bit } of caps) face.visible = !(lost & bit)
+  }
+  lod.traverse((part) => { if (part.isMesh && part.parent.name === 'body') part.onBeforeRender = readDents })
   const paint = materials.get('grove-paint')
   if (paint) {
     paint.color.set(proxy.userData.paint[0])

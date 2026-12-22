@@ -35,6 +35,11 @@ export function actorCollisionBodies(objects, x, z, ignored = null, reach = 12, 
         ry: -(object.rotation?.y || 0),
         tag: 'vehicle',
         mass: info.handling?.mass,
+        // The car behind the body, how it is moving, and whether a hit moves it.
+        source: object,
+        vx: info.vx || 0,
+        vz: info.vz || 0,
+        gives: info.gives === true,
       })
     }
   }

@@ -4,6 +4,7 @@
  * occlusion, while a real sun, filtered environment and surface channels supply
  * directional light and reflections. Tone mapping belongs to the output pass.
  */
+import { lampsLeft } from '../game/crumple-core.js'
 import * as THREE from 'three'
 import { createPostPass } from './post.js'
 import { CSM } from '../vendor/csm/CSM.js'
@@ -959,7 +960,7 @@ function updateLocalLights() {
   const power = active && mounted ? 210 * localLightMix : 0
   const gain = updateDriverLight(headlight, state.player, mounted && vehicle.silhouette, ride?.mesh,
     sunDirection, !gfx.quality.shadowSize, power > 0 ? gfx.city?.collision : null, state.time)
-  headlight.intensity = power * gain
+  headlight.intensity = power * gain * lampsLeft(ride?.mesh?.userData.crumple, 'front') / 2
 }
 
 function removeCascades() {

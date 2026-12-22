@@ -445,10 +445,12 @@ export function buildStreetVehicle({ archetype, appearance = {}, silhouette: S, 
   }
 
   // Recessed grille, bumper valance, plates and separate light housings.
+  const bumpers = {}
   for (const side of [-1, 1]) {
-    const z = side * (length / 2 + .048)
+    const z = side * (length / 2 + .048), start = b.vertCount
     round({ x: 0, y: belt - .27, z, w: width * .89, h: .21, d: .12, r: .045 }, '#30383e', rubber)
     if (detail) box({ x: 0, y: belt - .29, z: z + side * .066, w: .34, h: .14, d: .015 }, '#d8d5c8', white)
+    bumpers[side > 0 ? 'front' : 'rear'] = { start, end: b.vertCount }
   }
   round({ x: 0, y: belt - .085, z: length / 2 + .06, w: width * .46, h: .2, d: .07, r: .028 }, '#a4aaad', chrome)
   box({ x: 0, y: belt - .085, z: length / 2 + .102, w: width * .415, h: .14, d: .012 })
@@ -471,6 +473,6 @@ export function buildStreetVehicle({ archetype, appearance = {}, silhouette: S, 
   // No alpha blob is embedded in the body: physical tire contact and the
   // renderer's cheap fallback shadow own grounding without translucent faces.
   const geometry = b.build()
-  return { geometry, driverSeat, driverDoor, apron, panes, windshield: front, paintRanges: { hull: hullRanges, cabin: cabinRanges }, wheels, lights: { head: heads, tail: tails }, strobe, strobeB, strobeColors, roofHeight: roof,
+  return { geometry, driverSeat, driverDoor, apron, panes, windshield: front, paintRanges: { hull: hullRanges, cabin: cabinRanges }, wheels, lights: { head: heads, tail: tails }, bumpers, strobe, strobeB, strobeColors, roofHeight: roof,
     basePositions: new Float32Array(geometry.attributes.position.array), baseNormals: new Float32Array(geometry.attributes.normal.array) }
 }

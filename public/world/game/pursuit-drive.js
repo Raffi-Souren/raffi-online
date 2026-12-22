@@ -333,12 +333,13 @@ export function stepPursuitCar(car, target, nav, handling, cruise, dt, world, bo
   // match the target instead of ramming through it.
   let desired = Math.max(5, cruise * (1 - 0.6 * clamp(Math.abs(angle) / 1.2, 0, 1)))
   if (onRoute) desired = Math.min(desired, cornerSpeed(driver.route, at, cruise))
-  if (distance < 14) desired = Math.min(desired, (target.speed || 0) + Math.max(0, distance - 2.5) * 0.6)
+  if (distance < 14) desired = Math.min(desired, (target.speed || 0) + (target.press || 0) + Math.max(0, distance - 2.5) * 0.6)
   const ctl = { throttle: 0, brake: 0, steer: clamp(angle * 2, -1, 1), handbrake: false }
   // Arrived next to a target that is not going anywhere: stop and hold the
   // spot. Boxed in behind a stopped car close to it counts as arrived too:
-  // a surround is a loose ring, not a queue for one parking space.
-  const boxed = blocker && blocker.distance < 8 && (distance < 14 || passRoom < blocker.halfWidth + 1.6)
+  // a surround is a loose ring, not a queue for one parking space. Further
+  // out it is only a jam, and holding there would leave them all stood in it.
+  const boxed = blocker && blocker.distance < 8 && (distance < 14 || (distance < 26 && passRoom < blocker.halfWidth + 1.6))
   const holding = (distance < 3 || boxed) && (target.speed || 0) < 1.5 && driver.reverse <= 0
   if (holding) {
     ctl.brake = Math.abs(speed) > 0.3 ? 1 : 0; ctl.steer = 0

@@ -280,6 +280,39 @@
       { "type": "square", "hz": 760, "slideTo": 1320, "decay": 0.13, "lpf": 2600, "gain": 0.1, "delay": 0.02 },
       { "type": "square", "hz": 1320, "slideTo": 820, "decay": 0.15, "lpf": 2600, "gain": 0.09, "delay": 0.16 }
     ] },
+    "$crashComment": "Metal on metal, by weight: a tap, a bump, a crunch, a wreck. Hubcaps ring and settle, a bumper clatters, a parked car complains.",
+    "crash-tap": { "layers": [
+      { "type": "noise", "lpf": 900, "decay": 0.06, "gain": 0.34 },
+      { "type": "triangle", "hz": 190, "slideTo": 120, "decay": 0.07, "gain": 0.24 }
+    ] },
+    "crash-heavy": { "layers": [
+      { "type": "sine", "hz": 92, "slideTo": 34, "decay": 0.42, "gain": 0.95 },
+      { "type": "noise", "lpf": 700, "decay": 0.3, "gain": 0.8 },
+      { "type": "noise", "bpf": 1900, "q": 0.8, "decay": 0.34, "gain": 0.6, "delay": 0.015 },
+      { "type": "sawtooth", "hz": 310, "slideTo": 120, "decay": 0.26, "lpf": 1700, "gain": 0.26, "delay": 0.02 },
+      { "type": "noise", "bpf": 3400, "q": 1.4, "decay": 0.4, "gain": 0.34, "delay": 0.09 },
+      { "type": "noise", "hpf": 5600, "decay": 0.6, "gain": 0.2, "delay": 0.16 }
+    ] },
+    "hubcap": { "layers": [
+      { "type": "sine", "hz": 1180, "decay": 0.34, "gain": 0.2 },
+      { "type": "sine", "hz": 1874, "decay": 0.26, "gain": 0.14 },
+      { "type": "sine", "hz": 2930, "decay": 0.16, "gain": 0.09 },
+      { "type": "noise", "hpf": 4200, "decay": 0.03, "gain": 0.16 }
+    ] },
+    "hubcap-settle": { "layers": [
+      { "type": "sine", "hz": 1120, "decay": 0.07, "gain": 0.13 },
+      { "type": "sine", "hz": 1150, "decay": 0.07, "gain": 0.13, "delay": 0.11 },
+      { "type": "sine", "hz": 1190, "decay": 0.06, "gain": 0.12, "delay": 0.2 },
+      { "type": "sine", "hz": 1235, "decay": 0.05, "gain": 0.11, "delay": 0.27 },
+      { "type": "sine", "hz": 1290, "decay": 0.05, "gain": 0.1, "delay": 0.325 },
+      { "type": "sine", "hz": 1350, "decay": 0.18, "gain": 0.09, "delay": 0.37 }
+    ] },
+    "bumper-drop": { "layers": [
+      { "type": "sine", "hz": 410, "decay": 0.2, "gain": 0.2 },
+      { "type": "square", "hz": 645, "decay": 0.09, "lpf": 2200, "gain": 0.07 },
+      { "type": "noise", "bpf": 2300, "q": 1.1, "decay": 0.09, "gain": 0.32 }
+    ] },
+    "car-alarm": { "type": "square", "hz": 880, "decay": 0.3, "lpf": 2600, "gain": 0.09 },
     "siren-whoop": { "type": "square", "hz": 620, "slideTo": 1240, "decay": 0.5, "lpf": 2400, "gain": 0.16 },
     "cuffs": { "layers": [{ "type": "noise", "hpf": 4200, "decay": 0.05, "gain": 0.3 }, { "type": "noise", "hpf": 4200, "decay": 0.05, "gain": 0.3, "delay": 0.12 }] },
     "engine-sputter": { "layers": [{ "type": "sawtooth", "hz": 70, "decay": 0.12, "lpf": 400, "gain": 0.3 }, { "type": "sawtooth", "hz": 60, "decay": 0.14, "lpf": 380, "gain": 0.26, "delay": 0.16 }, { "type": "noise", "lpf": 600, "decay": 0.3, "gain": 0.2, "delay": 0.3 }] }

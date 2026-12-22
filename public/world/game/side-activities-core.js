@@ -54,3 +54,15 @@ export function stepHandheld(run, direction, dt) {
     run.score += 500
   }
 }
+
+/**
+ * Whose bonnet is up: the car you drove in, or else the nearest one that is
+ * yours to take. Traffic rolls past the door all day and is never a customer.
+ */
+export function garageCar(vehicles, current, from, door) {
+  const away = (car, to) => Math.hypot(car.x - to.x, car.z - to.z)
+  const car = current?.kind === 'car' ? current : vehicles
+    .filter((v) => v.kind === 'car' && !v.occupied && !v.traffic && !v.missionId)
+    .sort((a, b) => away(a, from) - away(b, from))[0]
+  return car && away(car, door) <= 30 ? car : null
+}

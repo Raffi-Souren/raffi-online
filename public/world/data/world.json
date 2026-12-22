@@ -839,7 +839,7 @@
       "spawn": {
         "x": 0,
         "z": 30,
-        "yaw": 0
+        "yaw": 3.141592653589793
       }
     },
     {
@@ -861,9 +861,19 @@
       },
       "spawn": {
         "x": 0,
-        "z": 26,
-        "yaw": 0
-      }
+        "z": 31,
+        "yaw": 3.141592653589793
+      },
+      "spots": [
+        {
+          "kind": "penalties",
+          "x": 0,
+          "z": 18,
+          "radius": 3,
+          "label": "KICK",
+          "prompt": "TAKE PENALTIES"
+        }
+      ]
     },
     {
       "id": "barber",
@@ -1496,6 +1506,8 @@
         "id": "heights",
         "name": "Heights Sprint",
         "rival": "Sol",
+        "temper": "clean",
+        "lines": { "rub": ["Hey. New paint.", "I left you room!"], "pass": ["Catch you at the lights.", "Don’t wait up."], "beaten": ["Okay. That was clean."] },
         "paint": "#E16032",
         "pace": 20,
         "prize": 22,
@@ -1505,6 +1517,8 @@
         "id": "waterfront",
         "name": "Waterfront Circuit",
         "rival": "Mina",
+        "temper": "cover",
+        "lines": { "rub": ["That was the gap I closed.", "Rude."], "pass": ["This lane’s taken.", "Mirror, signal, bye."], "beaten": ["Fine. Which side did you go?"] },
         "goldLanes": { "1": 1, "4": -1, "7": 1 },
         "paint": "#B87BEB",
         "pace": 22,
@@ -1516,6 +1530,8 @@
         "id": "expressway",
         "name": "Expressway Midnight Run",
         "rival": "Gus",
+        "temper": "rough",
+        "lines": { "rub": ["There you are.", "Buys me a new door."], "pass": ["Lean on something, kid.", "Heavy car. Heavy foot."], "beaten": ["Good elbows. Respect."] },
         "paint": "#E6B323",
         "pace": 30,
         "prize": 58,

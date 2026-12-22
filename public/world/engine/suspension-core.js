@@ -2,21 +2,23 @@
  * The simulation owns the ground plane. Sprung mass moves relative to it,
  * while the four hubs follow actual tire supports. No clock or renderer.
  * [natural frequency Hz, damping ratio, pitch and roll travel in m at 1 g]
+ * Everyday cars wallow: they heave over in a corner, squat, nod and rock once
+ * more after. The quick ones stay flat, so you can feel which one you took.
  */
 const tuning = {
-  sedan: [1.68, .74, .045, .041],
-  compact: [1.88, .71, .039, .038],
-  wagon: [1.53, .72, .049, .043],
+  sedan: [1.44, .5, .066, .064],
+  compact: [1.7, .56, .052, .052],
+  wagon: [1.32, .48, .07, .068],
   'coupe-sport': [2.16, .79, .033, .029],
   'track-coupe': [2.55, .85, .026, .022],
   'grand-tourer': [1.97, .78, .036, .032],
-  'compliance-sedan': [1.89, .78, .04, .036],
-  'yellow-cab': [1.45, .66, .052, .048],
-  'rideshare-sedan': [1.57, .73, .048, .044],
-  'rideshare-suv': [1.46, .74, .052, .055],
-  pickup: [1.59, .64, .057, .048],
-  van: [1.39, .69, .052, .058],
-  'delivery-truck': [1.32, .68, .056, .061],
+  'compliance-sedan': [1.55, .5, .062, .06],
+  'yellow-cab': [1.26, .44, .074, .074],
+  'rideshare-sedan': [1.38, .5, .066, .066],
+  'rideshare-suv': [1.3, .52, .068, .078],
+  pickup: [1.4, .46, .074, .07],
+  van: [1.24, .5, .068, .08],
+  'delivery-truck': [1.18, .52, .068, .08],
   'box-truck': [1.22, .65, .061, .068],
   bus: [1.08, .73, .064, .071],
 }

@@ -1,9 +1,8 @@
-/* Keep pause, aim and the action button. The corner targets sit on the goal. */
+/* Keep pause. The whole pitch takes the kick: drag, swipe or tap a side. */
 #hud:has(#shootout-view) :is(.hud-top-left,.hud-top-right,.hud-bottom-left,#minimap,#toast,
-  #game-question,#btn-phone,#interaction-prompt,#buttons .tbtn:not(#btn-action),
+  #game-question,#btn-phone,#interaction-prompt,#buttons,#stick-zone,
   #desktop-camera,#desktop-phone,#subtitle.caption) { display: none !important; }
-#hud:has(#shootout-view) #btn-pause { top: calc(10px + var(--safe-t)); }
-#hud:has(#shootout-view) #buttons { display: block; }
+#hud:has(#shootout-view) #btn-pause { top: calc(10px + var(--safe-t)); z-index: 13; }
 #shootout-view {
   position: absolute;
   inset: 0;
@@ -12,6 +11,13 @@
   background: linear-gradient(#08152499, transparent 26%, transparent 71%, #08152480);
   font-variant-numeric: tabular-nums;
   z-index: 12;
+}
+#shot-pad {
+  position: absolute;
+  inset: 0;
+  pointer-events: auto;
+  touch-action: none;
+  cursor: crosshair;
 }
 #shot-score, #shot-hint {
   position: absolute;
@@ -45,7 +51,7 @@
   letter-spacing: .04em;
   box-shadow: 0 0 0 4px #0b182155;
   pointer-events: auto;
-  touch-action: manipulation;
+  touch-action: none;
 }
 #shootout-view button:is(.aim,:hover,:focus-visible) { background: #ffe294; color: #112031; }
 #shootout-view button:disabled { visibility: hidden; }
@@ -64,7 +70,7 @@
 #shootout-view[data-feedback="save"] #shot-hint b { color: var(--amber); }
 @media (max-width: 550px) {
   #shot-score b { display: none; }
-  #shot-hint { bottom: calc(9px + var(--safe-b)); padding: 7px 9px; max-width: calc(100% - 162px); }
+  #shot-hint { bottom: calc(9px + var(--safe-b)); padding: 7px 14px; }
   #shot-hint small { font-size: 12px; }
 }
 @media (max-height: 540px) {

@@ -5,8 +5,11 @@
 import * as THREE from 'three'
 import { hexToRgb } from './state.js'
 import { glazeCabin } from '../gen/vehicle-kit.js'
+import { CRUMPLE_FRAGMENT, CRUMPLE_VERTEX } from './crumple-shader.js'
+import { bumperState, CRUMPLE } from '../game/crumple-core.js'
 
 const DATA_WIDTH = 8
+const HEADLAMP = -2, FRONT_BUMPER = -3, REAR_BUMPER = -4
 const HIDDEN_LAYER = 31
 
 function isVisible(object) {
@@ -85,6 +88,10 @@ function bindPalette(geometry, source) {
     for (const range of ud.lights?.tail || []) setRegion(range, 2)
     setRegion(ud.strobe, 3)
     setRegion(ud.strobeB, 4)
+    // Below zero there is no palette colour, only a part that can break.
+    for (const range of ud.lights?.head || []) if (ud.bumpers) setRegion(range, HEADLAMP)
+    setRegion(ud.bumpers?.front, FRONT_BUMPER)
+    setRegion(ud.bumpers?.rear, REAR_BUMPER)
   }
   geometry.setAttribute('actorRegion', new THREE.Float32BufferAttribute(regions, 2))
 }
@@ -143,7 +150,46 @@ vec3 poseActor(vec3 p, bool isDirection) {
 }
 `
 
-function patchMaterial(material, texture, capacity, depth = false) {
+// Cars only. The same bend feeds the colour and the shadow pass.
+const WRECK_DECLARATIONS = CRUMPLE_VERTEX + `
+uniform sampler2D actorWreck;
+uniform vec2 actorHalf;
+vec4 readWreck(float slot) {
+  return texture2D(actorWreck, vec2((slot + .5) / 2., (actorDataRow + .5) / actorDataHeight));
+}
+vec3 bendActor(vec3 p) {
+  if (actorRig.w < 11.5) return p;
+  vec4 ends = readWreck(0.), rest = readWreck(1.);
+  if (actorRegion.x < -2.5) {
+    bool front = actorRegion.x > -3.5;
+    vec2 pair = front ? ends.xy : ends.zw;
+    p = crumpleBumper(p, mod(front ? rest.z : rest.w, 4.), pair.x > pair.y ? 1. : -1., actorHalf);
+  }
+  return crumpleBody(p, ends, rest, actorHalf);
+}
+`
+
+// A lamp in a folded corner is dead, brakes included. A wheel that has lost
+// its cap is bare black steel.
+const WRECK_COLOR = `
+vCrumple = vec4(0.);
+if (actorRig.w > 9.5 && actorRig.w < 11.5) {
+  vec4 rest = readWreck(1.);
+  float caps = floor((actorRig.z > 0. ? rest.z : rest.w) / 4.);
+  if (actorRig.x > 0. ? mod(caps, 2.) > .5 : caps > 1.5) vColor.rgb = min(vColor.rgb, vec3(.035));
+}
+if (actorRig.w > 11.5) {
+  vec4 ends = readWreck(0.), rest = readWreck(1.);
+  float bent = crumpleEnd(position, ends, actorHalf) + crumpleFlank(position, rest, actorHalf);
+  vCrumple = vec4(position, min(1., bent) * (1. - .8 * smoothstep(1.05, 1.45, position.y)));
+  if ((actorRegion.x > 1.5 && actorRegion.x < 2.5) || (actorRegion.x < -1.5 && actorRegion.x > -2.5)) {
+    vec2 pair = actorRegion.x > 0. ? ends.zw : ends.xy;
+    if ((position.x > 0. ? pair.x : pair.y) >= ${CRUMPLE.lamp}) vColor.rgb *= .07;
+  }
+}
+`
+
+function patchMaterial(material, texture, capacity, depth = false, wreck = null) {
   const priorCompile = material.onBeforeCompile
   const priorKey = material.customProgramCacheKey?.bind(material)
   const cacheKey = priorKey ? priorKey() : ''
@@ -151,16 +197,33 @@ function patchMaterial(material, texture, capacity, depth = false) {
     priorCompile?.call(material, shader, renderer)
     shader.uniforms.actorData = { value: texture }
     shader.uniforms.actorDataHeight = { value: capacity }
-    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\n' + SHADER_DECLARATIONS)
-    shader.vertexShader = shader.vertexShader.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal = poseActor(objectNormal, true);')
-    shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed = poseActor(transformed, false);')
+    if (wreck) {
+      shader.uniforms.actorWreck = { value: wreck.texture }
+      shader.uniforms.actorHalf = { value: wreck.half }
+    }
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\n' + SHADER_DECLARATIONS + (wreck ? WRECK_DECLARATIONS + (depth ? '' : 'varying vec4 vCrumple;\n') : ''))
+    shader.vertexShader = shader.vertexShader.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n' + (wreck
+      ? 'if (actorRig.w > 11.5) objectNormal = crumpleNormal(objectNormal, position, readWreck(0.), readWreck(1.), actorHalf);\n' : '') + 'objectNormal = poseActor(objectNormal, true);')
+    shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + (wreck ? 'transformed = bendActor(transformed);\n' : '') + 'transformed = poseActor(transformed, false);')
     shader.vertexShader = shader.vertexShader.replace('vec3 lowNormal = normal;', 'vec3 lowNormal = poseActor(normal, true);')
     if (!depth) {
-      shader.vertexShader = shader.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\nif (actorRegion.x > -0.5) vColor.rgb = readActor(actorRegion.x).rgb * actorRegion.y;')
+      shader.vertexShader = shader.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\nif (actorRegion.x > -0.5) vColor.rgb = readActor(actorRegion.x).rgb * actorRegion.y;' + (wreck ? WRECK_COLOR : ''))
+      if (wreck) shader.fragmentShader = shader.fragmentShader?.replace('#include <common>', '#include <common>\nvarying vec4 vCrumple;')
+        .replace('#include <color_fragment>', '#include <color_fragment>\n' + CRUMPLE_FRAGMENT)
     }
   }
-  material.customProgramCacheKey = () => `${cacheKey}:raffi-instanced-pose-v3:${depth ? 'depth' : 'colour'}`
+  material.customProgramCacheKey = () => `${cacheKey}:raffi-instanced-pose-v3:${depth ? 'depth' : 'colour'}${wreck ? ':bent' : ''}`
   material.needsUpdate = true
+}
+
+/** Two texels per car: its corners, then its flanks and bumpers. */
+function makeWreckData(ud, capacity) {
+  const values = new Float32Array(2 * capacity * 4)
+  const texture = new THREE.DataTexture(values, 2, capacity, THREE.RGBAFormat, THREE.FloatType)
+  texture.minFilter = texture.magFilter = THREE.NearestFilter
+  texture.generateMipmaps = false
+  texture.needsUpdate = true
+  return { values, texture, half: new THREE.Vector2(ud.width / 2, ud.length / 2), dirty: false }
 }
 
 function createBatch(source, capacity, key, lodIndex = 0) {
@@ -185,13 +248,14 @@ function createBatch(source, capacity, key, lodIndex = 0) {
   const texture = new THREE.DataTexture(values, DATA_WIDTH, capacity, THREE.RGBAFormat, THREE.FloatType)
   texture.minFilter = texture.magFilter = THREE.NearestFilter
   texture.generateMipmaps = false
+  const wreck = rigSource.userData.bumpers ? makeWreckData(rigSource.userData, capacity) : null
   const material = source.material.clone()
   // Three clones data fields, but custom renderer shader hooks must be retained.
   material.onBeforeCompile = source.material.userData.preCSMHook || source.material.onBeforeCompile
   material.customProgramCacheKey = source.material.customProgramCacheKey
   material.vertexColors = true
   material.userData = { ...material.userData, worldRole: null, actorBatchMaterial: true }
-  patchMaterial(material, texture, capacity)
+  patchMaterial(material, texture, capacity, false, wreck)
   const mesh = new THREE.InstancedMesh(geometry, material, capacity)
   mesh.name = `actors:${key}`
   mesh.count = 0
@@ -201,9 +265,20 @@ function createBatch(source, capacity, key, lodIndex = 0) {
   mesh.receiveShadow = true
   mesh.userData.actorBatch = true
   const depthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: material.map, alphaTest: material.alphaTest })
-  patchMaterial(depthMaterial, texture, capacity, true)
+  patchMaterial(depthMaterial, texture, capacity, true, wreck)
   mesh.customDepthMaterial = depthMaterial
-  return { mesh, source, lodIndex, originalMaterial: source.material, sourceVersion: source.material.version, sourceCSM: source.material.defines?.USE_CSM, capacity, values, texture, key, sources: [] }
+  return { mesh, source, lodIndex, originalMaterial: source.material, sourceVersion: source.material.version, sourceCSM: source.material.defines?.USE_CSM, capacity, values, texture, wreck, key, sources: [] }
+}
+
+// Almost every car on the street is whole, so upload only on a change.
+function writeWreck(wreck, body, index) {
+  for (let i = 0; i < 8; i++) {
+    const value = !body ? 0 : i < 6 ? body.zones[i]
+      : bumperState(body, i === 6 ? 'front' : 'rear') + 4 * ((body.lost >> (i === 6 ? 0 : 2)) & 3)
+    if (wreck.values[index * 8 + i] === Math.fround(value)) continue
+    wreck.values[index * 8 + i] = value
+    wreck.dirty = true
+  }
 }
 
 const fallen = new THREE.Matrix4()
@@ -219,7 +294,7 @@ function writeInstance(batch, mesh, index) {
     const tail = hexToRgb('#ff3a2e'), strobe = hexToRgb(ud.strobeColors?.[0] || '#39e6ff'), strobeB = hexToRgb(ud.strobeColors?.[1] || '#39e6ff')
     // A two-colour light bar alternates; a single strobe just blinks.
     const lit = pose[3] ?? 1
-    const [litA, litB] = ud.strobeColors ? (lit === 1 ? [1, 0.06] : [0.06, 1]) : [lit, lit]
+    const [litA, litB] = ud.strobeColors && lit ? (lit === 1 ? [1, 0.06] : [0.06, 1]) : [lit, lit]
     const scale = (rgb, k) => ({ r: rgb.r * k, g: rgb.g * k, b: rgb.b * k })
     palette = [hexToRgb(ud.paint?.[0] || '#ffffff'), hexToRgb(ud.paint?.[1] || '#ffffff'),
       scale(tail, pose[2] ?? 0.35), scale(strobe, litA), scale(strobeB, litB)]
@@ -235,6 +310,7 @@ function writeInstance(batch, mesh, index) {
   if (ud.suspension) batch.values.set(ud.suspension.travel, offset + 20)
   batch.values.set(pose, offset + 24)
   batch.values.set(ud.instanceBody || [0, 0, 0, 0], offset + 28)
+  if (batch.wreck) writeWreck(batch.wreck, ud.crumple, index)
   const fall = ud.knockdown?.pose
   if (fall) {
     // The instanced stand-in stays visible while the full skeleton streams
@@ -262,6 +338,7 @@ export function createActorBatcher(scene, { capacity = 128 } = {}) {
   const destroyBatch = (batch) => {
     scene.remove(batch.mesh)
     batch.texture.dispose()
+    batch.wreck?.texture.dispose()
     batch.mesh.geometry.dispose()
     batch.mesh.material.dispose()
     batch.mesh.customDepthMaterial.dispose()
@@ -360,6 +437,10 @@ export function createActorBatcher(scene, { capacity = 128 } = {}) {
         batch.mesh.visible = count > 0
         if (!count) continue
         batch.texture.needsUpdate = true
+        if (batch.wreck?.dirty) {
+          batch.wreck.texture.needsUpdate = true
+          batch.wreck.dirty = false
+        }
         batch.mesh.instanceMatrix.needsUpdate = true
         batch.mesh.computeBoundingSphere()
         stats.visible += count

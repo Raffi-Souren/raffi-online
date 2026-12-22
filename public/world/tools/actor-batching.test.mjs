@@ -180,3 +180,52 @@ test('removing an actor parent group also unregisters its nested actors', () => 
   assert.equal(batchMeshes(scene).length,0)
   batcher.dispose()
 })
+
+test('each batched car carries its own dents, and a repair clears them', () => {
+  const scene = new THREE.Scene()
+  const [a, b] = [1, 2].map(seed => makeVehicle(vehicles, 'yellow-cab', seed, material, atlas, {}))
+  scene.add(a, b)
+  const batcher = createActorBatcher(scene)
+  batcher.update()
+  const instance = batchMeshes(scene)[0]
+  const shader = { uniforms: {}, vertexShader: '#include <common>\n#include <beginnormal_vertex>\n#include <begin_vertex>\n#include <color_vertex>',
+    fragmentShader: '#include <common>\n#include <color_fragment>' }
+  instance.material.onBeforeCompile(shader, {})
+  const wreck = shader.uniforms.actorWreck.value
+  assert.ok(wreck.image.data.every(value => value === 0), 'every car starts whole')
+  const uploads = wreck.version
+  batcher.update()
+  assert.equal(wreck.version, uploads, 'whole cars never upload again')
+  b.userData.crumple = { zones: [.7, .1, 0, 0, 0, .4], lost: 256 }
+  batcher.update()
+  const row = i => Array.from(wreck.image.data.slice(i * 8, i * 8 + 8), value => +value.toFixed(3))
+  assert.deepEqual(row(0), [0, 0, 0, 0, 0, 0, 0, 0])
+  assert.deepEqual(row(1), [.7, .1, 0, 0, 0, .4, 2, 0])
+  assert.equal(wreck.version, uploads + 1)
+  assert.deepEqual(shader.uniforms.actorHalf.value.toArray(), [a.userData.width / 2, a.userData.length / 2])
+  assert.match(shader.vertexShader, /transformed = bendActor\(transformed\);\s*transformed = poseActor/, 'bent before the chassis tilts')
+  assert.match(shader.fragmentShader, /vCrumple/)
+  const shadow = { uniforms: {}, vertexShader: '#include <common>\n#include <begin_vertex>' }
+  instance.customDepthMaterial.onBeforeCompile(shadow, {})
+  assert.match(shadow.vertexShader, /bendActor/, 'the shadow is bent too')
+  // Front bumper hanging, both front caps gone, one at the back.
+  b.userData.crumple = { zones: [0, 0, 0, 0, 0, 0], lost: 1 | 2 | 8 }
+  batcher.update()
+  assert.deepEqual(row(1).slice(6), [4 * 3, 4 * 2], 'the wheels ride along with the bumper')
+  b.userData.crumple = null
+  batcher.update()
+  assert.deepEqual(row(1), [0, 0, 0, 0, 0, 0, 0, 0])
+  batcher.dispose()
+})
+
+test('people do not pay for bodywork', () => {
+  const scene = new THREE.Scene()
+  scene.add(makePerson('whole'))
+  const batcher = createActorBatcher(scene)
+  batcher.update()
+  const shader = { uniforms: {}, vertexShader: '#include <common>\n#include <begin_vertex>\n#include <color_vertex>', fragmentShader: '' }
+  batchMeshes(scene)[0].material.onBeforeCompile(shader, {})
+  assert.equal(shader.uniforms.actorWreck, undefined)
+  assert.doesNotMatch(shader.vertexShader, /crumple/i)
+  batcher.dispose()
+})

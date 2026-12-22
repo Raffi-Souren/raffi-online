@@ -39,10 +39,12 @@ test('a battery beacon at each cabinet in one draw, amber until restored, steady
     assert.ok(matrix.elements[13] > high && matrix.elements[13] - high < 0.2)
   })
   cam.reducedMotion = true
-  const night = { lit: [stops[0].relay] }
+  const night = { relays: stops.map(({ relay }) => ({ id: relay })), lit: [stops[0].relay, stops[1].relay], watched: [stops[1].relay] }
   lamps.update(0, night)
   const first = group.instanceColor.array.slice()
-  assert.ok(first[1] > first[0] && first[3] > first[4])
+  assert.ok(first[1] > first[0], 'green where it is safe')
+  assert.ok(first[3] > first[4] * 3, 'red where they are watching')
+  assert.ok(first[6] > first[7] && first[6] < first[7] * 3, 'amber until it is restored')
   lamps.update(1, night)
   assert.deepEqual(group.instanceColor.array, first)
   const disposed = []

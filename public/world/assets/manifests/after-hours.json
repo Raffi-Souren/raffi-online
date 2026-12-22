@@ -8,8 +8,8 @@
   "sources": [
     {
       "path": "gen/mainframe.js",
-      "bytes": 7616,
-      "sha256": "1c64a26d5cc8b1d6380fc76ce07ce238f1a68d3313fbfc05230726aed5d9b1c1"
+      "bytes": 7916,
+      "sha256": "f9088c0b02c54f0e4a029220cd8028e47744521980f529a3293cb0f91a7bad4c"
     },
     {
       "path": "game/signal.css",
@@ -43,13 +43,13 @@
     },
     {
       "path": "game/shootout-view.js",
-      "bytes": 12136,
-      "sha256": "90b6ccbc6186014dbebad77928de18f1b4afb129043b4c8e3f05b802fc8d23ac"
+      "bytes": 15250,
+      "sha256": "9939b2ddb5ecef0a3194d198a2141b87c0f4c88b703aecc5c95bab823a5f5481"
     },
     {
       "path": "game/shootout-view.css",
-      "bytes": 2554,
-      "sha256": "2f38a115b47a910c43b0bc0945f804d468665aa8a17541a47b79331bedcd418f"
+      "bytes": 2575,
+      "sha256": "062d2e2de37212082534d96a8c7cd22389eac3d7873f81aab2e08a6977ca7404"
     },
     {
       "path": "game/passenger.js",

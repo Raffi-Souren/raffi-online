@@ -4,6 +4,7 @@ import test from 'node:test'
 
 import {
   compilePursuitRoster,
+  reconcileRoster,
   canReachForArrest,
   complianceTuning,
   createContactTracker,
@@ -12,6 +13,9 @@ import {
   approachAngles,
   rosterSummary,
   groundUnitNear,
+  leadCar,
+  postSpot,
+  waitsAtPost,
 } from '../game/pursuit-core.js'
 import { LOFT } from '../game/loft-layout-core.js'
 
@@ -256,6 +260,16 @@ test('data mutations alter counts, speeds, radii, and timing', () => {
   assert.equal(tracker.caught, true)
 })
 
+// At Heat 4 and 5 every car held a place in the ring, 11 m or more out, so
+// someone standing still in the middle of it was never arrested.
+test('once you stop, one car of the surround pulls up beside you and the rest hold the ring', () => {
+  const cars = [{ x: 40, z: 0 }, { x: 0, z: 12 }, { x: -30, z: 0 }]
+  assert.equal(leadCar(cars, 0, 0, true), cars[1])
+  assert.equal(leadCar(cars, 0, 0, false), null, 'moving, they all go for the ring')
+  assert.equal(leadCar([], 0, 0, true), null)
+  assert.equal(leadCar([{ x: 5, z: 0 }, { x: -5, z: 0 }], 0, 0, true).x, 5, 'a tie goes to the first called')
+})
+
 test('approachAngles spreads multi-unit box attempts', () => {
   const a = approachAngles(3)
   assert.equal(a.length, 3)
@@ -288,4 +302,56 @@ test('bystanders see officers and patrol cars near them, not drones or units dri
   assert.equal(groundUnitNear([at('foot', 1, 1, { leaving: true })], 0, 0, 7), false)
   assert.equal(groundUnitNear([at('foot', 1, 1, { active: false })], 0, 0, 7), false)
   assert.equal(groundUnitNear([at('drone', 1, 1), at('foot', 40, 40), at('vehicle', -2, 0)], 0, 0, 7), true)
+})
+
+// Outrun once, patrol cars trailed 100 m behind for the rest of BLACKOUT.
+test('a car sent ahead waits near the place, out of sight and apart, until you turn up', () => {
+  const post = { id: 'strip', x: 0, z: 0 }
+  const spots = [{ x: 5, z: 0 }, { x: 0, z: 20 }, { x: 24, z: 0 }, { x: 50, z: 0 }, { x: 90, z: 0 }]
+  assert.equal(postSpot(spots, post), spots[1], 'the nearest that leaves the place itself clear')
+  assert.equal(postSpot(spots, post, { taken: [{ x: 0, z: 24 }] }), spots[2])
+  assert.equal(postSpot(spots, post, { seen: (spot) => spot !== spots[3] }), spots[3])
+  assert.equal(postSpot([spots[0], spots[4]], post), null)
+  const car = { x: 50, z: 0, post }
+  assert.equal(waitsAtPost(car, -200, 0), true)
+  assert.equal(waitsAtPost(car, 120, 0), true)
+  assert.equal(waitsAtPost(car, 85, 0), false, 'you drove past it')
+  assert.equal(waitsAtPost(car, 0, -55), false, 'you are at the relay')
+  assert.equal(waitsAtPost({ ...car, post: null }, -200, 0), false)
+})
+
+test('replacement calls keep the earliest outstanding deadline only while a vehicle slot remains vacant', () => {
+  const three = compilePursuitRoster(npcs, 3)
+  const four = compilePursuitRoster(npcs, 4)
+  const pending = [{ slot: four[0], at: 12 }, { slot: four[2], at: 9 }]
+  const plan = reconcileRoster([], three, pending)
+  assert.deepEqual(plan.spawn, [])
+  assert.deepEqual(plan.refills, [{ slot: three[0], at: 9 }])
+  assert.deepEqual(reconcileRoster([{ id: 'a', kind: 'vehicle' }], three, pending).refills, [])
+  const foot = reconcileRoster([], compilePursuitRoster(npcs, 2), pending)
+  assert.deepEqual(foot.refills, [])
+  assert.equal(foot.spawn[0].kind, 'foot')
+  assert.deepEqual(reconcileRoster([], [], pending).refills, [])
+  assert.deepEqual(pending.map(call => call.at), [12, 9])
+})
+
+test('nobody rams a car that is stopping, sits ahead or has only been noticed', async () => {
+  const { RAM, ramPoint, chasePace } = await import('../game/pursuit-core.js')
+  const you = { x: 0, z: 0, yaw: 0, speed: 20 }
+  const behind = { x: .5, z: -9 }
+  const go = (unit, target = you, tier = 3, time = 10) => ramPoint(unit, target, { tier, time })
+  assert.equal(go(behind, you, RAM.tier - 1), null, 'low Heat only follows')
+  assert.equal(go(behind, { ...you, speed: 3 }), null, 'pull over and they pull in behind')
+  assert.equal(go({ x: 0, z: 8 }), null, 'one that got ahead waits to be passed')
+  assert.equal(go({ x: 0, z: -40 }), null, 'too far back')
+  assert.equal(go({ ...behind, ramAt: 12 }), null, 'one try at a time')
+  const left = go(behind), right = go({ x: -2, z: -4 })
+  assert.ok(left.x > 0 && right.x < 0, 'they go for the corner on their own side')
+  assert.ok(left.z > 0 && left.z < 4, 'aimed at the rear quarter you are about to have there')
+  // Turned a quarter: same place on the car, in the street's terms.
+  const turned = ramPoint({ x: -9, z: -.5 }, { ...you, yaw: Math.PI / 2 }, { tier: 3, time: 10 })
+  assert.ok(Math.abs(turned.x - left.z) < 1e-9 && Math.abs(turned.z + left.x) < 1e-9)
+  assert.equal(chasePace(18, 10, 30), 18, 'close in, nobody has a secret gear')
+  assert.equal(chasePace(18, 80, 8), 18)
+  assert.ok(chasePace(18, 80, 20) > 20 && chasePace(18, 80, 60) <= 18 * 1.3)
 })

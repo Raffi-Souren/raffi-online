@@ -8,7 +8,7 @@
 import * as THREE from 'three'
 import { state, data, bus, clamp } from '../engine/state.js'
 import { powerSnapshot } from '../engine/city-power.js'
-import { endNight, forgetNight, initBlackout, nightOn, nightSnapshot, relayDone, startNight, stepNight } from './blackout.js'
+import { endNight, forgetNight, initBlackout, nightOn, nightSnapshot, relayDone, startNight, stepNight, tailedAt } from './blackout.js'
 import { initParty, partySnapshot, resetParty } from './block-party.js'
 import { setComplianceTier } from './compliance.js'
 import { onComplianceCleared } from './pursuit.js'
@@ -249,10 +249,18 @@ export function noteMissionKick() {
   kickQueued = true
 }
 
+/** The lit spot on the pitch: five kicks whenever you like, with no job to lose. */
+export function penaltyContext() {
+  const spot = !run && state.interior?.spots?.find(item => item.kind === 'penalties')
+  return spot ? { ...spot, kind: 'practice', target: 'shootout' } : null
+}
+
 // Contacts lets a new player try a job's skill without taking a shortcut
 // through the campaign. Keep the street position for saves and the way back.
 export function rehearse(id) {
-  if (run || stationOpen() || state.interior || state.mode !== 'foot') return
+  // Already in the room where it happens: start there, and stay there after.
+  const stay = penaltyContext()?.target === id
+  if (run || stationOpen() || (state.interior && !stay) || state.mode !== 'foot') return
   const mission = data.missions.missions.find(m => m.id === id)
   if (!mission || !['yard-run', 'cold-boot', 'shootout'].includes(id)) return
   // The drill is its own scene. Street chatter from the walk over, such as
@@ -266,9 +274,9 @@ export function rehearse(id) {
     })
     return
   }
-  const { x, z, yaw } = state.player
+  const { x, z, yaw = 0 } = stay ? state.interior.exit : state.player
   startMission(mission, {
-    street: { x, z, yaw }, waypoint: state.navigation.waypoint,
+    stay, street: { x, z, yaw }, waypoint: state.navigation.waypoint,
     objective: document.getElementById('objective')?.textContent, offered,
   })
 }
@@ -380,6 +388,8 @@ function ensureLoaner(mission) {
   )
   if (!vehicle) return
   vehicle.missionId = mission.id
+  // A job's own car stays where the job left it.
+  vehicle.mesh.userData.gives = false
   deps.vehicles.push(vehicle)
   loaners.set(mission.id, vehicle)
 }
@@ -512,6 +522,7 @@ export function updateMissions(dt) {
   if (nightOn()) {
     if (!actor.room) stepNight(dt, run, actor)
     actor.compliance = state.compliance.tier
+    actor.tailed = tailedAt(actor)
   } else if (run.station?.type !== 'load' || run.station.cleared) stepCourier(run, player.vehicle, dt)
   const events = stepMissionRun(run, actor, dt)
   state.mission.elapsed = run.elapsed
@@ -734,8 +745,8 @@ function teardownRun() {
   clearPassenger()
   endNight(run, false)
   if (mission?.forceNight) forceNight(false)
-  // A street job that ends inside a shop leaves you there.
-  if (state.interior && !(run && sideRoom())) exitInterior()
+  // A street job that ends inside a shop leaves you there, and so do kicks taken from the spot.
+  if (state.interior && !(run && (sideRoom() || run.practice?.stay))) exitInterior()
   run = null
   state.mission.active = null
   state.mission.data = null
@@ -838,10 +849,9 @@ function clearPassenger() {
 function spawnShootoutActors(current) {
   if (!current.customs.some(item => item.handler === 'penaltyShootout')) return
   openShootoutView(deps.scene, lane => {
-    if (!missionWantsAction() || run.customState.shootout?.phase === 'resolve') return
-    aimLane = lane
+    if (!aimAt(lane)) return
     kickQueued = true
-  })
+  }, aimAt)
 }
 
 // One instanced floor and one for the crossed hazard markings. The floor is
@@ -898,9 +908,16 @@ function clearSensors() {
   sensorTiles = null
 }
 
-export function noteAimLane(lane) {
-  if (!missionWantsAction() || kickQueued || run.customState.shootout?.phase === 'resolve' || Math.abs(lane) < .25) return
+/** The corner the next kick goes to: -1 left, 1 right, 0 for neither. False once the ball is away. */
+function aimAt(lane) {
+  if (!missionWantsAction() || kickQueued || run.customState.shootout?.phase === 'resolve') return false
   aimLane = Math.sign(lane)
+  return true
+}
+
+/** Keys and the stick: letting go keeps the last side picked. */
+export function noteAimLane(lane) {
+  if (Math.abs(lane) >= .25) aimAt(lane)
 }
 
 let finale = null

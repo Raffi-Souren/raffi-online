@@ -5,7 +5,7 @@ import * as THREE from 'three'
 import { createFixedClock } from '../engine/fixed-step.js'
 import { trafficBodiesOverlap } from '../game/traffic-core.js'
 import {
-  readStreetRecord, settleStreet, startStreet, stepStreet, streetCourse,
+  readStreetRecord, settleStreet, shoveRival, startStreet, stepStreet, streetCourse,
   streetCue, streetGrid, streetPose,
 } from '../game/street-race-core.js'
 
@@ -121,6 +121,126 @@ test('the rival passes an obstruction, waits for a blocked lane, and leaves the 
   assert.equal(run.place, 2)
   assert.equal(run.rival.speed, 0)
   assert.deepEqual(startStreet(sprint, grid).rival.splits, [])
+})
+
+// Hold station beside the rival at `side` metres from their lane and see what they do.
+function alongside(course, side, seconds = 4) {
+  const line = streetGrid(course, () => true)
+  const run = startStreet(course, line)
+  const car = { ...line.player, ...streetPose(course, run.rival.distance, side), pedal: 1, speed: 20, damage: 0 }
+  Object.assign(run, { x: car.x, z: car.z })
+  let touches = 0, widest = 0, last = false
+  for (let i = 0; i < seconds / dt; i++) {
+    const beside = streetPose(course, run.rival.distance, side)
+    Object.assign(car, beside, { speed: run.rival.speed })
+    stepStreet(run, car, dt, p => trafficBodiesOverlap(p, { ...car, width: 1.9, length: 4.6 }, .1) ? { racer: true, speed: car.speed } : false)
+    if (run.hit?.racer && !last) touches++
+    last = !!run.hit?.racer
+    widest = Math.max(widest, Math.abs(run.rival.offset - 1.8))
+    if (!run.splits.length && course.gates[0].distance - run.rival.distance < 30) break
+  }
+  return { run, touches, widest }
+}
+
+test('only the rough one leans on you, on either side and right up to the kerb', () => {
+  const [sol, mina, gus] = courses
+  assert.deepEqual([sol.temper, mina.temper, gus.temper], ['clean', 'cover', 'rough'])
+  for (const side of [2.8, -2.6]) {
+    assert.equal(alongside(sol, side).touches, 0, 'a clean driver leaves you room')
+    assert.equal(alongside(mina, side).touches, 0)
+    const { run, touches, widest } = alongside(gus, side)
+    assert.equal(run.stage, 'racing')
+    assert.ok(touches > 0, 'comes over at ' + side)
+    assert.ok(touches < 12, 'and lets go between tries')
+    assert.ok(run.rival.speed > 10, 'without stopping the race')
+    assert.ok(widest + .95 <= gus.gates[0].halfWidth, 'never over the kerb')
+  }
+})
+
+test('a rear hit pushes forward, never sideways, and opening a gap causes no blow', () => {
+  for (const speed of [6, 30]) {
+    const run = startStreet(sprint, grid)
+    const car = { ...streetPose(sprint, run.rival.distance + 4.5), speed, pedal: 1 }
+    Object.assign(run, { x: car.x, z: car.z })
+    run.rival.speed = 20
+    stepStreet(run, car, dt, () => ({ racer: true, speed }))
+    const { normal, closing } = run.hit
+    const sin = Math.sin(car.yaw), cos = Math.cos(car.yaw)
+    assert.ok(normal && Math.abs(normal.x + sin) < 1e-6 && Math.abs(normal.z + cos) < 1e-6)
+    if (speed < 20) assert.ok(closing > 13 && closing < 15)
+    else assert.equal(closing, 0)
+  }
+})
+
+test('a rival stops for walkers without sending them through the car damage system', () => {
+  const run = startStreet(sprint, grid)
+  run.rival.speed = 15
+  stepStreet(run, { ...grid.player, speed: 20, pedal: 1 }, dt, () => ({ body: { tag: 'pedestrian' } }))
+  assert.equal(run.rival.speed, 0)
+  assert.equal(run.hit, null)
+})
+
+test('Gus leaning on the player earns the same rub once even when both report it', async t => {
+  const { initStreetRaces } = await import('../game/street-race.js')
+  const { spawnVehicle, player } = await import('../game/player.js')
+  const { initCrashes } = await import('../game/crashes.js')
+  const scene = new THREE.Scene()
+  const materials = { actor: new THREE.MeshStandardMaterial() }
+  const car = spawnVehicle(scene, materials, atlas, 'grand-tourer', 0, 0, 0, 'crib')
+  const previous = player.vehicle
+  const doc = globalThis.document
+  globalThis.document = { getElementById: () => null }
+  initCrashes({ scene, vehicles: [car] })
+  const race = initStreetRaces({
+    scene, graph: city.graph, vehicles: [car], materials, atlas, collision,
+    available: () => true, reset() {}, mount(v, pose) { player.vehicle = v; Object.assign(v, pose) },
+    title: {}, hint: {}, clock: {}, split: {},
+    hud: { dataset: {}, setAttribute() {}, toggleAttribute() {} },
+  })
+  t.after(() => {
+    race.clear()
+    player.vehicle = previous
+    initCrashes(null)
+    if (doc) globalThis.document = doc
+    else delete globalThis.document
+  })
+  race.list()[2].start(false, car)
+  const course = courses[2]
+  for (let i = 0; i < 240 && !race.snapshot().rubs; i++) {
+    const r = race.snapshot().rival
+    Object.assign(car, streetPose(course, r.distance, 3.1), { speed: r.speed, pedal: 1 })
+    car.mesh.position.set(car.x, 0, car.z)
+    car.mesh.rotation.y = car.yaw
+    race.update(dt)
+  }
+  assert.ok(car.lateral > 0, 'Gus should push outwards')
+  assert.equal(race.snapshot().rubs, 1)
+  const bump = () => race.rivalCar().mesh.userData.struck({ push: { x: 0, z: 0 }, spin: 0 }, car, 'player')
+  bump()
+  assert.equal(race.snapshot().rubs, 1)
+  for (let i = 0; i < 24; i++) race.update(dt)
+  bump()
+  assert.equal(race.snapshot().rubs, 2, 'a later contact still counts')
+})
+
+test('a shoved rival loses the line, gathers it up and goes back to a lane', () => {
+  const [course] = courses
+  const line = streetGrid(course, () => true)
+  const run = startStreet(course, line)
+  const car = { ...line.player, pedal: 1, damage: 0 }
+  for (let i = 0; i < 60; i++) stepStreet(run, car, dt)
+  const { yaw, speed } = run.rival
+  shoveRival(run, { x: Math.cos(yaw) * 5, z: -Math.sin(yaw) * 5 }, 1.4)
+  assert.ok(run.rival.slide > 4.9 && run.rival.twist > .3)
+  stepStreet(run, car, dt)
+  let out = 0
+  for (let i = 0; i < 180; i++) { stepStreet(run, car, dt); out = Math.max(out, run.rival.offset) }
+  assert.ok(out > 1, 'thrown across the road')
+  assert.ok(Math.min(Math.abs(run.rival.offset), Math.abs(run.rival.offset - 3.6)) < .05, 'back in a lane')
+  assert.ok(Math.abs(run.rival.twist) < .01 && run.rival.speed > speed)
+  shoveRival(run, { x: 1e6, z: 1e6 }, 1e6)
+  for (let i = 0; i < 30; i++) stepStreet(run, car, dt)
+  assert.ok(Number.isFinite(run.rival.x) && Math.abs(run.rival.offset - 1.8) + .95 <= course.gates[0].halfWidth)
 })
 
 const clamp = (value, min = -1) => Math.min(1, Math.max(min, value))

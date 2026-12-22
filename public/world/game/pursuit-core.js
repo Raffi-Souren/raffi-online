@@ -181,7 +181,78 @@ export function stepNoContactDecay(state, {
   return { noContactSeconds: noContact, decaySeconds: decay, tier: nextTier, decayed }
 }
 
+/**
+ * A surround is a ring, and nobody makes an arrest from the ring: once you
+ * have stopped, the nearest car leaves it and pulls up beside you.
+ */
+export function leadCar(cars, x, z, stopped) {
+  let lead = null, nearest = Infinity
+  for (const car of stopped ? cars : []) {
+    const d = Math.hypot(car.x - x, car.z - z)
+    if (d < nearest) { nearest = d; lead = car }
+  }
+  return lead
+}
+
+/**
+ * Radioing ahead, in metres: a car this far `behind` you may be sent to wait
+ * `near` to `far` from where they expect you, no more than `cars` of them, and
+ * sets off once you are within `wake` of the place or `spot` of the car itself.
+ */
+export const POST = { behind: 120, near: 16, far: 70, cars: 2, wake: 60, spot: 40 }
+
+/** Whether a car waiting at its post still has nobody to go after. */
+export const waitsAtPost = (car, x, z) =>
+  !!car.post && Math.hypot(car.post.x - x, car.post.z - z) > POST.wake && Math.hypot(car.x - x, car.z - z) > POST.spot
+
+/** Where to wait: the spot nearest the post that is not on top of it, taken, or in view. Null when there is none. */
+export function postSpot(spots, post, { taken = [], seen = () => false } = {}) {
+  let best = null, nearest = Infinity
+  for (const spot of spots) {
+    const d = Math.hypot(spot.x - post.x, spot.z - post.z)
+    if (d < POST.near || d > POST.far || d >= nearest || seen(spot)) continue
+    if (taken.some((other) => Math.hypot(other.x - spot.x, other.z - spot.z) < 12)) continue
+    nearest = d; best = spot
+  }
+  return best
+}
+
 /** Evenly spaced approach angles for multi-unit box attempts. */
+export const RAM = {
+  tier: 3,        // below this they only follow
+  playerSpeed: 6, // m/s: nobody rams a car that is stopping
+  reach: 16,      // how close before one goes for it
+  wait: 2.6,      // seconds between one car's tries
+  closing: 6.5,   // m/s it leans in with
+}
+
+/**
+ * Should this patrol car lean on you now, and where? They go for the back
+ * corner on their own side: a tap there steps the tail out, which stops a car
+ * without anybody hitting anything head on. Null to keep following.
+ */
+export function ramPoint(unit, target, { tier, time }) {
+  if (tier < RAM.tier || !(Math.abs(target.speed) > RAM.playerSpeed) || time < (unit.ramAt || 0)) return null
+  const dx = unit.x - target.x, dz = unit.z - target.z
+  if (Math.hypot(dx, dz) > RAM.reach) return null
+  const sin = Math.sin(target.yaw), cos = Math.cos(target.yaw)
+  // Only from behind or alongside. One that has got ahead waits to be passed.
+  if (dx * sin + dz * cos > 2.5) return null
+  const side = dx * cos - dz * sin >= 0 ? 1 : -1
+  const lead = .18 * target.speed
+  return {
+    x: target.x + sin * (lead - 1.7) + cos * side * .8,
+    z: target.z + cos * (lead - 1.7) - sin * side * .8,
+    speed: Math.abs(target.speed), press: RAM.closing,
+  }
+}
+
+/** Left behind, a patrol car digs deeper than its usual pace, but never past yours by much. */
+export function chasePace(cruise, distance, playerSpeed) {
+  if (distance < 20 || !(playerSpeed > cruise - 3)) return cruise
+  return Math.min(cruise * 1.3, playerSpeed + 3)
+}
+
 export function approachAngles(count, baseYaw = 0) {
   const n = Math.max(0, Math.floor(count))
   if (n === 0) return []
@@ -248,9 +319,10 @@ export function rosterSummary(roster) {
  * needed); slots nobody fills are new arrivals; the rest head off. Nobody
  * vanishes in plain sight and nobody appears out of nowhere.
  * @param units [{ id, kind, leaving }]
- * @returns {{ keep: Array<{ id, slot }>, spawn: object[], leave: Array<string|number> }}
+ * @param pending Replacement calls for wrecked units, with their due times.
+ * @returns {{ keep: Array<{ id, slot }>, spawn: object[], leave: Array<string|number>, refills: Array<{ slot, at }> }}
  */
-export function reconcileRoster(units, roster) {
+export function reconcileRoster(units, roster, pending = []) {
   const order = [...units.filter((unit) => !unit.leaving), ...units.filter((unit) => unit.leaving)]
   const taken = new Set()
   const keep = [], spawn = []
@@ -259,7 +331,16 @@ export function reconcileRoster(units, roster) {
     if (unit) { taken.add(unit.id); keep.push({ id: unit.id, slot }) } else spawn.push(slot)
   }
   const leave = units.filter((unit) => !taken.has(unit.id) && !unit.leaving).map((unit) => unit.id)
-  return { keep, spawn, leave }
+  // A pending replacement reserves one vacancy in the new tier, retaining
+  // its deadline but taking the new assignment. Cancel any surplus calls.
+  const refills = []
+  for (const call of [...pending].sort((a, b) => a.at - b.at)) {
+    const index = spawn.findIndex(slot => slot.kind === call.slot.kind)
+    if (index < 0) continue
+    const [slot] = spawn.splice(index, 1)
+    refills.push({ slot, at: call.at })
+  }
+  return { keep, spawn, leave, refills }
 }
 
 /**

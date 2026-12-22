@@ -121,14 +121,14 @@ export function feelProp(collider, normalX, normalZ, impact, driven = false) {
 }
 
 /** A car's speed into a wall or another body, from stepVehicle's lastImpact. */
-export function feelCarImpact(impact, vehicle) {
+export function feelCarImpact(impact, vehicle, struck = false) {
   if (!(impact > 2)) return
   const now = state.time
   if (recent(feelState.lastImpactEvent, now, 0.35)) return
   feelState.lastImpactEvent = { impact, time: now }
   feelState.events++
   shake(Math.max(0.05, Math.min(0.6, impact * 0.05)))
-  bus.emit('impact', { kind: 'car', speed: impact })
+  bus.emit('impact', { kind: 'car', speed: impact, struck })
   if (vehicle && impact > 4 && motionAllowed()) {
     bus.emit('impact-dust', vehicle)
   }

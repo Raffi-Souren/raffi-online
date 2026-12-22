@@ -58,6 +58,9 @@ test('BLACKOUT holds each relay until solved, a fresh chase cancels early escape
     const compliance = index === 4 ? 2 : 0
     const pass = speed => stepMissionRun(run, { mode: 'vehicle', x, z, speed, compliance }, 1)
     if (index === 4) assert.ok(run.completedKinds.includes('evade'))
+    const tailed = stepMissionRun(run, { mode: 'vehicle', x, z, speed: 0, compliance, tailed: true, ask: stopKey('route', index) }, 1)
+    assert.equal(tailed.some(event => event.type === 'station'), false, 'not with a patrol behind you, even if you ask')
+    assert.ok(!run.station?.open)
     assert.equal(pass(PARKED_SPEED + .01).some(event => event.type === 'station'), false, 'no drive-by')
     assert.equal(pass(PARKED_SPEED)[0].station.type, type)
     const time = run.elapsed

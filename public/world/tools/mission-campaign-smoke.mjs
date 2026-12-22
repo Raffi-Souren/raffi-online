@@ -545,6 +545,52 @@ try {
   assert.deepEqual(snap.available, ['escort'])
   assert.equal(snap.offered, 'escort')
 
+  // Walk back in with the job done. The way out is offered on arrival, the lit
+  // spot takes penalties, and a drag shoots them as at the bedroom hoop.
+  const prompted = text => page.waitForFunction(text => {
+    const prompt = document.querySelector('#interaction-prompt')
+    return prompt.classList.contains('show') && prompt.textContent.includes(text)
+  }, text)
+  const inRoom = id => page.waitForFunction(id => window.RAFFI_WORLD.interiorSnapshot().active === id, id)
+  await page.evaluate(() => window.RAFFI_WORLD.teleport(-420, 120))
+  await prompted('ENTER THE BOWL')
+  await pressKey(page, 'e')
+  await inRoom('pitch')
+  await prompted('EXIT')
+  await page.waitForFunction(() => document.querySelector('#minimap-label').textContent === 'EXIT')
+  assert.equal(await page.locator('#objective').isHidden(), true, 'a street errand is not this room’s business')
+  await clubShot('pitch-exit')
+  // Supplying an altitude here would leave the free camera enabled for the rest of the campaign.
+  await page.evaluate(() => window.RAFFI_WORLD.teleport(0, 18))
+  await prompted('TAKE PENALTIES')
+  await pressKey(page, 'e')
+  await page.waitForSelector('#shootout-view[data-phase="aim"]')
+  for (let goals = 1; goals <= 3; goals++) {
+    const { width, height } = page.viewportSize()
+    const { dive } = (await page.evaluate(() => window.RAFFI_WORLD.missionSnapshot())).shootout
+    await page.mouse.move(width / 2, height * .8)
+    await page.mouse.down()
+    await page.mouse.move(width / 2 - dive * width * .28, height * .6, { steps: 4 })
+    await page.waitForFunction(side => document.querySelector('#shot-hint small').textContent === 'Let go to shoot ' + side, dive < 0 ? 'right' : 'left')
+    await page.mouse.up()
+    if (goals < 3) await page.waitForFunction(goals => {
+      const shot = window.RAFFI_WORLD.missionSnapshot().shootout
+      return shot?.scored === goals && shot.phase === 'aim'
+    }, goals)
+  }
+  await page.waitForSelector('#shootout-view', { state: 'detached' })
+  snap = await page.evaluate(() => window.RAFFI_WORLD.missionSnapshot())
+  assert.equal(snap.interior, 'pitch', 'penalties end where you took them')
+  assert.equal(snap.active, null)
+  assert.equal(snap.offered, 'escort')
+  await prompted('TAKE PENALTIES')
+  await page.evaluate(() => window.RAFFI_WORLD.teleport(0, 31))
+  await prompted('EXIT')
+  await pressKey(page, 'e')
+  await inRoom(null)
+  assert.equal(await page.evaluate(async () => (await import('/world/engine/debug.js')).debugState.fly),
+    false, 'leaving the pitch must return to the player camera')
+
   // ESCORT
   await startOfferedAndAccept(page, 'escort')
   const escort = missions.missions.find((item) => item.id === 'escort').objectives[0]

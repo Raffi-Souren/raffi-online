@@ -1,3 +1,24 @@
+/** Lit block letters. Each bright run on a row is a single quad from the shared atlas. */
+export function marquee(set, atlas, rows, { x = 0, y, z, unit, color, faces = 'south' }) {
+  const side = faces === 'south' ? 1 : -1
+  for (const [i, row] of rows.entries()) {
+    for (const { index, 0: run } of row.matchAll(/#+/g)) {
+      set.emissive.billboard({
+        x: x + side * (index + (run.length - row.length) / 2) * unit, y: y + (2 - i) * unit, z,
+        w: run.length * unit, h: unit * .92, color, ry: side > 0 ? 0 : Math.PI, rect: atlas.uv('white'), emissive: true,
+      })
+    }
+  }
+}
+
+export const EXIT_SIGN = [
+  '### #...# ### #####',
+  '#.. .#.#. .#. ..#..',
+  '### ..#.. .#. ..#..',
+  '#.. .#.#. .#. ..#..',
+  '### #...# ### ..#..',
+]
+
 /**
  * Cold Boot, the tape vault below the station. Work lights, monitors and
  * bounce on the floor use the shared unlit atlas stream so even the phone
@@ -19,15 +40,6 @@ export function furnishMainframe(set, atlas, colliders, bounds) {
     set.alpha.plane({ x, y: .052, z, w, d, color: '#ffffff', rect: atlas.uv('warm-pool'), emissive: true })
   const solid = (x, z, w, d, height, tag) =>
     colliders.push({ type: 'box', x, z, hx: w / 2, hz: d / 2, height, tag })
-  // Each bright run on a row is a single quad from the same atlas.
-  const marquee = (rows, y, z, unit, side) => {
-    for (const [i, row] of rows.entries()) {
-      for (const { index, 0: run } of row.matchAll(/#+/g)) {
-        const x = index + (run.length - row.length) / 2
-        panel(side * x * unit, y + (2 - i) * unit, z, run.length * unit, unit * .92, lamp, side > 0 ? 0 : Math.PI)
-      }
-    }
-  }
 
   // Steel ribs and recessed luminaires are visible only from below. The
   // overhead camera can see every pad, even when looking through the roof.
@@ -99,13 +111,7 @@ export function furnishMainframe(set, atlas, colliders, bounds) {
     panel(side * 1.2, 2.46, door - .05, .38, 1.64, ink, Math.PI)
   }
   panel(0, 4.4, door, 5, .22, lamp, Math.PI)
-  marquee([
-    '### #...# ### #####',
-    '#.. .#.#. .#. ..#..',
-    '### ..#.. .#. ..#..',
-    '#.. .#.#. .#. ..#..',
-    '### #...# ### ..#..',
-  ], 5.42, door, .24, -1)
+  marquee(set, atlas, EXIT_SIGN, { y: 5.42, z: door, unit: .24, color: lamp, faces: 'north' })
   pool(0, door - 1, 11, 7)
 
   // The master tape machine is the landmark from the door. Real open
@@ -153,13 +159,13 @@ export function furnishMainframe(set, atlas, colliders, bounds) {
   box(0, .92, -4.34, 6.38, .07, .06, amber, true)
   box(0, 3.07, -6.18, 6.4, .13, 2, amber, true)
   box(0, 3.6, -5.86, 3.1, .94, .26, ink, true)
-  marquee([
+  marquee(set, atlas, [
     '#...# #...# #### ###.',
     '##.## ##..# #... #..#',
     '#.#.# #.#.# ###. ###.',
     '#...# #..## #... #.#.',
     '#...# #...# #... #..#',
-  ], 3.6, -5.7, .125, 1)
+  ], { y: 3.6, z: -5.7, unit: .125, color: lamp })
   panel(0, 2.06, -5.21, 6.13, 1.56, ink)
   panel(0, 2.06, -5.18, 3.58, 1.32, '#16484d')
   for (let i = -19; i <= 19; i++) {

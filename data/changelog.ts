@@ -31,6 +31,22 @@ export const CHANGE_KINDS: Record<ChangeKind, { mark: string; label: string }> =
 
 export const CHANGELOG: readonly ChangeDay[] = [
   {
+    date: "2026-12-22",
+    changes: [
+      { kind: "fix", text: "Skip a Blackout light show and the next instrument still comes in on beat. A change in Heat no longer calls in an extra cruiser.", open: "world" },
+      { kind: "fix", text: "Rear bumps push you down the road, loose parts come off the corner you hit and either racer can earn the contact bonus.", open: "world" },
+      { kind: "new", text: "Take penalties at The Bowl the way you shoot hoops in the room: drag to aim, let go to shoot, or tap a side. Step on the lit spot for five kicks any time.", open: "world" },
+      { kind: "fix", text: "Every room in Raffi World shows its way out. The map draws the room you are in with its exit, and the pitch has a lit tunnel where you walk in.", open: "world" },
+      { kind: "new", text: "Crashes leave a mark on every car now. Noses fold, lamps go out, bumpers drop and hubcaps roll away. Hit a parked car and it slides into the next one with its alarm going.", open: "world" },
+      { kind: "new", text: "From three bars of Heat, police go for your back corner to spin you out. Sirens bend as they pass, and a cruiser that hits too hard is out of the chase until another one comes.", open: "world" },
+      { kind: "new", text: "Street races have contact. Sol leaves you room, Mina covers your line and Gus comes over on your door. Trade paint, still finish, and the payout is a little better.", open: "world" },
+      { kind: "tweak", text: "Cabs, wagons and vans ride on softer springs. They heave over in a corner, nod when you brake and rock back after. The quick cars still sit flat.", open: "world" },
+      { kind: "fix", text: "The garage no longer takes a passing cab for your car, so street races start when you press the button. Repaint bays are marked out in fresh paint instead of a black square.", open: "world" },
+      { kind: "tweak", text: "Blackout listens now. Arrive loud and the block lights up watched: no cooling, no cover, and patrols waiting at your next relay. Roll in quietly to shake one off, or repaint the car and lose them all.", open: "world" },
+      { kind: "fix", text: "At high Heat, patrol cars no longer jam each other at a corner or park in a ring just out of reach. Stop moving and one pulls up beside you.", open: "world" },
+    ],
+  },
+  {
     date: "2026-12-21",
     changes: [
       { kind: "fix", text: "Parked cars leave room to turn at intersections. Your map pin stays put when Heat rises. Clear it to get directions to a repaint shop.", open: "world" },

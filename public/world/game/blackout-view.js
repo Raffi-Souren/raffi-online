@@ -2,7 +2,7 @@
 import * as THREE from 'three'
 import { cam } from '../engine/camera.js'
 import { feedDistrict, updateCityPower } from '../engine/city-power.js'
-import { isLit } from './blackout-core.js'
+import { isLit, isWatched } from './blackout-core.js'
 import { lensAt, openPanel } from './panel.js'
 
 /** One camera-facing glow per cabinet, batched together. No lights or textures to load. */
@@ -35,6 +35,7 @@ export function makeRelayLamps(stops) {
   group.name = 'relay-beacons'
   const amber = new THREE.Color('#ff9d25')
   const online = new THREE.Color('#71ffbf')
+  const watched = new THREE.Color('#ff4a3d')
   const light = new THREE.Color()
   stops.forEach(({ cabinet }, index) => {
     group.setMatrixAt(index, new THREE.Matrix4().makeTranslation(cabinet.x, 1.96, cabinet.z))
@@ -45,7 +46,7 @@ export function makeRelayLamps(stops) {
     update(time, night) {
       stops.forEach(({ relay }, index) => {
         const pulse = cam.reducedMotion ? 1 : 0.86 + 0.24 * Math.sin(time * 3 + index)
-        group.setColorAt(index, isLit(night, relay) ? online : light.copy(amber).multiplyScalar(pulse))
+        group.setColorAt(index, isWatched(night, relay) ? light.copy(watched).multiplyScalar(pulse) : isLit(night, relay) ? online : light.copy(amber).multiplyScalar(pulse))
       })
       if (group.instanceColor) group.instanceColor.needsUpdate = true
     },
