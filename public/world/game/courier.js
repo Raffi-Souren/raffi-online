@@ -5,13 +5,13 @@ import { queueDialogue } from './dialogue.js'
 import { data, device, state } from '../engine/state.js'
 import { input } from '../engine/input.js'
 
-// What the engineer can ask for: any music station you have, never talk.
+// What the engineer can ask for: any music station you have, never talk or one of your tapes.
 function radioNow() {
   const stations = data.radio?.stations || []
   return {
     on: !!state.radio?.on,
     station: stations[state.radio?.stationIndex]?.id || null,
-    choices: stations.filter(station => station.unlocked && !station.talkStation).map(station => station.id),
+    choices: stations.filter(station => station.unlocked && !station.talkStation && !station.hostMixes).map(station => station.id),
   }
 }
 

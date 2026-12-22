@@ -4,7 +4,8 @@
  * Two instanced meshes draw every tape (shell and label), so the whole set
  * costs two draw calls. Walking or riding within reach picks one up: a pop,
  * the pickup sound, a count, and the Lab's Tape Shelf marks it found. The
- * first find unlocks BADCO FM; after that the rest show on the minimap.
+ * first find opens the tape deck on your radio, where every tape you have is its
+ * own stop; after that the rest show on the minimap.
  */
 
 import * as THREE from 'three'
@@ -45,7 +46,7 @@ export function initTapes(scene) {
   publishMarkers()
 }
 
-/** BADCO FM opens with the first tape; saves loaded later keep it open. */
+/** The tape deck opens with the first tape; saves loaded later keep it open. */
 export function applyTapeUnlocks() {
   if (!found.size) return
   for (const station of data.radio?.stations || []) if (station.hostMixes) station.unlocked = true
@@ -106,9 +107,12 @@ function pickUp(tape) {
   publishMarkers()
   bus.emit('tape-found', { count: result.count, total })
   toast(first
-    ? `TAPE FOUND · ${tape.title} · 1/${total} · BADCO FM is on the radio now`
-    : `TAPE ${result.count}/${total} · ${tape.title}${result.count === total ? ' · the whole shelf' : ''}`, 4)
+    ? `TAPE FOUND · ${tape.title} · 1/${total} · it’s on your radio now`
+    : `TAPE ${result.count}/${total} · ${tape.title}${result.count === total ? ' · the whole shelf' : ''} · on your radio now`, 4)
 }
+
+/** The tapes you have, oldest find first, for the dial and the phone. */
+export const foundTapes = () => [...found].map((id) => tapes().find((tape) => tape.id === id)).filter(Boolean)
 
 /** Read-only, for smokes and the phone. */
 export function tapesSnapshot() {

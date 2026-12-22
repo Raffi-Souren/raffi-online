@@ -8,7 +8,8 @@ import WindowShell, { useWindowActivity } from "../../components/ui/WindowShell"
 import WorldArcade, { isArcadeId, type ArcadeEntry, type ArcadeId } from "./WorldArcade"
 import GameShelfNav from "./GameShelfNav"
 import { useAudio } from "../context/AudioContext"
-import { BADCOMPANY_MIXES } from "@/data/audio-library"
+import { BADCOMPANY_MIXES, type Track } from "@/data/audio-library"
+import { pickWorldMix, readFoundTapes } from "@/lib/world-mix"
 import { getLabPost, type LabSlug } from "@/data/lab"
 import { isWall, receiveFieldNote, receiveWallEdition, selectLecture, unlockLecture } from "@/lib/lectures"
 import { LECTURES, type LectureId } from "@/data/lectures"
@@ -120,6 +121,8 @@ export default function RaffiWorldWindow({ isOpen, onClose, onOpenShelf, cheatRe
   const volumeRef = useRef(volume)
   volumeRef.current = volume
   const nextMixRef = useRef(0)
+  /** The found tape the World is tuned to, when the player chose one. */
+  const wantedTapeRef = useRef<string | null>(null)
   const currentTrackRef = useRef(currentTrack)
   currentTrackRef.current = currentTrack
 
@@ -207,6 +210,20 @@ export default function RaffiWorldWindow({ isOpen, onClose, onOpenShelf, cheatRe
     }
   }, [worldMixWaiting, needsTap, resumeTrack])
 
+  const playWorldMix = useCallback((mix: Track, shelf: readonly Track[]) => {
+    worldMixRef.current = mix.id
+    setPlaylist([...shelf])
+    playTrack(mix, "world")
+    iframeRef.current?.contentWindow?.postMessage({ type: "raffi-world:radio-now", title: mix.title.slice(0, 140) }, window.location.origin)
+  }, [playTrack, setPlaylist])
+  // A mix runs out and the next tape follows: the dial in the World moves with it.
+  useEffect(() => {
+    if (!currentTrack || !worldMixRef.current || worldMixRef.current === currentTrack.id) return
+    if (!BADCOMPANY_MIXES.some((mix) => mix.id === currentTrack.id)) return
+    worldMixRef.current = currentTrack.id
+    iframeRef.current?.contentWindow?.postMessage({ type: "raffi-world:radio-now", title: currentTrack.title.slice(0, 140) }, window.location.origin)
+  }, [currentTrack])
+
   useEffect(() => {
     const receive = (event: MessageEvent) => {
       if (event.origin !== window.location.origin || event.source !== iframeRef.current?.contentWindow) return
@@ -225,14 +242,15 @@ export default function RaffiWorldWindow({ isOpen, onClose, onOpenShelf, cheatRe
           carriedIntoRoom.current = null
           return
         }
-        const mix = playing && BADCOMPANY_MIXES.some((entry) => entry.id === playing.id)
-          ? playing
-          : BADCOMPANY_MIXES[nextMixRef.current++ % BADCOMPANY_MIXES.length]
-        worldMixRef.current = mix.id
+        const { mix, shelf } = pickWorldMix(BADCOMPANY_MIXES, { wanted: wantedTapeRef.current, playing: playing?.id, found: readFoundTapes(), turn: nextMixRef.current++ })
         if (worldBaseVolumeRef.current === null) worldBaseVolumeRef.current = volumeRef.current
-        setPlaylist(BADCOMPANY_MIXES)
-        playTrack(mix, "world")
-        iframeRef.current?.contentWindow?.postMessage({ type: "raffi-world:radio-now", title: mix.title.slice(0, 140) }, window.location.origin)
+        playWorldMix(mix, shelf)
+      }
+      if (event.data.type === "raffi-world:radio-tape" && typeof event.data.id === "string") {
+        // Sent just before "play", and again whenever the dial moves to another tape.
+        wantedTapeRef.current = event.data.id
+        const { mix, shelf } = pickWorldMix(BADCOMPANY_MIXES, { wanted: event.data.id, playing: worldMixRef.current, found: readFoundTapes(), turn: 0 })
+        if (worldMixRef.current && worldMixRef.current !== mix.id) playWorldMix(mix, shelf)
       }
       if (event.data.type === "raffi-world:radio-mix" && event.data.action === "stop") {
         if (inRoom) carriedIntoRoom.current = worldMixRef.current
@@ -240,6 +258,7 @@ export default function RaffiWorldWindow({ isOpen, onClose, onOpenShelf, cheatRe
         if (worldBaseVolumeRef.current !== null) setVolume(worldBaseVolumeRef.current)
         worldBaseVolumeRef.current = null
         worldMixRef.current = null
+        wantedTapeRef.current = null
       }
       if (event.data.type === "raffi-world:radio-volume" && typeof event.data.volume === "number" && Number.isFinite(event.data.volume) && event.data.volume >= 0 && event.data.volume <= 1 && worldBaseVolumeRef.current !== null) {
         setVolume(worldBaseVolumeRef.current * event.data.volume)
@@ -276,7 +295,7 @@ export default function RaffiWorldWindow({ isOpen, onClose, onOpenShelf, cheatRe
     }
     window.addEventListener("message", receive)
     return () => window.removeEventListener("message", receive)
-  }, [isOpen, active, questOpen, arcade, enterBar, inRoom, pauseTrack, playTrack, setPlaylist, setVolume, onOpenLectures])
+  }, [isOpen, active, questOpen, arcade, enterBar, inRoom, pauseTrack, playWorldMix, setVolume, onOpenLectures])
 
   // A different desktop track takes ownership back, with its original volume.
   useEffect(() => {

@@ -34,7 +34,8 @@ import { bumpReaction, landJab, scrapLine, startScrap, temperament } from '../ga
 import { KNOCKDOWN, knockdownLine, shouldKnockDown, startKnockdown, knockdownEnds } from '../game/knockdown-core.js'
 import { updatePropWobble } from './prop-wobble.js'
 import { impactDust, drawParticles } from './impact-particles.js'
-import { initTapes, tapesSnapshot, updateTapes } from '../game/tapes.js'
+import { foundTapes, initTapes, tapesSnapshot, updateTapes } from '../game/tapes.js'
+import { dialStops, nextStop } from '../game/tapes-core.js'
 import { initStreetStories, streetStoriesSnapshot, streetStoryContext, talkToStreetStory, updateStreetStories } from '../game/street-stories.js'
 import { buildAtlas } from '../gen/atlas.js'
 import { buildWorld } from '../gen/world.js'
@@ -47,7 +48,7 @@ import {
   isBoardTrickActive,
 } from '../game/player.js'
 import {
-  initHud, updateHud, streetSnapshot, setCompliance, setRadio, setWaypoint, setObjective, getWaypoint, currentRoute,
+  initHud, updateHud, streetSnapshot, setCompliance, radioReads, setRadio, setWaypoint, setObjective, getWaypoint, currentRoute,
   setInteractionPrompt, toast,
 } from '../game/hud.js'
 import { initHudContext, updateHudContext } from '../game/hud-context.js'
@@ -182,7 +183,12 @@ window.addEventListener('message', (event) => {
   if (value && typeof value === 'object' && !Array.isArray(value) && Object.keys(value).length === 2 && value.type === 'raffi-world:host-audio' && typeof value.playing === 'boolean') { setHostMusicPlaying(value.playing); return }
   if (value && typeof value === 'object' && !Array.isArray(value) && Object.keys(value).length === 2 && value.type === 'raffi-world:radio-now' && typeof value.title === 'string' && value.title.length <= 140) {
     const station = data.radio?.stations?.[state.radio.stationIndex]
-    if (state.radio.on && station?.hostMixes) toast(`${station.id} — ${station.name} · ${value.title}`)
+    if (state.radio.on && station?.hostMixes) {
+      // The desktop chose, or carried a mix over: the dial follows it, unless you have already turned it on.
+      const tape = state.radio.tape === hostedTape && foundTapes().find((entry) => entry.title === value.title)
+      if (tape) { state.radio.tape = hostedTape = tape.id; setRadio(station) }
+      toast('TAPE — ' + value.title)
+    }
     return
   }
   if (!value || typeof value !== 'object' || Array.isArray(value) || Object.keys(value).length !== 2 || value.type !== 'raffi-world:activity' || typeof value.active !== 'boolean') return
@@ -426,33 +432,41 @@ function updateTransport(dt) {
 }
 
 function cycleStation(dir = 1) {
-  const stations = data.radio.stations.filter((s) => s.unlocked)
-  if (!stations.length) return
+  // A passenger's request is a race round the stations, so the tapes count as one there.
+  const tapes = state.mission.active === 'escort' ? [] : foundTapes().map((tape) => tape.id)
+  const stop = nextStop(dialStops(data.radio.stations, tapes), { index: state.radio.stationIndex, tape: state.radio.tape }, dir)
+  if (!stop) return
   state.radio.picked = true
-  const current = data.radio.stations[state.radio.stationIndex]
-  let i = stations.indexOf(current)
-  i = (i + dir + stations.length) % stations.length
-  const next = stations[i]
-  // BADCO FM plays through the desktop's player, so it keeps the host's focus.
+  const next = data.radio.stations[stop.index]
+  // A tape plays through the desktop's player, so it keeps the host's focus.
   if (!next.hostMixes) requestMusicFocus()
-  state.radio.stationIndex = data.radio.stations.indexOf(next)
+  state.radio.stationIndex = stop.index
+  if (stop.tape) state.radio.tape = stop.tape
   state.radio.on = true
   setRadio(next)
   // A station may override the world grade while it plays.
   if (next.grade && !state.grade.forced) requestGrade(next.grade)
-  toast(next.id + ' — ' + next.name)
+  toast(onDial(next))
 }
 
+const onDial = (station) => { const { id, name } = radioReads(station); return id + ' — ' + name }
+
 /**
- * BADCO FM: real BADCOMPANY mixes through the desktop's shared player. The
- * World only asks; the host plays the mix and reports its title. Opened on its
- * own page there is no host, and the station's synth plays instead.
+ * Your tapes: real BADCOMPANY mixes through the desktop's shared player. The
+ * World names the tape you tuned to; the host plays it and reports its title.
+ * Opened on its own page there is no host, and the station's synth plays instead.
  */
 let hostedMix = false
+let hostedTape = null
 let hostedVolume = null
 function syncHostedMix() {
   const station = data.radio?.stations[state.radio.stationIndex]
   const want = host.active && !document.hidden && !graphicsFailed && !world.crateQuestActive && state.radio.on && hostPlaysStation(station, { hosted: window.parent !== window, storyPlayingMusic: state.storyPlayingMusic })
+  if (!want) hostedTape = null
+  else if (state.radio.tape && state.radio.tape !== hostedTape) {
+    hostedTape = state.radio.tape
+    window.parent.postMessage({ type: 'raffi-world:radio-tape', id: hostedTape }, location.origin)
+  }
   if (want !== hostedMix) {
     hostedMix = want
     hostedVolume = null
@@ -675,12 +689,13 @@ function openArcade(id, atCabinet = false) {
   window.parent.postMessage({ type: 'raffi-world:arcade', game: id }, location.origin)
 }
 
-function tuneStation(index) {
+function tuneStation(index, tape = null) {
   const station = data.radio.stations[index]
   if (!station?.unlocked) return
   state.radio.picked = true
   if (!station.hostMixes) requestMusicFocus()
   state.radio.stationIndex = index
+  if (tape) state.radio.tape = tape
   state.radio.on = true
   setRadio(station)
   if (station.grade && !state.grade.forced) requestGrade(station.grade)
@@ -867,7 +882,7 @@ function onRideMounted(vehicle) {
     state.radio.on = true
     if (!remembered.hostMixes) requestMusicFocus()
     setRadio(remembered)
-    toast(remembered.id + ' — ' + remembered.name)
+    toast(onDial(remembered))
   }
   // Choosing a crib ride begins navigation. Mounting a mission loaner must
   // preserve the active stop and an explicit map choice, including park/print pins.
@@ -1605,7 +1620,7 @@ function loop(now) {
   const realDt = Math.max(0, (now - last) / 1000)
   const dt = Math.min(realDt, 0.05)
   last = now
-  // Every frame, paused or not: tuning BADCO FM on the phone plays at once, and a hidden World stops it.
+  // Every frame, paused or not: picking a tape on the phone plays it at once, and a hidden World stops it.
   syncHostedMix()
   if (!host.active || graphicsFailed || document.hidden || world.crateQuestActive || river.active) { simulation.reset(); previousPlayer = null; renderPoses.reset(); return }
   state.stats.frameMs = realDt * 1000

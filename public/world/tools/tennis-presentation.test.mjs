@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
-import { Vector3 } from 'three'
+import { Box3, Vector3 } from 'three'
 import { tennisLanding } from '../game/sports-tennis-core.js'
 
 // Exercise the shipped rigs, animations and scene graph in Node. No WebGL,
@@ -98,6 +98,20 @@ for (const hz of [30, 60, 120]) {
     game.dispose()
   })
 }
+
+test('racquets are the size of racquets next to the people holding them', async () => {
+  const game = await createTennis({ mode: 'watch' })
+  for (const side of ['player', 'opponent']) {
+    const racket = game.scene.getObjectByName(side + ' racket')
+    racket.position.set(0, 0, 0); racket.quaternion.identity(); racket.updateMatrixWorld(true)
+    const all = new Box3(), size = new Vector3()
+    for (const part of racket.children) if (part.isMesh) all.expandByObject(part, true)
+    all.getSize(size)
+    assert.ok(size.y > .66 && size.y < .76, `${side} racquet is ${size.y} m long`)
+    assert.ok(size.x > .25 && size.x < .32, `${side} racquet head is ${size.x} m wide`)
+  }
+  game.dispose()
+})
 
 test('the stands, court and bridge stay batched during play', async () => {
   const game = await createTennis({ mode: 'watch' })
