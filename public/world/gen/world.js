@@ -378,7 +378,7 @@ export function buildDistrict(district, ctx) {
   const rngShop = makeRng('repaint:' + district.id)
   for (const shop of data.world.repaintShops || []) {
     if (shop.district !== district.id) continue
-    set.opaque.plane({ x: shop.at.x, y: 0.06, z: shop.at.z, w: 14, d: 14, color: '#4a4e52', rect: atlas.uv('road') })
+    paintBay(set.opaque, atlas.uv('white'), shop.at)
     const sign = emitProp(set, atlas, data.props, 'repaint-sign', shop.at.x, 0, shop.at.z + 8, shop.yaw, rngShop)
     if (sign) colliders.push(sign)
   }
@@ -404,6 +404,16 @@ export function buildDistrict(district, ctx) {
   group.add(foliage.group)
   for (const building of residential) group.add(building.group)
   return { group, colliders, lots, triangles: set.triangleCount + foliage.triangles + residential.reduce((sum, building) => sum + building.triangles, 0) }
+}
+
+/** Where they fix your car: corner brackets round the bay and a row of fresh paint. */
+export function paintBay(b, rect, { x, z }) {
+  const mark = (dx, dz, w, d, color) => b.plane({ x: x + dx, y: .06, z: z + dz, w, d, color, rect })
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    mark(sx * 4.9, sz * 6.4, 3, .28, '#ffe347')
+    mark(sx * 6.26, sz * 5.1, .28, 2.32, '#ffe347')
+  }
+  for (const [i, color] of ['#d9483b', '#ffe347', '#3f8f6b', '#2f6fc4', '#e9e4d6'].entries()) mark((i - 2) * 1.5, 0, 1.15, 2.6, color)
 }
 
 /** Builds the whole world. Returns groups, colliders and stats. */

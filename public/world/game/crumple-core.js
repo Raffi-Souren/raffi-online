@@ -58,6 +58,15 @@ export function bend(closing) {
   return over > 0 ? Math.min(1, (over / CRUMPLE.full) ** .8) : 0
 }
 
+/**
+ * What a blow takes out of everybody else's car. Theirs give up sooner than
+ * yours does (car-damage-core.js), and in step with how they look: two flat-out
+ * hits finish one, four or five good shoves, any number of taps.
+ */
+export function beaten(damage, closing, share = 1) {
+  return Math.min(1, (damage || 0) + .52 * bend(closing) ** 1.6 * share)
+}
+
 const CORNERS = ['front-left', 'front-right', 'rear-left', 'rear-right']
 
 /**

@@ -21,7 +21,8 @@ import { setCompliance } from './hud.js'
 import { queueDialogue } from './dialogue.js'
 import { player, setMotion } from './player.js'
 import { carContact, corneringLoad, repairBody, settleContact, shoveDriven } from './crashes.js'
-import { addImpactDamage, damagedHandling } from './car-damage-core.js'
+import { damagedHandling } from './car-damage-core.js'
+import { beaten } from './crumple-core.js'
 import { cam } from '../engine/camera.js'
 import { makeOfficer, animateOfficer, disposeOfficer } from '../engine/patrol-officer.js'
 import { officerExits } from './officer-pose-core.js'
@@ -65,8 +66,6 @@ const MAX_POOL = {
   vehicle: 6,
 }
 
-/** Patrol cars take a hit worse than their size says: they are here to be outdriven. */
-const FRAGILE = 1.6
 const REFILL = 9 // seconds before someone else answers for a wreck
 
 let deps = null
@@ -152,7 +151,7 @@ function buildPools() {
       x: 0, z: 0, y: 0, yaw: 0, speed: 0, lateral: 0, angularVel: 0, damage: 0,
     }
     pool.vehicle.push(actor)
-    Object.assign(mesh.userData, { gives: true, driver: actor, struck: (blow, hitter, by) => takeHit(actor, blow, by) })
+    Object.assign(mesh.userData, { gives: true, driver: actor, struck: (blow) => takeHit(actor, blow) })
   }
 }
 
@@ -184,7 +183,7 @@ function hideAll() {
       actor.leaving = false
       actor.slot = null
       if (actor.kind === 'foot') resetOfficer(actor)
-      if (actor.kind === 'vehicle') { overhaul(actor); actor.wasDamage = 0 }
+      if (actor.kind === 'vehicle') overhaul(actor)
       if (actor.mesh) actor.mesh.visible = false
     }
   }
@@ -412,16 +411,9 @@ function overhaul(actor) {
 }
 
 /** Somebody has run into a patrol car, or shoved something into it. */
-function takeHit(actor, blow, by) {
+function takeHit(actor, blow) {
   shoveDriven(actor, blow.push, blow.spin)
   actor.ramAt = Math.max(actor.ramAt || 0, state.time + 1.4)
-  hurt(actor, by === 'player' ? FRAGILE : 1)
-}
-
-function hurt(actor, scale = 1) {
-  const before = actor.wasDamage || 0
-  actor.damage = Math.min(1, before + Math.max(0, actor.damage - before) * scale)
-  actor.wasDamage = actor.damage
   if (actor.damage >= 1 && !actor.wrecked) wreck(actor)
 }
 
@@ -464,9 +456,8 @@ function driveUnit(actor, target, cruise, dt) {
   settleContact(actor)
   if (actor.bentAt !== before) {
     // Their own driving costs them too, though a wall forgives more than you do.
-    const hit = addImpactDamage(actor.damage, actor.lastImpact, actor, actor.impactFace, actor.struckMass)
-    actor.damage += hit.added * (actor.struckMass ? .8 : .5)
-    hurt(actor)
+    actor.damage = beaten(actor.damage, actor.lastImpact, actor.struckMass ? .5 : .35)
+    if (actor.damage >= 1 && !actor.wrecked) wreck(actor)
     if (actor.lastCollider?.source === player.vehicle?.mesh) actor.ramAt = state.time + RAM.wait
   }
   corneringLoad(actor, dt)
@@ -480,7 +471,6 @@ function driveUnit(actor, target, cruise, dt) {
 
 function retire(actor) {
   if (actor.kind === 'vehicle') overhaul(actor)
-  actor.wasDamage = 0
   actor.active = false
   actor.leaving = false
   actor.slot = null

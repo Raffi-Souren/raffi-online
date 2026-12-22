@@ -13,7 +13,7 @@ import { resolveCircle } from '../engine/physics.js'
 import { player } from './player.js'
 import { trafficBodiesOverlap } from './traffic-core.js'
 import { damageStage } from './car-damage-core.js'
-import { carCrash, carFrame, crumple, freshBody, throwHubcap } from './crumple-core.js'
+import { beaten, carCrash, carFrame, crumple, freshBody, throwHubcap } from './crumple-core.js'
 import { feelCarImpact } from './feel.js'
 import { takeBlow } from './car-damage.js'
 
@@ -122,16 +122,17 @@ export function crash(hitter, mesh, { point, normal, closing, by = null }) {
   const struck = { x: mesh.position.x, z: mesh.position.z, yaw: mesh.rotation.y, mass: ud.handling?.mass, damage: owner?.damage || 0, ...sizeOf(mesh) }
   const blow = carCrash({ hitter: { mass: hitter.mesh.userData.handling?.mass }, struck, point, normal, closing })
   bendCar(mesh, struck, point, closing)
-  const wrecked = damageStage(struck.damage) !== 'wrecked' && damageStage(blow.struckDamage) === 'wrecked'
-  if (owner) owner.damage = blow.struckDamage
-  if (ride && ride === player.vehicle) {
+  const mine = ride && ride === player.vehicle
+  if (owner) owner.damage = mine ? blow.struckDamage : beaten(owner.damage, closing, by === 'shunt' ? .6 : 1)
+  if (mine) {
     shoveDriven(ride, blow.push, blow.spin)
     feelCarImpact(closing, ride, true)
     takeBlow(ride)
   } else if (ud.struck) ud.struck(blow, hitter, by)
   else if (ride && ud.gives) slide(ride, blow)
+  const wrecked = damageStage(struck.damage) !== 'wrecked' && damageStage(owner?.damage) === 'wrecked'
   count++
-  bus.emit('crash', { x: point.x, z: point.z, speed: closing, by, mesh, wrecked, yours: by === 'player' || ride === player.vehicle })
+  bus.emit('crash', { x: point.x, z: point.z, speed: closing, by, mesh, wrecked, yours: by === 'player' || !!mine })
   return blow
 }
 

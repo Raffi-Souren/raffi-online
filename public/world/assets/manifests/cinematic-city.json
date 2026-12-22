@@ -27,8 +27,8 @@
     {
       "path": "engine/render.js",
       "art": "Rippled reflection and darkened asphalt shaders",
-      "bytes": 57372,
-      "sha256": "6b84a06b832c727b34a298bada0c7fb22ef34d652c7967a84aa807d5ec934876"
+      "bytes": 57479,
+      "sha256": "f391f8d6b6ebfe2c610e17a841c0294c2a68adf89179642879e4c530fecdf1c1"
     },
     {
       "path": "engine/puddles.js",
