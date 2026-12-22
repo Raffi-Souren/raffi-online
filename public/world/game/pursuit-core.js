@@ -218,6 +218,41 @@ export function postSpot(spots, post, { taken = [], seen = () => false } = {}) {
 }
 
 /** Evenly spaced approach angles for multi-unit box attempts. */
+export const RAM = {
+  tier: 3,        // below this they only follow
+  playerSpeed: 6, // m/s: nobody rams a car that is stopping
+  reach: 16,      // how close before one goes for it
+  wait: 2.6,      // seconds between one car's tries
+  closing: 6.5,   // m/s it leans in with
+}
+
+/**
+ * Should this patrol car lean on you now, and where? They go for the back
+ * corner on their own side: a tap there steps the tail out, which stops a car
+ * without anybody hitting anything head on. Null to keep following.
+ */
+export function ramPoint(unit, target, { tier, time }) {
+  if (tier < RAM.tier || !(Math.abs(target.speed) > RAM.playerSpeed) || time < (unit.ramAt || 0)) return null
+  const dx = unit.x - target.x, dz = unit.z - target.z
+  if (Math.hypot(dx, dz) > RAM.reach) return null
+  const sin = Math.sin(target.yaw), cos = Math.cos(target.yaw)
+  // Only from behind or alongside. One that has got ahead waits to be passed.
+  if (dx * sin + dz * cos > 2.5) return null
+  const side = dx * cos - dz * sin >= 0 ? 1 : -1
+  const lead = .18 * target.speed
+  return {
+    x: target.x + sin * (lead - 1.7) + cos * side * .8,
+    z: target.z + cos * (lead - 1.7) - sin * side * .8,
+    speed: Math.abs(target.speed), press: RAM.closing,
+  }
+}
+
+/** Left behind, a patrol car digs deeper than its usual pace, but never past yours by much. */
+export function chasePace(cruise, distance, playerSpeed) {
+  if (distance < 20 || !(playerSpeed > cruise - 3)) return cruise
+  return Math.min(cruise * 1.3, playerSpeed + 3)
+}
+
 export function approachAngles(count, baseYaw = 0) {
   const n = Math.max(0, Math.floor(count))
   if (n === 0) return []

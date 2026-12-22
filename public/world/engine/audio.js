@@ -2,7 +2,8 @@
  * The audio clock schedules ahead of rendering. No downloaded recordings.
  */
 import { data, state, bus, clamp } from './state.js'
-import { hostPlaysStation, normalizeVolume, skateContactSound, smoothClock, stepFootsteps, stepVariation, tireSqueal, vehicleMotorSignature } from './audio-core.js'
+import { createStreetVoices } from './street-audio.js'
+import { crashSound, placeSound, hostPlaysStation, normalizeVolume, skateContactSound, smoothClock, stepFootsteps, stepVariation, tireSqueal, vehicleMotorSignature } from './audio-core.js'
 import { createTransport, loopHits } from './loop-core.js'
 
 let context, master, music, engine, ambience, filter, analyser, noise
@@ -11,6 +12,7 @@ let motorTwin, squealGain, squealFilter
 let stationId = null, step = 0, nextStep = 0, beatOrigin = 0
 let active = true, muted = false, timer = null, hostMusicPlaying = false
 let voices = 0
+let streetVoices = null, ear = null
 let volume = 1, settingsLoaded = false, footstepState = null, lastSurface = null
 // Steps come from the animated feet ('footfall'); distance stepping covers the gaps.
 let footfalls = 0, lastFootfallAt = -Infinity
@@ -109,6 +111,7 @@ export async function unlockAudio() {
     humGain.gain.value = 0
     hum.connect(humGain).connect(ambience)
     hum.start()
+    streetVoices = createStreetVoices(context, noise, engine)
     try { muted = localStorage.getItem('raffi-world-muted') === '1' } catch {}
     // An id, or { id, rate, gain, pan } for a pitched or placed one (a siren).
     bus.on('sfx', (event) => typeof event === 'string' ? playSfx(event) : playSfx(event?.id, event || {}))
@@ -119,6 +122,15 @@ export async function unlockAudio() {
       playFootstep(event?.speed, event?.foot)
     })
     bus.on('impact', playImpact)
+    // Something down the street: a crash that isn't yours, a hubcap, a horn.
+    bus.on('street-sfx', (event) => playInStreet(event.id, event, event.reach, event))
+    bus.on('crash', (event) => {
+      if (event.yours) return
+      const sound = crashSound(event.speed)
+      if (!sound) return
+      playInStreet(sound.id, event, 60 + event.speed * 5, { gain: sound.gain, rate: .92 + Math.random() * .16 })
+      if (event.speed > 11) playInStreet('glass', event, 70, { gain: .7 })
+    })
     bus.on('mission-complete', () => playSfx('compliance-clear'))
     timer = setInterval(() => { schedule(); scheduleTrack(); scheduleLoop() }, Math.max(20, (data.radio.clock.lookaheadMs || 120) / 4))
   }
@@ -510,8 +522,9 @@ export function setAudioActive(on) {
   else if (active && context.state === 'suspended') void context.resume().catch(() => {})
 }
 
-export function updateAudio({ dialogue = false, vehicle = null } = {}) {
+export function updateAudio({ dialogue = false, vehicle = null, street = null } = {}) {
   if (!context) return
+  ear = street?.ear || null
   // The animated feet own the steps. Each landing resets distance stepping, which then
   // only speaks after a longer stretch than a stride: it fills a landing the frames
   // were too sparse to catch, or every step while the character is still loading.
@@ -544,6 +557,7 @@ export function updateAudio({ dialogue = false, vehicle = null } = {}) {
   squealFilter.frequency.setTargetAtTime(contact.hz, now, .04)
   squealFilter.Q.setTargetAtTime(contact.q, now, .025)
   squealGain.gain.setTargetAtTime(riding && vehicle.kind !== 'scooter' ? contact.gain : 0, now, board ? .012 : .035)
+  streetVoices(street, { vehicle: riding ? vehicle : null, dialogue, time: state.time, now, level: quiet })
   filter.frequency.setTargetAtTime(mounted ? 11000 : data.radio.mix.outOfVehicleMuffle.hz, now, 0.2)
   music.gain.setTargetAtTime((state.storyPlayingMusic || (!state.paused && state.radio.on && !state.radio.blackout)) && !hostMusicPlaying && !loop ? (dialogue ? data.radio.mix.duckUnderDialogue : 1) : 0, now, dialogue ? 0.08 : 0.3)
 }
@@ -571,13 +585,19 @@ function playFootstep(speed, foot) {
   lastSurface = surface
 }
 
+/** Plays a sound where it happened: nearer is louder, clearer and to its own side. */
+function playInStreet(id, at, reach = 80, { gain = 1, rate = 1 } = {}) {
+  const place = placeSound(at, ear || state.player, reach)
+  if (place) playSfx(id, { gain: gain * place.gain, rate, bright: place.bright, pan: place.pan })
+}
+
 /** A car into something: a thump, then the panel, then glass on a big one, louder the harder. */
 function playImpact(event) {
   const speed = Number(event?.speed) || 0
   if (!(speed > 2)) return
   const gain = clamp(0.55 + speed / 14, 0.55, 1.6)
   const variation = { gain, rate: 0.92 + Math.random() * 0.16, bright: 0.9 + Math.random() * 0.25, pan: (Math.random() - 0.5) * 0.3 }
-  playSfx(speed > 9 ? 'crash' : 'car-hit', variation)
+  playSfx(crashSound(speed)?.id || 'car-hit', variation)
   if (speed > 13) playSfx('glass', { gain: clamp(speed / 18, 0.6, 1.2), rate: 0.9 + Math.random() * 0.2 })
 }
 

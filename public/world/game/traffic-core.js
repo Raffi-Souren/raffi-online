@@ -319,6 +319,11 @@ export function claimTrafficCar(fleet, id) {
 export function shoveTrafficCar(fleet, id, vx, vz, spin = 0, source = null) {
   const car = fleet.cars.find((item) => item.id === id)
   if (!car || !car.active || car.claimed) return false
+  if (car.shove) {
+    // Hit again before it stopped: the second push adds to the first.
+    Object.assign(car.shove, { vx: car.shove.vx + vx, vz: car.shove.vz + vz, spin: clamp(car.shove.spin + spin, -3, 3), time: 0, source })
+    return true
+  }
   const pose = carPose(car)
   // Hand the lane pose over to free motion: the car keeps its forward roll.
   const fx = Math.sin(car.yaw), fz = Math.cos(car.yaw)
@@ -341,12 +346,17 @@ function slide(fleet, car, h, cfg, blocked, live, obstacles) {
   // Walls and other cars stop the slide; the car that did the shunting is
   // still touching at the start and is moving on, so it does not.
   const body = { x: next.x, z: next.z, yaw: next.yaw, width: car.width, length: car.length }
-  const hitsCar = [...live, ...obstacles].some((other) => other !== car && other.id !== car.id && other.id !== shove.source && Math.abs(other.x - next.x) < 9 && Math.abs(other.z - next.z) < 9 && (other.radius ? Math.hypot(other.x - next.x, other.z - next.z) < other.radius + car.width / 2 : trafficBodiesOverlap(body, other, 0)))
-  if (hitsCar || blocked(next, car)) { shove.vx = shove.vz = 0; shove.spin = 0 }
+  const hitsCar = [...live, ...obstacles].find((other) => other !== car && other.id !== car.id && other.id !== shove.source && Math.abs(other.x - next.x) < 9 && Math.abs(other.z - next.z) < 9 && (other.radius ? Math.hypot(other.x - next.x, other.z - next.z) < other.radius + car.width / 2 : trafficBodiesOverlap(body, other, 0)))
+  if (hitsCar || blocked(next, car)) {
+    // What speed it had left goes into whatever it met (traffic.js passes it on).
+    if (slowed > 1.2) (fleet.knocks ||= []).push({ car, other: hitsCar || null, vx: shove.vx, vz: shove.vz })
+    shove.vx = shove.vz = 0; shove.spin = 0
+  }
   else Object.assign(shove, next)
   car.x = shove.x; car.z = shove.z; car.yaw = shove.yaw
   car.reason = 'shunted'; car.waiting += h
   if (slowed > 0.25 || Math.abs(shove.spin) > 0.2 || shove.time < 0.4) return
+  if (car.limp === 0) { car.shove = null; car.active = false; car.speed = 0; car.abandoned = true; return } // it won't start again
   // Settled: rejoin the lane from here if the car is still roughly in it and
   // facing its way, easing back over the next few metres; otherwise the
   // driver gives up and the car stays where it stopped, as a parked car.
@@ -497,7 +507,7 @@ function planMove(fleet, car, live, obstacles, blocked, cfg, h) {
     } else if (pass.phase === 'by') { scanOffset = pass.offset; ignore = pass.obstacle; cap = cfg.passSpeed ?? 6 }
     else cap = 5
   }
-  const cruise = Math.min(cap, (car.path.edge.local ? cfg.localSpeed : cfg.speed) * (car.drive || 1))
+  const cruise = Math.min(cap, (car.path.edge.local ? cfg.localSpeed : cfg.speed) * (car.drive || 1) * (car.limp ?? 1))
   let a = accel * (1 - (v / Math.max(cruise, 0.1)) ** 4)
   let reason = null
   // Slow into a turn so the curve begins at the turn speed, braking comfortably.

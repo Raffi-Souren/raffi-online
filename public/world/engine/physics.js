@@ -512,6 +512,7 @@ export function stepVehicle(v, h, ctl, dt, world, bodies = []) {
       v.recoil = 0
     }
     const motion = integrateCar(v, h, ctl, dt)
+    if (v.loose > 0) v.loose = Math.max(0, v.loose - dt)
     nx = v.x + motion.dx
     nz = v.z + motion.dz
     v.rearLock = motion.rearLock
@@ -550,11 +551,18 @@ export function stepVehicle(v, h, ctl, dt, world, bodies = []) {
     // Only an approach transfers momentum. Separating must remain free.
     let vx = fx * v.speed + rx * v.lateral
     let vz = fz * v.speed + rz * v.lateral
-    const intoWall = -(vx * res.normalX + vz * res.normalZ)
+    // Against another car on the move, only the difference counts: a nudge
+    // from behind at speed is a nudge, and head on is the sum of the two.
+    const other = res.struckMass > 0 ? res.collider : null
+    const intoWall = -((vx - (other?.vx || 0)) * res.normalX + (vz - (other?.vz || 0)) * res.normalZ)
     v.impactFace = -(fx * res.normalX + fz * res.normalZ) // +1 nose, 0 flank, -1 tail
     if (intoWall > 0) {
-      vx += res.normalX * intoWall
-      vz += res.normalZ * intoWall
+      // A car that can be shoved goes with you, and takes its share of the
+      // speed by weight. Anything else stops you dead.
+      // Leaning on it from a standstill moves nothing: that takes a run-up.
+      const carry = car && other?.gives && intoWall > 2 ? .8 * (h.mass ?? 1400) / ((h.mass ?? 1400) + res.struckMass) : 0
+      vx += res.normalX * intoWall * (1 - carry)
+      vz += res.normalZ * intoWall * (1 - carry)
       if (car) {
         const side = res.normalX * rx + res.normalZ * rz
         const impact = bumperResponse(h, res, intoWall, side, v.impactFace, v.angularVel)

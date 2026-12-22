@@ -105,6 +105,7 @@ export const CALLOUTS = {
   stopped: ['ENGINE OFF!', 'STAY IN THE CAR!', 'HANDS ON THE WHEEL!'],
   foot: ['STOP RIGHT THERE!', 'HOLD IT!', 'DON’T MOVE!', 'STAY WHERE YOU ARE!', 'HANDS WHERE I CAN SEE THEM!'],
   drone: ['YOU’RE ON CAMERA.', 'STAY IN VIEW.', 'WE SEE YOU.'],
+  wrecked: ['SHE’S DONE. SEND A TOW.', 'I’M OUT. WE’RE ALL FINE.', 'THAT WAS A NEW CAR.', 'THERE GOES MY COFFEE.'],
   lost: ['WE LOST THEM.', 'NO SIGN OF THEM.', 'LOST VISUAL.'],
   // Called off with you right there (a repaint, the Heat let go).
   off: ['CALLING IT OFF.', 'STAND DOWN.', 'OKAY. MOVE ALONG.'],

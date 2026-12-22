@@ -380,6 +380,8 @@ function ensureLoaner(mission) {
   )
   if (!vehicle) return
   vehicle.missionId = mission.id
+  // A job's own car stays where the job left it.
+  vehicle.mesh.userData.gives = false
   deps.vehicles.push(vehicle)
   loaners.set(mission.id, vehicle)
 }

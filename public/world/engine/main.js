@@ -34,6 +34,7 @@ import { bumpReaction, landJab, scrapLine, startScrap, temperament } from '../ga
 import { KNOCKDOWN, knockdownLine, shouldKnockDown, startKnockdown, knockdownEnds } from '../game/knockdown-core.js'
 import { updatePropWobble } from './prop-wobble.js'
 import { impactDust, drawParticles } from './impact-particles.js'
+import { initWreckBits, updateWreckBits, wreckBitCount } from './wreck-bits.js'
 import { foundTapes, initTapes, tapesSnapshot, updateTapes } from '../game/tapes.js'
 import { dialStops, nextStop } from '../game/tapes-core.js'
 import { initStreetStories, streetStoriesSnapshot, streetStoryContext, talkToStreetStory, updateStreetStories } from '../game/street-stories.js'
@@ -44,7 +45,7 @@ import { findOpenSpots } from '../gen/blocks.js'
 import { nearestRoad } from '../gen/roads.js'
 import { makeRng } from './state.js'
 import {
-  initPlayer, updatePlayer, updateCoastingCars, settlePlayerContacts, spawnVehicle, contextAction, movementPrompt,
+  initPlayer, updatePlayer, updateCoastingCars, setCarContact, settlePlayerContacts, spawnVehicle, contextAction, movementPrompt,
   enterVehicle, exitVehicle, teleportPlayer, player, carHitCount,
   isBoardTrickActive,
 } from '../game/player.js'
@@ -76,6 +77,7 @@ import { digSnapshot, enterShop, initDig, shopSpotContext, updateDig, useShopSpo
 import { initRegulars, regularContext, regularsSnapshot, takeOffer, talkToRegular, updateRegulars } from '../game/regulars.js'
 import { initSideActivities, updateSideActivities, sideActivityOpen } from '../game/side-activities.js'
 import { soundHorn } from '../game/npc-sim.js'
+import { beatenCars, carContact, corneringLoad, crashSnapshot, initCrashes, settleContact, updateCrashes } from '../game/crashes.js'
 import { initTraffic, updateTraffic, updateTrafficCabins, trafficSnapshot } from '../game/traffic.js'
 import { prepareDriver, beginDriverHandoff } from './driver-handoff.js'
 import { CRATE_QUEST_MESSAGE, crateQuestContext, isCrateQuestReturn } from '../game/crate-quest-core.js'
@@ -87,7 +89,7 @@ import {
 } from '../game/compliance.js'
 import { POLICE, arrestFine, impactHeat } from '../game/police-core.js'
 import { initCarDamage, updateCarDamage, carDamageSnapshot, debugCrashCar } from '../game/car-damage.js'
-import {
+import { chaseNoise,
   initPursuit, updatePursuit, onComplianceCleared, onComplianceTierChange,
   pursuitSnapshot, pursuitBlocksControl, pursuerNear,
 } from '../game/pursuit.js'
@@ -421,6 +423,14 @@ function spawnMobilityHub(scene, materials, atlas) {
  * streetlights, crosswalk signals and walk cycles all subscribe to it.
  */
 const transport = { time: 0, beat: 0, bar: 0, phase: 0 }
+
+/** Everyone else's engines, tyres and sirens, heard from where the camera looks. */
+function streetNoise() {
+  const noise = chaseNoise()
+  const rival = hicks?.streets?.rivalCar()
+  if (rival) noise.cars.push({ id: 'rival', x: rival.x, z: rival.z, speed: rival.speed, slip: rival.slip || 0, pedal: .9, archetypeId: rival.archetypeId })
+  return { ...noise, ear: { x: state.player.x, z: state.player.z, yaw: cam.currentYaw + Math.PI } }
+}
 
 function updateTransport(dt) {
   const station = data.radio.stations[state.radio.stationIndex]
@@ -1095,6 +1105,12 @@ async function boot() {
       !isDialogueBlocking() && !isBoardTrickActive() && !gigSnapshot() && getReplayPhase() !== 'comparing',
     resetClock: () => { endArrivalFlight(); resetFrameClock() },
   })
+  initCrashes({ scene: gfx.scene, collision, vehicles: world.vehicles })
+  setCarContact((v, dt) => {
+    carContact(v, v === player.vehicle ? 'player' : 'loose')
+    settleContact(v)
+    corneringLoad(v, dt)
+  })
   initTraffic({ scene: gfx.scene, materials, atlas, graph: world.graph, collision, vehicles: world.vehicles })
 
   setBoot(0.94, 'setting up the menus…')
@@ -1223,7 +1239,8 @@ async function boot() {
     // What the player can see, so patrols arrive and leave out of sight.
     camera: () => cam.camera,
   })
-  initCarDamage({ scene: gfx.scene })
+  initCarDamage({ scene: gfx.scene, beatenCars })
+  initWreckBits(gfx.scene)
   bus.on('impact-dust', impactDust)
   initCompliance({
     // Repainted: they lose you and drive off.
@@ -1362,7 +1379,7 @@ async function boot() {
     /** The route the minimap is drawing to the current waypoint. */
     route: currentRoute,
     tapes: tapesSnapshot,
-    streetStories: streetStoriesSnapshot, regulars: regularsSnapshot, fieldNotes: fieldNotesSnapshot, wardrobe: wardrobeSnapshot, street: streetSnapshot, storefronts: storefrontsSnapshot, shops: shopsSnapshot, upstate: upstateSnapshot, dj: djSnapshot, endSet, carDamage: carDamageSnapshot, crashCar: debugCrashCar, carHits: carHitCount, setTime: setTimeSnapshot, playSetTime: debugPlaySetTime, pressSetTime: debugSetTimePress,
+    streetStories: streetStoriesSnapshot, regulars: regularsSnapshot, fieldNotes: fieldNotesSnapshot, wardrobe: wardrobeSnapshot, street: streetSnapshot, storefronts: storefrontsSnapshot, shops: shopsSnapshot, upstate: upstateSnapshot, dj: djSnapshot, endSet, carDamage: carDamageSnapshot, crashCar: debugCrashCar, crashes: crashSnapshot, wreckBits: wreckBitCount, streetRace: () => hicks?.streets?.snapshot() || null, carHits: carHitCount, setTime: setTimeSnapshot, playSetTime: debugPlaySetTime, pressSetTime: debugSetTimePress,
     labFronts: labFrontsSnapshot,
     arcadeStops: () => embedded ? ARCADE.map(stop => ({ ...stop })) : [],
     life: lifeSnapshot,
@@ -1924,7 +1941,7 @@ function loop(now) {
       if (stationOpen()) return false
       if (!world.transitBusy) updateCompliance(dt)
       if (!world.transitBusy) updateCarDamage(dt)
-      if (!world.transitBusy && !state.interior) updatePursuit(dt)
+      if (!world.transitBusy && !state.interior) { updatePursuit(dt); updateCrashes(dt) }
 
       // Ambient NPCs + replay buffers / ghosts (signature mechanic).
       updateReplay(dt, {
@@ -1996,6 +2013,7 @@ function loop(now) {
   if (!state.paused || pausedFrameDirty) {
     const tier = getQuality().tier
     updateLoftScene(tier)
+    if (!state.paused && !state.interior) updateWreckBits(dt)
     if (!state.paused) drawParticles(gfx.scene, dt, tier, !cam.reducedMotion && feelState.intensity > 0 && !state.interior)
     if (tier !== presentationTier) {
       presentationTier = tier
@@ -2017,7 +2035,7 @@ function loop(now) {
     pausedFrameDirty = false
   }
   setAudioActive(host.active && !document.hidden && (!state.paused || state.storyPlayingMusic || state.sportsPlayingSound))
-  updateAudio({ dialogue: els.subtitle?.classList.contains('show'), vehicle: player.vehicle })
+  updateAudio({ dialogue: els.subtitle?.classList.contains('show'), vehicle: player.vehicle, street: state.interior ? null : streetNoise() })
   updateStorefronts(dt)
   updateShops()
   updateDjGig(dt)

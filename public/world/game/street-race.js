@@ -5,12 +5,13 @@ import { actorCollisionBodies } from '../engine/actor-collisions.js'
 import { animateVehicle, paintVehicle } from '../gen/vehicles.js'
 import { ROAD_Y } from '../gen/roads.js'
 import { player, spawnVehicle } from './player.js'
+import { crash, repairBody, touchPoint } from './crashes.js'
 import { earn } from './life.js'
 import { getWaypoint, setWaypoint, toast } from './hud.js'
 import { setRaceRival } from './traffic.js'
 import { trafficBodiesOverlap } from './traffic-core.js'
 import { hookClearance } from './hicks-core.js'
-import { streetCourse, streetGrid, startStreet, stepStreet, streetCue, readStreetRecord, settleStreet } from './street-race-core.js'
+import { shoveRival, streetCourse, streetGrid, startStreet, stepStreet, streetCue, readStreetRecord, settleStreet } from './street-race-core.js'
 
 const KEY = 'raffi-world:street-race:v1:'
 const PRIZE_ID = 'nightline-coupe'
@@ -88,8 +89,8 @@ export function streetBeacon({ x, z, fx, fz, halfWidth, turn, gold }) {
  * before accepting its next step, and is a solid to all three in return. */
 function rivalBlocker(scene, ride) {
   const bodies = actorCollisionBodies(scene.children, ride.x, ride.z, ride.mesh, 26)
-  const cars = bodies.map(o => ({ x: o.x, z: o.z, yaw: -(o.ry || 0), width: 2 * (o.hx || o.r), length: 2 * (o.hz || o.r) }))
-  return pose => cars.some(c => Math.abs(c.x - pose.x) < 10 && Math.abs(c.z - pose.z) < 10 &&
+  const cars = bodies.map(o => ({ body: o, racer: !!o.source && o.source === player.vehicle?.mesh, speed: Math.hypot(o.vx || 0, o.vz || 0), x: o.x, z: o.z, yaw: -(o.ry || 0), width: 2 * (o.hx || o.r), length: 2 * (o.hz || o.r) }))
+  return pose => cars.find(c => Math.abs(c.x - pose.x) < 10 && Math.abs(c.z - pose.z) < 10 &&
     trafficBodiesOverlap({ ...pose, mesh: ride.mesh }, c, .1))
 }
 
@@ -147,7 +148,7 @@ export function initStreetRaces({ scene, graph, vehicles, materials, atlas, coll
       detail = course.name
     } else if (stage === 'finish') {
       message = (run.unlock ? 'Nightline unlocked' : run.best ? 'New best' : 'Finish') + ' · +$' + run.paid
-      detail = 'Best ' + best
+      detail = run.place === 1 && course.lines?.beaten ? course.rival + ': ' + course.lines.beaten[0] : 'Best ' + best
     } else if (stage === 'miss') message = run.reason
     else {
       const at = Math.ceil(cue.distance)
@@ -166,6 +167,7 @@ export function initStreetRaces({ scene, graph, vehicles, materials, atlas, coll
         detail = car.nitro === 1 ? 'NOS full' : 'NOS refilled'
       } else if (stage === 'finish') top = lead + ' · ' + score
     }
+    if (stage === 'racing' && run.said && elapsed - run.said.at < 2.2) detail = course.rival + ': ' + run.said.text
     const time = sec(elapsed)
     if (title.textContent !== top) title.textContent = top
     if (hint.textContent !== message) hint.textContent = message
@@ -186,7 +188,11 @@ export function initStreetRaces({ scene, graph, vehicles, materials, atlas, coll
       rival = spawnVehicle(scene, materials, atlas, 'coupe-sport', 0, 0, 0, 'street-rival')
       rival.mesh.visible = false
       rival.traffic = true
+      rival.handling = { ...data.vehicles.archetypes['coupe-sport'].handling }
+      Object.assign(rival.mesh.userData, { gives: true, driver: rival, struck: rivalStruck })
     }
+    rival.damage = 0
+    repairBody(rival.mesh)
     const objects = scene.children.filter(o => o !== rival.mesh && o !== ride?.mesh)
     const grid = streetGrid(course, (pose, opponent) => {
       const body = { ...pose, mesh: opponent ? rival.mesh : ride?.mesh }
@@ -218,14 +224,46 @@ export function initStreetRaces({ scene, graph, vehicles, materials, atlas, coll
     display()
     document.getElementById('view')?.focus({ preventScroll: true })
   }
+  function say(kind) {
+    const lines = run.course.lines?.[kind]
+    if (!lines?.length || (run.said && run.elapsed - run.said.at < 5)) return
+    run.lineNo = (run.lineNo || 0) + 1
+    run.said = { text: lines[run.lineNo % lines.length], at: run.elapsed }
+  }
+  /** You got them, or something you shoved did. */
+  function rivalStruck(blow, hitter, by) {
+    if (!run) return
+    shoveRival(run, blow.push, blow.spin)
+    run.rival.pace = rival.damage >= 1 ? 0 : 1 - .28 * rival.damage
+    if (by === 'player' && run.stage === 'racing') {
+      run.rubs++
+      say('rub')
+    }
+  }
+  /** They leaned on you, or ran into something in the road. */
+  function rivalHits(hit) {
+    const mesh = hit.racer ? car.mesh : hit.body?.body?.source
+    if (!mesh) return
+    const c = hit.racer ? null : hit.body.body
+    const body = c || { type: 'box', x: car.x, z: car.z, hx: (car.mesh.userData.width || 1.8) / 2, hz: (car.mesh.userData.length || 4.5) / 2, ry: -car.yaw }
+    const point = touchPoint(rival, body, { width: rival.mesh.userData.width, length: rival.mesh.userData.length })
+    const dx = rival.x - mesh.position.x, dz = rival.z - mesh.position.z, away = Math.hypot(dx, dz) || 1
+    const sin = Math.sin(rival.yaw), cos = Math.cos(rival.yaw)
+    const normal = hit.racer ? { x: -cos * hit.side, z: sin * hit.side } : { x: dx / away, z: dz / away }
+    if (crash(rival, mesh, { point, normal, closing: hit.closing, by: 'rival' }) && hit.racer) say('rub')
+  }
   function moveRival(dt) {
-    const { x, z, yaw, speed } = run.rival
+    const { x, z, speed } = run.rival
+    const yaw = run.rival.yaw + (run.rival.twist || 0)
     const steering = Math.sin(yaw - rival.yaw) * 10
     const braking = speed < rival.speed
     Object.assign(rival, { x, z, yaw, speed })
     rival.mesh.position.set(x, 0, z)
     rival.mesh.rotation.y = yaw
     rival.mesh.userData.speed = speed
+    rival.mesh.userData.vx = Math.sin(run.rival.yaw) * speed + Math.cos(run.rival.yaw) * run.rival.slide
+    rival.mesh.userData.vz = Math.cos(run.rival.yaw) * speed - Math.sin(run.rival.yaw) * run.rival.slide
+    rival.slip = Math.min(1, Math.abs(run.rival.slide) / 4 + Math.abs(run.rival.twist) * 1.6 + Math.max(0, Math.abs(steering) - .35) * speed / 26)
     animateVehicle(rival.mesh, dt, speed, Math.max(-1, Math.min(1, steering)), braking)
   }
   function update(dt) {
@@ -237,8 +275,11 @@ export function initStreetRaces({ scene, graph, vehicles, materials, atlas, coll
     }
     const count = run.splits.length
     const gold = run.gold
+    const place = run.place
     stepStreet(run, car, dt, rivalBlocker(scene, rival), car.lastPersonAt === state.time)
     if (run.gold > gold) car.nitro = Math.min(1, (car.nitro ?? 1) + .30)
+    if (run.hit) rivalHits(run.hit)
+    if (place === 1 && run.place === 2 && run.stage === 'racing' && run.elapsed > 3) say('pass')
     moveRival(dt)
     if (run.stage === 'finish' || run.stage === 'miss') {
       linger = 18
@@ -269,7 +310,8 @@ export function initStreetRaces({ scene, graph, vehicles, materials, atlas, coll
       }
     })
   }
-  return { list, unlocked, update, clear, active: () => !!run, retry: () => start(run.course, car) }
+  return { list, unlocked, update, clear, active: () => !!run, rivalCar: () => (run?.stage === 'racing' || run?.stage === 'ready') && rival?.mesh.visible ? rival : null,
+    snapshot: () => run && { stage: run.stage, place: run.place, rubs: run.rubs, rivalDamage: rival.damage, rival: { ...run.rival }, elapsed: run.elapsed, distance: run.distance }, retry: () => start(run.course, car) }
 }
 
 export function dressNightline(ride) {

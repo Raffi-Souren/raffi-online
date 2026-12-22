@@ -292,7 +292,7 @@ export function animateVehicle(veh, dt, speed, steer, braking, ride) {
   const s = ud.suspension
   if (s) poseBody(ud, stepSuspension(s, dt, speed, steer, ride))
   ud.instancePose = [ud.wheelSpin, s?.steer ?? steer * 0.5, braking ? 1 : 0.35,
-    ud.strobe && Math.sin(performance.now() * 0.001 * Math.PI * 2 * 5.5) <= 0 ? 0.02 : 1]
+    ud.strobeDead ? 0 : ud.strobe && Math.sin(performance.now() * 0.001 * Math.PI * 2 * 5.5) <= 0 ? 0.02 : 1]
   if (updateHeroVehicle(veh, braking)) return
   if (ud.actorBatched) {
     ud.strobeOn = ud.instancePose[3] === 1

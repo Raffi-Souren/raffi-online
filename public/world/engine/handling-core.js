@@ -141,19 +141,21 @@ export function integrateCar(v, h, ctl, dt) {
     // Braking loads the front tyres and lightens the tail. Throttle plants
     // the rear and softens turn-in. A long, heavy chassis responds slower.
     const transfer = clamp(drive * cgHeight / (gravity * base), -.3, .3)
-    const response = (h.yawResponse ?? 10 / inertia) * (1 - transfer)
+    // Knocked sideways, the tyres have nothing to turn against for a moment.
+    const shaken = v.loose > 0
+    const response = (h.yawResponse ?? 10 / inertia) * (1 - transfer) * (shaken ? .16 : 1)
     angularVel += (desiredYaw - angularVel) * Math.min(1, delta * response)
     if (sliding && wheel * lateral > 0) {
       // A counter-steer catches the current rotation. Don't make a second
       // turn in the other direction before the rear wheels regain grip.
       angularVel *= Math.exp(-1.6 * response * delta)
     }
-    const maxSpin = Math.abs(speed) * Math.tan(h.maxSteer ?? .55) / base * (handbrake ? 1.5 : 1)
+    const maxSpin = Math.max(shaken ? 2.6 : 0, Math.abs(speed) * Math.tan(h.maxSteer ?? .55) / base * (handbrake ? 1.5 : 1))
     angularVel = clamp(angularVel, -maxSpin, maxSpin)
     yaw += angularVel * delta
 
     const tireGrip = h.grip + (lockedGrip * 1.35 - h.grip) * drift
-    const rearGrip = (loose ? lockedGrip * (rearLock ? .73 : 1) : tireGrip) * contact * (1 + transfer)
+    const rearGrip = (shaken ? 1.7 : (loose ? lockedGrip * (rearLock ? .73 : 1) : tireGrip) * (1 + transfer)) * contact
     // Turn the velocity vector into the new body frame before damping.
     // A sliding tail spends forward momentum instead of creating energy.
     // Reverse couples less yaw into slip to keep parking controllable.

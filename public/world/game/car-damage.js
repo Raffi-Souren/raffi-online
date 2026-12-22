@@ -8,20 +8,18 @@
  * belongs to the car, so the next car you take is fresh.
  */
 
-import * as THREE from 'three'
 import { state, data, bus } from '../engine/state.js'
 import { toast } from './hud.js'
 import { player } from './player.js'
+import { drawSmoke, emitSmoke, smokePuffs } from '../engine/car-smoke.js'
 import { DAMAGE, addImpactDamage, damageStage, smokeFor } from './car-damage-core.js'
 import { listRepaintShops, repaintTuning, isInsideRepaintBay } from './compliance-core.js'
 
-const POOL = 14
-const LIFE = 1.5
+const SMOKE_REACH = 90 // metres: past that nobody sees it
 
 let scene = null
-let puffs = []
-let texture = null
-let emitDebt = 0
+let beatenCars = () => []
+const owed = new WeakMap()
 let healthEl = null
 let healthFill = null
 let shownHealth = -1
@@ -35,40 +33,14 @@ function damageable(vehicle) {
   return !!vehicle && vehicle.kind !== 'skateboard' && vehicle.kind !== 'scooter'
 }
 
-function smokeTexture() {
-  const canvas = document.createElement('canvas')
-  canvas.width = canvas.height = 64
-  const c = canvas.getContext('2d')
-  const g = c.createRadialGradient(32, 32, 2, 32, 32, 31)
-  g.addColorStop(0, 'rgba(255,255,255,0.95)')
-  g.addColorStop(0.45, 'rgba(255,255,255,0.5)')
-  g.addColorStop(1, 'rgba(255,255,255,0)')
-  c.fillStyle = g
-  c.fillRect(0, 0, 64, 64)
-  const tex = new THREE.CanvasTexture(canvas)
-  tex.colorSpace = THREE.SRGBColorSpace
-  return tex
-}
-
 export function initCarDamage(options = {}) {
   scene = options.scene || null
+  beatenCars = options.beatenCars || beatenCars
   healthEl = document.getElementById('car-health')
   healthFill = healthEl?.querySelector('b') || null
-  if (scene) {
-    texture = smokeTexture()
-    puffs = []
-    for (let i = 0; i < POOL; i++) {
-      const material = new THREE.SpriteMaterial({ map: texture, color: '#9a9a9a', transparent: true, opacity: 0, depthWrite: false, fog: true })
-      const sprite = new THREE.Sprite(material)
-      sprite.name = 'car-smoke'
-      sprite.visible = false
-      sprite.renderOrder = 2
-      scene.add(sprite)
-      puffs.push({ sprite, age: LIFE, vx: 0, vz: 0, shade: 0.6 })
-    }
-  }
-  bus.on('impact', ({ kind, speed } = {}) => {
-    if (kind !== 'car') return
+  bus.on('impact', ({ kind, speed, struck } = {}) => {
+    // Hit by someone else: crashes.js has already worked out the blow.
+    if (kind !== 'car' || struck) return
     hit(player.vehicle, speed)
   })
 }
@@ -89,6 +61,15 @@ function hit(vehicle, speed, debug = false) {
   if (!added) return
   impacts.set(vehicle, { time: state.time, touching: !debug, speed, face, struckMass, added })
   vehicle.damage = damage
+  announce(damage)
+}
+
+/** Another car did this to the one you are in. */
+export function takeBlow(vehicle) {
+  if (vehicle === player.vehicle && damageable(vehicle)) announce(vehicle.damage)
+}
+
+function announce(damage) {
   const stage = damageStage(damage)
   if (stage !== lastStage) {
     if (stage === 'smoking') toast('ENGINE’S SMOKING · A REPAINT SHOP FIXES IT', 3)
@@ -107,6 +88,7 @@ export function repairCar(vehicle = player.vehicle) {
   const had = (vehicle.damage || 0) > 0
   vehicle.damage = 0
   vehicle.damagedHandling = null
+  if (vehicle.mesh?.userData) vehicle.mesh.userData.crumple = null
   impacts.delete(vehicle)
   lastStage = 'ok'
   return had
@@ -127,42 +109,29 @@ export function updateCarDamage(dt) {
     bus.emit('sfx', 'engine-sputter')
   }
 
-  if (!scene || !puffs.length) return
-  const smoke = v ? smokeFor(damage) : { rate: 0, shade: 0.6 }
-  if (smoke.rate > 0 && !state.paused) {
-    emitDebt += smoke.rate * dt
-    const ud = v.mesh?.userData || {}
-    const reach = (ud.length || 4.4) * 0.36
-    const hx = v.x + Math.sin(v.yaw) * reach
-    const hz = v.z + Math.cos(v.yaw) * reach
-    const hy = (v.y || 0) + 0.95
-    while (emitDebt >= 1) {
-      emitDebt -= 1
-      const puff = puffs.find((item) => item.age >= LIFE)
-      if (!puff) break
-      puff.age = 0
-      puff.shade = smoke.shade
-      // The car's own motion carries it back a little; the breeze takes the rest.
-      puff.vx = -Math.sin(v.yaw) * Math.min(6, v.speed || 0) * 0.35 + (Math.random() - 0.5) * 0.5
-      puff.vz = -Math.cos(v.yaw) * Math.min(6, v.speed || 0) * 0.35 + (Math.random() - 0.5) * 0.5
-      puff.sprite.position.set(hx + (Math.random() - 0.5) * 0.4, hy, hz + (Math.random() - 0.5) * 0.4)
-      puff.sprite.material.color.setScalar(puff.shade)
-      puff.sprite.visible = true
+  if (!scene) return
+  if (!state.paused) {
+    if (v) stepSmoke(v, damage, dt)
+    for (const { mesh, owner } of beatenCars()) {
+      if (owner === v || !(owner.damage >= DAMAGE.stages.smoking)) continue
+      if (Math.hypot(mesh.position.x - state.player.x, mesh.position.z - state.player.z) < SMOKE_REACH) stepSmoke({ mesh, x: mesh.position.x, y: mesh.position.y, z: mesh.position.z, yaw: mesh.rotation.y, speed: owner.speed }, owner.damage, dt)
     }
-  } else emitDebt = 0
-
-  for (const puff of puffs) {
-    if (puff.age >= LIFE) continue
-    puff.age += dt
-    const u = Math.min(1, puff.age / LIFE)
-    const s = puff.sprite
-    if (u >= 1) { s.visible = false; s.material.opacity = 0; continue }
-    s.position.x += puff.vx * dt
-    s.position.z += puff.vz * dt
-    s.position.y += (1.4 - u * 0.6) * dt
-    s.scale.setScalar(0.7 + u * 2.2)
-    s.material.opacity = (u < 0.15 ? u / 0.15 : 1 - (u - 0.15) / 0.85) * 0.55
   }
+  drawSmoke(scene, dt)
+}
+
+/** Puffs from under the hood of one car. */
+function stepSmoke(car, damage, dt) {
+  const smoke = smokeFor(damage)
+  let due = smoke.rate > 0 ? (owed.get(car.mesh) || 0) + smoke.rate * dt : 0
+  const reach = (car.mesh?.userData.length || 4.4) * .36
+  for (; due >= 1; due--) {
+    // The car's own motion carries it back a little; the breeze takes the rest.
+    const back = -Math.min(6, car.speed || 0) * .35
+    emitSmoke(car.x + Math.sin(car.yaw) * reach + (Math.random() - .5) * .4, (car.y || 0) + .95, car.z + Math.cos(car.yaw) * reach + (Math.random() - .5) * .4,
+      Math.sin(car.yaw) * back + (Math.random() - .5) * .5, Math.cos(car.yaw) * back + (Math.random() - .5) * .5, smoke.shade)
+  }
+  if (car.mesh) owed.set(car.mesh, due)
 }
 
 function updateHealth(damage) {
@@ -197,7 +166,7 @@ export function carDamageSnapshot() {
     damage: v?.damage || 0,
     lastImpact: impact ? { ...impact } : null,
     stage: damageStage(v?.damage || 0),
-    smoking: puffs.filter((puff) => puff.age < LIFE).length,
+    smoking: smokePuffs(),
     health: shownHealth,
   }
 }

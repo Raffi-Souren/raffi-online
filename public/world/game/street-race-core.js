@@ -5,6 +5,18 @@ import { trafficNetwork, trafficPath, trafficPose } from './traffic-core.js'
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n))
 const GRID = 26
 const PASS = 3.6
+// How far off its two lanes a shove can carry the rival before the kerb.
+const EDGE = .6
+/**
+ * How each of them races when you are close. `cover`: moves across to sit in
+ * front of you. `lean`: comes over on you when you are door to door, at that
+ * many m/s. `hold`: how quickly a shove is gathered up again.
+ */
+export const TEMPER = {
+  clean: { cover: false, lean: 0, hold: 3.4 },
+  cover: { cover: true, lean: 0, hold: 3 },
+  rough: { cover: false, lean: 3.6, hold: 4.6 },
+}
 
 /** Trim the last straight for runoff. A circuit finishes back on the grid. */
 export function streetCourse(graph, traffic, route) {
@@ -61,7 +73,8 @@ export function streetGrid(course, clear) {
 export function startStreet(course, grid) {
   return {
     gold: 0, lane: null, refillAt: -Infinity,
-    course, stage: 'ready', elapsed: 0, splits: [], rival: { ...grid.rival, splits: [] },
+    course, stage: 'ready', elapsed: 0, splits: [], rival: { ...grid.rival, splits: [], slide: 0, twist: 0, pace: 1, grudgeAt: 0 },
+    rubs: 0, hit: null,
     x: grid.player.x, z: grid.player.z, distance: GRID, place: 1, settled: false,
   }
 }
@@ -69,10 +82,34 @@ export function startStreet(course, grid) {
 const ahead = (gate, p) => (gate.x - p.x) * gate.fx + (gate.z - p.z) * gate.fz
 const turning = gate => gate.turn === 'left' || gate.turn === 'right'
 
+/** Where the player is across the road, in the same terms as the rival's lane. */
+function sideOf(course, distance, car) {
+  const line = streetPose(course, distance)
+  return (car.x - line.x) * Math.cos(line.yaw) - (car.z - line.z) * Math.sin(line.yaw)
+}
+
+/**
+ * Someone has shoved the rival: `push` is a velocity in the street, `spin` how
+ * hard it turned them. They lose the line and some pace, and gather it up.
+ */
+export function shoveRival(run, push, spin = 0) {
+  const r = run.rival
+  const sin = Math.sin(r.yaw), cos = Math.cos(r.yaw)
+  r.speed = clamp(r.speed + push.x * sin + push.z * cos, 0, 46)
+  r.slide = clamp(r.slide + push.x * cos - push.z * sin, -7, 7)
+  r.twist = clamp(r.twist + spin * .3, -.55, .55)
+  r.lane = null
+}
+
 /** The opponent can change lanes to clear a stopped car, but can't pass
  * through a solid body. Try both a swerve and a straight stop if boxed in. */
-function raceRival(run, dt, blocked) {
+function raceRival(run, dt, blocked, car) {
   const { course, rival: r } = run
+  const temper = TEMPER[course.temper] || TEMPER.clean
+  const settle = Math.exp(-temper.hold * dt)
+  r.twist *= settle
+  r.slide *= settle
+  if (Math.abs(r.slide) < .05) r.slide = 0
   const gate = course.gates[r.splits.length]
   if (!gate) {
     // Keep the timing line clear for a trailing player.
@@ -87,18 +124,52 @@ function raceRival(run, dt, blocked) {
   }
   const gap = gate.distance - r.distance
   const tow = clamp((run.distance - r.distance) / 500, -.12, .12)
-  const peak = course.pace * (1 + tow)
+  const peak = course.pace * (1 + tow) * r.pace
   const leg = course.legs[r.splits.length - 1]
   const corner = leg && leg.end > r.distance && turning(course.gates[r.splits.length - 1])
-  const target = corner ? 9 : turning(gate) ? Math.min(peak, Math.sqrt(81 + 22 * gap)) : peak
-  const speed = r.speed + clamp(target - r.speed, -12 * dt, 7.5 * dt)
-  const distance = r.distance + speed * dt
+  let target = corner ? 9 : turning(gate) ? Math.min(peak, Math.sqrt(81 + 22 * gap)) : peak
+  if (r.pace <= 0) target = 0
   const near = offset => [5, 11, 17].some(a => blocked(streetPose(course, r.distance + a, offset)))
   const lane = r.lane ?? r.offset
-  r.lane = (!corner || r.speed < 2) && near(lane) && !near(PASS - lane) ? PASS - lane : lane
-  const offset = r.offset + clamp(r.lane - r.offset, -4.6 * dt, 4.6 * dt)
+  const shut = near(lane)
+  r.lane = (!corner || r.speed < 2) && shut && !near(PASS - lane) ? PASS - lane : lane
+  // Nowhere to go: brake for it instead of driving into the back of it.
+  if (shut && r.lane === lane) target = Math.min(target, 6)
+  let rate = 4.6
+  if (!shut && !corner && run.stage === 'racing' && run.elapsed > r.grudgeAt) {
+    const lead = r.distance - run.distance
+    const side = sideOf(course, run.distance, car)
+    const across = side > PASS / 2 ? PASS : 0
+    if (temper.cover && lead > 5 && lead < 24 && across !== r.lane && !near(across)) {
+      r.lane = across
+      r.grudgeAt = run.elapsed + 2.2
+    } else if (temper.lean && Math.abs(lead) < 3.4 && Math.abs(side - r.offset) < 3.4) {
+      // Door to door: over they come until the two cars touch.
+      r.lane = side > r.offset ? PASS + EDGE : -EDGE
+      rate = temper.lean
+      r.leaning = true
+    }
+  }
+  if (r.leaning && (Math.abs(r.distance - run.distance) > 4 || run.elapsed <= r.grudgeAt)) { r.leaning = false; r.lane = r.offset > PASS / 2 ? PASS : 0 }
+  const speed = r.speed + clamp(target - r.speed, -12 * dt, 7.5 * dt)
+  const distance = r.distance + speed * dt
+  const offset = clamp(r.offset + r.slide * dt + clamp(r.lane - r.offset, -rate * dt, rate * dt), -EDGE, PASS + EDGE)
   const pose = streetPose(course, distance, offset)
-  if (blocked(pose)) {
+  const met = blocked(pose)
+  if (met?.racer) {
+    // Touching you: they rub along at your pace, they don't park.
+    run.hit = { racer: true, closing: Math.max(Math.abs(offset - r.offset) / dt, Math.abs(speed - met.speed) * .6), side: Math.sign(offset - r.offset) || 1 }
+    r.slide = 0
+    r.grudgeAt = run.elapsed + 1.6
+    r.speed = Math.max(0, Math.min(speed, Math.max(met.speed, speed - 16 * dt)))
+    const held = r.distance + r.speed * dt
+    const along = streetPose(course, held, r.offset)
+    if (blocked(along) || held >= gate.distance) return
+    Object.assign(r, along, { distance: held })
+    return
+  }
+  if (met) {
+    if (r.speed > 3) run.hit = { closing: r.speed, body: met }
     // Don't deadlock behind a parked car just because a forward step is blocked.
     const slide = streetPose(course, r.distance, offset)
     if (offset !== r.offset && !blocked(slide)) Object.assign(r, slide, { offset })
@@ -147,7 +218,8 @@ export function stepStreet(run, car, dt, blocked = () => false, contact = false)
   const gate = course.gates[splits.length]
   const a = ahead(gate, run), b = ahead(gate, car)
   if (gate.gold) followLane(run, gate, car, a, b, contact)
-  raceRival(run, dt, blocked)
+  run.hit = null
+  raceRival(run, dt, blocked, car)
   run.distance = clamp(gate.distance - b, course.gates[splits.length - 1]?.distance ?? GRID, gate.distance)
   if (a > 0 && b <= 0 && car.speed > 0) {
     const t = a / (a - b)
@@ -211,7 +283,8 @@ export function settleStreet(run, record) {
   const win = run.place === 1
   const best = !record || run.elapsed < record.splits.at(-1)
   return {
-    cash: win ? run.course.prize : Math.ceil(run.course.prize / 5),
+    // They tip for a good scrap, not for a demolition: three rubs is the most it pays.
+    cash: (win ? run.course.prize : Math.ceil(run.course.prize / 5)) + Math.min(3, run.rubs) * 3,
     best, record: { splits: best ? [...run.splits] : record.splits, won: win || !!record?.won },
   }
 }

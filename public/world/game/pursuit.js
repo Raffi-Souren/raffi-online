@@ -19,7 +19,9 @@ import * as THREE from 'three'
 import { state, data, bus } from '../engine/state.js'
 import { setCompliance } from './hud.js'
 import { queueDialogue } from './dialogue.js'
-import { player } from './player.js'
+import { player, setMotion } from './player.js'
+import { carContact, corneringLoad, repairBody, settleContact, shoveDriven } from './crashes.js'
+import { addImpactDamage, damagedHandling } from './car-damage-core.js'
 import { cam } from '../engine/camera.js'
 import { makeOfficer, animateOfficer, disposeOfficer } from '../engine/patrol-officer.js'
 import { officerExits } from './officer-pose-core.js'
@@ -27,7 +29,7 @@ import { shoveFraction } from './bump-core.js'
 import { knockdownEnds, knockdownPose } from './knockdown-core.js'
 import { makeVehicle, animateVehicle } from '../gen/vehicles.js'
 import { nearestRoad } from '../gen/roads.js'
-import { moveCircle, resolveCircle, slideCircle, clampToBounds } from '../engine/physics.js'
+import { moveCircle, resolveCircle, slideCircle, clampToBounds, stepVehicle } from '../engine/physics.js'
 import { actorCollisionBodies } from '../engine/actor-collisions.js'
 import { createPursuitNav, pursuitSpawn, stepPursuitCar } from './pursuit-drive.js'
 import { canBeArrested, arrestReach, cooledHeat, CALLOUT, calloutSituation, pickCallout, calloutGap, pickSpeaker } from './police-core.js'
@@ -48,6 +50,9 @@ import {
   POST,
   postSpot,
   waitsAtPost,
+  ramPoint,
+  chasePace,
+  RAM,
   spawnPointOnRing,
   distance2d,
   rosterSummary,
@@ -60,8 +65,13 @@ const MAX_POOL = {
   vehicle: 6,
 }
 
+/** Patrol cars take a hit worse than their size says: they are here to be outdriven. */
+const FRAGILE = 1.6
+const REFILL = 9 // seconds before someone else answers for a wreck
+
 let deps = null
 let tuning = null
+let refills = []
 let pool = { drone: [], foot: [], vehicle: [] }
 let active = []
 let arrestingOfficer = null
@@ -72,8 +82,6 @@ let phaseT = 0
 let currentTier = 0
 let catchLineIndex = 0
 let barkT = 0
-let sirenT = 0
-let sirenHigh = false
 let nav = null
 let calloutT = 0
 let calloutSalt = 0
@@ -139,10 +147,12 @@ function buildPools() {
     )
     mesh.visible = false
     scene.add(mesh)
-    pool.vehicle.push({
+    const actor = {
       id: 'vehicle-' + i, mesh, kind: 'vehicle', active: false, slot: null,
-      x: 0, z: 0, y: 0, yaw: 0, speed: 0, lateral: 0, angularVel: 0,
-    })
+      x: 0, z: 0, y: 0, yaw: 0, speed: 0, lateral: 0, angularVel: 0, damage: 0,
+    }
+    pool.vehicle.push(actor)
+    Object.assign(mesh.userData, { gives: true, driver: actor, struck: (blow, hitter, by) => takeHit(actor, blow, by) })
   }
 }
 
@@ -174,10 +184,12 @@ function hideAll() {
       actor.leaving = false
       actor.slot = null
       if (actor.kind === 'foot') resetOfficer(actor)
+      if (actor.kind === 'vehicle') { overhaul(actor); actor.wasDamage = 0 }
       if (actor.mesh) actor.mesh.visible = false
     }
   }
   active = []
+  refills = []
   clearPoliceCallouts()
 }
 
@@ -192,6 +204,7 @@ export function cancelPursuit(reason = 'cancel', { leave = false } = {}) {
     arrestingOfficer = null
     sendAllAway()
   } else hideAll()
+  refills = []
   contact = createContactTracker()
   decayState = { noContactSeconds: 0, decaySeconds: 0 }
   phase = 'idle'
@@ -223,7 +236,8 @@ function syncRosterToTier(tier) {
   const roster = t > 0 ? compilePursuitRoster(data.npcs, t) : []
   // Units already out keep chasing under the new slots; the rest head off;
   // only the slots nobody fills bring someone new, from out of sight.
-  const plan = reconcileRoster(active.map((actor) => ({ id: actor.id, kind: actor.kind, leaving: Boolean(actor.leaving) })), roster)
+  if (t < before) refills = []
+  const plan = reconcileRoster(active.filter((actor) => !actor.wrecked).map((actor) => ({ id: actor.id, kind: actor.kind, leaving: Boolean(actor.leaving) })), roster)
   const byId = new Map(active.map((actor) => [actor.id, actor]))
   for (const { id, slot } of plan.keep) {
     const actor = byId.get(id)
@@ -258,7 +272,7 @@ function spawnUnit(slot, placed = []) {
   actor.y = slot.kind === 'drone' ? (slot.hoverY || 5.5) : 0
   actor.yaw = at.yaw
   // A fresh driver: no route, wheels straight, already rolling as if round the corner at speed.
-  Object.assign(actor, { lateral: 0, angularVel: 0, wheel: 0, slip: 0, drive: null, stuckFrames: 0, post: null })
+  Object.assign(actor, { lateral: 0, angularVel: 0, wheel: 0, slip: 0, drive: null, stuckFrames: 0, post: null, ramAt: 0, loose: 0, recoil: 0 })
   actor.speed = slot.kind === 'vehicle' ? Math.min(10, (slot.speed || 18) * 0.5) : 0
   actor.mesh.visible = true
   syncActorMesh(actor)
@@ -387,7 +401,86 @@ function sayLost(leavers) {
   sayCallout(pickCallout(nearest < CALLOUT.lostFrom ? 'off' : 'lost', calloutSalt), speaker, LIFT[speaker.kind])
 }
 
+/** Good as new for whoever is sent out in it next. */
+function overhaul(actor) {
+  actor.damage = 0
+  actor.wrecked = false
+  actor.loose = 0
+  repairBody(actor.mesh)
+  actor.mesh.userData.strobeDead = false
+  actor.mesh.userData.vx = actor.mesh.userData.vz = 0
+}
+
+/** Somebody has run into a patrol car, or shoved something into it. */
+function takeHit(actor, blow, by) {
+  shoveDriven(actor, blow.push, blow.spin)
+  actor.ramAt = Math.max(actor.ramAt || 0, state.time + 1.4)
+  hurt(actor, by === 'player' ? FRAGILE : 1)
+}
+
+function hurt(actor, scale = 1) {
+  const before = actor.wasDamage || 0
+  actor.damage = Math.min(1, before + Math.max(0, actor.damage - before) * scale)
+  actor.wasDamage = actor.damage
+  if (actor.damage >= 1 && !actor.wrecked) wreck(actor)
+}
+
+/** Out of the chase: it rolls to a stop, lights out, and waits for a tow. */
+function wreck(actor) {
+  if (!actor.active) return
+  const slot = actor.slot
+  actor.wrecked = actor.leaving = true
+  actor.leftFor = 0
+  actor.mesh.userData.strobeDead = true
+  calloutSalt += 1
+  sayCallout(pickCallout('wrecked', calloutSalt), actor, LIFT.vehicle)
+  bus.emit('sfx', 'engine-sputter')
+  bus.emit('unit-down', { x: actor.x, z: actor.z })
+  if (currentTier > 0 && slot) refills.push({ slot, at: state.time + REFILL })
+}
+
+/** Someone else answers the call, from out of sight, if there is still a chase to join. */
+function stepRefills() {
+  if (!refills.length || state.time < refills[0].at) return
+  const { slot } = refills.shift()
+  if (currentTier <= 0) return
+  const placed = active.filter((actor) => !actor.leaving).map((actor) => ({ x: actor.x, z: actor.z }))
+  if (!spawnUnit(slot, placed)) refills.push({ slot, at: state.time + 3 })
+}
+
+/** One tick at the wheel of a patrol car: what it hits, it dents, and so is it. */
+function driveUnit(actor, target, cruise, dt) {
+  const base = data.vehicles.archetypes[actor.slot?.vehicle || 'compliance-sedan']?.handling || data.vehicles.archetypes['compliance-sedan'].handling
+  const handling = damagedHandling(base, actor.damage || 0, actor.speed)
+  const bodies = actorCollisionBodies(deps.scene.children, actor.x, actor.z, actor.mesh, 14, 0)
+  let ctl
+  if (actor.wrecked || actor.loose > .25) {
+    // Spinning, or finished: nothing the driver does helps.
+    ctl = { throttle: 0, brake: 0, steer: 0, handbrake: true }
+    stepVehicle(actor, handling, ctl, dt, deps.collision, bodies)
+  } else ctl = stepPursuitCar(actor, target, nav, handling, cruise, dt, deps.collision, bodies)
+  const before = actor.bentAt
+  carContact(actor, 'police')
+  settleContact(actor)
+  if (actor.bentAt !== before) {
+    // Their own driving costs them too, though a wall forgives more than you do.
+    const hit = addImpactDamage(actor.damage, actor.lastImpact, actor, actor.impactFace, actor.struckMass)
+    actor.damage += hit.added * (actor.struckMass ? .8 : .5)
+    hurt(actor)
+    if (actor.lastCollider?.source === player.vehicle?.mesh) actor.ramAt = state.time + RAM.wait
+  }
+  corneringLoad(actor, dt)
+  const bounded = clampToBounds(actor.x, actor.z, data.world.bounds, 6)
+  actor.x = bounded.x
+  actor.z = bounded.z
+  setMotion(actor)
+  actor.mesh.userData.speed = Math.max(0, actor.speed)
+  animateVehicle(actor.mesh, dt, actor.speed, actor.wheel || 0, ctl.brake > 0.05)
+}
+
 function retire(actor) {
+  if (actor.kind === 'vehicle') overhaul(actor)
+  actor.wasDamage = 0
   actor.active = false
   actor.leaving = false
   actor.slot = null
@@ -456,7 +549,7 @@ function stepLeavers(dt) {
     if (actor.mesh.userData.knockdown) continue
     actor.leftFor = (actor.leftFor || 0) + dt
     const clear = actor.kind === 'drone' ? 20 : 30
-    if (goneFromView(actor.x, actor.z, { px, pz, view, clear, far: SIGHT_FAR }) || actor.leftFor > 60) { retire(actor); continue }
+    if (goneFromView(actor.x, actor.z, { px, pz, view, clear, far: SIGHT_FAR }) || (actor.leftFor > 60 && !actor.wrecked)) { retire(actor); continue }
     if (actor.kind === 'drone') {
       actor.x += actor.awayX * LEAVE_SPEED.drone * dt
       actor.z += actor.awayZ * LEAVE_SPEED.drone * dt
@@ -473,14 +566,7 @@ function stepLeavers(dt) {
       actor.yaw = Math.atan2(actor.awayX, actor.awayZ)
       animateOfficer(actor.mesh, { dt, distance, reducedMotion: cam.reducedMotion })
     } else {
-      const handling = data.vehicles.archetypes[actor.slot?.vehicle || 'compliance-sedan']?.handling || data.vehicles.archetypes['compliance-sedan'].handling
-      const bodies = actorCollisionBodies(deps.scene.children, actor.x, actor.z, actor.mesh, 14, 0)
-      const ctl = stepPursuitCar(actor, actor.exit, nav, handling, LEAVE_SPEED.vehicle, dt, deps.collision, bodies)
-      const bounded = clampToBounds(actor.x, actor.z, data.world.bounds, 6)
-      actor.x = bounded.x
-      actor.z = bounded.z
-      actor.mesh.userData.speed = Math.max(0, actor.speed)
-      animateVehicle(actor.mesh, dt, actor.speed, actor.wheel || 0, ctl.brake > 0.05)
+      driveUnit(actor, actor.exit, LEAVE_SPEED.vehicle, dt)
     }
     syncActorMesh(actor)
   }
@@ -580,6 +666,7 @@ function syncActorMesh(actor) {
   actor.mesh.visible = actor.active
   actor.mesh.position.set(actor.x, actor.y || 0, actor.z)
   actor.mesh.rotation.y = actor.yaw || 0
+  if (actor.kind === 'vehicle') setMotion(actor)
 }
 
 /** How long clear of them before Heat falls, and how fast. A job may have its own idea of where that happens. */
@@ -612,6 +699,7 @@ export function updatePursuit(dt) {
     syncRosterToTier(tier)
   }
   stepLeavers(dt)
+  stepRefills()
   const chasing = active.filter((actor) => actor.active && !actor.leaving && !actor.mesh.userData.knockdown)
 
   if (tier <= 0 || chasing.length === 0) {
@@ -677,7 +765,6 @@ export function updatePursuit(dt) {
   })
   applyCooling(tier)
 
-  stepSiren(dt, px, pz)
   stepCallouts(dt, chasing, px, pz)
 
   barkT -= dt
@@ -694,24 +781,19 @@ export function updatePursuit(dt) {
   }
 }
 
-/** A patrol car's siren: a whoop, up and down, louder and nearer as it closes in. */
-function stepSiren(dt, px, pz) {
-  sirenT -= dt
-  if (sirenT > 0) return
-  let nearest = null, nearestD = Infinity
-  for (const actor of active) {
-    if (!actor.active || actor.leaving || actor.kind !== 'vehicle') continue
-    const d = distance2d(actor.x, actor.z, px, pz)
-    if (d < nearestD) { nearestD = d; nearest = actor }
+/**
+ * What the chase sounds like from here (engine/street-audio.js): a siren for
+ * every car still after you, yelping once it is on your bumper, and the
+ * engines and tyres of all of them. A wreck has neither.
+ */
+export function chaseNoise() {
+  const cars = phase === 'fade-out' || phase === 'fade-in' ? [] : active.filter((actor) => actor.active && actor.kind === 'vehicle' && actor.mesh?.visible)
+  return {
+    sirens: cars.filter((actor) => !actor.leaving).map((actor) => ({ id: actor.id, x: actor.x, z: actor.z,
+      yelp: distance2d(actor.x, actor.z, state.player.x, state.player.z) < 26 })),
+    cars: cars.filter((actor) => !actor.wrecked || Math.abs(actor.speed) > 1).map((actor) => ({ id: actor.id, x: actor.x, z: actor.z, speed: actor.speed, slip: actor.slip || 0,
+      pedal: actor.wrecked ? 0 : .8, archetypeId: actor.slot?.vehicle || 'compliance-sedan' })),
   }
-  if (!nearest || nearestD > 140) { sirenT = 0.5; return }
-  sirenHigh = !sirenHigh
-  sirenT = 0.62
-  // Panned toward the car: right of the camera's forward is +x when facing +z.
-  const yaw = state.player.yaw || 0
-  const dx = nearest.x - px, dz = nearest.z - pz
-  const side = (dx * Math.cos(yaw) - dz * Math.sin(yaw)) / (nearestD || 1)
-  bus.emit('sfx', { id: 'siren-whoop', rate: sirenHigh ? 1.18 : 1, gain: Math.max(0.15, 1 - nearestD / 140), pan: -Math.max(-0.8, Math.min(0.8, side)) })
 }
 
 // A sideways slide still has speed, even if the drive wheels have stopped.
@@ -813,14 +895,12 @@ function stepActor(actor, px, pz, dt) {
   // Drive there on the streets with real car physics: routes, corners,
   // three-point turns, and solid contact with walls, cars and people. The old
   // beeline cut through blocks and was only pushed back out of walls.
-  const handling = data.vehicles.archetypes[slot.vehicle || 'compliance-sedan']?.handling || data.vehicles.archetypes['compliance-sedan'].handling
-  const bodies = actorCollisionBodies(deps.scene.children, actor.x, actor.z, actor.mesh, 14, 0)
-  const ctl = stepPursuitCar(actor, { x: targetX, z: targetZ, speed: Math.abs(state.player.speed || 0) }, nav, handling, slot.speed || 18, dt, deps.collision, bodies)
-  const bounded = clampToBounds(actor.x, actor.z, data.world.bounds, 6)
-  actor.x = bounded.x
-  actor.z = bounded.z
-  actor.mesh.userData.speed = Math.max(0, actor.speed)
-  animateVehicle(actor.mesh, dt, actor.speed, actor.wheel || 0, ctl.brake > 0.05)
+  // Close enough behind a car that is not stopping, one of them leans on it.
+  const speed = Math.abs(state.player.speed || 0)
+  const ram = player.vehicle?.kind === 'car' && actor.drive?.direct
+    ? ramPoint(actor, { x: px, z: pz, yaw: player.vehicle.yaw, speed: player.vehicle.speed }, { tier: currentTier, time: state.time }) : null
+  actor.ramming = !!ram
+  driveUnit(actor, ram || { x: targetX, z: targetZ, speed }, chasePace(slot.speed || 18, dist, speed), dt)
   syncActorMesh(actor)
 }
 
@@ -900,6 +980,8 @@ function showArrest(actor, dt) {
 function beginCatch(unit) {
   arrestingOfficer = unit.kind === 'foot' ? unit : dismount(unit)
   phase = 'catching'
+  // The cars hold where they are from here: nothing they touch is being hit.
+  for (const actor of active) if (actor.kind === 'vehicle') actor.mesh.userData.vx = actor.mesh.userData.vz = 0
   phaseT = 0
   // Freeze player motion without destroying mission / vehicle ownership.
   if (player.vehicle) {
@@ -1076,5 +1158,6 @@ export function pursuitDriveSnapshot() {
     reversing: (actor.drive?.reverse || 0) > 0,
     blocker: actor.drive?.blocker || null,
     contact: actor.stuckFrames || 0,
+    damage: actor.damage || 0, ramming: !!actor.ramming, loose: actor.loose || 0,
   }))
 }

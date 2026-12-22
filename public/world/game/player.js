@@ -26,6 +26,10 @@ import { CAR_HIT, carHitsPeople, canRunOver, sweptCarContact, planCarNudge, carS
 import { damagedHandling as handlingWhenDamaged, damagedControls } from './car-damage-core.js'
 import { startDrive, openNitro, stepDriveBonus } from './drive-bonus-core.js'
 
+// crashes.js listens in here once the city is up.
+let onContact = () => {}
+export function setCarContact(listener) { onContact = listener }
+
 const WALK_SPEED = 2.8
 const PLAYER_RADIUS = 0.45
 /** People the player bumped, and when, so each reacts once per cooldown. */
@@ -155,6 +159,8 @@ export function spawnVehicle(scene, materials, atlas, archetypeId, x, z, yaw, se
   if (!mesh) return null
   mesh.position.set(x, 0, z)
   mesh.rotation.y = yaw
+  // A car with nobody in it can be shoved out of its spot.
+  if ((archetype.kind || 'car') === 'car') mesh.userData.gives = true
   scene.add(mesh)
   return {
     mesh,
@@ -230,12 +236,22 @@ export function isBoardTrickActive() {
   return !!(player.trick || player.grind || player.skateLanding)
 }
 
+/** How a car is moving over the ground, for whoever it runs into. */
+export function setMotion(v) {
+  const info = v.mesh?.userData
+  if (!info) return
+  const sin = Math.sin(v.yaw), cos = Math.cos(v.yaw), lateral = v.lateral || 0
+  info.vx = sin * v.speed + cos * lateral
+  info.vz = cos * v.speed - sin * lateral
+}
+
 // Unowned cars still rolling in the current scene. Fast travel, save
 // restoration and scene changes must leave these parked where they were.
 const coasting = new Set()
 
 function parkRide(v) {
   coasting.delete(v)
+  if (v.mesh?.userData) v.mesh.userData.vx = v.mesh.userData.vz = 0
   v.coastingOut = false
   v.coastSidesteps = null
   v.speed = v.lateral = v.angularVel = v.wheel = v.slip = 0
@@ -608,6 +624,7 @@ function updateDriving(dt, input, world, beatPhase = 0, traffic) {
   else player.sidesteps.clear()
   if (car) strikeProp(v)
   feelCarImpact(v.lastImpact || 0, v)
+  if (car) onContact(v, dt)
   const bounded = clampToBounds(v.x, v.z, data.world.bounds, 6)
   if (car) {
     const clipped = v.x !== bounded.x || v.z !== bounded.z
@@ -631,6 +648,7 @@ function updateDriving(dt, input, world, beatPhase = 0, traffic) {
   p.speed = Math.abs(v.speed)
   p.vx = Math.sin(v.yaw) * v.speed
   p.vz = Math.cos(v.yaw) * v.speed
+  setMotion(v)
 
   if (v.riderVisible) {
     syncRiderVisual(v)
@@ -710,6 +728,8 @@ export function updateCoastingCars(dt, world) {
       v.x = bounded.x
       v.z = bounded.z
     }
+    if (v.kind === 'car') onContact(v, dt)
+    setMotion(v)
     v.mesh.position.set(v.x, v.y, v.z)
     v.mesh.rotation.set(v.groundPitch || 0, v.yaw, v.groundRoll || 0, 'YXZ')
     animateVehicle(v.mesh, dt, v.speed, v.wheel, v.coastingOut, v)

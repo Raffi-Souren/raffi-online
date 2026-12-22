@@ -103,3 +103,46 @@ export function smoothClock(anchor, reported, now, { snap = 0.08, pull = 0.08 } 
   const time = Math.max(anchor.time, predicted + error * pull)
   return { time, anchor: { time, at: now } }
 }
+
+/**
+ * Where a sound in the street sits for you: quieter with distance (gone at
+ * `reach`), off to its side, and duller the further it has come. `yaw` is the
+ * way the camera looks.
+ */
+export function placeSound(source, listener, reach = 80) {
+  const dx = source.x - listener.x, dz = source.z - listener.z
+  const distance = Math.hypot(dx, dz)
+  const near = Math.max(0, 1 - distance / reach)
+  if (!near) return null
+  const side = distance > .5 ? (dx * Math.cos(listener.yaw) - dz * Math.sin(listener.yaw)) / distance : 0
+  return {
+    gain: near * near * (3 - 2 * near) * .75 + near * .25,
+    // Facing +z, +x is on your left.
+    pan: -side * .85 * Math.min(1, distance / 6),
+    bright: .35 + .65 * near,
+  }
+}
+
+/** Which crash that was, by how hard. */
+export function crashSound(speed) {
+  if (!(speed > 1.2)) return null
+  if (speed < 3.5) return { id: 'crash-tap', gain: .5 + speed * .12 }
+  if (speed < 9) return { id: 'car-hit', gain: Math.min(1.2, .5 + speed / 12) }
+  if (speed < 15) return { id: 'crash', gain: Math.min(1.5, .5 + speed / 14) }
+  return { id: 'crash-heavy', gain: Math.min(1.5, .7 + speed / 30) }
+}
+
+/** Two hands on the wheel of a siren: a long wail, or a quick yelp close in. */
+export function sirenPitch(time, { yelp = false, phase = 0 } = {}) {
+  const rate = yelp ? 3.1 : .27
+  const u = ((time * rate + phase) % 1 + 1) % 1
+  const rise = u < .5 ? u * 2 : 2 - u * 2
+  return 640 + (yelp ? 620 : 700) * (rise * rise * (3 - 2 * rise))
+}
+
+/** Metal dragged along a wall or another car: by how fast, and only while it touches. */
+export function scrapeSound(vehicle) {
+  const touching = vehicle?.stuckFrames > 1 && vehicle.kind === 'car'
+  const speed = touching ? Math.hypot(vehicle.speed || 0, vehicle.lateral || 0) : 0
+  return { gain: speed > 1.5 ? Math.min(.2, .03 + speed * .012) : 0, hz: 900 + Math.min(20, speed) * 85, q: 2.2 }
+}
