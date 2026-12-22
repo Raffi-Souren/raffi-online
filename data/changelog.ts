@@ -33,6 +33,7 @@ export const CHANGELOG: readonly ChangeDay[] = [
   {
     date: "2026-12-21",
     changes: [
+      { kind: "new", text: "July 13, 1977. Bring five neighborhoods back in any order. Each relay brings back part of Union St Strut, then the whole block turns up for your set on Bedford Street.", open: "world" },
       { kind: "new", text: "Crate Dig is a real dig now. Six people have the six parts of Union St Strut: find the bass take that fits, follow a chain of wrong jackets, echo a drummer, trace a scratch, tune an organ, answer a horn. Then Bea hands you the faders.", open: "world" },
       { kind: "new", text: "Walk into B-Side Records. Flip through the crates, see some of Raffi’s own shelf and meet Skip the cat. Get a part first try and you earn its B-side, which plays in your next set at The Club.", open: "world" },
       { kind: "new", text: "Help Bea close up once a day. Three people can’t remember what it’s called. Find the record, earn a tip and fill the rare book, 25 real records in all.", open: "world" },
