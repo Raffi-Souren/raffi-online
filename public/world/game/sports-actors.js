@@ -7,12 +7,12 @@ import { HUMAN_GAIT, gaitPhaseRate, gaitWeights } from './locomotion-core.js'
 
 const PARK_IDENTITIES = { 'park:jules': 'june', 'park:nico': 'noah', 'park:imani': 'inez', 'park:mateo': 'malik', 'park:rosa': 'rosa' }
 
-export async function createSportsActor({ id, appearanceId } = {}) {
+export async function createSportsActor({ id, appearanceId, detail = 'near' } = {}) {
   const identity = appearanceId || PARK_IDENTITIES[id] || 'ari'
   const template = id === 'player'
     ? await loadCharacterTemplate(false)
     : population.loadPopulationTemplate
-      ? await population.loadPopulationTemplate(identity, 'near')
+      ? await population.loadPopulationTemplate(identity, detail)
       : await loadCharacterTemplate('crowd')
   const model = clone(template.scene), group = new THREE.Group(), materials = new Set(), skeletons = new Set()
   group.name = id || identity

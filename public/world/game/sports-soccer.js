@@ -2,6 +2,7 @@
 import * as THREE from 'three'
 import { createSoccerMatch, stepSoccer, passTarget, laneClearance, keeperRead, oneTwoTarget, KEEPER, SOCCER_FIELD } from './sports-soccer-core.js'
 import { createSportsActor } from './sports-actors.js'
+import { addRegulars, paintSkyline, sceneryRng } from './sports-scenery.js'
 
 function canvasMap(w, h, draw) {
   const canvas = document.createElement('canvas')
@@ -48,13 +49,19 @@ function pitchMap() {
 }
 
 export async function createSoccer({ aspect = 1.6, mode = 'match', seed, finish, playSound }) {
-  const scene = new THREE.Scene(); scene.background = new THREE.Color('#b6cbbb'); scene.fog = new THREE.Fog('#b6cbbb', 42, 90)
-  const camera = new THREE.PerspectiveCamera(47, aspect, .1, 100)
-  function resize(value) {
-    camera.aspect = value
-    camera.zoom = Math.min(1, value / .93)
-    camera.position.set(0, 22, 24); camera.lookAt(0, 0, 0); camera.updateProjectionMatrix()
+  const scene = new THREE.Scene(); scene.background = new THREE.Color('#bfdcea'); scene.fog = new THREE.Fog('#bfdcea', 46, 110)
+  const camera = new THREE.PerspectiveCamera(44, aspect, .1, 130)
+  // Down behind the play, looking at the goal you attack. It leans with the ball
+  // and never turns, so up on the stick is always up the pitch.
+  const model = createSoccerMatch({ mode, seed }), eye = { x: 0, z: 3 }
+  function follow(dt) {
+    const p = model.actors[0], b = model.ball, blend = dt ? 1 - Math.exp(-3.4 * dt) : 1
+    const back = 1 + Math.max(0, .95 - camera.aspect) * 1.15
+    const x = THREE.MathUtils.clamp((p.x * .55 + b.x * .45) * .62, -4, 4), z = THREE.MathUtils.clamp(p.z * .5 + b.z * .5, -8.4, 9)
+    eye.x += (x - eye.x) * blend; eye.z += (z - eye.z) * blend
+    camera.position.set(eye.x, 9.4 * back, eye.z + 12.2 * back); camera.lookAt(eye.x, 0, eye.z - 1.9)
   }
+  function resize(value) { camera.aspect = value; camera.updateProjectionMatrix(); follow(0) }
   resize(aspect)
   const resources = [], material = (color, extra = {}) => { const m = new THREE.MeshStandardMaterial({ color, roughness: .9, ...extra }); resources.push(m); return m }
   const pitch = pitchMap(); resources.push(pitch)
@@ -90,7 +97,23 @@ export async function createSoccer({ aspect = 1.6, mode = 'match', seed, finish,
       box(x * 1.2, .52, z, .65, .16, 3, wood); box(x * 1.23, .85, z, .12, .7, 3, wood)
     }
   }
-  scene.add(new THREE.HemisphereLight('#f4f5e9', '#425f47', 2.15))
+  // Brooklyn Bridge Park on a clear afternoon: river, skyline, planes in leaf.
+  const rnd = sceneryRng(1883)
+  const skyline = canvasMap(2048, 512, c => paintSkyline(c, rnd, { far: '#a9c0cf', mid: '#8aa3b5', near: '#6f8a9c' })); resources.push(skyline)
+  const card = (w, h, m, x, y, z, flat) => { const g = new THREE.PlaneGeometry(w, h); resources.push(g, m); const mesh = new THREE.Mesh(g, m); mesh.position.set(x, y, z); if (flat) mesh.rotation.x = -Math.PI / 2; scene.add(mesh) }
+  card(150, 27, new THREE.MeshBasicMaterial({ map: skyline, transparent: true, depthWrite: false, fog: false }), 0, 9, -74)
+  card(190, 120, new THREE.MeshLambertMaterial({ color: '#5f98ad' }), 0, -.7, -62, true)
+  card(60, 62, new THREE.MeshLambertMaterial({ color: '#7f9a63' }), 0, -.34, 6, true)
+  for (let x = -29; x <= 29; x += 2) box(x, .3, -24.6, .07, 1.3, .07, fence)
+  for (const y of [.35, .9]) box(0, y, -24.6, 58, .06, .06, fence)
+  const seats = []
+  for (const side of [-1, 1]) for (const row of [0, 1]) {
+    const x = side * (12.1 + row * .8), y = .5 + .46 * row
+    box(x, y, 0, .56, .1, 15, wood); box(x, y / 2 - .05, 0, .3, y, 14.9, fence)
+    for (let z = -7; z <= 7; z++) if (rnd() < .46) seats.push([x, y, z + (rnd() - .5) * .3, side])
+  }
+  addRegulars(scene, resources, { rnd, seats, trees: [[-15.5, -17, 1.25], [-11.5, -20, 1.4], [-18, -10], [-17.5, 1, 1.1], [-17, 10], [15, -18, 1.35], [11, -21, 1.2], [18, -9], [17.5, 3, 1.15], [17, 12], [-5, -22.5, 1.1], [5.5, -22.8, 1.25]] })
+  scene.add(new THREE.HemisphereLight('#f4f5e9', '#5a7a52', 2.0))
   const sun = new THREE.DirectionalLight('#fff5df', 2.2); sun.position.set(-15, 30, 12); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); Object.assign(sun.shadow.camera, { left: -16, right: 16, top: 20, bottom: -20, near: 1, far: 70 }); sun.shadow.normalBias = .025; scene.add(sun)
   const loaded = await Promise.allSettled(['player', 'park:nico', 'park:imani', 'park:mateo'].map(id => createSportsActor({ id })))
   const failed = loaded.find(result => result.status === 'rejected')
@@ -151,14 +174,20 @@ export async function createSoccer({ aspect = 1.6, mode = 'match', seed, finish,
   resources.push(patchesGeo)
   ball.add(new THREE.Mesh(patchesGeo, material('#192937')))
   const spinAxis = new THREE.Vector3()
-  const model = createSoccerMatch({ mode, seed }), kickTime = [0, 0, 0, 0]; let finished = false
+  const kickTime = [0, 0, 0, 0]; let finished = false, toast = null
   return {
     scene, camera,
     update(dt, input) {
       if (finished) return
       const { x: oldX, z: oldZ } = model.ball
       stepSoccer(model, dt, input)
+      follow(dt)
       const sounds = { goal: 'sports-whistle', shot: 'tennis-hit', pass: 'tennis-hit', received: 'ui-blip', tackle: 'ui-blip', call: 'ui-blip', board: 'tennis-bounce', save: 'boxing-guard', dive: { id: 'body-fall', gain: .45 } }
+      if (model.events.includes('goal')) {
+        const ours = model.score[0] + model.score[1] > 0 && model.ball.lastTeam === 1 || model.phase === 'done' && model.score[0] >= model.target
+        toast = { text: ours ? 'GOAL' : 'THEY SCORE', small: ours ? model.oneTwos ? 'Give-and-go football' : model.score[0] + ' – ' + model.score[1] : 'Your kickoff', until: model.clock + 1.6 }
+        if (ours) playSound?.({ id: 'crowd-cheer', gain: .8 })
+      } else if (model.events.includes('one-two')) toast = { text: 'GIVE AND GO', small: 'Run onto it', until: model.clock + .9 }
       for (const event of model.events) { if (sounds[event]) playSound?.(sounds[event]); if (event === 'shot' || event === 'pass') kickTime[model.kicker] = .25 }
       const read = keeperRead(model)
       model.actors.forEach((p, i) => {
@@ -220,6 +249,13 @@ export async function createSoccer({ aspect = 1.6, mode = 'match', seed, finish,
             : keeper.reading > .4 && owner === 0 ? 'Mateo is reading where you look · show him a side.'
               : armed && !model.oneTwo ? 'Tap PASS again now for a first-time return.'
                 : blocked && model.phase === 'play' ? 'Amber line · defender in the lane. Move for a clearer pass.' : model.status,
+        keys: [['WASD', 'move'], ['E', 'sprint'], ['Space / J', 'pass, press again for the return'], ['Q / L', 'shoot where you steer']],
+        board: {
+          left: { name: 'YOU + NICO', score: model.score[0], color: '#62cafa' }, right: { name: 'IMANI + MATEO', score: model.score[1], color: '#f68169' },
+          clock: mode === 'match' ? String(Math.ceil(model.remaining)) : '∞',
+        },
+        cue: watch ? null : keeper.open && owner === 0 ? { text: keeper.open < 0 ? 'SHOOT LEFT' : 'SHOOT RIGHT', tone: 'good' } : armed && !model.oneTwo ? { text: 'PASS AGAIN', tone: 'gold' } : owner >= 2 && model.phase === 'play' && Math.hypot(model.actors[0].x - model.actors[owner].x, model.actors[0].z - model.actors[owner].z) < 1.6 ? { text: 'PRESS', tone: 'warn' } : null,
+        toast: toast && toast.until > model.clock ? toast : null,
         instruction: watch ? 'Blue attacks the far goal · Red attacks the near goal'
           : 'WASD / stick: move · Space: pass, then again for the return · Q: shoot · E: sprint · attack the far goal',
         primaryLabel: watch ? '' : armed ? 'ONE-TWO' : owner === 0 || owner === null ? 'PASS' : owner === 1 ? 'CALL' : 'PRESS',
