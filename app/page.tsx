@@ -48,7 +48,7 @@ const DESKTOP_SHORTCUTS = [
   { action: "games", icon: "🎮", label: "GAMES", description: "Pick up and play" },
   { action: "lab", icon: "🧪", label: "LAB", description: "Projects, experiments & papers" },
   { action: "blogroll", icon: "🌐", label: "BLOGROLL", description: "Sites and people worth a visit" },
-  { action: "notes", icon: "📝", label: "NOTES", description: "Writing, research, talks & lectures" },
+  { action: "notes", icon: "📝", label: "NOTES", description: "My writing, papers & talks, plus Night School" },
   { action: "startup", icon: "💡", label: "RAF OS", description: "Terminal: ask, pitch review" },
 ] as const
 
@@ -674,6 +674,6 @@ function LectureNotice() {
     }
   }, [])
   return title ? <div role="status" style={{ position: "fixed", right: 10, bottom: "calc(54px + env(safe-area-inset-bottom))", maxWidth: "calc(100vw - 20px)", zIndex: 10100, pointerEvents: "none", border: "1px solid #896e21", borderRadius: 5, padding: "8px 12px", background: "#fff2b8", color: "#10285a", fontSize: 13 }}>
-    <strong>{title}</strong><br /><span>Study card collected</span> · NOTES → Lectures
+    <strong>{title}</strong><br /><span>Study card collected</span> · NOTES → Night School
   </div> : null
 }
