@@ -33,6 +33,9 @@ export const CHANGELOG: readonly ChangeDay[] = [
   {
     date: "2026-12-21",
     changes: [
+      { kind: "new", text: "Boxing at the park is a real ladder now. Work up from Jules to Coach Rosa, five partners who each fight differently. Slip the big punches, dig to the body, and find six combinations to fill your book.", open: "world" },
+      { kind: "tweak", text: "Tennis, soccer and boxing fill the screen, with the score on the picture and a short call when it’s time to swing, pass or guard. The tennis racquets and ball are a believable size now.", open: "world" },
+      { kind: "tweak", text: "Soccer moved to the waterfront with the skyline behind the goal and a closer camera. Press, and Nico drops back to cover while the other side snatches at their shots.", open: "world" },
       { kind: "new", text: "Escort is now Slow Jam. Drive the engineer home and tune in to their requests for one second each. Every match settles the ride and adds $3 to the tip.", open: "world" },
       { kind: "tweak", text: "Roll into each Deal Clock lobby at 15 mph or less to keep Heat down and earn a dollar more for every smooth handoff in a row. The manager calls out a rushed finish.", open: "world" },
       { kind: "fix", text: "Calls finish typing sooner on slow devices. You still choose when to move on.", open: "world" },

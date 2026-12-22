@@ -6,7 +6,9 @@ import { createKnockdownPose } from '../engine/knockdown-pose.js'
 import { makeRng } from '../engine/state.js'
 import { cam } from '../engine/camera.js'
 
-const SWEET_SPOT = .56
+// A full-size racquet is 0.69 m, with a head about 0.27 by 0.35 m. Lengths here
+// run from the middle of the grip. The ball is drawn at twice life so it reads.
+const SWEET_SPOT = .46, HEAD = { x: .135, y: .178 }, BALL = .066
 const { clamp, lerp, smoothstep } = THREE.MathUtils
 
 // A fixed baseline view. Raise it on portrait screens so both alleys fit
@@ -269,17 +271,26 @@ export async function createTennis({ aspect = 1.6, mode = 'match', seed, finish,
   function makeRacket(side) {
     const g = new THREE.Group()
     g.name = side + ' racket'
-    const hoop = mesh(new THREE.TorusGeometry(.27, .026, 6, 32), racketMaterial, g)
+    // One beam, from the grip up round the head and back down: the open throat
+    // is the gap between its two arms.
+    const beam = []
+    for (let i = 0; i <= 20; i++) {
+      const a = -Math.PI / 2 + .62 + (Math.PI * 2 - 1.24) * i / 20
+      beam.push(new THREE.Vector3(Math.cos(a) * HEAD.x, Math.sin(a) * HEAD.y, 0))
+    }
+    const heel = .15 - SWEET_SPOT
+    beam.unshift(new THREE.Vector3(.012, heel, 0), new THREE.Vector3(.034, heel + .075, 0))
+    beam.push(new THREE.Vector3(-.034, heel + .075, 0), new THREE.Vector3(-.012, heel, 0))
+    const hoop = mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(beam), 44, .0125, 5), racketMaterial, g)
     hoop.name = 'String bed'
-    hoop.scale.set(.83, 1.08, 1)
     hoop.position.y = SWEET_SPOT
     hoop.castShadow = true
-    mesh(new THREE.CylinderGeometry(.027, .036, .41, 8), fence, g).position.y = .111
+    mesh(new THREE.CylinderGeometry(.0165, .0195, .24, 8), fence, g).position.y = .045
     const weave = []
     for (let i = -3; i <= 3; i++) {
       const u = i / 4, d = Math.sqrt(1 - u * u)
-      weave.push(-d * .22, SWEET_SPOT + u * .29, 0, d * .22, SWEET_SPOT + u * .29, 0,
-        u * .22, SWEET_SPOT - d * .29, 0, u * .22, SWEET_SPOT + d * .29, 0)
+      weave.push(-d * HEAD.x, SWEET_SPOT + u * HEAD.y, 0, d * HEAD.x, SWEET_SPOT + u * HEAD.y, 0,
+        u * HEAD.x, SWEET_SPOT - d * HEAD.y, 0, u * HEAD.x, SWEET_SPOT + d * HEAD.y, 0)
     }
     const geometry = new THREE.BufferGeometry()
     geometry.setAttribute('position', new THREE.Float32BufferAttribute(weave, 3))
@@ -299,10 +310,10 @@ export async function createTennis({ aspect = 1.6, mode = 'match', seed, finish,
     pad.scale.y = .57
     return pad
   })
-  const ball = mesh(new THREE.SphereGeometry(.16, 18, 12), unlit('#edff24'))
-  mesh(new THREE.SphereGeometry(.192, 18, 12), unlit('#183345', { side: THREE.BackSide }), ball)
-  mesh(new THREE.SphereGeometry(.057, 8, 6), unlit('#ffffce'), ball).position.set(-.044, .088, .077)
-  const shadow = mesh(new THREE.CircleGeometry(.22, 20), unlit('#061537', { transparent: true, opacity: .6, depthWrite: false }))
+  const ball = mesh(new THREE.SphereGeometry(BALL, 18, 12), unlit('#edff24'))
+  mesh(new THREE.SphereGeometry(BALL * 1.24, 18, 12), unlit('#183345', { side: THREE.BackSide }), ball)
+  mesh(new THREE.SphereGeometry(BALL * .36, 8, 6), unlit('#ffffce'), ball).position.set(-BALL * .28, BALL * .55, BALL * .48)
+  const shadow = mesh(new THREE.CircleGeometry(.13, 20), unlit('#061537', { transparent: true, opacity: .6, depthWrite: false }))
   shadow.rotation.x = -Math.PI / 2
   const marker = (color, inner, outer) => {
     const m = mesh(new THREE.RingGeometry(inner, outer, 36), unlit(color, { transparent: true, depthWrite: false }))
@@ -333,7 +344,7 @@ export async function createTennis({ aspect = 1.6, mode = 'match', seed, finish,
   target.name = 'tennis aim'
   let bounceTime = 0
   const trail = Array.from({ length: 7 }, (_, i) => {
-    const dot = mesh(new THREE.SphereGeometry(.119 - i * .012, 7, 5),
+    const dot = mesh(new THREE.SphereGeometry(BALL * (.8 - i * .08), 7, 5),
       unlit('#edf983', { transparent: true, opacity: .7 - i * .09, depthWrite: false }))
     dot.renderOrder = 1
     dot.visible = false
@@ -402,7 +413,7 @@ export async function createTennis({ aspect = 1.6, mode = 'match', seed, finish,
     if (b) {
       ball.position.set(b.x, b.y, b.z)
       // Hold a minimum apparent size even at the far baseline on a phone.
-      const scale = Math.max(1, camera.position.distanceTo(ball.position) / 22) * Math.max(1, camera.fov / 40)
+      const scale = Math.max(1, camera.position.distanceTo(ball.position) / 15) * Math.max(1, camera.fov / 40)
       ball.scale.setScalar(scale)
       shadow.position.set(b.x, .053, b.z)
       shadow.scale.setScalar(.75 + b.y * .117)
@@ -481,6 +492,13 @@ export async function createTennis({ aspect = 1.6, mode = 'match', seed, finish,
         title: mode === 'watch' ? 'TENNIS · WATCHING' : mode === 'practice' ? 'TENNIS · PRACTICE RALLY' : 'TENNIS · FIRST TO 3',
         bestMetric: model.bestRally,
         score: `YOU ${model.score.player} — ${model.score.opponent} JULES`,
+        keys: [['WASD', 'move to the footprints'], ['E', 'hold to set, then aim'], ['Space / J', 'swing'], ['Q / L', 'lob']],
+        board: {
+          left: { name: 'YOU', score: model.score.player, color: '#7dffda' }, right: { name: 'JULES', score: model.score.opponent, color: '#ff8a3d' },
+          clock: model.rally ? '×' + model.rally : '–',
+        },
+        cue: mode === 'watch' ? null : serving() ? { text: 'YOUR SERVE', tone: 'plain' } : hit === 'late' ? { text: 'LATE', tone: 'bad' } : hit ? { text: hit === 'drive' ? 'SWING' : 'STRETCH', tone: 'good' }
+          : tennisRead(model).open && model.ball?.lastHit === 'opponent' ? { text: tennisRead(model).open < 0 ? 'OPEN COURT LEFT' : 'OPEN COURT RIGHT', tone: 'gold' } : null,
         status,
         instruction: mode === 'watch' ? 'Watch Jules plant her outside foot. The other side opens up.'
           : 'WASD / stick to footprints · Tap court or hold E / SET + aim · Space / SWING · Q / LOB',
