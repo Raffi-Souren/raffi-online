@@ -8,6 +8,7 @@ import { MeshBuilder } from '../gen/builder.js'
 import { PARK_FENCES, PARK_BENCHES, PARK_LOCALS, parkColliders, createParkLocal, stepParkLocal } from './park-core.js'
 import { boxingLadder, classifySportIntent, emptySportsProgress, knownCombos, settleSportResult, sportChallenge, sportSeed, validateSportsProgress } from './sports-core.js'
 import { BOXERS, COMBOS } from './sports-boxing-core.js'
+import { TENNIS_RIVALS, tennisLadder } from './sports-tennis-ladder-core.js'
 
 const adapters=new Map()
 let deps,root,menu,brief,stage,canvas,hud,reply,entry,choices,resultBox,controls,renderer,game=null,selected=null,mode='match',opened=false,generation=0,ended=false,lastClock=0,hostActive=true
@@ -15,6 +16,7 @@ let progress=emptySportsProgress(),lastResult=null,matchPaused=false,pauseButton
 const touchButtons={primary:false,secondary:false,special:false,guard:false}
 const touchOwners={primary:new Set(),secondary:new Set(),special:new Set(),guard:new Set()}
 let rung=null,board,legend,again
+let tennisRung = null
 let stickKnob
 let lastHudSignature=''
 const parkLocals=[]
@@ -86,6 +88,7 @@ function showBriefing(id, preferred = null) {
   brief.replaceChildren(el('h3', '', spec.label), el('p', '', spec.description),
     el('p', 'sports-target', `${spec.metric} · ${best}Aim for ${target}`))
   if (id === 'boxing') brief.append(partnerPicker(record), comboBook(record))
+  if (id === 'tennis') brief.append(tennisPicker(record))
   if (record.played) brief.append(el('p', 'sports-memory', record.lastWon
     ? 'Jules remembers your last win. “Ready for another?”'
     : 'Jules remembers the last match. “Want a practice round first?”'))
@@ -120,6 +123,7 @@ async function startSport(id, kind) {
     const loaded = await adapters.get(id)({
       aspect: stage.clientWidth / Math.max(1, stage.clientHeight), mode: kind, seed: sportSeed(progress[id]),
       ...(id === 'boxing' ? { rung, champion: boxingLadder(progress.boxing) >= BOXERS.length } : {}),
+      ...(id === 'tennis' ? { rung: tennisRung } : {}),
       feel,
       finish: result => finishSport(token, id, result),
       playSound: name => { if (token === generation && opened) bus.emit('sfx', name) },
@@ -175,13 +179,14 @@ function finishSport(token, id, result) {
   resultBox.replaceChildren(el('h3', '', result.message || 'Good game'),
     el('p', 'sports-score', `${result.scoreFor ?? 0} — ${result.scoreAgainst ?? 0}`))
   if (settled.record) {
+    const prior = progress[id]
     const goal = sportChallenge(progress[id], result.bestMetric)
     const mark = goal.improved ? 'New best · ' : ''
     const previous = progress[id].played ? ` · Previous best ${goal.previous}` : ''
     resultBox.append(el('p', 'sports-target', `${mark}${cfg().sports[id].metric} ${goal.current}${previous} · Aim for ${goal.next} next time`))
-    const before = progress[id]
     progress = settled.state
-    if (id === 'boxing') resultBox.append(...boxingNews(before, progress.boxing, result))
+    if (id === 'boxing') resultBox.append(...boxingNews(prior, progress.boxing, result))
+    if (id === 'tennis') tennisNews(prior, progress.tennis, result)
     if (settled.newMedal) resultBox.append(el('p', 'sports-medal', 'FIRST WIN · PARK MEDAL EARNED'))
     bus.emit('sports-checkpoint', { id, won: result.won })
   }
@@ -264,6 +269,60 @@ function feel(ms) {
   if (matchMedia('(pointer: coarse)').matches && navigator.userActivation?.hasBeenActive) navigator.vibrate?.(ms)
 }
 
+function tennisPicker(record) {
+  const beaten = tennisLadder(record), open = Math.min(beaten, TENNIS_RIVALS.length - 1)
+  tennisRung = Math.min(tennisRung ?? open, open)
+  const box = el('div', 'sports-tennis-ladder')
+  const list = el('div', 'sports-partners sports-tennis-pick')
+  const tip = el('p', 'sports-tell')
+  tip.setAttribute('aria-live', 'polite')
+  list.setAttribute('role', 'radiogroup')
+  list.setAttribute('aria-label', 'Tennis partner')
+  function select(index) {
+    tennisRung = index
+    for (const [i, b] of [...list.children].entries()) {
+      b.setAttribute('aria-checked', String(i === index))
+      b.tabIndex = i === index ? 0 : -1
+    }
+    tip.textContent = TENNIS_RIVALS[index].tip
+  }
+  for (const [i, rival] of TENNIS_RIVALS.entries()) {
+    const b = button('', () => select(i))
+    const sweep = record.sweeps?.includes(rival.id)
+    const mark = sweep ? ' 3–0' : i < beaten ? ' ✓' : ''
+    b.setAttribute('role', 'radio')
+    b.dataset.tennisRung = String(i)
+    b.disabled = i > open
+    b.style.setProperty('--glove', rival.color)
+    b.append(el('strong', '', rival.name + mark), el('small', '', b.disabled ? 'Beat ' + TENNIS_RIVALS[i - 1].name : rival.style))
+    list.append(b)
+  }
+  list.addEventListener('keydown', event => {
+    const delta = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -1, ArrowDown: 1 }[event.key]
+    if (!delta) return
+    event.preventDefault()
+    select((tennisRung + delta + open + 1) % (open + 1))
+    list.children[tennisRung].focus()
+  })
+  select(tennisRung)
+  const goal = beaten === TENNIS_RIVALS.length ? 'Court won' : 'Next up · ' + TENNIS_RIVALS[beaten].name
+  box.append(el('strong', 'sports-tennis-record', goal + ' · ' + (record.sweeps?.length || 0) + ' of ' + TENNIS_RIVALS.length + ' sweeps'), list, tip)
+  return box
+}
+
+function tennisNews(before, after, result) {
+  const now = tennisLadder(after), next = TENNIS_RIVALS[now]
+  const stats = `${result.clean} clean · ${result.late} late · ${result.winners} winner${result.winners === 1 ? '' : 's'}`
+  resultBox.append(el('p', 'sports-tennis-stats', stats))
+  if (!result.won) resultBox.append(el('p', 'sports-tell', 'Jules · ' + result.coach))
+  if (after.sweeps?.length > (before.sweeps?.length || 0)) {
+    resultBox.append(el('p', 'sports-medal', '3–0 SWEEP · ' + TENNIS_RIVALS[result.rung].name.toUpperCase()))
+  }
+  if (now <= tennisLadder(before)) return
+  if (next) resultBox.append(button('Next: ' + next.name, () => { tennisRung = now; showBriefing('tennis') }))
+  else resultBox.append(el('p', 'sports-medal', 'WATERFRONT CHAMPION · You beat all five'))
+}
+
 function partnerPicker(record) {
   const beaten = boxingLadder(record), open = Math.min(beaten, BOXERS.length - 1)
   // Whoever is waiting for you next, unless you picked somebody else.
@@ -323,7 +382,7 @@ export function updateSports() {
   renderer.render(game.scene, game.camera)
 }
 export const sportsProgressSnapshot=()=>structuredClone(progress)
-export function restoreSportsProgress(value){const valid=validateSportsProgress(value);if(valid.ok){closeSports();progress=valid.state;rung=null}return valid.ok}
+export function restoreSportsProgress(value){const valid=validateSportsProgress(value);if(valid.ok){closeSports();progress=valid.state;rung=tennisRung=null}return valid.ok}
 export function sportsSnapshot(){return {open:opened,selected,mode,ended,paused:matchPaused,progress:sportsProgressSnapshot(),result:lastResult,game:game?.snapshot?.()||null,graphics:renderer?{...renderer.info.memory,programs:renderer.info.programs?.length||0}:null}}
 
 function buildPark(){

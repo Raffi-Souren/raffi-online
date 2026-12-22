@@ -34,7 +34,7 @@ async function release(){for(const key of pressed)await page.keyboard.up(key);pr
 async function keys(desired){for(const key of pressed)if(!desired.includes(key)){await page.keyboard.up(key);pressed.delete(key)}for(const key of desired)if(!pressed.has(key)){await page.keyboard.down(key);pressed.add(key)}}
 async function start(mode='Play short match'){await page.getByRole('button',{name:mode,exact:true}).click();await page.waitForFunction(()=>!!RAFFI_WORLD.sportsSnapshot().game,null,{timeout:120000});await page.locator('#sports-view').focus();await frames()}
 async function steer({seconds=150,returns=Infinity,finish=true}={}){
-  const began=Date.now();let swings=0,maxReturns=0,lastAim=0
+  const began=Date.now();let swings=0,maxReturns=0
   while(Date.now()-began<seconds*1000){
     const {sport}=await observe(),s=sport.game
     if(!s)throw new Error('Court closed during rally')
@@ -49,10 +49,11 @@ async function steer({seconds=150,returns=Infinity,finish=true}={}){
     if(Math.abs(targetX-s.player.x)>.22)desired.push(targetX>s.player.x?'d':'a')
     if(Math.abs(targetZ-s.player.z)>.18)desired.push(targetZ>s.player.z?'s':'w')
     await keys(desired)
-    if(s.phase==='serve'&&s.server==='player'||s.inReach&&s.cooldown<=0){
+    if(!s.pending && (s.phase==='serve'&&s.server==='player'||s.inReach&&s.cooldown<=0)){
       // Placement is a real click on the court. Position/score are observations only.
       const aim=s.opponent.x>0?-.95:.95
-      if(aim!==lastAim){const box=await page.locator('#sports-view').boundingBox();await page.mouse.click(box.x+box.width*(aim+1)/2,box.y+box.height*.65);lastAim=aim}
+      // A swing consumes placement. A second shot to the same lane still needs a new click.
+      const box=await page.locator('#sports-view').boundingBox();await page.mouse.click(box.x+box.width*(aim+1)/2,box.y+box.height*.65)
       await page.keyboard.press('Space');swings++
     }
     await page.waitForTimeout(42)

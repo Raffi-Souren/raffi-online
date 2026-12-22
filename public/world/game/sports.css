@@ -113,6 +113,12 @@
 .sports-combos strong, .sports-combos small { flex-basis: 100%; font-size: 13px; }
 .sports-combos span { padding: 4px 9px; border-radius: 99px; border: 1px dashed #56736a; }
 .sports-combos span.found { border: 1px solid #d7bd7c; color: #ecd085; }
+.sports-tennis-ladder { border-block: 1px solid #48645d; padding-block: 12px 3px; }
+.sports-tennis-record, .sports-tennis-stats { color: #ecd085; font-variant-numeric: tabular-nums; }
+.sports-tennis-ladder .sports-tennis-pick { margin-top: 9px; }
+.sports-tennis-pick button:focus-visible { outline: 2px solid #eaf7e7; outline-offset: 3px; }
+.sports-tennis-pick strong { line-height: 1.25; }
+.sports-tennis-ladder .sports-tell { min-height: 3em; }
 
 @media (max-width: 600px) {
   .sports-card.playing { padding: 6px; }
@@ -132,6 +138,8 @@
   .sports-partners { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
   .park-sports .sports-partners button { min-height: 48px; padding: 8px 10px; justify-content: center; font-size: 13px; }
   .sports-partners small { display: none; }
+  .sports-tennis-pick small { display: block; font-size: 11px; }
+  .park-sports .sports-tennis-pick button { min-width: 0; padding-inline: 6px; overflow-wrap: anywhere; }
   .playing .sports-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; flex: 1; max-width: 230px; }
   .playing .sports-actions button { min-width: 0; min-height: 52px; padding: 4px; font-size: 13px; }
   .playing .sports-stick { width: 108px; height: 108px; }

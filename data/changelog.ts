@@ -33,6 +33,7 @@ export const CHANGELOG: readonly ChangeDay[] = [
   {
     date: "2026-12-21",
     changes: [
+      { kind: "new", text: "Beat Jules on the waterfront court to meet four more tennis regulars. Read Nico’s angles, chase Imani’s drop shots, pass Mateo at the net and keep Rosa guessing. Win 3–0 to mark a sweep.", open: "world" },
       { kind: "new", text: "Spend an afternoon on Bedford. Play dominoes with Otis behind B-Side, help Lorna match a stoop-sale find to a neighbor, or take a shift at Sunrise Deli. Amina keeps the counter open all night.", open: "world" },
       { kind: "new", text: "July 13, 1977. Bring five neighborhoods back in any order. Each relay brings back part of Union St Strut, then the whole block turns up for your set on Bedford Street.", open: "world" },
       { kind: "new", text: "Crate Dig is a real dig now. Six people have the six parts of Union St Strut: find the bass take that fits, follow a chain of wrong jackets, echo a drummer, trace a scratch, tune an organ, answer a horn. Then Bea hands you the faders.", open: "world" },

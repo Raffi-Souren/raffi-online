@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { Box3, Vector3 } from 'three'
 import { tennisLanding } from '../game/sports-tennis-core.js'
+import { TENNIS_RIVALS } from '../game/sports-tennis-ladder-core.js'
 
 // Exercise the shipped rigs, animations and scene graph in Node. No WebGL,
 // image decoding or canvas pixels are needed to inspect the world transforms.
@@ -124,4 +125,29 @@ test('the stands, court and bridge stay batched during play', async () => {
   })
   assert.ok(objects < 64 && triangles < 50000, `${objects} objects and ${triangles} triangles`)
   game.dispose()
+})
+
+test('each waterfront partner takes the right racquet, appears on the board and coaches a loss once', async () => {
+  for (const [rung, rival] of TENNIS_RIVALS.entries()) {
+    const results = []
+    const game = await createTennis({ rung, aspect: 390 / 844, finish: result => results.push(result) })
+    assert.ok(game.scene.getObjectByName('park:' + rival.id))
+    assert.deepEqual(game.snapshot().handGrips, [true, true])
+    assert.equal(game.hud().board.right.name, rival.name.toUpperCase())
+    assert.equal(game.hud().cue.text, 'YOUR SERVE')
+    game.update(1 / 60, { primaryPressed: true })
+    const cues = new Set()
+    for (let i = 0; i < 20 * 30; i++) {
+      game.update(1 / 30, {})
+      cues.add(game.hud().cue?.text)
+    }
+    if (rival.id === 'imani') assert.ok(cues.has('MOVE IN'))
+    if (rival.id === 'mateo') assert.ok(cues.has('LOB'))
+    assert.equal(results.length, 1, rival.name)
+    assert.equal(results[0].rung, rung)
+    assert.equal(results[0].scoreAgainst, 3)
+    assert.match(results[0].coach, /serve to bounce/)
+    game.dispose()
+    assert.equal(game.scene.children.length, 0)
+  }
 })
