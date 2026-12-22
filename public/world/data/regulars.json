@@ -6,8 +6,11 @@
     {
       "id": "bea", "name": "BEA", "accent": "#FF7FB2", "archetype": "commuter", "look": "sam", "outfit": { "dye": [1.15, 0.72, 0.6], "width": 0.98 },
       "posts": [{ "from": 10, "to": 2, "room": "b-side", "x": -3.7, "z": -6.35, "yaw": 0, "fixed": true }],
-      "offers": [{ "kind": "daily-dig", "label": "HELP", "prompt": "HELP BEA CLOSE UP", "first": true, "when": { "done": "crate-dig" } }],
+      "offers": [{ "kind": "daily-dig", "label": "HELP", "prompt": "HELP BEA CLOSE UP", "first": true, "when": { "done": "crate-dig", "during": null } }],
       "lines": [
+        { "id": "desk-lamp", "when": { "flag": "stoop-lamp" }, "say": ["I put Lorna’s lamp over the dollar bin. Found two first pressings in an hour."] },
+        { "id": "tea", "when": { "flag": "stoop-kettle" }, "say": ["That little kettle whistles every time somebody buys a record. Just like Dad’s."] },
+        { "id": "roll", "when": { "flag": "sunrise" }, "say": ["Thanks for the sandwich. You remembered the bag. Some of these jackets are older than either of us."] },
         { "id": "after-blackout", "when": { "done": "blackout" }, "say": ["I heard it through the wall. The whole street heard it through the wall.", "My father would’ve complained about the bass. Loudly. For a week."] },
         { "id": "after-dig", "when": { "done": "crate-dig" }, "say": ["Board’s full. First time I’ve seen that wall with nothing missing.", "Stick around at closing. Three people a day come in humming. I need somebody with ears."] },
         { "id": "on-the-job", "again": true, "when": { "during": "crate-dig" }, "say": ["Six parts. I’ve got the wall space ready. No pressure. Some pressure."] },
@@ -24,9 +27,14 @@
     {
       "id": "otis", "name": "OTIS", "accent": "#F0A35B", "archetype": "commuter", "look": "owen",
       "outfit": { "dye": [0.62, 0.8, 1.15], "width": 1.03 },
-      "posts": [{ "from": 8, "to": 1, "x": -61.1, "z": 143, "yaw": 1.5708, "pose": "sit" }],
+      "posts": [{ "from": 8, "to": 1, "x": -61.1, "z": 143, "yaw": 0.59, "pose": "sit" }],
+      "offers": [{ "kind": "dominoes", "label": "PLAY", "prompt": "PLAY · DOMINOES WITH OTIS", "first": true }],
       "lines": [
         { "id": "party-on", "when": { "during": "blackout" }, "say": ["Last time it got this dark, we played till the sun came up.", "Bring me one light. I’ll bring the sticks."] },
+        { "id": "rematch", "when": { "score": { "wins": 1 } }, "say": ["You got me once. That’s why I keep this chair empty."] },
+        { "id": "alarm", "when": { "flag": "stoop-clock" }, "say": ["That clock you picked out? Runs five minutes fast. So do I."] },
+        { "id": "night-table", "when": { "flag": "stoop-lamp" }, "say": ["Lorna’s lamp got us through six rounds last night. Then she unplugged it. Fair."] },
+        { "id": "counter", "when": { "flag": "sunrise" }, "say": ["Big fan of your sandwich work. Tiny complaint. Now every cat on Bedford knows where I sit."] },
         { "id": "after-blackout", "when": { "done": "blackout" }, "say": ["Forty-something years I waited to hear that song outside again.", "You did that. Sit down. Your tiles."] },
         { "id": "after-dig", "when": { "done": "crate-dig" }, "say": ["You found all six. Ray would have bought you a car. A bad one, but a car."] },
         { "id": "hello", "when": { "met": 0 }, "say": ["You walk like you’re late. Nobody’s late back here.", "I’m Otis. I sit, I play dominoes, I remember things. In that order."] },
@@ -41,8 +49,11 @@
     {
       "id": "lorna", "name": "LORNA", "accent": "#E78FB3", "archetype": "commuter", "look": "inez",
       "outfit": { "dye": [1.12, 0.86, 0.7] },
-      "posts": [{ "from": 8, "to": 22, "x": -79, "z": 112.6, "yaw": 3.1416 }],
+      "posts": [{ "from": 8, "to": 22, "x": -79, "y": 0.222, "z": 112.6, "yaw": 3.1416 }],
+      "offers": [{ "kind": "stoop-sale", "label": "SELL", "prompt": "HELP · STOOP SALE", "first": true }],
       "lines": [
+        { "id": "first-sale", "when": { "score": { "sales": 1 } }, "say": ["Keep this up and I’ll have room to park the good chair out here."] },
+        { "id": "roll", "when": { "flag": "sunrise" }, "say": ["That was you at the deli? Amina’s teaching you right. My roll made it home warm."] },
         { "id": "after-blackout", "when": { "done": "blackout" }, "say": ["I opened the window and there it was. Walt’s part, coming down the street.", "I’m not moving, by the way. I told the movers to go home."] },
         { "id": "after-dig", "when": { "done": "crate-dig" }, "say": ["You found his record. Keep it. It wants to be played, not kept."] },
         { "id": "hello", "when": { "met": 0 }, "say": ["Everything’s a dollar. The lamp’s two. The lamp works.", "Fifty years in that building. You’d be surprised what fits in a closet."] },
@@ -58,6 +69,9 @@
       "outfit": { "dye": [0.82, 0.62, 0.74] },
       "posts": [{ "from": 7, "to": 23, "x": 170, "z": -127.4, "yaw": 0 }],
       "lines": [
+        { "id": "radio", "when": { "flag": "stoop-radio" }, "say": ["Your little radio gets the late show all the way down on the platform."] },
+        { "id": "breakfast", "when": { "flag": "stoop-toaster" }, "say": ["Your toaster flung a slice clear across my kitchen. Buttered it on the way down."] },
+        { "id": "counter", "when": { "flag": "sunrise" }, "say": ["I carried that sandwich through three train changes. Still hot. Tell Amina."] },
         { "id": "after-blackout", "when": { "done": "blackout" }, "say": ["I played for nine thousand commuters and one block party last week.", "Guess which one danced."] },
         { "id": "hello", "when": { "met": 0 }, "say": ["Requests are free. Good requests are rare.", "This organ’s older than the station. It goes flat when a train comes in. So do I."] },
         { "id": "otis", "say": ["You know Otis? Behind the record shop? Tell him he still rushes the fill.", "He’ll know which fill."] },
@@ -70,11 +84,30 @@
       "outfit": { "dye": [1.15, 0.7, 0.5] },
       "posts": [{ "from": 15, "to": 4, "x": 144, "z": 202.3, "yaw": 0 }],
       "lines": [
+        { "id": "kettle", "when": { "flag": "stoop-kettle" }, "say": ["That kettle you found whistles a perfect A. I tune the horn with it."] },
+        { "id": "radio", "when": { "flag": "stoop-radio" }, "say": ["I heard myself on that radio. Called my mom. She was already listening."] },
+        { "id": "roll", "when": { "flag": "sunrise" }, "say": ["That roll got me through two encores and the walk home."] },
         { "id": "after-blackout", "when": { "done": "blackout" }, "say": ["My mom’s line. Whole street singing it. I had to stop playing for a second.", "Allergies."] },
         { "id": "hello", "when": { "met": 0 }, "say": ["Shh. Club’s on a break, so I’ve got the alley for ten minutes.", "Great echo. Terrible smell. You get used to one of them."] },
         { "id": "mom", "say": ["This was my mother’s horn. Dolores. She cut her part through a back door so the neighbours could sleep.", "They came out and danced instead."] },
         { "id": "easy", "again": true, "say": ["Don’t mind the dumpster. It keeps better time than the drummer."] },
         { "id": "easy-2", "again": true, "say": ["Long tones. Every night. That’s the whole secret, and nobody wants to hear it."] }
+      ]
+    },
+    {
+      "id": "amina", "name": "AMINA", "accent": "#85E2AD", "archetype": "commuter", "look": "ari",
+      "outfit": { "dye": [0.58, 1.05, 0.75] },
+      "posts": [{ "from": 0, "to": 24, "x": -37, "y": 0.222, "z": 116, "yaw": 3.1416 }],
+      "offers": [{ "kind": "sunrise-deli", "label": "COOK", "prompt": "COOK · SUNRISE DELI", "first": true }],
+      "lines": [
+        { "id": "toaster", "when": { "flag": "stoop-toaster" }, "say": ["Found Walt’s shopping list in that toaster box. Rye, milk, piano. In that order.", "Want to make a roll? I’ll call out the order."] },
+        { "id": "clock", "when": { "flag": "stoop-clock" }, "say": ["Thanks for the alarm clock. Woke the driver too."] },
+        { "id": "hello", "when": { "met": 0 }, "say": ["I’m Amina. First train, last train, the griddle stays hot.", "Want to make a roll? I’ll call out the order."] },
+        { "id": "regular", "when": { "score": { "orders": 5 } }, "say": ["They ask who’s cooking now. Never used to ask. I’m choosing to take that well."] },
+        { "id": "first", "when": { "score": { "orders": 1 } }, "say": ["I wrote your name on a spare apron. It’s the one without the mustard on it."] },
+        { "id": "late", "again": true, "when": { "hours": [23, 6] }, "say": ["After midnight we sell more breakfast than we do at breakfast."] },
+        { "id": "easy", "again": true, "say": ["Lonnie plays one note out back and I know to put his coffee on."] },
+        { "id": "easy-2", "again": true, "say": ["There’s half a block in my lost and found. Anybody missing a left skate?"] }
       ]
     }
   ]

@@ -1,0 +1,85 @@
+/* Counter tickets and the trestle table share the street panel's controls. */
+.bedford-counter { background: radial-gradient(ellipse at 50% 28%, #36504de8, #091921f7 88%); }
+.bedford-counter > header { gap: 6px; }
+.bedford-counter > header > div { flex: 1; }
+.bedford-counter > header button { padding: 6px 12px; min-height: 44px; }
+.bedford-counter .panel-stage {
+  display: grid; justify-items: center; align-content: center; gap: clamp(10px, 3vh, 28px);
+  grid-template-rows: auto minmax(0, 240px); padding: clamp(12px, 4vw, 30px);
+  color: #35251b; text-shadow: none; border-radius: 10px;
+}
+.bedford-counter .panel-stage b {
+  display: block; color: #225644; font-size: 13px; font-weight: 800;
+  text-transform: uppercase; letter-spacing: .08em;
+}
+.bedford-counter .panel-stage article, .bedford-counter .panel-stage p {
+  box-sizing: border-box; margin: 0; background: #fff4d8; line-height: 1.35;
+  padding: 14px 20px; font: 600 clamp(16px, 2.5vw, 21px)/1.35 Georgia, serif;
+  border-radius: 3px; box-shadow: 1px 5px 0 #32231840;
+}
+#sunrise-deli .panel-stage {
+  background: repeating-linear-gradient(0deg, #743e2520 0 1px, transparent 1px 6px),
+    repeating-linear-gradient(0deg, #b87548 0 74px, #9c613d 74px 77px, #c38455 77px 148px, #975738 148px 151px);
+}
+#sunrise-deli .deli-ticket { width: min(380px, 100%); transform: rotate(-1.5deg); }
+#sunrise-deli .deli-ticket p { padding: 0; box-shadow: none; }
+.deli-ticket b { border-bottom: 2px dashed #aa9672; padding-bottom: 6px; margin-bottom: 4px; }
+.deli-ticket ol { margin: 0; padding: 0; list-style-position: inside; }
+.deli-ticket li.packed { color: #5c594d; text-decoration: line-through; }
+.deli-ticket li.packed::after { content: ' ✓'; color: #137554; }
+.deli-board {
+  position: relative; isolation: isolate; min-height: 0; width: min(100%, 350px);
+  display: flex; flex-direction: column-reverse; align-items: center; justify-content: flex-start;
+  filter: drop-shadow(0 5px 2px #52291076); padding-bottom: 7%;
+}
+.deli-board::before {
+  content: ''; position: absolute; bottom: 0; width: 100%; height: 30%; z-index: -1;
+  background: repeating-conic-gradient(#fffae2 0 25%, #db6151 0 50%) 0 / 22px 22px;
+  transform: skewX(-16deg); box-shadow: 0 0 0 3px #fff6dc;
+}
+.deli-board > div { border: 2px solid #622d1e; width: 80%; border-radius: 12px; }
+.deli-board .roll-base { height: 34px; background: linear-gradient(#ffda8c, #b95720); border-radius: 5px 5px 45px 45px; }
+.deli-board .roll-top {
+  height: 64px; border-radius: 55% 55% 12px 12px;
+  background: radial-gradient(ellipse 5px 2px, #ffedb2 70%, transparent 90%) 5px 6px / 29px 19px,
+    linear-gradient(#fcce7b, #c56526 65%, #f8bb65);
+}
+.deli-board .roll-tomato { height: 21px; background: linear-gradient(#f77453, #d03528); }
+.deli-board .roll-bacon {
+  height: 15px; width: 88%; transform: rotate(2deg);
+  background: repeating-linear-gradient(173deg, #ba4938 0 6px, #f7b28b 6px 10px);
+}
+.deli-board .roll-cheese { height: 14px; width: 84%; background: #ffbd2e; transform: rotate(-2deg); }
+.deli-board .roll-egg {
+  height: 34px; width: 85%; border-radius: 38%;
+  background: radial-gradient(ellipse 20% 85% at 40% 64%, #ffcd37, #ef9127 95%, transparent), #fff8df;
+}
+#sunrise-deli .panel-buttons button { padding: 8px; }
+#stoop-sale { background: radial-gradient(ellipse at 50% 28%, #643f46e8, #160f21f7 88%); }
+#stoop-sale .panel-stage {
+  background: repeating-linear-gradient(90deg, #72705f32 0 2px, transparent 2px 14px),
+    repeating-linear-gradient(0deg, #466177 0 64px, #40637c 64px 130px);
+}
+#stoop-sale .panel-stage b { color: #844233; margin-bottom: 4px; }
+#stoop-sale .panel-stage p { max-width: 460px; transform: rotate(1deg); }
+.sale-table { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; width: min(100%, 560px); }
+.sale-table button {
+  display: flex; flex-flow: column; justify-content: center; align-items: center; gap: 8px;
+  padding: 5px; color: #34272a; background: #fbebc9; border-color: #302224;
+  box-shadow: 0 4px 0 #203144; font-size: clamp(13px, 2.3vw, 18px); line-height: 1.2;
+}
+.sale-table button:hover, .sale-table button.sold { background: #ffe3a0; opacity: 1; }
+.sale-table svg { width: 100%; min-height: 0; max-height: 62%; stroke: #312225; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+@media (max-width: 480px) {
+  #sunrise-deli .panel-buttons { display: grid; grid-template-columns: 1fr 1fr; }
+  .bedford-counter > header button { padding: 6px 8px; }
+}
+@media (max-height: 530px) {
+  .bedford-counter > header { flex-wrap: wrap; }
+  .bedford-counter > header > div { flex-basis: 100%; }
+  .bedford-counter > header button { flex: 1; padding: 6px; }
+  .bedford-counter .panel-stage { padding: 8px; gap: 9px; }
+  .bedford-counter .panel-stage article, .bedford-counter .panel-stage p { padding: 6px 12px; font-size: 14px; }
+  .deli-ticket ol { display: grid; grid-template-columns: 1fr 1fr; }
+  .bedford-counter .panel-buttons button { min-height: 44px; padding: 6px; }
+}

@@ -3,6 +3,9 @@ import { makeRng } from '../engine/state.js'
 import { emitSurfaceTiles, emitPavement, SIDEWALK_Y } from './roads.js'
 import { emitProp } from './props.js'
 import { emitBranch, emitLeafCluster } from './foliage.js'
+import { buildBedford, deliWindow } from './bedford.js'
+
+const SHOP_TILE = { deli: 0, laundry: 1, nightOwl: 2, coffee: 3, pizza: 4, hardware: 5, bottles: 7, pharmacy: 8 }
 
 // A square-section rail between arbitrary endpoints, including the sloped
 // handrails and fire-escape stringers. True geometry casts a thin clean shadow.
@@ -103,6 +106,7 @@ export function buildBrownstoneRow(set, atlas, row, tag = 'brownstone') {
     const f = depth / 2
     const brick = atlas.uv('flat/' + colors[house % colors.length])
     const identity = row.identity || null
+    const shop = row.shops?.[house]
     const facadeStyle = house % 4
     const stone = identity === 'records' ? '#345047' : identity === 'club' ? '#34323c' : ['#99826a', '#ad9679', '#968470', '#baab91'][house % 4]
     const trim = house % 2 ? '#c0b097' : '#ae9a7e'
@@ -145,7 +149,10 @@ export function buildBrownstoneRow(set, atlas, row, tag = 'brownstone') {
       const glassZ = f - (o.shop ? 0.18 : 0.38)
       const frame = o.door ? iron : '#c5c0af'
       const doorColor = ['#29443a','#493c35','#39464c','#533e3c'][house%4]
-      if (o.shop) displayBay({box,panel,cylinder,glass:(p)=>panel(p,set.alpha),atlas},o,f,identity,house)
+      if (o.shop) {
+        displayBay({box,panel,cylinder,glass:(p)=>panel(p,set.alpha),atlas},o,f,identity || shop,house)
+        if (shop === 'deli') deliWindow(set, atlas, point, f, yaw, doorX)
+      }
       else panel({ x: o.x, y: o.y, z: glassZ, w: o.w, h: o.h, color: o.door ? doorColor : '#788d8e', rect: o.door ? white : atlas.uv('window-reflection') })
       const inhabited = (house*7+index*3)%11
       if (!o.door && !o.shop && inhabited === 2) {
@@ -248,7 +255,7 @@ export function buildBrownstoneRow(set, atlas, row, tag = 'brownstone') {
       // separate leaves room to see over a head up against the shop window.
       overhangs.push({ type: 'box', tag: 'awning', ...point(0, 2.84, f + .61), hx: width / 2 - .11, hz: .61, ry: yaw, height: .4 })
       overhangs.push({ type: 'box', tag: 'valance', ...point(0, 2.61, f + 1.2), hx: half, hz: .03, ry: yaw, height: .32 })
-      const signTile = row.signTile || 'shop-'+[0,3,5,1,4][house%5]
+      const signTile = row.signTile || 'shop-' + (SHOP_TILE[shop] ?? [0,3,5,1,4][house%5])
       const signPoint = identity ? point(0,3.52,f+0.307) : point(0,2.78,f+1.217)
       atlas.signSources?.push({ ...signPoint, text: atlas.signLabels?.[signTile] || 'RECORDS', w: identity ? Math.min(width-1.1,8.5) : Math.min(width-0.5,4), h: identity ? 0.65 : 0.23, yaw, color: awningColor })
       if (identity) {
@@ -337,6 +344,7 @@ export function buildMusicVenue(set, atlas, propsData, landmark) {
     x: patch.x, y: 0.222, z: patch.z, w: patch.w, d: patch.d, color: '#ffffff', rect: atlas.uv('sidewalk'),
   })
   const rng = makeRng('music-venue:' + landmark.id)
+  if (spec.bedford) colliders.push(...buildBedford(set, atlas, spec.bedford))
   for (const planter of spec.planters || []) {
     const collider = emitProp(set, atlas, propsData, 'planter-tree', planter.x, 0, planter.z, 0, rng)
     if (collider) colliders.push(collider)

@@ -15,6 +15,7 @@ import { state, data, clockText } from '../engine/state.js'
 import { setObjective, setWaypoint } from './hud.js'
 import { openStudyCard } from './night-school.js'
 import { openMissions, rehearse, missionSnapshot, runItBack } from './missions.js'
+import { regularSpot } from './regulars.js'
 import { notebook, openNote, stickersOn } from './field-notes.js'
 import { foundTapes, tapesSnapshot } from './tapes.js'
 import { dropGig, gigBoard, gigSnapshot, startGig } from './gigs.js'
@@ -355,6 +356,21 @@ function contacts() {
       setObjective('GO TO · ' + mission.name)
       deps.close()
     })
+  }
+  if (!state.mission.active && !state.interior && !gigSnapshot() && !deps.hicks.active() && !deps.hicks.streets?.active()) {
+    heading('Bedford & Union', state.compliance.tier ? 'Lose the Heat before you join in.' : 'Walk up and say hello, then talk again to play.')
+    for (const [id, title, detail] of [
+      ['amina', 'Cook with Amina', 'Sunrise Deli · Open all night'],
+      ['lorna', 'Lorna’s stoop sale', 'Two doors west of B-Side · 8 AM to 10 PM'],
+      ['otis', 'Dominoes with Otis', 'Through B-Side to the yard · 8 AM to 1 AM'],
+    ]) {
+      const spot = regularSpot(id)
+      row(title, spot ? detail : 'Away · ' + detail, () => {
+        setWaypoint(spot, title, 'map')
+        setObjective('GO TO · ' + title.toUpperCase())
+        deps.close()
+      }, { disabled: !spot })
+    }
   }
   runBack()
   const ready = practiceReady()

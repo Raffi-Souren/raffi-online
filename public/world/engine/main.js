@@ -64,6 +64,8 @@ import {
 } from '../game/missions.js'
 import { shootoutCamera } from '../game/shootout-view.js'
 import { updateStations } from '../game/stations.js'
+import { initDominoes } from '../game/dominoes.js'
+import { initNeighbors } from '../game/bedford-neighbors.js'
 import { nightOn, playSong, songPulse } from '../game/blackout.js'
 import { waveOpen } from '../game/blackout-view.js'
 import { isPartySet, partyContext, partyView, playEncore, stepParty } from '../game/block-party.js'
@@ -1200,6 +1202,8 @@ async function boot() {
     scene: gfx.scene, materials, atlas, room: (id) => interiorById(id)?.group,
     facts: () => { const { active, completed } = missionSnapshot(); return { active, completed } },
   })
+  initDominoes()
+  initNeighbors()
   initMissions({
     scene: gfx.scene,
     materials,

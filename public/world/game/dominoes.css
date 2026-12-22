@@ -1,0 +1,162 @@
+/* Otis's old card table. The two open ends always point outwards, even on a phone. */
+#dominoes {
+  background: radial-gradient(ellipse at 50% 50%, #523324b3, #100f10f2 72%);
+  font-variant-numeric: tabular-nums;
+}
+#dominoes h2 { font-family: Georgia, serif; }
+#dominoes .panel-stage {
+  container-type: size;
+  display: grid;
+  grid-template: auto auto minmax(0, 1fr) auto auto auto / minmax(0, 1fr);
+  isolation: isolate;
+  padding: 0 clamp(5px, 1.3vw, 14px);
+  border: clamp(5px, 1.1vw, 10px) solid transparent;
+  border-radius: 16px;
+  background:
+    radial-gradient(ellipse at 54% 37%, #21745f, #164d41 65%, #0e332d) padding-box,
+    repeating-linear-gradient(4deg, #81462a 0, #81462a 3px, #653520 5px, #965835 10px, #804527 18px) border-box;
+  box-shadow: 0 0 0 1px #b47f4a, 0 16px 60px #0008, inset 0 0 0 2px #61331b, inset 0 0 19px #030d0ba6;
+}
+#dominoes .panel-stage::before {
+  content: '';
+  position: absolute;
+  inset: 6px;
+  border: 1px solid #edd39c4d;
+  border-radius: 8px;
+  background: repeating-linear-gradient(115deg, #fff1 0, transparent 1px, transparent 4px);
+  opacity: .48;
+  pointer-events: none;
+  z-index: -1;
+}
+#dominoes .bones-score, #dominoes .bones-result, #dominoes .bones-other {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 7px;
+  gap: 5px;
+  color: #fff3d2;
+  font-size: clamp(12px, 3.5cqw, 16px);
+}
+#dominoes .bones-score { font-family: Georgia, serif; font-weight: 700; margin-top: 3px; }
+#dominoes-talk {
+  min-height: 44px;
+  padding: 6px;
+  background: none;
+  color: #f7d697;
+  border: none;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  white-space: nowrap;
+  font-weight: 700;
+  font-size: 13px;
+  line-height: 1.2;
+  font-family: inherit;
+}
+#dominoes .bones-other {
+  justify-content: center;
+  gap: 10px;
+  min-height: clamp(26px, 9cqh, 56px);
+}
+#dominoes .bones-other b { white-space: nowrap; }
+#dominoes .bones-other div { display: flex; min-width: 0; gap: 3px; }
+#dominoes .bones-other svg { width: min(9cqw, 64px); min-width: 0; max-height: 8cqh; }
+#dominoes .bones-other i {
+  width: clamp(14px, 4cqw, 26px);
+  height: clamp(21px, 7.8cqh, 43px);
+  border: 2px solid #d3b77d;
+  border-radius: 4px;
+  background: repeating-linear-gradient(45deg, #713729 0 2px, #934831 2px 4px);
+  box-shadow: inset 0 0 0 1px #5a2b1c, 0 2px 1px #0006;
+}
+#dominoes .bones-board { display: grid; place-items: center; min-height: 0; position: relative; }
+#dominoes .bones-line { position: absolute; width: 100%; height: 100%; inset: 0; }
+#dominoes .bones-rules {
+  text-align: center;
+  color: #f2ead4;
+  font-size: clamp(12px, 3.7cqw, 18px);
+  line-height: 1.45;
+}
+#dominoes .bones-rules strong {
+  display: block;
+  margin-bottom: 2cqh;
+  font: italic 700 clamp(20px, 6cqw, 36px)/1.1 Georgia, serif;
+  color: #ffdb99;
+}
+#dominoes .bones-rules span { display: block; }
+#dominoes .bones-result {
+  min-height: clamp(26px, 9cqh, 46px);
+  border-top: 1px solid #ffda9c40;
+}
+#dominoes .bones-result strong { color: #ffdc91; font-size: 1.14em; }
+#dominoes .bones-count { font-size: clamp(12px, 3cqw, 15px); text-align: center; padding-bottom: 9px; }
+#dominoes .bones-hand {
+  --height: clamp(46px, min(15cqh, 14cqw), 68px);
+  --slots: 4;
+  display: flex;
+  align-content: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 7px 3px;
+  min-height: calc(2 * var(--height) + 20px);
+}
+#dominoes .bones-hand button {
+  flex: 0 0 calc((100% + 6px) / var(--slots) - 6px);
+  height: var(--height);
+  min-width: 0;
+  min-height: 0;
+  padding: 2px;
+  border: 2px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  transition: transform .12s ease-out;
+}
+#dominoes .bones-hand svg { width: 100%; height: 100%; display: block; filter: drop-shadow(0 3px 2px #081f1d99); }
+#dominoes .bones-hand button:disabled { opacity: .55; }
+#dominoes .bones-hand button[aria-pressed="true"] {
+  border-color: #ffdc95;
+  background: #643b20;
+  transform: translateY(-3px);
+}
+#dominoes .bones-hand button:focus-visible { outline-offset: 0; }
+#dominoes .panel-buttons button { font-size: 16px; font-weight: 800; }
+/* Hold the table still while Otis considers his reply. */
+#dominoes .panel-buttons:empty { display: flex; min-height: 48px; }
+#dominoes .panel-say { max-width: 52ch; margin-inline: auto; }
+@container (min-width: 510px) {
+  #dominoes .bones-hand { --slots: 7; min-height: calc(var(--height) + 14px); }
+}
+@container (max-height: 295px) {
+  #dominoes .bones-rules { line-height: 1.2; }
+  #dominoes .bones-rules strong { display: none; }
+  #dominoes .bones-score { margin-top: 0; }
+  #dominoes .bones-count { padding-bottom: 3px; }
+  #dominoes .bones-hand { --height: 44px; }
+}
+@container (max-height: 255px) {
+  #dominoes .bones-other { grid-row: 2; min-height: 18px; font-size: 11px; }
+  #dominoes .bones-other i { height: 14px; width: 10px; }
+  #dominoes .bones-count { display: none; }
+  #dominoes .bones-result { min-height: 20px; }
+  #dominoes .bones-hand { min-height: 0; padding: 4px; }
+}
+@container (max-height: 215px) {
+  #dominoes .bones-score { display: none; }
+  #dominoes .bones-board { grid-row: 3; }
+  #dominoes .bones-result { grid-row: 4; }
+  #dominoes .bones-hand { grid-row: 5; }
+  #dominoes .bones-rules { font-size: 11px; }
+  #dominoes .bones-hand { --slots: 7; --height: 42px; }
+}
+@media (max-height: 490px) {
+  #dominoes { gap: 6px; }
+  #dominoes .panel-say { min-height: 0; font-size: 13px; }
+  #dominoes > footer { gap: 6px; }
+}
+@keyframes bones-drop { from { transform: translateY(-12px); opacity: .2; } }
+@media (prefers-reduced-motion: no-preference) {
+  #dominoes .bones-slap { animation: bones-drop .16s ease-out; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #dominoes .bones-hand button { transition: none; }
+}

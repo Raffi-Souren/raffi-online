@@ -7,6 +7,7 @@ import fs from 'node:fs/promises'
 import { chromium } from 'playwright'
 import { playDig } from './play-dig.mjs'
 import { playRelay } from './play-relay.mjs'
+import { playNeighbors } from './play-neighbors.mjs'
 
 const BASE = process.env.RAFFI_WORLD_URL || 'http://127.0.0.1:3000/world/index.html'
 const OUT = process.env.RAFFI_SMOKE_OUT || '/tmp/raffi-mission-campaign'
@@ -34,7 +35,7 @@ const errors = []
 const report = { platform: MOBILE ? 'phone' : 'desktop', missions: [], checks: [], errors }
 let page
 
-async function readyPage(mobile = MOBILE, storageState) {
+async function readyPage(mobile = MOBILE, storageState, hour) {
   const page = await (await browser.newContext(mobile
     ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1, storageState }
     : { viewport: { width: 1280, height: 720 } })).newPage()
@@ -44,6 +45,7 @@ async function readyPage(mobile = MOBILE, storageState) {
   url.searchParams.set('debug', '1')
   url.searchParams.set('auto', '1')
   url.searchParams.set('seed', 'FIXED')
+  if (hour != null) url.searchParams.set('hour', String(hour))
   await page.goto(url.href, { waitUntil: 'domcontentloaded', timeout: 120_000 })
   await page.waitForFunction(() => window.RAFFI_WORLD?.ready && window.RAFFI_WORLD.stats().drawCalls > 0, null, { timeout: 120_000 })
   await page.evaluate(async () => {
@@ -874,6 +876,11 @@ try {
   await frames(page)
   await driveTo(page, escort.from)
   await playRequest(page, true)
+
+  await page.context().close()
+  page = await readyPage(true, undefined, 17)
+  report.bedfordNeighbors = await playNeighbors(page, OUT)
+  report.checks.push('Touch visits to Otis, Lorna and Amina in free roam')
 
   const realErrors = errors.filter((item) => !item.includes('favicon'))
   assert.equal(realErrors.length, 0, 'browser errors: ' + realErrors.join(' | '))
