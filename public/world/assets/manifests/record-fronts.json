@@ -1,0 +1,137 @@
+{
+  "id": "raffi-record-fronts-v1",
+  "source": "Apple’s public album lookup (itunes.apple.com), at Raffi’s request",
+  "license": "Not ours. Each front belongs to its artist, designer and label, and is shown small only to say which real record this is.",
+  "modifications": "Resized to 400 × 400 and saved as WebP",
+  "files": [
+    {
+      "file": "records/tlop4.webp",
+      "bytes": 360,
+      "artist": "Pi’erre Bourne",
+      "title": "The Life of Pi'erre 4",
+      "page": "https://music.apple.com/us/album/the-life-of-pierre-4/1468022453",
+      "note": "Front of the 2019 release: a plain purple square"
+    },
+    {
+      "file": "records/omar-s.webp",
+      "bytes": 14156,
+      "artist": "Omar S",
+      "title": "Thank You for Letting Me Be Myself",
+      "page": "https://music.apple.com/us/album/thank-you-for-letting-me-be-myself/1268732766"
+    },
+    {
+      "file": "records/mulatu.webp",
+      "bytes": 30282,
+      "artist": "Mulatu Astatke",
+      "title": "Mulatu of Ethiopia",
+      "page": "https://music.apple.com/us/album/mulatu-of-ethiopia/1225952989"
+    },
+    {
+      "file": "records/hamlet.webp",
+      "bytes": 21842,
+      "artist": "Hamlet Minassian",
+      "title": "Armenian Pop Music",
+      "page": "https://music.apple.com/us/album/armenian-pop-music/1478545575"
+    },
+    {
+      "file": "records/bourj.webp",
+      "bytes": 35206,
+      "artist": "Ara Kekedjian",
+      "title": "Bourj Hammoud Groove (Habibi Funk 033)",
+      "page": "https://music.apple.com/us/album/bourj-hammoud-groove-habibi-funk-033/1833062029"
+    },
+    {
+      "file": "records/blonde.webp",
+      "bytes": 7616,
+      "artist": "Frank Ocean",
+      "title": "Blonde",
+      "page": "https://music.apple.com/us/album/white-ferrari/1146195596"
+    },
+    {
+      "file": "records/malibu.webp",
+      "bytes": 53848,
+      "artist": "Yussef Dayes",
+      "title": "The Yussef Dayes Experience (Live From Malibu)",
+      "page": "https://music.apple.com/us/album/the-yussef-dayes-experience-live-from-malibu/1724486181"
+    },
+    {
+      "file": "records/tunisia.webp",
+      "bytes": 18082,
+      "artist": "Art Blakey & The Jazz Messengers",
+      "title": "A Night In Tunisia",
+      "page": "https://music.apple.com/us/album/a-night-in-tunisia/1440822351"
+    },
+    {
+      "file": "records/soul.webp",
+      "bytes": 19084,
+      "artist": "Idris Muhammad",
+      "title": "Power of Soul",
+      "page": "https://music.apple.com/us/album/power-of-soul/197885831"
+    },
+    {
+      "file": "records/heard.webp",
+      "bytes": 31604,
+      "artist": "Larry Heard",
+      "title": "Sceneries Not Songs, Volume 1",
+      "page": "https://music.apple.com/us/album/sceneries-not-songs-volume-1/1706159425"
+    },
+    {
+      "file": "records/habibi.webp",
+      "bytes": 16314,
+      "artist": "Various Artists",
+      "title": "Habibi Funk: An Eclectic Selection of Music from the Arab World (Habibi Funk 007)",
+      "page": "https://music.apple.com/us/album/habibi-funk-an-eclectic-selection-of-music-from/1838053863"
+    },
+    {
+      "file": "records/ruff-draft.webp",
+      "bytes": 11518,
+      "artist": "J Dilla",
+      "title": "Ruff Draft (Dilla's Mix)",
+      "page": "https://music.apple.com/us/album/ruff-draft-dillas-mix/1373941339",
+      "note": "Front of the later “Dilla’s Mix” edition"
+    },
+    {
+      "file": "records/doomsday.webp",
+      "bytes": 34064,
+      "artist": "MF DOOM",
+      "title": "Operation: Doomsday (Complete)",
+      "page": "https://music.apple.com/us/album/rhymes-like-dimes-instrumental/1654811465",
+      "note": "Front as carried by the complete reissue"
+    },
+    {
+      "file": "records/esg.webp",
+      "bytes": 9538,
+      "artist": "ESG",
+      "title": "Come Away with ESG",
+      "page": "https://music.apple.com/us/album/come-away-with-esg/1668437008"
+    },
+    {
+      "file": "records/verocai.webp",
+      "bytes": 35834,
+      "artist": "Arthur Verocai",
+      "title": "Arthur Verocai",
+      "page": "https://music.apple.com/br/album/arthur-verocai/495578530"
+    },
+    {
+      "file": "records/emerson.webp",
+      "bytes": 16104,
+      "artist": "Donnie & Joe Emerson",
+      "title": "Dreamin' Wild",
+      "page": "https://music.apple.com/us/album/dreamin-wild/1790505311"
+    },
+    {
+      "file": "records/lewis.webp",
+      "bytes": 14238,
+      "artist": "Lewis Baloue",
+      "title": "L'Amour",
+      "page": "https://music.apple.com/us/album/lamour/1790509024"
+    },
+    {
+      "file": "records/silk-road.webp",
+      "bytes": 17886,
+      "artist": "Various Artists",
+      "title": "Silk Road: Journey of the Armenian Diaspora (1971-1982)",
+      "page": "https://music.apple.com/us/album/silk-road-journey-of-the-armenian-diaspora-1971-1982/1821487021"
+    }
+  ]
+}

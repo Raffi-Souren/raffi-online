@@ -127,6 +127,8 @@ export const query = {
   fromWindow: params.get('entry') === 'window',
   fromSchool: params.get('entry') === 'school',
   schoolWall: params.get('wall'),
+  /** A study card on the desktop, asking for the job or the person who teaches it. */
+  card: params.get('card'),
   fromRiver: params.get('entry') === 'river',
   debug: params.get('debug') === '1',
   seed: params.get('seed') || null,
@@ -152,7 +154,7 @@ export const device = {
 
 // -------------------------------------------------------------- data ---
 
-const DATA_FILES = ['world', 'blocks', 'props', 'vehicles', 'npcs', 'dialogue', 'missions', 'radio', 'cheats', 'conversations', 'traffic', 'sports', 'movement', 'tapes', 'life', 'street-stories', 'looks', 'finds']
+const DATA_FILES = ['world', 'blocks', 'props', 'vehicles', 'npcs', 'dialogue', 'missions', 'radio', 'cheats', 'conversations', 'traffic', 'sports', 'movement', 'tapes', 'life', 'street-stories', 'regulars', 'field-notes', 'looks', 'finds', 'crate']
 
 export const data = {}
 
@@ -212,7 +214,8 @@ export const state = {
 
   grade: { current: 'dusk', target: 'dusk', blend: 1, forced: null },
 
-  radio: { on: false, stationIndex: 0, bpm: 92, beat: 0, bar: 0, beatPhase: 0 },
+  /** `tape`: which found tape BADCO FM is on, null until you choose one or the desktop says. */
+  radio: { on: false, stationIndex: 0, tape: null, bpm: 92, beat: 0, bar: 0, beatPhase: 0 },
 
   compliance: { tier: 0, heat: 0, lastContact: -999 },
 

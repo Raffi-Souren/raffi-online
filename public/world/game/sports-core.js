@@ -1,4 +1,7 @@
 import { inspectIntentLanguage } from './intent-language.js'
+import { BOXERS, COMBOS } from './sports-boxing-core.js'
+import { canFace, tennisExtras, winTennis } from './sports-tennis-ladder-core.js'
+export { tennisLadder } from './sports-tennis-ladder-core.js'
 /** Park choices and persistent sports records. No rendering or browser effects. */
 export const SPORT_IDS = ['tennis', 'soccer', 'boxing']
 // Only completed matches advance this sport's sequence. A restored save,
@@ -18,19 +21,42 @@ export function sportChallenge(record, value = 0) {
     next: Math.min(1000000, Math.max(previous, current) + 1),
   }
 }
+// Two extras ride on the boxing row once there is something to remember: how far
+// up the ladder you are, and which combinations you have found. Saves from
+// before the ladder have neither, and a win back then was a win over Jules.
+export const boxingLadder = row => Math.min(BOXERS.length, Math.max(row?.ladder || 0, row?.wins > 0 ? 1 : 0))
+export const knownCombos = row => COMBOS.filter(combo => row?.combos?.includes(combo.id)).map(combo => combo.id)
+function boxingExtras(row) {
+  const combos = Array.isArray(row.combos) ? knownCombos(row) : []
+  const ladder = Number.isInteger(row.ladder) && row.wins > 0 ? Math.min(BOXERS.length, Math.max(0, row.ladder)) : 0
+  return { ...(ladder ? { ladder } : {}), ...(combos.length ? { combos } : {}) }
+}
 export function emptySportsProgress() { return Object.fromEntries(SPORT_IDS.map(id => [id,{played:0,wins:0,best:0,medal:false,lastWon:null}])) }
 export function validateSportsProgress(value) {
   if(value==null)return {ok:true,state:emptySportsProgress()}
   if(typeof value!=='object'||Array.isArray(value))return {ok:false,error:'The saved sports records are damaged.'}
   const result=emptySportsProgress()
-  for(const id of SPORT_IDS){const row=value[id];if(!row||['played','wins','best'].some(key=>!Number.isInteger(row[key])||row[key]<0||row[key]>1000000)||row.wins>row.played||typeof row.medal!=='boolean'||row.medal!==(row.wins>0)||(row.played>0?typeof row.lastWon!=='boolean':row.lastWon!==null))return {ok:false,error:'The saved sports records are inconsistent.'};result[id]={played:row.played,wins:row.wins,best:row.best,medal:row.medal,lastWon:row.lastWon}}
+  for(const id of SPORT_IDS){
+    const row=value[id]
+    if(!row||['played','wins','best'].some(key=>!Number.isInteger(row[key])||row[key]<0||row[key]>1000000)||row.wins>row.played||typeof row.medal!=='boolean'||row.medal!==(row.wins>0)||(row.played>0?typeof row.lastWon!=='boolean':row.lastWon!==null))return {ok:false,error:'The saved sports records are inconsistent.'}
+    const extras = id === 'boxing' ? boxingExtras(row) : id === 'tennis' ? tennisExtras(row) : {}
+    result[id]={played:row.played,wins:row.wins,best:row.best,medal:row.medal,lastWon:row.lastWon,...extras}
+  }
   return {ok:true,state:result}
 }
 export function recordSportResult(progress,id,result){
   const next=structuredClone(progress)
   if(!SPORT_IDS.includes(id)||typeof result?.won!=='boolean'||!Number.isFinite(result.bestMetric))return {state:next,newMedal:false}
+  if (id === 'tennis' && result.rung !== undefined && !canFace(progress.tennis, result.rung)) return {state:next,newMedal:false}
   const row=next[id],newMedal=result.won&&!row.medal
   row.played=Math.min(1000000,row.played+1);row.wins=Math.min(row.played,row.wins+(result.won?1:0));row.best=Math.max(row.best,sportChallenge(row,result.bestMetric).current);row.medal||=result.won;row.lastWon=result.won
+  if (id === 'tennis' && result.won && result.rung !== undefined) Object.assign(row, winTennis(progress.tennis, result))
+  if(id==='boxing'){
+    const ladder=result.won&&Number.isInteger(result.rung)?Math.max(boxingLadder(progress.boxing),result.rung+1):row.ladder
+    const combos=[...(row.combos||[]),...(Array.isArray(result.combos)?result.combos:[])]
+    delete row.ladder;delete row.combos
+    Object.assign(row,boxingExtras({wins:row.wins,ladder,combos}))
+  }
   return {state:next,newMedal}
 }
 // Only a finished match, reported once by the game that is still on court,

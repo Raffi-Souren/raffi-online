@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
-import { Vector3 } from 'three'
+import { Box3, Vector3 } from 'three'
 import { tennisLanding } from '../game/sports-tennis-core.js'
+import { TENNIS_RIVALS } from '../game/sports-tennis-ladder-core.js'
 
 // Exercise the shipped rigs, animations and scene graph in Node. No WebGL,
 // image decoding or canvas pixels are needed to inspect the world transforms.
@@ -99,6 +100,20 @@ for (const hz of [30, 60, 120]) {
   })
 }
 
+test('racquets are the size of racquets next to the people holding them', async () => {
+  const game = await createTennis({ mode: 'watch' })
+  for (const side of ['player', 'opponent']) {
+    const racket = game.scene.getObjectByName(side + ' racket')
+    racket.position.set(0, 0, 0); racket.quaternion.identity(); racket.updateMatrixWorld(true)
+    const all = new Box3(), size = new Vector3()
+    for (const part of racket.children) if (part.isMesh) all.expandByObject(part, true)
+    all.getSize(size)
+    assert.ok(size.y > .66 && size.y < .76, `${side} racquet is ${size.y} m long`)
+    assert.ok(size.x > .25 && size.x < .32, `${side} racquet head is ${size.x} m wide`)
+  }
+  game.dispose()
+})
+
 test('the stands, court and bridge stay batched during play', async () => {
   const game = await createTennis({ mode: 'watch' })
   let objects = 0, triangles = 0
@@ -110,4 +125,29 @@ test('the stands, court and bridge stay batched during play', async () => {
   })
   assert.ok(objects < 64 && triangles < 50000, `${objects} objects and ${triangles} triangles`)
   game.dispose()
+})
+
+test('each waterfront partner takes the right racquet, appears on the board and coaches a loss once', async () => {
+  for (const [rung, rival] of TENNIS_RIVALS.entries()) {
+    const results = []
+    const game = await createTennis({ rung, aspect: 390 / 844, finish: result => results.push(result) })
+    assert.ok(game.scene.getObjectByName('park:' + rival.id))
+    assert.deepEqual(game.snapshot().handGrips, [true, true])
+    assert.equal(game.hud().board.right.name, rival.name.toUpperCase())
+    assert.equal(game.hud().cue.text, 'YOUR SERVE')
+    game.update(1 / 60, { primaryPressed: true })
+    const cues = new Set()
+    for (let i = 0; i < 20 * 30; i++) {
+      game.update(1 / 30, {})
+      cues.add(game.hud().cue?.text)
+    }
+    if (rival.id === 'imani') assert.ok(cues.has('MOVE IN'))
+    if (rival.id === 'mateo') assert.ok(cues.has('LOB'))
+    assert.equal(results.length, 1, rival.name)
+    assert.equal(results[0].rung, rung)
+    assert.equal(results[0].scoreAgainst, 3)
+    assert.match(results[0].coach, /serve to bounce/)
+    game.dispose()
+    assert.equal(game.scene.children.length, 0)
+  }
 })

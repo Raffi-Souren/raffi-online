@@ -42,7 +42,8 @@ try{
   }
   const soccer=await finish('soccer');assert.ok(soccer.game.completedPasses>0,'Real passing did not connect');assert.ok(soccer.game.shots>0,'Real shot input did not launch a shot');assert.equal(soccer.game.actors.length,4);report.checks.push('Typed soccer starts real 2v2; keyboard passing, movement, pressing and shooting reach a scored result and checkpoint')
   await start('boxing');began=Date.now();let nextJab=0
-  while(Date.now()-began<75000){const sample=await snap(),sport=sample.sport,s=sport.game;report.peakAudio=Math.max(report.peakAudio,sample.audio.rms);if(sport.ended)break;const p=s.player,o=s.opponent,d=Math.hypot(p.x-o.x,p.z-o.z),wind=o.attack&&!o.attack.resolved?o.attack.impactAt-o.attack.elapsed:Infinity;let wanted=[]
+  // A round with Jules now lasts up to 80 seconds of match time, and longer than that on a slow machine.
+  while(Date.now()-began<240000){const sample=await snap(),sport=sample.sport,s=sport.game;report.peakAudio=Math.max(report.peakAudio,sample.audio.rms);if(sport.ended)break;const p=s.player,o=s.opponent,d=Math.hypot(p.x-o.x,p.z-o.z),wind=o.attack&&!o.attack.resolved?o.attack.impactAt-o.attack.elapsed:Infinity;let wanted=[]
     if(d>1.08)wanted=boxingTowards(p,o,s.inputBasis)
     if(d<.9)wanted=boxingTowards(o,p,s.inputBasis)
     if(wind<.27&&wind>0)wanted.push('e')

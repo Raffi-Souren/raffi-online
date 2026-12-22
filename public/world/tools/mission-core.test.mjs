@@ -7,6 +7,8 @@ import {
   activateMissionRun,
   stepMissionRun,
   nextMissionPoint,
+  workInReach,
+  openWork,
   missionSecondsRemaining,
   formatMissionClock,
   formatObjective,
@@ -194,6 +196,9 @@ test('CRATE DIG ignores the store until every record is collected', () => {
   const run = of(crateDig)
   const store = crateDig.objectives.find((item) => item.kind === 'goto').points[0]
   stepMissionRun(run, { mode: 'foot', x: store.x, z: store.z }, 1)
+  // Asking Bea at the counter gets you her father's part, never the mix.
+  const asked = { mode: 'foot', ...store.room, room: 'b-side', ask: 'route:0' }
+  assert.deepEqual(stepMissionRun(run, asked, 1), [])
   assert.equal(run.status, 'active')
   assert.deepEqual(run.completedPointIndexes, [])
 })
@@ -202,14 +207,24 @@ test('CRATE DIG collects each record once and then requires the store return', (
   const run = of(crateDig)
   const collect = crateDig.objectives.find((item) => item.kind === 'collect')
   const store = crateDig.objectives.find((item) => item.kind === 'goto').points[0]
-  for (const point of collect.points) {
-    const events = stepMissionRun(run, { mode: 'foot', x: point.x, z: point.z }, 0.2)
-    assert.equal(events.some((event) => event.type === 'collect'), true)
+  // Each part belongs to somebody: you ask, you do the work, and then it is yours.
+  const visit = (stage, index, point) => {
+    const here = { mode: 'foot', ...(point.room ? { ...point.room, room: point.room.id } : { x: point.x, z: point.z }) }
+    assert.deepEqual(stepMissionRun(run, here, 0.2), [], 'nothing is handed over for turning up')
+    assert.equal(stepMissionRun(run, { ...here, ask: `${stage}:${index}` }, 0.2)[0].station.type, point.station)
+    run.station.open = false
+    run.station.cleared = true
+    return stepMissionRun(run, here, 0.2)
   }
+  collect.points.forEach((point, index) => {
+    const events = visit('collect', index, point)
+    assert.equal(events.filter((event) => event.type === 'collect').length, 1)
+    assert.equal(events.find((event) => event.type === 'collect').index, index)
+  })
   assert.equal(run.collectedIndexes.length, 6)
   assert.equal(run.status, 'active')
   assert.equal(nextMissionPoint(run, store).kind, 'goto')
-  const finish = stepMissionRun(run, { mode: 'foot', x: store.x, z: store.z }, 0.2)
+  const finish = visit('route', 0, store)
   assert.equal(run.status, 'complete')
   assert.equal(finish.some((event) => event.type === 'complete'), true)
 })
@@ -226,17 +241,17 @@ test('CRATE DIG: the clock on screen is the deadline, and it runs out at zero, n
   assert.deepEqual(events, [{ type: 'failed', reason: 'time', line: 'm-out-of-time' }])
 })
 
-test('every mission that shows a clock fails when it hits zero; SET TIME shows none, because the music is its clock', () => {
+test('SET TIME and BLACKOUT have no deadline, every other job fails when the clock hits zero', () => {
   const far = { mode: 'foot', x: 9999, z: 9999, compliance: 3 }
   for (const mission of missionData.missions) {
     const run = of(mission)
     const limit = missionTimeLimit(run)
     const line = formatObjective(run, missionData.templates)
-    if (mission.id === 'set-time') {
+    if (mission.id === 'set-time' || mission.id === 'blackout') {
       assert.equal(limit, null)
-      assert.doesNotMatch(line, /\d\d:\d\d/, 'no clock over the decks')
-      stepMissionRun(run, far, mission.targetSeconds * 10)
-      assert.equal(run.status, 'active', 'a set is never timed out')
+      assert.doesNotMatch(line, /\d\d:\d\d/, mission.id + ' has no countdown')
+      stepMissionRun(run, far, (mission.targetSeconds || 420) * 10)
+      assert.equal(run.status, 'active', mission.id + ' never times out')
       continue
     }
     assert.ok(limit > 0, mission.id + ' has a clock')
@@ -420,20 +435,58 @@ test('SHOOTOUT is best-of-five to three with an honest-tell keeper', () => {
   assert.equal(run.status, 'complete')
 })
 
-test('BLACKOUT applies the city-dark effect then needs the route and an evade', () => {
+test('BLACKOUT lights five districts in any order, then needs a set on foot and the Heat cleared', () => {
   const run = of(blackout)
-  const events = stepMissionRun(run, { mode: 'vehicle', x: 0, z: 0, compliance: 5 }, 0.2)
+  assert.equal(run.mission.forceNight, true)
+  assert.equal(missionTimeLimit(run), null)
+  assert.equal(run.route.kind, 'goto')
+  assert.equal(run.route.radius, 12)
+  const decks = run.route.points.at(-1)
+  assert.equal(decks.radius, 3)
+  const party = { mode: 'foot', x: decks.x, z: decks.z, compliance: 3, ask: 'route:5' }
+  const events = stepMissionRun(run, party, 0.2)
   assert.equal(events.some((event) => event.type === 'effect' && event.handler === 'blackoutCity'), true)
   assert.equal(events.some((event) => event.type === 'evade-start'), true)
+  assert.equal(events.some((event) => event.type === 'station'), false)
   assert.equal(allProgressComplete(run), false)
-
-  const route = blackout.objectives.find((item) => item.kind === 'goto-vehicle')
-  for (const point of route.points) {
-    stepMissionRun(run, { mode: 'vehicle', x: point.x, z: point.z, compliance: 5 }, 0.2)
+  assert.deepEqual(stepMissionRun(run, party, 600), [], 'no deadline, no repeated power cut')
+  assert.equal(missionSecondsRemaining(run), null)
+  assert.deepEqual(openWork(run).map(stop => stop.index), [0, 1, 2, 3, 4])
+  const order = [4, 1, 0, 3, 2]
+  for (const [done, index] of order.entries()) {
+    assert.equal(formatObjective(run), 'RELAYS ' + done + '/5')
+    assert.equal(workInReach(run, party), null)
+    assert.notEqual(nextMissionPoint(run, party).index, 5, 'decks hidden until all districts are lit')
+    const point = run.route.points[index]
+    const here = { mode: done % 2 ? 'vehicle' : 'foot', x: point.x, z: point.z, compliance: 3 }
+    assert.equal(nextMissionPoint(run, here).index, index)
+    const opened = stepMissionRun(run, here, 0.2)
+    assert.equal(opened.find(event => event.type === 'station').station.type, point.station)
+    assert.equal(run.completedPointIndexes.length, done)
+    run.station.open = false
+    run.station.cleared = true
+    assert.equal(stepMissionRun(run, here, 0)[0].index, index)
+    assert.deepEqual(stepMissionRun(run, here, 0.2), [])
   }
+  assert.deepEqual(run.completedPointIndexes, order)
+  assert.equal(nextMissionPoint(run, party).point, decks)
+  assert.deepEqual(openWork(run).map(stop => stop.index), [5])
+  assert.match(formatObjective(run), /BEDFORD.*DECKS/)
+  const parked = { ...party, mode: 'vehicle' }
+  assert.equal(workInReach(run, parked), null)
+  assert.deepEqual(stepMissionRun(run, parked, 0.2), [])
+  assert.deepEqual(stepMissionRun(run, { ...party, ask: null }, 0.2), [])
+  assert.equal(workInReach(run, party).key, party.ask)
+  assert.equal(stepMissionRun(run, party, 0.2)[0].station.type, 'block-party')
+  run.station.open = false
+  run.station.cleared = true
+  assert.deepEqual(stepMissionRun(run, party, 0).map(event => event.type), ['point', 'route-complete'])
   assert.equal(run.status, 'active')
-  stepMissionRun(run, { mode: 'vehicle', x: route.points.at(-1).x, z: route.points.at(-1).z, compliance: 0 }, 0.2)
+  assert.equal(nextMissionPoint(run, party), null)
+  const finish = stepMissionRun(run, { ...party, compliance: 0 }, 0.2)
+  assert.deepEqual(finish.map(event => event.type), ['evade-complete', 'complete'])
   assert.equal(run.status, 'complete')
+  assert.equal(allProgressComplete(run), true)
 })
 
 test('BLACKOUT arms compliance before accepting a zero-compliance evade', () => {
@@ -441,12 +494,12 @@ test('BLACKOUT arms compliance before accepting a zero-compliance evade', () => 
   const stale = stepMissionRun(run, {
     mode: 'vehicle', x: 0, z: 0, compliance: 0,
   }, 0.2)
-  assert.equal(stale.some((event) => event.type === 'evade-start' && event.compliance === 5), true)
+  assert.equal(stale.some((event) => event.type === 'evade-start' && event.compliance === 1), true)
   assert.equal(stale.some((event) => event.type === 'evade-complete'), false)
   assert.equal(run.completedKinds.includes('evade'), false)
 
   const escalated = stepMissionRun(run, {
-    mode: 'vehicle', x: 0, z: 0, compliance: 5,
+    mode: 'vehicle', x: 0, z: 0, compliance: 1,
   }, 0.2)
   assert.equal(escalated.some((event) => event.type === 'evade-complete'), false)
   assert.equal(run.completedKinds.includes('evade'), false)

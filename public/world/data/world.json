@@ -344,6 +344,7 @@
           {
             "x": -78,
             "z": 128,
+            "shops": ["pizza", "coffee", "hardware"],
             "yaw": 3.141592653589793,
             "bayWidth": 7,
             "count": 3,
@@ -359,6 +360,7 @@
           {
             "x": -42,
             "z": 128,
+            "shops": ["deli", "laundry", "bottles"],
             "yaw": 3.141592653589793,
             "bayWidth": 7,
             "count": 3,
@@ -378,8 +380,14 @@
             "z": 112.1,
             "w": 62,
             "d": 7.8
-          }
+          },
+          { "x": -78, "z": 117, "w": 21, "d": 2 },
+          { "x": -42, "z": 117, "w": 21, "d": 2 }
         ],
+        "bedford": {
+          "dominoes": { "x": -60.3, "z": 144.2 },
+          "sale": { "x": -80.7, "z": 112.4 }
+        },
         "planters": [
           {
             "x": -87,
@@ -447,6 +455,7 @@
           {
             "x": 123,
             "z": 185.4,
+            "shops": ["nightOwl", "coffee"],
             "yaw": 3.141592653589793,
             "bayWidth": 8,
             "count": 2,
@@ -460,6 +469,7 @@
           {
             "x": 157,
             "z": 185.4,
+            "shops": ["pharmacy", "pizza"],
             "yaw": 3.141592653589793,
             "bayWidth": 8,
             "count": 2,
@@ -1041,6 +1051,30 @@
         "yaw": 3.1416
       },
       "spots": []
+    },
+    {
+      "id": "b-side",
+      "name": "B-SIDE RECORDS",
+      "doorRadius": 2.4,
+      "parent": "strip",
+      "grade": "dusk",
+      "fog": false,
+      "bounds": { "minX": -7, "maxX": 7, "minZ": -8, "maxZ": 8 },
+      "exit": { "x": -60, "z": 114.2, "district": "strip", "yaw": 3.1416, "clear": 5 },
+      "spawn": { "x": 0, "z": 5.4, "yaw": 3.1416 },
+      "doors": [
+        {
+          "id": "yard",
+          "in": { "x": 1.7, "z": -6.9, "yaw": 0, "radius": 1.5, "prompt": "ENTER B-SIDE RECORDS · BACK DOOR" },
+          "out": { "x": -57, "z": 135, "yaw": 0, "clear": 5, "radius": 2, "prompt": "OUT THE BACK · THE YARD" }
+        }
+      ],
+      "spots": [
+        { "kind": "b-side", "id": "book", "x": -4.8, "z": -4.2, "radius": 0.9, "label": "LOOK", "prompt": "LOOK · THE RARE BOOK" },
+        { "kind": "b-side", "id": "booth", "x": 5.3, "z": -5.6, "radius": 1.7, "label": "LISTEN", "prompt": "LISTEN · UNION ST STRUT" },
+        { "kind": "b-side", "id": "cat", "x": -1.0, "z": -5.4, "radius": 1.1, "label": "PET", "prompt": "PET SKIP" },
+        { "kind": "b-side", "id": "own", "x": 5.8, "z": 4.1, "radius": 1.6, "label": "LOOK", "prompt": "LOOK · RAFFI’S SHELF" }
+      ]
     }
   ],
   "$storefrontComment": "Street-facing shopfronts: a facade with a lit sign set back behind the pavement. `interior` doors open that room (its `exit` is the doorstep); `action` runs something else (the train). `ry` turns the face; 0 faces south (+Z).",

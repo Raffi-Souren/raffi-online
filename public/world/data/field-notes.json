@@ -1,0 +1,149 @@
+{
+  "$comment": "What the neighborhood teaches you. `jobs` is the slip you get when a job is done: one line on what you did, and three stickers. The first is for finishing. The other two reward skill, so a job is worth running back. A sticker's bounds are read by game/field-notes-core.js: `most` for a number that must not go over, `least` for one you must reach. `notes` is the field notebook: what you did, why it matters outside the game, and where to take it next. Every `why` is true and was checked against its `read` link or is plain physics, music or arithmetic. Keep it that way. A note with a `card` also earns that Night School card in NOTES on the desktop.",
+  "stickerPay": 20,
+  "jobs": {
+    "deal-clock": {
+      "did": "Four envelopes, four lobbies, before closing.",
+      "note": "handoff",
+      "stickers": [
+        { "id": "done", "name": "ON THE CLOCK", "how": "Finish the job" },
+        { "id": "clean", "name": "SMOOTH HANDS", "how": "All four handoffs at 15 mph or less", "least": { "handoffs": 4 } },
+        { "id": "fast", "name": "LONG LUNCH", "how": "Done in 1:20", "most": { "seconds": 80 } }
+      ]
+    },
+    "crate-dig": {
+      "did": "Six loose parts, back in one song.",
+      "note": "break",
+      "stickers": [
+        { "id": "done", "name": "CRATE DIGGER", "how": "Finish the job" },
+        { "id": "clean", "name": "GOLDEN EARS", "how": "Six parts, first try each", "least": { "clean": 6 } },
+        { "id": "fast", "name": "BEFORE CLOSING", "how": "Done with 2:00 on the clock", "most": { "seconds": 240 } }
+      ]
+    },
+    "set-time": {
+      "did": "You held The Club for 32 bars.",
+      "note": "phrase",
+      "stickers": [
+        { "id": "done", "name": "ON THE FLYER", "how": "Finish the set" },
+        { "id": "clean", "name": "NO TRAIN WRECKS", "how": "48 hits in a row", "least": { "combo": 48 } },
+        { "id": "fast", "name": "TOP BILLING", "how": "Finish with an S", "least": { "accuracy": 0.95 } }
+      ]
+    },
+    "cold-boot": {
+      "did": "Across the vault, and your tape is back in the deck.",
+      "note": "patch",
+      "stickers": [
+        { "id": "done", "name": "NIGHT SHIFT", "how": "Finish the job" },
+        { "id": "clean", "name": "SOFT SHOES", "how": "Never step on an X", "most": { "trips": 0 } },
+        { "id": "fast", "name": "IN AND OUT", "how": "Done in 0:30", "most": { "seconds": 30 } }
+      ]
+    },
+    "shootout": {
+      "did": "You won the field for the block.",
+      "note": "keeper",
+      "stickers": [
+        { "id": "done", "name": "HOME SIDE", "how": "Finish the job" },
+        { "id": "clean", "name": "THREE FOR THREE", "how": "Win without a miss", "most": { "misses": 0 } },
+        { "id": "bluff", "name": "SAW IT COMING", "how": "Score while the keeper bluffs", "least": { "bluffs": 1 } }
+      ]
+    },
+    "yard-run": {
+      "did": "Deck, amp and cabinet, delivered in one piece.",
+      "note": "load",
+      "stickers": [
+        { "id": "done", "name": "ROAD CREW", "how": "Finish the job" },
+        { "id": "clean", "name": "BUBBLE WRAP", "how": "Cargo at 95% or better", "least": { "quality": 0.95 } },
+        { "id": "fast", "name": "DOUBLE PARKED", "how": "Done in 1:25", "most": { "seconds": 85 } }
+      ]
+    },
+    "escort": {
+      "did": "The engineer is home, and in a good mood.",
+      "note": "quiet-storm",
+      "stickers": [
+        { "id": "done", "name": "LATE SHOW", "how": "Finish the job" },
+        { "id": "clean", "name": "LIKE BUTTER", "how": "Ride at 95% or better", "least": { "quality": 0.95 } },
+        { "id": "requests", "name": "ALL REQUESTS", "how": "Play both songs they ask for", "least": { "requests": 2 } }
+      ]
+    },
+    "blackout": {
+      "did": "You lit five districts and played Bedford Street. The Engineer got it all on tape.",
+      "note": "black-start",
+      "stickers": [
+        { "id": "done", "name": "LIGHTS ON", "how": "Play the block party" },
+        { "id": "clean", "replaces": "fast", "name": "GOOD CONNECTION", "how": "Clear all five relays clean", "least": { "clean": 5 } },
+        { "id": "cool", "replaces": "express", "name": "STAY COOL", "how": "Keep Heat at 3 or less", "most": { "heat": 3 } }
+      ]
+    }
+  },
+  "notes": [
+    {
+      "id": "handoff", "title": "Slow is smooth", "who": "Nico, four lobbies",
+      "did": "You ran four handoffs against the clock.",
+      "why": "At twice the speed, a car needs about four times the road to brake. Slow down early and it looks easy.",
+      "next": [{ "run": "deal-clock" }]
+    },
+    {
+      "id": "break", "title": "The break", "who": "Bea, B-Side Records", "card": "groove",
+      "did": "You put six loose parts back into one song.",
+      "why": "In 1973, in the Bronx, DJ Kool Herc used two copies of a record to stretch its drum break. People built hip-hop on that loop.",
+      "next": [{ "label": "Back to the shop", "at": { "x": -60, "z": 112 }, "to": "B-SIDE RECORDS" }],
+      "read": { "label": "Read about that night", "from": "NPR", "url": "https://www.npr.org/2023/07/11/1186407223/50-years-ago-teenagers-partied-in-the-bronx-and-gave-rise-to-hip-hop" }
+    },
+    {"id": "pocket", "title": "The pocket", "who": "Bea, B-Side Records", "did": "You found the part that sat right in the groove.", "why": "Players call it the pocket: you hold the groove and never rush it or slow it down.", "next": [{"label": "Dig another crate at B-Side", "at": {"x": -60, "z": 112}, "to": "B-SIDE RECORDS"}], "read": {"label": "Hear Greg Phillinganes explain it", "from": "Red Bull Music Academy", "url": "https://www.redbullmusicacademy.com/lectures/greg-phillinganes-lecture/"}},
+    {"id": "subdivide", "title": "One e and a", "who": "Otis, behind Union St", "did": "You tapped Otis’s part back to him.", "why": "Say “one e and a” and you have cut a beat into four. Drummers count it so the fast parts land on time.", "next": [{"label": "Go sit with Otis", "at": {"x": -61.1, "z": 143}, "to": "OTIS"}]},
+    {"id": "call", "title": "Call and answer", "who": "Lonnie, behind The Club", "did": "You answered the horn.", "why": "One voice asks and the crowd answers. Church, work songs, jazz and hip-hop all run on it.", "next": [{"label": "Find Lonnie by The Club", "at": {"x": 148, "z": 205}, "to": "LONNIE"}]},
+    {"id": "beating", "title": "Chase the wobble", "who": "Winston, the subway plaza", "did": "You tuned an organ by ear.", "why": "Two notes that nearly match pulse against each other. Turn the key until the pulse slows to a stop, and they match.", "next": [{"label": "Back to Winston", "at": {"x": 170, "z": -127.4}, "to": "WINSTON"}]},
+    {"id": "scratch", "title": "The first scratch", "who": "Tasha, the Bowl", "did": "You cut the record in time.", "why": "Grand Wizzard Theodore found this sound as a kid in the Bronx. He was holding a record still while his mother talked to him.", "next": [{"label": "Find Tasha at the Bowl", "at": {"x": -248, "z": 192}, "to": "TASHA"}], "read": {"label": "Theodore tells it himself", "from": "Red Bull Music Academy Daily", "url": "https://daily.redbullmusicacademy.com/2017/03/grand-wizard-theodore-interview"}},
+    {
+      "id": "phrase", "title": "Count to eight", "who": "Lena, The Club",
+      "did": "You played 32 bars and kept the room.",
+      "why": "Most dance records change every eight bars. Start the next one on the turn and the night feels like one long song.",
+      "next": [{ "label": "Play a longer set at Casa Estrella", "at": { "x": -20, "z": 30.4 }, "to": "CASA ESTRELLA" }]
+    },
+    {
+      "id": "patch", "title": "One wall of plugs", "who": "Nico, the tape vault",
+      "did": "You crossed the vault and patched your tape back in.",
+      "why": "A patch bay puts every plug in a studio on one panel. You change where the sound goes without moving the gear.",
+      "next": [{ "practice": "cold-boot", "label": "Run the vault again" }]
+    },
+    {
+      "id": "keeper", "title": "Kick like a coin flip", "who": "Tasha, the Bowl",
+      "did": "You beat the keeper from the spot.",
+      "why": "An economist studied more than 1,400 pro penalty kicks. The best players switch corners with no pattern to spot.",
+      "next": [{ "practice": "shootout", "label": "Take five more kicks" }],
+      "read": { "label": "Read the study", "from": "Professionals Play Minimax, LSE", "url": "https://eprints.lse.ac.uk/26561/" }
+    },
+    {
+      "id": "load", "title": "Low and in the middle", "who": "Maya, the Yards",
+      "did": "You loaded three cases and drove them home.",
+      "why": "Put the heavy case low, between the wheels. A low center of weight keeps a van from tipping in a turn.",
+      "next": [{ "practice": "yard-run", "label": "Work the crane again" }]
+    },
+    {
+      "id": "quiet-storm", "title": "The Quiet Storm", "who": "The Engineer, the ride home",
+      "did": "You drove smooth and played what they asked for.",
+      "why": "Slow jams got their own late-night radio show in 1976 at WHUR, Howard University’s station. A student, Melvin Lindsey, was the host.",
+      "next": [{ "run": "escort" }],
+      "read": { "label": "Hear the story", "from": "99% Invisible", "url": "https://99percentinvisible.org/episode/636-quiet-storm/" }
+    },
+    {
+      "id": "sync", "title": "Two clocks, one switch", "who": "Lena, the Strip",
+      "did": "You matched Lena’s generator to the city grid.",
+      "why": "Two records can run at the same speed and still miss the downbeat. Generators need both speed and timing to match. Twelve on Lena’s dial is where the beats meet.",
+      "next": [{ "run": "set-time" }]
+    },
+    {
+      "id": "carrier", "title": "Get it up high", "who": "The Engineer, the Heights",
+      "did": "You aimed the roof dish and held the signal through the drift.",
+      "why": "A roof gives a radio signal a clear path over the buildings. Aim a dish like a flashlight beam. Even a small turn can take the other roof out of the beam.",
+      "next": [{ "run": "escort" }]
+    },
+    {
+      "id": "black-start", "title": "Black start", "who": "The whole block", "card": "grid",
+      "did": "You brought five dark districts back.",
+      "why": "A grid that goes fully dark can’t switch itself on. One small plant starts alone, then wakes the next one, and so on.",
+      "next": [{ "run": "blackout" }],
+      "read": { "label": "Watch how it works", "from": "Practical Engineering", "url": "https://practical.engineering/blog/2022/12/5/what-is-a-black-start-of-the-power-grid" }
+    }
+  ]
+}

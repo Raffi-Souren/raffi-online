@@ -9,7 +9,9 @@ export function residentDetails(tier) {
 const DYES = [[1, 1, 1], [1.1, .77, .58], [.65, .99, 1.1], [.95, .72, .93], [.76, .95, .67]]
 const ORIGINAL = { width: 1, depth: 1, dye: DYES[0], activity: null, phase: 0 }
 
-export function residentStyle({ npcId, appearanceSeed, appearanceId, conversationCharacter, activityId, carriedItem }) {
+export function residentStyle({ npcId, appearanceSeed, appearanceId, conversationCharacter, activityId, carriedItem, outfit }) {
+  // A regular's own clothes: the garment tinted by a linear `dye`, and their build.
+  if (outfit) return { ...ORIGINAL, ...outfit }
   // Keep the player's custom clothes and recurring hosts exactly as dressed.
   if (appearanceId || conversationCharacter || !/^npc-\d+$/.test(npcId)) return ORIGINAL
   let hash = 2166136261

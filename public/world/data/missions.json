@@ -65,17 +65,22 @@
           "kind": "collect",
           "count": 6,
           "tag": "record",
-          "onEach": { "line": "m-crate-dig-pick" },
           "points": [
-            { "x": 210, "z": 235, "hint": "parking lot, on a roof rack" },
-            { "x": -430, "z": -205, "hint": "The Heights, apartment stoop" },
-            { "x": 585, "z": 70, "hint": "The Yards, top of a container stack" },
-            { "x": -415, "z": 112, "hint": "The Bowl, base of the ramp spiral" },
-            { "x": 64, "z": -246, "hint": "Downtown, campus plaza planter" },
-            { "x": 148, "z": 205, "hint": "The Strip, behind the club" }
+            { "x": -60, "z": 114.2, "radius": 2.4, "station": "takes", "opens": "ask", "room": { "id": "b-side", "x": -3.7, "z": -4.3, "radius": 1.7 }, "who": { "id": "bea", "room": "b-side", "x": -3.7, "z": -6.35, "yaw": 0, "fixed": true }, "label": "DIG", "prompt": "DIG · RAY’S BASS", "hint": "B-Side Records, at Bea’s counter" },
+            { "x": -79, "z": 110.9, "radius": 2.6, "station": "chain", "opens": "ask", "who": { "id": "lorna", "x": -79, "y": 0.222, "z": 112.6, "yaw": 3.1416 }, "label": "DIG", "prompt": "DIG · WALT’S KEYS", "hint": "Lorna’s stoop, two doors west of the shop" },
+            { "x": -59.6, "z": 143, "radius": 2.6, "station": "echo", "opens": "ask", "who": { "id": "otis", "x": -61.1, "z": 143, "yaw": 0.59, "pose": "sit" }, "label": "PLAY", "prompt": "PLAY · OTIS’S DRUMS", "hint": "The yard, out the shop’s back door" },
+            { "x": -248, "z": 190.2, "radius": 3, "station": "trace", "opens": "ask", "label": "PLAY", "prompt": "PLAY · THE SCRATCH", "hint": "Tasha, by the Bowl" },
+            { "x": 170, "z": -125.8, "radius": 2.6, "station": "tuner", "opens": "ask", "who": { "id": "winston", "x": 170, "z": -127.4, "yaw": 0 }, "label": "TUNE", "prompt": "TUNE · WINSTON’S ORGAN", "hint": "Winston, on the subway plaza" },
+            { "x": 144, "z": 204, "radius": 2.6, "station": "reply", "opens": "ask", "who": { "id": "lonnie", "x": 144, "z": 202.3, "yaw": 0 }, "label": "PLAY", "prompt": "PLAY · ANSWER THE HORN", "hint": "Lonnie, behind The Club" }
           ]
         },
-        { "kind": "goto", "radius": 5, "points": [{ "x": -60, "z": 112 }] }
+        {
+          "kind": "goto",
+          "radius": 2.4,
+          "points": [
+            { "x": -60, "z": 114.2, "station": "mix", "opens": "ask", "room": { "id": "b-side", "x": -3.7, "z": -4.3, "radius": 1.7 }, "who": { "id": "bea", "room": "b-side", "x": -3.7, "z": -6.35, "yaw": 0, "fixed": true }, "view": [-1.6, 1.85, -1.4, -3.3, 1.35, -7], "label": "MIX", "prompt": "MIX · UNION ST STRUT" }
+          ]
+        }
       ],
       "reward": { "unlocks": ["set-time"], "radioUnlock": ["KFLP", "HABI"], "line": "m-crate-dig-win" }
     },
@@ -212,19 +217,82 @@
       "grade": "night",
       "forceNight": true,
       "station": "MNFR",
-      "targetSeconds": 420,
       "startVehicle": { "archetype": "compact", "at": { "x": -392, "z": -372 }, "yaw": 1.2 },
       "finale": true,
       "objectives": [
         { "kind": "custom", "handler": "blackoutCity", "killLights": true, "keepEmissive": ["headlight", "strobe", "mission-marker"] },
-        { "kind": "goto-vehicle", "ordered": true, "radius": 12, "points": [
-          { "x": 220, "z": -300, "relay": "downtown" },
-          { "x": 560, "z": 140, "relay": "yards" },
-          { "x": 220, "z": 300, "relay": "strip" },
-          { "x": -260, "z": 268, "relay": "bowl" },
-          { "x": -420, "z": -395, "relay": "heights" }
+        { "kind": "goto", "ordered": false, "radius": 12, "points": [
+          {
+            "x": 220, "z": -300, "relay": "downtown", "station": "relay-patch",
+            "label": "PATCH", "prompt": "PATCH · NICO",
+            "cabinet": { "x": 229.5, "z": -302, "yaw": -1.5708 },
+            "who": {
+              "id": "nico", "name": "NICO", "accent": "#FF3D8A", "x": 228.6, "z": -298.8, "yaw": -1.5708,
+              "archetype": "suit", "look": "malik", "outfit": { "dye": [0.72, 0.6, 0.86] },
+              "hail": ["Same lobby, different job. Help me trace these cables."],
+              "lit": ["Elevator’s back. My guy on twelve can finally get his dinner."],
+              "cover": ["Officer, check the sign-in sheet. We’ve been here all night."],
+              "last": ["That’s all five. Park on Bedford and walk to the decks outside B-Side."]
+            }
+          },
+          {
+            "x": 560, "z": 140, "relay": "yards", "station": "relay-lift",
+            "label": "LIFT", "prompt": "LIFT · MAYA",
+            "cabinet": { "x": 566, "z": 140, "yaw": -1.5708 },
+            "who": {
+              "id": "maya", "name": "MAYA", "accent": "#C9A7FF", "x": 565, "z": 143, "yaw": -1.5708,
+              "archetype": "dockworker", "story": true,
+              "hail": ["You did fine with those amps. How about a transformer?"],
+              "lit": ["B-flat. Every crane on the pier, right on pitch."],
+              "cover": ["They’re on my crew, officer. You want to take the next shift?"],
+              "last": ["That’s five. I’ll bring the amps. You take the decks outside B-Side on Bedford."]
+            }
+          },
+          {
+            "x": 220, "z": 300, "relay": "strip", "station": "relay-sync", "note": "sync",
+            "label": "SYNC", "prompt": "SYNC · LENA",
+            "cabinet": { "x": 216, "z": 309.5, "yaw": 3.1416 },
+            "who": {
+              "id": "lena", "name": "LENA", "accent": "#FFD23F", "x": 219, "z": 308.8, "yaw": 3.1416,
+              "archetype": "raver", "look": "rosa", "outfit": { "dye": [1.14, 0.72, 0.56] },
+              "hail": ["I’ve got a generator and you can hold a beat. Come here."],
+              "lit": ["Look at that line. They waited in the dark for a dance."],
+              "cover": ["With me, officer. I’ve got a whole room that’ll tell you the same."],
+              "last": ["Five for five. Your next set’s on Bedford. Walk up to the decks outside B-Side."]
+            }
+          },
+          {
+            "x": -260, "z": 268, "relay": "bowl", "station": "relay-kick",
+            "label": "KICK", "prompt": "KICK · TASHA",
+            "cabinet": { "x": -269.5, "z": 266, "yaw": 1.5708 },
+            "who": {
+              "id": "tasha", "name": "TASHA", "accent": "#9FE3FF", "x": -268.4, "z": 269.2, "yaw": 1.5708,
+              "archetype": "raver", "story": true,
+              "hail": ["You still got that shot? Look up. The switch is halfway up the pole."],
+              "lit": ["First time I’ve seen the whole Bowl cheer for a streetlight."],
+              "cover": ["That’s my teammate, officer. We’re just getting the ball back."],
+              "last": ["Five lights! Race you to Bedford. Get to the decks outside B-Side."]
+            }
+          },
+          {
+            "x": -420, "z": -395, "relay": "heights", "station": "relay-mast", "note": "carrier",
+            "label": "AIM", "prompt": "AIM · DISH",
+            "cabinet": { "x": -424, "z": -400, "yaw": 0 },
+            "who": {
+              "id": "engineer", "name": "THE ENGINEER", "accent": "#7CF29C", "x": -420.6, "z": -400.5, "yaw": 0,
+              "archetype": "digger", "look": "sam", "outfit": { "dye": [0.55, 0.88, 1.1] },
+              "hail": ["Remember that roof link? Help me aim the dish."],
+              "lit": ["There’s our signal. Leave that red light on. I’m rolling tape."],
+              "cover": ["I asked for a hand with the antenna, officer. We’re all good."],
+              "last": ["That’s the whole record. Meet me at the decks on Bedford, outside B-Side."]
+            }
+          },
+          {
+            "x": -60, "z": 113.2, "radius": 3, "last": true, "station": "block-party", "opens": "ask",
+            "onFoot": true, "label": "PLAY", "prompt": "PLAY · DECKS"
+          }
         ] },
-        { "kind": "evade", "startCompliance": 5 }
+        { "kind": "evade", "startCompliance": 1 }
       ],
       "reward": { "unlocks": [], "line": "m-blackout-win", "endCard": true }
     }

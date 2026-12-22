@@ -8,6 +8,7 @@ import { furnishClub } from './club.js'
 
 import { makeBuilderSet, meshesFrom } from './builder.js'
 import { furnishMainframe } from './mainframe.js'
+import { buildBSide } from './b-side.js'
 import { makeRng } from '../engine/state.js'
 import { CollisionWorld } from '../engine/physics.js'
 
@@ -313,6 +314,7 @@ const BUILDERS = {
   thrift: buildThrift,
   'antique-barn': buildAntique,
   venue: buildVenue,
+  'b-side': buildBSide,
 }
 
 export function buildInterior(spec, atlas, materials, props, lighting) {
@@ -329,6 +331,7 @@ export function buildInterior(spec, atlas, materials, props, lighting) {
     collision,
     colliders: built.colliders,
     triangles: built.triangles,
+    shop: built.shop || null,
   }
 }
 

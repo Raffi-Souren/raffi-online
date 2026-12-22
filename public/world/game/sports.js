@@ -6,21 +6,25 @@ import { unlockAudio, setAudioActive, updateAudio } from '../engine/audio.js'
 import { makePed, animatePed } from '../gen/peds.js'
 import { MeshBuilder } from '../gen/builder.js'
 import { PARK_FENCES, PARK_BENCHES, PARK_LOCALS, parkColliders, createParkLocal, stepParkLocal } from './park-core.js'
-import { classifySportIntent, emptySportsProgress, settleSportResult, sportChallenge, sportSeed, validateSportsProgress } from './sports-core.js'
+import { boxingLadder, classifySportIntent, emptySportsProgress, knownCombos, settleSportResult, sportChallenge, sportSeed, validateSportsProgress } from './sports-core.js'
+import { BOXERS, COMBOS } from './sports-boxing-core.js'
+import { TENNIS_RIVALS, tennisLadder } from './sports-tennis-ladder-core.js'
 
 const adapters=new Map()
 let deps,root,menu,brief,stage,canvas,hud,reply,entry,choices,resultBox,controls,renderer,game=null,selected=null,mode='match',opened=false,generation=0,ended=false,lastClock=0,hostActive=true
 let progress=emptySportsProgress(),lastResult=null,matchPaused=false,pauseButton,pauseOverlay
-const touchButtons={primary:false,secondary:false,guard:false}
-const touchOwners={primary:new Set(),secondary:new Set(),guard:new Set()}
+const touchButtons={primary:false,secondary:false,special:false,guard:false}
+const touchOwners={primary:new Set(),secondary:new Set(),special:new Set(),guard:new Set()}
+let rung=null,board,legend,again
+let tennisRung = null
 let stickKnob
 let lastHudSignature=''
 const parkLocals=[]
-const held=new Set(),input={move:{x:0,z:0},primaryPressed:false,primaryHeld:false,secondaryPressed:false,secondaryHeld:false,guardHeld:false,pointerAim:null},stick={id:null,x:0,z:0}
+const held=new Set(),input={move:{x:0,z:0},primaryPressed:false,primaryHeld:false,secondaryPressed:false,secondaryHeld:false,specialPressed:false,guardHeld:false,pointerAim:null},stick={id:null,x:0,z:0}
 const cfg=()=>data.sports
 const el=(tag,className,text)=>{const node=document.createElement(tag);if(className)node.className=className;if(text)node.textContent=text;return node}
 const button=(text,fn)=>{const b=el('button','',text);b.type='button';b.addEventListener('click',fn);return b}
-function resetControls(){held.clear();for(const owners of Object.values(touchOwners))owners.clear();touchButtons.primary=touchButtons.secondary=touchButtons.guard=false;stick.id=null;stick.x=0;stick.z=0;if(stickKnob)stickKnob.style.transform='translate(0, 0)';input.move={x:0,z:0};input.primaryPressed=input.primaryHeld=input.secondaryPressed=input.secondaryHeld=input.guardHeld=false;input.pointerAim=null;resetInput()}
+function resetControls(){held.clear();for(const owners of Object.values(touchOwners))owners.clear();touchButtons.primary=touchButtons.secondary=touchButtons.special=touchButtons.guard=false;stick.id=null;stick.x=0;stick.z=0;if(stickKnob)stickKnob.style.transform='translate(0, 0)';input.move={x:0,z:0};input.primaryPressed=input.primaryHeld=input.secondaryPressed=input.secondaryHeld=input.specialPressed=input.guardHeld=false;input.pointerAim=null;resetInput()}
 export function registerSport(id,factory){adapters.set(id,factory);if(root)refreshChoices()}
 export function initSports(options){
   deps=options
@@ -34,10 +38,10 @@ export function initSports(options){
 }
 function buildUI(){
   root=el('section','park-sports hidden');root.id='park-sports';root.setAttribute('role','dialog');root.setAttribute('aria-modal','true');root.setAttribute('aria-labelledby','park-sports-title')
-  const card=el('div','sports-card'),top=el('header','sports-top'),title=el('h2','',cfg().title);title.id='park-sports-title';pauseButton=button('Pause · P',toggleSportPause);pauseButton.id='sports-pause';pauseButton.hidden=true;top.append(title,pauseButton,button('Back to the park ×',closeSports));card.append(top)
+  const card=el('div','sports-card'),top=el('header','sports-top'),title=el('h2','',cfg().title);title.id='park-sports-title';pauseButton=button('Pause · P',toggleSportPause);pauseButton.id='sports-pause';pauseButton.hidden=true;again=button('Choose another game',showMenu);again.hidden=true;top.append(title,again,pauseButton,button('Back to the park ×',closeSports));card.append(top)
   menu=el('div','sports-menu');reply=el('p','sports-reply',cfg().offer);reply.setAttribute('aria-live','polite');choices=el('div','sports-choices');const form=el('form','sports-form'),label=el('label','','Talk to Jules');label.htmlFor='sports-intent';entry=el('input');entry.id='sports-intent';entry.maxLength=300;entry.autocomplete='off';entry.placeholder='Tennis, soccer, boxing — or ask a question';const send=el('button','','Say it');send.type='submit';form.append(label,entry,send);form.addEventListener('submit',event=>{event.preventDefault();chooseFromText(entry.value);entry.value=''});menu.append(el('p','sports-kicker','JULES · YOUR PARK REGULAR'),reply,choices,form)
   brief=el('div','sports-brief hidden');stage=el('div','sports-stage hidden');canvas=el('canvas');canvas.id='sports-view';canvas.tabIndex=0;canvas.setAttribute('aria-label','Park sports court.');stage.append(canvas);pauseOverlay=el('div','sports-pause-overlay hidden');pauseOverlay.append(el('strong','','MATCH PAUSED'),button('Resume match',toggleSportPause));stage.append(pauseOverlay)
-  hud=el('div','sports-hud hidden');resultBox=el('div','sports-result hidden');controls=el('div','sports-controls hidden');const zone=el('div','sports-stick');zone.setAttribute('aria-label','Analog stick: drag to move sports player');stickKnob=el('span','sports-stick-knob','MOVE');zone.append(stickKnob)
+  hud=el('div','sports-hud hidden');stage.append(hud);buildBoard();legend=el('div','sports-keys hidden');resultBox=el('div','sports-result hidden');controls=el('div','sports-controls hidden');const zone=el('div','sports-stick');zone.setAttribute('aria-label','Analog stick: drag to move sports player');stickKnob=el('span','sports-stick-knob','MOVE');zone.append(stickKnob)
   resultBox.setAttribute('aria-live', 'polite')
   const canControl=()=>opened&&game&&!ended&&!matchPaused&&mode!=='watch'&&hostActive&&!document.hidden
   const moveStick=event=>{
@@ -52,7 +56,7 @@ function buildUI(){
   const release=event=>{if(event.pointerId!==stick.id)return;stick.id=null;stick.x=0;stick.z=0;stickKnob.style.transform='translate(0, 0)'}
   for(const name of ['pointerup','pointercancel','lostpointercapture'])zone.addEventListener(name,release)
   const actions=el('div','sports-actions')
-  for(const [id,label]of[['primary','PLAY'],['secondary','SECOND'],['guard','GUARD']]){
+  for(const [id,label]of[['guard','GUARD'],['primary','PLAY'],['special','THIRD'],['secondary','SECOND']]){
     const b=el('button','',label);b.type='button';b.dataset.sportControl=id
     b.addEventListener('pointerdown',event=>{event.preventDefault();if(!canControl()||event.button!==0)return;b.setPointerCapture(event.pointerId);if(!touchOwners[id].size&&id!=='guard')input[id+'Pressed']=true;touchOwners[id].add(event.pointerId);touchButtons[id]=true;void unlockAudio()})
     const off=event=>{touchOwners[id].delete(event.pointerId);touchButtons[id]=touchOwners[id].size>0}
@@ -60,16 +64,17 @@ function buildUI(){
     actions.append(b)
   }
   controls.append(zone,actions)
-  const foot=el('div','sports-footer');foot.append(button('Choose another game',showMenu));card.append(menu,brief,hud,stage,controls,resultBox,foot);root.append(card);document.body.append(root)
+  card.append(menu,brief,stage,legend,controls,resultBox);root.append(card);document.body.append(root)
   canvas.addEventListener('pointerdown',event=>{const box=canvas.getBoundingClientRect();input.pointerAim={x:(event.clientX-box.x)/box.width*2-1,y:(event.clientY-box.y)/box.height*2-1};canvas.focus();void unlockAudio()})
   root.addEventListener('keydown',event=>{if(event.key!=='Tab')return;const list=[...root.querySelectorAll('button:not([disabled]),input,canvas')].filter(n=>n.getClientRects().length),i=list.indexOf(document.activeElement);if(event.shiftKey&&i<=0){event.preventDefault();list.at(-1)?.focus()}else if(!event.shiftKey&&i===list.length-1){event.preventDefault();list[0]?.focus()}})
-  window.addEventListener('keydown',event=>{if(!opened)return;if(event.key==='Escape'){event.preventDefault();event.stopImmediatePropagation();closeSports();return}if(event.code==='KeyP'&&!['INPUT','TEXTAREA'].includes(event.target?.tagName)&&game&&!ended){event.preventDefault();event.stopImmediatePropagation();toggleSportPause();return}if(['INPUT','TEXTAREA','SELECT'].includes(event.target?.tagName))return;if(!game||ended||matchPaused)return;const key=event.code;if(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','KeyQ','KeyE'].includes(key)){event.preventDefault();event.stopImmediatePropagation();if(!event.repeat){if(key==='Space')input.primaryPressed=true;if(key==='KeyQ')input.secondaryPressed=true}held.add(key)}},true)
+  window.addEventListener('keydown',event=>{if(!opened)return;if(event.key==='Escape'){event.preventDefault();event.stopImmediatePropagation();closeSports();return}if(event.code==='KeyP'&&!['INPUT','TEXTAREA'].includes(event.target?.tagName)&&game&&!ended){event.preventDefault();event.stopImmediatePropagation();toggleSportPause();return}if(['INPUT','TEXTAREA','SELECT'].includes(event.target?.tagName))return;if(!game||ended||matchPaused)return;const key=event.code;if(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','KeyQ','KeyE','KeyF','KeyJ','KeyK','KeyL'].includes(key)){event.preventDefault();event.stopImmediatePropagation();if(!event.repeat){if(key==='Space'||key==='KeyJ')input.primaryPressed=true;if(key==='KeyQ'||key==='KeyL')input.secondaryPressed=true;if(key==='KeyF'||key==='KeyK')input.specialPressed=true}held.add(key)}},true)
   window.addEventListener('keyup',event=>held.delete(event.code),true)
   new ResizeObserver(resize).observe(stage);refreshChoices()
 }
 function refreshChoices(){choices.replaceChildren();for(const[id,spec]of Object.entries(cfg()?.sports||{}))if(adapters.has(id))choices.append(button(spec.label,()=>showBriefing(id)));choices.append(button('Not today · leave',closeSports))}
 function chooseFromText(text){const intent=classifySportIntent(text);if(intent.kind==='leave'){closeSports();return}if(intent.kind==='question'){reply.textContent=intent.id?cfg().sports[intent.id].description:cfg().offer;return}if(['play','practice','watch'].includes(intent.kind)&&adapters.has(intent.id)){showBriefing(intent.id,intent.kind==='play'?null:intent.kind);return}reply.textContent='Which one do you mean: tennis, soccer or boxing? Asking about a game does not start it.'}
-function disposeGame(){generation++;matchPaused=false;pauseButton.hidden=true;pauseOverlay.classList.add('hidden');game?.dispose?.();game=null;ended=false;lastResult=null;lastHudSignature='';resetControls();state.sportsPlayingSound=false;if(opened)setAudioActive(false)}
+function playing(on,done=false){const card=root.querySelector('.sports-card');card.classList.toggle('playing',on);card.classList.toggle('done',done);again.hidden=!on;if(!on)legend.classList.add('hidden')}
+function disposeGame(){playing(false);generation++;matchPaused=false;pauseButton.hidden=true;pauseOverlay.classList.add('hidden');game?.dispose?.();game=null;ended=false;lastResult=null;lastHudSignature='';resetControls();state.sportsPlayingSound=false;if(opened)setAudioActive(false)}
 function showMenu(){disposeGame();menu.classList.remove('hidden');brief.classList.add('hidden');stage.classList.add('hidden');hud.classList.add('hidden');controls.classList.add('hidden');resultBox.classList.add('hidden');reply.textContent=cfg().offer;refreshChoices();entry.focus()}
 function showBriefing(id, preferred = null) {
   disposeGame()
@@ -82,6 +87,8 @@ function showBriefing(id, preferred = null) {
   const best = record.played ? `Best ${previous} · ` : ''
   brief.replaceChildren(el('h3', '', spec.label), el('p', '', spec.description),
     el('p', 'sports-target', `${spec.metric} · ${best}Aim for ${target}`))
+  if (id === 'boxing') brief.append(partnerPicker(record), comboBook(record))
+  if (id === 'tennis') brief.append(tennisPicker(record))
   if (record.played) brief.append(el('p', 'sports-memory', record.lastWon
     ? 'Jules remembers your last win. “Ready for another?”'
     : 'Jules remembers the last match. “Want a practice round first?”'))
@@ -91,7 +98,7 @@ function showBriefing(id, preferred = null) {
   }
   row.append(button('Not now', showMenu))
   brief.append(row, el('p', 'sports-note', 'Only finished matches count toward your record. Leave anytime.'))
-  row.querySelector('button')?.focus()
+  row.querySelector('button')?.focus({ preventScroll: true })
   if (preferred) void startSport(id, preferred)
 }
 
@@ -115,6 +122,9 @@ async function startSport(id, kind) {
     resize()
     const loaded = await adapters.get(id)({
       aspect: stage.clientWidth / Math.max(1, stage.clientHeight), mode: kind, seed: sportSeed(progress[id]),
+      ...(id === 'boxing' ? { rung, champion: boxingLadder(progress.boxing) >= BOXERS.length } : {}),
+      ...(id === 'tennis' ? { rung: tennisRung } : {}),
+      feel,
       finish: result => finishSport(token, id, result),
       playSound: name => { if (token === generation && opened) bus.emit('sfx', name) },
     })
@@ -123,9 +133,12 @@ async function startSport(id, kind) {
     pauseButton.hidden = false
     pauseButton.textContent = 'Pause · P'
     brief.classList.add('hidden')
+    playing(true)
     hud.classList.remove('hidden')
+    legend.classList.toggle('hidden', kind === 'watch')
     controls.classList.toggle('hidden', kind === 'watch')
     const view = game.hud()
+    legend.replaceChildren(...(view.keys || []).map(([key, what]) => { const item = el('span'); item.append(el('kbd', '', key), document.createTextNode(' ' + what)); return item }))
     refreshHud(view)
     const help = kind === 'watch' ? 'Watching' : view.instruction
     canvas.setAttribute('aria-label', `${cfg().sports[id].label}. ${help}. P to pause. Escape to leave.`)
@@ -161,17 +174,24 @@ function finishSport(token, id, result) {
   resetControls()
   controls.classList.add('hidden')
   hud.classList.add('hidden')
+  legend.classList.add('hidden')
+  playing(true, true)
   resultBox.replaceChildren(el('h3', '', result.message || 'Good game'),
     el('p', 'sports-score', `${result.scoreFor ?? 0} — ${result.scoreAgainst ?? 0}`))
   if (settled.record) {
+    const prior = progress[id]
     const goal = sportChallenge(progress[id], result.bestMetric)
     const mark = goal.improved ? 'New best · ' : ''
     const previous = progress[id].played ? ` · Previous best ${goal.previous}` : ''
     resultBox.append(el('p', 'sports-target', `${mark}${cfg().sports[id].metric} ${goal.current}${previous} · Aim for ${goal.next} next time`))
     progress = settled.state
+    if (id === 'boxing') resultBox.append(...boxingNews(prior, progress.boxing, result))
+    if (id === 'tennis') tennisNews(prior, progress.tennis, result)
     if (settled.newMedal) resultBox.append(el('p', 'sports-medal', 'FIRST WIN · PARK MEDAL EARNED'))
     bus.emit('sports-checkpoint', { id, won: result.won })
   }
+  const beaten = id === 'boxing' && mode === 'match' && result.won && BOXERS[result.rung + 1]
+  if (beaten) resultBox.append(button(`Next: ${beaten.name}`, () => { rung = result.rung + 1; showBriefing(id) }))
   resultBox.append(button('Rematch', () => startSport(id, mode)), button('Back to Jules', () => showBriefing(id)), button('Return to the park', closeSports))
   resultBox.classList.remove('hidden')
   resultBox.querySelector('button')?.focus()
@@ -182,22 +202,163 @@ export function sportsContext(){if(!deps||opened||state.mode==='vehicle'||state.
 export function openSports(){if(!sportsContext())return false;opened=true;deps.onOpen?.();root.classList.remove('hidden');showMenu();lastClock=performance.now();return true}
 export function closeSports(){if(!opened)return;opened=false;disposeGame();root.classList.add('hidden');deps.onClose?.();document.getElementById('view')?.focus({preventScroll:true})}
 export const isSportsOpen=()=>opened
+// The scoreboard sits on the picture. Its parts are built once and only written
+// to when something on them changes.
+function buildBoard() {
+  const side = name => {
+    const box = el('div', 'sports-side ' + name), who = el('span', 'sports-name'), score = el('strong', 'sports-points')
+    const bar = el('span', 'sports-bar'), fill = el('i')
+    bar.append(fill); box.append(who, score, bar)
+    return { box, who, score, bar, fill }
+  }
+  board = {
+    row: el('div', 'sports-board'), left: side('left'), right: side('right'), clock: el('span', 'sports-clock'),
+    strip: el('div', 'sports-strip'), toast: el('div', 'sports-toast'), cue: el('div', 'sports-cue'), cueText: el('strong'), cueSmall: el('small'), cueBar: el('i'),
+    foot: el('div', 'sports-foot'), status: el('p', 'sports-status'), target: el('span', 'sports-target'), plain: el('span', 'sports-score'), keep: {},
+  }
+  board.row.append(board.left.box, board.clock, board.right.box)
+  board.cue.append(board.cueText, board.cueSmall, board.cueBar)
+  board.foot.append(board.status, board.target)
+  hud.append(board.row, board.plain, board.strip, board.toast, board.cue, board.foot)
+}
+const changed = (key, value) => board.keep[key] !== value && (board.keep[key] = value, true)
+function write(node, key, value) { if (changed(key, value)) node.textContent = value }
 function refreshHud(view = game.hud()) {
   const signature = JSON.stringify(view)
   if (signature === lastHudSignature) return
   lastHudSignature = signature
-  hud.replaceChildren(el('strong', '', view.title), el('span', 'sports-score', view.score))
+  const { left, right, clock } = view.board || {}
+  for (const [name, value] of [['left', left], ['right', right]]) {
+    const part = board[name]
+    if (!value) continue
+    write(part.who, name + 'who', value.name); write(part.score, name + 'score', String(value.score))
+    if (changed(name + 'color', value.color || '')) part.box.style.setProperty('--side', value.color || '#9fc7b4')
+    part.bar.hidden = value.bar == null
+    if (value.bar != null && changed(name + 'bar', value.bar)) part.fill.style.transform = `scaleX(${value.bar / 100})`
+    part.bar.classList.toggle('low', !!value.low)
+  }
+  write(board.plain, 'plain', view.score)
+  board.clock.hidden = !clock; write(board.clock, 'clock', clock || '')
+  if (changed('strip', JSON.stringify(view.strip || null))) {
+    board.strip.replaceChildren(...(view.strip || []).map(item => el('span', (item.on ? 'on ' : '') + (item.hot ? 'hot' : ''), item.label)))
+  }
+  const { cue, toast } = view
+  board.cue.hidden = !cue
+  if (cue) {
+    write(board.cueText, 'cue', cue.text); write(board.cueSmall, 'cuesmall', cue.small || '')
+    if (changed('tone', cue.tone)) board.cue.dataset.tone = cue.tone
+    board.cueBar.hidden = !(cue.fill > 0)
+    if (cue.fill > 0) board.cueBar.style.transform = `scaleX(${Math.min(1, cue.fill).toFixed(3)})`
+  }
+  board.toast.hidden = !toast
+  if (changed('toast', toast ? toast.text + toast.small : '') && toast) board.toast.replaceChildren(el('strong', '', toast.text), el('small', '', toast.small))
+  write(board.status, 'status', view.status)
   if (mode === 'match') {
     const { current, target, improved } = sportChallenge(progress[selected], view.bestMetric)
-    const pace = improved ? 'Goal met' : 'Aim for ' + target
-    hud.append(el('span', 'sports-target', `${cfg().sports[selected].metric} ${current} · ${pace}`))
-  }
-  hud.append(el('p', '', view.status), el('small', '', view.instruction))
-  for (const id of ['primary', 'secondary', 'guard']) {
-    const b = controls.querySelector(`[data-sport-control=${id}]`), label = view[id + 'Label']
-    b.textContent = label || ''
+    write(board.target, 'target', `${cfg().sports[selected].metric} ${current} · ${improved ? 'Goal met' : 'Aim for ' + target}`)
+  } else write(board.target, 'target', view.title)
+  for (const id of ['primary', 'secondary', 'special', 'guard']) {
+    const b = controls.querySelector(`[data-sport-control=${id}]`), label = view[id + 'Label'] || ''
+    if (b.textContent !== label) b.textContent = label
     b.hidden = !label
   }
+}
+
+/** A tick you can feel, on phones that have one and only once they have been touched. */
+function feel(ms) {
+  if (matchMedia('(pointer: coarse)').matches && navigator.userActivation?.hasBeenActive) navigator.vibrate?.(ms)
+}
+
+function tennisPicker(record) {
+  const beaten = tennisLadder(record), open = Math.min(beaten, TENNIS_RIVALS.length - 1)
+  tennisRung = Math.min(tennisRung ?? open, open)
+  const box = el('div', 'sports-tennis-ladder')
+  const list = el('div', 'sports-partners sports-tennis-pick')
+  const tip = el('p', 'sports-tell')
+  tip.setAttribute('aria-live', 'polite')
+  list.setAttribute('role', 'radiogroup')
+  list.setAttribute('aria-label', 'Tennis partner')
+  function select(index) {
+    tennisRung = index
+    for (const [i, b] of [...list.children].entries()) {
+      b.setAttribute('aria-checked', String(i === index))
+      b.tabIndex = i === index ? 0 : -1
+    }
+    tip.textContent = TENNIS_RIVALS[index].tip
+  }
+  for (const [i, rival] of TENNIS_RIVALS.entries()) {
+    const b = button('', () => select(i))
+    const sweep = record.sweeps?.includes(rival.id)
+    const mark = sweep ? ' 3–0' : i < beaten ? ' ✓' : ''
+    b.setAttribute('role', 'radio')
+    b.dataset.tennisRung = String(i)
+    b.disabled = i > open
+    b.style.setProperty('--glove', rival.color)
+    b.append(el('strong', '', rival.name + mark), el('small', '', b.disabled ? 'Beat ' + TENNIS_RIVALS[i - 1].name : rival.style))
+    list.append(b)
+  }
+  list.addEventListener('keydown', event => {
+    const delta = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -1, ArrowDown: 1 }[event.key]
+    if (!delta) return
+    event.preventDefault()
+    select((tennisRung + delta + open + 1) % (open + 1))
+    list.children[tennisRung].focus()
+  })
+  select(tennisRung)
+  const goal = beaten === TENNIS_RIVALS.length ? 'Court won' : 'Next up · ' + TENNIS_RIVALS[beaten].name
+  box.append(el('strong', 'sports-tennis-record', goal + ' · ' + (record.sweeps?.length || 0) + ' of ' + TENNIS_RIVALS.length + ' sweeps'), list, tip)
+  return box
+}
+
+function tennisNews(before, after, result) {
+  const now = tennisLadder(after), next = TENNIS_RIVALS[now]
+  const stats = `${result.clean} clean · ${result.late} late · ${result.winners} winner${result.winners === 1 ? '' : 's'}`
+  resultBox.append(el('p', 'sports-tennis-stats', stats))
+  if (!result.won) resultBox.append(el('p', 'sports-tell', 'Jules · ' + result.coach))
+  if (after.sweeps?.length > (before.sweeps?.length || 0)) {
+    resultBox.append(el('p', 'sports-medal', '3–0 SWEEP · ' + TENNIS_RIVALS[result.rung].name.toUpperCase()))
+  }
+  if (now <= tennisLadder(before)) return
+  if (next) resultBox.append(button('Next: ' + next.name, () => { tennisRung = now; showBriefing('tennis') }))
+  else resultBox.append(el('p', 'sports-medal', 'WATERFRONT CHAMPION · You beat all five'))
+}
+
+function partnerPicker(record) {
+  const beaten = boxingLadder(record), open = Math.min(beaten, BOXERS.length - 1)
+  // Whoever is waiting for you next, unless you picked somebody else.
+  rung = Math.min(rung ?? open, open)
+  const list = el('div', 'sports-partners'), tell = el('p', 'sports-tell')
+  list.setAttribute('role', 'radiogroup'); list.setAttribute('aria-label', 'Sparring partner')
+  const paint = () => {
+    for (const [i, b] of [...list.children].entries()) b.setAttribute('aria-checked', String(i === rung))
+    const boxer = BOXERS[rung]
+    tell.textContent = `${boxer.name}: ${boxer.tell} First to ${boxer.target}.`
+  }
+  for (const [i, boxer] of BOXERS.entries()) {
+    const b = button('', () => { rung = i; paint() }), locked = i > open
+    b.setAttribute('role', 'radio'); b.disabled = locked; b.style.setProperty('--glove', boxer.glove)
+    b.append(el('strong', '', boxer.name + (i < beaten ? ' ✓' : '')), el('small', '', locked ? `Beat ${BOXERS[i - 1].name} first` : boxer.habit))
+    list.append(b)
+  }
+  paint()
+  const box = el('div'); box.append(list, tell)
+  return box
+}
+function comboBook(record) {
+  const known = knownCombos(record), book = el('div', 'sports-combos')
+  book.append(el('strong', '', `Combinations found ${known.length} of ${COMBOS.length}`))
+  const words = { j: 'jab', b: 'body', c: 'cross' }
+  for (const combo of COMBOS) if (known.includes(combo.id)) book.append(el('span', 'found', `${combo.name}: ${[...combo.keys].map(key => words[key]).join(', ')}`))
+  if (known.length < COMBOS.length) book.append(el('span', '', `${COMBOS.length - known.length} ${known.length ? 'more ' : ''}to find`))
+  book.append(el('small', '', 'Open them up first. Then press the next punch just as the last one lands.'))
+  return book
+}
+function boxingNews(before, after, result) {
+  const lines = [], was = boxingLadder(before), now = boxingLadder(after)
+  const fresh = knownCombos(after).filter(id => !knownCombos(before).includes(id)).map(id => COMBOS.find(combo => combo.id === id).name)
+  if (fresh.length) lines.push(el('p', 'sports-target', 'New in your book: ' + fresh.join(' · ')))
+  if (now > was) lines.push(el('p', 'sports-medal', now >= BOXERS.length ? 'YOU BEAT THE WHOLE CLUB · Rosa hands you her gold gloves' : `${BOXERS[now].name.toUpperCase()} WANTS A ROUND · New partner`))
+  return lines
 }
 
 export function updateSports() {
@@ -211,17 +372,17 @@ export function updateSports() {
     const z = stick.z + (held.has('KeyS') || held.has('ArrowDown') ? 1 : 0) - (held.has('KeyW') || held.has('ArrowUp') ? 1 : 0)
     const length = Math.max(1, Math.hypot(x, z))
     input.move = { x: x / length, z: z / length }
-    input.primaryHeld = held.has('Space') || touchButtons.primary
-    input.secondaryHeld = held.has('KeyQ') || touchButtons.secondary
+    input.primaryHeld = held.has('Space') || held.has('KeyJ') || touchButtons.primary
+    input.secondaryHeld = held.has('KeyQ') || held.has('KeyL') || touchButtons.secondary
     input.guardHeld = held.has('KeyE') || touchButtons.guard
     game.update(dt, input)
-    input.primaryPressed = input.secondaryPressed = false
+    input.primaryPressed = input.secondaryPressed = input.specialPressed = false
     if (!ended) refreshHud()
-  }
+  } else game.idle?.(dt)
   renderer.render(game.scene, game.camera)
 }
 export const sportsProgressSnapshot=()=>structuredClone(progress)
-export function restoreSportsProgress(value){const valid=validateSportsProgress(value);if(valid.ok){closeSports();progress=valid.state}return valid.ok}
+export function restoreSportsProgress(value){const valid=validateSportsProgress(value);if(valid.ok){closeSports();progress=valid.state;rung=tennisRung=null}return valid.ok}
 export function sportsSnapshot(){return {open:opened,selected,mode,ended,paused:matchPaused,progress:sportsProgressSnapshot(),result:lastResult,game:game?.snapshot?.()||null,graphics:renderer?{...renderer.info.memory,programs:renderer.info.programs?.length||0}:null}}
 
 function buildPark(){

@@ -1,0 +1,69 @@
+/* The shell of a panel over the street (game/panel.js). Each panel brings its own stage. */
+.panel {
+  position: absolute;
+  inset: 0;
+  z-index: 57;
+  padding: calc(12px + var(--safe-t)) calc(14px + var(--safe-r)) calc(12px + var(--safe-b)) calc(14px + var(--safe-l));
+  display: grid;
+  grid-template-columns: minmax(0, 780px);
+  grid-template-rows: auto minmax(0, 620px) auto;
+  place-content: center;
+  gap: clamp(8px, 1.8vh, 16px);
+  overflow: hidden;
+  color: var(--paper);
+  background: radial-gradient(ellipse at 50% 38%, #1d2a38e8, #080e18f5 82%);
+  touch-action: none;
+  animation: panel-in 0.16s ease-out;
+}
+@keyframes panel-in { from { opacity: 0; transform: translateY(10px); } }
+@media (prefers-reduced-motion: reduce) { .panel { animation: none; } }
+
+.panel > header { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-width: 0; }
+.panel > header > div { min-width: 0; }
+.panel-place { display: block; font: 700 12px/1.35 Tahoma, Verdana, sans-serif; letter-spacing: 0.04em; color: var(--amber); }
+.panel h2 { margin: 2px 0 0; font-size: clamp(18px, 4.6vw, 26px); line-height: 1.12; font-weight: 800; text-wrap: balance; }
+.panel-stage { position: relative; min-height: 0; min-width: 0; }
+.panel > footer { display: grid; gap: 10px; min-width: 0; }
+.panel-say { margin: 0; min-height: 2.7em; display: grid; place-items: center; text-align: center; text-wrap: balance; font-size: clamp(14px, 2vw, 17px); line-height: 1.35; }
+.panel-buttons { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.panel-buttons:empty { display: none; }
+
+.panel button {
+  font: 700 clamp(14px, 1.9vw, 16px)/1.2 inherit;
+  font-family: inherit;
+  min-height: 48px;
+  min-width: 48px;
+  padding: 10px 16px;
+  color: var(--paper);
+  background: #26364a;
+  border: 1px solid #5d7088;
+  border-radius: 9px;
+  touch-action: manipulation;
+}
+.panel button:hover { background: #30455d; }
+.panel button:active { transform: translateY(1px); }
+.panel button:disabled { opacity: 0.45; cursor: default; }
+.panel button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.panel button[aria-pressed="true"] { color: var(--ink); background: var(--paper); border-color: #fff4d8; }
+.panel button.primary { color: #1a2130; background: var(--amber); border-color: #ffe5ac; }
+.panel button.primary:hover { background: #f8d891; }
+.panel-buttons button { flex: 1 1 0; max-width: 340px; }
+.panel .panel-exit { flex: none; min-height: 44px; padding: 8px 14px; }
+
+/* A phone on its side: the stage takes the height, words and buttons go beside it. */
+@media (min-aspect-ratio: 6/5) and (max-height: 520px) {
+  .panel {
+    grid-template-columns: minmax(0, 1fr) minmax(170px, 250px);
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-areas: "stage head" "stage foot";
+    place-content: stretch;
+    gap: 8px 14px;
+  }
+  .panel > header { grid-area: head; align-items: flex-start; }
+  .panel-stage { grid-area: stage; }
+  .panel > footer { grid-area: foot; align-content: end; }
+  .panel h2 { font-size: 17px; }
+  .panel-say { font-size: 14px; min-height: 0; }
+  .panel-buttons button { flex-basis: 40%; }
+}
+@media (max-height: 260px) { .panel-place { display: none; } }

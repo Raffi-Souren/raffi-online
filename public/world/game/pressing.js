@@ -6,11 +6,11 @@ import { INSTRUMENTS } from './set-time-song.js'
 let stopPreview
 let sleeve
 
-export function foundPressing(index, count) {
+export function foundPressing(index, count, { quiet = false } = {}) {
   const cut = pressingAt(index)
   if (!cut) return
   closePressing()
-  stopPreview = playTrackPreview(cut.events, INSTRUMENTS, cut.bpm)
+  if (!quiet) stopPreview = playTrackPreview(cut.events, INSTRUMENTS, cut.bpm)
 
   // Use the normal notification slot so controls, captions and quiet mode keep
   // their space. If a subtitle has queued the pickup, its plain text still works.

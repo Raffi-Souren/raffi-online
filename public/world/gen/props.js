@@ -170,7 +170,8 @@ export function makePropObject(atlas, propsData, name, materials, lighting) {
   if (!propsData.props[name]) return null
   const set = makeBuilderSet(lighting, atlas)
   emitProp(set, atlas, propsData, name, 0, 0, 0, 0, makeRng('runtime-prop:' + name))
-  const group = meshesFrom(set, materials, 'runtime-prop:' + name)
+  // A small standalone prop straddles four street cells at the local origin.
+  const group = meshesFrom(set, materials, 'runtime-prop:' + name, { chunked: propsData.props[name].chunked })
   group.userData.prop = name
   return group
 }

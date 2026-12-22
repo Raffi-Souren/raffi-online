@@ -74,6 +74,13 @@ let nav = null
 let calloutT = 0
 let calloutSalt = 0
 let lastCallout = null
+/**
+ * What a job may change about the chase, or null: `cooling()` answers how Heat
+ * falls where you are ({ wait, each } in seconds, or null for not at all), and
+ * `cover()` is asked before an arrest and answers true when somebody stepped in.
+ */
+let rules = null
+export function setPursuitRules(next) { rules = next }
 // Past this a car is a few pixels in the fog; a unit heading off is put away there even in view.
 const SIGHT_FAR = 190
 const LEAVE_SPEED = { vehicle: 12, foot: 1.5, drone: 6 }
@@ -535,6 +542,22 @@ function syncActorMesh(actor) {
   actor.mesh.rotation.y = actor.yaw || 0
 }
 
+/** How long clear of them before Heat falls, and how fast. A job may have its own idea of where that happens. */
+function coolingRate() {
+  if (!rules) return { decayRequiresNoContact: tuning.decayRequiresNoContact, decaySecondsPerTier: tuning.decaySecondsPerTier }
+  const rate = rules.cooling()
+  return { decayRequiresNoContact: rate?.wait ?? Infinity, decaySecondsPerTier: rate?.each ?? Infinity }
+}
+
+function applyCooling(tier) {
+  if (!decayState.decayed || decayState.tier === tier) return
+  state.compliance.tier = decayState.tier
+  // Cooling off a tier lets the Heat fall to where that tier starts.
+  state.compliance.heat = cooledHeat(state.compliance.heat, decayState.tier)
+  setCompliance(decayState.tier)
+  syncRosterToTier(decayState.tier)
+}
+
 export function updatePursuit(dt) {
   if (!deps || !tuning) return
   const tier = state.compliance.tier
@@ -556,10 +579,10 @@ export function updatePursuit(dt) {
     decayState = stepNoContactDecay(decayState, {
       inContactWithAny: false,
       dt,
-      decayRequiresNoContact: tuning.decayRequiresNoContact,
-      decaySecondsPerTier: tuning.decaySecondsPerTier,
+      ...coolingRate(),
       tier,
     })
+    if (rules) applyCooling(tier)
     return
   }
 
@@ -608,17 +631,10 @@ export function updatePursuit(dt) {
   decayState = stepNoContactDecay(decayState, {
     inContactWithAny: anyContact,
     dt,
-    decayRequiresNoContact: tuning.decayRequiresNoContact,
-    decaySecondsPerTier: tuning.decaySecondsPerTier,
+    ...coolingRate(),
     tier,
   })
-  if (decayState.decayed && decayState.tier !== tier) {
-    state.compliance.tier = decayState.tier
-    // Cooling off a tier lets the Heat fall to where that tier starts.
-    state.compliance.heat = cooledHeat(state.compliance.heat, decayState.tier)
-    setCompliance(decayState.tier)
-    syncRosterToTier(decayState.tier)
-  }
+  applyCooling(tier)
 
   stepSiren(dt, px, pz)
   stepCallouts(dt, chasing, px, pz)
@@ -632,6 +648,7 @@ export function updatePursuit(dt) {
   }
 
   if (contact.caught) {
+    if (rules?.cover()) return
     beginCatch(catchCandidate)
   }
 }

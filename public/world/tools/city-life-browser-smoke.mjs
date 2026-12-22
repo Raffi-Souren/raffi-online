@@ -2,9 +2,9 @@
 
 /**
  * City life smoke: a tape found by walking up to it (once, however often you
- * stand on it, and still found after a reload), BADCO FM unlocking, the flip
+ * stand on it, and still found after a reload), a found tape on the radio, the flip
  * phone on keyboard and on touch, a Lab storefront, a right-click map pin
- * that survives an interior round trip, and BADCO FM's standalone fallback.
+ * that survives an interior round trip, and the tape deck's standalone fallback.
  * Waits are in simulation time, so a CPU-only CI renderer measures the same
  * thing as a laptop GPU. Each World runs in its own context, closed before
  * the next one starts.
@@ -162,7 +162,7 @@ try {
   assert.deepEqual(fresh.tapes.found, [])
   assert.equal(fresh.tapes.markers, 0, 'tape markers show before the first find')
   assert.equal(fresh.stored, null)
-  assert.equal((await badco()).unlocked, false, 'BADCO FM open on a fresh save')
+  assert.equal((await badco()).unlocked, false, 'the tape deck is open on a fresh save')
 
   // ---- walk up to a tape.
   const tape = await page.evaluate(() => window.__CITY__.data.tapes.tapes[0])
@@ -180,7 +180,7 @@ try {
   assert.deepEqual(afterPickup.stored, [tape.id])
   assert.equal(afterPickup.tapes.markers, tapeTotal - 1, 'remaining tapes are not on the map after the first find')
   assert.match(afterPickup.toast, /TAPE FOUND/)
-  assert.equal((await badco()).unlocked, true, 'the first tape did not unlock BADCO FM')
+  assert.equal((await badco()).unlocked, true, 'the first tape did not open the tape deck')
 
   // ---- standing on it again changes nothing.
   await place({ x: tape.at.x, z: tape.at.z, yaw: 0 })
@@ -194,21 +194,41 @@ try {
   await page.waitForFunction(() => window.RAFFI_WORLD.phone().open, null, { timeout: 30_000 })
   assert.equal(await paused(), true, 'the phone did not pause the street')
   const radioApp = await page.locator('#phone-panel').innerText()
-  assert.match(radioApp, /BADCO FM/)
-  assert.equal(await page.locator('#phone-panel button', { hasText: 'BADCO FM' }).isDisabled(), false, 'BADCO FM locked on the phone')
+  // Stations and tapes are two different things, and the tape just found is there by name.
+  assert.match(radioApp, /Stations[\s\S]*GROUND FLOOR[\s\S]*Your tapes/)
+  assert.ok(radioApp.indexOf(tape.title) > radioApp.indexOf('Your tapes'), 'the found tape is not under Your tapes')
+  assert.equal(await page.locator('#phone-panel button', { hasText: tape.title }).isDisabled(), false, 'the found tape is locked on the phone')
   await page.locator('#phone-tabs button', { hasText: 'Tapes' }).click()
   assert.ok((await page.locator('#phone-panel').innerText()).includes(`1/${tapeTotal} found`), 'the Tapes app has the wrong count')
   await capture('phone-tapes')
   await page.locator('#phone-tabs button', { hasText: 'Radio' }).click()
-  await page.locator('#phone-panel button', { hasText: 'BADCO FM' }).click()
-  assert.equal((await badco()).tuned, true, 'the phone did not tune BADCO FM')
+  await page.locator('#phone-panel button', { hasText: tape.title }).click()
+  assert.equal((await badco()).tuned, true, 'the phone did not put the tape on')
+  assert.equal(await page.locator('#phone-panel button[aria-pressed="true"]').innerText().then((text) => text.includes(tape.title)), true, 'the playing tape is not marked')
+  await capture('phone-radio-tapes')
   await page.keyboard.press('Escape')
   await page.waitForFunction(() => !window.RAFFI_WORLD.phone().open, null, { timeout: 30_000 })
   assert.equal(await paused(), false, 'closing the phone left the street paused')
-  // On its own page there is no desktop player: BADCO FM falls back to its synth and asks nobody.
+  // On its own page there is no desktop player: the tape deck falls back to its synth and asks nobody.
   await simWait(0.5)
   report.radioMessages = await page.evaluate(() => window.__CITY__.messages)
   assert.deepEqual(report.radioMessages, [], 'a standalone World asked for the desktop player')
+
+  // ---- a second tape joins the first, and R goes round the stations and both of them.
+  const second = await page.evaluate(() => window.__CITY__.data.tapes.tapes[1])
+  await place({ x: second.at.x, z: second.at.z, yaw: 0 })
+  await page.waitForFunction(() => window.RAFFI_WORLD.tapes().found.length === 2, null, { timeout: 30_000 })
+  report.dial = []
+  const openStations = await page.evaluate(() => window.__CITY__.data.radio.stations.filter((station) => station.unlocked && !station.hostMixes).length)
+  for (let i = 0; i < openStations + 2; i++) {
+    const before = await page.locator('#radio-name').innerText()
+    await page.keyboard.press('r')
+    await page.waitForFunction((name) => document.getElementById('radio-name').textContent !== name, before, { timeout: 30_000 })
+    report.dial.push(await page.evaluate(() => document.getElementById('radio-id').textContent + ' ' + document.getElementById('radio-name').textContent))
+  }
+  assert.equal(new Set(report.dial).size, openStations + 2, 'R skipped or repeated something: ' + report.dial)
+  for (const { title } of [tape, second]) assert.ok(report.dial.includes('TAPE ' + title), 'R never reached ' + title)
+  assert.equal(await page.locator('#radio-bpm').isVisible(), !(await page.locator('#radio-id').innerText()).startsWith('TAPE'), 'a tape claims one tempo')
 
   // ---- a Lab storefront opens its room.
   await page.evaluate(() => { window.__CITY__.opened = []; window.open = (href) => { window.__CITY__.opened.push(String(href)); return null } })
@@ -242,15 +262,15 @@ try {
   assert.deepEqual({ x: kept?.x, z: kept?.z, label: kept?.label }, { x: pin.x, z: pin.z, label: pin.label }, 'the interior lost the map pin')
   report.pin = kept
 
-  // ---- reload: the tape stays found, BADCO FM stays open, the count does not move.
+  // ---- reload: the tapes stay found, the deck stays open, the count does not move.
   await page.reload({ waitUntil: 'domcontentloaded', timeout: 120_000 })
   await page.waitForFunction(() => window.RAFFI_WORLD?.ready, null, { timeout: 120_000 })
   const reloaded = await page.evaluate(async () => {
     const { data } = await import('/world/engine/state.js')
     return { tapes: window.RAFFI_WORLD.tapes(), badco: data.radio.stations.find((station) => station.hostMixes).unlocked }
   })
-  assert.deepEqual(reloaded.tapes.found, [tape.id])
-  assert.equal(reloaded.tapes.markers, tapeTotal - 1)
+  assert.deepEqual(reloaded.tapes.found, [tape.id, second.id])
+  assert.equal(reloaded.tapes.markers, tapeTotal - 2)
   assert.equal(reloaded.badco, true)
   await context.close()
 
@@ -435,7 +455,7 @@ try {
   const appOrigin = new URL(appBase).origin
   context = await browser.newContext({ viewport: { width: 1280, height: 800 } })
   await context.addInitScript(() => {
-    localStorage.setItem('raffi:tapes-found', '["bc-1"]')
+    localStorage.setItem('raffi:tapes-found', '["bc-1","bc-3"]')
     localStorage.setItem('raffi:welcome-dismissed', '1')
   })
   await context.route('**/*', async (route) => {
@@ -443,7 +463,7 @@ try {
     if (requestUrl.hostname === 'w.soundcloud.com' && requestUrl.pathname === '/player/api.js') {
       return route.fulfill({ contentType: 'application/javascript', body: `(() => {
         const events = { READY: 'READY', PLAY: 'PLAY', PLAY_PROGRESS: 'PLAY_PROGRESS', FINISH: 'FINISH', ERROR: 'ERROR' };
-        const evidence = window.__cityAudio = { volume: null, playing: false };
+        const evidence = window.__cityAudio = { volume: null, playing: false, loaded: [] };
         function Widget() {
           const listeners = new Map();
           const emit = (event) => setTimeout(() => listeners.get(event)?.({}), 0);
@@ -455,7 +475,7 @@ try {
             setVolume(value) { evidence.volume = value; },
             getDuration(callback) { callback(180000); },
             seekTo() {},
-            load(url, options) { setTimeout(options.callback, 0); }
+            load(url, options) { evidence.loaded.push(url); setTimeout(options.callback, 0); }
           };
         }
         Widget.Events = events; window.SC = { Widget };
@@ -480,7 +500,15 @@ try {
   await worldFrame.waitForFunction(() => window.RAFFI_WORLD?.ready && window.RAFFI_WORLD.stats().drawCalls > 0, null, { timeout: 120_000 })
   await worldFrame.evaluate(() => window.RAFFI_WORLD.dismissDialogue())
   await worldFrame.locator('#desktop-phone').click()
-  await worldFrame.locator('#phone-panel button', { hasText: 'BADCO FM' }).click()
+  // The desktop plays the tape you picked, not whichever mix is next.
+  const library = await fs.readFile(new URL('../../../data/audio-library.ts', import.meta.url), 'utf8')
+  for (const id of ['bc-1', 'bc-3']) {
+    const [, title, stream] = library.match(new RegExp(`id: "${id}",\\s*title: "([^"]+)",[^}]*?url: "([^"]+)"`))
+    await worldFrame.locator('#phone-panel button', { hasText: title }).click()
+    await page.waitForFunction((want) => window.__cityAudio?.playing && (window.__cityAudio.loaded.at(-1)
+      ?? new URL(document.querySelector('iframe[title="Audio stream"]').src).searchParams.get('url')) === want, stream, { timeout: 30_000 })
+    await worldFrame.waitForFunction((name) => document.getElementById('radio-name').textContent === name, title)
+  }
   await page.waitForFunction(() => window.__cityAudio?.playing && window.__cityAudio.volume === 80)
   assert.equal(await worldFrame.locator('#phone').isVisible(), true, 'tuning should play while the phone remains open')
   await worldFrame.locator('#phone-close').click()
@@ -492,13 +520,29 @@ try {
   await worldFrame.locator('#sound-volume').evaluate((input) => { input.value = '25'; input.dispatchEvent(new Event('input', { bubbles: true })) })
   await page.waitForFunction(() => window.__cityAudio.volume === 20)
   await worldFrame.getByRole('button', { name: 'Back to the block', exact: true }).click()
+  // Something learned in the city earns its study card on the desktop, the
+  // note in the phone opens that card, and the card points back at the job.
+  await worldFrame.evaluate(async () => {
+    const [{ bus }, missions] = await Promise.all([import('/world/engine/state.js'), import('/world/game/missions.js')])
+    missions.restoreMissionProgress({ completed: ['deal-clock'], unlocked: ['deal-clock', 'crate-dig'] })
+    bus.emit('field-note', 'break')
+  })
+  await page.getByText('Study card collected').waitFor({ timeout: 10_000 })
+  await worldFrame.locator('#desktop-phone').click()
+  assert.equal(await worldFrame.locator('#phone-tabs [data-phone-app="notes"]').getAttribute('aria-label'), 'Notes (1 new)')
+  await worldFrame.locator('#phone-tabs [data-phone-app="notes"]').click()
+  await worldFrame.locator('[data-note="break"]').click()
+  assert.equal(await worldFrame.locator('#phone-tabs [data-phone-app="notes"]').getAttribute('data-unread'), null)
+  await worldFrame.locator('#phone-panel button', { hasText: 'Open the study card' }).click()
+  await page.getByRole('region', { name: 'Night School study cards' }).getByRole('button', { name: 'Back to Crate Dig' }).click()
+  await worldFrame.waitForFunction(() => document.getElementById('objective')?.textContent === 'GO TO · CRATE DIG', null, { timeout: 20_000 })
   await worldFrame.locator('#desktop-phone').click()
   await worldFrame.locator('#phone-tabs button', { hasText: 'Lab' }).click()
   await worldFrame.locator('#phone-panel button', { hasText: 'Research papers' }).click()
   await page.locator('[data-lab-post="research"]').waitFor({ timeout: 30_000 })
   await page.waitForFunction(() => !window.__cityAudio.playing && window.__cityAudio.volume === 80, null, { timeout: 10_000 })
   await page.screenshot({ path: `${out}/host-phone-to-lab.png` })
-  report.hosted = { phonePlaysWhilePaused: true, mute: true, volume: true, restoredDesktopVolume: true, phoneOpensLab: true, audio: 'Silent SoundCloud API fixture; no external stream.' }
+  report.hosted = { playsThePickedTape: true, phonePlaysWhilePaused: true, mute: true, volume: true, restoredDesktopVolume: true, phoneOpensLab: true, noteEarnsStudyCard: true, audio: 'Silent SoundCloud API fixture; no external stream.' }
   await context.close()
 
   assert.deepEqual(errors, [], 'page errors')

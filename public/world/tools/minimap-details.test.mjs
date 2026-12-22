@@ -3,7 +3,7 @@ import test from "node:test"
 import fs from "node:fs"
 import * as THREE from "three"
 import { isInsideRepaintBay } from "../game/compliance-core.js"
-import { mapPlaces, mapViewAngle, visibleMapPlaces } from "../game/minimap-details.js"
+import { drawRelayMarkers, mapPlaces, mapViewAngle, visibleMapPlaces } from "../game/minimap-details.js"
 
 globalThis.location = { search: "" }
 globalThis.matchMedia = () => ({ matches: false })
@@ -28,6 +28,29 @@ test("explicit map pins keep ownership until a new objective or clear replaces t
   setWaypoint(null)
   assert.equal(getWaypoint(), null)
   assert.equal(state.navigation.waypoint, null)
+})
+
+test("Heat suggests a repaint only when the player has no map route", async () => {
+  const { data } = await import("../engine/state.js")
+  const { setWaypoint, getWaypoint } = await import("../game/hud.js")
+  const { initCompliance, setComplianceTier, complianceOwnsWaypoint } = await import("../game/compliance.js")
+  data.world = world
+  initCompliance()
+  const park = mapPlaces(world).find(place => place.kind === "sports")
+  setWaypoint(park, park.label, "map")
+  const route = getWaypoint()
+  setComplianceTier(1, 6)
+  assert.deepEqual(getWaypoint(), route)
+  assert.equal(complianceOwnsWaypoint(), false)
+  setWaypoint(null)
+  setComplianceTier(1, 6)
+  assert.equal(complianceOwnsWaypoint(), true)
+  assert.match(getWaypoint().label, /repaint/i)
+  setWaypoint(park, park.label, "map")
+  setComplianceTier(0, 0)
+  assert.equal(complianceOwnsWaypoint(), false)
+  assert.deepEqual(getWaypoint(), route)
+  setWaypoint(null)
 })
 
 test("map destinations follow authored garage, subway and repaint locations", () => {
@@ -143,4 +166,33 @@ test("map symbols leave room for player, mission target, map edge and each other
     translated.map(({ mx, my }) => [mx, my]),
     [[30, 10]],
   )
+})
+
+test("unlit relay bolts use world positions, point to distant districts and vanish as power returns", async () => {
+  const { state } = await import("../engine/state.js")
+  const { initHud, setWaypoint, updateHud } = await import("../game/hud.js")
+  const positions = []
+  const ctx = new Proxy({
+    createRadialGradient: () => ({ addColorStop() {} }),
+    translate: (x, y) => positions.push([x, y]),
+  }, { get: (target, key) => target[key] ?? (() => {}) })
+  const here = { x: 10, z: 5, accent: "#c9a7ff" }
+  const far = { x: 10, z: -500, accent: "#9fe3ff" }
+  drawRelayMarkers(ctx, [here, far], { cx: 100, cy: 300, scale: 0.5 })
+  assert.deepEqual(positions.splice(0), [[105, 302.5], [105, 50]])
+  initHud({ minimapCanvas: { width: 256, height: 256, getContext: () => ctx } })
+  setWaypoint(null)
+  Object.assign(state.player, { x: -20, z: 5 })
+  state.relayMarkers = [here, { ...far, x: -20 }]
+  const draw = () => { updateHud(1 / 60); return positions.splice(0) }
+  const radius = 128 * 0.91
+  const rim = [128, 128 - (radius - 16)]
+  assert.deepEqual(draw(), [[128 + 30 * (radius / 115), 128], rim])
+  state.relayMarkers = state.relayMarkers.slice(1)
+  assert.deepEqual(draw(), [rim])
+  state.interior = { id: "mainframe" }
+  assert.deepEqual(draw(), [], "street power stays off interior maps")
+  state.interior = null
+  state.relayMarkers = []
+  assert.deepEqual(draw(), [])
 })

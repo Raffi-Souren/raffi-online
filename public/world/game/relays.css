@@ -1,0 +1,146 @@
+/* The five relays that end the blackout (game/relays.js), on the shared panel shell. */
+.relay .panel-stage { border-radius: 12px; overflow: hidden; box-shadow: 0 0 0 1px #ffffff1f, 0 18px 50px #000a; }
+.relay .panel-stage > svg, .relay .panel-stage > canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.relay .panel-say { min-height: 2.75em; }
+
+/* The switch goes over: one breath of light from the stage, and everything in it that was dark comes on. */
+.relay .panel-stage::after { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: 0; background: radial-gradient(circle at 50% 60%, #fff6d8, #ffd27a88 42%, #ffd27a00 78%); }
+.relay.thrown .panel-stage::after { animation: relay-flash 0.75s ease-out; }
+.relay.thrown .panel-stage { animation: relay-jolt 0.34s linear; }
+.relay.thrown h2 { color: #ffe3a3; }
+.relay .band { opacity: 0; }
+.relay.thrown .band { opacity: 1; animation: relay-catch 0.42s steps(1) backwards; animation-delay: calc(0.26s + var(--i) * 0.15s); }
+@keyframes relay-catch { 0% { opacity: 0; } 1% { opacity: 1; } 22% { opacity: 0.25; } 46% { opacity: 1; } 60% { opacity: 0.55; } 76% { opacity: 1; } }
+@keyframes relay-flash { 0% { opacity: 0; } 12% { opacity: 0.85; } 100% { opacity: 0; } }
+@keyframes relay-jolt { 0%, 100% { transform: none; } 20% { transform: translate(0, 7px); } 45% { transform: translate(-3px, -4px); } 70% { transform: translate(2px, 2px); } }
+@media (prefers-reduced-motion: reduce) { .relay.thrown .panel-stage, .relay.thrown .panel-stage::after, .relay.thrown .band { animation: none; } }
+.relay.still.thrown .panel-stage, .relay.still.thrown .panel-stage::after, .relay.still.thrown .band { animation: none; }
+
+/* ---------------------------------------------- Downtown: the tangle --- */
+#relay-patch { background: radial-gradient(ellipse at 50% 40%, #12343aef, #040b10fa 82%); }
+#relay-patch .cable { fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+#relay-patch .cable .edge { stroke: #1c0a07; stroke-width: calc(var(--thick) * 1.55px); }
+#relay-patch .cable .body { stroke: #e4572b; stroke-width: calc(var(--thick) * 1px); }
+#relay-patch .cable .shine { stroke: #ffb691; stroke-opacity: 0.55; stroke-width: calc(var(--thick) * 0.24px); }
+#relay-patch .cable .shade { stroke: #00080a; stroke-opacity: 0.3; stroke-width: calc(var(--thick) * 2.1px); }
+#relay-patch .cable .shade.wide { stroke-opacity: 0.16; stroke-width: calc(var(--thick) * 2.8px); }
+#relay-patch .cable.live .edge { stroke: #3c2407; }
+#relay-patch .cable.live .body { stroke: #a97a2c; }
+#relay-patch .cable.live .shine { stroke: #ffe7a0; stroke-opacity: 0.35; }
+#relay-patch .cable.shake { animation: rp-shake 0.09s linear infinite alternate; }
+@keyframes rp-shake { from { transform: translate(-3px, 1px); } to { transform: translate(3px, -1px); } }
+#relay-patch .flow, #relay-patch .trace, #relay-patch .told { fill: none; stroke-linecap: round; opacity: 0; }
+#relay-patch .flow { stroke: #fff2b8; stroke-width: 3px; stroke-dasharray: 1.4 3.4; }
+#relay-patch .flow.live { opacity: 0.95; animation: rp-flow 0.5s linear infinite; }
+@keyframes rp-flow { to { stroke-dashoffset: -4.8; } }
+/* A light sets off from the socket that wants power, and leaves the rest of the way to your eyes. */
+#relay-patch .trace { stroke: #fff6d2; stroke-width: 5px; stroke-dasharray: 5 200; }
+#relay-patch .trace.want { animation: rp-trace 2.1s ease-in infinite; }
+@keyframes rp-trace { 0% { stroke-dashoffset: 4; opacity: 0; } 12% { opacity: 1; } 55% { opacity: 0.9; } 75%, 100% { stroke-dashoffset: -30; opacity: 0; } }
+#relay-patch .told { stroke: #fff; stroke-width: 5px; }
+#relay-patch .told.show { opacity: 0.95; }
+
+#relay-patch .place .on { opacity: 0; }
+#relay-patch .place.live { fill: #2d4159; }
+#relay-patch .place.live .on { opacity: 1; animation: rp-catch 0.6s steps(1); }
+@keyframes rp-catch { 0% { opacity: 0.9; } 14% { opacity: 0.1; } 30% { opacity: 0.8; } 44% { opacity: 0.2; } 60% { opacity: 1; } }
+#relay-patch .place .car { animation: rp-car 3.4s ease-in-out infinite alternate; }
+@keyframes rp-car { from { transform: none; } to { transform: translateY(-72px); } }
+#relay-patch .collar .glow { fill: #ffe08a; opacity: 0; }
+#relay-patch .place { stroke: #33475f; stroke-width: 1.2; stroke-opacity: 0.55; }
+#relay-patch .place .on { stroke: none; }
+#relay-patch .collar.want .glow { opacity: 0.4; animation: rp-want 1.05s ease-in-out infinite alternate; }
+#relay-patch .collar.live .glow { opacity: 0.24; }
+@keyframes rp-want { from { opacity: 0.12; } to { opacity: 0.55; } }
+
+#relay-patch .collar .nut { fill: #b7874a; stroke: #3d2710; stroke-width: 2.4; }
+#relay-patch .collar.want .nut { fill: #ffd76e; }
+#relay-patch .collar text { font-weight: 800; font-family: Tahoma, Verdana, sans-serif; fill: #21150b; }
+#relay-patch .rp-name { position: absolute; transform: translateX(-50%); display: flex; align-items: center; white-space: nowrap; pointer-events: none; font: 700 clamp(11px, 2.4cqw, 13px)/1 Tahoma, Verdana, sans-serif; color: #c6d0d0; }
+#relay-patch .rp-name.want { color: #fff; }
+#relay-patch .rp-name.live { color: #ffe3a3; }
+
+#relay-patch .rp-plug { position: absolute; transform: translateX(-50%); min-width: 0; min-height: 0; padding: 0; border: 0; background: none; border-radius: 10px; transition: transform 0.09s ease-in; }
+#relay-patch .rp-plug svg { width: 100%; height: 100%; display: block; overflow: visible; }
+#relay-patch .rp-plug .ring { fill: #e4572b; }
+#relay-patch .rp-plug:hover:not(:disabled) svg, #relay-patch .rp-plug:focus-visible svg { filter: brightness(1.45); }
+#relay-patch .rp-plug.live { opacity: 1; transform: translate(-50%, 11px); }
+#relay-patch .rp-plug.live .ring { fill: #ffd65f; }
+#relay-patch .rp-plug.kicked { animation: rp-kicked 0.4s ease-out; }
+#relay-patch .rp-plug.shake { animation: rp-wag 0.09s linear infinite alternate; }
+@keyframes rp-kicked { 0% { transform: translate(-50%, 8px); } 35% { transform: translate(-50%, -13px) rotate(9deg); } }
+@keyframes rp-wag { from { transform: translate(-54%, 0) rotate(-4deg); } to { transform: translate(-46%, 0) rotate(4deg); } }
+
+#relay-patch .rp-heat { position: absolute; left: 12px; right: 12px; height: 6px; border-radius: 3px; background: #2a110899; pointer-events: none; }
+#relay-patch .rp-heat i { position: absolute; inset: 0 auto 0 0; width: calc(var(--heat, 0) * 100%); border-radius: 3px; background: linear-gradient(90deg, #ffe1a0, #ff8a3c); }
+#relay-patch .rp-heat.close i { background: #fff; }
+#relay-patch .rp-heat b { position: absolute; right: 0; bottom: 100%; padding: 2px 6px; font: 700 11px/1.2 Tahoma, Verdana, sans-serif; color: #ffd8c2; opacity: 0; }
+#relay-patch .rp-heat.close b { opacity: 1; }
+@media (prefers-reduced-motion: reduce) {
+  #relay-patch .flow.live, #relay-patch .place .car, #relay-patch .collar.want .glow, #relay-patch .rp-plug.shake, #relay-patch .rp-plug.kicked, #relay-patch .place.live .on { animation: none; }
+  #relay-patch .trace.want { animation: none; opacity: 0.9; stroke-dasharray: 17 200; }
+}
+
+/* ------------------------------------------------- The Yards: the lift --- */
+#relay-lift { background: radial-gradient(ellipse at 50% 30%, #23465aef, #060d15fa 80%); }
+#relay-lift .panel-stage { cursor: grab; }
+#relay-lift[data-lowering="true"] .panel-stage { cursor: grabbing; }
+#relay-lift .pilot { fill: #12201d; }
+#relay-lift.thrown .pilot { fill: #7dffb0; }
+#relay-lift .beacon { fill: #3a1a1a; }
+#relay-lift.thrown .beacon { fill: #ff5a4a; }
+#relay-lift .arm { transform-box: view-box; transition: transform 0.12s; }
+#relay-lift #rl-maya .left { transform-origin: -7px -50px; }
+#relay-lift #rl-maya .right { transform-origin: 7px -50px; }
+#relay-lift #rl-maya[data-signal="down"] .right { transform: rotate(52deg); animation: rl-lower 0.5s ease-in-out infinite alternate; }
+#relay-lift #rl-maya[data-signal="down"] .left { transform: rotate(-58deg); }
+#relay-lift #rl-maya[data-signal="wait"] .right { transform: rotate(-42deg); }
+#relay-lift #rl-maya[data-signal="wait"] .left { transform: rotate(-62deg); }
+#relay-lift #rl-maya[data-signal="up"] .right { transform: rotate(-66deg); }
+#relay-lift #rl-maya[data-signal="up"] .left { transform: rotate(66deg); }
+@keyframes rl-lower { from { transform: rotate(38deg); } to { transform: rotate(68deg); } }
+#relay-lift #rl-hook.gone { opacity: 0; transition: opacity 0.4s; }
+@media (prefers-reduced-motion: reduce) { #relay-lift #rl-maya .arm { animation: none; transition: none; } }
+
+/* ---------------------------------------- The Strip: into step --- */
+#relay-sync { background: radial-gradient(ellipse at 50% 30%, #3a1e4def, #0a0714fa 80%); }
+#relay-sync .panel-stage { cursor: ew-resize; touch-action: none; }
+#relay-sync #rs-fader { position: absolute; border-radius: 10px; }
+#relay-sync .rs-waves path { mix-blend-mode: screen; }
+#relay-sync[data-phase="charge"] .rs-waves { opacity: 0.35; }
+
+/* ------------------------------------------ The Bowl: the breakers --- */
+#relay-kick { background: radial-gradient(ellipse at 50% 30%, #2b3a6eef, #060a18fa 80%); }
+#relay-kick .panel-stage { cursor: crosshair; touch-action: none; }
+#relay-kick .pilot { fill: #ff5a4a; }
+#relay-kick .arm.thrown .pilot { fill: #6dffa8; }
+#relay-kick .handle .cord { fill: none; }
+#relay-kick .handle .halo { fill: #ffd34d; fill-opacity: 0.13; stroke: #ffd34d; stroke-opacity: 0.55; stroke-width: 2; stroke-dasharray: 5 5; }
+#relay-kick .handle .ring { fill: none; stroke: #ffd34d; stroke-width: 7; }
+#relay-kick .handle .grip { stroke: #fff4c4; stroke-width: 7; stroke-linecap: round; }
+#relay-kick .handle.thrown .halo { opacity: 0; }
+#relay-kick .handle.thrown .ring { stroke: #6dffa8; }
+#relay-kick .handle.thrown .grip { stroke: #d6ffe6; }
+#relay-kick .rk-wind, #relay-mast .rm-read { position: absolute; left: 12px; top: 10px; margin: 0; padding: 6px 10px; border-radius: 8px; background: #050a18b8; color: #f3f6ff; font: 700 14px/1.2 Tahoma, Verdana, sans-serif; pointer-events: none; }
+
+/* --------------------------------------- The Heights: the carrier --- */
+#relay-mast { background: radial-gradient(ellipse at 50% 30%, #16224aef, #03050efa 80%); }
+#relay-mast .panel-stage { cursor: move; touch-action: none; }
+#relay-mast #rm-noise.theirs { stroke: #ff7a6b; }
+#relay-mast[data-near="Clear"] .rm-read { color: #ffd37a; }
+#relay-mast .beacon { fill: #4a1a22; }
+#relay-mast.thrown .beacon { fill: #ff4a4a; }
+
+/* The city is the stage when a relay comes back. Leave the street clear on phones in either orientation. */
+body:has(#blackout-wave) :is(#hud, #side-activities) { visibility: hidden; }
+#blackout-wave {
+  grid-template: auto 1fr auto / minmax(0, 1fr);
+  place-content: stretch;
+  padding: calc(18px + var(--safe-t)) calc(20px + var(--safe-r)) calc(18px + var(--safe-b)) calc(20px + var(--safe-l));
+  background: linear-gradient(#020816ef, #02081600 32%, #02081600 73%, #020816ee);
+  text-shadow: 0 2px 6px #000;
+  animation: none;
+}
+#blackout-wave > * { grid-area: auto; }
+#blackout-wave .panel-place { text-transform: uppercase; letter-spacing: .14em; }
+#blackout-wave .panel-say { color: #ffe5a9; font-weight: bold; letter-spacing: .06em; }

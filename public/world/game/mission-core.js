@@ -67,6 +67,9 @@ export function createMissionRun(mission) {
     collectedIndexes: [],
     setSummary: null,
     lastSafe: null,
+    /** Kept for the stickers: X's stepped on, and the most Heat the run drew. */
+    trips: 0,
+    peakHeat: 0,
     avoidShuffleAt: 0,
     activeCells: [],
     escortBoarded: false,
@@ -77,6 +80,9 @@ export function createMissionRun(mission) {
     customState: {},
     completedKinds: [],
     appliedEffects: [],
+    station: null,
+    steppedAway: null,
+    work: {},
   }
 }
 
@@ -121,6 +127,75 @@ function maybeComplete(run, events) {
   events.push({ type: 'complete', line })
 }
 
+/** A ride counts as pulled up below this speed, in metres a second. */
+export const PARKED_SPEED = 2.5
+
+/** How a stop is named across the rules, the prompts and the saved work. */
+export const stopKey = (stage, index) => stage + ':' + index
+
+/**
+ * Whether the player is at a stop. `actor.room` is the room they walked into
+ * during a street job. Its floor has its own coordinates, so a stop inside
+ * one names it: `room: { id, x, z }`. The stop's own x and z are then the door.
+ */
+function atStop(run, stage, index, point, actor, radius) {
+  if (point.onFoot && actor.mode !== 'foot') return false
+  const spot = actor.room ? point.room?.id === actor.room && point.room : !point.room && point
+  const near = !!spot && Math.hypot(spot.x - actor.x, spot.z - actor.z) <= (spot.radius || point.radius || radius)
+  // Walking off a job you stepped away from lets the next visit start it.
+  if (!near && run.steppedAway === stopKey(stage, index)) run.steppedAway = null
+  return near
+}
+
+/**
+ * Work waiting at a stop holds its checkpoint, and the clock, until it is
+ * done. cold-boot and yard-run staff one checkpoint for the whole run, which
+ * starts on touch (missionStation). Any other stop names its own `station`,
+ * and `opens` says how it starts: `ask` when the player speaks to whoever is
+ * there, or `park` (the default) once they pull up or walk in, so driving
+ * past never does. Stepping away leaves the work waiting.
+ */
+function workWaiting(run, stage, index, point, actor, events) {
+  const held = run.station
+  const here = !!held && held.index === index && (held.stage || 'route') === stage
+  if (here ? held.cleared : !point.station) return false
+  const key = stopKey(stage, index)
+  const parked = actor.mode !== 'vehicle' || Math.abs(actor.speed || 0) <= PARKED_SPEED
+  const pullsUp = (point.opens || 'park') === 'park' && parked && run.steppedAway !== key
+  if (!point.station || actor.ask === key || pullsUp) {
+    if (point.station) run.station = { type: point.station, stage, index, open: false, cleared: false }
+    run.station.open = true
+    run.steppedAway = null
+    events.push({ type: 'station', station: run.station })
+  }
+  return true
+}
+
+/** The stops the job is on now, still to do: { stage, index, point, radius }. */
+export function openWork(run) {
+  if (run?.status !== 'active') return []
+  const collecting = run.collect && !kindDone(run, 'collect')
+  const spec = collecting ? run.collect : run.route
+  if (!spec?.points || (!collecting && (kindDone(run, spec.kind) || !routeReady(run)))) return []
+  const stage = collecting ? 'collect' : 'route'
+  const open = openStops(spec.points, collecting ? run.collectedIndexes : run.completedPointIndexes)
+  return (spec.ordered ? open.slice(0, 1) : open).map((stop) => ({ ...stop, stage, radius: spec.radius || (collecting ? 2.2 : 4) }))
+}
+
+/** The staffed stop the player could start from here, or null: what the action button offers. */
+export function workInReach(run, actor) {
+  if (run?.station?.open) return null
+  const stop = openWork(run).find(({ stage, index, point, radius }) => point.station && atStop(run, stage, index, point, actor, radius))
+  return stop ? { ...stop, key: stopKey(stop.stage, stop.index), spot: actor.room ? stop.point.room : stop.point } : null
+}
+
+/** A stop marked `last` waits for every other one. */
+function openStops(points, done) {
+  const waiting = points.map((point, index) => ({ point, index })).filter(({ index }) => !done.includes(index))
+  const sooner = waiting.filter(({ point }) => !point.last)
+  return sooner.length ? sooner : waiting
+}
+
 function stepRoute(run, actor, events) {
   const route = run.route
   if (!route?.points?.length || kindDone(run, route.kind)) return
@@ -130,19 +205,16 @@ function stepRoute(run, actor, events) {
   const completed = new Set(run.completedPointIndexes)
   const candidates = route.ordered
     ? [completed.size]
-    : route.points.map((_, index) => index).filter((index) => !completed.has(index))
+    : openStops(route.points, run.completedPointIndexes).map(({ index }) => index)
 
   for (const index of candidates) {
     const point = route.points[index]
     if (!point) continue
-    if (Math.hypot(point.x - actor.x, point.z - actor.z) > (route.radius || 4)) continue
     if (completed.has(index)) continue
-
-    // A staffed stop reserves this checkpoint while the player works.
-    if (run.station?.index === index && !run.station.cleared) {
-      if (!run.station.open) events.push({ type: 'station', station: run.station })
-      run.station.open = true
-      return
+    if (!atStop(run, 'route', index, point, actor, route.radius || 4)) continue
+    if (workWaiting(run, 'route', index, point, actor, events)) {
+      if (run.station?.open) return
+      continue
     }
     run.completedPointIndexes.push(index)
     const finishesRoute = run.completedPointIndexes.length >= route.points.length
@@ -169,7 +241,11 @@ function stepCollect(run, actor, events) {
   for (let index = 0; index < (collect.points || []).length; index++) {
     if (taken.has(index)) continue
     const point = collect.points[index]
-    if (Math.hypot(point.x - actor.x, point.z - actor.z) > radius) continue
+    if (!atStop(run, 'collect', index, point, actor, radius)) continue
+    if (workWaiting(run, 'collect', index, point, actor, events)) {
+      if (run.station?.open) return
+      continue
+    }
     run.collectedIndexes.push(index)
     events.push({
       type: 'collect',
@@ -299,6 +375,7 @@ function stepAvoid(run, actor, events) {
   const respawn = spec.onTrip?.respawnAtLastSafe ? run.lastSafe : null
   const penaltySeconds = spec.onTrip?.penaltySeconds || 0
   events.push({ type: 'sensor-trip', line: spec.onTrip?.line || null, respawn, penaltySeconds })
+  run.trips += 1
   // Lose mission time without also advancing the floor's independent clock.
   run.elapsed += penaltySeconds
   run.avoidShuffleAt += penaltySeconds
@@ -391,6 +468,8 @@ export function createShootoutState(spec) {
     scored: 0,
     missed: 0,
     taken: 0,
+    /** Goals scored while the keeper leaned the wrong way on purpose. */
+    bluffs: 0,
     phase: 'aim',
     keeperDive: 0,
     tell: 0,
@@ -418,6 +497,7 @@ export function resolveShootoutKick(state, aim) {
   state.taken += 1
   if (scored) state.scored += 1
   else state.missed += 1
+  if (scored && !state.honest) state.bluffs += 1
   state.phase = 'resolve'
   state.resolveTimer = 0.7
   return scored
@@ -477,6 +557,7 @@ export function stepMissionRun(run, actor, dt) {
 
   if (run.station?.open) return events
   run.elapsed += Math.max(0, dt)
+  run.peakHeat = Math.max(run.peakHeat, actor.compliance || 0)
   const limit = missionTimeLimit(run)
   if (limit !== null && run.elapsed >= limit) {
     run.status = 'failed'
@@ -527,10 +608,7 @@ export function nextMissionPoint(run, actor) {
   }
   const route = run.route
   if (!route?.points?.length || kindDone(run, route.kind) || !routeReady(run)) return null
-  const completed = new Set(run.completedPointIndexes)
-  const remaining = route.points
-    .map((point, index) => ({ point, index, kind: route.kind }))
-    .filter(({ index }) => !completed.has(index))
+  const remaining = openStops(route.points, run.completedPointIndexes).map((stop) => ({ ...stop, kind: route.kind }))
   if (!remaining.length) return null
   if (route.ordered) return remaining[0]
   remaining.sort((a, b) =>
@@ -595,7 +673,11 @@ export function formatObjective(run, templates = {}) {
     const done = run.completedPointIndexes.length
     if (run.avoid) return withClock(run.pastSensors ? 'PATCH THE TAPE' : 'FOLLOW GOLD · AVOID X')
     if (run.mission.id === 'yard-run') return withClock(done ? 'DELIVERY ' + done + '/' + (total - 1) : 'PICK UP THE GEAR')
-    if (run.mission.id === 'blackout') return withClock('RELAYS ' + done + '/' + total)
+    if (run.mission.id === 'blackout') {
+      // The last stop is a set, not a sixth relay.
+      const relays = total - 1
+      return done < relays ? 'RELAYS ' + done + '/' + relays : 'BEDFORD · WALK TO THE DECKS'
+    }
     if (run.collect) return withClock('RETURN TO BEA')
     const verb = run.route.kind === 'goto-vehicle'
       ? (templates['goto-vehicle'] || 'DRIVE TO THE MARKER ({done}/{total})')

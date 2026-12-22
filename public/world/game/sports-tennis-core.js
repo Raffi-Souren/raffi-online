@@ -1,24 +1,31 @@
 /** Singles tiebreak with gravity, net, legal bounces, timed shots and an opponent with readable habits. */
+import { TENNIS_RIVALS } from './sports-tennis-ladder-core.js'
+
 const clamp = (n, a, b) => Math.max(a, Math.min(b, n))
 const gravity = 9.8, floor = .12
 const rebound = .7, courtPace = .82
 // Jules plants her outside foot when you pull her past this line, then drags back.
 export const TENNIS_STRETCH = 2.2
-const PLANT = .45, DRAG = 1.5, DRAG_SPEED = 1.9, RUN_SPEED = 3.05
+const PLANT = .45, DRAG = 1.5, DRAG_SPEED = 1.9
 function random(s) {
   s.seed = (Math.imul(s.seed, 1664525) + 1013904223) >>> 0
   return s.seed / 4294967296
 }
 
-export function createTennisMatch({ seed = 27183, target = 3, mode = 'match' } = {}) {
+export function createTennisMatch({ seed = 27183, target = 3, mode = 'match', rung = 0 } = {}) {
+  const level = Number.isInteger(rung) && TENNIS_RIVALS[rung] ? rung : 0
+  const rival = TENNIS_RIVALS[level]
   return {
+    rung: level, rival: rival.id,
     seed: seed >>> 0, mode, target, cap: target, phase: 'serve', server: 'player', pointTimer: 0, time: 0,
-    player: { x: 0, z: 8.2, vx: 0, vz: 0, set: false }, opponent: { x: 0, z: -8, vx: 0, plant: 0, drag: 0, side: 0 },
+    player: { x: 0, z: 8.2, vx: 0, vz: 0, set: false },
+    opponent: { x: 0, z: -8, vx: 0, vz: 0, plant: 0, drag: 0, side: 0, cover: 0, rushing: false },
     ball: null, score: { player: 0, opponent: 0 },
     rally: 0, bestRally: 0, returns: 0, aim: 0, cooldown: 0, pending: null,
     pointerAim: null, steering: 0, heldAim: null,
     // The first two balls Jules plays in a match are friendly feeds.
-    feeds: 2, clean: 0, late: 0, winners: 0, lastShot: null,
+    feeds: rival.id === 'jules' ? 2 : 0, clean: 0, late: 0, winners: 0, lastShot: null,
+    lane: null, repeated: false, lastMiss: null,
     status: 'Your serve · Space or SWING', winner: null, events: [],
   }
 }
@@ -41,13 +48,19 @@ export function tennisShotTarget(s, contact, aim = s.aim, lob = false) {
 function launch(s, side, target, { serve = false, shot = 'return' } = {}) {
   const person = s[side]
   const { x, y, z } = serve ? { x: person.x, y: 1.94, z: person.z + (side === 'player' ? -.45 : .45) } : s.ball
-  // Practice buys a little time to read Jules without changing the landing.
+  // Practice buys a little time to read each partner without changing the landing.
   const flight = target.flight + (side === 'opponent' && s.mode === 'practice' ? .2 : 0)
   s.ball = {
     hitTime: s.time, hitX: x, hitY: y, hitZ: z,
     x, y, z, vx: (target.x - x) / flight, vz: (target.z - z) / flight,
     vy: .5 * gravity * flight + (floor - y) / flight,
     lastHit: side, bounces: 0, serve, shot,
+  }
+  // Rosa reads shots already played, never the direction on a player's stick.
+  if (side === 'player' && s.rival === 'rosa') {
+    const lane = Math.abs(target.x) < 1.3 ? 0 : Math.sign(target.x)
+    s.repeated = lane === s.lane
+    s.lane = lane
   }
   s.phase = 'rally'
   s.cooldown = .2
@@ -57,6 +70,9 @@ function launch(s, side, target, { serve = false, shot = 'return' } = {}) {
 }
 
 const impactSpeed = b => Math.sqrt(b.vy ** 2 + 2 * gravity * Math.max(0, b.y - floor))
+
+// Backspin bites on the first bounce. The shoes and the actual bounce agree.
+const paceAfterBounce = b => b.shot === 'drop' ? .44 : courtPace
 
 export function tennisLanding(b) {
   const t = (b.vy + impactSpeed(b)) / gravity
@@ -75,8 +91,8 @@ export function tennisSetup(s) {
   // In practice, set up a little deeper for a longer look after the bounce.
   const space = s.mode === 'practice' ? 1.35 : 1.1
   return {
-    x: clamp(land.x + b.vx * courtPace * rise, -4.1, 4.1),
-    z: clamp(land.z + b.vz * courtPace * rise + space, 2.8, 9.5),
+    x: clamp(land.x + b.vx * paceAfterBounce(b) * rise, -4.1, 4.1),
+    z: clamp(land.z + b.vz * paceAfterBounce(b) * rise + space, 2.8, 9.5),
   }
 }
 
@@ -92,11 +108,11 @@ export function tennisReach(s) {
   return dx < .95 && front < 1.4 && b.y >= .45 && b.y < 1.8 ? 'drive' : 'return'
 }
 
-// What a player can read off Jules: which foot she has planted and which side
-// of her court is open while she is off balance.
+// Watch for a planted foot or a move across the court to cover one side.
 export function tennisRead(s) {
   const o = s.opponent
-  const open = (o.plant > 0 || o.drag > 0) && Math.abs(o.x) > 1.1 ? -Math.sign(o.x) : 0
+  const committed = o.plant > 0 || o.drag > 0 || o.x * o.cover > 0
+  const open = committed && Math.abs(o.x) > 1.1 ? -Math.sign(o.x) : 0
   return { planted: o.plant > 0 ? o.side : 0, open, feed: s.feeds > 0 }
 }
 
@@ -144,12 +160,13 @@ export function swingTennis(s, { aim = s.aim, lob = false } = {}) {
   if (contact === 'late') { s.late++; s.events.push('late') }
   s.status = contact === 'late' ? 'Late · it floated wide of your aim'
     : s.lastShot.open && contact === 'drive' ? (line === 'line' ? 'Clean · down the line, into the open court' : 'Clean · into the open court')
-      : contact === 'drive' ? (line === 'cross' ? 'Clean crosscourt · pull her wide' : 'Clean drive') : lob ? 'Deep lob' : 'Stretch return'
+      : lob ? 'Deep lob' : contact === 'drive' ? (line === 'cross' ? 'Clean crosscourt · pull them wide' : 'Clean drive') : 'Stretch return'
   return true
 }
 
 function point(s, winner, reason) {
   const b = s.ball
+  if (winner === 'opponent') s.lastMiss = b.lastHit === 'player' ? reason : b.shot
   if (winner === 'player' && b?.lastHit === 'player' && reason !== 'out' && reason !== 'net') {
     s.winners++
     s.events.push('winner')
@@ -159,7 +176,7 @@ function point(s, winner, reason) {
   s.ball = s.pending = s.heldAim = null
   s.phase = 'point'
   s.pointTimer = 1.4
-  Object.assign(s.opponent, { plant: 0, drag: 0, side: 0, vx: 0 })
+  Object.assign(s.opponent, { plant: 0, drag: 0, side: 0, vx: 0, vz: 0, cover: 0, rushing: false })
   s.status = (winner === 'player' ? 'Your point' : 'Their point') + ' · ' + reason
   s.events.push(winner === 'player' ? 'point' : 'miss')
   const a = s.score.player, c = s.score.opponent
@@ -193,8 +210,8 @@ function fly(s, b, h) {
     if (b.bounces >= 2) return point(s, b.lastHit, 'second bounce')
     b.y = floor
     b.vy = -(b.vy - gravity * impact) * rebound
-    b.vz *= courtPace
-    b.vx *= courtPace
+    b.vz *= paceAfterBounce(b)
+    b.vx *= paceAfterBounce(b)
     h -= impact
   }
   b.x += b.vx * h
@@ -238,6 +255,57 @@ function julesShot(s) {
   const wide = random(s) > .96
   const aim = wide ? (random(s) > .5 ? 1 : -1) : clamp((p.x + (random(s) - .5) * 4) / 3.4, -.95, .95)
   return { target: wide ? { x: Math.sign(aim) * 5.5, z: 6.6, flight: 1.34 } : { x: aim * 3.4, z: 6.6, flight: 1.34 }, shot: 'rally' }
+}
+
+// Each habit has a visible cost. A partner committed to one lane leaves the
+// other open. Rushing the net cuts off a drive but leaves space for a lob.
+function partnerShot(s) {
+  if (s.rival === 'jules') return julesShot(s)
+  const o = s.opponent, p = s.player
+  const away = -(Math.sign(p.x) || (random(s) < .5 ? -1 : 1))
+  switch (s.rival) {
+    case 'nico': {
+      const cross = -Math.sign(o.x) || away
+      o.cover = cross * 1.9
+      s.status = 'Nico crosses · hit behind him'
+      return { shot: 'cross', target: { x: cross * (2.4 + random(s) * .65), z: 6.4, flight: 1.38 } }
+    }
+    case 'imani':
+      // Judge the depth of the player's contact. A quick recovery to the
+      // baseline after chasing a drop should give them time for the lob.
+      if (s.ball.hitZ > 5.6) {
+        s.status = 'Drop shot · move in'
+        return { shot: 'drop', target: { x: away * (1.2 + random(s) * .55), z: 2.85, flight: 1.42 } }
+      }
+      if (Math.abs(o.x) >= TENNIS_STRETCH) {
+        o.side = Math.sign(o.x)
+        o.plant = PLANT
+        o.drag = DRAG + .4
+      }
+      s.status = 'Lob · move back'
+      return { shot: 'lob', target: { x: away * 2.7, z: 7.85, flight: 1.85 } }
+    case 'mateo': {
+      const volley = o.rushing && !s.ball.bounces
+      o.rushing = true
+      s.status = volley ? 'Volley · watch the angle' : 'Mateo rushes · lob over him'
+      return { shot: volley ? 'volley' : 'approach', target: { x: away * (volley ? 3.2 : 1.8 + random(s) * .6), z: 6.1, flight: volley ? 1.06 : 1.35 } }
+    }
+    case 'rosa': {
+      o.cover = s.repeated ? s.lane * 2.55 : 0
+      s.status = s.repeated ? 'Rosa read it · switch lanes' : 'Recover to center'
+      return { shot: s.repeated ? 'attack' : 'rally', target: { x: away * (s.repeated ? 3.4 : 2.3 + random(s) * .6), z: 6.7, flight: s.repeated ? 1.1 : 1.3 } }
+    }
+  }
+}
+
+/** The most recent lost point tells you what to work on in the rematch. */
+export function tennisCoach(s) {
+  if (s.lastMiss === 'drop') return 'Move up as soon as the drop leaves Imani’s strings.'
+  if (s.lastMiss === 'lob') return 'Back up for the lob. The ball has to come down before you swing.'
+  if (s.lastMiss === 'net') return 'Try a lob for more room over the net.'
+  if (s.lastMiss === 'serve') return 'Wait for the serve to bounce, then swing as it rises.'
+  if (s.lastMiss === 'out' || s.late > s.clean) return 'Swing in front of your shoes. Late shots float wide.'
+  return TENNIS_RIVALS[s.rung].tip
 }
 
 // The host gives each tap a fresh object. Keep that placement or a SET choice
@@ -284,11 +352,16 @@ export function stepTennis(s, dt, input = {}, pointerScale = 1) {
     s.cooldown = Math.max(0, s.cooldown - h)
     footwork(s.player, move, h)
     if (s.phase === 'point') {
+      // Walk back from a volley during the break between points.
+      const o = s.opponent
+      o.vz = -Math.min(3.2, (o.z + 8) / h)
+      o.z += o.vz * h
       s.pointTimer -= h
       if (s.pointTimer <= 0) {
         s.phase = 'serve'
         s.player.z = 8.2
-        s.opponent.z = -8
+        o.z = -8
+        o.vz = 0
         s.status = s.server === 'player' ? 'Your serve · Space or SWING' : 'Opponent serves shortly'
         s.pointTimer = 1.1
       }
@@ -299,7 +372,8 @@ export function stepTennis(s, dt, input = {}, pointerScale = 1) {
         s.pointTimer -= h
         if (s.pointTimer <= 0) {
           launch(s, 'opponent', { x: (random(s) - .5) * 1.1 * 3.4, z: 5.75, flight: 1.22 }, { serve: true, shot: 'serve' })
-          s.status = 'Line up with the bounce'
+          s.opponent.rushing = s.rival === 'mateo'
+          s.status = s.opponent.rushing ? 'Serve and volley · try a lob' : 'Line up with the bounce'
         }
       }
       continue
@@ -315,22 +389,32 @@ export function stepTennis(s, dt, input = {}, pointerScale = 1) {
       if (reach === 'drive' || reach === 'late' || (reach && lastChance)) swingTennis(s, s.pending)
       else if (s.time > s.pending.until) s.pending = null
     }
-    const o = s.opponent, b = s.ball, previousX = o.x
+    const o = s.opponent, b = s.ball, previousX = o.x, previousZ = o.z
+    if (o.rushing) {
+      const chasingLob = b.lastHit === 'player' && b.shot === 'lob'
+      const depth = chasingLob ? -8 : -3.7
+      const stride = (chasingLob ? 1.45 : 3.2) * h
+      o.z += clamp(depth - o.z, -stride, stride)
+    }
+    o.vz = (o.z - previousZ) / h
     if (o.plant > 0) o.plant = Math.max(0, o.plant - h)
     else {
       o.drag = Math.max(0, o.drag - h)
-      const target = b.lastHit === 'player' ? clamp(b.x + b.vx * Math.max(0, (o.z - b.z) / b.vz), -3.9, 3.9) : 0
-      const speed = o.drag > 0 ? DRAG_SPEED : RUN_SPEED
+      const target = b.lastHit === 'player' ? clamp(b.x + b.vx * Math.max(0, (o.z - b.z) / b.vz), -3.9, 3.9) : o.cover
+      // Give a sustained rally a finish. As the regular tires there is time
+      // to take a corner. A ball straight up the middle still comes back.
+      const legs = s.rung ? clamp(1 - (s.rally - 4) * .07, .56, 1) : 1
+      const speed = o.drag > 0 ? DRAG_SPEED : TENNIS_RIVALS[s.rung].speed * legs
       o.x += clamp(target - o.x, -speed * h, speed * h)
     }
     o.vx = (o.x - previousX) / h
-    if (b.lastHit === 'player' && b.bounces > 0 && Math.abs(b.z - o.z) < 1.2 &&
+    const canVolley = o.rushing && !b.serve && o.z > -5.5
+    if (b.lastHit === 'player' && (b.bounces > 0 || canVolley) && Math.abs(b.z - o.z) < 1.2 &&
         Math.abs(b.x - o.x) < 1.05 && b.y > .55 && b.y < 2.7 && s.cooldown <= 0) {
       s.rally++
       s.bestRally = Math.max(s.bestRally, s.rally)
-      const reply = julesShot(s), status = s.status
+      const reply = partnerShot(s)
       launch(s, 'opponent', reply.target, { shot: reply.shot })
-      s.status = status
     }
   }
   return s

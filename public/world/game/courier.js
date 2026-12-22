@@ -5,13 +5,13 @@ import { queueDialogue } from './dialogue.js'
 import { data, device, state } from '../engine/state.js'
 import { input } from '../engine/input.js'
 
-// What the engineer can ask for: any music station you have, never talk.
+// What the engineer can ask for: any music station you have, never talk or one of your tapes.
 function radioNow() {
   const stations = data.radio?.stations || []
   return {
     on: !!state.radio?.on,
     station: stations[state.radio?.stationIndex]?.id || null,
-    choices: stations.filter(station => station.unlocked && !station.talkStation).map(station => station.id),
+    choices: stations.filter(station => station.unlocked && !station.talkStation && !station.hostMixes).map(station => station.id),
   }
 }
 
@@ -28,16 +28,23 @@ function announce({ type, station, first }) {
 
 // One extra line under the job clock. No new touch targets or popups.
 let row
-function paint(run, score) {
+/** Any job's cue: what to do now, and how it is going. */
+export function courierRow(cue, value, { alert = false } = {}) {
   if (!row) {
     const objective = document.getElementById('objective')
-    if (!objective) return
+    if (!objective) return false
     row = document.createElement('div')
     row.id = 'courier'
     row.append(document.createElement('span'), document.createElement('b'))
     objective.after(row)
   }
+  if (row.firstChild.textContent !== cue) row.firstChild.textContent = cue
+  if (row.lastChild.textContent !== value) row.lastChild.textContent = value
+  if (row.hasAttribute('data-alert') !== alert) row.toggleAttribute('data-alert', alert)
+  return true
+}
 
+function paint(run, score) {
   const handoff = run.mission.id === 'deal-clock'
   const value = handoff ? score.clean + '/' + run.route.points.length : Math.round(score.quality * 100) + '%'
   const request = score.requests
@@ -50,9 +57,7 @@ function paint(run, score) {
         : run.escort ? 'Ride · ' + mph(run.escort.speedLimit) + ' mph' : 'Cargo'
   const warning = handoff ? (score.hold > 0 ? score.cue === 'Too fast' : score.brake)
     : score.hold > 0 || score.quality < .5
-  if (row.firstChild.textContent !== cue) row.firstChild.textContent = cue
-  if (row.lastChild.textContent !== value) row.lastChild.textContent = value
-  if (row.hasAttribute('data-alert') !== warning) row.toggleAttribute('data-alert', warning)
+  if (!courierRow(cue, value, { alert: warning })) return
   if (row.hasAttribute('data-request') !== !!want) row.toggleAttribute('data-request', !!want)
   if (tuning) row.style.setProperty('--tuned', request.listened / REQUEST_LISTEN)
   else if (row.style.getPropertyValue('--tuned')) row.style.removeProperty('--tuned')

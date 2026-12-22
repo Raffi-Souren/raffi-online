@@ -10,6 +10,7 @@ const field = SOCCER_FIELD
 export const KEEPER = { index: 3, zone: -4, range: 7.5, read: .45, lean: .22, dive: .45, down: .6, reach: .85, diveReach: 1.05, react: .15, speed: 3.6, diveSpeed: 6.5 }
 const GOAL = { x: 0, z: -12 }
 const FIRST_TOUCH = .35
+const SNATCH = { wide: .45, straight: .33 }
 
 export function createSoccerMatch({ mode = 'match', duration = 90, target = 3, seed = 27183 } = {}) {
   const s = { mode, phase: 'kickoff', remaining: duration, target, reset: .8, clock: 0, accumulator: 0, pendingPass: false, pendingShot: false, score: [0, 0], completedPasses: 0, shots: 0, tackles: 0, bestChain: 0, chain: 0, lastPasser: null, receiver: null, receiverLock: 0, events: [], status: 'Your ball. Find a passing lane.', actors: [
@@ -34,6 +35,8 @@ export function createSoccerMatch({ mode = 'match', duration = 90, target = 3, s
   s.oneTwos = 0
   s.saves = 0
   s.fakes = 0
+  s.hustle = 0
+  s.redShots = 0
   s.keeper = { phase: 'out', side: 0, timer: 0, reading: 0, react: 0 }
   return s
 }
@@ -208,6 +211,28 @@ function moveActor(p, target, speed, dt) {
   if (p.speed > .1) p.yaw = Math.atan2(p.vx, p.vz)
 }
 
+// Nobody scores every time. Hurry red and the shot is snatched: wide off the
+// boards or straight at Nico. Leave them alone and they pick the corner.
+function finish(s, index, side, pressure) {
+  if (s.actors[index].team === 0 || !(s.hustle > 0)) { shootSoccer(s, index, side * .87); return }
+  const roll = (Math.imul((s.seed ^ Math.imul(++s.redShots, 0x9e3779b1)) >>> 0, 0x85ebca6b) >>> 8) / 16777216
+  const hurried = pressure < 2.6 ? 1 : .6
+  if (roll < SNATCH.wide * hurried) kick(s, index, { x: side * 3, z: 12 }, { shot: true })
+  else if (roll < (SNATCH.wide + SNATCH.straight) * hurried) shootSoccer(s, index, side * .2)
+  else shootSoccer(s, index, side * .87)
+}
+
+// Nico gets back while you press, the way Mateo does at the other end. Stand
+// still and he stays up the pitch: he covers for you, not instead of you. He goes
+// across for a shot; struck early and into the corner, he will not reach it.
+function cover(s, p, dt) {
+  const b = s.ball
+  if (b.owner === null && b.shot && b.vz > 0 && b.z < p.z) {
+    const t = (p.z - b.z) / b.vz
+    moveActor(p, { x: clamp(b.x + b.vx * t, -2.4, 2.4), z: p.z }, b.freeTime < .1 ? 1 : 4.6, dt)
+  } else moveActor(p, { x: clamp(b.x * .24, -1.1, 1.1), z: clamp(b.z + 4, 7.4, 10.3) }, 4.5, dt)
+}
+
 function ai(s, index, dt) {
   const inGoal = keeperActive(s)
   if (index === KEEPER.index) {
@@ -215,15 +240,17 @@ function ai(s, index, dt) {
     s.keeper.phase = 'out'
   }
   const p = s.actors[index], b = s.ball, direction = p.team === 0 ? -1 : 1
+  if (index === 1 && s.hustle > 0 && b.lastTeam === 1 && b.z > -2.5 && b.z < p.z + 6 && (b.shot || distance(p, b) > 1.6)) { cover(s, p, dt); return }
   const mateIndex = s.actors.findIndex((o, i) => i !== index && o.team === p.team), mate = s.actors[mateIndex]
   const foes = s.actors.filter(o => o.team !== p.team)
   if (b.owner === index) {
     p.heldFor += dt
     const distanceToGoal = Math.abs(direction * 12 - p.z), pressure = Math.min(...foes.map(o => distance(o, p)))
-    if (p.heldFor > .8 && distanceToGoal < 8 && !p.cooldown) {
+    // Chase red down and they rush their feet: an extra beat before the shot, time for you to get a foot in.
+    if (p.heldFor > (p.team && s.hustle > 0 ? 1.15 : .8) && distanceToGoal < 8 && !p.cooldown) {
       const left = laneClearance(s, index, { x: -1.65, z: direction * 12 })
       const right = laneClearance(s, index, { x: 1.65, z: direction * 12 })
-      if (Math.max(left, right) > .9 || p.heldFor > 1.35) { shootSoccer(s, index, left > right ? -.87 : .87); return }
+      if (Math.max(left, right) > .9 || p.heldFor > (p.team && s.hustle > 0 ? 1.7 : 1.35)) { finish(s, index, left > right ? -1 : 1, pressure); return }
     }
     if (p.heldFor > .85 && !p.cooldown && distance(mate, p) > 3.2 && (pressure < 2.5 || p.team === 0 && mate.z < p.z + 2)
       && laneClearance(s, index, passTarget(s, index)) > .85) { passSoccer(s, index); return }
@@ -242,7 +269,8 @@ function ai(s, index, dt) {
     else if ((inGoal && p.team === 1) || distance(p, intercept) < distance(mate, intercept)) moveActor(p, intercept, 4.3, dt)
     else moveActor(p, { x: -b.x * .5, z: clamp(b.z - direction * 3, -9.8, 9.8) }, 3.4, dt)
   } else {
-    const owner = s.actors[b.owner], pressing = inGoal || distance(p, owner) < distance(mate, owner)
+    const owner = s.actors[b.owner]
+    const pressing = inGoal || distance(p, owner) < distance(mate, owner)
     if (pressing && p.cooldown <= .45) moveActor(p, owner, 3.65, dt)
     else moveActor(p, { x: clamp(owner.x * .4, -3, 3), z: clamp(owner.z - direction * 3.6, -10.1, 10.1) }, 3.7, dt)
     if (distance(p, owner) < .94 && distance(p, b) < 1.11 && p.cooldown <= 0 && owner.cooldown <= 0 && !(owner.protect > 0)) {
@@ -282,6 +310,7 @@ function frame(s, dt, input) {
   if (s.mode === 'match') { s.remaining = Math.max(0, s.remaining - dt); if (s.remaining === 0) { s.phase = 'done'; s.status = s.score[0] === s.score[1] ? 'All square. Good run.' : 'Full time. Good game.'; return } }
   s.oneTwo = Math.max(0, s.oneTwo - dt)
   const p = s.actors[0], move = input.move || { x: 0, z: 0 }, length = Math.max(1, Math.hypot(move.x || 0, move.z || 0))
+  s.hustle = s.mode === 'watch' ? 0 : p.speed > 1.5 ? 1.5 : Math.max(0, s.hustle - dt)
   s.readAim = Number.isFinite(input.pointerAim?.x) ? input.pointerAim.x : Number.isFinite(move.x) ? move.x : 0
   if (s.mode === 'watch') ai(s, 0, dt)
   else {

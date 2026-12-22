@@ -1,12 +1,15 @@
 /** Direct-control waterfront tennis. The park host owns input, saves and returning to the city. */
 import * as THREE from 'three'
-import { createTennisMatch, stepTennis, tennisLanding, tennisReach, tennisRead, tennisShotTarget, tennisSetup } from './sports-tennis-core.js'
+import { createTennisMatch, stepTennis, tennisCoach, tennisLanding, tennisReach, tennisRead, tennisShotTarget, tennisSetup } from './sports-tennis-core.js'
+import { TENNIS_RIVALS } from './sports-tennis-ladder-core.js'
 import { createSportsActor } from './sports-actors.js'
 import { createKnockdownPose } from '../engine/knockdown-pose.js'
 import { makeRng } from '../engine/state.js'
 import { cam } from '../engine/camera.js'
 
-const SWEET_SPOT = .56
+// A full-size racquet is 0.69 m, with a head about 0.27 by 0.35 m. Lengths here
+// run from the middle of the grip. The ball is drawn at twice life so it reads.
+const SWEET_SPOT = .46, HEAD = { x: .135, y: .178 }, BALL = .066
 const { clamp, lerp, smoothstep } = THREE.MathUtils
 
 // A fixed baseline view. Raise it on portrait screens so both alleys fit
@@ -213,12 +216,13 @@ function buildTennisCourt(scene, resources) {
   return water
 }
 
-export async function createTennis({ aspect = 1.6, mode = 'match', seed, finish, playSound }) {
+export async function createTennis({ aspect = 1.6, mode = 'match', seed, rung = 0, finish, playSound }) {
   const scene = new THREE.Scene()
   scene.background = new THREE.Color('#cae3e1')
   scene.fog = new THREE.Fog('#bed9dc', 28, 72)
   const camera = new THREE.PerspectiveCamera(40, aspect, .1, 110)
-  const model = createTennisMatch({ mode, seed, target: mode === 'match' ? 3 : 1000000 })
+  const model = createTennisMatch({ mode, seed, rung, target: mode === 'match' ? 3 : 1000000 })
+  const rival = TENNIS_RIVALS[model.rung], name = rival.name.toUpperCase()
   const serving = () => model.phase === 'serve' && model.server === 'player'
   // The host reports horizontal taps across the whole viewport. Project the
   // two legal aim ranges once per resize, leaving stretch and late drift intact.
@@ -255,7 +259,7 @@ export async function createTennis({ aspect = 1.6, mode = 'match', seed, finish,
   Object.assign(sun.shadow.camera, { left: -12, right: 12, top: 14, bottom: -14, near: 1, far: 54 })
   sun.shadow.normalBias = .024
   scene.add(sun)
-  const loaded = await Promise.allSettled([createSportsActor({ id: 'player' }), createSportsActor({ id: 'park:jules' })])
+  const loaded = await Promise.allSettled([createSportsActor({ id: 'player' }), createSportsActor({ id: 'park:' + rival.id })])
   if (loaded.some(item => item.status === 'rejected')) {
     for (const item of loaded) if (item.status === 'fulfilled') item.value.dispose()
     for (const resource of resources) resource.dispose()
@@ -269,17 +273,26 @@ export async function createTennis({ aspect = 1.6, mode = 'match', seed, finish,
   function makeRacket(side) {
     const g = new THREE.Group()
     g.name = side + ' racket'
-    const hoop = mesh(new THREE.TorusGeometry(.27, .026, 6, 32), racketMaterial, g)
+    // One beam, from the grip up round the head and back down: the open throat
+    // is the gap between its two arms.
+    const beam = []
+    for (let i = 0; i <= 20; i++) {
+      const a = -Math.PI / 2 + .62 + (Math.PI * 2 - 1.24) * i / 20
+      beam.push(new THREE.Vector3(Math.cos(a) * HEAD.x, Math.sin(a) * HEAD.y, 0))
+    }
+    const heel = .15 - SWEET_SPOT
+    beam.unshift(new THREE.Vector3(.012, heel, 0), new THREE.Vector3(.034, heel + .075, 0))
+    beam.push(new THREE.Vector3(-.034, heel + .075, 0), new THREE.Vector3(-.012, heel, 0))
+    const hoop = mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(beam), 44, .0125, 5), racketMaterial, g)
     hoop.name = 'String bed'
-    hoop.scale.set(.83, 1.08, 1)
     hoop.position.y = SWEET_SPOT
     hoop.castShadow = true
-    mesh(new THREE.CylinderGeometry(.027, .036, .41, 8), fence, g).position.y = .111
+    mesh(new THREE.CylinderGeometry(.0165, .0195, .24, 8), fence, g).position.y = .045
     const weave = []
     for (let i = -3; i <= 3; i++) {
       const u = i / 4, d = Math.sqrt(1 - u * u)
-      weave.push(-d * .22, SWEET_SPOT + u * .29, 0, d * .22, SWEET_SPOT + u * .29, 0,
-        u * .22, SWEET_SPOT - d * .29, 0, u * .22, SWEET_SPOT + d * .29, 0)
+      weave.push(-d * HEAD.x, SWEET_SPOT + u * HEAD.y, 0, d * HEAD.x, SWEET_SPOT + u * HEAD.y, 0,
+        u * HEAD.x, SWEET_SPOT - d * HEAD.y, 0, u * HEAD.x, SWEET_SPOT + d * HEAD.y, 0)
     }
     const geometry = new THREE.BufferGeometry()
     geometry.setAttribute('position', new THREE.Float32BufferAttribute(weave, 3))
@@ -299,10 +312,10 @@ export async function createTennis({ aspect = 1.6, mode = 'match', seed, finish,
     pad.scale.y = .57
     return pad
   })
-  const ball = mesh(new THREE.SphereGeometry(.16, 18, 12), unlit('#edff24'))
-  mesh(new THREE.SphereGeometry(.192, 18, 12), unlit('#183345', { side: THREE.BackSide }), ball)
-  mesh(new THREE.SphereGeometry(.057, 8, 6), unlit('#ffffce'), ball).position.set(-.044, .088, .077)
-  const shadow = mesh(new THREE.CircleGeometry(.22, 20), unlit('#061537', { transparent: true, opacity: .6, depthWrite: false }))
+  const ball = mesh(new THREE.SphereGeometry(BALL, 18, 12), unlit('#edff24'))
+  mesh(new THREE.SphereGeometry(BALL * 1.24, 18, 12), unlit('#183345', { side: THREE.BackSide }), ball)
+  mesh(new THREE.SphereGeometry(BALL * .36, 8, 6), unlit('#ffffce'), ball).position.set(-BALL * .28, BALL * .55, BALL * .48)
+  const shadow = mesh(new THREE.CircleGeometry(.13, 20), unlit('#061537', { transparent: true, opacity: .6, depthWrite: false }))
   shadow.rotation.x = -Math.PI / 2
   const marker = (color, inner, outer) => {
     const m = mesh(new THREE.RingGeometry(inner, outer, 36), unlit(color, { transparent: true, depthWrite: false }))
@@ -317,7 +330,7 @@ export async function createTennis({ aspect = 1.6, mode = 'match', seed, finish,
     shoe.scale.z = .06
     return shoe
   })
-  // Jules's tell: the planted outside foot, and the open court it leaves behind.
+  // A planted outside foot and the open court it leaves behind.
   const foot = mesh(new THREE.CircleGeometry(.2, 20), unlit('#ff8a3d', { transparent: true, depthWrite: false }))
   foot.rotation.x = -Math.PI / 2
   foot.scale.set(1, 1.7, 1)
@@ -333,7 +346,7 @@ export async function createTennis({ aspect = 1.6, mode = 'match', seed, finish,
   target.name = 'tennis aim'
   let bounceTime = 0
   const trail = Array.from({ length: 7 }, (_, i) => {
-    const dot = mesh(new THREE.SphereGeometry(.119 - i * .012, 7, 5),
+    const dot = mesh(new THREE.SphereGeometry(BALL * (.8 - i * .08), 7, 5),
       unlit('#edf983', { transparent: true, opacity: .7 - i * .09, depthWrite: false }))
     dot.renderOrder = 1
     dot.visible = false
@@ -402,7 +415,7 @@ export async function createTennis({ aspect = 1.6, mode = 'match', seed, finish,
     if (b) {
       ball.position.set(b.x, b.y, b.z)
       // Hold a minimum apparent size even at the far baseline on a phone.
-      const scale = Math.max(1, camera.position.distanceTo(ball.position) / 22) * Math.max(1, camera.fov / 40)
+      const scale = Math.max(1, camera.position.distanceTo(ball.position) / 15) * Math.max(1, camera.fov / 40)
       ball.scale.setScalar(scale)
       shadow.position.set(b.x, .053, b.z)
       shadow.scale.setScalar(.75 + b.y * .117)
@@ -433,17 +446,21 @@ export async function createTennis({ aspect = 1.6, mode = 'match', seed, finish,
   function watchInput() {
     const { ball, player } = model
     const hit = tennisReach(model)
+    // Let watchers see a short ball chased down and a lob over the net player.
+    const short = ball?.shot === 'drop', depth = short ? 4.3 : 8.2
     let x = 0
     if (ball?.lastHit === 'opponent') {
-      const t = Math.max(0, (player.z - ball.z) / ball.vz)
+      const t = Math.max(0, (depth - ball.z) / ball.vz)
       x = clamp(ball.x + ball.vx * t, -3.8, 3.8)
     }
+    const swing = hit === 'drive' || hit === 'late'
     return {
       move: {
         x: Math.abs(x - player.x) > .16 ? Math.sign(x - player.x) : 0,
-        z: Math.abs(8.2 - player.z) > .2 ? Math.sign(8.2 - player.z) : 0,
+        z: Math.abs(depth - player.z) > .2 ? Math.sign(depth - player.z) : 0,
       },
-      primaryPressed: serving() || hit === 'drive' || hit === 'late',
+      primaryPressed: serving() || (swing && !model.opponent.rushing),
+      secondaryPressed: swing && model.opponent.rushing,
       pointerAim: { x: tennisRead(model).open || -(Math.sign(player.x) || 1) * .85, y: 0 },
     }
   }
@@ -471,18 +488,40 @@ export async function createTennis({ aspect = 1.6, mode = 'match', seed, finish,
         contacts[i].position.set(p.x, .034, p.z)
       }
       showBall()
-      if(model.phase==='done'&&!finished){finished=true;playSound?.('sports-bell');finish({completed:true,won:model.winner==='player',scoreFor:model.score.player,scoreAgainst:model.score.opponent,bestMetric:model.bestRally,message:model.winner==='player'?'Jules: “Good placement. That one is yours.”':'Jules: “Good rallies. Want another go?”'})}
+      if (model.phase === 'done' && !finished) {
+        finished = true
+        playSound?.('sports-bell')
+        const won = model.winner === 'player'
+        finish({
+          completed: true, won, rung: model.rung, scoreFor: model.score.player, scoreAgainst: model.score.opponent,
+          bestMetric: model.bestRally, clean: model.clean, late: model.late, winners: model.winners, coach: tennisCoach(model),
+          message: won ? 'You beat ' + rival.name : rival.name + ' takes the match',
+        })
+      }
     },
     hud() {
       const hit = tennisReach(model)
+      const incoming = model.ball?.lastHit === 'opponent'
+      const open = incoming && tennisRead(model).open
+      const lesson = !incoming ? null : model.ball.shot === 'drop' ? 'MOVE IN'
+        : model.ball.shot === 'lob' ? 'MOVE BACK' : model.opponent.rushing ? 'LOB'
+          : open ? (open < 0 ? 'AIM LEFT' : 'AIM RIGHT') : model.rally >= 6 ? 'AIM WIDE' : null
       const status = hit === 'drive' ? 'SWING NOW · clean' : hit === 'late' ? 'LATE · it will float wide'
         : hit ? 'SWING NOW · stretch' : model.status + (model.rally ? ' · Rally ' + model.rally : '')
       return {
         title: mode === 'watch' ? 'TENNIS · WATCHING' : mode === 'practice' ? 'TENNIS · PRACTICE RALLY' : 'TENNIS · FIRST TO 3',
         bestMetric: model.bestRally,
-        score: `YOU ${model.score.player} — ${model.score.opponent} JULES`,
+        score: `YOU ${model.score.player} — ${model.score.opponent} ${name}`,
+        keys: [['WASD', 'move to the footprints'], ['E', 'hold to set, then aim'], ['Space / J', 'swing'], ['Q / L', 'lob']],
+        board: {
+          left: { name: 'YOU', score: model.score.player, color: '#7dffda' }, right: { name, score: model.score.opponent, color: rival.color },
+          clock: model.rally ? '×' + model.rally : '–',
+        },
+        cue: mode === 'watch' ? null : serving() ? { text: 'YOUR SERVE', tone: 'plain' } : hit === 'late' ? { text: 'LATE', tone: 'bad' }
+          : hit ? { text: model.opponent.rushing ? 'LOB NOW' : hit === 'drive' ? 'SWING' : 'STRETCH', tone: 'good' }
+            : lesson ? { text: lesson, tone: 'gold' } : null,
         status,
-        instruction: mode === 'watch' ? 'Watch Jules plant her outside foot. The other side opens up.'
+        instruction: mode === 'watch' ? rival.tip
           : 'WASD / stick to footprints · Tap court or hold E / SET + aim · Space / SWING · Q / LOB',
         primaryLabel: serving() ? 'SERVE' : 'SWING',
         secondaryLabel: 'LOB', guardLabel: 'SET',

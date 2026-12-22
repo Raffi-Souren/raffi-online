@@ -394,13 +394,13 @@ export function makeBuilderSet(lighting, atlas) {
  * Solid city surfaces, including opaque emission, use spatial bounds. Alpha
  * stays one mesh per district because splitting it changes transparent sort.
  */
-export function meshesFrom(set, materials, name = 'chunk') {
+export function meshesFrom(set, materials, name = 'chunk', { chunked = isOpaqueChunkingEnabled() } = {}) {
   const group = new THREE.Group()
   group.name = name
 
   // --- opaque (chunked when enabled) ---
   if (!set.opaque.isEmpty) {
-    if (isOpaqueChunkingEnabled()) {
+    if (chunked) {
       const built = buildChunkedOpaque(set.opaque, materials.opaque, name)
       for (const mesh of built) group.add(mesh)
     } else {
@@ -428,7 +428,7 @@ export function meshesFrom(set, materials, name = 'chunk') {
   // Emission writes depth like masonry, so it benefits from the same exact
   // spatial partition. A distant lamp must not submit every city sign.
   for (const key of ['emissive', 'alpha']) {
-    if (key === 'emissive' && !set[key].isEmpty && isOpaqueChunkingEnabled()) {
+    if (key === 'emissive' && !set[key].isEmpty && chunked) {
       for (const mesh of buildChunkedOpaque(set[key], materials[key], name, key)) group.add(mesh)
       continue
     }

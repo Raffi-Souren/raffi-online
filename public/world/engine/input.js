@@ -105,6 +105,24 @@ export function pollDialogPad() {
   return null
 }
 
+const PANEL_NAMES = { map: 'up', 'zoom-out': 'down', 'rotate-left': 'left', 'rotate-right': 'right' }
+let panelHeld = new Set()
+
+/**
+ * The same for a panel that needs directions and releases: { down, up, move }
+ * since the last look, with the stick and the D-pad both as left, right, up, down.
+ */
+export function pollPanelPad() {
+  const pad = currentPad()
+  const held = new Set([...pad.held].map((name) => PANEL_NAMES[name] || name))
+  if (Math.abs(pad.move.x) > 0.5) held.add(pad.move.x < 0 ? 'left' : 'right')
+  if (Math.abs(pad.move.y) > 0.5) held.add(pad.move.y < 0 ? 'down' : 'up')
+  const before = panelHeld
+  panelHeld = held
+  padHeld = pad.held
+  return { down: [...held].filter((name) => !before.has(name)), up: [...before].filter((name) => !held.has(name)), move: pad.move }
+}
+
 /** Reads the first standard gamepad and turns its buttons into presses and releases. */
 function pollPad() {
   const pad = currentPad()

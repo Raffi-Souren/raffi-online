@@ -25,7 +25,8 @@ const teaser = (prompt: string) => {
   return first.length < prompt.length ? first + " …" : first
 }
 const door = (session: LectureSession, app: LectureSession["app"], earned: boolean) =>
-  session.wall ? (earned ? "Back to the " : "Go to the ") + session.wall + " wall" : "Open " + doors[app]
+  session.wall ? (earned ? "Back to the " : "Go to the ") + session.wall + " wall"
+    : session.spot ? (earned ? "Back to " : "Go to ") + session.spot : "Open " + doors[app]
 
 // A mural card shows its wall: the outline to trace until you earn it, then
 // the print you signed there. Redraws when the World saves a new edition.
@@ -81,17 +82,18 @@ function Screening({ session }: { session: LectureSession }) {
             <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
               <a href={item.url} target="_blank" rel="noopener noreferrer" className={focus + " hover:underline"}
                 style={{ flex: "1 1 175px", minHeight: 44, overflowWrap: "anywhere", fontSize: 15, fontWeight: 700, color: blue }}>
-                <span style={{ display: "block", fontSize: 12, color: "#4c627a", fontWeight: 500 }}>{item.kind} · {item.source}</span>
+                <span style={{ display: "block", color: ink, fontWeight: 800 }}>{item.by}</span>
                 {item.title} <ArrowUpRight size={14} aria-label="Opens in a new tab" style={{ display: "inline" }} />
+                <span style={{ display: "block", fontSize: 12, color: "#4c627a", fontWeight: 500 }}>{item.kind} · {item.source}</span>
               </a>
               {video && <button type="button" className={focus + " hover:underline"} aria-expanded={!!open}
-                aria-label={(open ? "Close video" : "Watch in Notes") + " · " + item.title}
+                aria-label={(open ? "Close video" : "Watch in Notes") + " · " + item.by + " · " + item.title}
                 onClick={() => { if (isPlaying) pauseTrack(); setPlaying(open ? null : video) }}
                 style={{ minHeight: 44, display: "flex", gap: 6, alignItems: "center", fontSize: 13, fontWeight: 700, color: ink }}>
                 {open ? <X size={16} /> : <Play fill="currentColor" size={15} />} {open ? "Close video" : "Watch here"}
               </button>}
             </div>
-            {open && <iframe title={item.title} src={"https://www.youtube-nocookie.com/embed/" + video}
+            {open && <iframe title={item.by + " · " + item.title} src={"https://www.youtube-nocookie.com/embed/" + video}
               allow="encrypted-media; picture-in-picture; fullscreen" allowFullScreen
               style={{ display: "block", width: "100%", aspectRatio: "16/9", margin: "6px 0", border: 0, background: "#111" }} />}
           </div>
@@ -141,6 +143,7 @@ export default function LectureShelf({ onVisit }: { onVisit: VisitLesson }) {
       <header style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 8, padding: "12px 14px", color: "white", background: ink, borderRadius: "6px 6px 0 0" }}>
         <div style={{ flex: "1 1 140px" }}>
           <h2 style={{ fontWeight: 850, fontSize: 24, lineHeight: 1.15, letterSpacing: "-.035em" }}>Night School</h2>
+          <p style={{ fontSize: 14, lineHeight: 1.4, marginTop: 2 }}>Other people’s lectures, interviews and sets, curated by RAF.</p>
           <p role="status" style={{ color: "#e4edff", fontSize: 13, marginTop: 3 }}>
             {collected.length} of {LECTURES.length} cards · {finds} {finds === 1 ? "pick" : "picks"}
           </p>
@@ -182,8 +185,9 @@ export default function LectureShelf({ onVisit }: { onVisit: VisitLesson }) {
                 <li key={item.url} style={{ display: "flex", gap: 8, padding: "6px 0", borderTop: "1px dashed #c0cde0" }}>
                   <LockKeyhole size={13} aria-hidden style={{ flexShrink: 0, marginTop: 4, color: "#546785" }} />
                   <span>
+                    <span style={{ display: "block", fontWeight: 800 }}>{item.by}</span>
+                    <span style={{ display: "block", fontWeight: 600 }}>{item.title}</span>
                     <span style={{ display: "block", fontSize: 12, color: "#4c627a" }}>{item.kind} · {item.source}</span>
-                    <span style={{ fontWeight: 700 }}>{item.title}</span>
                   </span>
                 </li>
               ))}
@@ -238,7 +242,7 @@ export default function LectureShelf({ onVisit }: { onVisit: VisitLesson }) {
           </button>
         )
       })}
-      <p style={{ marginTop: 10, fontSize: 12, color: "#435776" }}>Progress stays in this browser. Find your cards in NOTES → Lectures.</p>
+      <p style={{ marginTop: 10, fontSize: 12, color: "#435776" }}>Progress stays in this browser. Find your cards in NOTES → Night School.</p>
     </section>
   )
 }

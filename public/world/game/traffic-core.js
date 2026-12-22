@@ -35,6 +35,25 @@ export function trafficEnvelope(archetypes, ids) {
   return { width: envelope.width || 1.9, length: envelope.length || 4.6 }
 }
 
+/**
+ * Park parallel to the kerb, only on a straight with room to pass in
+ * either direction. Keep the entire approach clear, including the space
+ * needed for a truck to pull back in before the intersection (tryPass).
+ */
+export function parkingPose(segment, spot, body, parking) {
+  const horizontal = segment.horizontal
+  const along = horizontal ? spot.x : spot.z
+  const a = horizontal ? segment.ax : segment.az
+  const b = horizontal ? segment.bx : segment.bz
+  if (along < Math.min(a, b) + parking.junctionClearance ||
+      along > Math.max(a, b) - parking.junctionClearance) return null
+  const side = Math.sign(horizontal ? spot.z - segment.az : spot.x - segment.ax) || 1
+  const offset = segment.halfWidth - body.width / 2 - parking.curbGap
+  return horizontal
+    ? { x: along, z: segment.az + side * offset, yaw: Math.PI / 2 }
+    : { x: segment.ax + side * offset, z: along, yaw: 0 }
+}
+
 /** Test the actual two lane centre lines; never invent a shifted safe route. */
 export function trafficSegmentClear(segment, cfg, body, clearPose) {
   if (!(segment.length > 0)) return false

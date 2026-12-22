@@ -3,6 +3,7 @@ import fs from 'node:fs'
 import test from 'node:test'
 import { claimTip, handoffTip, pickRequest, REQUEST_AFTER, REQUEST_GAP, REQUEST_TIP, REQUEST_WINDOW, scoreDrive, scoreHandoff } from '../game/courier-core.js'
 import { activateMissionRun, createMissionRun, stepMissionRun } from '../game/mission-core.js'
+import { createNight, relight, stepApproach } from '../game/blackout-core.js'
 
 const { missions } = JSON.parse(fs.readFileSync(new URL('../data/missions.json', import.meta.url)))
 const start = id => activateMissionRun(createMissionRun(missions.find(m => m.id === id)))
@@ -145,6 +146,28 @@ test('Failure, retries and other missions cannot inherit a pending tip', () => {
   assert.equal(claimTip(run), 0)
   assert.equal(scoreDrive(start('deal-clock'), car, tick).clean, 0)
   assert.equal(scoreDrive(start('blackout'), car, tick), null)
+})
+
+test('BLACKOUT uses the same rounded 15 mph as Deal Clock, even in reverse, without paying a handoff tip', () => {
+  for (const speed of [6.9, 7, -6.9, -7]) {
+    const run = start('blackout')
+    const { x, z, relay: id } = run.route.points[0]
+    const night = createNight([{ x, z, id }])
+    const approach = { ...car, x: x + 20, z, speed }
+    const clean = scoreDrive(start('deal-clock'), approach, tick).ready
+    assert.equal(scoreDrive(run, approach, tick), null)
+    stepApproach(night, approach)
+    stepApproach(night, { x, z, speed: 0 }) // braking at the cabinet can't undo a noisy approach
+    assert.equal(relight(night, id).quiet, clean)
+    const here = { mode: 'vehicle', x, z, speed: 0, compliance: 1 }
+    stepMissionRun(run, here, tick)
+    run.station.open = false
+    run.station.cleared = true
+    const point = stepMissionRun(run, here, 0).find(event => event.type === 'point')
+    assert.equal(point.index, 0)
+    assert.equal(scoreHandoff(run, point), undefined)
+    assert.equal(run.courier, undefined)
+  }
 })
 
 test('SLOW JAM: the engineer asks twice, a played request lifts comfort and adds to the tip', () => {

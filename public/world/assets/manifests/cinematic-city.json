@@ -21,14 +21,14 @@
     {
       "path": "engine/river-sky.js",
       "art": "Horizon, water tanks, lit windows, beacons and drifting cloud field",
-      "bytes": 6140,
-      "sha256": "1219785d8601d00a9ba378c9b6932f946af3d9267693d4390682c860fe558939"
+      "bytes": 7350,
+      "sha256": "981734999617323a25ab5c72d1614df78a14fb857b2a588a73cf080984f13960"
     },
     {
       "path": "engine/render.js",
       "art": "Rippled reflection and darkened asphalt shaders",
-      "bytes": 55642,
-      "sha256": "ba28499506308684ea949f584ad2ef39c7259eff79cadb6b39470dbdcefa4007"
+      "bytes": 57372,
+      "sha256": "6b84a06b832c727b34a298bada0c7fb22ef34d652c7967a84aa807d5ec934876"
     },
     {
       "path": "engine/puddles.js",
@@ -81,8 +81,8 @@
     {
       "path": "engine/resident-core.js",
       "art": "Resident clothing and silhouettes",
-      "bytes": 3144,
-      "sha256": "76bb4499d00c6b50892fbfe36d3d97822456986b637202f47564aa8901d8568b"
+      "bytes": 3285,
+      "sha256": "f882e92e526e892c448ea47cb97495dcda7dd0b2eb7d2099bfa2b48aa91c2dee"
     },
     {
       "path": "engine/resident-pose.js",

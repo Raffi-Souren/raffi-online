@@ -19,6 +19,8 @@ function nearCapacity(tier) {
 const FAR_REQUESTS = 2
 const fallAxis = new THREE.Vector3(), fallTurn = new THREE.Quaternion(), rollTurn = new THREE.Quaternion(), hipLift = new THREE.Vector3()
 const UP = new THREE.Vector3(0, 1, 0)
+/** The room someone belongs to, or null for the street. */
+const roomOf = source => source.userData.clubGuest ? 'club-floor' : source.userData.room || null
 const groundFrame = { origin: new THREE.Vector3(), right: new THREE.Vector3(), forward: new THREE.Vector3(), up: UP, hip: 0.95 }
 /** Standing hip height of a rig, in metres, from its pelvis (measured once, upright). */
 function hipHeight(rig) {
@@ -171,7 +173,7 @@ export async function createNearCharacters(scene, { tier = 'medium', surfaceRoot
     }).finally(() => { entry.pending = null })
   }
   function floorOffset(entry) {
-    if (entry.source.userData.clubGuest) return 0
+    if (roomOf(entry.source)) return 0
     const p = entry.source.position, cache = entry.floor
     if (Math.hypot(p.x - cache.x, p.z - cache.z) < .3 && Math.abs(p.y - cache.y) < .05) return cache.offset
     Object.assign(cache, { x: p.x, y: p.y, z: p.z, offset: 0 })
@@ -195,12 +197,12 @@ export async function createNearCharacters(scene, { tier = 'medium', surfaceRoot
     update(dt, state, camera = null, reducedMotion = false, chaseLens = false) {
       dt = Number.isFinite(dt) ? Math.max(0, Math.min(.1, dt)) : 0
       stats.active = stats.near = stats.far = stats.proxies = stats.triangles = stats.draws = stats.bones = stats.mixerUpdates = 0; stats.sources = []
-      const club = state.interior?.id === 'club-floor'
-      root.visible = (!state.interior || club) && !disposed
+      const room = state.interior ? state.interior.id || 'inside' : null
+      root.visible = !disposed
       if (disposed) return stats
       const sources = []
       scene.traverse(source => {
-        if ((!source.userData.clubGuest || club) && source.userData.rig === 'biped' && source.parent?.name !== 'player' && (ALLOWED.has(source.userData.arch) || source.userData.npcId)) sources.push(source)
+        if (roomOf(source) === room && source.userData.rig === 'biped' && source.parent?.name !== 'player' && (ALLOWED.has(source.userData.arch) || source.userData.npcId)) sources.push(source)
       })
       for (const entry of entries.values()) if (!sources.includes(entry.source)) removeEntry(entry)
       for (const source of sources) if (!entries.has(source)) createEntry(source, state.seed)
@@ -213,7 +215,7 @@ export async function createNearCharacters(scene, { tier = 'medium', surfaceRoot
         eyeLine.end.copy(camera.position)
       }
       const onScreen = source => {
-        if (!!source.userData.clubGuest !== club || !root.visible || !visible(source) || Math.hypot(source.position.x - state.player.x, source.position.z - state.player.z) > farDistance) return false
+        if (!root.visible || !visible(source) || Math.hypot(source.position.x - state.player.x, source.position.z - state.player.z) > farDistance) return false
         sphere.center.copy(source.position); sphere.center.y += .9; sphere.radius = 1.15
         return !camera || frustum.intersectsSphere(sphere)
       }

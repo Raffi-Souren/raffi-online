@@ -34,10 +34,12 @@ import { bumpReaction, landJab, scrapLine, startScrap, temperament } from '../ga
 import { KNOCKDOWN, knockdownLine, shouldKnockDown, startKnockdown, knockdownEnds } from '../game/knockdown-core.js'
 import { updatePropWobble } from './prop-wobble.js'
 import { impactDust, drawParticles } from './impact-particles.js'
-import { initTapes, tapesSnapshot, updateTapes } from '../game/tapes.js'
+import { foundTapes, initTapes, tapesSnapshot, updateTapes } from '../game/tapes.js'
+import { dialStops, nextStop } from '../game/tapes-core.js'
 import { initStreetStories, streetStoriesSnapshot, streetStoryContext, talkToStreetStory, updateStreetStories } from '../game/street-stories.js'
 import { buildAtlas } from '../gen/atlas.js'
 import { buildWorld } from '../gen/world.js'
+import { parkingPose, trafficBodiesOverlap, trafficEnvelope } from '../game/traffic-core.js'
 import { findOpenSpots } from '../gen/blocks.js'
 import { nearestRoad } from '../gen/roads.js'
 import { makeRng } from './state.js'
@@ -47,7 +49,7 @@ import {
   isBoardTrickActive,
 } from '../game/player.js'
 import {
-  initHud, updateHud, streetSnapshot, setCompliance, setRadio, setWaypoint, setObjective, getWaypoint, currentRoute,
+  initHud, updateHud, streetSnapshot, setCompliance, radioReads, setRadio, setWaypoint, setObjective, getWaypoint, currentRoute,
   setInteractionPrompt, toast,
 } from '../game/hud.js'
 import { initHudContext, updateHudContext } from '../game/hud-context.js'
@@ -56,20 +58,29 @@ import {
   isDialogueBlocking, dismissDialogue,
 } from '../game/dialogue.js'
 import {
-  initMissions, updateMissions, missionContext, patchContext, practicePatch, startMission,
-  focusFirstMission, missionSnapshot, startMissionById, confirmMissionBriefing,
+  initMissions, updateMissions, finaleOpen, dismissFinale, missionContext, patchContext, practicePatch, startMission,
+  focusFirstMission, pointToMission, missionSnapshot, startMissionById, confirmMissionBriefing,
   missionWantsAction, missionActionLabel, noteMissionKick, noteAimLane,
-  completeCrateQuest, failMissionForArrest, leaveMissionRoom, stationOpen,
+  completeCrateQuest, failMissionForArrest, leaveMissionRoom, stationOpen, workContext, askForWork,
 } from '../game/missions.js'
 import { shootoutCamera } from '../game/shootout-view.js'
-import { updateYardLoad } from '../game/yard-load.js'
+import { updateStations } from '../game/stations.js'
+import { initDominoes } from '../game/dominoes.js'
+import { initNeighbors } from '../game/bedford-neighbors.js'
+import { nightOn, playSong, songPulse } from '../game/blackout.js'
+import { waveOpen } from '../game/blackout-view.js'
+import { isPartySet, partyContext, partyView, playEncore, stepParty } from '../game/block-party.js'
+import { updateCityPower } from './city-power.js'
+import { panelOpen, panelView, updatePanel } from '../game/panel.js'
+import { digSnapshot, enterShop, initDig, shopSpotContext, updateDig, useShopSpot } from '../game/dig.js'
+import { initRegulars, regularContext, regularsSnapshot, takeOffer, talkToRegular, updateRegulars } from '../game/regulars.js'
 import { initSideActivities, updateSideActivities, sideActivityOpen } from '../game/side-activities.js'
 import { soundHorn } from '../game/npc-sim.js'
 import { initTraffic, updateTraffic, updateTrafficCabins, trafficSnapshot } from '../game/traffic.js'
 import { prepareDriver, beginDriverHandoff } from './driver-handoff.js'
 import { CRATE_QUEST_MESSAGE, crateQuestContext, isCrateQuestReturn } from '../game/crate-quest-core.js'
 import {
-  initInteriors, enterInterior, exitInterior, interiorDoorContext, interiorSnapshot, activeInterior,
+  initInteriors, enterInterior, exitInterior, interiorDoorContext, interiorSnapshot, activeInterior, interiorById,
 } from '../game/interiors.js'
 import {
   initCompliance, updateCompliance, setComplianceTier, complianceSnapshot, addHeat,
@@ -86,7 +97,8 @@ import { unlockAudio, updateAudio, setAudioActive, audioBeat, audioSnapshot, tog
 import { hostPlaysStation } from './audio-core.js'
 import { initWorldMap, showWorldMap, hideWorldMap, isWorldMapOpen } from '../game/world-map.js'
 import { initCheats, showCheats, hideCheats, cheatsOpen } from '../game/cheats.js'
-import { initPhone, showPhone, hidePhone, isPhoneOpen, setPhoneUnread } from '../game/phone.js'
+import { initPhone, showPhone, hidePhone, isPhoneOpen, setPhoneUnread, setNotesUnread } from '../game/phone.js'
+import { fieldNotesSnapshot, initFieldNotes, updateFieldNotes } from '../game/field-notes.js'
 import { initLabFronts, labFrontContext, labFrontsSnapshot } from '../game/lab-fronts.js'
 import { ARCADE, arcadeContext, arcadeStop } from '../game/arcade-core.js'
 import { initLastRecord, raceCabinetContext, lastRecordContext, openFlyerTag, isFlyerTagOpen, requestRace } from '../game/last-record.js'
@@ -129,11 +141,12 @@ import { HICKS_TAPE, readHicksTape } from '../game/hicks-tape-core.js'
 
 let hicks
 let pendingHicks = false
+let pendingCard = query.card
 const embedded = window.parent !== window
 const host = createHostActivity(!embedded || window.frameElement?.getAttribute('aria-hidden') !== 'true')
 let graphicsFailed = false
 const firstFrame = createFirstFrameGate(window, () => host.active, () => graphicsFailed)
-let boothAt = -Infinity
+let behindAt = -Infinity
 let actorBatcher = null
 let playerCharacter = null
 let nearCharacters = null
@@ -169,10 +182,20 @@ window.addEventListener('message', (event) => {
     }
     return
   }
+  if (embedded && value?.type === 'raffi-world:route-card' && typeof value.id === 'string' && Object.keys(value).length === 2) {
+    pendingCard = value.id
+    if (gameStarted) routeToCard()
+    return
+  }
   if (value && typeof value === 'object' && !Array.isArray(value) && Object.keys(value).length === 2 && value.type === 'raffi-world:host-audio' && typeof value.playing === 'boolean') { setHostMusicPlaying(value.playing); return }
   if (value && typeof value === 'object' && !Array.isArray(value) && Object.keys(value).length === 2 && value.type === 'raffi-world:radio-now' && typeof value.title === 'string' && value.title.length <= 140) {
     const station = data.radio?.stations?.[state.radio.stationIndex]
-    if (state.radio.on && station?.hostMixes) toast(`${station.id} — ${station.name} · ${value.title}`)
+    if (state.radio.on && station?.hostMixes) {
+      // The desktop chose, or carried a mix over: the dial follows it, unless you have already turned it on.
+      const tape = state.radio.tape === hostedTape && foundTapes().find((entry) => entry.title === value.title)
+      if (tape) { state.radio.tape = hostedTape = tape.id; setRadio(station) }
+      toast('TAPE — ' + value.title)
+    }
     return
   }
   if (!value || typeof value !== 'object' || Array.isArray(value) || Object.keys(value).length !== 2 || value.type !== 'raffi-world:activity' || typeof value.active !== 'boolean') return
@@ -342,26 +365,24 @@ function spawnParkedCars(scene, materials, atlas) {
   const perDistrict = device.mobile ? 3 : 5
   for (const district of data.world.districts) {
     const lots = world.districts.get(district.id)?.lots || []
-    const spots = findOpenSpots(district, lots, world.graph, data.world, perDistrict * 3, 'cars', 6)
+    const spots = findOpenSpots(district, lots, world.graph, data.world, perDistrict * 16, 'cars', 6)
     let placed = 0
+    let archetype, body
     for (const spot of spots) {
       if (placed >= perDistrict) break
       const { segment, distance } = nearestRoad(world.graph, spot.x, spot.z)
       if (!segment || segment.local || distance > 26) continue
-      // Park against the kerb, nose along the street.
-      const offset = segment.halfWidth - data.vehicles.parked.curbOffset
-      const side = segment.horizontal
-        ? Math.sign(spot.z - segment.az) || 1
-        : Math.sign(spot.x - segment.ax) || 1
-      const x = segment.horizontal ? spot.x : segment.ax + side * offset
-      const z = segment.horizontal ? segment.az + side * offset : spot.z
-      const yaw = segment.horizontal ? Math.PI / 2 : 0
-
-      // Each neighbourhood has a small deliberate first pass; weighted extras
-      // retain seeded variety. The track coupe is curated only in the yards.
-      const weighted = rng.weighted(weights)
-      const archetype = data.vehicles.parked.curated?.[district.id]?.[placed] || weighted
-      const v = spawnVehicle(scene, materials, atlas, archetype, x, z, yaw, rng.int(0, 999999))
+      // Consume one weighted pick per ride, even for curated models. A
+      // rejected berth must not change later cars, their seeds or paints.
+      if (!body) {
+        const weighted = rng.weighted(weights)
+        archetype = data.vehicles.parked.curated?.[district.id]?.[placed] || weighted
+        body = trafficEnvelope(data.vehicles.archetypes, [archetype])
+      }
+      const pose = parkingPose(segment, spot, body, data.vehicles.parked)
+      if (!pose || world.vehicles.some(other => trafficBodiesOverlap({ ...pose, ...body }, other))) continue
+      const v = spawnVehicle(scene, materials, atlas, archetype, pose.x, pose.z, pose.yaw, rng.int(0, 999999))
+      body = null
       if (v) {
         world.vehicles.push(v)
         placed++
@@ -416,33 +437,41 @@ function updateTransport(dt) {
 }
 
 function cycleStation(dir = 1) {
-  const stations = data.radio.stations.filter((s) => s.unlocked)
-  if (!stations.length) return
+  // A passenger's request is a race round the stations, so the tapes count as one there.
+  const tapes = state.mission.active === 'escort' ? [] : foundTapes().map((tape) => tape.id)
+  const stop = nextStop(dialStops(data.radio.stations, tapes), { index: state.radio.stationIndex, tape: state.radio.tape }, dir)
+  if (!stop) return
   state.radio.picked = true
-  const current = data.radio.stations[state.radio.stationIndex]
-  let i = stations.indexOf(current)
-  i = (i + dir + stations.length) % stations.length
-  const next = stations[i]
-  // BADCO FM plays through the desktop's player, so it keeps the host's focus.
+  const next = data.radio.stations[stop.index]
+  // A tape plays through the desktop's player, so it keeps the host's focus.
   if (!next.hostMixes) requestMusicFocus()
-  state.radio.stationIndex = data.radio.stations.indexOf(next)
+  state.radio.stationIndex = stop.index
+  if (stop.tape) state.radio.tape = stop.tape
   state.radio.on = true
   setRadio(next)
   // A station may override the world grade while it plays.
   if (next.grade && !state.grade.forced) requestGrade(next.grade)
-  toast(next.id + ' — ' + next.name)
+  toast(onDial(next))
 }
 
+const onDial = (station) => { const { id, name } = radioReads(station); return id + ' — ' + name }
+
 /**
- * BADCO FM: real BADCOMPANY mixes through the desktop's shared player. The
- * World only asks; the host plays the mix and reports its title. Opened on its
- * own page there is no host, and the station's synth plays instead.
+ * Your tapes: real BADCOMPANY mixes through the desktop's shared player. The
+ * World names the tape you tuned to; the host plays it and reports its title.
+ * Opened on its own page there is no host, and the station's synth plays instead.
  */
 let hostedMix = false
+let hostedTape = null
 let hostedVolume = null
 function syncHostedMix() {
   const station = data.radio?.stations[state.radio.stationIndex]
-  const want = host.active && !document.hidden && !graphicsFailed && !world.crateQuestActive && state.radio.on && hostPlaysStation(station, { hosted: window.parent !== window, storyPlayingMusic: state.storyPlayingMusic })
+  const want = host.active && !document.hidden && !graphicsFailed && !world.crateQuestActive && state.radio.on && !state.radio.blackout && hostPlaysStation(station, { hosted: window.parent !== window, storyPlayingMusic: state.storyPlayingMusic })
+  if (!want) hostedTape = null
+  else if (state.radio.tape && state.radio.tape !== hostedTape) {
+    hostedTape = state.radio.tape
+    window.parent.postMessage({ type: 'raffi-world:radio-tape', id: hostedTape }, location.origin)
+  }
   if (want !== hostedMix) {
     hostedMix = want
     hostedVolume = null
@@ -665,12 +694,13 @@ function openArcade(id, atCabinet = false) {
   window.parent.postMessage({ type: 'raffi-world:arcade', game: id }, location.origin)
 }
 
-function tuneStation(index) {
+function tuneStation(index, tape = null) {
   const station = data.radio.stations[index]
   if (!station?.unlocked) return
   state.radio.picked = true
   if (!station.hostMixes) requestMusicFocus()
   state.radio.stationIndex = index
+  if (tape) state.radio.tape = tape
   state.radio.on = true
   setRadio(station)
   if (station.grade && !state.grade.forced) requestGrade(station.grade)
@@ -857,7 +887,7 @@ function onRideMounted(vehicle) {
     state.radio.on = true
     if (!remembered.hostMixes) requestMusicFocus()
     setRadio(remembered)
-    toast(remembered.id + ' — ' + remembered.name)
+    toast(onDial(remembered))
   }
   // Choosing a crib ride begins navigation. Mounting a mission loaner must
   // preserve the active stop and an explicit map choice, including park/print pins.
@@ -1139,6 +1169,11 @@ async function boot() {
           cam.manualFootLook = true
         }
       }
+      if (room.spec.id === 'b-side') {
+        void enterShop()
+        // Eyes up: the shop is worth seeing from the door.
+        cam.desiredPitch = cam.pitch = 0.2
+      }
       if (room.spec.id === 'club-floor') enterClub(room, materials, atlas, missionSnapshot().completed.includes('set-time'))
     },
     onExit: (room) => {
@@ -1147,11 +1182,27 @@ async function boot() {
         cam.target.set(state.player.x, state.player.y, state.player.z)
         streetView = null
       }
+      // Cut to the street rather than swinging out to it from the room.
+      cam.target.set(state.player.x, state.player.y + (data.world.camera.footFocusHeight ?? 1.45), state.player.z)
       if (room.spec.id === 'club-floor') leaveClub()
       const d = districtAt(state.player.x, state.player.z)
       if (d) { state.district = d.id; bus.emit('district', d) }
     },
   })
+  initDig({
+    facts: () => {
+      const { active, completed, collected = [] } = missionSnapshot(), hour = currentHour()
+      return { small: device.mobile || device.touch, done: completed.includes('crate-dig'), parts: active === 'crate-dig' ? collected : [], night: state.grade.forced === 'night' || hour < 6.5 || hour >= 19, busy: !!workContext() }
+    },
+  })
+  // After the rooms, since some of them are indoors.
+  initFieldNotes({ unreadChanged: setNotesUnread })
+  initRegulars({
+    scene: gfx.scene, materials, atlas, room: (id) => interiorById(id)?.group,
+    facts: () => { const { active, completed } = missionSnapshot(); return { active, completed } },
+  })
+  initDominoes()
+  initNeighbors()
   initMissions({
     scene: gfx.scene,
     materials,
@@ -1205,7 +1256,7 @@ async function boot() {
       setPaused(false)
     },
     route: site => {
-      if (state.mission.active || state.interior || gigSnapshot() || world.transitBusy || hicks?.active() || hicks?.streets?.active() || river.active) return false
+      if (!freeToRoute()) return false
       world.atSchool = false
       setWaypoint(site.at, site.name, 'map')
       setObjective('NIGHT SCHOOL · ' + site.short.toUpperCase())
@@ -1308,7 +1359,7 @@ async function boot() {
     /** The route the minimap is drawing to the current waypoint. */
     route: currentRoute,
     tapes: tapesSnapshot,
-    streetStories: streetStoriesSnapshot, wardrobe: wardrobeSnapshot, street: streetSnapshot, storefronts: storefrontsSnapshot, shops: shopsSnapshot, upstate: upstateSnapshot, dj: djSnapshot, endSet, carDamage: carDamageSnapshot, crashCar: debugCrashCar, carHits: carHitCount, setTime: setTimeSnapshot, playSetTime: debugPlaySetTime, pressSetTime: debugSetTimePress,
+    streetStories: streetStoriesSnapshot, regulars: regularsSnapshot, fieldNotes: fieldNotesSnapshot, wardrobe: wardrobeSnapshot, street: streetSnapshot, storefronts: storefrontsSnapshot, shops: shopsSnapshot, upstate: upstateSnapshot, dj: djSnapshot, endSet, carDamage: carDamageSnapshot, crashCar: debugCrashCar, carHits: carHitCount, setTime: setTimeSnapshot, playSetTime: debugPlaySetTime, pressSetTime: debugSetTimePress,
     labFronts: labFrontsSnapshot,
     arcadeStops: () => embedded ? ARCADE.map(stop => ({ ...stop })) : [],
     life: lifeSnapshot,
@@ -1397,6 +1448,21 @@ async function boot() {
   }
 }
 
+const freeToRoute = () => !(state.mission.active || state.interior || gigSnapshot() || world.transitBusy || hicks?.active() || hicks?.streets?.active() || river.active)
+
+/** A card on the desktop's study shelf sends you to the job or the person who teaches it. */
+function routeToCard() {
+  const { jobs, notes } = data['field-notes']
+  const note = notes.find((item) => item.card === pendingCard)
+  pendingCard = null
+  if (!note) return
+  if (!freeToRoute()) return toast('Finish your activity and step outside first.', 4)
+  if (pointToMission(Object.keys(jobs).find((id) => jobs[id].note === note.id))) return
+  const { at, to } = note.next.find((step) => step.at)
+  setWaypoint(at, to, 'map')
+  setObjective('GO TO · ' + to)
+}
+
 function startTapeRace() {
   pendingHicks = false
   if (state.paused || !hicks.available() || sideActivityOpen() || isStoryOpen() || isKeeperOpen()) {
@@ -1439,6 +1505,7 @@ function startGame() {
   if (d) bus.emit('district', d)
   if (!query.auto && !pendingHicks) toast(device.touch ? 'Left thumb: move · Drag the view: look · Pinch: zoom' : 'WASD move · Drag to look · E interact · R radio · P phone', 4.5)
   if (pendingHicks) startTapeRace()
+  else if (pendingCard) routeToCard()
   else if (world.atSchool) {
     setWaypoint(null)
     setObjective('NIGHT SCHOOL · ' + world.atSchool.short.toUpperCase())
@@ -1533,13 +1600,40 @@ function updateFootControls(enabled, ctx, skating) {
   if (els.jump.textContent !== label) els.jump.textContent = label
 }
 
+/**
+ * The scene behind a panel or the decks, from its own camera. The hands and
+ * the sound run on every frame; the picture is budgeted separately, leaving
+ * the quality governor on the street clock.
+ */
+function drawBehind(from, now, aspect, fullRate = false) {
+  if (!fullRate && now - behindAt < (aspect < 1 ? 65 : 45)) return
+  const view = from()
+  if (!view) return
+  const wasVisible = playerCharacter?.model.visible
+  if (playerCharacter) playerCharacter.model.visible = false
+  try {
+    // Pausing for a relay bypasses the street camera's visibility pass.
+    // Re-evaluate the neighborhood from the aerial lens, including on a skip.
+    if (world.cityRoot && !state.interior) {
+      view.updateMatrixWorld(true)
+      updateOpaqueFogCull(view, world.cityRoot)
+    }
+    nearCharacters?.update(Math.min(0.1, (now - behindAt) / 1000), state, view, cam.reducedMotion)
+    actorBatcher?.update(view)
+    renderFrame(view)
+    behindAt = now
+  } finally {
+    if (playerCharacter) playerCharacter.model.visible = wasVisible
+  }
+}
+
 function loop(now) {
   requestAnimationFrame(loop)
 
   const realDt = Math.max(0, (now - last) / 1000)
   const dt = Math.min(realDt, 0.05)
   last = now
-  // Every frame, paused or not: tuning BADCO FM on the phone plays at once, and a hidden World stops it.
+  // Every frame, paused or not: picking a tape on the phone plays it at once, and a hidden World stops it.
   syncHostedMix()
   if (!host.active || graphicsFailed || document.hidden || world.crateQuestActive || river.active) { simulation.reset(); previousPlayer = null; renderPoses.reset(); return }
   state.stats.frameMs = realDt * 1000
@@ -1554,9 +1648,17 @@ function loop(now) {
   const aspect = els.canvas.clientWidth / Math.max(els.canvas.clientHeight, 1)
 
   updateLoftKeeper(state.paused ? 0 : dt, player.traversal?.route)
-  if (stationOpen()) {
+  if (panelOpen()) {
     simulation.reset()
-    updateYardLoad(realDt)
+    updatePanel(realDt)
+    drawBehind(() => panelView(aspect), now, aspect, waveOpen())
+    updateAudio({ dialogue: false, vehicle: null })
+    endInputFrame()
+    return
+  }
+  if (stationOpen() && !isSetTimeOpen()) {
+    simulation.reset()
+    updateStations(realDt)
     updateAudio({ dialogue: true, vehicle: null })
     endInputFrame()
     return
@@ -1589,27 +1691,22 @@ function loop(now) {
     simulation.reset()
     updateSetTime()
     const floor = liveFloor()
-    // The hands and audio run on every frame. Budget the optional reverse
-    // angle separately, leaving the quality governor on the street clock.
-    if (floor && state.interior?.id === 'club-floor' && now - boothAt >= (aspect < 1 ? 65 : 45)) {
-      const booth = boothView(activeInterior(), floor, aspect)
-      const wasVisible = playerCharacter.model.visible
-      playerCharacter.model.visible = false
-      try {
-        nearCharacters?.update(Math.min(.1, (now - boothAt) / 1000), state, booth, cam.reducedMotion)
-        actorBatcher?.update(booth)
-        renderFrame(booth)
-        boothAt = now
-      } finally {
-        playerCharacter.model.visible = wasVisible
-      }
-    }
+    if (floor && state.interior?.id === 'club-floor') drawBehind(() => boothView(activeInterior(), floor, aspect), now, aspect)
+    else if (floor && isPartySet()) drawBehind(() => partyView(floor, aspect), now, aspect)
     updateAudio({ dialogue: false, vehicle: null })
     endInputFrame()
     return
   }
 
   updateInput(state.mode, player.vehicle?.kind || null)
+  // The Engineer waits for the player to turn over the tape. Do not consume
+  // the same tap as NEXT or let an unseen line type under the end card.
+  if (finaleOpen()) {
+    simulation.reset()
+    if (consume('action') || consume('primary') || consume('space') || consume('pause')) dismissFinale()
+    endInputFrame()
+    return
+  }
 
   updateSports()
   updatePrintStudio(dt)
@@ -1658,11 +1755,15 @@ function loop(now) {
     // is a distinct input from keyboard E, so it can never eject the rider.
     const aboveStreet = onUpperLevel(state)
     const door = interiorDoorContext()
+    // Whoever has work for you is not also here to chat.
+    const work = workContext()
     const offer = missionContext(door)
+    // At the decks, B-Side’s door also covers the last metre of the party.
+    const atDecks = work && nightOn()
     const ctx = aboveStreet
       ? contextAction([], player.traversal.grounded ? [loftKeeperContext()] : [])
       : ['club-floor', 'mainframe', 'pitch'].includes(state.interior?.id) ? contextAction([], [state.interior.id === 'club-floor' && clubContext(), patchContext(), door])
-      : contextAction(world.vehicles, [recordShopQuest(), world.school.context(), storyContext(), sportsContext(), printStudioContext(), offer, transitAction(), offer?.atDoor ? null : door, labFrontContext(), newsstandContext(), storefrontContext(), shopContext(), digContext(), boothContext(), gigContext(), coffeeContext(), streetStoryContext(), lastRecordContext(), raceCabinetContext(arcadeContext(state, embedded)), riverContext(state, world.riverStop)])
+      : contextAction(world.vehicles, [work, work ? null : partyContext(), work ? null : regularContext(), recordShopQuest(), world.school.context(), storyContext(), sportsContext(), printStudioContext(), offer, transitAction(), offer?.atDoor || atDecks ? null : door, labFrontContext(), newsstandContext(), storefrontContext(), shopContext(), shopSpotContext(), digContext(), boothContext(), gigContext(), coffeeContext(), work ? null : streetStoryContext(), lastRecordContext(), raceCabinetContext(arcadeContext(state, embedded)), riverContext(state, world.riverStop)])
     const controls = player.vehicle?.controls
     const dialogueBlocking = isDialogueBlocking()
     const missionAction = missionActionLabel()
@@ -1744,8 +1845,8 @@ function loop(now) {
         else if (ctx.kind === 'print-studio') openPrintStudio()
         else if (ctx.kind === 'mission') startMission(ctx.target)
         else if (ctx.kind === 'crate-quest') openCrateQuest()
-        else if (ctx.kind === 'interior-enter') enterInterior(ctx.target)
-        else if (ctx.kind === 'interior-exit') leaveMissionRoom()
+        else if (ctx.kind === 'interior-enter') enterInterior(ctx.target, { door: ctx.door })
+        else if (ctx.kind === 'interior-exit') leaveMissionRoom(ctx.door)
         else if (ctx.kind === 'patch') practicePatch()
         else if (ctx.kind === 'lab-door') openLabRoom(ctx.target)
         else if (ctx.kind === 'arcade') openArcade(ctx.target, true)
@@ -1755,6 +1856,19 @@ function loop(now) {
         else if (ctx.kind === 'gig') { const problem = startGig(ctx.target); if (problem) toast(problem, 3) }
         else if (ctx.kind === 'coffee') buyCoffee()
         else if (ctx.kind === 'street-story') talkToStreetStory(ctx.target)
+        else if (ctx.kind === 'work') askForWork(ctx.target)
+        else if (ctx.kind === 'party-encore') playEncore()
+        else if (ctx.kind === 'b-side') useShopSpot(ctx.target)
+        else if (ctx.kind === 'regular') talkToRegular(ctx.target)
+        else if (ctx.kind === 'regular-offer') {
+          // Retire just the pin we followed. Keep another errand en route.
+          const pin = getWaypoint()
+          if (pin?.source === 'map' && pin.x === ctx.x && pin.z === ctx.z) {
+            setWaypoint(null)
+            setObjective('')
+          }
+          takeOffer(ctx.target)
+        }
         else if (ctx.kind === 'shop') openShopPanel(ctx.target)
         else if (ctx.kind === 'train') void rideTrain('up')
         else if (ctx.kind === 'train-back') void rideTrain('home')
@@ -1767,7 +1881,7 @@ function loop(now) {
     }
 
     // The parent now owns input; do not advance actors or mission clocks on this frame.
-    if (stationOpen() || isSetTimeOpen() || world.crateQuestActive || world.school.active || river.active || isStoryOpen() || isSportsOpen() || isPrintStudioOpen() || isKeeperOpen()) {
+    if (panelOpen() || stationOpen() || isSetTimeOpen() || world.crateQuestActive || world.school.active || river.active || isStoryOpen() || isSportsOpen() || isPrintStudioOpen() || isKeeperOpen()) {
       endInputFrame()
       return
     }
@@ -1781,6 +1895,8 @@ function loop(now) {
       // Pole sways run on simulation time, so they pause and settle with the game.
       updateFeel(dt)
       updateTransport(dt)
+      stepParty(dt)
+      if (nightOn()) updateCityPower(dt, state.player, cam.reducedMotion ? 0 : songPulse())
       if (!world.transitBusy && !state.interior) {
         updateTraffic(dt)
         updateCoastingCars(dt, world.collision)
@@ -1794,11 +1910,14 @@ function loop(now) {
           updateTapes()
           updateStreetStories(dt)
         }
+        updateRegulars(dt)
+        updateDig(dt, missionSnapshot().active === 'crate-dig' && !stationOpen())
+        if (nightOn() && !stationOpen() && !isSetTimeOpen()) playSong()
         updateLife(dt, state.mode === 'vehicle' ? player.vehicle?.kind || 'car' : null)
         updateGigs(dt)
       }
 
-      if (!world.transitBusy && !isDialogueBlocking()) { updateMissions(dt); updateSideActivities(dt) }
+      if (!world.transitBusy && !isDialogueBlocking()) { updateMissions(dt); updateFieldNotes(); updateSideActivities(dt) }
       if (stationOpen()) return false
       if (!world.transitBusy) updateCompliance(dt)
       if (!world.transitBusy) updateCarDamage(dt)

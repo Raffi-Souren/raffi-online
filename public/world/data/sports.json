@@ -6,7 +6,7 @@
     "tennis": {
       "label": "Tennis",
       "metric": "Longest rally",
-      "description": "First to 3 points. Jules feeds you two to start. The ring marks the bounce. Move to the footprints, hold E / SET and aim left or right. Hit Space / SWING with the ball out front, or Q / LOB for height. Pull Jules wide and watch for her planted foot. The line opens up. Each return builds your rally."
+      "description": "First to 3 points. Beat each regular to meet the next. Follow the footprints, hold E / SET to aim or tap the court. Hit Space / SWING out front, or Q / LOB for height."
     },
     "soccer": {
       "label": "Pickup soccer",
@@ -16,7 +16,7 @@
     "boxing": {
       "label": "Friendly boxing",
       "metric": "Defenses + counters",
-      "description": "Friendly scored sparring. Jules throws two jabs, then goes to the body. Her gloves glow on the wind-up and turn green when it is time to guard. A timed guard or a sidestep opens a counter worth two. Her body shot leaves her open longest."
+      "description": "Friendly scored sparring at the Waterfront Boxing Club. Read the gloves: guard when they turn green, slip sideways when they turn blue. A good answer opens your partner up, and that is when combinations land. Beat one partner and the next wants a round."
     }
   }
 }

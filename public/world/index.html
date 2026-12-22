@@ -8,10 +8,16 @@
 <link rel="icon" href="./icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="./style.css">
 <link rel="stylesheet" href="./cypher.css">
+<link rel="stylesheet" href="./game/panel.css">
+<link rel="stylesheet" href="./game/bedford-neighbors.css">
+<link rel="stylesheet" href="./game/dominoes.css">
+<link rel="stylesheet" href="./game/field-notes.css">
 <link rel="stylesheet" href="./game/signal.css">
 <link rel="stylesheet" href="./game/yard-load.css">
 <link rel="stylesheet" href="./game/courier.css">
 <link rel="stylesheet" href="./game/pressing.css">
+<link rel="stylesheet" href="./game/dig.css">
+<link rel="stylesheet" href="./game/relays.css">
 <link rel="stylesheet" href="./game/shootout-view.css">
 <link rel="stylesheet" href="./game/loft-keeper.css">
 <link rel="stylesheet" href="./game/night-school.css">
@@ -341,11 +347,15 @@
   </div>
 
   <!-- ================= END CARD ================= -->
-  <div id="end-card" class="hidden" role="dialog" aria-label="Finale">
-    <div class="end-line">BACK OUTSIDE</div>
-    <div id="end-label">YOU LOST THEM AT THE BRIDGE</div>
-    <div class="end-note">Power's back. Nobody will mention this again.</div>
-    <div class="end-hint">TAP TO CONTINUE</div>
+  <div id="end-card" class="hidden" role="dialog" aria-modal="true" aria-label="Blackout · Lights on">
+    <div class="end-line">LIGHTS ON</div>
+    <div class="master-tape">
+      <div id="end-label">UNION ST STRUT</div>
+      <div class="master-reels" aria-hidden="true"></div>
+      <div class="master-date">BEDFORD ST. &nbsp; / &nbsp; 13 JUL 1977</div>
+    </div>
+    <div class="end-note"></div>
+    <button type="button" class="end-hint">TURN THE TAPE OVER</button>
   </div>
 
   <div id="graphics-error" class="hidden" role="alertdialog" aria-modal="true" aria-labelledby="graphics-error-title" aria-describedby="graphics-error-message graphics-save-status">

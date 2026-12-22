@@ -8,10 +8,11 @@ import WindowShell, { useWindowActivity } from "../../components/ui/WindowShell"
 import WorldArcade, { isArcadeId, type ArcadeEntry, type ArcadeId } from "./WorldArcade"
 import GameShelfNav from "./GameShelfNav"
 import { useAudio } from "../context/AudioContext"
-import { BADCOMPANY_MIXES } from "@/data/audio-library"
+import { BADCOMPANY_MIXES, type Track } from "@/data/audio-library"
+import { pickWorldMix, readFoundTapes } from "@/lib/world-mix"
 import { getLabPost, type LabSlug } from "@/data/lab"
-import { isWall, receiveWallEdition, selectLecture, unlockLecture } from "@/lib/lectures"
-import type { LectureId } from "@/data/lectures"
+import { isWall, receiveFieldNote, receiveWallEdition, selectLecture, unlockLecture } from "@/lib/lectures"
+import { LECTURES, type LectureId } from "@/data/lectures"
 import { validateSprintChallenge, type SprintChallenge, type SprintResult } from "@/lib/kart-race"
 
 const CrateQuestGame = dynamic(() => import("./CrateQuestGame"), {
@@ -27,8 +28,9 @@ interface RaffiWorldWindowProps {
   inRoom: boolean
   fromWindow?: boolean
   hicksRequest: number
-  firstWall?: LectureId
-  wallRequest?: { id: LectureId }
+  /** A study card earned in the World: where a first visit starts, or a trip in an open one. */
+  firstCard?: LectureId
+  cardRequest?: { id: LectureId }
   /** The iframe stays mounted when hidden so reopening preserves the run. */
   isOpen: boolean
   onClose: () => void
@@ -43,7 +45,7 @@ interface RaffiWorldWindowProps {
 const WORLD_SRC = "/world/index.html"
 const FORWARDED_WORLD_PARAMS = ["entry", "wall", "debug", "auto", "seed", "to", "grade", "district", "hour", "lowfi", "quality", "tier"]
 
-function resolveWorldSrc(fromWindow: boolean, firstWall?: LectureId) {
+function resolveWorldSrc(fromWindow: boolean, firstCard?: LectureId) {
   if (typeof window === "undefined") return WORLD_SRC
   const incoming = new URLSearchParams(window.location.search)
   const forwarded = new URLSearchParams()
@@ -52,10 +54,10 @@ function resolveWorldSrc(fromWindow: boolean, firstWall?: LectureId) {
     const value = incoming.get(key)
     if (value !== null) forwarded.set(key, value)
   }
-  if (isWall(firstWall)) {
+  if (isWall(firstCard)) {
     forwarded.set("entry", "school")
-    forwarded.set("wall", firstWall)
-  }
+    forwarded.set("wall", firstCard)
+  } else if (firstCard) forwarded.set("card", firstCard)
   const query = forwarded.toString()
   return query ? `${WORLD_SRC}?${query}` : WORLD_SRC
 }
@@ -63,9 +65,9 @@ function resolveWorldSrc(fromWindow: boolean, firstWall?: LectureId) {
 // The strip above an immersive World that holds the floating Back and window controls.
 const IMMERSIVE_STRIP = "calc(env(safe-area-inset-top, 0px) + 60px)"
 
-export default function RaffiWorldWindow({ isOpen, onClose, onOpenShelf, cheatRequest, onOpenLab, onOpenLectures, inRoom, fromWindow = false, firstWall, wallRequest, hicksRequest }: RaffiWorldWindowProps) {
+export default function RaffiWorldWindow({ isOpen, onClose, onOpenShelf, cheatRequest, onOpenLab, onOpenLectures, inRoom, fromWindow = false, firstCard, cardRequest, hicksRequest }: RaffiWorldWindowProps) {
   // Resolve once: changing iframe src would restart the game.
-  const [src] = useState(() => resolveWorldSrc(fromWindow, firstWall))
+  const [src] = useState(() => resolveWorldSrc(fromWindow, firstCard))
   const [compact, setCompact] = useState(false)
   // A phone held sideways: the window's title bar, shelf bar and the taskbar left the
   // game about 250px of height, and its touch buttons ran into each other. There the
@@ -119,6 +121,8 @@ export default function RaffiWorldWindow({ isOpen, onClose, onOpenShelf, cheatRe
   const volumeRef = useRef(volume)
   volumeRef.current = volume
   const nextMixRef = useRef(0)
+  /** The found tape the World is tuned to, when the player chose one. */
+  const wantedTapeRef = useRef<string | null>(null)
   const currentTrackRef = useRef(currentTrack)
   currentTrackRef.current = currentTrack
 
@@ -134,13 +138,14 @@ export default function RaffiWorldWindow({ isOpen, onClose, onOpenShelf, cheatRe
   const [frameLoaded, setFrameLoaded] = useState(false)
   // A new object represents a new map request, including a repeat trip.
   // Keep a paused arcade game or crate hunt intact until the player returns.
-  const handledWall = useRef<typeof wallRequest>()
+  const handledCard = useRef<typeof cardRequest>()
   useEffect(() => {
-    if (!wallRequest || handledWall.current === wallRequest || !isWall(wallRequest.id)) return
+    if (!cardRequest || handledCard.current === cardRequest) return
     if (isOpen && (!frameLoaded || !active || inRoom || arcade || questOpen)) return
-    handledWall.current = wallRequest
-    if (isOpen) iframeRef.current?.contentWindow?.postMessage({ type: "raffi-world:route-wall", id: wallRequest.id }, window.location.origin)
-  }, [active, arcade, frameLoaded, inRoom, isOpen, questOpen, wallRequest])
+    handledCard.current = cardRequest
+    const type = isWall(cardRequest.id) ? "raffi-world:route-wall" : "raffi-world:route-card"
+    if (isOpen) iframeRef.current?.contentWindow?.postMessage({ type, id: cardRequest.id }, window.location.origin)
+  }, [active, arcade, cardRequest, frameLoaded, inRoom, isOpen, questOpen])
   const handledHicks = useRef(0)
   const [resumeNotice, setResumeNotice] = useState(0)
   useEffect(() => {
@@ -205,6 +210,20 @@ export default function RaffiWorldWindow({ isOpen, onClose, onOpenShelf, cheatRe
     }
   }, [worldMixWaiting, needsTap, resumeTrack])
 
+  const playWorldMix = useCallback((mix: Track, shelf: readonly Track[]) => {
+    worldMixRef.current = mix.id
+    setPlaylist([...shelf])
+    playTrack(mix, "world")
+    iframeRef.current?.contentWindow?.postMessage({ type: "raffi-world:radio-now", title: mix.title.slice(0, 140) }, window.location.origin)
+  }, [playTrack, setPlaylist])
+  // A mix runs out and the next tape follows: the dial in the World moves with it.
+  useEffect(() => {
+    if (!currentTrack || !worldMixRef.current || worldMixRef.current === currentTrack.id) return
+    if (!BADCOMPANY_MIXES.some((mix) => mix.id === currentTrack.id)) return
+    worldMixRef.current = currentTrack.id
+    iframeRef.current?.contentWindow?.postMessage({ type: "raffi-world:radio-now", title: currentTrack.title.slice(0, 140) }, window.location.origin)
+  }, [currentTrack])
+
   useEffect(() => {
     const receive = (event: MessageEvent) => {
       if (event.origin !== window.location.origin || event.source !== iframeRef.current?.contentWindow) return
@@ -223,14 +242,15 @@ export default function RaffiWorldWindow({ isOpen, onClose, onOpenShelf, cheatRe
           carriedIntoRoom.current = null
           return
         }
-        const mix = playing && BADCOMPANY_MIXES.some((entry) => entry.id === playing.id)
-          ? playing
-          : BADCOMPANY_MIXES[nextMixRef.current++ % BADCOMPANY_MIXES.length]
-        worldMixRef.current = mix.id
+        const { mix, shelf } = pickWorldMix(BADCOMPANY_MIXES, { wanted: wantedTapeRef.current, playing: playing?.id, found: readFoundTapes(), turn: nextMixRef.current++ })
         if (worldBaseVolumeRef.current === null) worldBaseVolumeRef.current = volumeRef.current
-        setPlaylist(BADCOMPANY_MIXES)
-        playTrack(mix, "world")
-        iframeRef.current?.contentWindow?.postMessage({ type: "raffi-world:radio-now", title: mix.title.slice(0, 140) }, window.location.origin)
+        playWorldMix(mix, shelf)
+      }
+      if (event.data.type === "raffi-world:radio-tape" && typeof event.data.id === "string") {
+        // Sent just before "play", and again whenever the dial moves to another tape.
+        wantedTapeRef.current = event.data.id
+        const { mix, shelf } = pickWorldMix(BADCOMPANY_MIXES, { wanted: event.data.id, playing: worldMixRef.current, found: readFoundTapes(), turn: 0 })
+        if (worldMixRef.current && worldMixRef.current !== mix.id) playWorldMix(mix, shelf)
       }
       if (event.data.type === "raffi-world:radio-mix" && event.data.action === "stop") {
         if (inRoom) carriedIntoRoom.current = worldMixRef.current
@@ -238,6 +258,7 @@ export default function RaffiWorldWindow({ isOpen, onClose, onOpenShelf, cheatRe
         if (worldBaseVolumeRef.current !== null) setVolume(worldBaseVolumeRef.current)
         worldBaseVolumeRef.current = null
         worldMixRef.current = null
+        wantedTapeRef.current = null
       }
       if (event.data.type === "raffi-world:radio-volume" && typeof event.data.volume === "number" && Number.isFinite(event.data.volume) && event.data.volume >= 0 && event.data.volume <= 1 && worldBaseVolumeRef.current !== null) {
         setVolume(worldBaseVolumeRef.current * event.data.volume)
@@ -253,9 +274,13 @@ export default function RaffiWorldWindow({ isOpen, onClose, onOpenShelf, cheatRe
         }
       }
       if (isOpen && active && !questOpen && !arcade) {
-        if (event.data.type === "raffi-world:lecture") receiveWallEdition(event.data.wall?.id, event.data.wall?.edition)
-        if (event.data.type === "raffi-world:open-lectures" && isWall(event.data.id)) {
-          selectLecture(event.data.id)
+        if (event.data.type === "raffi-world:lecture") {
+          if (event.data.note) receiveFieldNote(event.data.note)
+          else receiveWallEdition(event.data.wall?.id, event.data.wall?.edition)
+        }
+        const card = event.data.type === "raffi-world:open-lectures" && LECTURES.find(s => s.app === "world" && s.id === event.data.id)
+        if (card) {
+          selectLecture(card.id)
           onOpenLectures?.()
         }
         if (event.data.type === "raffi-world:arcade" && event.data.game === "menu") enterBar()
@@ -270,7 +295,7 @@ export default function RaffiWorldWindow({ isOpen, onClose, onOpenShelf, cheatRe
     }
     window.addEventListener("message", receive)
     return () => window.removeEventListener("message", receive)
-  }, [isOpen, active, questOpen, arcade, enterBar, inRoom, pauseTrack, playTrack, setPlaylist, setVolume, onOpenLectures])
+  }, [isOpen, active, questOpen, arcade, enterBar, inRoom, pauseTrack, playWorldMix, setVolume, onOpenLectures])
 
   // A different desktop track takes ownership back, with its original volume.
   useEffect(() => {

@@ -7,7 +7,7 @@ globalThis.matchMedia = () => ({ matches: false })
 globalThis.window = { devicePixelRatio: 1 }
 globalThis.screen = { width: 1280, height: 720 }
 
-const { TAPES_KEY, collectTape, readFound, tapeInReach, writeFound } = await import('../game/tapes-core.js')
+const { TAPES_KEY, collectTape, dialStops, nextStop, readFound, tapeInReach, writeFound } = await import('../game/tapes-core.js')
 const { newYorkHour, clockText } = await import('../engine/state.js')
 const { hostPlaysStation } = await import('../engine/audio-core.js')
 
@@ -78,6 +78,21 @@ test('reach picks the nearest unfound tape within the radius', () => {
   assert.equal(tapeInReach(list, new Set(['b']), 0.9, 0, 1.4).id, 'a')
   assert.equal(tapeInReach(list, new Set(['a', 'b']), 0.9, 0, 1.4), null)
   assert.equal(tapeInReach(list, new Set(), 5, 5, 1.4), null)
+})
+
+test('every tape you have found is its own stop on the dial, the newest first', () => {
+  const stations = [{ id: 'A', unlocked: true }, { id: 'B', unlocked: false }, { id: 'T', unlocked: true, hostMixes: true }]
+  assert.deepEqual(dialStops(stations, []), [{ index: 0, tape: null }, { index: 2, tape: null }], 'BADCO FM is one stop with nothing chosen')
+  const stops = dialStops(stations, ['bc-1', 'bc-2', 'bc-3'])
+  assert.deepEqual(stops.map((stop) => stop.tape), [null, 'bc-3', 'bc-2', 'bc-1'])
+  // R goes all the way round and comes back to where it started.
+  const heard = []
+  let at = { index: 0, tape: 'bc-2' } // the tape from an earlier turn of the dial stays behind
+  for (let i = 0; i < 5; i++) { at = nextStop(stops, at); heard.push(at.tape || stations[at.index].id) }
+  assert.deepEqual(heard, ['bc-3', 'bc-2', 'bc-1', 'A', 'bc-3'])
+  assert.deepEqual(nextStop(stops, { index: 0 }, -1), { index: 2, tape: 'bc-1' })
+  assert.deepEqual(nextStop(stops, { index: 1 }), { index: 0, tape: null }, 'a locked station leads back to the first')
+  assert.equal(nextStop([], { index: 0 }), null)
 })
 
 test('BADCO FM is locked on a fresh save and opened by the first tape', () => {

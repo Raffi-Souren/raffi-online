@@ -9,7 +9,7 @@
 import { state, bus, data, device, clockText } from '../engine/state.js'
 import { nextHeatFill } from './police-core.js'
 import { cam } from '../engine/camera.js'
-import { mapPlaces, drawMapDetails } from './minimap-details.js'
+import { mapPlaces, drawMapDetails, drawRelayMarkers } from './minimap-details.js'
 import { planRoute, openGround } from './route.js'
 import { nearestRoad } from '../gen/roads.js'
 
@@ -192,6 +192,12 @@ export function setCompliance(tier) {
   }
 }
 
+/** What the dial says: a station's call sign and name, or TAPE and the title of the one you put on. */
+export function radioReads(station) {
+  if (!station.hostMixes) return { id: station.id, name: station.name }
+  return { id: 'TAPE', name: data.tapes?.tapes.find((tape) => tape.id === state.radio.tape)?.title || 'BADCOMPANY MIX' }
+}
+
 export function setRadio(station) {
   if (!els.radio) return
   if (!station) {
@@ -199,9 +205,12 @@ export function setRadio(station) {
     return
   }
   els.radio.classList.remove('hidden')
-  els.radioId.textContent = station.id
-  els.radioName.textContent = station.name
+  const { id, name } = radioReads(station)
+  els.radioId.textContent = id
+  els.radioName.textContent = name
   els.radioBpm.textContent = String(station.bpm)
+  // A mix changes tempo as it goes.
+  els.radioBpm.hidden = !!station.hostMixes
 }
 
 /** The named street at (x, z) if you are on it or its pavement, else null. */
@@ -295,8 +304,8 @@ function drawTapeMarkers(ctx, px, pz, cx, cy, scale, reach) {
 
 /** Where open gigs start (gold) and where coffee is (cream), from game/gigs.js and game/life.js. */
 function drawLifeMarkers(ctx, px, pz, cx, cy, scale, reach) {
-  // Street stories: a dot in their colour, ringed when there is something new to hear.
-  for (const person of state.storyMarkers || []) {
+  // Street stories and regulars: a dot in their colour, ringed when there is something new to hear.
+  for (const person of [...(state.storyMarkers || []), ...(state.regularMarkers || [])]) {
     const dx = person.x - px, dz = person.z - pz
     if (Math.hypot(dx, dz) > reach) continue
     const x = cx + dx * scale, y = cy + dz * scale
@@ -413,6 +422,8 @@ function drawMinimap() {
     drawRoute(ctx, cx, cy, pixelsPerMetre, px, pz)
   }
   if (waypoint) drawWaypoint(ctx, cx, cy, radius, pixelsPerMetre, px, pz)
+  const dark = !state.interior && state.relayMarkers?.length
+  if (dark) drawRelayMarkers(ctx, state.relayMarkers, { x: px, z: pz, cx, cy, radius, scale: pixelsPerMetre })
   drawPlayerArrow(ctx, cx, cy, state.player.yaw)
 
   ctx.restore()
@@ -422,7 +433,8 @@ function drawMinimap() {
   ctx.lineWidth = 2
   ctx.stroke()
 
-  const nearbyLabel = nearby.length ? ` Nearby: ${nearby.map((place) => place.label).join(', ')}.` : ''
+  const relays = dark ? ` ${dark} unlit ${dark === 1 ? 'relay' : 'relays'}.` : ''
+  const nearbyLabel = relays + (nearby.length ? ` Nearby: ${nearby.map((place) => place.label).join(', ')}.` : '')
   if (waypoint) {
     const distance = routeDistance(px, pz)
     const rounded = distance >= 1000

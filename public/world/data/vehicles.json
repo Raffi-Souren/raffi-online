@@ -1327,11 +1327,12 @@
       "bowl": 0.5
     }
   },
-  "$parkedComment": "Static parked cars use the same generator with handling disabled, and are baked into one instanced batch per district.",
+  "$parkedComment": "Keep parallel parking clear of turns. Allow 10.3 m junction trim, 17 m to rejoin the lane and the half-lengths of a bus and passing truck.",
   "parked": {
     "maxPerDistrict": 60,
     "mobileMaxPerDistrict": 34,
-    "curbOffset": 2.4,
+    "curbGap": 0.1,
+    "junctionClearance": 36,
     "curated": {
       "heights": [
         "rideshare-sedan",

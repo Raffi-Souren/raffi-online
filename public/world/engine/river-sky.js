@@ -1,6 +1,29 @@
 import * as THREE from 'three'
 import { makeRng } from './state.js'
 
+// What was up there the whole time. Only drawn when the city's own light is out:
+// a scatter of stars, thicker along one soft band across the top of the sky.
+export const STARS = /* glsl */ `
+uniform float uStars;
+vec3 starlight(vec3 d) {
+  if (uStars < 0.01 || d.y < 0.015) return vec3(0.0);
+  float river = dot(d, normalize(vec3(0.52, 0.31, -0.80)));
+  float band = exp(-river * river * 30.0);
+  vec3 light = vec3(0.0);
+  for (int i = 0; i < 2; i++) {
+    float fine = i == 0 ? 34.0 : 83.0;
+    vec2 p = d.xz / (0.42 + d.y) * fine;
+    vec2 cell = floor(p);
+    float pick = fract(sin(dot(cell, vec2(127.1, 311.7))) * 43758.5453);
+    vec2 at = vec2(fract(pick * 17.31), fract(pick * 91.73)) - 0.5;
+    float spark = smoothstep(0.05 + 0.10 * fract(pick * 713.1), 0.0, length(fract(p) - 0.5 - at * 0.7));
+    float seen = step(i == 0 ? 0.80 : 0.86 - 0.42 * band, pick);
+    light += spark * seen * (0.35 + 1.5 * fract(pick * 313.7)) * mix(vec3(0.72, 0.82, 1.0), vec3(1.0, 0.86, 0.70), fract(pick * 57.3));
+  }
+  return (light + band * vec3(0.026, 0.030, 0.050)) * smoothstep(0.015, 0.24, d.y) * uStars;
+}
+`
+
 // A ribbon around the horizon, painted once in memory. Red is the depth of
 // the silhouette, green the evening windows and blue the aircraft beacons.
 // The panorama wraps at the same meridian as the water reflection.
@@ -70,7 +93,7 @@ export function riverTexture() {
 export const RIVER = /* glsl */ `
 uniform sampler2D uRiver;
 uniform vec3 uRiverHaze;
-uniform float uEvening;
+uniform float uEvening, uShore;
 vec3 distantShore(vec3 colour, vec3 d) {
   if (d.y > 0.235 || d.y < -0.03) return colour;
   float turn = atan(d.z, d.x) * 0.15915494 + 0.5;
@@ -78,7 +101,7 @@ vec3 distantShore(vec3 colour, vec3 d) {
   float shore = smoothstep(-0.027, -0.005, d.y);
   vec3 ink = mix(vec3(0.042,0.055,0.107), vec3(0.008,0.016,0.047), uEvening);
   vec3 skyline = mix(uRiverHaze * 0.87, ink, 0.26 + 0.73 * blocks.r);
-  skyline += (vec3(2.45, 1.43, 0.65) * blocks.g + vec3(3.3, 0.08, 0.02) * blocks.b) * uEvening;
+  skyline += (vec3(2.45, 1.43, 0.65) * blocks.g + vec3(3.3, 0.08, 0.02) * blocks.b) * uEvening * uShore;
   return mix(colour, skyline, blocks.a * shore);
 }
 `
@@ -106,6 +129,7 @@ export function createRiverSky(base, river) {
       uniform sampler2D uField;
       varying vec3 vDirection;
       ${RIVER}
+      ${STARS}
       float clouds(vec2 p) {
         mat2 spin = mat2(1.61,1.12,-1.12,1.61);
         float v = 0.51 * texture2D(uField, p).r;
@@ -129,13 +153,14 @@ export function createRiverSky(base, river) {
         vec2 p = d.xz * vec2(0.032, 0.067) / max(0.13, height + 0.10);
         p += vec2(0.00065, 0.00017) * uDrift;
         float n = clouds(p);
-        float cover = smoothstep(0.465 - 0.095*uNight, 0.68, n) * smoothstep(0.025, 0.20, height);
+        float cover = smoothstep(0.465 - 0.095*uNight + 0.10*uStars, 0.68, n) * smoothstep(0.025, 0.20, height);
         float edge = clamp(0.67 + 3.9 * (n - clouds(p + vec2(0.0008,0.0036))), 0.0, 1.0);
         vec3 shaded = mix(uTop * 0.52, uHorizon * 0.46, 0.24);
         vec3 silver = mix(vec3(1.29,1.26,1.19), vec3(1.38,0.63,0.36), twilight);
         silver *= (1.0 - 0.48*uBlue) * (1.0 - 0.95*uNight);
-        vec3 mist = mix(shaded, silver, edge * (1.0 - 0.56 * cover));
+        vec3 mist = mix(shaded, silver, edge * (1.0 - 0.56 * cover)) * (1.0 - 0.35 * uStars);
         mist += glare * pow(toward, 13.0) * (1.0 - cover) * 0.43;
+        sky += starlight(d);
         sky = mix(sky, mist, cover * 0.83);
         sky += glare * (0.84 * pow(toward, 580.0) + 6.7 * smoothstep(0.99979, 0.99991, toward)) * (1.0 - 0.86 * cover);
         gl_FragColor = vec4(distantShore(sky, d), 1.0);

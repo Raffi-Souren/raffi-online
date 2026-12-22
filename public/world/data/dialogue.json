@@ -436,17 +436,12 @@
     "m-crate-dig-start": {
       "voice": "clerk",
       "speaker": "clerk",
-      "text": "Six sleeves, one track. Borrow my scooter out front or take your own ride. Bring me all six in any order and I’ll get you a set."
-    },
-    "m-crate-dig-pick": {
-      "voice": "clerk",
-      "speaker": "clerk",
-      "text": "That's one."
+      "text": "Six pressings of one song, one part on each. My father’s is inside with me. The people who played the rest still have theirs. Take my scooter, any order."
     },
     "m-crate-dig-win": {
       "voice": "clerk",
       "speaker": "clerk",
-      "text": "Union St Strut, all six parts. Your stations are open. I left a pressing at home. You’re on at the club."
+      "text": "Union St Strut, all of it, in one room. I left a pressing at your place. You’re on at the club, so go play it for people."
     },
     "m-set-time-start": {
       "voice": "dj",
@@ -560,12 +555,14 @@
       "text": "I put your tape on the roof link. When the power goes, we’ll still have a signal."
     },
     "m-blackout-start": {
-      "voice": "dispatch",
-      "text": "Five dark districts. Bring the relays back by van or car. Patch the tape on the last one and lose the tail."
+      "voice": "narrator",
+      "speaker": "engineer",
+      "text": "July 13, 1977. Brooklyn’s dark. Five relays, any order. Walk up or park. Come in at 15 mph or less. Heat cools in the light."
     },
     "m-blackout-win": {
-      "voice": "dispatch",
-      "text": "Hear that? Your set’s coming out of every window on the block."
+      "voice": "narrator",
+      "speaker": "engineer",
+      "text": "I left the tape running all night. Look at the date on the box. July 13, ’77. This is the lost master of Union St Strut."
     },
     "radio-id-wgrd": {
       "voice": "ad",

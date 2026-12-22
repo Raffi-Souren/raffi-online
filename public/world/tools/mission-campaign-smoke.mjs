@@ -5,11 +5,15 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
 import { chromium } from 'playwright'
+import { playDig } from './play-dig.mjs'
+import { playRelay } from './play-relay.mjs'
+import { playNeighbors } from './play-neighbors.mjs'
 
 const BASE = process.env.RAFFI_WORLD_URL || 'http://127.0.0.1:3000/world/index.html'
 const OUT = process.env.RAFFI_SMOKE_OUT || '/tmp/raffi-mission-campaign'
 const MOBILE = process.env.RAFFI_CAMPAIGN_MOBILE === '1'
 const missions = JSON.parse(await fs.readFile(new URL('../data/missions.json', import.meta.url), 'utf8'))
+const { render: { budget } } = JSON.parse(await fs.readFile(new URL('../data/world.json', import.meta.url), 'utf8'))
 await fs.mkdir(OUT, { recursive: true })
 
 const executableCandidates = [
@@ -31,7 +35,7 @@ const errors = []
 const report = { platform: MOBILE ? 'phone' : 'desktop', missions: [], checks: [], errors }
 let page
 
-async function readyPage(mobile = MOBILE, storageState) {
+async function readyPage(mobile = MOBILE, storageState, hour) {
   const page = await (await browser.newContext(mobile
     ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1, storageState }
     : { viewport: { width: 1280, height: 720 } })).newPage()
@@ -41,6 +45,7 @@ async function readyPage(mobile = MOBILE, storageState) {
   url.searchParams.set('debug', '1')
   url.searchParams.set('auto', '1')
   url.searchParams.set('seed', 'FIXED')
+  if (hour != null) url.searchParams.set('hour', String(hour))
   await page.goto(url.href, { waitUntil: 'domcontentloaded', timeout: 120_000 })
   await page.waitForFunction(() => window.RAFFI_WORLD?.ready && window.RAFFI_WORLD.stats().drawCalls > 0, null, { timeout: 120_000 })
   await page.evaluate(async () => {
@@ -320,37 +325,62 @@ try {
   assert.ok(Math.hypot(afterResumeDrive.x - beforeResumeDrive.x, afterResumeDrive.z - beforeResumeDrive.z) > 0.1, 'DEAL CLOCK complete left driving frozen after the reward call')
   report.checks.push('DEAL CLOCK rushed lobby draws Heat and a reaction, smooth ones none; fourth stop completes; reward call accepts normal E/touch; CRATE DIG unlocks and the mounted car drives again')
 
-  // CRATE DIG
+  // CRATE DIG: six people, each with their own way of handing over a part, then the mix.
   await startOfferedAndAccept(page, 'crate-dig')
   const crate = missions.missions.find((item) => item.id === 'crate-dig')
   const records = crate.objectives.find((item) => item.kind === 'collect').points
-  // Moving only the avatar races the next physics tick, which puts it
-  // back on Bea's scooter. Carry the real mount through all six stops.
+  const store = crate.objectives.find((item) => item.kind === 'goto').points[0]
   await finishDialogue(page)
-  for (let i = 0; i < records.length; i++) {
-    await driveTo(page, records[i], 0)
-    await frames(page)
-    const after = await page.evaluate(() => window.RAFFI_WORLD.missionSnapshot())
-    assert.equal(await page.evaluate(() => window.RAFFI_WORLD.getState().player.vehicle), 'scooter')
-    if (!i) await page.screenshot({ path: OUT + '/club-sleeve.png' })
-    assert.ok(
-      after.collected.includes(i),
-      'crate-dig missed record ' + i + ' at ' + JSON.stringify(records[i]) + ' snap=' + JSON.stringify(after),
-    )
-  }
+  // Riding past somebody hands over nothing: parts are earned on foot.
+  await driveTo(page, records[1], 9)
+  await frames(page)
+  assert.equal(await page.evaluate(() => window.RAFFI_WORLD.getState().player.vehicle), 'scooter')
+  assert.deepEqual(await page.evaluate(() => window.RAFFI_WORLD.missionSnapshot().collected), [], 'a part came along for the ride')
   await pressKey(page, 'e')
   assert.equal(await page.evaluate(() => window.__CAMPAIGN_STATE__.mode), 'foot')
+  /** Goes to a stop, asks with the action control and plays it. Shop work goes in by the front door. */
+  async function dig(point, key, done) {
+    const room = await page.evaluate(() => window.__CAMPAIGN_STATE__.interior?.id || null)
+    if (point.room && !room) {
+      await page.evaluate(({ x, z }) => window.RAFFI_WORLD.teleport(x, z), point)
+      await frames(page)
+      await pressKey(page, 'e')
+      assert.equal(await page.evaluate(() => window.__CAMPAIGN_STATE__.interior?.id), point.room.id, 'the shop door did not open')
+      await page.waitForFunction(async () => (await import('/world/game/interiors.js')).interiorById('b-side').shop.painted, null, { timeout: 30_000 })
+    } else if (!point.room && room) await page.evaluate(() => window.RAFFI_WORLD.exitInterior())
+    const at = point.room || point
+    await page.evaluate(({ x, z }) => window.RAFFI_WORLD.teleport(x, z), at)
+    await frames(page)
+    await pressKey(page, 'e')
+    const { said, take } = await playDig(page, point.station, { touch: MOBILE })
+    await page.screenshot({ path: `${OUT}/crate-dig-${point.station}.png` })
+    await take()
+    await page.waitForFunction(done, key, { timeout: 15_000 })
+    await finishDialogue(page)
+    return said
+  }
+  report.dig = {}
+  for (const [i, point] of records.entries()) {
+    report.dig[point.station] = await dig(point, i, (index) => window.RAFFI_WORLD.missionSnapshot().collected.includes(index))
+    const after = await page.evaluate(() => window.RAFFI_WORLD.missionSnapshot())
+    assert.equal(after.collected.length, i + 1, `crate-dig ${point.station}: ` + JSON.stringify(after))
+    assert.equal(after.active, 'crate-dig')
+  }
+  await dig(store, null, () => window.RAFFI_WORLD.missionSnapshot().completed.includes('crate-dig'))
   snap = await page.evaluate(() => window.RAFFI_WORLD.missionSnapshot())
-  assert.equal(snap.collected.length, 6, 'crate-dig collect: ' + JSON.stringify(snap))
-  await page.evaluate(async ({ x, z }) => {
-    window.RAFFI_WORLD.teleport(x, z)
-    const { updateMissions } = await import('/world/game/missions.js')
-    updateMissions(0.2)
-  }, crate.objectives.find((item) => item.kind === 'goto').points[0])
-  await finishDialogue(page)
-  snap = await page.evaluate(() => window.RAFFI_WORLD.missionSnapshot())
-  assert.ok(snap.completed.includes('crate-dig'), 'crate-dig: ' + JSON.stringify(snap))
   assert.equal(snap.offered, 'set-time', 'crate-dig did not advance the normal campaign')
+  const kept = await page.evaluate(async () => {
+    const { digSnapshot } = await import('/world/game/dig.js')
+    return { ...digSnapshot(), saved: JSON.parse(localStorage.getItem('raffi-world:crate:v1')) }
+  })
+  assert.ok(kept.sides.includes(0) && kept.sides.includes(1), 'clean finds earned no B-sides: ' + JSON.stringify(kept))
+  assert.deepEqual(kept.flips, kept.sides, 'a new B-side should be the one that plays')
+  assert.ok(kept.answer?.length >= 3, 'the horn line was not kept')
+  assert.deepEqual(kept.saved.sides, kept.sides)
+  // The job leaves you in the shop. Go out the front and on with the night.
+  await page.evaluate(() => { document.querySelector('#job-slip')?.click(); window.RAFFI_WORLD.exitInterior() })
+  await frames(page)
+  report.checks.push('CRATE DIG: riding past gives nothing; six stops and the mix are asked for and played by hand; clean finds earn B-sides that are saved and switched on')
 
   // SET TIME: the decks take the screen. Play the set through its own pads.
   await startOfferedAndAccept(page, 'set-time')
@@ -529,45 +559,173 @@ try {
   assert.deepEqual(snap.available, ['blackout'], 'finale unlocked before every pre-finale mission')
   assert.equal(snap.offered, 'blackout')
 
-  // BLACKOUT — enter at zero compliance to reproduce the stale actor snapshot.
-  // Activation must raise the chase to five and leave EVADE incomplete.
+  // BLACKOUT starts dark, at zero prior Heat. A stale pre-escalation
+  // snapshot must not clear the escape objective on the activation tick.
   await page.evaluate(() => window.RAFFI_WORLD.setComplianceTier(0))
   await startOfferedAndAccept(page, 'blackout')
-  await page.waitForTimeout(160)
-  let blackoutStart = await page.evaluate(() => ({
-    mission: window.RAFFI_WORLD.missionSnapshot(),
-    tier: window.RAFFI_WORLD.getState().compliance.tier,
-  }))
-  assert.equal(blackoutStart.tier, 5, 'BLACKOUT did not apply its authored escalation')
-  assert.equal(blackoutStart.mission.completedKinds.includes('evade'), false)
+  const finale = missions.missions.find(item => item.id === 'blackout')
+  const route = finale.objectives.find(item => item.kind === 'goto').points
+  const booth = route.find(p => p.last)
+  const relays = route.filter(p => p.relay)
+  const press = selector => page.locator(selector)[MOBILE ? 'tap' : 'click']()
+  const nightState = () => page.evaluate(async points => {
+    const { powerSnapshot, powerAt } = await import('/world/engine/city-power.js')
+    return {
+      ...window.RAFFI_WORLD.missionSnapshot(),
+      heat: window.RAFFI_WORLD.getState().compliance.tier,
+      markers: window.__CAMPAIGN_STATE__.relayMarkers.length,
+      fed: powerSnapshot()?.fed,
+      light: points.map(({ x, z }) => powerAt(x, z)),
+    }
+  }, relays)
+  let live = await nightState()
+  assert.equal(live.heat, 1, 'BLACKOUT did not apply its authored escalation')
+  assert.equal(live.completedKinds.includes('evade'), false)
+  assert.equal(live.night.people.length, 5)
+  assert.equal(live.markers, 5)
+  assert.ok(live.darkWindows > 0)
+  assert.deepEqual(live.light, [0, 0, 0, 0, 0])
+  assert.deepEqual(live.night.song, [])
 
-  const route = missions.missions.find((item) => item.id === 'blackout')
-    .objectives.find((item) => item.kind === 'goto-vehicle').points
-  for (const point of route) await driveTo(page, point)
-  await clubShot('broadcast')
-  await patchTape(page)
-  snap = await page.evaluate(() => window.RAFFI_WORLD.missionSnapshot())
-  assert.equal(snap.active, 'blackout', 'BLACKOUT completed from stale pre-escalation compliance')
-  assert.equal(snap.completedKinds.includes('evade'), false)
+  // Work out of order. The first set of breakers is stationary. Later
+  // panels must reflect the number already lit, including on a retry.
+  const lit = []
+  for (const [level, station] of ['relay-kick', 'relay-lift', 'relay-sync', 'relay-mast', 'relay-patch'].entries()) {
+    const point = relays.find(p => p.station === station)
+    await driveTo(page, point, 1)
+    await page.waitForSelector('#' + station + ' .panel-stage > svg')
+    live = await nightState()
+    assert.equal(live.station, station)
+    assert.deepEqual(live.night.lit, lit)
+    assert.equal(live.party.held, false)
+    // The first paint of the panel is transparent on a slow compositor.
+    await page.locator('#' + station).evaluate(root =>
+      Promise.all(root.getAnimations().map(animation => animation.finished)))
+    await clubShot(station)
+    await playRelay(page, station, level, MOBILE)
+    lit.push(point.relay)
+    assert.match(await page.locator('#blackout-wave .panel-place').innerText(), new RegExp(lit.length + ' of 5', 'i'))
+    if (level === 0) {
+      await page.locator('#blackout-wave').evaluate(root =>
+        Promise.all(root.getAnimations().map(animation => animation.finished)))
+      await clubShot('light-wave')
+    }
+    if (level === 1) await press('#blackout-wave-exit')
+    await page.waitForSelector('#blackout-wave', { state: 'detached' })
+    await page.waitForFunction(n => window.RAFFI_WORLD.missionSnapshot().night?.song.length === n, lit.length, { timeout: 15_000 })
+    live = await nightState()
+    assert.equal(live.active, 'blackout', 'BLACKOUT completed before the set')
+    assert.deepEqual(live.night.lit, lit)
+    assert.deepEqual(live.night.quiet, lit)
+    assert.deepEqual(live.night.song, ['drums', 'bass', 'keys', 'organ', 'horns'].slice(0, lit.length))
+    assert.deepEqual(live.fed.sort(), [...lit].sort())
+    assert.deepEqual(live.light, relays.map(p => Number(lit.includes(p.relay))))
+    assert.equal(live.markers, 5 - lit.length)
+    if (level === 0) {
+      // Exercise the real mission failure and briefing callbacks, without
+      // waiting for a patrol or inventing a save in the middle of a chase.
+      assert.ok(await page.evaluate(async () => (await import('/world/game/missions.js')).failMissionForArrest()))
+      live = await nightState()
+      assert.equal(live.night, null)
+      assert.equal(live.darkWindows, 0)
+      assert.equal(live.markers, 0)
+      await finishDialogue(page)
+      await driveTo(page, finale.marker, 1)
+      assert.ok(await page.evaluate(() => window.RAFFI_WORLD.startMissionById('blackout')))
+      await finishDialogue(page)
+      live = await nightState()
+      assert.equal(live.night.tries, 2)
+      assert.ok(live.night.kept)
+      assert.deepEqual(live.night.lit, lit)
+      assert.deepEqual(live.completedPoints, [route.indexOf(point)])
+      assert.deepEqual(live.fed, lit)
+    }
+  }
+  assert.equal(live.party.held, true)
+  assert.equal(live.party.friends, 5)
+  assert.equal(live.party.regulars, 5)
+  assert.equal(live.party.dancers, 14)
+  assert.equal(live.party.rides, 2)
+  assert.ok(live.night.people.every(p => Math.hypot(p.x - booth.x, p.z - booth.z) < 16))
+  report.checks.push('BLACKOUT five clean panels out of order, retry after arrest, five light waves including Skip, five song parts')
 
-  await page.evaluate(() => window.RAFFI_WORLD.setComplianceTier(0))
-  // Completion lands on a simulation step and the end card on the frame after
-  // it; on a slow runner a frame alone can take longer than a fixed wait.
-  await page.waitForFunction(() => window.RAFFI_WORLD.missionSnapshot().completed.includes('blackout') && document.getElementById('end-card')?.classList.contains('show'), null, { timeout: 15_000 }).catch(() => {})
-  snap = await page.evaluate(() => window.RAFFI_WORLD.missionSnapshot())
-  assert.ok(snap.completed.includes('blackout'), 'blackout: ' + JSON.stringify(snap))
-  assert.equal(
-    await page.evaluate(() => document.getElementById('end-card')?.classList.contains('show')),
-    true,
-    'blackout end card missing',
-  )
+  await driveTo(page, { x: booth.x, z: booth.z - 2 }, 1)
+  assert.equal((await nightState()).station, null, 'a car started the block party')
+  // Park off the dance floor so the car door cannot take the PLAY action.
+  await driveTo(page, { x: booth.x, z: booth.z - 12 }, 1)
+  await pressKey(page, 'e')
+  assert.equal(await page.evaluate(() => window.__CAMPAIGN_STATE__.mode), 'foot')
+  await page.evaluate(({ x, z }) => window.RAFFI_WORLD.teleport(x, z - 1), booth)
+  await finishDialogue(page)
+  report.bedford = {}
+  const partyShot = async name => {
+    await frames(page, 5)
+    const stats = await page.evaluate(() => window.RAFFI_WORLD.stats())
+    const { drawCalls, triangles } = stats
+    assert.ok(drawCalls > 0 && triangles > 0)
+    report.bedford[name] = { viewport: page.viewportSize(), ...stats, inBudget: drawCalls <= budget.drawCalls && triangles <= budget.triangles }
+    await clubShot(name)
+  }
+  await partyShot('bedford')
+  await pressKey(page, 'e')
+  await page.waitForSelector('#set-time:not(.hidden) #st-start')
+  live = await nightState()
+  assert.equal(live.station, 'block-party')
+  assert.ok(live.setOpen && live.party.open)
+  await partyShot('bedford-set')
+  if (!MOBILE) {
+    const wide = page.viewportSize()
+    await page.setViewportSize({ width: 390, height: 844 })
+    await partyShot('bedford-set-390')
+    await page.setViewportSize(wide)
+  }
+  await press('#st-start')
+  await page.waitForFunction(() => window.RAFFI_WORLD.setTime().phase === 'playing')
+  await clubShot('bedford-count-in')
+  const partySet = await page.evaluate(() => window.RAFFI_WORLD.playSetTime('clean'))
+  assert.equal(partySet.length, 64)
+  assert.equal(partySet.status, 'cleared')
+  await press('#st-continue')
+  await page.waitForFunction(() => window.RAFFI_WORLD.missionSnapshot().completed.includes('blackout') &&
+    document.getElementById('end-card')?.classList.contains('show'), null, { timeout: 15_000 })
+  live = await nightState()
+  assert.equal(live.heat, 0)
+  assert.equal(live.night, null)
+  assert.equal(live.party.held, false)
+  assert.equal(live.party.recurring, true)
+  assert.equal(live.darkWindows, 0)
+  assert.deepEqual(live.light, [1, 1, 1, 1, 1])
+  assert.match(await page.locator('.end-note').textContent(), /5\/5 quiet arrivals/)
+  await page.waitForFunction(() => getComputedStyle(document.getElementById('end-card')).opacity === '1')
+  await page.screenshot({ path: OUT + '/campaign-complete.png' })
+  await press('#end-card')
+  await page.waitForSelector('#end-card', { state: 'hidden' })
   await finishDialogue(page)
   snap = await page.evaluate(() => window.RAFFI_WORLD.missionSnapshot())
-  assert.equal(snap.darkWindows, 0)
+  assert.ok(snap.completed.includes('blackout'), 'blackout: ' + JSON.stringify(snap))
   assert.equal(snap.offered, null)
   assert.deepEqual(snap.available, [])
   report.completed = snap.completed
-  await page.screenshot({ path: `${OUT}/campaign-complete.png` })
+  const notes = await page.evaluate(() => window.RAFFI_WORLD.fieldNotes())
+  assert.ok(['sync', 'carrier', 'black-start'].every(id => notes.notes.includes(id)))
+  assert.ok(notes.jobs.blackout.got.includes('clean'))
+  await page.waitForSelector('#job-slip.show')
+  await clubShot('bedford-stickers')
+  await page.evaluate(() => document.querySelector('#job-slip').click())
+  await press(MOBILE ? '#btn-phone' : '#desktop-phone')
+  await press('#phone-tabs [data-phone-app=contacts]')
+  await press('#phone-panel [aria-label^="Run BLACKOUT back"]')
+  assert.equal((await nightState()).offered, 'blackout')
+  await page.evaluate(({ x, z }) => window.RAFFI_WORLD.teleport(x, z), finale.marker)
+  await frames(page)
+  await pressKey(page, 'e')
+  await finishDialogue(page)
+  live = await nightState()
+  assert.equal(live.active, 'blackout')
+  assert.deepEqual(live.night.lit, [])
+  assert.equal(live.night.kept, false)
+  assert.deepEqual(live.completed, report.completed)
+  report.checks.push('Bedford block party, 16 bars, Heat cleared, notes, clean sticker and fresh replay from Contacts')
 
   // Repeat from the same save in a fresh touch context. Viewport width
   // alone doesn't enable the on-screen action button or mobile pad labels.
@@ -725,6 +883,11 @@ try {
   await frames(page)
   await driveTo(page, escort.from)
   await playRequest(page, true)
+
+  await page.context().close()
+  page = await readyPage(true, undefined, 17)
+  report.bedfordNeighbors = await playNeighbors(page, OUT)
+  report.checks.push('Touch visits to Otis, Lorna and Amina in free roam')
 
   const realErrors = errors.filter((item) => !item.includes('favicon'))
   assert.equal(realErrors.length, 0, 'browser errors: ' + realErrors.join(' | '))

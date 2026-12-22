@@ -171,3 +171,75 @@ jobs:
             /tmp/raffi-street-crime
             /tmp/world-server.log
           retention-days: 14
+
+  # Keep keyboard and touch rallies independent of the driving gate.
+  waterfront-tennis:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      - name: Check tennis with keyboard and touch
+        shell: bash
+        run: |
+          python3 -m http.server 3100 --bind 127.0.0.1 --directory public > /tmp/world-server.log 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          export RAFFI_WORLD_URL=http://127.0.0.1:3100/world/index.html?tier=low
+          curl --retry 6 --retry-connrefused --fail --silent "$RAFFI_WORLD_URL" > /dev/null
+          failed=0
+          node public/world/tools/sports-browser-smoke.mjs || failed=1
+          node public/world/tools/tennis-ladder-smoke.mjs || failed=1
+          exit "$failed"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: waterfront-tennis-evidence
+          path: |
+            /tmp/raffi-sports-browser
+            /tmp/raffi-tennis-ladder
+            /tmp/world-server.log
+          retention-days: 14
+
+  # Real-time city traversal, without debug positioning or a simulated clock.
+  park-journey:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      - name: Drive from the garage to the waterfront and serve
+        shell: bash
+        run: |
+          python3 -m http.server 3100 --bind 127.0.0.1 --directory public > /tmp/world-server.log 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          export RAFFI_WORLD_URL=http://127.0.0.1:3100/world/index.html?tier=medium
+          curl --retry 6 --retry-connrefused --fail --silent "$RAFFI_WORLD_URL" > /dev/null
+          # Keep Balanced at 1440×900. Mesa runs the 3D scene in a virtual
+          # display, with one screencast providing both video and checkpoints.
+          LIBGL_ALWAYS_SOFTWARE=1 RAFFI_GPU=mesa xvfb-run -a -s "-screen 0 1600x1050x24" node public/world/tools/park-journey-smoke.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: park-journey-evidence
+          path: |
+            /tmp/raffi-park-journey
+            /tmp/world-server.log
+          retention-days: 14

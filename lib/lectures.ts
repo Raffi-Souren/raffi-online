@@ -1,4 +1,5 @@
 import { LECTURES, type LectureId, type StudyPath } from "../data/lectures"
+import { NOTES_KEY } from "../public/world/game/field-notes-core.js"
 import { lessonProgress, readEdition } from "../public/world/game/school-core.js"
 import { readGameStorage, writeGameStorage } from "./game-utils"
 
@@ -68,11 +69,30 @@ function keyFor(id: LectureId) {
   return (isWall(id) ? WALL_KEY : KEY) + id
 }
 
+// Raffi World's own notebook is the receipt for a card earned there, so it
+// counts even when the World ran in a tab of its own.
+function hasFieldNote(id: LectureId) {
+  const note = LECTURES.find(s => s.id === id)?.note
+  if (!note) return false
+  try {
+    const notes = JSON.parse(readGameStorage(NOTES_KEY) ?? "null")?.notes
+    return Array.isArray(notes) && notes.includes(note)
+  } catch {
+    return false
+  }
+}
+
 export function hasLecture(id: LectureId) {
   const key = keyFor(id)
   if (visit.has(key)) return true
   const raw = readGameStorage(key)
-  return isWall(id) ? hasWallCredit(id, raw) : raw === "1"
+  return isWall(id) ? hasWallCredit(id, raw) : raw === "1" || hasFieldNote(id)
+}
+
+/** The World says what it just taught. Only a note with a card on it counts. */
+export function receiveFieldNote(note: unknown) {
+  const card = LECTURES.find(s => s.note && s.note === note)
+  if (card) unlockLecture(card.id)
 }
 
 export function unlockLecture(id: LectureId) {
@@ -80,7 +100,8 @@ export function unlockLecture(id: LectureId) {
   const key = keyFor(id)
   // A new signature redraws an earned card even when progress stays at 1/8.
   if (visit.has(key) && !isWall(id)) return
-  const first = !hasLecture(id)
+  // The World saves its note before it says so. The flag is what makes a card old news.
+  const first = isWall(id) ? !hasLecture(id) : readGameStorage(key) !== "1"
   if (first && !isWall(id)) writeGameStorage(key, "1")
   visit.add(key)
   if (first || isWall(id)) selectLecture(id)
@@ -90,7 +111,7 @@ export function unlockLecture(id: LectureId) {
 
 export function subscribeLectures(notify: () => void) {
   const changed = (event: StorageEvent) => {
-    if (event.key === null || event.key.startsWith(KEY) || event.key.startsWith(WALL_KEY) || event.key.startsWith(PRACTICE)) notify()
+    if (event.key === null || event.key.startsWith(KEY) || event.key.startsWith(WALL_KEY) || event.key.startsWith(PRACTICE) || event.key === NOTES_KEY) notify()
   }
   window.addEventListener(LECTURE_EVENT, notify)
   window.addEventListener("storage", changed)

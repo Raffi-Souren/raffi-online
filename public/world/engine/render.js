@@ -15,7 +15,8 @@ import { TIERS, cinematicQuality, canShadowCascade, classifyGpu, startPlan, appl
 
 import { cam } from './camera.js'
 import { cityGrade, blueHour, outdoorLight, districtLook } from './atmosphere-core.js'
-import { createRiverSky, riverTexture, RIVER } from './river-sky.js'
+import { createRiverSky, riverTexture, RIVER, STARS } from './river-sky.js'
+import { addStreetPower, nightSky, powerAt } from './city-power.js'
 import { createRain } from './rain.js'
 import { applyVehicleContact, shadowDue, updateDriverLight } from './vehicle-contact.js'
 import { createStreetDetails } from '../gen/street-details.js'
@@ -44,7 +45,7 @@ let sky = null
 let simpleSky, riverSky, streetDetails, rainfall, gradeState
 let daylight = outdoorLight('haze', null, 1, 0, false)
 const river = {
-  uRiver: { value: null }, uEvening: { value: 0 }, uRiverHaze: { value: new THREE.Color() },
+  uRiver: { value: null }, uEvening: { value: 0 }, uShore: { value: 1 }, uRiverHaze: { value: new THREE.Color() },
 }
 const harborReflection = { value: false }
 const rainFilm = { value: 0 }
@@ -67,6 +68,9 @@ let localLightPool = []
 let headlight = null
 let lightSelection = createLightSelector()
 let localLightMix = 0.45
+/** The street's fill light as the grade set it, before any power cut. */
+let streetLevel = null
+const MOONLESS = new THREE.Color('#0a1222')
 let currentRenderCamera = null
 let shadowSubmission = null
 let qualityPreset = 'auto'
@@ -193,7 +197,7 @@ function createSky() {
       uGround: { value: new THREE.Color('#c48a9e') },
       uSun: { value: new THREE.Color('#fff1d0') },
       uSunDirection: { value: sunDirection },
-      uSunStrength: { value: 3 }, uCloud: { value: 0.16 },
+      uSunStrength: { value: 3 }, uCloud: { value: 0.16 }, uStars: { value: 0 },
     },
     vertexShader: /* glsl */ `
       varying vec3 vDirection;
@@ -207,6 +211,7 @@ function createSky() {
       uniform vec3 uTop, uHorizon, uGround, uSun, uSunDirection;
       uniform float uSunStrength, uCloud;
       varying vec3 vDirection;
+      ${STARS}
       void main() {
         vec3 d = normalize(vDirection);
         float height = max(d.y, 0.0);
@@ -218,7 +223,7 @@ function createSky() {
         vec2 p = d.xz / max(0.2, d.y + 0.23);
         float wisps = sin(p.x * 2.9 + sin(p.y * 2.0)) * sin(p.y * 3.1 + p.x * 0.9);
         float cloud = smoothstep(0.20, 0.85, wisps) * smoothstep(0.02, 0.22, d.y);
-        c = mix(c, uHorizon * 0.65 + vec3(0.30), cloud * uCloud);
+        c = mix(c, uHorizon * 0.65 + vec3(0.30), cloud * uCloud * (1.0 - 0.8 * uStars)) + starlight(d);
         gl_FragColor = vec4(c, 1.0);
       }
     `,
@@ -430,7 +435,7 @@ function createWaterMaterial() {
           float edge = 1.0 - smoothstep(13.0, 19.0, abs(pane.x));
           edge *= (1.0 - smoothstep(18.0, 26.0, hit.y)) * (1.0 - smoothstep(70.0, 105.0, toBoat));
           outgoingLight += (vec3(3.6, 1.38, 0.27) * beam + vec3(1.4, 1.15, 0.68) * pin)
-                         * edge * uEvening * (0.58 + 0.42 * chop);
+                         * edge * uEvening * uShore * (0.58 + 0.42 * chop);
         }
       }
       #include <opaque_fragment>
@@ -564,6 +569,7 @@ export function initMaterials(atlasTexture, channels = {}) {
   addFoliageMotion(low.foliage)
   // Bumped street poles sway in the merged city geometry (game/feel.js).
   for (const material of [gfx.materials.opaque, low.opaque, gfx.materials.emissive]) addPropWobble(material)
+  for (const material of [gfx.materials.opaque, low.opaque, gfx.materials.foliage, low.foliage]) addStreetPower(material)
   gfx.materialSets = { physical: { opaque: gfx.materials.opaque, actor: gfx.materials.actor, water: gfx.materials.water, foliage: gfx.materials.foliage }, low }
   for (const set of Object.values(gfx.materialSets)) for (const [role, material] of Object.entries(set)) material.userData.worldRole = role
   for (const material of Object.values(gfx.materialSets.physical)) {
@@ -732,6 +738,8 @@ export function applyGrade(id, blend = 1, fromId = null) {
   u.uSunStrength.value = lerp(previous.disk, level.disk, t)
   u.uCloud.value = id === 'night' || id === 'mainframe' ? 0.08 : 0.22
   gfx.scene.background = fog.color
+  // The glow over the roofs is the city's own light on the haze.
+  streetLevel = { sky: hemi.intensity, env: gfx.scene.environmentIntensity, fog: fog.color.clone(), glow: u.uHorizon.value.clone(), dim: 0, stars: 0 }
   gfx.post.setGrade(blended)
   gfx.materials.water?.color.set(blended.waterColor)
   if (gfx.materialSets) {
@@ -754,6 +762,24 @@ export function applyGrade(id, blend = 1, fromId = null) {
   // Avoid allocating/regenerating PMREM on every frame of a transition.
   if (!gfx.environment || t >= 1) updateEnvironment(blended, id, id + ':' + enabled + ':' + Math.floor(blue * 4))
   lastShadowTime = -Infinity
+}
+
+/** With the power out there is only the moon: less light from every side, and the stars come through. */
+function dimStreet() {
+  const night = state.interior ? null : nightSky()
+  sky.material.uniforms.uStars.value = night?.stars || 0
+  river.uShore.value = night ? night.shore : 1
+  const dim = night?.dim || 0
+  const stars = night?.stars || 0
+  if (!streetLevel || (Math.abs(dim - streetLevel.dim) < 0.002 && Math.abs(stars - streetLevel.stars) < 0.002)) return
+  Object.assign(streetLevel, { dim, stars })
+  gfx.scene.fog.color.copy(streetLevel.fog).lerp(MOONLESS, 0.82 * stars)
+  river.uRiverHaze.value.copy(gfx.scene.fog.color)
+  sky.material.uniforms.uGround.value.copy(gfx.scene.fog.color)
+  sky.material.uniforms.uHorizon.value.copy(streetLevel.glow).lerp(MOONLESS, 0.88 * stars)
+  gfx.lighting.hemi.intensity = streetLevel.sky * (1 - 0.42 * dim)
+  gfx.scene.environmentIntensity = streetLevel.env * (1 - 0.5 * dim)
+  lowLightUniforms.uLowFill.value.copy(gfx.lighting.hemi.color).multiplyScalar(1 - 0.36 * dim)
 }
 
 export function resize() {
@@ -831,6 +857,7 @@ function updateLighting(camera) {
   sky.position.copy(cameraPosition)
   sky.scale.setScalar(camera.isPerspectiveCamera ? Math.min(1200, camera.far * 0.94) : 1200)
   sky.visible = !state.interior
+  dimStreet()
   updateCity(camera)
   if (waterTime) waterTime.value = cam.reducedMotion && gfx.quality.tier !== 'performance' ? 0 : state.time
   foliageTime.value = state.time
@@ -919,7 +946,7 @@ function updateLocalLights() {
     light.visible = i < active
     const source = selectedLights[i]
     // Keep the shader's light count stable while changing their positions.
-    light.intensity = source && i < active && !state.interior ? (source.power || 140) * localLightMix : 0
+    light.intensity = source && i < active && !state.interior ? (source.power || 140) * localLightMix * powerAt(source.x, source.z) : 0
     if (!source) continue
     light.position.set(source.x, source.y, source.z)
     light.color.set(source.color)

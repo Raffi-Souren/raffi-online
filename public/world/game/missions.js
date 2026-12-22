@@ -7,6 +7,11 @@
 
 import * as THREE from 'three'
 import { state, data, bus, clamp } from '../engine/state.js'
+import { powerSnapshot } from '../engine/city-power.js'
+import { endNight, forgetNight, initBlackout, nightOn, nightSnapshot, relayDone, startNight, stepNight } from './blackout.js'
+import { initParty, partySnapshot, resetParty } from './block-party.js'
+import { setComplianceTier } from './compliance.js'
+import { onComplianceCleared } from './pursuit.js'
 import { setWaypoint, setObjective, setCompliance, setRadio, toast } from './hud.js'
 import { queueDialogue, dismissDialogue, clearPassingDialogue } from './dialogue.js'
 import { campaignUnlocks } from './save-core.js'
@@ -22,16 +27,21 @@ import {
   nextMissionPoint,
   formatObjective,
   missionPrerequisitesMet,
+  openWork,
+  stopKey,
+  workInReach,
 } from './mission-core.js'
 import { resetInput } from '../engine/input.js'
 import { missionStation } from './signal-core.js'
-import { openPatch, closePatch } from './signal.js'
-import { openYardLoad, closeYardLoad } from './yard-load.js'
+import { openStation, closeStations } from './stations.js'
+import { postRegular, releaseRegulars } from './regulars.js'
 import { openShootoutView, updateShootoutView, closeShootoutView } from './shootout-view.js'
 import { stepCourier, courierStop, closeCourier, finishCourier } from './courier.js'
 import { foundPressing, closePressing } from './pressing.js'
+import { digCrate, digWorkDone, earnedSides, flippedSides } from './dig.js'
 import { updatePassenger, clearPassenger as releasePassenger } from './passenger.js'
 import { openSetTime, closeSetTime, isSetTimeOpen } from './set-time.js'
+import { creditJobs, finishJob, showSlip, tellNotes } from './field-notes.js'
 
 const SUPPORTED_KINDS = new Set([
   'timer', 'goto', 'goto-vehicle', 'collect', 'rhythm',
@@ -43,6 +53,8 @@ let deps = null
 let marker = null
 let beacon = null
 let offered = null
+/** A finished job the player chose to run back, for the stickers and the fun of it. */
+let encore = null
 let run = null
 let loaners = new Map()
 const unlocked = new Set()
@@ -51,7 +63,7 @@ const pickups = []
 let sensorTiles = null
 let passenger = null
 let practiceStation = null
-let blackoutOn = false
+let askedStop = null
 let kickQueued = false
 let aimLane = 0
 /** How SET TIME went, handed over once by the set's screen when the player leaves it. */
@@ -59,6 +71,8 @@ let setOutcome = null
 
 export function initMissions(options) {
   deps = options
+  initBlackout(options)
+  initParty(options)
   loaners = new Map()
   unlocked.clear()
   completed.clear()
@@ -157,9 +171,38 @@ export function focusFirstMission() {
   return offered
 }
 
+/** Points at one job: open, finished, or still behind the job before it. */
+export function pointToMission(id) {
+  if (run || stationOpen()) return false
+  if (completed.has(id)) return runItBack(id)
+  const mission = availableMissions().find((item) => item.id === id)
+  if (!mission) {
+    const next = focusFirstMission()
+    const name = data.missions.missions.find((item) => item.id === id)?.name
+    if (next && name) toast(name + ' OPENS LATER · ' + next.name + ' IS NEXT', 5)
+    return !!next
+  }
+  offered = mission
+  setMarker(mission.marker)
+  setWaypoint(mission.marker, mission.name)
+  setObjective('GO TO · ' + mission.name)
+  return true
+}
+
+/** Points the player back at a finished job. It pays no story credit, and starts at its own marker. */
+export function runItBack(id) {
+  const mission = data.missions.missions.find((item) => item.id === id)
+  if (!mission || run || stationOpen() || !completed.has(id) || !isSupported(mission)) return false
+  encore = offered = mission
+  setMarker(mission.marker)
+  setWaypoint(mission.marker, mission.name)
+  setObjective('RUN IT BACK · ' + mission.name)
+  return true
+}
+
 export function missionContext(door) {
   if (run || state.interior) return null
-  const open = availableMissions()
+  const open = encore ? [...availableMissions(), encore] : availableMissions()
   const px = state.player.x
   const pz = state.player.z
   let best = null
@@ -167,7 +210,7 @@ export function missionContext(door) {
   for (const mission of open) {
     // Catch both the street lift and the marker six metres beyond it.
     if (door?.kind === 'interior-enter' && door.target === 'mainframe' && mission.interior === door.target) {
-      return { ...door, label: 'START', prompt: 'START ' + mission.name, kind: 'mission', target: mission, atDoor: true }
+      return { ...door, label: 'START', prompt: startPrompt(mission), kind: 'mission', target: mission, atDoor: true }
     }
     const dist = Math.hypot(mission.marker.x - px, mission.marker.z - pz)
     if (dist <= 8 && dist < bestD) {
@@ -181,11 +224,13 @@ export function missionContext(door) {
     z: best.marker.z,
     radius: 8,
     label: 'START',
-    prompt: 'START ' + best.name,
+    prompt: startPrompt(best),
     kind: 'mission',
     target: best,
   }
 }
+
+const startPrompt = (mission) => (mission === encore ? 'RUN BACK ' : 'START ') + mission.name
 
 export function missionWantsAction() {
   if (!run || run.status !== 'active') return false
@@ -215,7 +260,7 @@ export function rehearse(id) {
   clearPassingDialogue()
   if (id === 'yard-run') {
     practiceStation = 'load'
-    openYardLoad(result => {
+    openStation('load', null, result => {
       practiceStation = null
       if (result) toast('PRACTICE · LOAD ' + Math.round(result.quality * 100) + '%')
     })
@@ -239,11 +284,13 @@ function finishPractice(won) {
   setWaypoint(previous.waypoint, previous.waypoint?.label, previous.waypoint?.source)
   setObjective(previous.objective)
   toast('PRACTICE · ' + result, 4)
+  tellNotes()
 }
 
 export function startMission(mission = offered, practice = null) {
   if (!mission || run || !isSupported(mission)) return false
   offered = mission
+  if (mission !== encore) encore = null
   ensureLoaner(mission)
   run = createMissionRun(mission)
   run.station = missionStation(mission.id)
@@ -284,6 +331,13 @@ export function confirmMissionBriefing() {
   activateMissionRun(run)
   if (mission.interior) enterInterior(mission.interior)
   if (mission.forceNight) forceNight(true)
+  // Restore completed relays before the very first route query, including a retry
+  // that starts with the player still in range of a working cabinet.
+  if (run.customs.some(spec => spec.handler === 'blackoutCity')) startNight(run)
+  // Whoever has the work is at their stop, whatever the hour.
+  for (const spec of [run.collect, run.route]) {
+    for (const point of spec?.points || []) if (point.who && !point.relay) postRegular(point.who.id, point.who)
+  }
   spawnCollectibles(run)
   spawnEscortPassenger(run)
   spawnShootoutActors(run)
@@ -306,6 +360,7 @@ function beginSet(mission) {
   openSetTime({
     bars: run.rhythm.bars || 32,
     venue: room?.spec.name || 'THE CLUB',
+    sides: flippedSides(),
     onEnd: (summary) => { if (run?.mission.id === mission.id) setOutcome = summary },
   })
 }
@@ -351,7 +406,7 @@ export function practicePatch() {
   if (!patchContext() || practiceStation) return
   resetInput()
   practiceStation = 'patch'
-  openPatch(completed.has('blackout'), linked => {
+  openStation(completed.has('blackout') ? 'broadcast' : 'patch', null, linked => {
     practiceStation = null
     resetInput()
     toast(linked ? 'TAPE LINKED · LIFT BEHIND YOU' : 'LIFT BEHIND YOU')
@@ -360,9 +415,25 @@ export function practicePatch() {
 
 export function stationOpen() { return !!practiceStation || !!run?.station?.open }
 
-export function leaveMissionRoom() {
+/** Which room of the city the player is in during a street job; null outdoors or in the job's own room. */
+function sideRoom() {
+  return state.interior && state.interior.id !== run?.mission.interior ? state.interior.id : null
+}
+
+/** The work at this stop that starts by asking: the action button beside whoever has it. */
+export function workContext() {
+  if (!run || stationOpen() || state.mode !== 'foot') return null
+  const work = workInReach(run, { x: state.player.x, z: state.player.z, mode: 'foot', room: sideRoom() })
+  if (!work) return null
+  const { point, spot, key, radius } = work
+  return { x: spot.x, z: spot.z, radius: spot.radius || point.radius || radius, kind: 'work', key: 'E', label: point.label || 'START', prompt: point.prompt || 'START', target: key }
+}
+
+export function askForWork(key) { askedStop = key }
+
+export function leaveMissionRoom(door) {
   if (run?.mission.interior && run.mission.interior === state.interior?.id) failMission('m-job-left')
-  else exitInterior()
+  else exitInterior(door)
 }
 
 function workStation(station) {
@@ -373,25 +444,43 @@ function workStation(station) {
   } else {
     teleportPlayer(state.player.x, state.player.z, state.player.yaw)
   }
-  const finish = result => {
+  const point = (station.stage === 'collect' ? run.collect : run.route).points[station.index]
+  const stop = { run, stage: station.stage || 'route', index: station.index, point }
+  if (run.mission.id === 'crate-dig') {
+    stop.answer = digCrate().answer
+    stop.seed = run.digSeed ??= 'dig:' + state.time.toFixed(2)
+  }
+  openStation(station.type, stop, result => {
     if (job !== run || !station.open) return
     resetInput()
     station.open = false
-    if (!result) return failMission('m-job-left')
+    if (!result) {
+      // A job built round one staffed stop ends when you quit it. Anywhere
+      // else you are back on the street, and the work waits.
+      if (!point.station) return failMission('m-job-left')
+      run.steppedAway = stopKey(station.stage, station.index)
+      return
+    }
     station.cleared = true
-    if (station.type === 'load') {
+    run.work[stopKey(station.stage || 'route', station.index)] = result
+    if (run.mission.id === 'crate-dig') digWorkDone(result)
+    if (station.type === 'block-party') {
+      // Commit the escape and the set in the same step, even if a patrol followed us.
+      setComplianceTier(0, 0)
+      onComplianceCleared({ leave: true })
+    }
+    if (station.type === 'load' && run.mission.id === 'yard-run') {
       run.loadQuality = result.quality
       run.courier = null
       toast('ALL THREE LOADED · EASY ON THE CORNERS')
     }
     // Commit the stop at the held pose, before the first resumed input.
     updateMissions(0)
-  }
-  if (station.type === 'load') openYardLoad(finish)
-  else openPatch(station.type === 'broadcast', finish)
+  })
 }
 
 export function updateMissions(dt) {
+  showMarker()
   if (!run || run.status !== 'active' || stationOpen()) {
     kickQueued = false
     return
@@ -409,15 +498,21 @@ export function updateMissions(dt) {
     kick: kickQueued,
     aim: aimLane,
     set: setOutcome,
+    room: sideRoom(),
+    ask: askedStop,
   }
   if (run.escortCar && run.escortCar.id !== actor.vehicleId) {
     actor.escortCarRemoved = !deps.vehicles.some(ride => ride.mesh.id === run.escortCar.id)
   }
   kickQueued = false
   setOutcome = null
+  askedStop = null
 
   if (run.avoid) run.pastSensors = actor.z < 6
-  if (run.station?.type !== 'load' || run.station.cleared) stepCourier(run, player.vehicle, dt)
+  if (nightOn()) {
+    if (!actor.room) stepNight(dt, run, actor)
+    actor.compliance = state.compliance.tier
+  } else if (run.station?.type !== 'load' || run.station.cleared) stepCourier(run, player.vehicle, dt)
   const events = stepMissionRun(run, actor, dt)
   state.mission.elapsed = run.elapsed
   if (actor.x !== state.player.x || actor.z !== state.player.z) {
@@ -427,6 +522,10 @@ export function updateMissions(dt) {
   for (const event of events) handleEvent(event)
 
   if (run?.status === 'active') {
+    if (run.roomSeen !== sideRoom()) {
+      run.roomSeen = sideRoom()
+      pointToNextStop()
+    } else if (passedByNearerStop()) pointToNextStop()
     updateObjectiveLine()
     updateCollectSpin(dt)
     if (passenger) updatePassenger(passenger, run, player.vehicle, deps)
@@ -448,7 +547,7 @@ function handleEvent(event) {
       workStation(event.station)
       break
     case 'point': {
-      if (blackoutOn) restoreRelay(event.index)
+      if (nightOn()) relayDone(run, event.index)
       const line = event.line && ((handoff === false && run.route?.onEach?.rushedLine) || event.line)
       if (line && run.mission.id !== 'yard-run') queueDialogue(line, { duration: 2.5 })
       pointToNextStop()
@@ -456,7 +555,8 @@ function handleEvent(event) {
     }
     case 'collect':
       hidePickup(event.index)
-      foundPressing(event.index, run.collectedIndexes.length)
+      // The part itself starts going round as you leave, so no preview over it.
+      foundPressing(event.index, run.collectedIndexes.length, { quiet: true })
       pointToNextStop()
       break
     case 'collect-complete':
@@ -482,13 +582,9 @@ function handleEvent(event) {
       break
     case 'evade-start':
       if (event.compliance != null) {
-        state.compliance.tier = event.compliance
-        setCompliance(event.compliance)
+        setComplianceTier(event.compliance, 0)
       }
       pointToNextStop()
-      break
-    case 'effect':
-      if (event.handler === 'blackoutCity') applyBlackout(true)
       break
     case 'shootout-round':
       aimLane = 0
@@ -504,12 +600,29 @@ function handleEvent(event) {
   }
 }
 
+/** Stops in any order: ride toward a different one and the arrow comes with you, once there is no doubt which. */
+function passedByNearerStop() {
+  if (!run.aimedAt || run.roomSeen) return false
+  const next = nextMissionPoint(run, state.player)
+  const far = (point) => Math.hypot(point.x - state.player.x, point.z - state.player.z)
+  return !!next && next.point !== run.aimedAt && far(next.point) < far(run.aimedAt) - 20
+}
+
 function pointToNextStop() {
   if (!run) return
   const next = nextMissionPoint(run, state.player)
+  run.aimedAt = next?.point || null
   if (run.customState.shootout || run.customs.some(item => item.handler === 'penaltyShootout')) {
     setMarker(null)
     setWaypoint(null)
+    return
+  }
+  // Inside a shop, mark its own work and leave the street's for outside.
+  const room = sideRoom()
+  if (room) {
+    const inside = openWork(run).find(({ point }) => point.room?.id === room)
+    setMarker(inside?.point.room, room)
+    updateObjectiveLine()
     return
   }
   if (!next) {
@@ -526,7 +639,8 @@ function pointToNextStop() {
     : next.kind === 'escort'
       ? (run.escortWaiting ? 'YOUR CAR' : run.escortBoarded ? 'DROP OFF' : 'PICK UP')
       : (run.mission.name + ' · STOP ' + (run.completedPointIndexes.length + 1))
-  setWaypoint(next.point, run.avoid ? 'TAPE ROOM' : label)
+  const destination = run.mission.id === 'blackout' ? next.point.prompt : null
+  setWaypoint(next.point, run.avoid ? 'TAPE ROOM' : destination || label)
   updateObjectiveLine()
 }
 
@@ -561,6 +675,7 @@ function failMission(line) {
   setObjective('TRY AGAIN · ' + mission.name)
   offered = mission
   queueDialogue(line || mission.objectives.find((item) => item.failLine)?.failLine, { blocking: resultMustBeRead() })
+  tellNotes()
 }
 
 function completeMission(line) {
@@ -571,15 +686,15 @@ function completeMission(line) {
   const tip = finishCourier(run)
   completed.add(mission.id)
   for (const id of mission.reward?.unlocks || []) unlocked.add(id)
-  unlockRadio(mission.reward?.radioUnlock || [])
+  const stations = unlockRadio(mission.reward?.radioUnlock || [])
   const endCard = !!mission.reward?.endCard
+  const tally = endNight(run, true)
+  finishJob(run, { tip, opened: [...earnedSides(run.work), ...availableMissions().filter(m => !before.has(m.id)).map(m => m.name), ...stations] })
   teardownRun()
+  encore = null
   setMarker(null)
   setWaypoint(null)
   setObjective(mission.name + ' COMPLETE')
-  const unlockedNames = availableMissions().filter(m => !before.has(m.id)).map(m => m.name).join(' + ')
-  const message = [tip, unlockedNames && unlockedNames + ' UNLOCKED'].filter(Boolean).join(' · ')
-  if (message) bus.emit('toast', message)
   if (mission.id === 'crate-dig') {
     // The pressing belongs to the visitor. The room can also read the
     // mission checkpoint for campaigns completed before this reward.
@@ -588,7 +703,7 @@ function completeMission(line) {
   if (endCard) {
     // Shared with the desktop's Downtown Dig, even after a new campaign starts.
     try { localStorage.setItem('raffi:crate-pass', '1') } catch { /* The finale still plays when storage is full. */ }
-    showEndCard()
+    showEndCard(tally)
   }
   queueDialogue(line, {
     blocking: resultMustBeRead(),
@@ -596,6 +711,7 @@ function completeMission(line) {
       offered = nextSupportedMission()
       if (offered) focusFirstMission()
       else setObjective('FREE ROAM · NEW YORK IS YOURS')
+      showSlip()
     },
   })
   bus.emit('mission-complete', { id: mission.id })
@@ -608,31 +724,31 @@ function teardownRun() {
   clearSensors()
   if (isSetTimeOpen()) closeSetTime()
   setOutcome = null
-  practiceStation = null
-  closePatch()
-  closeYardLoad()
+  practiceStation = askedStop = null
+  closeStations()
+  releaseRegulars()
   closePressing()
   closeCourier()
   closeShootoutView()
   aimLane = 0
   clearPassenger()
-  if (blackoutOn) applyBlackout(false)
+  endNight(run, false)
   if (mission?.forceNight) forceNight(false)
-  if (state.interior) exitInterior()
+  // A street job that ends inside a shop leaves you there.
+  if (state.interior && !(run && sideRoom())) exitInterior()
   run = null
   state.mission.active = null
   state.mission.data = null
   kickQueued = false
 }
 
+/** Opens a job's stations. Returns the names of the ones that were still shut. */
 function unlockRadio(ids) {
-  if (!ids.length) return
-  for (const station of data.radio.stations) {
-    if (ids.includes(station.id)) station.unlocked = true
-  }
-  toast('STATIONS UNLOCKED · ' + ids.join(' + '))
-  const first = data.radio.stations.find((station) => station.id === ids[0])
+  const opened = data.radio.stations.filter((station) => ids.includes(station.id) && !station.unlocked)
+  for (const station of opened) station.unlocked = true
+  const first = opened.find((station) => station.id === ids[0])
   if (first) setRadio(first)
+  return opened.map((station) => station.name + ' radio')
 }
 
 function forceNight(on) {
@@ -647,40 +763,6 @@ function forceNight(on) {
   }
 }
 
-const darkWindows = new Map()
-function restoreRelay(index) {
-  const id = run.route.points[index].relay
-  for (const [mesh, mask] of darkWindows) {
-    if (!mesh.name.startsWith('district:' + id + ':')) continue
-    mesh.layers.mask = mask
-    darkWindows.delete(mesh)
-  }
-  bus.emit('sfx', 'pickup')
-  toast(id.toUpperCase() + ' · BACK ON AIR')
-}
-
-function applyBlackout(on) {
-  blackoutOn = on
-  if (!on) {
-    for (const [mesh, mask] of darkWindows) mesh.layers.mask = mask
-    darkWindows.clear()
-    return
-  }
-  const root = deps?.cityRoot || deps?.scene
-  if (!root) return
-  root.traverse((obj) => {
-    if (!obj.isMesh) return
-    const name = obj.name || ''
-    if (/emissive/i.test(name) && !/headlight|strobe|mission-marker|beacon/i.test(name)) {
-      // Distance culling rewrites .visible each frame. Preserve the mesh's
-      // original camera layers so even a failed chase restores the street.
-      darkWindows.set(obj, obj.layers.mask)
-      obj.layers.disable(0)
-    }
-  })
-  forceNight(true)
-}
-
 function spawnCollectibles(current) {
   clearPickups()
   const spec = current.collect
@@ -688,6 +770,8 @@ function spawnCollectibles(current) {
   const visual = data.missions.pickups?.[spec.tag] || data.missions.pickups?.record
   for (let i = 0; i < spec.points.length; i++) {
     const point = spec.points[i]
+    // Work at a stop hands the record over itself.
+    if (point.station) continue
     const mesh = makePropObject(
       deps.atlas,
       data.props,
@@ -819,28 +903,65 @@ export function noteAimLane(lane) {
   aimLane = Math.sign(lane)
 }
 
-function showEndCard() {
-  const card = document.getElementById('end-card')
-  if (!card) return
-  card.classList.remove('hidden')
-  requestAnimationFrame(() => card.classList.add('show'))
-  const dismiss = () => {
-    card.classList.remove('show')
-    setTimeout(() => card.classList.add('hidden'), 280)
-    card.removeEventListener('click', dismiss)
-  }
-  card.addEventListener('click', dismiss)
+let finale = null
+export const finaleOpen = () => !!finale
+
+export function dismissFinale() {
+  if (!finale) return
+  const card = finale
+  finale = null
+  card.classList.remove('show')
+  card.removeEventListener('click', dismissFinale)
+  setTimeout(() => { if (!finale) card.classList.add('hidden') }, 280)
+  resetInput()
 }
 
-function setMarker(point) {
+function showEndCard(tally) {
+  const card = document.getElementById('end-card')
+  if (!card) return
+  if (tally) {
+    const time = Math.floor(tally.seconds / 60) + ':' + String(tally.seconds % 60).padStart(2, '0')
+    card.querySelector('.end-note').textContent = tally.quiet + '/' + tally.relays + ' quiet arrivals · ' + tally.covers + ' times covered · ' + time
+  }
+  finale = card
+  card.classList.remove('hidden')
+  requestAnimationFrame(() => {
+    if (card !== finale) return
+    card.classList.add('show')
+    card.querySelector('button').focus({ preventScroll: true })
+  })
+  card.addEventListener('click', dismissFinale)
+}
+
+let marked = null
+function setMarker(point, room = null) {
+  marked = point ? { x: point.x, z: point.z, room } : null
+  showMarker()
+}
+
+/**
+ * The ring stays on the spot. Its beam finds the spot from across the city,
+ * so it thins out as you arrive, rather than standing in front of the door.
+ */
+function showMarker() {
+  const here = !!marked && marked.room === (state.interior?.id || null)
   if (marker) {
-    marker.visible = !!point
-    if (point) marker.position.set(point.x, 0.04, point.z)
+    marker.visible = here
+    if (here) {
+      const off = Math.hypot(marked.x - state.player.x, marked.z - state.player.z)
+      // Up on the kerb with you, or the pavement swallows it. Its post sinks into the ring as you arrive too, and
+      // there is no sky indoors to put one in.
+      marker.position.set(marked.x, 0.04 + (off < 9 ? clamp(state.player.y, 0, 0.24) : 0), marked.z)
+      marker.scale.set(marked.room ? 0.5 : 1, marked.room ? 0.02 : clamp((off - 4) / 14, 0.02, 1), marked.room ? 0.5 : 1)
+    }
   }
-  if (beacon) {
-    beacon.visible = !!point
-    if (point) beacon.position.set(point.x, 11, point.z)
-  }
+  if (!beacon) return
+  const away = here ? clamp((Math.hypot(marked.x - state.player.x, marked.z - state.player.z) - 12) / 34, 0, 1) : 0
+  beacon.visible = away > 0
+  if (!beacon.visible) return
+  beacon.position.set(marked.x, 11, marked.z)
+  beacon.material.opacity = 0.42 * away
+  beacon.children[0].material.opacity = 0.85 * away
 }
 
 export function missionSnapshot() {
@@ -856,7 +977,9 @@ export function missionSnapshot() {
     setOpen: isSetTimeOpen(),
     station: practiceStation || (run?.station?.open ? run.station.type : null),
     loaded: run?.loadQuality ?? null,
-    darkWindows: darkWindows.size,
+    darkWindows: powerSnapshot()?.meshes || 0,
+    night: nightSnapshot(),
+    party: partySnapshot(),
     practiceStart: run?.practice ? { ...run.practice.street } : null,
     escortBoarded: !!run?.escortBoarded,
     shootout: run?.customState.shootout
@@ -886,6 +1009,7 @@ export function completeCrateQuest() {
 export function restoreMissionProgress(saved, { restart = true } = {}) {
   dismissDialogue()
   teardownRun()
+  forgetNight()
   for (const vehicle of loaners.values()) {
     if (player.vehicle === vehicle) teleportPlayer(state.player.x, state.player.z, state.player.yaw)
     vehicle.mesh.removeFromParent()
@@ -894,14 +1018,17 @@ export function restoreMissionProgress(saved, { restart = true } = {}) {
     if (index >= 0) deps.vehicles.splice(index, 1)
   }
   loaners.clear()
+  encore = null
   completed.clear()
   unlocked.clear()
   const ids = new Set([...data.missions.missions.map((mission) => mission.id), 'crate-quest'])
   for (const id of saved.completed || []) if (ids.has(id)) completed.add(id)
+  resetParty(completed.has('blackout'))
+  creditJobs(completed)
   for (const id of campaignUnlocks([...completed], data.missions.missions)) unlocked.add(id)
   state.mission.elapsed = 0
   state.mission.objectiveIndex = 0
-  document.getElementById('end-card')?.classList.remove('show')
+  dismissFinale()
   document.getElementById('end-card')?.classList.add('hidden')
   offered = nextSupportedMission()
   if (restart && saved.activeMission) {
