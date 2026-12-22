@@ -62,6 +62,10 @@
 @media (max-height: 540px) and (orientation: landscape) {
   #job-slip { top: calc(72px + var(--safe-t)); left: calc(120px + var(--safe-l)); }
 }
+/* Narrower still, the prompt for what is in reach sits on that side, so the slip goes to the other. */
+@media (max-height: 540px) and (max-width: 760px) and (orientation: landscape) {
+  #job-slip { top: calc(60px + var(--safe-t)); left: auto; right: calc(112px + var(--safe-r)); }
+}
 @media (prefers-reduced-motion: reduce) {
   #job-slip, #job-slip.show { transform: none; transition: opacity 0.1s; }
 }
