@@ -348,7 +348,7 @@ export default function NotesWindow({ isOpen, onClose, initialTab, tabRequest, o
         {/* Tab Buttons */}
         <div className="notes-tabs">
           <div role="group" aria-labelledby="notes-mine" className="notes-shelf">
-            <h2 id="notes-mine" style={shelfLabel}>By Raffi</h2>
+            <h2 id="notes-mine" style={shelfLabel}>By RAF</h2>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 4 }}>
               {MY_TABS.map(({ tab, label }) => (
                 <button
@@ -365,7 +365,7 @@ export default function NotesWindow({ isOpen, onClose, initialTab, tabRequest, o
           </div>
           {/* Night School is a shelf of other people's work, so it never sits in the row above. */}
           <div role="group" aria-labelledby="notes-others" className="notes-shelf notes-others">
-            <h2 id="notes-others" style={{ ...shelfLabel, color: "#7a5a00" }}>By others, picked by Raffi</h2>
+            <h2 id="notes-others" style={{ ...shelfLabel, color: "#7a5a00" }}>By others, curated by RAF</h2>
             <button
               aria-pressed={activeTab === "lectures"}
               className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
