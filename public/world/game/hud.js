@@ -11,10 +11,11 @@ import { nextHeatFill } from './police-core.js'
 import { cam } from '../engine/camera.js'
 import { mapPlaces, drawMapDetails, drawRelayMarkers } from './minimap-details.js'
 import { planRoute, openGround } from './route.js'
+import { frontDoor } from './room-core.js'
 import { nearestRoad } from '../gen/roads.js'
 
 let els = {}
-let clubMap = false
+let roomMap = false
 let toastTimer = 0
 let arrivalTimer = 0
 let dialogueOpen = false
@@ -361,36 +362,18 @@ function drawMinimap() {
   ctx.fillStyle = wash
   ctx.fillRect(0, 0, w, h)
 
-  // Room coordinates overlap Downtown. Show the venue without modifying
-  // the mission pin or rebuilding a street route from inside the building.
-  if (state.interior?.id === 'club-floor') {
-    clubMap = true
-    if (els.objective) els.objective.hidden = true
-    const k = radius / 39
-    const rect = (x, z, width, depth, color) => {
-      ctx.fillStyle = color
-      ctx.fillRect(cx + x * k, cy + (z - 5) * k, width * k, depth * k)
-    }
-    rect(-14, -28, 28, 66, '#413249')
-    rect(-7, -15, 14, 30, '#af4769')
-    rect(-11, -6, 2, 24, '#ffc068')
-    rect(-6, -24, 12, 4, '#63efd9')
-    rect(-3, 35, 6, 2, '#ffc068')
-    ctx.fillStyle = '#fffbef'
-    ctx.textAlign = 'center'
-    ctx.font = 'bold ' + Math.round(radius * .13) + 'px Tahoma, sans-serif'
-    ctx.fillText('DJ', cx, cy - 30 * k)
-    ctx.fillText('EXIT', cx, cy + 28 * k)
-    drawPlayerArrow(ctx, cx + px * k, cy + (pz - 5) * k, state.player.yaw)
+  // Room coordinates overlap Downtown. Show the room without modifying the
+  // mission pin or rebuilding a street route from inside the building.
+  if (state.interior) {
+    roomMap = true
+    // "Go to" means the street. In here it only reads once a job is running.
+    if (els.objective) els.objective.hidden = !state.mission.active
+    drawRoom(ctx, state.interior, cx, cy, radius)
     ctx.restore()
-    const metres = Math.round(Math.hypot(px, pz + 22))
-    if (els.minimapLabel) els.minimapLabel.textContent = 'THE CLUB'
-    if (els.minimapDistance) els.minimapDistance.textContent = 'DJ ' + metres + ' M'
-    els.minimap?.setAttribute('aria-label', 'Club floor. Booth ' + metres + ' metres away. Exit at the south end.')
     return
   }
-  if (clubMap) {
-    clubMap = false
+  if (roomMap) {
+    roomMap = false
     if (els.objective) els.objective.hidden = false
     if (els.minimapLabel) els.minimapLabel.textContent = waypoint?.label || 'FREE ROAM'
     if (!waypoint && els.minimapDistance) els.minimapDistance.textContent = '-- M'
@@ -401,12 +384,12 @@ function drawMinimap() {
     drawRoadPass(ctx, roadGraph.segments, px, pz, cx, cy, pixelsPerMetre, worldRadius, false)
   }
 
-  const nearby = state.interior ? [] : drawMapDetails(ctx, places, {
+  const nearby = drawMapDetails(ctx, places, {
     x: px, z: pz, cx, cy, scale: pixelsPerMetre, radius, waypoint, cameraYaw: state.camera.yaw,
   })
 
-  if (!state.interior) drawTapeMarkers(ctx, px, pz, cx, cy, pixelsPerMetre, worldRadius)
-  if (!state.interior) drawLifeMarkers(ctx, px, pz, cx, cy, pixelsPerMetre, worldRadius)
+  drawTapeMarkers(ctx, px, pz, cx, cy, pixelsPerMetre, worldRadius)
+  drawLifeMarkers(ctx, px, pz, cx, cy, pixelsPerMetre, worldRadius)
 
   if (waypoint) {
     if (!routePoints.length || Math.hypot(px - routeOrigin.x, pz - routeOrigin.z) > 18) {
@@ -422,7 +405,7 @@ function drawMinimap() {
     drawRoute(ctx, cx, cy, pixelsPerMetre, px, pz)
   }
   if (waypoint) drawWaypoint(ctx, cx, cy, radius, pixelsPerMetre, px, pz)
-  const dark = !state.interior && state.relayMarkers?.length
+  const dark = state.relayMarkers?.length
   if (dark) drawRelayMarkers(ctx, state.relayMarkers, { x: px, z: pz, cx, cy, radius, scale: pixelsPerMetre })
   drawPlayerArrow(ctx, cx, cy, state.player.yaw)
 
@@ -450,6 +433,66 @@ function drawMinimap() {
   } else {
     els.minimap?.setAttribute('aria-label', 'Local map. Free roam.' + nearbyLabel)
   }
+}
+
+// The dance floor, bar and booth inside the club's shell.
+const CLUB_FLOOR = { minX: -14, maxX: 14, minZ: -28, maxZ: 38 }
+
+/** The room you are in, with the way out marked and named. */
+function drawRoom(ctx, room, cx, cy, radius) {
+  const club = room.id === 'club-floor'
+  const { minX, maxX, minZ, maxZ } = club ? CLUB_FLOOR : room.bounds
+  const { x: px, z: pz, yaw } = state.player
+  const door = frontDoor(room)
+  // Fits the round window, with the door clear of the distance below it.
+  const k = Math.min(radius * 1.5 / Math.hypot(maxX - minX, maxZ - minZ), radius * 1.1 / (maxZ - minZ))
+  const at = (x, z) => [cx + (x - (minX + maxX) / 2) * k, cy + radius * .35 + (z - maxZ) * k]
+  const rect = (x, z, width, depth, color) => {
+    ctx.fillStyle = color
+    ctx.fillRect(...at(x, z), width * k, depth * k)
+  }
+  const dot = (x, z, color) => {
+    ctx.fillStyle = color
+    ctx.beginPath()
+    ctx.arc(...at(x, z), 4, 0, Math.PI * 2)
+    ctx.fill()
+  }
+  const write = (text, x, y, color, size) => {
+    ctx.fillStyle = color
+    ctx.textAlign = 'center'
+    ctx.font = 'bold ' + Math.round(radius * size) + 'px Tahoma, sans-serif'
+    ctx.fillText(text, x, y)
+  }
+  rect(minX, minZ, maxX - minX, maxZ - minZ, club ? '#413249' : '#2b3c4b')
+  ctx.strokeStyle = '#d7c8ad'
+  ctx.lineWidth = 3
+  ctx.strokeRect(...at(minX, minZ), (maxX - minX) * k, (maxZ - minZ) * k)
+  if (club) {
+    rect(-7, -15, 14, 30, '#af4769')
+    rect(-11, -6, 2, 24, '#ffc068')
+    rect(-6, -24, 12, 4, '#63efd9')
+    write('DJ', ...at(0, -17), '#fffbef', .15)
+  }
+  for (const spot of room.spots || []) dot(spot.x, spot.z, '#ffc068')
+
+  // A job held in this room has its own stop, in the same coordinates.
+  const stop = waypoint && state.mission.data?.interior === room.id ? waypoint : null
+  if (stop) dot(stop.x, stop.z, '#ff5e8a')
+  const [doorX, wall] = at(door.x, maxZ)
+  ctx.fillStyle = '#63efd9'
+  ctx.fillRect(doorX - radius * .3, wall - 2, radius * .6, radius * .22)
+  write(door.sign, doorX, wall - 2 + radius * .175, '#0b1725', .18)
+  drawPlayerArrow(ctx, ...at(px, pz), yaw)
+
+  const metres = (x, z) => Math.round(Math.hypot(px - x, pz - z))
+  const out = metres(door.x, maxZ), booth = metres(0, -22)
+  if (els.minimapDistance) {
+    els.minimapDistance.textContent = club ? 'DJ ' + booth + ' M' : (stop ? metres(stop.x, stop.z) : out) + ' M'
+  }
+  if (els.minimapLabel) els.minimapLabel.textContent = club ? 'THE CLUB' : stop?.label || door.sign
+  els.minimap?.setAttribute('aria-label', club
+    ? 'Club floor. Booth ' + booth + ' metres away. Exit at the south end.'
+    : room.name + '. ' + (stop ? stop.label + ' ' + metres(stop.x, stop.z) + ' metres away. ' : '') + 'Exit ' + out + ' metres away.')
 }
 
 function drawRoadPass(ctx, segments, px, pz, cx, cy, scale, worldRadius, pavement) {

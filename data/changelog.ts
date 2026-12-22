@@ -33,6 +33,8 @@ export const CHANGELOG: readonly ChangeDay[] = [
   {
     date: "2026-12-22",
     changes: [
+      { kind: "new", text: "Take penalties at The Bowl the way you shoot hoops in the room: drag to aim, let go to shoot, or tap a side. Step on the lit spot for five kicks any time.", open: "world" },
+      { kind: "fix", text: "Every room in Raffi World shows its way out. The map draws the room you are in with its exit, and the pitch has a lit tunnel where you walk in.", open: "world" },
       { kind: "new", text: "Crashes leave a mark on every car now. Noses fold, lamps go out, bumpers drop and hubcaps roll away. Hit a parked car and it slides into the next one with its alarm going.", open: "world" },
       { kind: "new", text: "From three bars of Heat, police go for your back corner to spin you out. Sirens bend as they pass, and a cruiser that hits too hard is out of the chase until another one comes.", open: "world" },
       { kind: "new", text: "Street races have contact. Sol leaves you room, Mina covers your line and Gus comes over on your door. Trade paint, still finish, and the payout is a little better.", open: "world" },
