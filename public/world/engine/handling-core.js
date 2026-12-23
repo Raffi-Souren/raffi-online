@@ -43,6 +43,11 @@ export function integrateCar(v, h, ctl, dt) {
   const brake = clamp(ctl.brake, 0, 1)
   const gas = brake ? 0 : clamp(ctl.throttle, 0, 1)
   const handbrake = !!ctl.handbrake
+  // A nose pressed into a wall at a slight angle leaves a tiny forward
+  // projection of the slide along it. Treat only that blocked crawl as
+  // rest on a fresh press, never a roll on the open road or a sideswipe.
+  if (ctl.serviceBrake && brake && !v.brakeHold && speed > 0 &&
+      v.stuckFrames > 0 && v.impactFace > .9 && Math.hypot(speed, lateral) < .25) speed = 0
   // The player's first squeeze holds a stop. Release and press again for
   // reverse. Scripted drivers use a continuous signed pedal to back out.
   const brakeHold = !!(ctl.serviceBrake && brake && (v.brakeHold || speed > 0))
