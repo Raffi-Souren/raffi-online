@@ -4,6 +4,7 @@ import { emitSurfaceTiles, emitPavement, SIDEWALK_Y } from './roads.js'
 import { emitProp } from './props.js'
 import { emitBranch, emitLeafCluster } from './foliage.js'
 import { buildBedford, deliWindow } from './bedford.js'
+import { SHOP_FRONTS, buildShopRoom } from './shop-rooms.js'
 
 const SHOP_TILE = { deli: 0, laundry: 1, nightOwl: 2, coffee: 3, pizza: 4, hardware: 5, bottles: 7, pharmacy: 8 }
 
@@ -91,8 +92,10 @@ export function buildBrownstoneRow(set, atlas, row, tag = 'brownstone') {
   const depth = row.depth || 18
   const count = row.count || 4
   const colors = row.facades || ['brick-brown', 'brick-red', 'brick-brown', 'brick-grey']
-  for (let house = 0; house < count; house++) {
-    const along = (house - (count - 1) / 2) * width
+  for (let i = 0; i < count; i++) {
+    // `first` lets a row of one be a different house from the row beside it.
+    const house = i + (row.first || 0)
+    const along = (i - (count - 1) / 2) * width
     const origin = { x: row.x + along * c, z: row.z + along * s }
     const point = (x, y, z) => ({ x: origin.x + x * c - z * s, y, z: origin.z + x * s + z * c })
     // Narrow frames, cornice brackets and display hardware are retained
@@ -106,9 +109,11 @@ export function buildBrownstoneRow(set, atlas, row, tag = 'brownstone') {
     const f = depth / 2
     const brick = atlas.uv('flat/' + colors[house % colors.length])
     const identity = row.identity || null
-    const shop = row.shops?.[house]
+    const shop = row.shops?.[i]
+    // Some shops open on a whole room instead of a shallow display (shop-rooms.js).
+    const front = SHOP_FRONTS[shop]
     const facadeStyle = house % 4
-    const stone = identity === 'records' ? '#345047' : identity === 'club' ? '#34323c' : ['#99826a', '#ad9679', '#968470', '#baab91'][house % 4]
+    const stone = front ? front.stone : identity === 'records' ? '#345047' : identity === 'club' ? '#34323c' : ['#99826a', '#ad9679', '#968470', '#baab91'][house % 4]
     const trim = house % 2 ? '#c0b097' : '#ae9a7e'
     const retail = !!row.retail
     const overhangs = []
@@ -120,6 +125,8 @@ export function buildBrownstoneRow(set, atlas, row, tag = 'brownstone') {
     } else if (identity === 'club') {
       for (const side of [-1, 1]) openings.push({ x: side * 4.5, y: 1.82, w: 2.65, h: 1.76, shop: true, club: true })
       openings.push({ x: 0, y: 1.54, w: 1.88, h: 2.54, door: true })
+    } else if (front) {
+      openings.push(...front.openings)
     } else if (retail) {
       openings.push({ x: -0.8, y: 1.52, w: 3.55, h: 2.48, shop: true })
       openings.push({ x: doorX, y: 1.44, w: 1.12, h: 2.34, door: true })
@@ -145,11 +152,14 @@ export function buildBrownstoneRow(set, atlas, row, tag = 'brownstone') {
       }
     }
 
+    if (front) buildShopRoom(set, atlas, front, { point, yaw, f })
     for (const [index, o] of openings.entries()) {
       const glassZ = f - (o.shop ? 0.18 : 0.38)
-      const frame = o.door ? iron : '#c5c0af'
+      const frame = front && !o.floor ? front.frame : o.door ? iron : '#c5c0af'
       const doorColor = ['#29443a','#493c35','#39464c','#533e3c'][house%4]
-      if (o.shop) {
+      if (front && (o.shop || o.door)) {
+        if (!o.hatch) panel({ x: o.x, y: o.y, z: glassZ, w: o.w - 0.14, h: o.h - 0.14, color: '#ffffff', rect: atlas.uv('shop-glass') }, set.alpha)
+      } else if (o.shop) {
         displayBay({box,panel,cylinder,glass:(p)=>panel(p,set.alpha),atlas},o,f,identity || shop,house)
         if (shop === 'deli') deliWindow(set, atlas, point, f, yaw, doorX)
       }
@@ -166,14 +176,17 @@ export function buildBrownstoneRow(set, atlas, row, tag = 'brownstone') {
       }
       for (const side of [-1, 1]) box({ x: o.x + side * (o.w / 2 - 0.04), y: o.y, z: glassZ + 0.03, w: 0.08, h: o.h, d: 0.1, color: frame })
       for (const side of [-1, 1]) box({ x: o.x, y: o.y + side * (o.h / 2 - 0.04), z: glassZ + 0.03, w: o.w, h: 0.08, d: 0.1, color: frame })
-      if (o.door) {
+      if (o.glazed) {
+        box({ x: o.x, y: o.y - o.h / 2 + 0.24, z: glassZ + 0.04, w: o.w - 0.12, h: 0.34, d: 0.06, color: frame })
+        box({ x: o.x - 0.36, y: o.y - 0.12, z: glassZ + 0.1, w: 0.035, h: 0.34, d: 0.05, color: '#c9a75c' })
+      } else if (o.door) {
         for (const panelY of [o.y - 0.58, o.y + 0.12]) box({ x: o.x, y: panelY, z: glassZ + 0.05, w: o.w * 0.7, h: 0.5, d: 0.06, color: doorColor })
         box({ x: o.x - 0.3, y: o.y - 0.18, z: glassZ + 0.13, w: 0.035, h: 0.26, d: 0.06, color: '#b6a577' })
         panel({ x: o.x, y: o.y + o.h / 2 - 0.28, z: glassZ + 0.02, w: o.w - 0.19, h: 0.37, color: '#718782', rect: atlas.uv('glasspane') })
         box({x:o.x+o.w/2+0.13,y:o.y-0.47,z:f+0.015,w:0.085,h:0.18,d:0.035,color:'#928c72'})
         if (!retail) box({x:o.x,y:o.y-0.84,z:glassZ+0.105,w:0.35,h:0.065,d:0.055,color:'#9c8b64'})
-      } else {
-        box({ x: o.x, y: o.y, z: glassZ + 0.065, w: o.w, h: 0.065, d: 0.08, color: frame })
+      } else if (!o.hatch) {
+        box({ x: o.x, y: o.y + (front && !o.floor ? 0.62 : 0), z: glassZ + 0.065, w: o.w, h: 0.065, d: 0.08, color: frame })
         if (o.shop) box({ x: o.x, y: o.y, z: glassZ + 0.065, w: 0.07, h: o.h, d: 0.08, color: frame })
       }
       box({ x: o.x, y: o.y - o.h / 2 - 0.07, z: f + 0.08, w: o.w + 0.34, h: 0.17, d: 0.53, color: trim })
@@ -240,15 +253,26 @@ export function buildBrownstoneRow(set, atlas, row, tag = 'brownstone') {
       for (let x=-width/2+0.18; x<doorX-1.05; x+=0.23) rail([x,0.24,f+1.08],[x,1.18,f+1.08],0.028)
       rail([-width/2+0.12,1.12,f+1.08],[doorX-1.08,1.12,f+1.08],0.052)
     } else {
-      const awningColor = identity === 'records' ? '#28483c' : identity === 'club' ? '#3d2d40' : ['#294e43','#354b5b','#6e3430','#4e5440'][house%4]
+      const awningColor = front ? front.awning : identity === 'records' ? '#28483c' : identity === 'club' ? '#3d2d40' : ['#294e43','#354b5b','#6e3430','#4e5440'][house%4]
       box({ y: 3.03, z: f+0.36, w: width-0.22, h: 0.38, d: 0.8, color: awningColor })
       // Canvas canopy has a sloping top, fabric valance and narrow supports.
       const p = (x,y,z) => point(x,y,z)
       const half = width/2-0.15
       const canopy = [p(-half,2.93,f+1.2),p(half,2.93,f+1.2),p(half,3.24,f+0.1),p(-half,3.24,f+0.1)]
-      set.opaque.quad(canopy, awningColor, white)
-      set.opaque.quad([...canopy].reverse(), awningColor, white)
-      panel({ y: 2.78, z: f+1.2, w: width-0.3, h: 0.3, color: awningColor })
+      if (front?.stripe) {
+        const bands = 13, band = half * 2 / bands
+        for (let i = 0; i < bands; i++) {
+          const x = -half + band * i, color = i % 2 ? front.stripe : awningColor
+          const cloth = [p(x,2.93,f+1.2),p(x+band,2.93,f+1.2),p(x+band,3.24,f+0.1),p(x,3.24,f+0.1)]
+          set.opaque.quad(cloth, color, white)
+          set.opaque.quad([...cloth].reverse(), color, white)
+          panel({ x: x + band/2, y: 2.78, z: f+1.2, w: band, h: 0.3, color })
+        }
+      } else {
+        set.opaque.quad(canopy, awningColor, white)
+        set.opaque.quad([...canopy].reverse(), awningColor, white)
+        panel({ y: 2.78, z: f+1.2, w: width-0.3, h: 0.3, color: awningColor })
+      }
       // Keep the awning's camera volume on the facade, out of the walker's
       // two-dimensional collision hash. The sidewalk stays open underneath.
       // The fabric edge drops lower than the canvas. Keeping its volume
@@ -257,7 +281,8 @@ export function buildBrownstoneRow(set, atlas, row, tag = 'brownstone') {
       overhangs.push({ type: 'box', tag: 'valance', ...point(0, 2.61, f + 1.2), hx: half, hz: .03, ry: yaw, height: .32 })
       const signTile = row.signTile || 'shop-' + (SHOP_TILE[shop] ?? [0,3,5,1,4][house%5])
       const signPoint = identity ? point(0,3.52,f+0.307) : point(0,2.78,f+1.217)
-      atlas.signSources?.push({ ...signPoint, text: atlas.signLabels?.[signTile] || 'RECORDS', w: identity ? Math.min(width-1.1,8.5) : Math.min(width-0.5,4), h: identity ? 0.65 : 0.23, yaw, color: awningColor })
+      if (front) box({ y: 3.62, z: f+0.05, w: width-0.7, h: 0.62, d: 0.12, color: front.board || front.stone })
+      else atlas.signSources?.push({ ...signPoint, text: atlas.signLabels?.[signTile] || 'RECORDS', w: identity ? Math.min(width-1.1,8.5) : Math.min(width-0.5,4), h: identity ? 0.65 : 0.23, yaw, color: awningColor })
       if (identity) {
         overhangs.push({ type: 'box', tag: 'fascia', ...point(0, 3.11, f + .15), hx: (width - .6) / 2, hz: .16, ry: yaw, height: .82 })
         box({ y: 3.52, z: f+0.13, w: width-0.6, h: 0.82, d: 0.32, color: awningColor })
@@ -295,7 +320,7 @@ export function buildBrownstoneRow(set, atlas, row, tag = 'brownstone') {
   return colliders
 }
 
-function streetTree(set, atlas, tree) {
+export function streetTree(set, atlas, tree) {
   const white = atlas.uv('white'), rng = makeRng(`brooklyn-tree:${tree.x}:${tree.z}`)
   const b=set.opaque, x=tree.x, z=tree.z
   b.box({ x,y:0.225,z,w:1.32,h:0.06,d:1.5,color:'#6c695c',rect:white })

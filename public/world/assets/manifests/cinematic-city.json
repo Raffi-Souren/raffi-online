@@ -63,8 +63,8 @@
     {
       "path": "gen/street-details.js",
       "art": "Stoops, stores, bins, life rings and distant parked cars",
-      "bytes": 11264,
-      "sha256": "8f25417e065d13072074cc42b8be0262cc9252ea70e857ac92bb29e8dac9b10f"
+      "bytes": 11472,
+      "sha256": "9757622041f6a692fcb2ad0ea6a5685b9f068dff90c6b389b48554ed3b58b530"
     },
     {
       "path": "gen/street-details-atlas.js",

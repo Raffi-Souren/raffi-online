@@ -45,6 +45,7 @@ function buildDetails(world) {
     const count = row.count || 4
     const rowFrame = frontage(row, yaw)
     for (let i = 0; i < count; i++) {
+      const house = i + (row.first || 0)
       const center = rowFrame.pos((i - (count - 1) / 2) * width, 0, (row.depth || 18) / 2)
       const { pos, card, box, planter } = frontage(center, yaw)
       if (!row.retail) {
@@ -53,12 +54,12 @@ function buildDetails(world) {
           const x = width * 0.29 + side * 0.61
           display(pos(x, 0.7, 2.2), () => {
             box('clay', x, 0.56, 2.2, 0.34, 0.36, 0.34, 'leaf')
-            card(i % 2 ? 'flowers' : 'herbs', x, 0.95, 2.2, 0.56, 0.54)
+            card(house % 2 ? 'flowers' : 'herbs', x, 0.95, 2.2, 0.56, 0.54)
           }, () => card('herbs', x, 0.92, 2.2, 0.48, 0.47, 1.56))
         }
-        if (i % 3 !== 2) planter(-1.13, 1.585, 0.17, 1.26, i % 2 === 0)
-        if (i % 3 !== 0) planter(-0.2, 1.145, 1.08, 1.19, true)
-        if (i % 2 === 0) {
+        if (house % 3 !== 2) planter(-1.13, 1.585, 0.17, 1.26, house % 2 === 0)
+        if (house % 3 !== 0) planter(-0.2, 1.145, 1.08, 1.19, true)
+        if (house % 2 === 0) {
           display(pos(-2.6, 0.7, 0.25), () => {
             box('bin', -2.74, 0.66, 0.23, 0.48, 0.88, 0.45, 'white', '#5984ac', '#314859')
             box('bin', -2.2, 0.62, 0.23, 0.48, 0.8, 0.45, 'white', '#778869', '#3a4638')
@@ -67,7 +68,7 @@ function buildDetails(world) {
       } else {
         // Suspended from the sloping awning. Leave both the sign and the
         // open door clear, including the wider music venue entrances.
-        if (i % 2 || row.identity) for (const side of [-1, 1]) {
+        if (house % 2 || row.identity) for (const side of [-1, 1]) {
           const x = side * (width / 2 - 0.51)
           display(pos(x, 2.6, 0.92), () => {
             card('basket', x, 2.62, 0.92, 0.62, 0.77)
@@ -80,7 +81,7 @@ function buildDetails(world) {
           })
         }
         // Only the deli gets a fruit stand. All crates hug the recessed bay.
-        if (!row.identity && i % 5 === 0) {
+        if (!row.identity && house % 5 === 0) {
           for (let j = 0; j < 3; j++) {
             const x = -2 + j * 0.72, h = j === 1 ? 0.7 : 0.48
             display(pos(x, h, 0.17), () => {
@@ -88,22 +89,23 @@ function buildDetails(world) {
             }, () => card('news', x, 0.09 + h, 0.35, 0.18, 0.14))
           }
         }
-        if (row.identity || i % 2 === 0) {
+        if (row.identity || house % 2 === 0) {
           const x = -width / 2 + 0.35
-          display(pos(x, 1.56, 0.035), () => card(i % 4 ? 'paper' : 'poster', x, 1.56, 0.035, 0.49, 0.7))
+          display(pos(x, 1.56, 0.035), () => card(house % 4 ? 'paper' : 'poster', x, 1.56, 0.035, 0.49, 0.7))
         }
       }
       for (let floor = 1; floor < (row.floors || 4); floor++) {
-        if ((i + floor) % 3 !== 1) continue
-        const half = !row.retail && i % 4 === 1 ? 0.9 : 0.975
+        if ((house + floor) % 3 !== 1) continue
+        const half = !row.retail && house % 4 === 1 ? 0.9 : 0.975
         const sill = 2.55 + floor * 3.05 - half + 0.015
         // Shift off the inner edge of the sill beside the fire escape.
-        const x = width * (row.identity ? 0.35 : 0.27) + (row.retail && i % 2 ? 0.14 : 0)
-        planter(x, sill, 0.17, 1.1, i % 3 !== 0)
+        const x = width * (row.identity ? 0.35 : 0.27) + (row.retail && house % 2 ? 0.14 : 0)
+        planter(x, sill, 0.17, 1.1, house % 3 !== 0)
       }
     }
   }
 
+  const authored = new Set(data.world.landmarks.flatMap(({ replaces }) => replaces || []))
   for (const lm of data.world.landmarks) {
     for (const row of lm.row ? [lm.row] : lm.rows || lm.frontage?.rows || []) dressRow(row)
     if (lm.type !== 'promenade') continue
@@ -120,7 +122,7 @@ function buildDetails(world) {
   // Low planters sit on retail window bulkheads. Side walls carry paste-ups
   // and recycling bins, leaving the shop doors and loading bays untouched.
   function dressLot(lot) {
-    if (RESIDENTIAL_LOTS[lot.id]) return
+    if (RESIDENTIAL_LOTS[lot.id] || authored.has(lot.id)) return
     const arch = data.blocks.archetypes[lot.archetype]
     const retail = arch.ground?.type === 'retail'
     const home = lot.archetype === 'brownstone'

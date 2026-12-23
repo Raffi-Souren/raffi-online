@@ -12,8 +12,8 @@
     },
     {
       "path": "gen/brooklyn.js",
-      "bytes": 24874,
-      "sha256": "77ec47e0b7bc5fb9f8771be59659e7ca09ab5414149eda7f7e68cff729d1a36a"
+      "bytes": 26507,
+      "sha256": "fad42dcb1073d3c985629545cd7c8a7a498f3f9dceb1681e9fdf1eef12bfd729"
     },
     {
       "path": "gen/bedford.js",
@@ -27,8 +27,8 @@
     },
     {
       "path": "data/world.json",
-      "bytes": 42029,
-      "sha256": "78e359fc36c65e4430cf8af33771f7aa7eead1a1000a892248eadc5694cd0ef3"
+      "bytes": 49445,
+      "sha256": "894f6c82f335a8c6aa6925613323f5d1ed4d0f058a4338ddb8679fec7f4fc22a"
     },
     {
       "path": "data/blocks.json",
