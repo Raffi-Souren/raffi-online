@@ -66,6 +66,15 @@ async function steer({seconds=150,returns=Infinity,finish=true}={}){
   return s
 }
 async function screenshot(name){await page.screenshot({path:out+'/'+name+'.png'})}
+async function checkCourtSize() {
+  const size = await page.locator('#sports-view').evaluate(canvas => ({
+    width: canvas.width, height: canvas.height, cssWidth: canvas.clientWidth, cssHeight: canvas.clientHeight,
+  }))
+  assert.ok(size.width * size.height <= 524288, 'court exceeded Performance budget')
+  assert.ok(Math.abs(size.width * size.cssHeight - size.height * size.cssWidth) < Math.max(size.cssWidth, size.cssHeight),
+    'court resolution changed the visible aspect ratio')
+  return size
+}
 function unchangedWorld(a,b){assert.equal(b.time,a.time);assert.deepEqual(b.player,a.player);assert.deepEqual(b.vehicles,a.vehicles);assert.deepEqual(b.mission,a.mission)}
 try{
   context=await browser.newContext({viewport:{width:1280,height:900},recordVideo:{dir:out+'/video',size:{width:1280,height:900}}})
@@ -78,6 +87,7 @@ try{
   await screenshot('01-typed-question');unchangedWorld(world,await observe());report.checks.push('Typed questions and ambiguity explain without joining; world and parked vehicles freeze')
   await type('tennis');await start('Watch first');await page.waitForFunction(()=>RAFFI_WORLD.sportsSnapshot().game.rally>0,null,{timeout:20000});assert.equal((await observe()).sport.progress.tennis.played,0);await page.getByRole('button',{name:'Choose another game',exact:true}).click()
   await page.getByRole('button',{name:'Tennis',exact:true}).click();await start('Practice');await steer({seconds:70,returns:2,finish:false});assert.equal((await observe()).sport.progress.tennis.played,0);await screenshot('02-practice-real-rally');report.checks.push('Watch and practice are distinct; two real keyboard returns in practice grant no match reward')
+  report.desktopBuffer = await checkCourtSize()
   await page.keyboard.down('d');await page.keyboard.press('p');pressed.clear();await page.keyboard.up('d');await page.waitForTimeout(100);const paused=await observe();assert.equal(paused.sport.paused,true);await page.waitForTimeout(1100);assert.deepEqual((await observe()).sport.game,paused.sport.game);assert.equal((await observe()).audio.state,'suspended');await screenshot('03-paused')
   await page.getByRole('button',{name:'Resume match',exact:true}).click();const resume=(await observe()).sport.game;await page.waitForTimeout(150);const resumed=(await observe()).sport.game;assert.ok(resumed.time-resume.time<.4);assert.equal(resumed.player.x,resume.player.x,'Pause left D held')
   await page.evaluate(()=>window.postMessage({type:'raffi-world:activity',active:false},location.origin));await page.waitForTimeout(120);const hidden=await observe();await page.waitForTimeout(1000);assert.deepEqual((await observe()).sport.game,hidden.sport.game);await page.evaluate(()=>window.postMessage({type:'raffi-world:activity',active:true},location.origin));await page.waitForTimeout(120);assert.ok((await observe()).sport.game.time-hidden.sport.game.time<.4);report.checks.push('Explicit pause and host inactivity freeze ball, clock and controls without catch-up')
@@ -90,6 +100,7 @@ try{
   // A phone viewport and real touch pointer stream exercise independent on-screen controls.
   await page.setViewportSize({width:390,height:844});await page.getByRole('button',{name:'Not now',exact:true}).click();await type('What is tennis?');await screenshot('06-phone-question');assert.equal(await page.evaluate(()=>document.querySelector('.sports-card').getBoundingClientRect().right>innerWidth),false)
   await type('tennis');await start('Practice');await screenshot('07-phone-court')
+  report.phoneBuffer = await checkCourtSize()
   const cdp=await context.newCDPSession(page),zone=await page.locator('.sports-stick').boundingBox();await cdp.send('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:5});const touch={x:zone.x+zone.width/2+30,y:zone.y+zone.height/2,id:1}
   const initialPhone=(await observe()).sport.game.player.x;await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[touch]});await page.waitForTimeout(350);await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});assert.ok((await observe()).sport.game.player.x-initialPhone>.5)
   const primary=await page.locator('[data-sport-control=primary]').boundingBox();await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:primary.x+primary.width/2,y:primary.y+primary.height/2,id:2}]});await page.waitForTimeout(90);await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await page.waitForFunction(()=>!!RAFFI_WORLD.sportsSnapshot().game.ball);await screenshot('08-phone-serve');assert.equal((await observe()).sport.progress.tennis.played,1)

@@ -1319,7 +1319,7 @@ async function boot() {
   registerSport('tennis', createTennis)
   registerSport('soccer', createSoccer)
   registerSport('boxing', createBoxing)
-  initSports({ scene: world.cityRoot, materials, atlas, collision, onOpen: () => {
+  initSports({ scene: world.cityRoot, materials, atlas, collision, getQuality, onOpen: () => {
     setPaused(true)
     els.pause?.classList.add('hidden')
     playerCharacter?.playInteraction()

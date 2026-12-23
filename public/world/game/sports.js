@@ -1,6 +1,7 @@
 /** Optional park encounter and shared sports lifecycle. World state never moves into a match. */
 import * as THREE from 'three'
 import { state, data, bus } from '../engine/state.js'
+import { courtBuffer } from '../engine/quality-core.js'
 import { resetInput } from '../engine/input.js'
 import { unlockAudio, setAudioActive, updateAudio } from '../engine/audio.js'
 import { makePed, animatePed } from '../gen/peds.js'
@@ -114,9 +115,7 @@ async function startSport(id, kind) {
   try {
     if (!renderer) {
       renderer = new THREE.WebGLRenderer({ canvas, antialias: true })
-      renderer.setPixelRatio(Math.min(1.5, devicePixelRatio || 1))
       renderer.outputColorSpace = THREE.SRGBColorSpace
-      renderer.shadowMap.enabled = true
       renderer.shadowMap.type = THREE.PCFSoftShadowMap
     }
     resize()
@@ -197,7 +196,21 @@ function finishSport(token, id, result) {
   resultBox.querySelector('button')?.focus()
 }
 export function toggleSportPause(){if(!game||ended)return;matchPaused=!matchPaused;resetControls();lastClock=performance.now();pauseOverlay.classList.toggle('hidden',!matchPaused);pauseButton.textContent=matchPaused?'Resume · P':'Pause · P';state.sportsPlayingSound=!matchPaused;setAudioActive(!matchPaused&&hostActive&&!document.hidden);if(matchPaused)pauseOverlay.querySelector('button').focus();else canvas.focus()}
-function resize(){if(!renderer||!stage)return;const w=Math.max(1,stage.clientWidth),h=Math.max(1,stage.clientHeight);renderer.setSize(w,h,false);game?.resize?.(w/h);if(game&&matchPaused)renderer.render(game.scene,game.camera)}
+function resize() {
+  if (!renderer || !stage) return
+  const w = stage.clientWidth, h = stage.clientHeight
+  if (!w || !h) return
+  const buffer = courtBuffer(w, h, window.devicePixelRatio || 1, deps.getQuality())
+  // Tennis and soccer retain their ground contact marks without a second
+  // pass over the scene. Court lines still use antialiasing on every tier.
+  renderer.shadowMap.enabled = buffer.shadows
+  if (canvas.width !== buffer.width || canvas.height !== buffer.height) {
+    renderer.setSize(buffer.width, buffer.height, false)
+  }
+  // Keep the camera and touch placement in the same CSS coordinate system.
+  game?.resize?.(w / h)
+  if (game && matchPaused) renderer.render(game.scene, game.camera)
+}
 export function sportsContext(){if(!deps||opened||state.mode==='vehicle'||state.interior||state.mission.active)return null;const host=cfg().host;if(Math.hypot(state.player.x-host.at.x,state.player.z-host.at.z)>host.radius)return null;return {x:host.at.x,z:host.at.z,radius:host.radius,label:'PLAY',prompt:'Talk to Jules · park games',kind:'sports',key:'E',target:host}}
 export function openSports(){if(!sportsContext())return false;opened=true;deps.onOpen?.();root.classList.remove('hidden');showMenu();lastClock=performance.now();return true}
 export function closeSports(){if(!opened)return;opened=false;disposeGame();root.classList.add('hidden');deps.onClose?.();document.getElementById('view')?.focus({preventScroll:true})}
