@@ -59,7 +59,7 @@
     {"id": "union-club", "archetype": "raver", "points": [{"x": 121, "z": 153.4, "pause": 1.25}, {"x": 157, "z": 153.4, "pause": 2.5}]},
     {"id": "smith-night", "archetype": "raver", "points": [{"x": 212.8, "z": 183, "pause": 1.25}, {"x": 212.8, "z": 227, "pause": 2.5}]},
     {"id": "columbia-crew", "archetype": "dockworker", "points": [{"x": 372.8, "z": 33, "pause": 1.25}, {"x": 372.8, "z": 68, "pause": 2.5}]},
-    {"id": "yard-shift", "archetype": "dockworker", "role": "crate-delivery", "locomotion": "purposeful", "walkSpeed": 1.2, "points": [
+    {"id": "yard-shift", "archetype": "dockworker", "look": "dev", "outfit": {"print": "work"}, "role": "crate-delivery", "locomotion": "purposeful", "walkSpeed": 1.2, "points": [
       {"x": -36.6, "z": 88.6, "pause": 3.5, "verb": "idle", "yaw": 1.5708, "carries": null, "hours": [6, 19]},
       {"x": -45.4, "z": 84.4, "carries": "crate", "hours": [6, 19]},
       {"x": -53.85, "z": 82.2, "pause": 5.5, "verb": "enter", "inside": true, "yaw": -1.5708, "carries": "crate", "hours": [6, 19]},

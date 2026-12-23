@@ -123,6 +123,8 @@ export function initNpcSim({ scene, materials, atlas, collision, seed, desktop =
     ped.userData.npcId = 'npc-' + i
     ped.userData.appearanceSeed = worldSeed + ':ambient:' + i
     ped.userData.activityId = activity?.id || null
+    // The city's seed picks a face and clothes, unless the errand names its own.
+    if (activity?.look) Object.assign(ped.userData, { appearanceId: activity.look, outfit: activity.outfit || null })
     ped.userData.activityRole = activity?.role || 'neighborhood-resident'
     ped.userData.locomotionStyle = activity?.locomotion || 'relaxed'
     ped.userData.carriedItem = activity?.carriedItem || null

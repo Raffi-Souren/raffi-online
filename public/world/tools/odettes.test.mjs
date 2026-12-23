@@ -16,6 +16,8 @@ const { SHOP_FRONTS } = await import('../gen/shop-rooms.js')
 const { buildShopRow, dayThings, nightThings } = await import('../gen/odettes.js')
 const { SHEET_SIZE, buildSigns, cells, paintSheet, signGeometry } = await import('../gen/odettes-paint.js')
 const { brush, brushWidth } = await import('../gen/brush.js')
+const { residentStyle } = await import('../engine/resident-core.js')
+const { appearanceForActor } = await import('../engine/population.js')
 const { withinHours } = await import('../game/regulars-core.js')
 const { CollisionWorld, moveCircle, resolveCircle } = await import('../engine/physics.js')
 const { cutPower, feedDistrict, powerAt, restorePower } = await import('../engine/city-power.js')
@@ -287,6 +289,18 @@ test('Odette is in plain sight at her window, and the crossword has two chairs',
     assert.ok(Math.hypot(hips[0] - table.x - dx, hips[1] - table.z - dz) < 0.05, id)
     assert.ok(Math.abs(Math.sin(post.yaw + turn)) < 0.01 && Math.cos(post.yaw + turn) > 0.99, `${id} sits the way the chair faces`)
   }
+})
+
+test('no two people on this street have the same face, in the city everybody visits', () => {
+  const { people } = load('regulars'), { neighborhoodActivities, streetWalks } = load('npcs')
+  const near = people.filter(({ posts }) => posts.some(({ x, z, room }) => !room && Math.abs(x + 58) < 45 && z > 80 && z < 150)).map(({ look }) => look)
+  assert.ok(near.length >= 5)
+  for (const id of ['yard-shift', 'bedford-bins']) {
+    const index = streetWalks.findIndex(walk => walk.id === id), npcId = 'npc-' + (neighborhoodActivities.length + index), { look: appearanceId, outfit } = streetWalks[index]
+    near.push(appearanceForActor({ userData: { npcId, appearanceId } }, 'port-vantage-v1', load('population')).id)
+    assert.equal(residentStyle({ npcId, appearanceId, outfit, activityId: id }).print, id === 'yard-shift' ? 'work' : 'vinyl', 'a chosen face keeps the clothes the errand calls for')
+  }
+  assert.equal(new Set(near).size, near.length, near.join())
 })
 
 test('Dusty has a clear way from the tailgate to the side door, and Cal to the window and the flowers', () => {

@@ -157,8 +157,8 @@
       ]
     },
     {
-      "id": "pearl", "name": "PEARL", "accent": "#E9C46A", "archetype": "commuter", "look": "rosa",
-      "outfit": { "dye": [0.62, 0.82, 1.12] },
+      "id": "pearl", "name": "PEARL", "accent": "#E9C46A", "archetype": "commuter", "look": "tess",
+      "outfit": { "dye": [1.05, 0.9, 0.62] },
       "posts": [{ "from": 7, "to": 18, "x": -49.8, "y": 0.222, "z": 91.6, "yaw": -1.5708, "pose": "sit", "fixed": true }],
       "lines": [
         { "id": "after-dig", "when": { "done": "crate-dig" }, "say": ["Eight letters. “They play on Saturdays.” I had nothing for an hour.", "Then somebody painted the wall. REGULARS."] },

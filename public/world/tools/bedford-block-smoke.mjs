@@ -34,7 +34,7 @@ const pass = text => { report.checks.push(text); console.info('PASS ' + text) }
 
 async function open(params) {
   const url = new URL(base)
-  for (const [key, value] of Object.entries({ debug: '1', auto: '1', seed: 'FIXED', ...params })) url.searchParams.set(key, value)
+  for (const [key, value] of Object.entries({ debug: '1', auto: '1', ...params })) url.searchParams.set(key, value)
   await page.goto(url.href, { waitUntil: 'domcontentloaded' })
   await page.waitForFunction(() => window.RAFFI_WORLD?.ready && window.RAFFI_WORLD.stats().drawCalls > 0)
   await page.evaluate(async () => {
@@ -46,6 +46,11 @@ async function open(params) {
     bus.on('street-sfx', ({ id }) => { if (id === 'hum') window.__BEDFORD__.hums++ })
     window.RAFFI_WORLD.dismissDialogue()
   })
+}
+/** Coming into a district can change the light before the clock has its say. Wait for the hour's own. */
+async function daylight() {
+  await wait(1)
+  await page.waitForFunction(() => window.__BEDFORD__.settled())
 }
 /** Wait in the World's own time: on a CPU renderer it runs slower than the clock on the wall. */
 async function wait(seconds) {
@@ -94,7 +99,7 @@ try {
   report.heard.before = await talk()
   assert.ok(report.heard.before.includes('hello') && !report.heard.before.includes('after-dig'))
   await stand(-62, 100)
-  await wait(2)
+  await daylight()
   for (const name of ['across', 'high', 'yard', 'works', 'shops', 'window', 'counter', 'crossword']) await shoot(`${name}-noon`)
   pass('noon: open for the day, inside the Performance budget from eight places')
 
@@ -136,8 +141,8 @@ try {
   await stand(60, 96.3)
   await page.waitForFunction(() => window.RAFFI_WORLD.odettesSnapshot().when === 'night')
   await stand(-62, 100)
-  await page.waitForFunction(() => window.__BEDFORD__.settled())
-  await wait(2)
+  await daylight()
+  await wait(1)
   assert.deepEqual(await block(), { when: 'night', repainted: true, truck: false, meshes: ['bedford-paint', 'bedford-night'] })
   assert.ok((await regular('odette')).shown && !(await regular('pearl')).shown && !(await regular('dez')).shown)
   for (const name of ['across', 'high', 'yard', 'works', 'shops', 'window', 'counter']) await shoot(`${name}-night`)
@@ -149,7 +154,7 @@ try {
   const again = await page.evaluate(() => window.RAFFI_WORLD.loadGame('auto'))
   assert.ok(again.ok, JSON.stringify(again))
   await stand(-62, 100)
-  await wait(1.5)
+  await daylight()
   assert.deepEqual(await block(), { when: 'day', repainted: true, truck: true, meshes: ['bedford-paint', 'bedford-day'] })
   for (const name of ['across', 'yard', 'window']) await shoot(`${name}-balanced`, undefined, false)
   pass('a reload keeps the paint fresh')
