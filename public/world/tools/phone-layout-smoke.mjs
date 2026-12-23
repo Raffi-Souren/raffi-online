@@ -6,6 +6,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
 import { chromium } from 'playwright'
 import { checkDriveAudio } from './drive-audio-render.mjs'
+import { neighborVoice } from '../game/neighbor-voices.js'
 import { brakeToStop, wakeTools } from './touch-journey.mjs'
 
 const out = process.env.RAFFI_SMOKE_OUT || '/tmp/raffi-phone-layout'
@@ -55,11 +56,13 @@ function inspect(moment) {
   }
   const buttons = []
   const boxes = []
-  const controls = moment === 'boot' ? '#boot button' : '#hud button, #side-activities button'
+  const controls = moment === 'boot' ? '#boot button'
+    : moment === 'chat' ? '#neighbor-replies button, #btn-action' : '#hud button, #side-activities button'
   for (const el of document.querySelectorAll(controls)) {
     if (!visible(el)) continue
     const { left, top, width, height } = el.getBoundingClientRect()
     const css = getComputedStyle(el)
+    if (moment === 'chat' && (height < 44 || width < 44)) issues.push('small chat target ' + el.textContent.trim())
     if (el.id === 'btn-slide' && moment === 'board') {
       const text = document.createRange()
       text.selectNodeContents(el)
@@ -80,6 +83,8 @@ function inspect(moment) {
     buttons.push({ id: box.id, hits, samples })
     boxes.push(box)
   }
+
+  if (moment === 'chat') return { issues, buttons, boxes }
 
   if (moment === 'boot') {
     if (!visible(get('boot-start')) || get('boot-start').offsetHeight < 44) issues.push('Step outside missing or too small')
@@ -240,7 +245,59 @@ async function buyNightTransfer() {
   assert.deepEqual(kit.parts, ['player-glasses:round-ink', 'player-portrait'])
   assert.equal(kit.wardrobe.look.top, 'bedford-check')
   assert.ok(kit.wardrobe.owned.includes('top:transfer-blue'))
+  await settleCamera()
   await page.screenshot({ path: out + '/bedford-check.png' })
+}
+
+async function settleCamera() {
+  const until = await page.evaluate(() => window.layout.state.time + 1)
+  await page.waitForFunction(t => window.layout.state.time >= t, until)
+}
+
+async function sidewalkChat() {
+  // Vic stops beside Ren on Bedford. Both stay at their respective spots
+  // while talking. Approach from the street, beyond Ren and Lorna’s reach.
+  const vic = neighborVoice('record-friends-b')
+  const talk = page.locator('#btn-action', { hasText: /^TALK$/ })
+  const chat = page.locator('#subtitle.show.chatting')
+  const replies = page.locator('#neighbor-replies button')
+  const approach = async () => {
+    await page.evaluate(async () => {
+      const { teleportPlayer } = await import('/world/game/player.js')
+      teleportPlayer(-77, 109.12, -.33)
+      window.RAFFI_WORLD.setCameraMode('chase')
+    })
+    await settleCamera()
+    await talk.tap()
+    await chat.waitFor()
+    assert.equal(await chat.locator('#subtitle-speaker').textContent(), vic.name)
+  }
+  const finish = async text => {
+    await chat.locator('#subtitle-next.ready:not([hidden])').waitFor({ state: 'attached' })
+    assert.equal(await chat.locator('#subtitle-text').textContent(), text)
+    assert.equal(await replies.first().isVisible(), false)
+    await page.locator('#btn-action', { hasText: /^NEXT$/ }).tap()
+    await chat.waitFor({ state: 'hidden' })
+  }
+
+  await approach()
+  await page.locator('#btn-action', { hasText: /^LATER$/ }).waitFor()
+  assert.equal(await chat.locator('#subtitle-text').textContent(), vic.day)
+  assert.deepEqual(await replies.locator('span').allTextContents(), vic.choices.map(c => c.label))
+  const row = await page.evaluate(inspect, 'chat')
+  assert.equal(row.buttons.length, 3, 'two answers and Later')
+  assert.deepEqual(row.issues, [])
+  await page.screenshot({ path: out + '/sidewalk-chat.png' })
+  await replies.nth(1).tap()
+  await finish(vic.choices[1].reply)
+
+  // Break contact before returning. Only placement is a fixture. The
+  // reply and what Vic remembers must come from the real touch buttons.
+  await page.evaluate(() => window.RAFFI_WORLD.teleport(-74.4, 109.12))
+  await settleCamera()
+  await talk.waitFor({ state: 'hidden' })
+  await approach()
+  await finish(vic.choices[1].again)
 }
 
 async function place(pose) {
@@ -386,6 +443,7 @@ try {
     await page.waitForFunction(() => window.RAFFI_WORLD.interiorSnapshot().active === null)
   }
   await fs.writeFile(out + '/phone-shops.json', JSON.stringify(shops, null, 2))
+  await sidewalkChat()
 
   // One thumb walks at ordinary travel, pushes through to sprint and
   // lifts. Check the input and the visible cue agree on each change.

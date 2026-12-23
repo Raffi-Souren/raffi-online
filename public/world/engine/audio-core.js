@@ -90,6 +90,24 @@ export function tireSqueal(config = {}, slip = 0) {
   }
 }
 
+/** Rubber catching and releasing excites a narrow wavering resonance under
+ * the broad squeal. Wheel slip sets the pitch, ground speed the energy.
+ * A rough sidewalk scatters more of it into the high band. */
+export function skidSound(config, car, time = 0, pavement = car.pavement) {
+  const edge = tireSqueal(config, car.slip)
+  const speed = Math.hypot(car.speed || 0, car.lateral || 0)
+  const energy = edge.gain * unit((speed - .8) / 8)
+  const concrete = unit(pavement)
+  const wander = Math.sin(22 * time + .7 * Math.sin(9 * time)) + .46 * Math.sin(37 * time)
+  return {
+    q: edge.q,
+    hz: edge.hz + 170 * concrete + 32 * wander,
+    gain: energy * (.78 + .18 * concrete),
+    toneHz: 615 + 380 * unit(car.slip) + 175 * unit(speed / 33) - 95 * concrete + 24 * wander,
+    toneGain: energy * (1.96 - .65 * concrete) * (1 + .085 * wander),
+  }
+}
+
 /** Urethane on concrete, a wheel scrub or the narrower ring of a truck on metal. */
 export function skateContactSound(sfx, board) {
   const key = board.grinding ? 'skate-grind' : board.powerslide ? 'skate-slide' : 'skate-roll'

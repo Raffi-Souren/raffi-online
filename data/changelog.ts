@@ -33,6 +33,8 @@ export const CHANGELOG: readonly ChangeDay[] = [
   {
     date: "2026-12-23",
     changes: [
+      { kind: "new", text: "Stop by B-Side and ask Vic about a record sleeve. Neighbors dress for their day, turn to talk and remember your reply when you come back.", open: "world" },
+      { kind: "tweak", text: "Hear your sneakers cross from sidewalk to asphalt and a sliding car catch grip, from the driver’s seat or the curb.", open: "world" },
       { kind: "tweak", text: "Fresh crosswalk paint follows the width of each street. Look for the coupe’s longer roofline, new rims and split brake lights on your next drive.", open: "world" },
       { kind: "tweak", text: "Raf has a new cut and round frames. Try the Bedford blazer, pewter trousers and bone sneakers for free at the thrift mirror.", open: "world" },
       { kind: "tweak", text: "Hear your sneakers roll from heel to toe on concrete, wood, metal and grass. Sprint for a quicker, heavier footfall.", open: "world" },

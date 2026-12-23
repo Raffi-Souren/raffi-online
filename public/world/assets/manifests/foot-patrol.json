@@ -8,8 +8,8 @@
   "sources": [
     {
       "path": "engine/patrol-officer.js",
-      "bytes": 12774,
-      "sha256": "dff0a17bc15d90e5b9846affba00f3655949454ec70928c5058b801402d0ba24"
+      "bytes": 13460,
+      "sha256": "ad1e8a9c3c7c7487cba5fb784610194a33e001fe277c3c2f1c4a1539928f8159"
     },
     {
       "path": "game/officer-pose-core.js",

@@ -3,7 +3,7 @@ import fs from 'node:fs/promises'
 
 // Staged drive on a level road, isolated from the live game's radio, traffic
 // and user volume. Schedule the actual voices before starting the audio clock.
-async function renderDrive({ archetypeId, surface, crashes }) {
+async function renderDrive({ archetypeId, surface, crashes, pavementPass }) {
   const { createDriveVoices } = await import('/world/engine/drive-audio.js')
   const { integrateCar } = await import('/world/engine/handling-core.js')
   const { data } = await import('/world/engine/state.js')
@@ -14,8 +14,8 @@ async function renderDrive({ archetypeId, surface, crashes }) {
     ['skid', .75, .45], ['brake', 3.5], ['unmounted', 2],
   ]
   const rate = 48000
-  const duration = crashes?.length ?? steps.reduce((total, [, seconds]) => total + seconds, 0)
-  const context = new OfflineAudioContext(crashes ? 2 : 1, duration * rate, rate)
+  const duration = pavementPass ? 13 : crashes?.length ?? steps.reduce((total, [, seconds]) => total + seconds, 0)
+  const context = new OfflineAudioContext(crashes || pavementPass ? 2 : 1, duration * rate, rate)
   const output = context.createGain()
   output.gain.value = data.radio.mix.masterGain
   output.connect(context.destination)
@@ -25,6 +25,37 @@ async function renderDrive({ archetypeId, surface, crashes }) {
   for (let i = 0; i < samples.length; i++) {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
     samples[i] = (seed / 0xffffffff) * 2 - 1
+  }
+  if (pavementPass) {
+    // Same coupe twice, from a stationary listener's left to right.
+    // Preserve the stereo placement and relative levels in the evidence.
+    const { createStreetVoices } = await import('/world/engine/street-audio.js')
+    const { createFootsteps } = await import('/world/engine/footsteps.js')
+    const { stepVariation } = await import('/world/engine/audio-core.js')
+    const shoe = createFootsteps(context, output)
+    const street = createStreetVoices(context, noise, output)
+    const ear = { x: 0, z: 0, yaw: 0 }
+    for (let i = 0; i < 12; i++) {
+      const stride = stepVariation(i, { speed: i < 6 ? 2.3 : 5.6 })
+      shoe(i < 6 ? 'concrete' : 'asphalt', i, {
+        ...stride, when: i < 6 ? .12 + i * .415 : 2.62 + (i - 6) * .258,
+      }, () => {})
+    }
+    for (let tick = 0; tick < 8 * 60; tick++) {
+      const elapsed = tick / 60, time = 4.25 + elapsed
+      const pass = elapsed % 4
+      const x = 48 - 24 * pass
+      const slip = elapsed < 4 ? 0 : .96 * Math.max(0, Math.min(1, (pass - .88) * 3, (2.9 - pass) * 2))
+      const car = { id: 'pass', x, z: 7, speed: 24, slip, archetypeId }
+      street({ ear, sirens: [], cars: [car] }, { now: time, time, vehicle: null, dialogue: false, level: 1 })
+    }
+    const result = await context.startRendering()
+    const left = result.getChannelData(0), right = result.getChannelData(1)
+    const segments = [0, 2.6, 5.5, 6.5, 9.5, 10.5].map(start => ({
+      start, left: levels(start, .5, left), right: levels(start, .5, right),
+    }))
+    return { encoded: await encode(left, right), rate, duration, segments,
+      peak: Math.max(levels(0, duration, left).peak, levels(0, duration, right).peak) }
   }
   if (crashes) {
     const { driverCrash } = await import('/world/engine/audio-core.js')
@@ -154,6 +185,16 @@ export async function checkDriveAudio(page, out) {
     assert.ok(tail.peak < 1 / 32768, file + ' still audible after dismount')
     console.info(file, upshifts.length + ' upshifts, peak', Math.max(...segments.map(s => s.peak)), 'tail', tail.peak)
   }
+  const { encoded, ...street } = await page.evaluate(renderDrive, { archetypeId: 'coupe-sport', pavementPass: true })
+  await fs.writeFile(out + '/sidewalk-pass.wav', wav(Buffer.from(encoded, 'base64'), street.rate, 2))
+  await fs.writeFile(out + '/sidewalk-pass.json', JSON.stringify(street, null, 2))
+  assert.ok(street.peak < 1, 'clipped street recording')
+  const [walk, run, approaching, leaving, slideIn, slideOut] = street.segments
+  assert.ok(walk.left.rms > .00001 && run.right.rms > .00001, 'missing footsteps')
+  for (const [a, b] of [[approaching, leaving], [slideIn, slideOut]]) {
+    assert.ok(a.left.rms > a.right.rms && b.right.rms > b.left.rms, 'coupe did not pass left to right')
+  }
+  assert.ok(slideIn.left.brightness > approaching.left.brightness, 'skid missing over engine')
   await checkSurfaces(page, out)
   const tourer = report.find(take => take.archetypeId === 'grand-tourer')
   await checkCrashes(page, out, tourer.segments.find(s => s.name === 'boost'))

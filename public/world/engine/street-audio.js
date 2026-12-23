@@ -5,7 +5,7 @@
  * chase never has to build anything (engine/audio.js owns the context).
  */
 import { data } from './state.js'
-import { placeSound, scrapeSound, sirenPitch, tireSqueal, vehicleMotorSignature } from './audio-core.js'
+import { placeSound, scrapeSound, sirenPitch, skidSound, vehicleMotorSignature } from './audio-core.js'
 
 const SIREN_REACH = 190, CAR_REACH = 46
 const SOUND = 343 // m/s
@@ -51,7 +51,9 @@ export function createStreetVoices(context, noise, output) {
   motor.start()
   const tyres = placed()
   const tyreFilter = tone('bandpass', 1500, 6.8, tyres.level)
-  hiss(tyreFilter)
+  const rubber = gain(tyres.pan || output)
+  const resonance = tone('bandpass', 920, 44, rubber)
+  hiss(tyreFilter, resonance)
   // The bright tearing edge and the lower panel resonance move together.
   const scrape = placed()
   const scrapeFilter = tone('bandpass', 1200, 2.2, scrape.level)
@@ -97,8 +99,17 @@ export function createStreetVoices(context, noise, output) {
       const place = placeSound(other, ear, CAR_REACH)
       if (!place) continue
       if (!nearest || place.gain > nearest.place.gain) nearest = { other, place }
-      const slide = tireSqueal(data.vehicles?.player?.tireSqueal, other.slip)
-      if (slide.gain * place.gain > most) { most = slide.gain * place.gain; loudest = { slide, place } }
+      // The traffic planner reports zero forward speed during a shove.
+      // Use the actual motion across the axle, never the route turn angle.
+      let wheels = other
+      const motion = other.traffic && other.mesh?.userData
+      if (motion && !other.speed && (motion.vx || motion.vz)) {
+        const lateral = motion.vx * Math.cos(other.yaw) - motion.vz * Math.sin(other.yaw)
+        wheels = { speed: Math.hypot(motion.vx, motion.vz), slip: Math.abs(lateral) / 6 }
+      }
+      if (!wheels.slip) continue
+      const slide = skidSound(data.vehicles?.player?.tireSqueal, wheels, time)
+      if (slide.gain * place.gain > most) { most = slide.gain * place.gain; loudest = { other, slide, place } }
     }
     const streetLevel = (dialogue ? .48 : 1) * level
     set(car.level.gain, nearest ? (nearest.other.traffic ? .029 : .055) * nearest.place.gain * streetLevel : 0, now, .08)
@@ -106,16 +117,22 @@ export function createStreetVoices(context, noise, output) {
       const profile = data.vehicles?.archetypes[nearest.other.archetypeId]?.sound
       const voice = vehicleMotorSignature(profile, nearest.other.speed, nearest.other.pedal ?? .7)
       const other = nearest.other
-      const bend = doppler(other.id, Math.hypot(other.x - ear.x, other.z - ear.z), time)
+      const bend = doppler(other.id ?? other.mesh?.id, Math.hypot(other.x - ear.x, other.z - ear.z), time)
       if (motor.type !== voice.wave) motor.type = voice.wave
       set(motor.frequency, voice.hz * bend, now, .05)
       set(motorFilter.frequency, voice.cutoff * 1.4 * nearest.place.bright, now, .06)
       if (car.pan) set(car.pan.pan, nearest.place.pan, now, .08)
     }
-    set(tyres.level.gain, most * .9 * streetLevel, now, .05)
+    const cabin = vehicle?.kind === 'car'
+    const ease = !ear || !level ? .018 : loudest ? .025 : .063
+    set(tyres.level.gain, most * (loudest?.place.bright || 0) * (cabin ? .47 : .9) * streetLevel, now, ease)
+    set(rubber.gain, loudest ? loudest.slide.toneGain * loudest.place.gain * (cabin ? .63 : .9) * streetLevel : 0, now, ease)
     if (loudest) {
-      set(tyreFilter.frequency, loudest.slide.hz * .86, now, .05)
-      if (tyres.pan) set(tyres.pan.pan, loudest.place.pan, now, .08)
+      const { other, slide, place } = loudest
+      const bend = doppler(other.id ?? other.mesh?.id, Math.hypot(other.x - ear.x, other.z - ear.z), time)
+      set(tyreFilter.frequency, slide.hz * bend * (.72 + .28 * place.bright), now, .03)
+      set(resonance.frequency, slide.toneHz * bend, now, .021)
+      if (tyres.pan) set(tyres.pan.pan, place.pan, now, .055)
     }
     const drag = scrapeSound(vehicle, ear?.yaw)
     set(scrape.level.gain, drag.gain * streetLevel, now, drag.gain ? .012 : .028)

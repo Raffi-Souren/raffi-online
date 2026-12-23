@@ -9,7 +9,19 @@ export function residentDetails(tier) {
 const DYES = [[1, 1, 1], [1.1, .77, .58], [.65, .99, 1.1], [.95, .72, .93], [.76, .95, .67]]
 const ORIGINAL = { width: 1, depth: 1, dye: DYES[0], activity: null, phase: 0 }
 
-export function residentStyle({ npcId, appearanceSeed, appearanceId, conversationCharacter, activityId, carriedItem, outfit }) {
+// Workwear comes from the route and what is in hand. The same print can
+// be worn by any actor, independent of the world-seeded face assignment.
+function streetPrint(activityId, role, item, hash) {
+  if (role === 'doorstep-delivery' || item === 'parcel') return 'courier'
+  if (role === 'waterfront-jogger' || ['hicks-river-run', 'prospect-loop', 'bowl-warmup'].includes(activityId)) return 'track'
+  if (item === 'records' || ['record-friends-a', 'record-browse', 'bedford-bins'].includes(activityId)) return 'vinyl'
+  if (['yard-shift', 'columbia-crew'].includes(activityId)) return 'work'
+  if (['union-club', 'smith-night', 'venue-walk', 'record-friends-b'].includes(activityId)) return 'night'
+  if (['court-errand', 'henry-lunch', 'willow-commute'].includes(activityId)) return 'tweed'
+  return ['rugby', 'denim', 'rust', 'forest', 'plum'][(hash >>> 8) % 5]
+}
+
+export function residentStyle({ npcId, appearanceSeed, appearanceId, conversationCharacter, activityId, activityRole, carriedItem, outfit }) {
   // A regular's own clothes: the garment tinted by a linear `dye`, and their build.
   if (outfit) return { ...ORIGINAL, ...outfit }
   // Keep the player's custom clothes and recurring hosts exactly as dressed.
@@ -21,6 +33,7 @@ export function residentStyle({ npcId, appearanceSeed, appearanceId, conversatio
     : ['willow-neighbor', 'waterfront-friend'].includes(activityId) ? 'phone'
     : null
   return {
+    print: streetPrint(activityId, activityRole, carriedItem, hash),
     width: .96 + hash % 9 * .01, depth: .97 + hash % 7 * .01,
     dye: DYES[hash % DYES.length], phase: (hash >>> 10) % 628 * .01, activity,
   }
