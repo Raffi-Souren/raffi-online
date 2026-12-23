@@ -268,8 +268,14 @@ function recordShopQuest() {
   return crateQuestContext(state, point, world.crateQuestActive, completed.includes('crate-quest'), available)
 }
 
-function openCrateQuest() {
-  if (!recordShopQuest() || state.paused) return false
+// The job clock starts after Mara hands the set back. An ordinary DIG
+// outside the shop or a replay on the phone does not start another job.
+let afterHunt = null
+function openCrateQuest(mission = null) {
+  if (!embedded || world.crateQuestActive || world.transitBusy || state.paused ||
+      state.mode !== 'foot' || state.mission.active || state.interior) return false
+  afterHunt = mission
+  if (mission) saveGame('auto', { quiet: true }) // Continue returns to the same street marker.
   world.crateQuestActive = true
   setAudioActive(false)
   state.paused = true
@@ -285,7 +291,13 @@ window.addEventListener('message', (event) => {
   setAudioActive(host.active && !document.hidden)
   resetInput()
   state.paused = false
-  if (event.data.action === 'complete') completeCrateQuest()
+  const mission = afterHunt
+  afterHunt = null
+  if (event.data.action !== 'complete') return
+  // The checkpoint emitted by completeCrateQuest must include the 3D
+  // briefing, even when the player refreshes immediately after winning.
+  if (mission) startMission(mission)
+  completeCrateQuest()
 })
 
 function grab() {
@@ -1179,6 +1191,7 @@ async function boot() {
     },
     openLab: openLabRoom,
     openArcade: embedded ? openArcade : null,
+    openHunt: embedded ? openCrateQuest : null,
     openMap: openWorldMap,
     courses: () => world.school.courses(),
     openCamera: openPhotoMode,
@@ -1374,6 +1387,7 @@ async function boot() {
     streetCombat?.reset()
     world.transitBusy = false
     world.crateQuestActive = false
+    afterHunt = null
     resetAudioTransport()
     transport.time = 0
     transport.beat = 0
@@ -1845,7 +1859,7 @@ function loop(now) {
     const door = interiorDoorContext()
     // Whoever has work for you is not also here to chat.
     const work = workContext()
-    const offer = missionContext(door)
+    const offer = missionContext(door, embedded)
     // At the decks, B-Side’s door also covers the last metre of the party.
     const atDecks = work && nightOn()
     let ctx = aboveStreet
@@ -1941,6 +1955,7 @@ function loop(now) {
         else if (ctx.kind === 'mural') world.school.open(ctx.target)
         else if (ctx.kind === 'print-studio') openPrintStudio()
         else if (ctx.kind === 'mission') startMission(ctx.target)
+        else if (ctx.kind === 'crate-intro') openCrateQuest(ctx.target)
         else if (ctx.kind === 'crate-quest') openCrateQuest()
         else if (ctx.kind === 'garage') hicks.openGarage()
         else if (ctx.kind === 'interior-enter') enterInterior(ctx.target, { door: ctx.door })
