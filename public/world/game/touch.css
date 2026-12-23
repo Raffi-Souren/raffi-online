@@ -219,16 +219,18 @@
 #btn-exit { grid-area: 1 / 1; color: #ffd0ce; border-color: #da9699; }
 #btn-handbrake { grid-area: 1 / 2; }
 #touch.mounted #btn-action { grid-area: 2 / 2; }
-#touch.skating #buttons { --pad: clamp(44px, 13vw, 56px); grid-template-columns: repeat(3, var(--pad)); gap: 4px; right: var(--tools-right); }
+#touch.skating #buttons { --pad: clamp(44px, 13vw, 56px); grid-template-columns: max(54px, var(--pad)) repeat(2, var(--pad)); gap: 4px; right: var(--tools-right); }
 #touch.skating #btn-slide {
   grid-area: 1 / 1;
+  width: 100%;
+  border-radius: 99px;
   font: bold 11px/1.1 Arial, sans-serif;
   letter-spacing: -.045em;
   white-space: nowrap;
 }
 #touch.skating #btn-punch { grid-area: 1 / 2; width: 100%; height: 100%; }
 #touch.skating #btn-second { grid-area: 1 / 3; }
-#touch.skating #btn-exit { grid-area: 2 / 1; width: 100%; height: 100%; }
+#touch.skating #btn-exit { grid-area: 2 / 1; width: var(--pad); height: 100%; }
 #touch.skating #btn-action { grid-area: 2 / 3; }
 #stick-base.sprint { border-color: #ffe19c; }
 #stick-base.sprint #stick-knob { background: #f4c460c9; }
