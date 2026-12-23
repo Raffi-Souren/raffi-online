@@ -33,6 +33,9 @@ export const CHANGELOG: readonly ChangeDay[] = [
   {
     date: "2026-12-23",
     changes: [
+      { kind: "new", text: "First Fitting. Pick a look at Atlantic Ave Thrift or on your phone under Missions. Walk five Brooklyn stages to the beat and bring a jacket home.", open: "world" },
+      { kind: "tweak", text: "Drive Brooklyn from the welcome card. Radio can point you to a BADCO tape and Missions has the route to Nico’s new dispatch window on Fulton.", open: "world" },
+      { kind: "fix", text: "Back away from a wall with one press. Scrapes follow the length of the car and heavy crashes land harder. Losing the cops brings your route back.", open: "world" },
       { kind: "fix", text: "On a phone, switching street races shows the new rival and starting instructions straight away.", open: "world" },
       { kind: "tweak", text: "Fifteen rides have their own engine notes. Hear the shifts and boost, tires loading up before a drift, each axle crossing the curb, and which side took a hit.", open: "world" },
       { kind: "fix", text: "Pedestrians start in a natural pose as they come into view. Opening the phone arms Rewind quietly in Pause.", open: "world" },

@@ -257,7 +257,7 @@ export function lookKey(look) {
 export function ownedPieces(catalog, owned = []) {
   const have = new Set(owned)
   for (const [slot, list] of Object.entries(SLOTS)) {
-    for (const [id, entry] of Object.entries(catalog?.[list] || {})) if (!entry.price && !entry.find) have.add(`${slot}:${id}`)
+    for (const [id, entry] of Object.entries(catalog?.[list] || {})) if (!entry.price && !entry.find && !entry.reward) have.add(`${slot}:${id}`)
     have.add(`${slot}:${normalizeLook({}, catalog)[slot]}`)
   }
   return have

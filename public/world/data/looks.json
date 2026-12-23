@@ -11,6 +11,31 @@
     "beard": "trim"
   },
   "tops": {
+    "escape-red": {
+      "name": "Fire Escape jacket",
+      "color": "#e73937",
+      "accent": "#ffb320",
+      "pattern": "panel",
+      "open": true,
+      "longSleeves": true,
+      "reward": "runway"
+    },
+    "transfer-blue": {
+      "name": "Night Transfer jacket",
+      "color": "#3853ec",
+      "accent": "#62ffce",
+      "pattern": "quilt",
+      "longSleeves": true,
+      "reward": "runway"
+    },
+    "petal-lilac": {
+      "name": "Petal Press jacket",
+      "color": "#d29bff",
+      "accent": "#ff368a",
+      "pattern": "paint",
+      "longSleeves": true,
+      "reward": "runway"
+    },
     "cord-black": {
       "name": "Black cord shirt",
       "color": "#1e1d21",

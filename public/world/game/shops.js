@@ -10,6 +10,7 @@ import { LOOK_SLOTS } from '../engine/player-look-core.js'
 import { stockFor, wearableFor, buyPiece, wear, currentLook } from './wardrobe.js'
 import { npcActivitySnapshot } from './npc-sim.js'
 import { lifeProfile, pay } from './life.js'
+import { openRunway, runwayInvite } from './runway.js'
 import { toast } from './hud.js'
 
 const SLOT_NAMES = { top: 'Tops', tee: 'Tees', bottom: 'Bottoms', shoes: 'Shoes', cap: 'Hats', glasses: 'Glasses', hair: 'Hair', beard: 'Beard' }
@@ -98,6 +99,9 @@ function render() {
   els.note.textContent = `${panel.note} · Wallet $${lifeProfile().cash.toLocaleString('en-US')}`
   els.items.innerHTML = ''
   const look = currentLook()
+  if (open === 'thrift' || open === 'consignment') {
+    section('After hours').append(row('First Fitting · Fashion show', runwayInvite(), () => openRunway(render)))
+  }
   if (open === 'mirror') {
     for (const slot of LOOK_SLOTS) {
       const pieces = wearableFor(slot)

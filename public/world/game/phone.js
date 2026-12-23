@@ -22,6 +22,7 @@ import { dropGig, gigBoard, gigSnapshot, startGig } from './gigs.js'
 import { ARCADE, ARCADE_DOOR } from './arcade-core.js'
 import { riverLanding } from './landing-core.js'
 import { lifeSnapshot, markTextsRead, noteTapeTip, pay, textThread } from './life.js'
+import { openRunway, runwayInvite } from './runway.js'
 import { wardrobeSnapshot } from './wardrobe.js'
 import { resolveLook } from '../engine/player-look-core.js'
 import { upstateSnapshot } from './upstate.js'
@@ -366,6 +367,11 @@ function contacts() {
     row(mission.name, district + ' · ' + jobTips[mission.id], () => {
       if (pointToMission(mission.id)) deps.close()
     }, { disabled: !!busy })
+  }
+  if (!active && !busy && !state.interior) {
+    const ready = practiceReady()
+    heading('Side show', 'Atlantic Ave Thrift')
+    row('First Fitting · Fashion show', ready ? runwayInvite() : 'Step outside on foot without Heat to walk the runway.', () => openRunway(() => show('contacts')), { disabled: !ready })
   }
   if (!active && !state.interior && !busy) {
     heading('Bedford & Union', state.compliance.tier ? 'Lose the Heat before you join in.' : 'Walk up and say hello, then talk again to play.')
