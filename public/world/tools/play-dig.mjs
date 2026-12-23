@@ -20,7 +20,8 @@ export async function playDig(page, type, { touch = false } = {}) {
   if (type === 'takes') {
     // Pull every white label and keep the one that plays in the gaps.
     for (let i = 0; i < 7; i++) {
-      await press('#crate-pull')
+      if (i === 0 && !touch) await page.keyboard.press('e')
+      else await press('#crate-pull')
       if (await page.locator('.groove').count() && !(await page.locator('.groove .misses').count())) { await press('#crate-keep'); break }
       await press('#crate-back')
       await press('#crate-next')

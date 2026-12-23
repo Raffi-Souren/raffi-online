@@ -33,6 +33,7 @@ export const CHANGELOG: readonly ChangeDay[] = [
   {
     date: "2026-12-23",
     changes: [
+      { kind: "fix", text: "Find Bea across the bins at B-Side. Read the groove on each white label, follow Lorna’s jacket clues and see your first record go up on the wall.", open: "world" },
       { kind: "new", text: "Stop by B-Side and ask Vic about a record sleeve. Neighbors dress for their day, turn to talk and remember your reply when you come back.", open: "world" },
       { kind: "tweak", text: "Hear your sneakers cross from sidewalk to asphalt and a sliding car catch grip, from the driver’s seat or the curb.", open: "world" },
       { kind: "tweak", text: "Fresh crosswalk paint follows the width of each street. Look for the coupe’s longer roofline, new rims and split brake lights on your next drive.", open: "world" },

@@ -1074,6 +1074,7 @@
       "id": "b-side",
       "name": "B-SIDE RECORDS",
       "doorRadius": 2.4,
+      "footDistance": 4.1,
       "parent": "strip",
       "grade": "dusk",
       "fog": false,

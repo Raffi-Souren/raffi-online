@@ -63,10 +63,11 @@
   "lines": {
     "takes": {
       "who": "bea",
-      "open": "One part on each pressing. This one’s my father’s. Ray didn’t believe in covers, so it’s one of the three white labels in with my rare ones.",
-      "tip": "I’ll tap the beat. You drop the needle till the floor moves.",
+      "open": "Dad cut three takes. Flip to a white label and pull it to try his bass line.",
+      "tip": "Try the three white labels. Find the one that fills every outline.",
       "stranger": "“{title}.” That’s a real one, and it isn’t for sale tonight. Come by when I’m closing.",
-      "playing": "Does it sit in the pocket, or does it fight me?",
+      "playing": "The outlines are my beat. Do Dad’s notes fit?",
+      "guide": { "locked": "In the pocket", "timing": "Behind the beat", "pitch": "One note high" },
       "late": "He’s late on that one. He was always late. Not on the one he kept.",
       "sour": "Same line, wrong key. My mother made him practice that one outside.",
       "won": "There. Feel that in the floor? That’s Ray.",
@@ -75,10 +76,10 @@
     },
     "chain": {
       "who": "lorna",
-      "open": "Walt put every record back in the last jacket he’d been holding. So each one tells you where he went next.",
+      "open": "Walt mixed up the sleeves. Find Union St Strut, then follow the label inside.",
       "tip": "Start with the band’s own jacket. The yellow one, with the moon.",
-      "next": "That’s “{title}.” So he was holding “{title}” next.",
-      "wasted": "“{title}” was in there. That’s a different afternoon. Follow the band’s jacket.",
+      "next": "Next, find the “{title}” sleeve.",
+      "wasted": "Wrong pile. We’re looking for the “{title}” sleeve.",
       "won": "Oh. There you are, Walt.",
       "clean": "You never opened one you didn’t need. It took me eleven years."
     },

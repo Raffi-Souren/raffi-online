@@ -4,7 +4,7 @@
  * back at the shop, Bea hands you the faders with everybody in the room.
  */
 import { loopBeat, playSfx, setLoopLevel, setLoopPart, startDrone } from '../engine/audio.js'
-import { B_SIDES, createMix, createTuner, DIG_INSTRUMENTS, dropMix, HOLD, instrumentsFor, PART_NAMES, partLoop, REEDS, stepMix, stepTuner, toggleMix, TRUE_WITHIN, wobble } from './dig-core.js'
+import { B_SIDES, createMix, createTuner, DIG_INSTRUMENTS, dropMix, HOLD, instrumentsFor, PART_NAMES, partLoop, REEDS, stepMix, stepTuner, toggleMix, TRUE_WITHIN, tunerGreeting, wobble } from './dig-core.js'
 import { lensAt, panelButton, panelStick } from './panel.js'
 import { digPanel, el, fill, lines } from './dig-kit.js'
 
@@ -51,7 +51,7 @@ export function openTuner(stop, done) {
   track.addEventListener('pointerdown', (event) => { event.preventDefault(); held = true; track.focus({ preventScroll: true }); try { track.setPointerCapture(event.pointerId) } catch {} follow(event) })
   track.addEventListener('pointermove', (event) => { if (held) follow(event) })
   for (const type of ['pointerup', 'pointercancel']) track.addEventListener(type, () => { held = false })
-  panel.say(stop?.run?.collected?.has?.(2) ? say.otis : say.open)
+  panel.say(tunerGreeting(say, stop?.run))
   sound()
 
   function sound() {
