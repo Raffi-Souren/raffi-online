@@ -1,5 +1,11 @@
 export const CRATE_QUEST_MESSAGE = 'raffi-world:crate-quest'
 
+/** Only the first street acceptance hands off to the host's pixel game.
+ * Loaded jobs have already started, and earlier 3D clears stay replayable. */
+export function firstCrateDig(id, completed, embedded) {
+  return id === 'crate-dig' && embedded && !completed.has('crate-quest') && !completed.has('crate-dig')
+}
+
 /** The embedded quest is available only during free roam at the record-store arrival. */
 export function crateQuestContext(state, point, active, completed, available = []) {
   if (!point || active || completed || state.mode !== 'foot' || state.interior || state.mission.active) return null

@@ -175,6 +175,16 @@ export function setCameraMode(id) {
   return cycleCameraMode(1)
 }
 
+// On a street-to-shop cut the first held key must use the new aisle, even
+// if the camera was still easing around the player outside.
+export function alignShopView() {
+  setCameraMode(cam.modeId)
+  cam.orbitHold = 0
+  const { x, y, z } = state.player
+  cam.target.set(x, y + (data.world.camera.footFocusHeight ?? 1.45), z)
+  if (state.interior?.id === 'b-side') cam.desiredPitch = cam.pitch = 0.2
+}
+
 export function updateProjection(aspect) {
   const mode = getCameraMode()
   if (mode.kind === 'persp') {

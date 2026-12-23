@@ -8,6 +8,7 @@
 import * as THREE from 'three'
 import { state, data, bus, clamp } from '../engine/state.js'
 import { surfaceHeight } from '../engine/ground-support.js'
+import { firstCrateDig } from './crate-quest-core.js'
 import { powerSnapshot } from '../engine/city-power.js'
 import { endNight, forgetNight, initBlackout, nightOn, nightSnapshot, relayDone, startNight, stepNight, tailedAt } from './blackout.js'
 import { initParty, partySnapshot, resetParty } from './block-party.js'
@@ -201,7 +202,7 @@ export function runItBack(id) {
   return true
 }
 
-export function missionContext(door) {
+export function missionContext(door, embedded = false) {
   if (run || state.interior) return null
   const open = encore ? [...availableMissions(), encore] : availableMissions()
   const px = state.player.x
@@ -220,13 +221,14 @@ export function missionContext(door) {
     }
   }
   if (!best) return null
+  const intro = firstCrateDig(best.id, completed, embedded)
   return {
     x: best.marker.x,
     z: best.marker.z,
     radius: 8,
     label: 'START',
-    prompt: startPrompt(best),
-    kind: 'mission',
+    prompt: intro ? 'START CRATE DIG · CRATE QUEST' : startPrompt(best),
+    kind: intro ? 'crate-intro' : 'mission',
     target: best,
   }
 }
