@@ -1,7 +1,7 @@
 /* Trade the objective for a single race cue until the car finishes.
    Leave two tap targets on the right. The rest of the card returns for
    results, including the exact time, Retry and Free drive. */
-body:has(#touch:not(.hidden)) #side-activities:has(#hicks:not([hidden])) {
+body:has(#touch:not(.hidden)) #side-activities:has(#hicks:not([hidden]), #hicks-offer:not([hidden]), #sprint-cancel:not([hidden])) {
   top: calc(8px + var(--safe-t));
   left: calc(8px + var(--safe-l));
   right: auto;
@@ -9,6 +9,7 @@ body:has(#touch:not(.hidden)) #side-activities:has(#hicks:not([hidden])) {
   max-width: none;
   transform: none;
   gap: 0;
+  font-size: 11px;
   grid-template-columns: minmax(0, 1fr);
   pointer-events: none;
 }
@@ -30,14 +31,36 @@ body:has(#touch:not(.hidden)) #hicks:not([data-stage=finish], [data-stage=miss])
   white-space: nowrap;
   font-size: clamp(11px, 3.25vw, 12px);
   line-height: 18px;
+  font-family: Arial, sans-serif;
+  letter-spacing: -.02em;
 }
 #hicks[data-brake] .race-line { color: #ffcf84; }
 #hicks[data-stage=straight] .race-line { color: #70ffdb; }
 
 body:has(#touch:not(.hidden)) #side-activities #hicks button { pointer-events: auto; }
+/* A result, unlike the live cue, needs the space behind it for both buttons. */
+body:has(#hicks:is([data-stage=finish], [data-stage=miss]):not([hidden])) #hud:has(#touch:not(.hidden)) #minimap {
+  visibility: hidden;
+}
+body:has(#touch:not(.hidden)) #hicks small { font-size: 11px; }
+
+/* The garage sprint and the waterfront invitation share the same lane. */
+body:has(#sprint-cancel:not([hidden]), #hicks-offer:not([hidden])) #hud:has(#touch:not(.hidden)) .hud-top-left,
+body:has(#touch:not(.hidden)) #sprint-status:empty { display: none; }
+body:has(#touch:not(.hidden)) #side-activities :is(#sprint-cancel, #hicks-offer) {
+  min-height: 44px;
+  padding: 4px;
+  pointer-events: auto;
+}
+body:has(#touch:not(.hidden)) #side-activities #sprint-cancel { grid-column: 2; }
+body:has(#touch:not(.hidden)) #side-activities #sprint-status:not(:empty) {
+  display: flex;
+  align-items: center;
+  padding: 4px;
+}
 #race-pause:not([hidden]) { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 @media (orientation: landscape) and (max-height: 540px) {
-  body:has(#touch:not(.hidden)) #side-activities:has(#hicks:not([hidden])) {
+  body:has(#touch:not(.hidden)) #side-activities:has(#hicks:not([hidden]), #hicks-offer:not([hidden]), #sprint-cancel:not([hidden])) {
     left: calc(100px + var(--safe-l));
     width: min(278px, calc(100vw - 316px - var(--safe-l) - var(--safe-r)));
   }

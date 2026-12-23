@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
 import { chromium } from 'playwright'
-import { wakeTools } from './touch-journey.mjs'
+import { brakeToStop, wakeTools } from './touch-journey.mjs'
 
 const out = process.env.RAFFI_SMOKE_OUT || '/tmp/raffi-phone-layout'
 const url = new URL(process.env.RAFFI_WORLD_URL || 'http://127.0.0.1:3000/world/index.html')
@@ -59,6 +59,12 @@ function inspect(moment) {
     if (!visible(el)) continue
     const { left, top, width, height } = el.getBoundingClientRect()
     const css = getComputedStyle(el)
+    if (el.id === 'btn-slide' && moment === 'board') {
+      const text = document.createRange()
+      text.selectNodeContents(el)
+      const label = text.getBoundingClientRect()
+      if (label.width > width || label.height > parseFloat(css.lineHeight) + 1) issues.push('Manual label does not fit')
+    }
     let hits = 0, samples = 0
     for (let i = 0; i < 10; i++) for (let j = 0; j < 10; j++) {
       const x = (i + .5) * width / 10, y = (j + .5) * height / 10
@@ -76,6 +82,7 @@ function inspect(moment) {
 
   if (moment === 'boot') {
     if (!visible(get('boot-start')) || get('boot-start').offsetHeight < 44) issues.push('Step outside missing or too small')
+    if (visible(get('hud'))) issues.push('game controls behind title')
     if (get('boot').scrollTop || window.scrollY) issues.push('title scrolled')
     for (const el of document.querySelectorAll('#boot-inner > :not(button)')) if (visible(el)) boxes.push(rect(el))
     return { issues, buttons, boxes }
@@ -197,6 +204,7 @@ async function ride(ride, moment) {
 try {
   await page.goto(url.href, { waitUntil: 'domcontentloaded' })
   await page.locator('#boot-start').waitFor()
+  await page.addStyleTag({ content: '#debug { display:none !important }' })
   await audit('boot')
 
   url.searchParams.set('auto', '1')
@@ -239,6 +247,7 @@ try {
   await ride(rides.find(r => r.archetype === 'grand-tourer'), 'car')
   await place(spawn)
   await page.waitForFunction(() => /garage/i.test(document.getElementById('btn-action').textContent))
+  await page.screenshot({ path: out + '/garage.png' })
   await page.locator('#btn-action').tap()
   await page.locator('#garage-hook').tap()
   await page.locator('#hicks[data-stage=ready]').waitFor()
@@ -268,6 +277,46 @@ try {
   await page.locator('#compliance').waitFor()
   assert.match(await page.locator('#objective').innerText(), /repaint/i)
   await page.screenshot({ path: out + '/chase.png' })
+
+  await page.evaluate(() => window.RAFFI_WORLD.setComplianceTier(0, 0))
+  await brakeToStop(page)
+  await page.locator('#btn-exit').tap()
+  await page.waitForFunction(() => window.layout.state.mode === 'foot')
+  const shops = []
+  for (const id of ['thrift', 'barber']) {
+    // Approach the real storefront. Only the street position is a fixture.
+    // The gold button must put Raf and the chase lens in the aisle on entry.
+    const door = await page.evaluate(async id => {
+      const { data } = await import('/world/engine/state.js')
+      return data.world.interiors.find(room => room.id === id).exit
+    }, id)
+    await place(door)
+    await page.locator('#btn-action', { hasText: /^ENTER$/ }).tap()
+    await page.waitForFunction(id => window.RAFFI_WORLD.interiorSnapshot().active === id, id)
+    const exit = page.locator('#btn-action', { hasText: /^EXIT$/ })
+    await exit.waitFor()
+    const framing = await page.evaluate(() => {
+      const { cam, player, state } = window.layout
+      const at = height => {
+        const p = player.group.position.clone()
+        p.y += height
+        return p
+      }
+      return {
+        id: state.interior.id, mode: cam.modeId,
+        distance: cam.camera.position.distanceTo(at(1.45)),
+        head: at(1.75).project(cam.camera).toArray(),
+        feet: at(0).project(cam.camera).toArray(),
+      }
+    })
+    await page.screenshot({ path: out + '/' + id + '-entry.png' })
+    shops.push(framing)
+    if (framing.id !== id || framing.mode !== 'chase' || !(framing.distance > 4)) failures.push(id + ' camera at the door: ' + JSON.stringify(framing))
+    if (![...framing.head, ...framing.feet].every(n => Math.abs(n) < 1) || framing.head[1] <= framing.feet[1]) failures.push(id + ' player outside frame')
+    await exit.tap()
+    await page.waitForFunction(() => window.RAFFI_WORLD.interiorSnapshot().active === null)
+  }
+  await fs.writeFile(out + '/phone-shops.json', JSON.stringify(shops, null, 2))
 
   assert.equal(report.length, sizes.length * (2 + Object.keys(limits).length))
   assert.deepEqual(failures, [])

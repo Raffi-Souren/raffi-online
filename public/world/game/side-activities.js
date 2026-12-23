@@ -71,7 +71,7 @@ export function initSideActivities(scene, vehicles, { graph, freeDrive, resetClo
     <section><h3>Harbor Sprint</h3><p>Six checkpoints. 90 seconds. Your customized car moves to the start. Follow the mint rings; brake before corners.</p><button type="button" id="garage-race">Start street time trial</button></section>
     <section><h3>Hicks Hook</h3><p>Take this car to the water. Loop either way around amber, straighten up at the mint bars and beat your time back to the line.</p><button type="button" id="garage-hook">Run Hicks Hook</button></section>
     <section id="garage-streets"><h3>Street races</h3><p>Take on local drivers through live traffic. Win all three to unlock the Nightline coupe on your phone.</p></section>
-    <details id="glovebox"><summary>Open the glovebox</summary><div class="pocket-console"><div class="pocket-label">RAF PORTABLE · 01</div><canvas width="480" height="272" aria-label="Night Shift hover racer. Drag to steer, or use arrow buttons."></canvas><p id="pocket-status" role="status">NIGHT SHIFT · an original WipEout-inspired hover run. Survive 60 seconds. Drag the screen, use arrow keys, or hold the buttons to steer.</p><div class="pocket-controls"><button type="button" id="pocket-left" aria-label="Steer handheld left">◀</button><button type="button" id="pocket-start">Play Night Shift</button><button type="button" id="pocket-pause">Pause run</button><button type="button" id="pocket-right" aria-label="Steer handheld right">▶</button></div></div></details>`
+    <details id="glovebox"><summary>Open the glovebox</summary><div class="pocket-console"><div class="pocket-label">RAF PORTABLE · 01</div><canvas width="480" height="272" aria-label="Night Shift hover racer. Drag to steer, or use arrow buttons."></canvas><p id="pocket-status" role="status">NIGHT SHIFT · an original WipEout-inspired hover run. Survive 60 seconds. ${device.touch ? 'Drag the screen or hold the buttons to steer.' : 'Drag the screen, use arrow keys, or hold the buttons to steer.'}</p><div class="pocket-controls"><button type="button" id="pocket-left" aria-label="Steer handheld left">◀</button><button type="button" id="pocket-start">Play Night Shift</button><button type="button" id="pocket-pause">Pause run</button><button type="button" id="pocket-right" aria-label="Steer handheld right">▶</button></div></div></details>`
   for (const race of hicks.streets?.list() || []) {
     const button = document.createElement('button')
     button.type = 'button'
@@ -271,7 +271,7 @@ export function updateSideActivities(dt) {
   if (sprint.status === 'racing' && target) {
     marker.visible = true
     marker.position.set(target.x, 1.1, target.z)
-    label.textContent = `HARBOR SPRINT · ${sprint.checkpoint}/6 · ${(sprint.limit - sprint.elapsed).toFixed(1)}s`
+    label.textContent = `${device.touch ? 'Sprint' : 'HARBOR SPRINT'} · ${sprint.checkpoint}/6 · ${(sprint.limit - sprint.elapsed).toFixed(1)}s`
     if (previous !== sprint.checkpoint) {
       setWaypoint(target, `HARBOR SPRINT · ${sprint.checkpoint + 1}/6`)
       toast('Checkpoint!')
@@ -357,7 +357,7 @@ function drawHandheld() {
   garage.querySelector('#pocket-pause').disabled = !['playing', 'paused'].includes(handheld.phase)
   if (handheld.phase === 'paused') status.textContent = 'Paused. Your run will wait.'
   if (handheld.phase === 'playing')
-    status.textContent = 'Dodge the coral barriers. Drag to steer, or use arrow keys / ◀ ▶.'
+    status.textContent = device.touch ? 'Dodge the coral barriers. Drag to steer, or hold ◀ ▶.' : 'Dodge the coral barriers. Drag to steer, or use arrow keys / ◀ ▶.'
   else if (handheld.phase === 'won' || handheld.phase === 'lost') {
     status.textContent = `${handheld.phase === 'won' ? 'RUN COMPLETE' : 'SIGNAL OUT'} · ${handheld.score} points`
     startButton.textContent = 'Play again'

@@ -6,7 +6,7 @@ import { sampleHook } from './hicks-tape-core.js'
 export function phoneRaceLine(title, elapsed, hint) {
   const seconds = Math.floor(elapsed)
   const clock = elapsed > 0 ? Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0') : ''
-  const cue = hint.replace(/[←↑↶] | →/g, '').replace(/^Brake · (Left|Right)/, (_, turn) => 'Brake ' + turn.toLowerCase())
+  const cue = hint.replace('Gas starts clock', 'Gas to go').replace(/[←↑↶] | →/g, '').replace(/^Brake · (Left|Right)/, (_, turn) => 'Brake ' + turn.toLowerCase())
   return [title, clock, cue].filter(Boolean).join(' · ')
 }
 

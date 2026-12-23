@@ -192,6 +192,14 @@ async function phoneWorldSizes(page, frame, expanded) {
     }
   } finally {
     await page.setViewportSize(original)
+    // The host switches title strips on the matchMedia change, one React
+    // render after viewport resize. Check taskbar bounds on the restored
+    // layout, not the last landscape frame stretched over the taller page.
+    if (expanded) await worldFillsScreen(page)
+    else await page.waitForFunction(() => {
+      const title = document.querySelector('[data-window-id="world"][role="dialog"] h2')
+      return title && title.classList.contains("sr-only") === matchMedia("(max-height: 520px)").matches
+    })
   }
 }
 async function minimize(page, app) {

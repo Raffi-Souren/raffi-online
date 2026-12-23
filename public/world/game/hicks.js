@@ -175,6 +175,7 @@ export function initHicks({ scene, graph, vehicles, panel, available, resetClock
     if (line.textContent !== text) line.textContent = text
   }
   const offer = document.createElement('button')
+  offer.id = 'hicks-offer'
   offer.type = 'button'
   offer.hidden = true
   offer.textContent = 'Run Hicks Hook'

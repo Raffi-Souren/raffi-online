@@ -8,6 +8,7 @@ test('the phone race line fits place, gates, the running clock and the next turn
   assert.equal(trial.phoneRaceLine('1st · 2/10', 7.95, '↑ Straight 44 m'), '1st · 2/10 · 0:07 · Straight 44 m')
   assert.equal(trial.phoneRaceLine('2nd · 9/10', 64, 'Brake · Right → now'), '2nd · 9/10 · 1:04 · Brake right now')
   assert.equal(trial.phoneRaceLine('vs Mina', 0, 'Gas to go · Gold = NOS'), 'vs Mina · Gas to go · Gold = NOS')
+  assert.equal(trial.phoneRaceLine('', 0, 'Gas starts clock · loop either way'), 'Gas to go · loop either way')
   assert.equal(trial.phoneRaceLine('', 65, 'Straighten at mint'), '1:05 · Straighten at mint')
 })
 
