@@ -272,6 +272,9 @@
 #touch.dialogue #buttons .tbtn:not(#btn-action) { display: none; }
 #touch.dialogue #buttons #btn-action { grid-area: 1 / 1; }
 #hud:has(#touch.dialogue) #subtitle.show:not(.caption) {
+  /* The desktop card starts translated half a width to the left. A call
+     already anchored to the phone edge must never interpolate from there. */
+  transition: none;
   left: calc(8px + var(--safe-l)); right: calc(60px + var(--safe-r));
   top: var(--tools-top);
   bottom: auto;

@@ -47,3 +47,9 @@ test('the phone shop entrance leaves room for the camera, the exit and the neare
     } else assert.equal(at, room.spawn)
   }
 })
+
+test('a call starts at its phone inset without sliding in from the desktop anchor', () => {
+  const call = css.match(/#hud:has\(#touch\.dialogue\) #subtitle\.show:not\(\.caption\)\s*\{[^}]*\}/)?.[0] || ''
+  assert.match(call, /transform:\s*none;/)
+  assert.match(call, /transition:\s*none;/)
+})
