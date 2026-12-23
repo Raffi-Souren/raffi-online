@@ -103,10 +103,13 @@ export function scoreDrive(run, car, dt, radio = null) {
   if (id === 'deal-clock') {
     // Match the rounded HUD speed. Give the driver a braking cue before
     // crossing the lobby radius, earlier when approaching at speed.
-    score.ready = Math.round(speed * 2.23694) <= HANDOFF_MPH
+    score.stamps ??= Array(run.route.points.length).fill(null)
+    score.mph = Math.round(speed * 2.23694)
+    score.ready = score.mph <= HANDOFF_MPH
     const next = run.route.points[run.completedPointIndexes.length]
     const distance = next ? Math.hypot(next.x - car.x, next.z - car.z) - run.route.radius : Infinity
     score.brake = !score.ready && distance <= 12 + speed * speed / 16
+    score.approaching = distance <= 35 || score.brake
     return score
   }
 
@@ -154,10 +157,12 @@ export function scoreHandoff(run, event) {
   if (!score || run.mission.id !== 'deal-clock' || event.type !== 'point' ||
       score.claimed || !run.route.points[event.index] || score.stops.includes(event.index)) return undefined
   score.stops.push(event.index)
+  // A blank envelope is still pending. A zero is delivered, but rushed.
+  const tip = score.ready ? handoffTip(score) : 0
+  score.stamps[event.index] = tip
   if (score.ready) {
     score.clean++
     score.streak++
-    const tip = handoffTip(score) - 1
     score.tips += tip
     score.cue = 'Clean +$' + tip
   } else {

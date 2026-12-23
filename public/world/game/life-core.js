@@ -55,6 +55,27 @@ export function readProfile(source, catalog) {
   return profile
 }
 
+/** Another window saved while this one was playing. Apply only this
+ * window's changes since its last read, including negative wallet changes. */
+export function mergeProfile(local, previous, latest, catalog) {
+  const base = readProfile(previous, catalog)
+  const next = readProfile(latest, catalog)
+  for (const key of ['cash', 'earned', 'skatePoints', 'coffees', 'photos']) {
+    next[key] += local[key] - base[key]
+  }
+  for (const skill of SKILLS) next.xp[skill] += local.xp[skill] - base.xp[skill]
+  for (const [id, run] of Object.entries(local.gigs)) {
+    const other = next.gigs[id] ??= { runs: 0, wins: 0, best: null }
+    other.runs += run.runs - (base.gigs[id]?.runs ?? 0)
+    other.wins += run.wins - (base.gigs[id]?.wins ?? 0)
+    if (run.best && (!other.best || run.best < other.best)) other.best = run.best
+  }
+  for (const key of ['texts', 'read', 'tips']) {
+    next[key].push(...local[key].filter(id => !base[key].includes(id)))
+  }
+  return readProfile(next, catalog)
+}
+
 // ------------------------------------------------------------- skills ---
 
 /** Level 1–5 from experience, by the thresholds in life.json. */

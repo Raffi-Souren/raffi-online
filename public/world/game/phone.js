@@ -2,7 +2,7 @@
  * RAFFI WORLD — Raf's phone (P, or the PHONE button on touch).
  *
  * The phone pauses the street like the other overlays.
- * Radio tunes any unlocked station or tape, Tapes lists and plays your finds, Contacts routes
+ * Radio tunes any unlocked station or tape, Tapes lists and plays your finds, Missions routes
  * you to whoever has work, Lab opens a Lab room on the desktop, Map opens the
  * neighborhood map. Gigs lists paid work, Texts is what people sent you, Me is
  * your wallet and skills, Camera is photo mode, and News is today's RAF DAILY
@@ -12,12 +12,12 @@
  */
 
 import { state, data, clockText, device } from '../engine/state.js'
-import { setObjective, setWaypoint } from './hud.js'
+import { currentObjective, setObjective, setWaypoint } from './hud.js'
 import { openStudyCard } from './night-school.js'
-import { openMissions, rehearse, missionSnapshot, runItBack } from './missions.js'
+import { openMissions, pointToMission, rehearse, missionSnapshot, runItBack } from './missions.js'
 import { regularSpot } from './regulars.js'
 import { notebook, openNote, stickersOn } from './field-notes.js'
-import { foundTapes, tapesSnapshot } from './tapes.js'
+import { foundTapes, routeTape, tapeLead, tapesSnapshot } from './tapes.js'
 import { dropGig, gigBoard, gigSnapshot, startGig } from './gigs.js'
 import { ARCADE, ARCADE_DOOR } from './arcade-core.js'
 import { riverLanding } from './landing-core.js'
@@ -33,16 +33,16 @@ import { POINTS_PER_DOLLAR } from './life-core.js'
 
 const APPS = [
   { id: 'radio', label: 'Radio', icon: 'M3 9h18v11H3zM4 9l14-6M6 13h5m-5 3h3m5-1.5a2 2 0 1 0 4 0 2 2 0 1 0-4 0' },
-  { id: 'tapes', label: 'Tapes', icon: 'M3 5h18v14H3zM7 19l1-4h8l1 4M7 10h.5m9 0h.5M7 8h10a2 2 0 1 1 0 4H7a2 2 0 1 1 0-4Z' },
-  { id: 'contacts', label: 'Contacts', icon: 'M5 3h15v18H5zM3 7h4m-4 5h4m-4 5h4M11 9a2 2 0 1 0 4 0 2 2 0 1 0-4 0m-1 7c0-4 6-4 6 0' },
-  { id: 'lab', label: 'Lab', icon: 'M8 3h8m-6 0v6L4 19q-1 2 1 2h14q2 0 1-2L14 9V3M8 13h8' },
-  { id: 'arcade', label: 'Arcade', icon: 'M4 15h16l2 5H2zM10 6a3 3 0 1 0 6 0 3 3 0 1 0-6 0m3 3-2 6m5-3h2' },
+  { id: 'contacts', label: 'Missions', icon: 'M5 3h15v18H5zM3 7h4m-4 5h4m-4 5h4M11 9a2 2 0 1 0 4 0 2 2 0 1 0-4 0m-1 7c0-4 6-4 6 0' },
   { id: 'map', label: 'Map', icon: 'M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15m6-12v15' },
   { id: 'gigs', label: 'Gigs', icon: 'M3 7h18v13H3zM9 7V4h6v3M3 12q9 4 18 0m-9 1v3' },
+  { id: 'tapes', label: 'Tapes', icon: 'M3 5h18v14H3zM7 19l1-4h8l1 4M7 10h.5m9 0h.5M7 8h10a2 2 0 1 1 0 4H7a2 2 0 1 1 0-4Z' },
   { id: 'texts', label: 'Texts', icon: 'M7 4h10q4 0 4 4v6q0 4-4 4H9l-5 3v-5q-1-1-1-3V8q0-4 4-4ZM8 11h.2m3.8 0h.2m3.8 0h.2' },
-  { id: 'me', label: 'Me', icon: 'M8 7a4 4 0 1 0 8 0 4 4 0 1 0-8 0M4 21c0-9 16-9 16 0' },
-  { id: 'camera', label: 'Camera', icon: 'M3 7h5l2-3h4l2 3h5v13H3zM8.5 13a3.5 3.5 0 1 0 7 0 3.5 3.5 0 1 0-7 0' },
   { id: 'notes', label: 'Notes', icon: 'M5 3h14v18H5zM9 3v18M12 8h4m-4 4h4m-4 4h2M3 7h4m-4 5h4m-4 5h4' },
+  { id: 'me', label: 'Me', icon: 'M8 7a4 4 0 1 0 8 0 4 4 0 1 0-8 0M4 21c0-9 16-9 16 0' },
+  { id: 'arcade', label: 'Arcade', icon: 'M4 15h16l2 5H2zM10 6a3 3 0 1 0 6 0 3 3 0 1 0-6 0m3 3-2 6m5-3h2' },
+  { id: 'lab', label: 'Lab', icon: 'M8 3h8m-6 0v6L4 19q-1 2 1 2h14q2 0 1-2L14 9V3M8 13h8' },
+  { id: 'camera', label: 'Camera', icon: 'M3 7h5l2-3h4l2 3h5v13H3zM8.5 13a3.5 3.5 0 1 0 7 0 3.5 3.5 0 1 0-7 0' },
   { id: 'news', label: 'News', icon: 'M6 4h15v15q0 2-2 2H5q-2 0-2-2V9h3v10M10 8h7m-7 4h7m-7 4h4' },
 ]
 
@@ -174,10 +174,17 @@ function row(label, detail, onClick, options = {}) {
 
 /** Two things to listen to: the city's stations, which play what they play, and the tapes you own. */
 function radio() {
-  heading('Radio', 'Stations play whatever’s on. Your tapes are mixes you found, so you pick.')
+  const mine = foundTapes().reverse()
+  // On a small screen let the first find take the place of the free
+  // route. With a collection, keep the full dial ahead of the long list.
+  const firstMix = device.touch && mine.length === 1
+  heading('Radio', mine.length && !firstMix ? 'BADCO FM plays your finds. Pick a mix under Your tapes.' : null)
   const tapesAt = data.radio.stations.findIndex((station) => station.hostMixes)
   // What you can play first; each row keeps its real place on the dial.
   const stations = data.radio.stations.map((station, index) => ({ station, index })).filter(({ station }) => !station.hostMixes)
+  if (firstMix) {
+    tapeRow(mine[0], tapesAt, 'Tap to play your first mix', 'radio', 'BADCO FM · ').classList.add('phone-badco')
+  } else if (!mine.length && !data.radio.stations[tapesAt]?.unlocked) tapeTip()
   heading('Stations')
   for (const { station, index } of stations.filter(({ station }) => station.unlocked)) {
     const tuned = state.radio.on && state.radio.stationIndex === index
@@ -188,16 +195,14 @@ function radio() {
     }, { pressed: tuned })
     stationRow.dataset.station = index
   }
-  heading('Your tapes')
-  // The newest first: the same order R goes round them.
-  const mine = foundTapes().reverse()
-  for (const tape of mine) tapeRow(tape, tapesAt, `BADCOMPANY mix · found on ${tape.street}`, 'radio')
-  if (!mine.length) {
-    // The MIXTAPE code opens the deck before you have found anything.
-    if (data.radio.stations[tapesAt]?.unlocked) {
+  if (!firstMix && (mine.length || data.radio.stations[tapesAt]?.unlocked)) {
+    heading('Your tapes · BADCO FM')
+    for (const tape of mine) tapeRow(tape, tapesAt, `BADCOMPANY mix · found on ${tape.street}`, 'radio')
+    // The MIXTAPE code can open the deck before the first find.
+    if (!mine.length) {
       const tuned = state.radio.on && state.radio.stationIndex === tapesAt
       row('Any BADCOMPANY mix', tuned ? 'Playing' : 'Find a tape to pick your own', () => { deps.tune(tapesAt); show('radio') }, { pressed: tuned })
-    } else row('No tapes yet', 'They’re out on sidewalks and stoops. Walk over one and it’s yours.', () => {}, { disabled: true })
+    }
   }
   const locked = stations.filter(({ station }) => !station.unlocked)
   if (locked.length) heading('Stations to unlock')
@@ -222,6 +227,7 @@ function tapeRow(tape, index, detail, app, number = '') {
     panel.querySelector(`[data-tape="${tape.id}"]`)?.focus()
   }, { pressed: tuned })
   button.dataset.tape = tape.id
+  return button
 }
 
 function river() {
@@ -305,26 +311,31 @@ function pickCar(cars) {
   back.focus({ preventScroll: true })
 }
 
+function tapeTip() {
+  const lead = tapeLead(data.tapes?.tapes || [], tapesSnapshot().found, state.player)
+  if (!lead) return
+  const { tape, free } = lead
+  const paid = lifeSnapshot().tips.includes(tape.id)
+  const price = data.life.prices.tapeTip
+  const busy = state.mission.active || gigSnapshot() || state.interior || deps.hicks?.active() || deps.hicks?.streets?.active()
+  const label = free ? 'BADCO FM · Find your first tape' : paid ? 'Route to your last tip' : `Buy a tip · $${price}`
+  const detail = free ? `Route to ${tape.street} for a free mix. Walk or drive over the tape.`
+    : paid ? tape.street + ' · already paid for' : 'Lena marks the nearest tape you’re missing'
+  const button = row(label, busy ? 'Finish your activity and step outside to set a route.' : detail, () => {
+    if (!free && !paid) {
+      if (!pay(price, 'A tip')) { button.querySelector('span').textContent = `A tip is $${price}. Gigs pay.`; return }
+      noteTapeTip(tape.id)
+    }
+    if (routeTape(tape)) deps.close()
+  }, { disabled: !!busy })
+  if (free) button.classList.add('phone-badco')
+}
+
 function tapes() {
   const snapshot = tapesSnapshot()
-  heading('Tapes', `${snapshot.found.length}/${snapshot.total} found. They’re on sidewalks and stoops all over. ${snapshot.found.length ? 'Tap one to play it.' : 'Find one and it plays on your radio.'}`)
+  heading('Tapes', `${snapshot.found.length}/${snapshot.total} found. They’re on sidewalks and stoops all over. ${snapshot.found.length ? 'Tap one to play it.' : 'Find one to unlock BADCO FM.'}`)
   const found = new Set(snapshot.found)
-  // A tip routes you to the nearest tape you have not found. Each tape is paid for once.
-  const missing = (data.tapes?.tapes || []).filter((tape) => !found.has(tape.id))
-    .sort((a, b) => Math.hypot(a.at.x - state.player.x, a.at.z - state.player.z) - Math.hypot(b.at.x - state.player.x, b.at.z - state.player.z))
-  if (missing.length) {
-    const nearest = missing[0]
-    const paid = lifeSnapshot().tips.includes(nearest.id)
-    const price = data.life.prices.tapeTip
-    row(paid ? 'Route to your last tip' : `Buy a tip · $${price}`, paid ? `${nearest.street} · already paid for` : 'Lena marks the nearest tape you’re missing', () => {
-      if (state.mission.active) { panel.querySelector('p').textContent = 'Finish the job you’re on first.'; return }
-      if (!paid && !pay(price, 'A tip')) { panel.querySelector('p').textContent = `A tip is $${price}. Gigs pay.`; return }
-      noteTapeTip(nearest.id)
-      setWaypoint(nearest.at, 'TAPE TIP')
-      setObjective('TAPE TIP · ' + nearest.street.toUpperCase())
-      deps.close()
-    })
-  }
+  tapeTip()
   for (const [index, tape] of (data.tapes?.tapes || []).entries()) {
     const district = data.world.districts.find((entry) => entry.id === tape.district)?.name || tape.district
     const number = String(index + 1).padStart(2, '0')
@@ -346,18 +357,23 @@ const jobTips = {
 
 function contacts() {
   const open = openMissions()
-  const done = missionSnapshot().completed.filter(id => jobTips[id]).length
-  heading('Contacts · ' + done + '/8', open.length ? 'Pick a job to mark the route.' : 'The whole set is on air. Run a drill anytime.')
-  for (const mission of open) {
+  const snapshot = missionSnapshot()
+  const done = snapshot.completed.filter(id => jobTips[id]).length
+  const active = data.missions.missions.find(mission => mission.id === snapshot.active)
+  const busy = gigSnapshot() || deps.hicks?.active() || deps.hicks?.streets?.active()
+  const note = active ? 'On the job · ' + active.name : busy ? 'Finish your activity before choosing a job.'
+    : open.length ? 'Pick a job to mark the route. Start at the gold record.' : 'The whole set is on air. Run a drill anytime.'
+  heading('Missions · ' + done + '/' + Object.keys(jobTips).length, note)
+  if (active) {
+    row(currentObjective() || jobTips[active.id], 'See the route on the map', () => deps.openMap())
+  }
+  for (const mission of active ? [] : open) {
     const district = data.world.districts.find((entry) => entry.id === mission.district)?.name || mission.district
     row(mission.name, district + ' · ' + jobTips[mission.id], () => {
-      if (state.mission.active) { panel.querySelector('p').textContent = 'Finish the job you’re on first.'; return }
-      setWaypoint(mission.marker, mission.name)
-      setObjective('GO TO · ' + mission.name)
-      deps.close()
-    })
+      if (pointToMission(mission.id)) deps.close()
+    }, { disabled: !!busy })
   }
-  if (!state.mission.active && !state.interior && !gigSnapshot() && !deps.hicks.active() && !deps.hicks.streets?.active()) {
+  if (!active && !state.interior && !busy) {
     heading('Bedford & Union', state.compliance.tier ? 'Lose the Heat before you join in.' : 'Walk up and say hello, then talk again to play.')
     for (const [id, title, detail] of [
       ['amina', 'Cook with Amina', 'Sunrise Deli · Open all night'],
@@ -372,7 +388,7 @@ function contacts() {
       }, { disabled: !spot })
     }
   }
-  runBack()
+  if (!active && !busy) runBack()
   const ready = practiceReady()
   heading('Practice', ready ? 'Jump in from here. No cash or story credit.' : 'Step outside on foot with no active job, race or Heat.')
   for (const [id, label, note] of [

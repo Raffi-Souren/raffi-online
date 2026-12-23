@@ -155,10 +155,11 @@ export async function checkDriveAudio(page, out) {
     console.info(file, upshifts.length + ' upshifts, peak', Math.max(...segments.map(s => s.peak)), 'tail', tail.peak)
   }
   await checkSurfaces(page, out)
-  await checkCrashes(page, out)
+  const tourer = report.find(take => take.archetypeId === 'grand-tourer')
+  await checkCrashes(page, out, tourer.segments.find(s => s.name === 'boost'))
 }
 
-async function checkCrashes(page, out) {
+async function checkCrashes(page, out, boost) {
   // At zero yaw +X is on the listener's left. Leave a second per impact.
   const crashes = [
     { name: 'tap', speed: 3, dx: 0, dz: 1 }, { name: 'left swipe', speed: 7, dx: 1, dz: 0 },
@@ -175,6 +176,12 @@ async function checkCrashes(page, out) {
     assert.ok(dx > 0 ? ratio > 1.5 : dx < 0 ? ratio < 1 / 1.5 : Math.abs(1 - ratio) < .01, name + ' misplaced')
   }
   assert.ok(metrics.segments[3].left.rms > 2 * metrics.segments[0].left.rms, 'head-on too close to tap')
+  // Compare equal one-second windows before the master compressor. A hard
+  // hit should clear a boosted engine, with room for both in the same mix.
+  const headOn = metrics.segments[3].left
+  assert.ok(headOn.peak > 1.4 * boost.peak, 'impact transient buried by the engine')
+  assert.ok(headOn.rms > boost.rms, 'no weight behind the initial contact')
+  assert.ok(headOn.peak + boost.peak < .85, 'too little headroom for the street')
 }
 
 async function checkSurfaces(page, out) {

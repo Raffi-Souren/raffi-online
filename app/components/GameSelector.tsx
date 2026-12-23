@@ -49,9 +49,9 @@ const GAMES: Game[] = [
   {
     id: "world",
     name: "Raffi World",
-    device: "City sandbox",
+    device: "Open world · Brooklyn",
     category: "Desktop",
-    description: "Race in Borough Grand Prix, play the Willow Place arcade or meet Jules for waterfront sports.",
+    description: "Grab a car, find a BADCO FM tape and drive Brooklyn. Open Missions on your phone for the story.",
     icon: "🌆",
     color: "#bdcedd",
   },

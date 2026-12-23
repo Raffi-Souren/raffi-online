@@ -337,7 +337,7 @@ body:has(#hicks:not([hidden])) #hud:has(#touch:not(.hidden)) .hud-top-left { dis
 #hud:has(#touch:not(.hidden)) #job-slip header { display: flex; flex-wrap: wrap; gap: 2px 6px; }
 #hud:has(#touch:not(.hidden)) #job-slip header strong { font-size: 13px; }
 #hud:has(#touch:not(.hidden)) #job-slip :is(p, dl, ul) { display: none; }
-#hud:has(#touch:not(.hidden)) #job-slip::after { content: "Details in Phone › Contacts"; font-size: 11px; }
+#hud:has(#touch:not(.hidden)) #job-slip::after { content: "Details in Phone › Missions"; font-size: 11px; }
 body #hud:has(#touch:not(.hidden)) :is(#subtitle.caption, #toast, #job-slip, .police-callout) {
   top: calc(var(--notice-top) + var(--notice-gap, 0px));
   bottom: auto;

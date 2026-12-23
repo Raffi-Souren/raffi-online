@@ -199,7 +199,10 @@ async function buildCrowd() {
   }
 }
 
+/** The credit on Mae’s poster only counts full sets, never soundchecks. */
+export const patioSets = () => record?.sets || 0
+
 /** Read-only, for smokes. */
 export function djSnapshot() {
-  return { open: !!set, played: set?.played || 0, energy, bars: crowdBars(energy), sets: record?.sets || 0, best: record?.best || 0, lastSetAt, crowd: crowd?.length || 0, deck: els.deck?.src || '' }
+  return { open: !!set, played: set?.played || 0, energy, bars: crowdBars(energy), sets: patioSets(), best: record?.best || 0, lastSetAt, crowd: crowd?.length || 0, deck: els.deck?.src || '' }
 }

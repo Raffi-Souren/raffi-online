@@ -482,6 +482,30 @@ test('curb lips support both sides of each road without filling garage cuts, jun
   }
 })
 
+test('one fresh reverse press backs off a stoop or wall after holding gas at a slight angle', () => {
+  initPlayer()
+  const wall = new CollisionWorld()
+  wall.add({ type: 'box', x: 0, z: 0, hx: 100, hz: 1 })
+  for (const world of [streets, wall]) for (const hz of [60, 30, 120]) for (const side of [-1, 1]) {
+    const pos = world === streets ? { x: -395.55, z: henry.z, yaw: Math.PI / 2 } : { x: 0, z: -9, yaw: 0 }
+    const v = { ...car(), ...pos, handling, archetypeId: 'grand-tourer', yaw: pos.yaw + side * .1 }
+    assert.ok(enterVehicle(v))
+    const drive = (pedal, frames) => {
+      const input = { ...pedal, move: { x: 0, y: 0 } }
+      for (let i = 0; i < frames; i++) updatePlayer(1 / hz, input, world, 0)
+    }
+    drive(gas, 2 * hz)
+    assert.ok(v.stuckFrames > 0 && v.impactFace > .95)
+    assert.ok(v.speed > 0 && v.speed < .1, 'the blocked car still has a little forward roll')
+    const atWall = world === streets ? v.x : v.z
+    drive(reverse, hz)
+    assert.ok(v.speed < -1 && !v.brakeHold, 'reverse must not latch a stop at the wall')
+    assert.ok((world === streets ? v.x : v.z) < atWall - 1)
+    assert.equal(v.stuckFrames, 0)
+    assert.ok(exitVehicle(world))
+  }
+})
+
 test('the player can hold a stop on Henry in either direction, then deliberately back out', () => {
   initPlayer()
   const hold = { ...reverse, move: { x: 0, y: 0 } }

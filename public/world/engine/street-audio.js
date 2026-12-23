@@ -25,11 +25,12 @@ export function createStreetVoices(context, noise, output) {
     filter.connect(to)
     return filter
   }
-  const hiss = (to) => {
+  const hiss = (to, resonance) => {
     const source = context.createBufferSource()
     source.buffer = noise
     source.loop = true
     source.connect(to)
+    if (resonance) source.connect(resonance)
     source.start()
   }
   const sirens = [0, 1].map((index) => {
@@ -51,9 +52,11 @@ export function createStreetVoices(context, noise, output) {
   const tyres = placed()
   const tyreFilter = tone('bandpass', 1500, 6.8, tyres.level)
   hiss(tyreFilter)
-  const scrape = gain(output)
-  const scrapeFilter = tone('bandpass', 1200, 2.2, scrape)
-  hiss(scrapeFilter)
+  // The bright tearing edge and the lower panel resonance move together.
+  const scrape = placed()
+  const scrapeFilter = tone('bandpass', 1200, 2.2, scrape.level)
+  const panel = tone('bandpass', 460, .85, scrape.level)
+  hiss(scrapeFilter, panel)
   const set = (param, value, now, ease) => param.setTargetAtTime(value, now, ease)
   const last = new Map()
   // A patrol car can own both a siren and the nearest engine. Reuse its
@@ -114,8 +117,13 @@ export function createStreetVoices(context, noise, output) {
       set(tyreFilter.frequency, loudest.slide.hz * .86, now, .05)
       if (tyres.pan) set(tyres.pan.pan, loudest.place.pan, now, .08)
     }
-    const drag = scrapeSound(vehicle)
-    set(scrape.gain, drag.gain * level, now, .03)
-    set(scrapeFilter.frequency, drag.hz, now, .05)
+    const drag = scrapeSound(vehicle, ear?.yaw)
+    set(scrape.level.gain, drag.gain * streetLevel, now, drag.gain ? .012 : .028)
+    if (drag.gain) {
+      set(scrapeFilter.frequency, drag.hz, now, .018)
+      set(scrapeFilter.Q, drag.q, now, .025)
+      set(panel.frequency, drag.hz * .24, now, .035)
+      if (scrape.pan) set(scrape.pan.pan, drag.pan, now, .015)
+    }
   }
 }

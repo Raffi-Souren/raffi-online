@@ -7,7 +7,7 @@
  */
 
 import { state, data, bus } from '../engine/state.js'
-import { setCompliance, setWaypoint, getWaypoint, toast } from './hud.js'
+import { currentObjective, setCompliance, setWaypoint, toast } from './hud.js'
 import { queueDialogue } from './dialogue.js'
 import { player } from './player.js'
 import { repaint } from '../gen/vehicles.js'
@@ -24,15 +24,16 @@ import {
 import { reportCrime } from './police-core.js'
 
 let latch = createRepaintLatch()
-/** True while the navigator waypoint was last set by compliance guidance. */
-let ownsWaypoint = false
+// A temporary detour to the nearest bay. Keep the destination, never the
+// old polyline: the player may be in another district when the chase ends.
+let detour = null
 let clearCount = 0
 /** Optional pursuit hooks — set by initCompliance({ onClear, onTierChange }). */
 let hooks = { onClear: null, onTierChange: null, onUpdate: null }
 
 export function initCompliance(options = {}) {
   latch = createRepaintLatch()
-  ownsWaypoint = false
+  detour = null
   clearCount = 0
   hooks = {
     onClear: options.onClear || null,
@@ -48,7 +49,7 @@ export function complianceSnapshot() {
     tier: state.compliance.tier,
     heat: state.compliance.heat,
     latchShopId: latch.shopId,
-    ownsWaypoint,
+    ownsWaypoint: complianceOwnsWaypoint(),
     clearCount,
     shops: listRepaintShops(data.world).map((shop) => shop.id),
   }
@@ -125,39 +126,35 @@ function applyRepaintClear(shop, tuning) {
   toast(tuning.toast, 3.2)
   if (tuning.sfx) bus.emit('sfx', tuning.sfx)
 
-  if (ownsWaypoint && !routeInUse()) {
-    ownsWaypoint = false
-    setWaypoint(null)
-  }
-
   // Pursuit cancel is mandatory when repaint clears heat.
   hooks.onClear?.(shop)
 }
 
-// A new pin may arrive between the last guidance update and a repaint.
-function routeInUse() {
-  const source = state.navigation.waypoint?.source
-  return state.mission.active || source === 'race' || source === 'map'
-}
-
 /**
- * Suggest the nearest shop unless a mission, race or player pin owns the route.
- * If heat drops to zero away from a shop, drop a compliance-owned waypoint.
+ * Suggest the nearest shop unless a job, race or player pin owns the route.
+ * Cooling off and parking in a bay both return through this path.
  */
 function updateRepaintGuidance() {
-  if (routeInUse()) {
-    ownsWaypoint = false
+  const current = state.navigation.waypoint
+  // Every new destination (including a clear or a loaded save) replaces
+  // the pin object. A change between ticks must also retire the old detour.
+  if (!complianceOwnsWaypoint()) detour = null
+  const source = current?.source
+  if (state.mission.active || source === 'race' || source === 'map' || source === 'gig') {
+    if (detour) setWaypoint(null)
+    detour = null
     return
   }
 
   if (shouldClearRepaintWaypoint({
-    ownsWaypoint,
+    ownsWaypoint: !!detour,
     missionActive: !!state.mission.active,
     tier: state.compliance.tier,
     heat: state.compliance.heat,
   })) {
-    ownsWaypoint = false
-    setWaypoint(null)
+    const previous = detour.objective === currentObjective() ? detour.previous : null
+    detour = null
+    setWaypoint(previous, previous?.label, previous?.source)
     return
   }
 
@@ -170,18 +167,18 @@ function updateRepaintGuidance() {
   const nearest = nearestRepaintShop(shops, state.player.x, state.player.z)
   if (!nearest?.at) return
 
-  const current = getWaypoint()
-  const sameTarget = current &&
+  const sameTarget = detour &&
     Math.hypot(current.x - nearest.at.x, current.z - nearest.at.z) < 0.05 &&
     current.label === tuning.label
 
   if (!sameTarget) {
+    detour ??= { previous: current, objective: currentObjective() }
     setWaypoint(nearest.at, tuning.label)
+    detour.pin = state.navigation.waypoint
   }
-  ownsWaypoint = true
 }
 
 /** Test hook: expose whether compliance currently owns the waypoint. */
 export function complianceOwnsWaypoint() {
-  return ownsWaypoint
+  return !!detour && detour.pin === state.navigation.waypoint
 }

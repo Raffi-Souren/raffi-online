@@ -183,6 +183,66 @@ async function audit(moment) {
   }
 }
 
+async function buyNightTransfer() {
+  const { before, back } = await page.evaluate(async () => {
+    const { teleportPlayer } = await import('/world/game/player.js')
+    const { earn, walletCash } = await import('/world/game/life.js')
+    const room = window.layout.state.interior
+    const rack = room.spots.find(s => s.kind === 'thrift')
+    const back = { x: window.layout.state.player.x, z: window.layout.state.player.z }
+    earn(24, { quiet: true })
+    teleportPlayer(rack.x, rack.z)
+    return { before: walletCash(), back }
+  })
+  await page.locator('#btn-action', { hasText: /^BROWSE$/ }).tap()
+  const jacket = page.locator('#shop-items button', { hasText: 'Night Transfer jacket' })
+  await jacket.waitFor()
+  assert.match(await jacket.innerText(), /\$24/)
+  assert.doesNotMatch(await page.locator('#shop-menu').innerText(), /First Fitting|Fire Escape jacket|Petal Press jacket/i)
+  assert.ok((await jacket.boundingBox()).height >= 44)
+  await jacket.tap()
+  await page.locator('#shop-items button[aria-pressed=true]', { hasText: 'Night Transfer' }).waitFor()
+  await jacket.tap()
+  const paid = await page.evaluate(() => ({
+    cash: window.RAFFI_WORLD.life().cash,
+    wardrobe: JSON.parse(localStorage.getItem('raffi-world:wardrobe:v1')),
+  }))
+  assert.equal(paid.cash, before - 24, 'tapping a worn jacket charged twice')
+  assert.equal(paid.wardrobe.look.top, 'transfer-blue')
+  assert.ok(paid.wardrobe.owned.includes('top:transfer-blue'))
+  await page.screenshot({ path: out + '/night-transfer.png' })
+  await page.locator('#shop-close').tap()
+  await page.waitForFunction(() => !window.layout.state.paused)
+  await page.evaluate(async () => {
+    const { teleportPlayer } = await import('/world/game/player.js')
+    const mirror = window.layout.state.interior.spots.find(s => s.kind === 'mirror')
+    teleportPlayer(mirror.x, mirror.z)
+  })
+  await page.locator('#btn-action', { hasText: /^MIRROR$/ }).tap()
+  for (const piece of ['Bedford houndstooth blazer', 'Pewter trousers', 'Bone court sneakers', 'Round black frames']) {
+    const choice = page.locator('#shop-items button', { hasText: piece })
+    await choice.tap()
+    assert.equal(await choice.getAttribute('aria-pressed'), 'true')
+  }
+  await page.locator('#shop-close').tap()
+  await page.waitForFunction(() => !window.layout.state.paused)
+  const kit = await page.evaluate(async ({ x, z }) => {
+    const { teleportPlayer } = await import('/world/game/player.js')
+    const { gfx } = await import('/world/engine/render.js')
+    teleportPlayer(x, z)
+    const parts = []
+    gfx.scene.traverse(o => {
+      if (/^player-(portrait|glasses:)/.test(o.name)) parts.push(o.name)
+    })
+    return { parts: parts.sort(), cash: window.RAFFI_WORLD.life().cash, wardrobe: window.RAFFI_WORLD.wardrobe() }
+  }, back)
+  assert.equal(kit.cash, paid.cash)
+  assert.deepEqual(kit.parts, ['player-glasses:round-ink', 'player-portrait'])
+  assert.equal(kit.wardrobe.look.top, 'bedford-check')
+  assert.ok(kit.wardrobe.owned.includes('top:transfer-blue'))
+  await page.screenshot({ path: out + '/bedford-check.png' })
+}
+
 async function place(pose) {
   await page.evaluate(({ x, z }) => {
     window.RAFFI_WORLD.dismissDialogue()
@@ -321,6 +381,7 @@ try {
     shops.push(framing)
     if (framing.id !== id || framing.mode !== 'chase' || !(framing.distance > 4)) failures.push(id + ' camera at the door: ' + JSON.stringify(framing))
     if (![...framing.head, ...framing.feet].every(n => Math.abs(n) < 1) || framing.head[1] <= framing.feet[1]) failures.push(id + ' player outside frame')
+    if (id === 'thrift') await buyNightTransfer()
     await exit.tap()
     await page.waitForFunction(() => window.RAFFI_WORLD.interiorSnapshot().active === null)
   }

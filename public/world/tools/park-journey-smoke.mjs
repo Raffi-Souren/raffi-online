@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
 import { createHash } from 'node:crypto'
 import { chromium } from 'playwright'
+import { frameProbe } from './frame-probe.mjs'
 async function buildFingerprint() {
  const digest=createHash('sha256'),root=new URL('../',import.meta.url)
  async function visit(relative){
@@ -161,10 +162,15 @@ try {
     .find(place => place.id === 'crib-garage').rides.find(ride => ride.id === 'crib-car').at)
   await walkTo(bay.x, bay.z - 4.6)
   await walkTo(bay.x, bay.z - 1.9, .45)
-  assert.match((await observe()).prompt,/GRAND TOURER|GROVE GT/);await action();await finishCall();assert.equal((await observe()).player.vehicle,'grand-tourer');await assertDestination();await checkpoint('02-garage-gt')
+  const entry = await frameProbe(page)
+  assert.match((await observe()).prompt,/GRAND TOURER|GROVE GT/);await action();await finishCall();assert.equal((await observe()).player.vehicle,'grand-tourer');await assertDestination()
+  report.entry = await entry()
+  await checkpoint('02-garage-gt')
   const outbound=await graphRoute(),outStart=outbound.findIndex(p=>p.x>bay.x&&p.z<-130),outEnd=outbound.findIndex(p=>p.x>-312&&p.z<-360)
   assert.ok(outStart>=0&&outEnd>outStart)
+  const cruise = await frameProbe(page)
   await driveRoute([{x:(await observe()).player.x,z:(await observe()).player.z},...outbound.slice(outStart,outEnd),{x:-314,z:-378.2}],'drive-to-waterfront',8)
+  report.cruise = await cruise()
   await checkpoint('03-waterfront-arrival');await action();await finishCall();assert.equal((await observe()).player.vehicle,null)
   // Clear the front bumper before crossing from the driver's side.
   const parked = report.checkpoints.at(-1).ride

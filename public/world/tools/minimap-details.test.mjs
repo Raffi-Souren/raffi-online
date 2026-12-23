@@ -53,6 +53,102 @@ test("Heat suggests a repaint only when the player has no map route", async () =
   setWaypoint(null)
 })
 
+test("losing Heat or using a repaint bay redraws the route to the offered job from the new location", async () => {
+  const { data, state } = await import("../engine/state.js")
+  const { buildRoadGraph } = await import("../gen/roads.js")
+  const { initHud, getWaypoint, currentRoute, setWaypoint } = await import("../game/hud.js")
+  const { initMissions, focusFirstMission } = await import("../game/missions.js")
+  const { initCompliance, setComplianceTier, updateCompliance, complianceOwnsWaypoint } = await import("../game/compliance.js")
+  const { player } = await import("../game/player.js")
+  data.world = world
+  for (const name of ["missions", "dialogue", "props", "blocks"]) {
+    data[name] = JSON.parse(fs.readFileSync(new URL("../data/" + name + ".json", import.meta.url)))
+  }
+  const ctx = new Proxy({
+    createRadialGradient: () => ({ addColorStop() {} }),
+  }, { get: (target, key) => target[key] ?? (() => {}) })
+  const els = {
+    minimapCanvas: { width: 256, height: 256, getContext: () => ctx },
+    minimapLabel: {}, objective: {}, compliance: { dataset: {} },
+  }
+  const atlas = { uv: () => [0, 0, 1, 1], uvAt: (_, u, v) => [u, v] }
+  initHud(els, buildRoadGraph(world))
+  initMissions({ scene: new THREE.Scene(), atlas, materials: {} })
+  initCompliance()
+  state.mode = "vehicle"
+  player.vehicle = { speed: 10 }
+  const [first, second] = world.repaintShops
+  Object.assign(state.player, first.at)
+  const job = focusFirstMission()
+  assert.equal(job.id, "deal-clock")
+  const check = () => {
+    assert.equal(els.objective.textContent, "GO TO · " + job.name)
+    assert.equal(els.minimapLabel.textContent, job.name)
+    assert.deepEqual(getWaypoint(), { ...job.marker, label: job.name })
+    assert.deepEqual(currentRoute()[0], { x: state.player.x, z: state.player.z })
+    assert.deepEqual(currentRoute().at(-1), job.marker)
+    assert.equal(complianceOwnsWaypoint(), false)
+  }
+  check()
+  setComplianceTier(3, 45)
+  assert.equal(getWaypoint().x, first.at.x)
+  Object.assign(state.player, second.at)
+  updateCompliance(1 / 60)
+  assert.equal(getWaypoint().x, second.at.x)
+  assert.equal(els.minimapLabel.textContent, world.repaint.label)
+  setComplianceTier(0, 0)
+  check()
+  setComplianceTier(2, 25)
+  player.vehicle.speed = .4
+  updateCompliance(1 / 60)
+  assert.equal(state.compliance.heat, 0)
+  check()
+  player.vehicle = null
+  state.mode = "foot"
+  setWaypoint(null)
+})
+
+test("a repaint suggestion cannot revive a retired job or erase a newer route", async () => {
+  const { data, state } = await import("../engine/state.js")
+  const { initCompliance, setComplianceTier } = await import("../game/compliance.js")
+  const { getWaypoint, setObjective, setWaypoint } = await import("../game/hud.js")
+  data.world = world
+  initCompliance()
+  const chase = () => {
+    setWaypoint({ x: 60, z: -250 }, "DEAL CLOCK")
+    setObjective("GO TO · DEAL CLOCK")
+    setComplianceTier(3, 45)
+    assert.equal(getWaypoint().label, world.repaint.label)
+  }
+  chase()
+  setObjective("DEAL CLOCK COMPLETE")
+  setComplianceTier(0, 0)
+  assert.equal(getWaypoint(), null)
+  chase()
+  setWaypoint(null)
+  setComplianceTier(2, 25)
+  setComplianceTier(0, 0)
+  assert.equal(getWaypoint(), null)
+  for (const source of [null, "map", "race", "gig"]) {
+    chase()
+    setWaypoint({ x: 84, z: 80 }, "NEXT STOP", source)
+    const route = getWaypoint()
+    if (source) setComplianceTier(2, 25)
+    assert.deepEqual(getWaypoint(), route)
+    setComplianceTier(0, 0)
+    assert.deepEqual(getWaypoint(), route)
+  }
+  chase()
+  state.mission.active = "deal-clock"
+  setWaypoint({ x: 220, z: -300 }, "DEAL CLOCK · STOP 1")
+  const stop = getWaypoint()
+  setComplianceTier(2, 25)
+  setComplianceTier(0, 0)
+  assert.deepEqual(getWaypoint(), stop)
+  state.mission.active = null
+  setWaypoint(null)
+})
+
 test("map destinations follow authored garage, subway and repaint locations", () => {
   const places = mapPlaces(world)
   const hub = world.landmarks.find((landmark) => landmark.type === "mobility-hub")

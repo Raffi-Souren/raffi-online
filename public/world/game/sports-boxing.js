@@ -5,144 +5,15 @@
  */
 import * as THREE from 'three'
 import { createSportsActor } from './sports-actors.js'
-import { createKnockdownPose } from '../engine/knockdown-pose.js'
+import { makeBoxer } from './sports-boxer-pose.js'
 import { cam } from '../engine/camera.js'
 import { paintSkyline, sceneryRng } from './sports-scenery.js'
 import { BOXERS, PUNCHES, boxerAt, createBoxingMatch, stepBoxing, boxingCue, boxingAdvice, boxingWatchInput, boxingHabit } from './sports-boxing-core.js'
 
-const { clamp, smoothstep, lerp } = THREE.MathUtils
+const { lerp } = THREE.MathUtils
 const FLOOR = .21
 const v = () => new THREE.Vector3()
 const WORDS = { jab: 'JAB', body: 'BODY', hook: 'HOOK', quick: 'QUICK', big: 'BIG ONE', feint: 'FAKE' }
-
-/** Stance, footwork, gloves and flinches on one skinned character. */
-function makeBoxer(actor, scene, material, resources) {
-  const { group } = actor
-  const bone = name => group.getObjectByName(name)
-  const arms = ['l', 'r'].map(side => ({ upper: bone('upperarm_' + side), elbow: bone('lowerarm_' + side), hand: bone('hand_' + side) }))
-  const pelvis = bone('pelvis'), spine = bone('spine_02'), head = bone('head')
-  const pose = createKnockdownPose(group)
-  const shell = new THREE.SphereGeometry(1, 16, 12), band = new THREE.CylinderGeometry(.087, .074, .083, 16)
-  const tape = new THREE.MeshStandardMaterial({ color: '#fff4d6', roughness: .66 })
-  for (const item of [shell, band, tape]) resources.add(item)
-  const gloves = arms.map((_, i) => {
-    const glove = new THREE.Group(), mitt = new THREE.Mesh(shell, material), thumb = new THREE.Mesh(shell, material), cuff = new THREE.Mesh(band, tape)
-    mitt.scale.set(.122, .165, .134); mitt.position.y = .095; mitt.castShadow = true
-    thumb.scale.set(.05, .092, .056); thumb.position.set(i ? .098 : -.098, .07, .05); thumb.rotation.z = i ? -.4 : .4
-    cuff.position.y = -.039
-    glove.add(mitt, thumb, cuff); scene.add(glove)
-    return glove
-  })
-  const hip = pelvis ? group.worldToLocal(pelvis.getWorldPosition(v())).y : .95
-  const stood = v(), point = v(), shoulder = v(), elbow = v(), wrist = v(), from = v(), to = v(), target = v(), direction = v(), pole = v(), up = v().set(0, 1, 0)
-  const frame = { origin: v(), right: v(), forward: v(), up, hip }
-  const turn = new THREE.Quaternion(), facing = new THREE.Quaternion(), parent = new THREE.Quaternion(), local = new THREE.Quaternion(), euler = new THREE.Euler()
-  const rotate = (joint, rotation) => {
-    joint.parent.getWorldQuaternion(parent)
-    local.copy(parent).invert().multiply(rotation).multiply(parent)
-    joint.quaternion.premultiply(local)
-    joint.updateWorldMatrix(false, true)
-  }
-  /** A lean, twist and roll in the body's own frame, whatever way it faces. */
-  const bend = (joint, lean, twist, roll) => {
-    if (!joint) return
-    turn.setFromEuler(euler.set(lean, twist, roll)).premultiply(facing).multiply(local.copy(facing).invert())
-    rotate(joint, turn)
-  }
-  // Resolve the elbow on the downward side of the shoulder-to-wrist line.
-  // One geometric solve avoids elbows flipping as the walk cycle blends.
-  const solve = (arm, goal, side, out) => {
-    if (!arm.upper || !arm.elbow || !arm.hand) return false
-    arm.upper.getWorldPosition(shoulder); arm.elbow.getWorldPosition(elbow); arm.hand.getWorldPosition(wrist)
-    const a = shoulder.distanceTo(elbow), b = elbow.distanceTo(wrist)
-    const d = clamp(shoulder.distanceTo(goal), Math.abs(a - b) + .001, a + b - .001)
-    direction.subVectors(goal, shoulder).normalize()
-    pole.set(side * (.36 + out), -1 + out * .7, -.15).applyQuaternion(group.quaternion)
-    pole.addScaledVector(direction, -pole.dot(direction)).normalize()
-    const along = (a * a - b * b + d * d) / (2 * d)
-    to.copy(direction).multiplyScalar(along).addScaledVector(pole, Math.sqrt(Math.max(0, a * a - along * along)))
-    rotate(arm.upper, turn.setFromUnitVectors(from.subVectors(elbow, shoulder).normalize(), to.normalize()))
-    arm.elbow.getWorldPosition(elbow); arm.hand.getWorldPosition(wrist)
-    to.copy(shoulder).addScaledVector(direction, d).sub(elbow).normalize()
-    rotate(arm.elbow, turn.setFromUnitVectors(from.subVectors(wrist, elbow).normalize(), to))
-    return true
-  }
-  let guard = 0, tired = 0, slip = 0, posed = false
-  const hit = { age: 9, side: 1, low: false, power: 0 }
-  return {
-    gloves,
-    /** Where a glove aimed at this person lands. */
-    spot(low, out) { (low ? spine : head)?.getWorldPosition(out); if (!head) out.copy(group.position).setY(low ? 1.2 : 1.6); if (!low) out.y += .07; return out },
-    flinch(side, low, power) { Object.assign(hit, { age: 0, side, low, power }) },
-    reset() { if (!posed) return; pose.restore(); if (pelvis) pelvis.position.copy(stood); posed = false },
-    update(fighter, time, dt, { beat = 0, winded = false, second = false, high = false, contact = null } = {}) {
-      group.updateMatrixWorld(true)
-      group.getWorldQuaternion(facing)
-      hit.age += dt
-      const ease = rate => 1 - Math.exp(-rate * dt)
-      guard += ((fighter.guarding ? 1 : 0) - guard) * ease(25)
-      tired += ((winded ? 1 : 0) - tired) * ease(7)
-      slip += ((fighter.slipUntil > time ? fighter.slipSide : 0) - slip) * ease(fighter.slipUntil > time ? 30 : 9)
-      const attack = fighter.attack, kind = attack?.kind
-      // Which hand: crosses, hooks and the big one come from the back.
-      const lead = !attack ? -1 : kind === 'counter' || kind === 'big' || kind === 'hook' || (kind === 'quick' && second) ? 1 : 0
-      const wide = kind === 'hook' ? 1 : kind === 'big' ? .55 : kind === 'body' ? .35 : 0
-      const load = kind === 'big' ? 2.1 : kind === 'hook' ? 1.35 : 1
-      const t = attack ? attack.elapsed - attack.impactAt : -1
-      const rise = attack ? Math.min(.16, attack.impactAt) : .16
-      let extension = t < 0 ? smoothstep(t, -rise, 0) : 1 - smoothstep(t, .03, .26)
-      if (kind === 'feint') extension *= .38
-      const wind = attack && t < 0 ? Math.min(1, attack.elapsed / .3) * (1 - extension) : 0
-      const pulse = Math.sin(time * (winded ? 11 : 8.4) + beat)
-      const shock = hit.power * Math.exp(-hit.age * 9), recoil = shock * Math.min(1, hit.age * 45)
-      const low = kind === 'body'
-
-      // Feet: a bladed, bent-kneed stance that gives way to the walk when moving.
-      if (pelvis) {
-        posed = true
-        stood.copy(pelvis.position)
-        const walking = smoothstep(fighter.speed, .3, 1.9)
-        const plant = 1 - .9 * walking
-        const crouch = (.085 + .035 * guard + .02 * pulse + .07 * Math.abs(slip) + (low ? .17 * (wind + extension) : 0) + .05 * tired + (hit.low ? .09 * recoil : 0)) * plant
-        frame.origin.copy(group.position)
-        frame.forward.set(0, 0, 1).applyQuaternion(facing)
-        frame.right.set(1.75, 0, 0).applyQuaternion(facing)
-        pelvis.getWorldPosition(point).addScaledVector(up, -crouch * hip)
-          .addScaledVector(frame.forward, .15 * extension - .06 * wind * load - .1 * recoil + .03)
-          .addScaledVector(frame.right, .1 * slip)
-        pelvis.position.copy(pelvis.parent.worldToLocal(point))
-        pose.update({
-          arch: -.1 - .1 * guard - (low ? .3 * (wind * .5 + extension) : 0) - .24 * tired - (hit.low ? .5 : -.16) * recoil, nod: .06 + .12 * guard + .22 * tired,
-          plant, grip: 0, hands: [[0, 0, 0], [0, 0, 0]],
-          feet: [[.23 + .05 * extension, .02], [-.21, .02 + (lead === 1 ? .045 * extension : 0)]],
-        }, frame)
-      }
-      bend(spine, .06 + .1 * extension - .05 * wind * load, (lead === 1 ? 1 : -1) * (lead < 0 ? 0 : .44 * extension - .24 * wind * load) - .2, .03 * pulse - .42 * slip)
-      if (!hit.low) bend(head, -.55 * recoil, .75 * hit.side * recoil, .3 * hit.side * recoil)
-
-      for (const [i, arm] of arms.entries()) {
-        const side = i === 0 ? 1 : -1, active = lead === i
-        const cover = Math.max(guard, high && !attack ? .85 : 0)
-        const sweep = active ? wide * (.34 * wind + .24 * Math.sin(Math.PI * Math.min(1, extension))) : 0
-        target.set(
-          side * (.205 - .085 * cover - (active ? .13 * extension : 0) + sweep),
-          1.36 + .025 * pulse + .15 * cover - .2 * tired + (active ? (low ? -.3 : .02 + .1 * wind * (load - 1)) : -.02 * side) - .05 * recoil,
-          .33 + side * .05 + .02 * cover - .1 * recoil + (active ? .5 * extension - .13 * wind * load : 0),
-        )
-        group.localToWorld(target)
-        // Follow the last of the punch onto the person it is meant for.
-        if (active && contact && extension > 0 && kind !== 'feint') target.lerp(contact, extension * .82)
-        const glove = gloves[i]
-        if (solve(arm, target, side, active ? sweep * 1.6 : 0)) {
-          arm.hand.getWorldPosition(glove.position)
-          glove.quaternion.setFromUnitVectors(up, from.subVectors(glove.position, elbow).normalize())
-        } else { glove.position.copy(target); glove.quaternion.copy(facing) }
-      }
-      return extension
-    },
-    status: arms.map(arm => Boolean(arm.upper && arm.elbow && arm.hand)),
-  }
-}
 
 export async function createBoxing({ aspect = 1.6, mode = 'match', seed, rung = 0, champion = false, finish = () => {}, playSound = () => {}, feel = () => {} } = {}) {
   const spec = boxerAt(rung)
@@ -357,7 +228,7 @@ export async function createBoxing({ aspect = 1.6, mode = 'match', seed, rung = 
         const side = e.kind === 'counter' || e.kind === 'big' ? 1 : -1
         boxers[mine ? 1 : 0].flinch(side, low, power)
         boxers[mine ? 1 : 0].spot(low, spot)
-        burst(spot, mine ? (e.points > 1 ? '#fff2a8' : '#ffffff') : '#ff9a5a', .34 + .26 * power)
+        burst(spot, mine ? (e.points > 1 ? '#fff2a8' : '#ffffff') : '#ff9a5a', .145 + .11 * power)
         tally(spot, e.points, mine ? '#ffe98a' : '#ffb184')
         jolt(mine ? 1 : -1, .035 + .055 * power)
         playSound({ id: low ? 'boxing-body' : heavy ? 'boxing-cross' : 'boxing-touch', gain: .8 + .3 * power, rate: 1 + .06 * (e.chain || 0) })
@@ -366,7 +237,7 @@ export async function createBoxing({ aspect = 1.6, mode = 'match', seed, rung = 
       } else if (e.type === 'guard') {
         playSound({ id: 'boxing-guard', rate: e.timed ? 1.5 : 1, bright: e.timed ? 1.8 : 1, gain: e.timed ? 1.3 : 1 })
         if (e.who === 'opponent') { boxers[1].spot(false, spot); burst(spot, '#c9d3dc', .26); flash = { text: 'COVERED', tone: 'plain', until: model.time + .5 } }
-        else { boxers[0].spot(false, spot); burst(spot, e.timed ? '#7dffb4' : '#c9d3dc', e.timed ? .5 : .26); jolt(-1, .03); if (!cue.counter) flash = { text: 'BLOCKED', tone: 'plain', until: model.time + .5 }; if (e.timed) feel(10) }
+        else { boxers[0].spot(false, spot); burst(spot, e.timed ? '#7dffb4' : '#c9d3dc', e.timed ? .31 : .21); jolt(-1, .03); if (!cue.counter) flash = { text: 'BLOCKED', tone: 'plain', until: model.time + .5 }; if (e.timed) feel(10) }
       } else if (e.type === 'evade') flash = { text: e.slip ? 'SLIPPED IT' : 'GOOD FEET', tone: 'good', until: model.time + .45 }
       else if (e.type === 'miss') flash = { text: 'OUT OF REACH', tone: 'plain', until: model.time + .5 }
       else if (e.type === 'feint' && e.bit) flash = { text: 'THAT WAS A FAKE', tone: 'bad', until: model.time + .8 }
@@ -380,7 +251,7 @@ export async function createBoxing({ aspect = 1.6, mode = 'match', seed, rung = 
     if (model.phase === 'done') { cheer = 3; playSound({ id: 'crowd-cheer', gain: .8 }) }
   }
 
-  const contact = v(), glowColor = new THREE.Color()
+  const contacts = [v(), v()], glowColor = new THREE.Color()
   let playerFlash = 0
   function glow(cue, dt) {
     const o = model.opponent, attack = o.attack && !o.attack.resolved ? o.attack : null, theirs = gloveMaterials[1], mine = gloveMaterials[0]
@@ -402,16 +273,22 @@ export async function createBoxing({ aspect = 1.6, mode = 'match', seed, rung = 
     const cue = boxingCue(model)
     react(cue); glow(cue, dt)
     const fighters = [model.player, model.opponent]
+    // Both fighters aim at the last visible pose, before either is reset
+    // to the walking clip. A shorter or ducking partner stays in the sights.
+    for (const [i, fighter] of fighters.entries()) {
+      if (!fighter.attack) continue
+      const aimed = boxers[1 - i].spot(fighter.attack.kind === 'body', contacts[i])
+      spot.copy(people[i].group.position).setY(aimed.y)
+      aimed.lerp(spot, .085)
+    }
     for (const [i, fighter] of fighters.entries()) {
       if (dt === 0) people[i].group.rotation.y = fighter.yaw
       boxers[i].reset()
       people[i].update(dt, { x: fighter.x, y: FLOOR, z: fighter.z, yaw: fighter.yaw, speed: fighter.speed, state: fighter.speed > .15 ? 'walk' : 'idle' })
     }
     for (const [i, fighter] of fighters.entries()) {
-      const aimed = fighter.attack ? boxers[1 - i].spot(fighter.attack.kind === 'body', contact) : null
-      if (aimed) { spot.copy(people[i].group.position).setY(aimed.y); aimed.lerp(spot, .13) }
       boxers[i].update(fighter, model.time, dt, {
-        beat: i * Math.PI, second: model.turn % 2 === 1, contact: aimed,
+        beat: i * Math.PI, second: model.turn % 2 === 1, contact: fighter.attack ? contacts[i] : null,
         winded: i ? cue.counter && !!model.boxer.speed && model.boxer.id === 'imani' : fighter.stamina < 14, high: i === 1 && fighter.guarding,
       })
       const telegraph = i === 1 && fighter.attack && !fighter.attack.resolved
@@ -420,7 +297,7 @@ export async function createBoxing({ aspect = 1.6, mode = 'match', seed, rung = 
       markers[i].scale.setScalar(telegraph ? 1 + .75 * cue.wind / fighter.attack.impactAt : 1)
     }
     for (const item of bursts) { item.age += dt; const t = item.age / .2; item.sprite.visible = t < 1; if (t < 1) { item.sprite.scale.setScalar(item.size * (.7 + t * 1.5)); item.sprite.material.opacity = 1 - t * t } }
-    for (const item of tallies) { item.age += dt; const t = item.age / .75; item.sprite.visible = t < 1; if (t < 1) { item.sprite.position.y += dt * .55; item.sprite.scale.set(.46, .345, 1).multiplyScalar(t < .12 ? .6 + t * 4.4 : 1.1); item.sprite.material.opacity = 1 - Math.max(0, t - .55) / .45 } }
+    for (const item of tallies) { item.age += dt; const t = item.age / .75; item.sprite.visible = t < 1; if (t < 1) { item.sprite.position.y += dt * .55; item.sprite.scale.set(.34, .255, 1).multiplyScalar(t < .12 ? .6 + t * 4.4 : 1.1); item.sprite.material.opacity = 1 - Math.max(0, t - .55) / .45 } }
     cheer = Math.max(0, cheer - dt)
     for (const watcher of watchers) {
       const { actor, x, z, beat } = watcher

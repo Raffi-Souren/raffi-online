@@ -27,14 +27,14 @@
     {
       "path": "gen/roads.js",
       "art": "Avenue lane paint",
-      "bytes": 14809,
-      "sha256": "54516a7fc8a3de99f304db208c6a17747cfdd0888d18d2e807df1269ad0a65a5"
+      "bytes": 15260,
+      "sha256": "9943938bc5da1b2a9fdc8732e2e7a45a814753a01ff8fbc13151d6d6b6d903bb"
     },
     {
       "path": "engine/render.js",
       "art": "Road aggregate, wheel tracks, worn asphalt and rippled tug reflections",
-      "bytes": 57479,
-      "sha256": "f391f8d6b6ebfe2c610e17a841c0294c2a68adf89179642879e4c530fecdf1c1"
+      "bytes": 57754,
+      "sha256": "6bd99b1f6f184e2957e26364177a097f838ebf480ff41a23fd2b24ef4ee67703"
     },
     {
       "path": "game/street-race.js",
@@ -42,5 +42,15 @@
       "bytes": 15386,
       "sha256": "1aa3e2aa782a9c554b527917e136931c5c1c9c625a3d4935af3156b373b5c447"
     }
-  ]
+  ],
+  "crosswalk": {
+    "path": "assets/materials/urban/crosswalk.webp",
+    "source": "tools/bake-crosswalk.py",
+    "author": "Raffi World project",
+    "license": "CC0-1.0",
+    "modification": "Original Blender Cycles pigment mask with chipped edges and worn wheel paths. No third-party sources.",
+    "lod": "One 248 × 124 mask baked into the shared city atlas at load for all tiers.",
+    "bytes": 9080,
+    "sha256": "13407af26ee4e4708bdb1cd73033f868e417cced3761f91f2a875c7a029584b3"
+  }
 }

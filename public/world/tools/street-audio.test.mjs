@@ -95,3 +95,53 @@ test('a chase builds no new voices, bends the siren as it passes and goes quiet 
   assert.equal(loud(), 0)
   assert.equal(context.made.length, built, 'everything was made at the start')
 })
+
+test('a swipe tears through noise bands without an oscillator singing over it', () => {
+  const drag = radio.sfx['panel-drag'].layers
+  assert.ok(drag.every(part => part.type === 'noise'), 'a pitched voice is sweeping under the scrape')
+  assert.ok(drag.some(part => part.bpf < 600) && drag.some(part => part.bpf > 2500))
+  assert.ok(drag.some(part => part.delay > .1), 'a panel should catch more than once')
+})
+
+test('drag follows pressure, contact age and speed along the other car, in the listener’s frame', () => {
+  const ride = Object.freeze({ kind: 'car', stuckFrames: 6, speed: 12, yaw: 0, lastNormalX: 1, lastNormalZ: 0, lastImpact: .26 })
+  const brush = scrapeSound({ ...ride, lastImpact: .035 }), push = scrapeSound(ride)
+  assert.ok(brush.gain < push.gain && brush.hz < push.hz, 'more pressure should catch harder')
+  assert.ok(push.pan > .5 && scrapeSound(ride, Math.PI).pan === -push.pan)
+  assert.ok(scrapeSound({ ...ride, speed: -6 }).hz < push.hz)
+  assert.equal(scrapeSound({ ...ride, lastCollider: { tag: 'vehicle', vz: 12 } }).gain, 0, 'no sliding between matched cars')
+  assert.equal(scrapeSound({ ...ride, lastNormalX: 0, lastNormalZ: 1 }).gain, 0, 'no dragging into a wall head on')
+  assert.equal(scrapeSound({ ...ride, lastCollider: { tag: 'pedestrian' } }).gain, 0)
+  const held = Array.from({ length: 120 }, (_, i) => scrapeSound({ ...ride, stuckFrames: i + 1 }))
+  assert.ok(held.every(frame => frame.gain > 0 && frame.gain <= .2))
+  assert.ok(new Set(held.map(frame => frame.hz.toFixed())).size > 20, 'the friction should not settle into a steady hiss')
+  assert.deepEqual(held[5], push)
+})
+
+test('a sustained wall scrape stays on its side, then goes silent without allocating more voices', async () => {
+  const { CollisionWorld, stepVehicle } = await import('../engine/physics.js')
+  const world = new CollisionWorld()
+  world.add({ type: 'box', x: -2.9, z: 0, hx: 1, hz: 200, tag: 'wall' })
+  const car = { kind: 'car', x: 0, z: 0, speed: 16, lateral: 0, yaw: -.25, wheel: 0, angularVel: 0, driven: true }
+  const context = fakeContext(), update = createStreetVoices(context, {}, { kind: 'out' })
+  const count = context.made.length
+  const levels = () => context.made.filter(n => n.kind === 'gain' && n.gain.value > 0)
+  const street = { ear: { x: 0, z: 0, yaw: 0 }, cars: [], sirens: [] }
+  for (let i = 0; i < 60; i++) {
+    stepVehicle(car, data.vehicles.archetypes['grand-tourer'].handling, { throttle: .45, steer: -.35, brake: 0, serviceBrake: true }, 1 / 60, world)
+    update(street, { vehicle: car, now: i / 60, time: i / 60, level: 1 })
+  }
+  assert.ok(car.stuckFrames > 30 && car.speed > 8, 'sliding while in contact')
+  assert.ok(levels().some(n => n.to.pan?.value > .5), 'the right panel is still grinding')
+  update(street, { vehicle: null, now: 1, time: 1, level: 1 })
+  assert.equal(levels().length, 0)
+  assert.equal(context.made.length, count)
+})
+
+test('a heavy crash moves the body first, then sheds material after the initial crush', () => {
+  const layers = radio.sfx['crash-heavy'].layers
+  const thuds = layers.filter(l => l.type === 'sine' && l.hz < 150 && (l.delay || 0) < .03)
+  assert.ok(thuds.length >= 2 && thuds.some(l => (l.slideTo || l.hz) < 60), 'chassis and cabin resonances')
+  assert.ok(layers.some(l => l.type === 'noise' && (l.delay || 0) < .004 && l.bpf > 1000), 'sharp leading edge')
+  assert.ok(layers.some(l => l.type === 'noise' && l.delay > .38), 'late debris')
+})

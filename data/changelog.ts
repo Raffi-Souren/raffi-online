@@ -33,6 +33,17 @@ export const CHANGELOG: readonly ChangeDay[] = [
   {
     date: "2026-12-23",
     changes: [
+      { kind: "tweak", text: "Fresh crosswalk paint follows the width of each street. Look for the coupe’s longer roofline, new rims and split brake lights on your next drive.", open: "world" },
+      { kind: "tweak", text: "Raf has a new cut and round frames. Try the Bedford blazer, pewter trousers and bone sneakers for free at the thrift mirror.", open: "world" },
+      { kind: "tweak", text: "Hear your sneakers roll from heel to toe on concrete, wood, metal and grass. Sprint for a quicker, heavier footfall.", open: "world" },
+      { kind: "new", text: "Finish Flyer Drop and find Mae’s numbered Casa Estrella poster on Henry Street. Nell remembers the delivery, and playing the patio puts your name on the bill.", open: "world" },
+      { kind: "tweak", text: "The first tape you find goes to the top of Radio on your phone. Tap the mix to take it for a drive on BADCO FM.", open: "world" },
+      { kind: "fix", text: "Returning to High graphics or stepping back outside reuses the street’s shadow shaders.", open: "world" },
+      { kind: "fix", text: "Waterfront boxing has smaller gloves and a guard that fits each fighter. Jabs land on the padding and the combo score stays clear of the faces.", open: "world" },
+      { kind: "fix", text: "An older World window keeps the cash, sports records and prints you earned in another window.", open: "world" },
+      { kind: "new", text: "Night Transfer is on the rack at Atlantic Ave Thrift. Pick up the quilted jacket for $24 or put yours back on at the mirror.", open: "world" },
+      { kind: "tweak", text: "Drive Brooklyn from the welcome card. Radio can point you to a BADCO tape and Missions has the route to Nico’s new dispatch window on Fulton.", open: "world" },
+      { kind: "fix", text: "Back away from a wall with one press. Scrapes follow the length of the car and heavy crashes land harder. Losing the cops brings your route back.", open: "world" },
       { kind: "fix", text: "On a phone, switching street races shows the new rival and starting instructions straight away.", open: "world" },
       { kind: "tweak", text: "Fifteen rides have their own engine notes. Hear the shifts and boost, tires loading up before a drift, each axle crossing the curb, and which side took a hit.", open: "world" },
       { kind: "fix", text: "Pedestrians start in a natural pose as they come into view. Opening the phone arms Rewind quietly in Pause.", open: "world" },

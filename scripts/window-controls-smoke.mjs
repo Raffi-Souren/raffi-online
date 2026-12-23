@@ -354,6 +354,12 @@ try {
           await page.goto(base, { waitUntil: "domcontentloaded" })
           await page.locator('[data-welcome-headlines="ready"]').waitFor({ state: "attached" })
           assert.equal(await page.locator(".welcome-headline:visible").count(), w === 320 ? 1 : 3)
+          const drive = page.getByRole("button", { name: "Drive Brooklyn in Raffi World", exact: true })
+          assert.ok(await drive.evaluate(button => {
+            const rect = button.getBoundingClientRect()
+            return rect.height >= 44 && button.scrollWidth <= button.clientWidth &&
+              button.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2))
+          }), "World must be directly reachable from the welcome card")
           // Return from an app to reveal the block with the card still expanded.
           await page.locator('[data-desktop-app="about"] button').click()
           const about = shell(page, "about")
@@ -378,6 +384,10 @@ try {
           })
           assert.ok(Object.values(fits).every(Boolean), `${w}×${h}: ${JSON.stringify(fits)}`)
         }
+        await page.setViewportSize({ width: 667, height: 375 })
+        const expanded = page.locator('[data-desktop-welcome][data-collapsed="false"]')
+        assert.ok(await expanded.evaluate(card => card.scrollHeight <= card.clientHeight + 1),
+          "the landscape welcome card must show the World shortcut without scrolling")
       } finally {
         await page.unroute(feed)
         await page.unroute(sports)

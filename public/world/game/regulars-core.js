@@ -66,13 +66,15 @@ const list = (value) => (Array.isArray(value) ? value : value === undefined ? []
 
 /**
  * Whether a line's `when` holds. `facts` is what is true in the city now:
- * { completed, active, night, hour, heat, day }.
+ * { completed, active, night, hour, heat, day, gigs, patioSets }.
  */
 export function holds(when = {}, entry = blank(), facts = {}) {
   const done = new Set(facts.completed || [])
   return !(
     (when.met !== undefined && entry.met !== when.met) ||
     (when.metAtLeast !== undefined && entry.met < when.metAtLeast) ||
+    (when.playedPatio !== undefined && (facts.patioSets > 0) !== when.playedPatio) ||
+    (when.gigWins && Object.entries(when.gigWins).some(([id, least]) => (facts.gigs?.[id]?.wins || 0) < least)) ||
     list(when.done).some((id) => !done.has(id)) ||
     list(when.notDone).some((id) => done.has(id)) ||
     (when.during !== undefined && !list(when.during).includes(facts.active)) ||

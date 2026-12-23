@@ -9,6 +9,7 @@
 import { bus, data, device, state } from '../engine/state.js'
 import { toast } from './hud.js'
 import { earn } from './life.js'
+import { stampHandoffs } from './courier.js'
 import { NOTES_KEY, addNote, clockTime, creditJob, emptyBook, nextSticker, readBook, readNote, recordRun, unread } from './field-notes-core.js'
 
 /** Long enough to read on the move, in seconds of play. */
@@ -80,6 +81,7 @@ export function finishJob(run, { tip = '', opened = [] } = {}) {
   const { got, best } = book.jobs[run.mission.id]
   waiting = {
     title: run.mission.name, did: job.did, tip, opened, notes: held,
+    stamps: run.courier?.stamps,
     time: clockTime(run.elapsed), best: result.quicker ? 'BEST YET' : 'BEST ' + clockTime(best),
     // A set is as long as its song, so its time says nothing.
     timed: !run.rhythm,
@@ -98,7 +100,7 @@ function element(tag, text, className) {
   return node
 }
 
-function paintSlip({ title, did, tip, opened, notes, time, best, timed, stickers }) {
+function paintSlip({ title, did, stamps, tip, opened, notes, time, best, timed, stickers }) {
   if (!slip) {
     slip = element('section')
     slip.id = 'job-slip'
@@ -115,7 +117,15 @@ function paintSlip({ title, did, tip, opened, notes, time, best, timed, stickers
     item.append(element('strong', name), element('span', pay ? 'New · +$' + pay : got ? '' : how))
     list.append(item)
   }
-  slip.replaceChildren(head, element('p', did), list)
+  const recap = element('p', did)
+  if (stamps) {
+    const clean = stamps.filter(tip => tip > 0).length
+    recap.textContent = clean + ' clean · ' + (stamps.length - clean) + ' rushed'
+    const strip = element('b')
+    stampHandoffs(strip, stamps)
+    recap.append(strip)
+  }
+  slip.replaceChildren(head, recap, list)
   const facts = [
     tip && ['Tips', tip],
     opened.length && ['Opened', opened.join(' · ')],

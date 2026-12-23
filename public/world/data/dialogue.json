@@ -132,7 +132,7 @@
       "voice": "dispatch",
       "speaker": "manager",
       "delivery": "call",
-      "text": "Nico here. Got four quick stops Downtown if you’re up for it. The clock starts when you say yes."
+      "text": "Nico here. Look for the gold record on Fulton. Four quick stops. The clock starts when you say yes."
     },
     "subway-depart": {
       "voice": null,
@@ -144,7 +144,7 @@
       "voice": "dispatch",
       "speaker": "manager",
       "delivery": "call",
-      "text": "Downtown. The marker starts DEAL CLOCK. There is a loaner car by the lobby."
+      "text": "The gold record marks the job. Starting DEAL CLOCK? Your car’s in the striped bay."
     },
     "home-save": {
       "voice": "narrator",
@@ -383,7 +383,7 @@
       "voice": "dispatch",
       "speaker": "manager",
       "delivery": "call",
-      "text": "Four lobbies before closing. Roll in at 15 mph or less and nobody looks twice. Every smooth handoff in a row tips a dollar more."
+      "text": "Bea needs four envelopes at four lobbies before closing. Roll in at 15 mph or less. Each smooth handoff in a row tips a dollar more."
     },
     "m-deal-clock-stop": {
       "voice": "dispatch",
