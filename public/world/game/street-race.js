@@ -94,7 +94,7 @@ function rivalBlocker(scene, ride) {
     trafficBodiesOverlap({ ...pose, mesh: ride.mesh }, c, .1))
 }
 
-export function initStreetRaces({ scene, graph, vehicles, materials, atlas, collision, available, reset, mount, hud, title, hint, clock, split }) {
+export function initStreetRaces({ scene, graph, vehicles, materials, atlas, collision, available, reset, mount, hud, title, hint, clock, split, showLine }) {
   const courses = data.world.sideActivities.streetRaces.map(spec => streetCourse(graph, data.traffic, spec)).filter(Boolean)
   const records = new Map()
   for (const course of courses) {
@@ -175,6 +175,7 @@ export function initStreetRaces({ scene, graph, vehicles, materials, atlas, coll
     if (clock.textContent !== time) clock.textContent = time
     if (hud.dataset.stage !== stage) hud.dataset.stage = stage
     hud.toggleAttribute('data-brake', !!cue?.brake)
+    showLine?.()
   }
   function defaultRide() {
     return player.vehicle?.kind === 'car' ? player.vehicle : vehicles.find(v => v.id === 'crib-car')

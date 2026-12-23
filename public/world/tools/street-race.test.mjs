@@ -304,6 +304,10 @@ test('second place pays less, duplicate finishes pay nothing and the fastest tim
 })
 
 test('the live race controller restores navigation, pays once, and unlocks one reusable Nightline without touching Hicks', async t => {
+  const { device } = await import('../engine/state.js')
+  const touch = device.touch
+  device.touch = true
+  t.after(() => { device.touch = touch })
   const { initHicks } = await import('../game/hicks.js')
   const { spawnVehicle, player } = await import('../game/player.js')
   const { walletCash } = await import('../game/life.js')
@@ -315,7 +319,10 @@ test('the live race controller restores navigation, pays once, and unlocks one r
     dataset = {}
     setAttribute() {}
     toggleAttribute() {}
-    append(node) { if (node.id === 'hicks') this.hud = node }
+    append(node) {
+      if (node.id === 'hicks') this.hud = node
+      if (node.className === 'race-line') this.line = node
+    }
     querySelector() { return {} }
     querySelectorAll() { return [new Element(), new Element()] }
   }
@@ -352,6 +359,8 @@ test('the live race controller restores navigation, pays once, and unlocks one r
     batcher.update()
     assert.equal(player.vehicle, car)
     assert.equal(panel.hud.dataset.stage, 'ready')
+    assert.equal(panel.hud.line.textContent, 'vs ' + course.rival + ' · ' +
+      (course.goldTotal ? 'Gas to go · Gold = NOS' : 'Gas starts the race'), 'refresh the phone line before the first tick')
     assert.equal(getWaypoint().source, 'race')
     assert.equal(actorCollisionBodies(scene.children, car.x, car.z, car.mesh).length, 1)
     if (course.goldTotal) car.nitro = .6
@@ -375,6 +384,7 @@ test('the live race controller restores navigation, pays once, and unlocks one r
     assert.ok(hicks.streets.list()[i].won)
   }
   hicks.clear()
+  device.touch = touch
   const again = initHicks(args)
   assert.ok(again.streets.unlocked())
   again.streets.list()[0].start(true)
