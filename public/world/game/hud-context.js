@@ -24,7 +24,12 @@ export function initHudContext(elements) {
   })
   els.view?.addEventListener('pointerup', e => {
     contacts.delete(e.pointerId)
-    if (tap?.id === e.pointerId) context.wake(state.time)
+    if (tap?.id === e.pointerId) {
+      context.wake(state.time)
+      // A fading button can still be visible after closing Pause. Activate
+      // all the targets on release, even if the next frame is expensive.
+      updateHudContext()
+    }
     tap = null
   })
   const cancel = e => {

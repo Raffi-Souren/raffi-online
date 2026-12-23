@@ -9,7 +9,7 @@ export async function wakeTools(page) {
     throw new Error('No clear patch of street to wake touch controls')
   })
   await page.touchscreen.tap(point.x, point.y)
-  await page.locator('#btn-cam').waitFor({ state: 'visible' })
+  await page.locator('#hud:not([data-quiet~="secondary"], [data-quiet~="details"]) #btn-cam').waitFor({ state: 'visible' })
 }
 
 /** Slow a moving ride with real touch input. The board's second button
