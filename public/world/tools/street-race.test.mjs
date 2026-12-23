@@ -341,14 +341,11 @@ test('second place pays less, duplicate finishes pay nothing and the fastest tim
   }
 })
 
-test('the live race controller restores navigation, pays once, and unlocks one reusable Nightline without touching Hicks', async t => {
+/** Both trials with their real controller, your own car and nobody else about. The HUD and storage are stand-ins. */
+async function trials(t, available = () => true) {
   const { initHicks } = await import('../game/hicks.js')
   const { spawnVehicle, player } = await import('../game/player.js')
-  const { walletCash } = await import('../game/life.js')
   const { initCamera } = await import('../engine/camera.js')
-  const { getWaypoint, setWaypoint } = await import('../game/hud.js')
-  const { actorCollisionBodies } = await import('../engine/actor-collisions.js')
-  const { createActorBatcher } = await import('../engine/actor-batching.js')
   class Element extends EventTarget {
     dataset = {}
     setAttribute() {}
@@ -365,7 +362,11 @@ test('the live race controller restores navigation, pays once, and unlocks one r
     configurable: true, value: { getItem: k => records.get(k), setItem: (k, value) => records.set(k, value) },
   })
   globalThis.document = { createElement: () => new Element(), getElementById: () => null }
+  const previous = player.vehicle
+  let hicks
   t.after(() => {
+    hicks?.clear()
+    player.vehicle = previous
     if (original) Object.defineProperty(globalThis, 'localStorage', original)
     else delete globalThis.localStorage
     delete globalThis.document
@@ -377,8 +378,67 @@ test('the live race controller restores navigation, pays once, and unlocks one r
   const car = spawnVehicle(scene, materials, atlas, 'grand-tourer', -460, -146.4, 1.57, 'crib')
   car.id = 'crib-car'
   const panel = new Element()
-  const args = { scene, graph: city.graph, vehicles: [car], materials, atlas, panel, available: () => true, resetClock() {}, collision }
-  const hicks = initHicks(args)
+  const args = { scene, graph: city.graph, vehicles: [car], materials, atlas, panel, available, resetClock() {}, collision }
+  hicks = initHicks(args)
+  return { hicks, initHicks, args, car, panel, player, records, key, before }
+}
+
+test('Retry puts you back on the line after a wreck or a bump that brought Heat, but not out of an arrest', async t => {
+  const { state } = await import('../engine/state.js')
+  const { setComplianceTier } = await import('../game/compliance.js')
+  let arrested = false
+  const { hicks, car, panel } = await trials(t, racing => !arrested && (racing || !state.compliance.tier))
+  t.after(() => setComplianceTier(0, 0))
+  const stage = () => panel.hud.dataset.stage
+  const crash = () => {
+    car.damage = 1
+    car.mesh.userData.crumple = { zones: [1, 1, 0, 0] }
+  }
+  const fresh = message => {
+    assert.equal(stage(), 'ready', message)
+    assert.equal(car.damage, 0, message)
+    assert.equal(car.mesh.userData.crumple, null, message)
+    assert.equal(state.compliance.tier, 0, message)
+    assert.equal(state.compliance.heat, 0, message)
+  }
+  hicks.streets.list()[2].start()
+  car.pedal = 1
+  hicks.update(dt)
+  assert.equal(stage(), 'racing')
+  setComplianceTier(1, 6)
+  hicks.update(dt)
+  assert.equal(stage(), 'racing', 'Heat never ends a street race')
+  hicks.retry()
+  fresh('one bump in traffic')
+  crash()
+  setComplianceTier(2, 30)
+  hicks.update(dt)
+  assert.equal(stage(), 'miss')
+  arrested = true
+  hicks.retry()
+  assert.equal(stage(), 'miss', 'an arrest still sticks')
+  assert.deepEqual([car.damage, state.compliance.tier], [1, 2])
+  arrested = false
+  hicks.retry()
+  fresh('a wreck')
+  hicks.clear()
+  hicks.start(car)
+  crash()
+  setComplianceTier(1, 6)
+  hicks.update(dt)
+  assert.ok(hicks.active(), 'Heat does not end a run on the Hook either')
+  hicks.retry()
+  fresh('a wreck on the Hook')
+  hicks.clear()
+})
+
+test('the live race controller restores navigation, pays once, and unlocks one reusable Nightline without touching Hicks', async t => {
+  const { walletCash } = await import('../game/life.js')
+  const { getWaypoint, setWaypoint } = await import('../game/hud.js')
+  const { actorCollisionBodies } = await import('../engine/actor-collisions.js')
+  const { createActorBatcher } = await import('../engine/actor-batching.js')
+  const { hicks, initHicks, args, car, panel, player, records, key, before } = await trials(t)
+  const { scene } = args
   const batcher = createActorBatcher(scene)
   t.after(() => batcher.dispose())
   setWaypoint({ x: 40, z: 30 }, 'Collect a tape', 'map')
@@ -388,7 +448,7 @@ test('the live race controller restores navigation, pays once, and unlocks one r
     assert.equal(hicks.streets.unlocked(), false)
     hicks.streets.list()[i].start()
     batcher.update()
-    assert.equal(player.vehicle, car)
+    assert.ok(player.vehicle === car, 'raced in your own car')
     assert.equal(panel.hud.dataset.stage, 'ready')
     assert.equal(getWaypoint().source, 'race')
     assert.equal(actorCollisionBodies(scene.children, car.x, car.z, car.mesh).length, 1)

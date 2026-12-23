@@ -7,7 +7,11 @@ import { animateVehicle } from '../gen/vehicles.js'
 import { hicksTurnaround } from '../gen/shoreline.js'
 import { ROAD_Y } from '../gen/roads.js'
 import { toast } from './hud.js'
+import { clearPassingDialogue } from './dialogue.js'
+import { repairCar } from './car-damage.js'
+import { setComplianceTier } from './compliance.js'
 import { player, enterVehicle, teleportPlayer } from './player.js'
+import { onComplianceCleared } from './pursuit.js'
 import { phoneRaceLine, hookGrooves, hicksCourse, startHook, stepHook, readHookBest, hookBays, hookParking, hookFleet, hookClearance, hookTurnSpeed, hookProgress } from './hicks-core.js'
 import { HICKS_TAPE, readHicksTape, tapePose } from './hicks-tape-core.js'
 import { initStreetRaces } from './street-race.js'
@@ -166,6 +170,8 @@ export function initHicks({ scene, graph, vehicles, panel, available, resetClock
   if (line) {
     line.className = 'race-line'
     hud.append(line)
+    // A result can run to several lines. Phone messages wait right under it.
+    new ResizeObserver(() => document.body.style.setProperty('--result-h', hud.offsetHeight + 'px')).observe(hud)
   }
   // Both races write the same clock, title and cue. Read that presentation
   // once per step, without cloning the rival simulation or driving a timer.
@@ -334,10 +340,16 @@ export function initHicks({ scene, graph, vehicles, panel, available, resetClock
     display()
     document.getElementById('view')?.focus({ preventScroll: true })
   }
+  /** You get the run back without the dents or the patrols it earned you. An arrest still sticks. */
   function again() {
-    if (state.paused) return
-    if (streets?.active()) streets.retry()
-    else if (run && player.vehicle === car) start(car)
+    const street = streets?.active()
+    if (state.paused || !available(true) || !(street || (run && player.vehicle === car))) return
+    setComplianceTier(0, 0)
+    onComplianceCleared()
+    clearPassingDialogue()
+    if (repairCar()) toast('Patched up. Go again.', 2)
+    if (street) streets.retry()
+    else start(car)
   }
   retry.addEventListener('click', again)
   offer.addEventListener('click', () => { if (!state.paused) start() })
@@ -362,7 +374,7 @@ export function initHicks({ scene, graph, vehicles, panel, available, resetClock
       if (offer.hidden === show) offer.hidden = !show
       return
     }
-    if (player.vehicle !== car || !available()) return clear()
+    if (player.vehicle !== car || !available(true)) return clear()
     if (linger > 0) {
       linger -= dt
       if (linger <= 0) return clear()
