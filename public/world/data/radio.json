@@ -286,10 +286,11 @@
       { "type": "triangle", "hz": 190, "slideTo": 120, "decay": 0.07, "gain": 0.24 }
     ] },
     "panel-drag": { "layers": [
-      { "type": "noise", "bpf": 1180, "q": 1.3, "decay": 0.32, "gain": 0.66 },
-      { "type": "triangle", "hz": 766, "slideTo": 304, "decay": 0.26, "gain": 0.13, "delay": 0.017 },
-      { "type": "noise", "bpf": 3650, "q": 2, "decay": 0.31, "gain": 0.39, "delay": 0.06 },
-      { "type": "noise", "bpf": 1920, "q": 1.1, "decay": 0.19, "gain": 0.33, "delay": 0.12 }
+      { "type": "noise", "bpf": 490, "q": 0.7, "decay": 0.29, "gain": 0.84 },
+      { "type": "noise", "bpf": 1680, "q": 1.1, "decay": 0.24, "gain": 0.78, "delay": 0.009 },
+      { "type": "noise", "bpf": 3780, "q": 2.3, "decay": 0.18, "gain": 0.47, "delay": 0.038 },
+      { "type": "noise", "bpf": 960, "q": 0.9, "decay": 0.28, "gain": 0.62, "delay": 0.077 },
+      { "type": "noise", "bpf": 2440, "q": 1.5, "decay": 0.16, "gain": 0.39, "delay": 0.143 }
     ] },
     "body-rattle": { "layers": [
       { "type": "triangle", "hz": 417, "slideTo": 158, "decay": 0.19, "gain": 0.25, "delay": 0.027 },

@@ -215,9 +215,33 @@ export function sirenPitch(time, { yelp = false, phase = 0 } = {}) {
   return 640 + (yelp ? 620 : 700) * (rise * rise * (3 - 2 * rise))
 }
 
-/** Metal dragged along a wall or another car: by how fast, and only while it touches. */
-export function scrapeSound(vehicle) {
-  const touching = vehicle?.stuckFrames > 1 && vehicle.kind === 'car'
-  const speed = touching ? Math.hypot(vehicle.speed || 0, vehicle.lateral || 0) : 0
-  return { gain: speed > 1.5 ? Math.min(.2, .03 + speed * .012) : 0, hz: 900 + Math.min(20, speed) * 85, q: 2.2 }
+/** The solver's normal points away from contact. Only relative motion along
+ * the panel makes friction. Per-tick closing speed measures the pressure
+ * holding the panels together after the initial blow. */
+export function scrapeSound(vehicle, earYaw = vehicle?.yaw || 0) {
+  const silent = { gain: 0, hz: 1200, q: 2.2, pan: 0 }
+  const other = vehicle?.lastCollider
+  if (vehicle?.kind !== 'car' || !vehicle.stuckFrames || other?.tag === 'pedestrian') return silent
+  const yaw = vehicle.yaw || 0
+  const nx = vehicle.lastNormalX || 0, nz = vehicle.lastNormalZ || 0
+  const vx = Math.sin(yaw) * vehicle.speed + Math.cos(yaw) * (vehicle.lateral || 0) - (other?.vx || 0)
+  const vz = Math.cos(yaw) * vehicle.speed - Math.sin(yaw) * (vehicle.lateral || 0) - (other?.vz || 0)
+  const along = nx || nz ? Math.abs(vz * nx - vx * nz) : Math.hypot(vx, vz)
+  if (!(along > 1.5)) return silent
+
+  const pace = unit((along - 1.5) / 20)
+  const pressure = Math.sqrt(unit((vehicle.lastImpact ?? .2) / .45))
+  const metal = other?.tag === 'vehicle'
+  // Each seam catches, then releases. Short and long grains share the
+  // physics clock so a frame drawn twice doesn't advance the pattern.
+  const ticks = vehicle.stuckFrames
+  const grit = n => ((Math.imul(n, 0x85ebca6b) ^ Math.imul(n, 0xc2b2ae35)) >>> 0) / 0xffffffff
+  const grain = .6 * grit(ticks >> 1) + .4 * grit(ticks >> 3)
+  const bite = .26 * Math.exp(-ticks / 9) + grain
+  return {
+    gain: Math.min(.2, Math.sqrt(pace) * (.09 + .15 * pressure) * (.62 + .7 * bite)),
+    hz: (metal ? 1230 : 860) + 960 * pace + 380 * pressure + 730 * bite,
+    q: (metal ? 2.6 : 1.5) + grain,
+    pan: .65 * (nx * Math.cos(earYaw) - nz * Math.sin(earYaw)),
+  }
 }
