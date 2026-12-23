@@ -1,12 +1,13 @@
 /** Optional park encounter and shared sports lifecycle. World state never moves into a match. */
 import * as THREE from 'three'
-import { state, data, bus } from '../engine/state.js'
+import { state, data, bus, device } from '../engine/state.js'
+import { courtBuffer } from '../engine/quality-core.js'
 import { resetInput } from '../engine/input.js'
 import { unlockAudio, setAudioActive, updateAudio } from '../engine/audio.js'
 import { makePed, animatePed } from '../gen/peds.js'
 import { MeshBuilder } from '../gen/builder.js'
 import { PARK_FENCES, PARK_BENCHES, PARK_LOCALS, parkColliders, createParkLocal, stepParkLocal } from './park-core.js'
-import { boxingLadder, classifySportIntent, emptySportsProgress, knownCombos, settleSportResult, sportChallenge, sportSeed, validateSportsProgress } from './sports-core.js'
+import { parkWords, boxingLadder, classifySportIntent, emptySportsProgress, knownCombos, settleSportResult, sportChallenge, sportSeed, validateSportsProgress } from './sports-core.js'
 import { BOXERS, COMBOS } from './sports-boxing-core.js'
 import { TENNIS_RIVALS, tennisLadder } from './sports-tennis-ladder-core.js'
 
@@ -38,7 +39,7 @@ export function initSports(options){
 }
 function buildUI(){
   root=el('section','park-sports hidden');root.id='park-sports';root.setAttribute('role','dialog');root.setAttribute('aria-modal','true');root.setAttribute('aria-labelledby','park-sports-title')
-  const card=el('div','sports-card'),top=el('header','sports-top'),title=el('h2','',cfg().title);title.id='park-sports-title';pauseButton=button('Pause · P',toggleSportPause);pauseButton.id='sports-pause';pauseButton.hidden=true;again=button('Choose another game',showMenu);again.hidden=true;top.append(title,again,pauseButton,button('Back to the park ×',closeSports));card.append(top)
+  const card=el('div','sports-card'),top=el('header','sports-top'),title=el('h2','',cfg().title);title.id='park-sports-title';pauseButton=button(device.touch ? 'Pause' : 'Pause · P',toggleSportPause);pauseButton.id='sports-pause';pauseButton.hidden=true;again=button('Choose another game',showMenu);again.hidden=true;top.append(title,again,pauseButton,button('Back to the park ×',closeSports));card.append(top)
   menu=el('div','sports-menu');reply=el('p','sports-reply',cfg().offer);reply.setAttribute('aria-live','polite');choices=el('div','sports-choices');const form=el('form','sports-form'),label=el('label','','Talk to Jules');label.htmlFor='sports-intent';entry=el('input');entry.id='sports-intent';entry.maxLength=300;entry.autocomplete='off';entry.placeholder='Tennis, soccer, boxing — or ask a question';const send=el('button','','Say it');send.type='submit';form.append(label,entry,send);form.addEventListener('submit',event=>{event.preventDefault();chooseFromText(entry.value);entry.value=''});menu.append(el('p','sports-kicker','JULES · YOUR PARK REGULAR'),reply,choices,form)
   brief=el('div','sports-brief hidden');stage=el('div','sports-stage hidden');canvas=el('canvas');canvas.id='sports-view';canvas.tabIndex=0;canvas.setAttribute('aria-label','Park sports court.');stage.append(canvas);pauseOverlay=el('div','sports-pause-overlay hidden');pauseOverlay.append(el('strong','','MATCH PAUSED'),button('Resume match',toggleSportPause));stage.append(pauseOverlay)
   hud=el('div','sports-hud hidden');stage.append(hud);buildBoard();legend=el('div','sports-keys hidden');resultBox=el('div','sports-result hidden');controls=el('div','sports-controls hidden');const zone=el('div','sports-stick');zone.setAttribute('aria-label','Analog stick: drag to move sports player');stickKnob=el('span','sports-stick-knob','MOVE');zone.append(stickKnob)
@@ -85,7 +86,7 @@ function showBriefing(id, preferred = null) {
   const spec = cfg().sports[id], record = progress[id]
   const { previous, target } = sportChallenge(record)
   const best = record.played ? `Best ${previous} · ` : ''
-  brief.replaceChildren(el('h3', '', spec.label), el('p', '', spec.description),
+  brief.replaceChildren(el('h3', '', spec.label), el('p', '', parkWords(spec.description, device.touch)),
     el('p', 'sports-target', `${spec.metric} · ${best}Aim for ${target}`))
   if (id === 'boxing') brief.append(partnerPicker(record), comboBook(record))
   if (id === 'tennis') brief.append(tennisPicker(record))
@@ -114,9 +115,7 @@ async function startSport(id, kind) {
   try {
     if (!renderer) {
       renderer = new THREE.WebGLRenderer({ canvas, antialias: true })
-      renderer.setPixelRatio(Math.min(1.5, devicePixelRatio || 1))
       renderer.outputColorSpace = THREE.SRGBColorSpace
-      renderer.shadowMap.enabled = true
       renderer.shadowMap.type = THREE.PCFSoftShadowMap
     }
     resize()
@@ -131,17 +130,20 @@ async function startSport(id, kind) {
     if (token !== generation || !opened) { loaded?.dispose?.(); return }
     game = loaded
     pauseButton.hidden = false
-    pauseButton.textContent = 'Pause · P'
+    pauseButton.textContent = device.touch ? 'Pause' : 'Pause · P'
     brief.classList.add('hidden')
     playing(true)
     hud.classList.remove('hidden')
-    legend.classList.toggle('hidden', kind === 'watch')
+    legend.classList.toggle('hidden', device.touch || kind === 'watch')
     controls.classList.toggle('hidden', kind === 'watch')
     const view = game.hud()
     legend.replaceChildren(...(view.keys || []).map(([key, what]) => { const item = el('span'); item.append(el('kbd', '', key), document.createTextNode(' ' + what)); return item }))
     refreshHud(view)
     const help = kind === 'watch' ? 'Watching' : view.instruction
-    canvas.setAttribute('aria-label', `${cfg().sports[id].label}. ${help}. P to pause. Escape to leave.`)
+    const sport = cfg().sports[id]
+    canvas.setAttribute('aria-label', device.touch
+      ? `${sport.label}. ${kind === 'watch' ? 'Watching' : parkWords(sport.description, true)}`
+      : `${sport.label}. ${help}. P to pause. Escape to leave.`)
     state.sportsPlayingSound = true
     setAudioActive(hostActive && !document.hidden)
     lastClock = performance.now()
@@ -196,8 +198,22 @@ function finishSport(token, id, result) {
   resultBox.classList.remove('hidden')
   resultBox.querySelector('button')?.focus()
 }
-export function toggleSportPause(){if(!game||ended)return;matchPaused=!matchPaused;resetControls();lastClock=performance.now();pauseOverlay.classList.toggle('hidden',!matchPaused);pauseButton.textContent=matchPaused?'Resume · P':'Pause · P';state.sportsPlayingSound=!matchPaused;setAudioActive(!matchPaused&&hostActive&&!document.hidden);if(matchPaused)pauseOverlay.querySelector('button').focus();else canvas.focus()}
-function resize(){if(!renderer||!stage)return;const w=Math.max(1,stage.clientWidth),h=Math.max(1,stage.clientHeight);renderer.setSize(w,h,false);game?.resize?.(w/h);if(game&&matchPaused)renderer.render(game.scene,game.camera)}
+export function toggleSportPause(){if(!game||ended)return;matchPaused=!matchPaused;resetControls();lastClock=performance.now();pauseOverlay.classList.toggle('hidden',!matchPaused);pauseButton.textContent=(matchPaused?'Resume':'Pause')+(device.touch?'':' · P');state.sportsPlayingSound=!matchPaused;setAudioActive(!matchPaused&&hostActive&&!document.hidden);if(matchPaused)pauseOverlay.querySelector('button').focus();else canvas.focus()}
+function resize() {
+  if (!renderer || !stage) return
+  const w = stage.clientWidth, h = stage.clientHeight
+  if (!w || !h) return
+  const buffer = courtBuffer(w, h, window.devicePixelRatio || 1, deps.getQuality())
+  // Tennis and soccer retain their ground contact marks without a second
+  // pass over the scene. Court lines still use antialiasing on every tier.
+  renderer.shadowMap.enabled = buffer.shadows
+  if (canvas.width !== buffer.width || canvas.height !== buffer.height) {
+    renderer.setSize(buffer.width, buffer.height, false)
+  }
+  // Keep the camera and touch placement in the same CSS coordinate system.
+  game?.resize?.(w / h)
+  if (game && matchPaused) renderer.render(game.scene, game.camera)
+}
 export function sportsContext(){if(!deps||opened||state.mode==='vehicle'||state.interior||state.mission.active)return null;const host=cfg().host;if(Math.hypot(state.player.x-host.at.x,state.player.z-host.at.z)>host.radius)return null;return {x:host.at.x,z:host.at.z,radius:host.radius,label:'PLAY',prompt:'Talk to Jules · park games',kind:'sports',key:'E',target:host}}
 export function openSports(){if(!sportsContext())return false;opened=true;deps.onOpen?.();root.classList.remove('hidden');showMenu();lastClock=performance.now();return true}
 export function closeSports(){if(!opened)return;opened=false;disposeGame();root.classList.add('hidden');deps.onClose?.();document.getElementById('view')?.focus({preventScroll:true})}
@@ -252,7 +268,7 @@ function refreshHud(view = game.hud()) {
   }
   board.toast.hidden = !toast
   if (changed('toast', toast ? toast.text + toast.small : '') && toast) board.toast.replaceChildren(el('strong', '', toast.text), el('small', '', toast.small))
-  write(board.status, 'status', view.status)
+  write(board.status, 'status', parkWords(view.status, device.touch))
   if (mode === 'match') {
     const { current, target, improved } = sportChallenge(progress[selected], view.bestMetric)
     write(board.target, 'target', `${cfg().sports[selected].metric} ${current} · ${improved ? 'Goal met' : 'Aim for ' + target}`)

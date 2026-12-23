@@ -1,6 +1,15 @@
 import { trafficBodiesOverlap } from './traffic-core.js'
 import { sampleHook } from './hicks-tape-core.js'
 
+// The shared time trial / head-to-head HUD already supplies each cue.
+// Keep the useful words when dropping duplicate arrow glyphs on a phone.
+export function phoneRaceLine(title, elapsed, hint) {
+  const seconds = Math.floor(elapsed)
+  const clock = elapsed > 0 ? Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0') : ''
+  const cue = hint.replace('Gas starts clock', 'Gas to go').replace(/[←↑↶] | →/g, '').replace(/^Brake · (Left|Right)/, (_, turn) => 'Brake ' + turn.toLowerCase())
+  return [title, clock, cue].filter(Boolean).join(' · ')
+}
+
 /** Hicks Hook. Metres in world space, seconds on the simulation clock.
  * Race along the public spur and around either side of its painted bulb. */
 export function hicksCourse(stop, halfWidth) {

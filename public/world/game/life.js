@@ -5,7 +5,7 @@
  * player the way found tapes do. Rules are in life-core.js.
  */
 
-import { state, data, bus } from '../engine/state.js'
+import { state, data, bus, device } from '../engine/state.js'
 import { toast } from './hud.js'
 import {
   LIFE_KEY, SKILLS, addCash, addXp, canSprint, createStamina, emptyProfile, levels, readProfile, receiveTexts,
@@ -125,7 +125,7 @@ export function updateLife(dt, ride) {
   if (textQueue.length && state.time >= nextTextAt) {
     const text = textQueue.shift()
     nextTextAt = state.time + TEXT_GAP
-    toast(`TEXT · ${text.from}: ${text.body.length > 64 ? text.body.slice(0, 62) + '…' : text.body}`, 5)
+    toast(device.touch ? `New text from ${text.from}` : `TEXT · ${text.from}: ${text.body.length > 64 ? text.body.slice(0, 62) + '…' : text.body}`, device.touch ? 2.5 : 5)
     bus.emit('sfx', 'ui-confirm')
   }
   if (state.frame % 6 === 0) paint()

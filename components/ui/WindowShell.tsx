@@ -75,8 +75,8 @@ interface WindowShellProps {
   maxWidth?: string
   /** Trim chrome so full-bleed apps remain usable in short landscape views. */
   compact?: boolean
-  /** Games can temporarily use the viewport while retaining their mounted state. */
-  immersive?: boolean
+  /** Fullscreen games provide their own exit control in place of the floating title bar. */
+  immersive?: boolean | "fullscreen"
   /** Override context activity when a shell is used without a provider. */
   active?: boolean
   /** Override the context stacking layer when needed by a standalone caller. */
@@ -291,6 +291,7 @@ export default function WindowShell({
           aria-modal={isActive && !hidden ? "true" : undefined}
           tabIndex={-1}
           style={{
+            touchAction: "manipulation",
             backgroundColor: "#ffffff",
             color: "#111827",
             borderRadius: immersive ? 0 : "10px",
@@ -316,13 +317,14 @@ export default function WindowShell({
               if (!(event.target as HTMLElement).closest("button")) setMaximized((previous) => !previous)
             }}
             style={{
+              touchAction: "manipulation",
               background: terminalChrome ? "#151b18" : crateChrome ? "linear-gradient(to right, #FBBF24, #F59E0B)" : "linear-gradient(180deg, #3b82f6 0%, #2464dd 45%, #1c55c5 100%)",
               color: terminalChrome ? "#a2b5a7" : crateChrome ? "#332500" : "white",
               padding: "0 6px",
               minHeight: terminalChrome || compact ? "44px" : "52px",
               borderBottom: terminalChrome ? "1px solid #34433a" : crateChrome ? "1px solid #c59621" : "1px solid #17449f",
               boxShadow: terminalChrome ? undefined : "inset 0 1px 0 rgba(255, 255, 255, 0.28)",
-              display: "flex",
+              display: immersive === "fullscreen" ? "none" : "flex",
               alignItems: "center",
               justifyContent: "center",
               borderTopLeftRadius: "9px",

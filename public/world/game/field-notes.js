@@ -6,7 +6,7 @@
  * Rules are in field-notes-core.js.
  */
 
-import { bus, data, state } from '../engine/state.js'
+import { bus, data, device, state } from '../engine/state.js'
 import { toast } from './hud.js'
 import { earn } from './life.js'
 import { NOTES_KEY, addNote, clockTime, creditJob, emptyBook, nextSticker, readBook, readNote, recordRun, unread } from './field-notes-core.js'
@@ -139,7 +139,7 @@ export function updateFieldNotes() {
   if (waiting?.ready && !document.getElementById('end-card')?.classList.contains('show')) {
     paintSlip(waiting)
     waiting = null
-    slipUntil = state.time + SLIP_SECONDS
+    slipUntil = state.time + (device.touch ? 4 : SLIP_SECONDS)
   }
   if (slipUntil && (state.time > slipUntil || state.mission.active)) hideSlip()
 }

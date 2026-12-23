@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
 import { chromium } from 'playwright'
+import { brakeToStop, wakeTools } from './touch-journey.mjs'
 
 const BASE = process.env.RAFFI_WORLD_URL || 'http://127.0.0.1:3000/world/index.html'
 const OUT = process.env.RAFFI_SMOKE_OUT || '/tmp/raffi-playable-journey'
@@ -76,8 +77,11 @@ async function action() {
 }
 
 async function exitRide() {
-  if (touchSession) { await page.locator('#btn-exit').tap(); await frames() }
-  else await press('e')
+  if (touchSession) {
+    await brakeToStop(page)
+    await page.locator('#btn-exit').tap()
+    await frames()
+  } else await press('e')
 }
 
 async function walkInput(horizontal, forward, seconds) {
@@ -248,8 +252,11 @@ for (const device of [
   const initialMode = (await observe()).camera
   const modes = new Set([initialMode])
   for (let i = 0; i < 4; i++) {
-    if (touchSession) { await page.locator('#btn-cam').tap(); await frames() }
-    else await press('c')
+    if (touchSession) {
+      await wakeTools(page)
+      await page.locator('#btn-cam').tap()
+      await frames()
+    } else await press('c')
     modes.add((await observe()).camera)
   }
   assert.deepEqual([...modes].sort(), ['birds', 'chase', 'classic', 'free'])

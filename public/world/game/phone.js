@@ -11,7 +11,7 @@
  * ordinary button, so it works by keyboard, touch and screen reader.
  */
 
-import { state, data, clockText } from '../engine/state.js'
+import { state, data, clockText, device } from '../engine/state.js'
 import { setObjective, setWaypoint } from './hud.js'
 import { openStudyCard } from './night-school.js'
 import { openMissions, rehearse, missionSnapshot, runItBack } from './missions.js'
@@ -449,7 +449,7 @@ function map() {
   heading('Night School · ' + earned + ' / ' + courses.length + ' wall cards',
     busy ? 'Finish your activity and step outside to map a wall.' :
       earned === courses.length ? 'Visit any wall to print your full set. Your cards are in Notes.' :
-        'Choose a wall. Walk up and press E or PAINT. Finish the challenge and sign for a study card in Notes.')
+        'Choose a wall. Walk up and ' + (device.touch ? 'tap Paint' : 'press E or PAINT') + '. Finish the challenge and sign for a study card in Notes.')
   for (const { site, title, credit, issue, task, canRead, mapWall } of courses) {
     const detail = credit ? 'Card earned · Edition ' + issue : (issue ? 'Finish your print · ' : '') + task
     row('Map ' + site.short + ' · ' + title, detail, () => {

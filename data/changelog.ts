@@ -31,10 +31,18 @@ export const CHANGE_KINDS: Record<ChangeKind, { mark: string; label: string }> =
 
 export const CHANGELOG: readonly ChangeDay[] = [
   {
-    date: "2026-12-22",
+    date: "2026-12-23",
     changes: [
       { kind: "fix", text: "Change station inside a shop during Blackout and it switches right away, not when you walk back out.", open: "world" },
       { kind: "tweak", text: "Race rivals wear their own crashes now. If Gus ploughs into a parked truck, his nose folds and he slows down a little.", open: "world" },
+    ],
+  },
+  {
+    date: "2026-12-22",
+    changes: [
+      { kind: "tweak", text: "Step outside on a phone to fill the screen. Tap the street for radio and camera, find the garage on the gold button and retry races from Pause.", open: "world" },
+      { kind: "tweak", text: "Raffi World goes full screen. On phones, push the stick farther to run, swipe down on Run to slide and find extra buttons in Pause. Street chatter stays off to the side.", open: "world" },
+      { kind: "fix", text: "Park matches now respect your graphics setting, including the smaller screen budget on Performance.", open: "world" },
       { kind: "fix", text: "Skip a Blackout light show and the next instrument still comes in on beat. A change in Heat no longer calls in an extra cruiser.", open: "world" },
       { kind: "fix", text: "Rear bumps push you down the road, loose parts come off the corner you hit and either racer can earn the contact bonus.", open: "world" },
       { kind: "new", text: "Take penalties at The Bowl the way you shoot hoops in the room: drag to aim, let go to shoot, or tap a side. Step on the lit spot for five kicks any time.", open: "world" },

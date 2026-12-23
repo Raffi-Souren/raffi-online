@@ -370,8 +370,13 @@ async function runWorld(page, cdp, profileName, touch, result) {
   }
 
   // World labels must never draw above an open modal.
-  const q = fl.locator("#game-question")
-  if (await q.count()) {
+  if (touch) {
+    await press(page, cdp, true, await fl.locator("#btn-pause").boundingBox())
+    await fl.locator("#pause").waitFor({ state: "visible" })
+  }
+  {
+    const q = fl.locator(touch ? '[data-pause="cheats"]' : "#game-question")
+    await q.scrollIntoViewIfNeeded()
     await press(page, cdp, touch, await q.boundingBox())
     await sleep(900)
     const leak = await frame.evaluate(() => {

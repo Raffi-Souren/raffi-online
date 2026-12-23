@@ -54,6 +54,8 @@ import {
   setInteractionPrompt, toast,
 } from '../game/hud.js'
 import { initHudContext, updateHudContext } from '../game/hud-context.js'
+import { touchActions } from '../game/touch-controls-core.js'
+import { initFullscreen } from './fullscreen.js'
 import {
   initDialogue, queueDialogue, updateDialogueFrame, advanceDialogue,
   isDialogueBlocking, dismissDialogue,
@@ -514,7 +516,8 @@ const PAUSE_GRADES = [null, 'dusk', 'haze', 'night']
 
 function syncPauseGradeLabel() {
   const button = els.pause?.querySelector('[data-pause="grade"]')
-  if (button) button.textContent = 'COLOUR GRADE: ' + (state.grade.forced || 'auto').toUpperCase()
+  const grade = state.grade.forced || 'auto'
+  if (button) button.textContent = device.touch ? 'Colour grade: ' + grade : 'COLOUR GRADE: ' + grade.toUpperCase()
 }
 
 function automaticGrade() {
@@ -552,20 +555,54 @@ function setPaused(paused) {
   if (!state.paused && isSetOpen()) endSet()
   if (state.paused) {
     player.blockedTime = 0
+    document.getElementById('race-pause').hidden = !(device.touch && (hicks?.active() || hicks?.streets?.active()))
     const sound = els.pause?.querySelector('[data-pause="sound"]')
+    document.getElementById('zoom-amount').textContent = Math.round(100 / input.pinch) + '%'
     if (sound) sound.textContent = audioSnapshot().muted ? 'Sound: Off' : 'Sound: On'
     syncPauseQuality()
     setInteractionPrompt(null)
     // Freeze run A when the player opens pause mid-record so REWIND can arm.
     if (getReplayPhase() === 'recording') endRecordingRun()
+    const panel = els.pause?.querySelector('.pause-panel')
+    if (panel && device.touch) panel.scrollTop = 0
     els.pause?.querySelector('[data-pause="resume"]')?.focus({ preventScroll: true })
   } else {
     els.canvas?.focus({ preventScroll: true })
   }
+  if (device.touch) updateHudContext()
 }
 
 function initPauseMenu() {
   syncPauseGradeLabel()
+  const extras = els.pause.querySelector('[data-pause="extras"]')
+  const controlsKey = 'raffi-world:touch-extras'
+  const showExtras = on => {
+    els.touchRoot.toggleAttribute('data-extras', on)
+    extras.setAttribute('aria-pressed', String(on))
+    extras.textContent = on ? 'Touch controls · All' : 'Touch controls · Simple'
+  }
+  if (device.touch) {
+    els.pause.querySelector('.touch-help').hidden = false
+    els.pause.querySelector('.pause-controls').hidden = true
+    els.pause.querySelector('.pause-panel > .pause-foot:last-child').hidden = true
+    els.canvas.setAttribute('aria-label', 'Raffi World. Drag left to move, drag right to look around. Tap the street for more controls.')
+    extras.hidden = false
+    let expanded = false
+    try { expanded = localStorage.getItem(controlsKey) === '1' } catch {}
+    showExtras(expanded)
+    extras.addEventListener('click', () => {
+      const on = !els.touchRoot.hasAttribute('data-extras')
+      showExtras(on)
+      try { localStorage.setItem(controlsKey, on ? '1' : '0') } catch {}
+    })
+  }
+  for (const [id, delta] of [['btn-zoom-in', -.12], ['btn-zoom-out', .12]]) {
+    document.getElementById(id).addEventListener('click', () => {
+      input.pinch = Math.max(.75, Math.min(1.6, input.pinch + delta))
+      bus.emit('pinch', input.pinch)
+      document.getElementById('zoom-amount').textContent = Math.round(100 / input.pinch) + '%'
+    })
+  }
   const syncCameraPreferences = () => {
     const view = els.pause.querySelector('[data-pause="driving-view"]')
     view.textContent = 'Driving view: ' + (getDrivingView() === 'hood' ? 'Hood' : 'Chase')
@@ -614,6 +651,8 @@ function initPauseMenu() {
     const button = event.target.closest('button[data-pause]')
     if (!button || button.disabled) return
     if (button.dataset.pause === 'resume') setPaused(false)
+    else if (button.dataset.pause === 'race-retry') { setPaused(false); hicks.retry() }
+    else if (button.dataset.pause === 'race-free') { setPaused(false); hicks.clear() }
     else if (button.dataset.pause === 'map') openWorldMap()
     else if (button.dataset.pause === 'cheats') openCheatMenu()
     else if (button.dataset.pause === 'saves') { els.pause.classList.add('hidden'); showSaveMenu() }
@@ -936,6 +975,7 @@ function startMissionPresentation(mission) {
 
 async function boot() {
   grab()
+  initFullscreen(els.pause.querySelector('[data-pause="fullscreen"]'))
 
   setBoot(0.02, 'reading /data…')
   await loadData((f, name) => setBoot(0.02 + f * 0.28, 'loaded ' + name))
@@ -1143,7 +1183,7 @@ async function boot() {
     interactionLabel: els.interactionLabel,
     minimap: els.minimap, minimapCanvas: els.minimapCanvas,
     minimapDistance: els.minimapDistance, minimapLabel: els.minimapLabel,
-    radio: els.radio, radioId: els.radioId, radioName: els.radioName, radioBpm: els.radioBpm,
+    radio: els.radio, radioId: els.radioId, radioName: els.radioName, radioBpm: els.radioBpm, btnRadio: els.btnRadio,
     toast: els.toast, subtitle: els.subtitle,
   }, navigation, collision)
   initRideCue(els.hud)
@@ -1171,10 +1211,16 @@ async function boot() {
     exteriorRoot: gfx.scene,
     playerRoot: player.group,
     // The HUD names the room you walked into, and the district again on the way out.
-    onEnter: (room) => {
+    touchPerspective: () => device.touch && getCameraMode().kind === 'persp',
+    onEnter: (room, shopAisle) => {
       bus.emit('district', { id: 'interior:' + room.spec.id, name: room.spec.name })
       const vault = room.spec.id === 'mainframe'
-      if (vault || room.spec.id === 'pitch') {
+      if (shopAisle) {
+        streetView = [cam.desiredYaw, cam.currentYaw, cam.manualFootLook, cam.desiredPitch, cam.pitch]
+        setCameraMode(cam.modeId)
+        cam.orbitHold = 0
+        cam.target.set(state.player.x, data.world.camera.footFocusHeight ?? 1.45, state.player.z)
+      } else if (vault || room.spec.id === 'pitch') {
         // Cut to the far end rather than swinging round from the street.
         streetView = [cam.desiredYaw, cam.currentYaw, cam.manualFootLook, cam.desiredPitch, cam.pitch]
         cam.target.set(state.player.x, state.player.y, state.player.z)
@@ -1290,7 +1336,7 @@ async function boot() {
   registerSport('tennis', createTennis)
   registerSport('soccer', createSoccer)
   registerSport('boxing', createBoxing)
-  initSports({ scene: world.cityRoot, materials, atlas, collision, onOpen: () => {
+  initSports({ scene: world.cityRoot, materials, atlas, collision, getQuality, onOpen: () => {
     setPaused(true)
     els.pause?.classList.add('hidden')
     playerCharacter?.playInteraction()
@@ -1527,7 +1573,7 @@ function startGame() {
   beginRecordingRun()
   const d = districtAt(state.player.x, state.player.z)
   if (d) bus.emit('district', d)
-  if (!query.auto && !pendingHicks) toast(device.touch ? 'Left thumb: move · Drag the view: look · Pinch: zoom' : 'WASD move · Drag to look · E interact · R radio · P phone', 4.5)
+  if (!device.touch && !query.auto && !pendingHicks) toast('WASD move · Drag to look · E interact · R radio · P phone', 4.5)
   if (pendingHicks) startTapeRace()
   else if (pendingCard) routeToCard()
   else if (world.atSchool) {
@@ -1597,26 +1643,29 @@ function updateLoftScene(tier) {
   })
 }
 
-// Keep JUMP in one thumb position. The other slot is SLIDE only when
-// there is no conversation, ride or other interaction to offer.
-function updateFootControls(enabled, ctx, skating) {
+function updateFootControls(enabled, ctx, skating, dialogue, mission, upstairs) {
   const motion = player.traversal
   const grip = enabled && motion && (motion.phase === 'climb' || motion.grip < 0.99)
   els.grip.classList.toggle('hidden', !grip)
   if (grip) els.gripLeft.value = motion.grip
   if (!device.touch) return
-  const slide = enabled && ctx.kind === 'none'
+  const actions = touchActions({
+    foot: state.mode === 'foot', traversal: enabled, boarding: skating, dialogue,
+    busy: world.transitBusy, mission, interaction: ctx.kind !== 'none', motion, upstairs,
+    extras: els.touchRoot.hasAttribute('data-extras'),
+  })
   els.touchRoot.classList.toggle('on-foot', enabled)
   els.touchRoot.classList.toggle('skating', skating)
-  els.jump.classList.toggle('hidden', !enabled && !skating)
-  els.slide.classList.toggle('hidden', !slide && !skating)
-  els.action.classList.toggle('hidden', slide)
+  els.jump.classList.toggle('hidden', !actions.jump)
+  els.slide.classList.toggle('hidden', !actions.slide)
+  els.action.classList.toggle('hidden', !actions.action)
+  els.punch.classList.toggle('hidden', !actions.punch)
   const manual = skating ? 'MANUAL' : 'SLIDE'
   if (els.slide.textContent !== manual) els.slide.textContent = manual
   const punch = skating ? 'GRAB' : 'PUNCH'
   if (els.punch.textContent !== punch) {
     els.punch.textContent = punch
-    els.punch.setAttribute('aria-label', skating ? 'Hold a grab in the air (J)' : 'Punch (J)')
+    els.punch.setAttribute('aria-label', skating ? 'Hold a grab in the air' : 'Punch')
     els.jump.setAttribute('aria-label', skating ? 'Hold and release to ollie' : 'Jump, hold to climb or slow a fall')
   }
   const label = skating ? 'OLLIE' : motion?.phase === 'climb' || motion?.nearClimb ? 'CLIMB'
@@ -1769,7 +1818,7 @@ function loop(now) {
       const tip = mode.kind === 'persp'
         ? (mode.id === 'chase' ? ' · Q/X orbit · C again FREE' : ' · Q/X orbit · C again')
         : ' · C again for 3D'
-      toast('CAMERA · ' + mode.label + tip, 2.2)
+      toast(device.touch ? mode.label : 'CAMERA · ' + mode.label + tip, 2.2)
     }
     if (consume('rotate-left')) rotateView(1)
     if (consume('rotate-right')) rotateView(-1)
@@ -1784,16 +1833,18 @@ function loop(now) {
     const offer = missionContext(door)
     // At the decks, B-Side’s door also covers the last metre of the party.
     const atDecks = work && nightOn()
-    const ctx = aboveStreet
+    let ctx = aboveStreet
       ? contextAction([], player.traversal.grounded ? [loftKeeperContext()] : [])
       : ['club-floor', 'mainframe', 'pitch'].includes(state.interior?.id) ? contextAction([], [state.interior.id === 'club-floor' && clubContext(), patchContext(), penaltyContext(), door])
       : contextAction(world.vehicles, [work, work ? null : partyContext(), work ? null : regularContext(), recordShopQuest(), world.school.context(), storyContext(), sportsContext(), printStudioContext(), offer, transitAction(), offer?.atDoor || atDecks ? null : door, labFrontContext(), newsstandContext(), storefrontContext(), shopContext(), shopSpotContext(), digContext(), boothContext(), gigContext(), coffeeContext(), work ? null : streetStoryContext(), lastRecordContext(), raceCabinetContext(arcadeContext(state, embedded)), riverContext(state, world.riverStop)])
+    // A nearby ride or person takes precedence over the garage forecourt.
+    if (ctx.kind === 'none' && !aboveStreet) ctx = hicks.garageContext() || ctx
     const controls = player.vehicle?.controls
     const dialogueBlocking = isDialogueBlocking()
     const missionAction = missionActionLabel()
     const canTraverse = state.mode === 'foot' && !state.interior && !dialogueBlocking && !world.transitBusy && !missionWantsAction() && !pursuitBlocksControl()
     const skating = player.vehicle?.kind === 'skateboard' && !dialogueBlocking && !world.transitBusy
-    updateFootControls(canTraverse, ctx, skating)
+    updateFootControls(canTraverse, ctx, skating, dialogueBlocking, missionAction, aboveStreet)
     updateBoardInput(skating)
     if (canTraverse && !cam.reducedMotion) {
       for (const ride of world.vehicles) {
@@ -1808,22 +1859,21 @@ function loop(now) {
     els.action?.classList.toggle('boosting', !!player.vehicle?.boosting)
     setSecondLabel(state.mode === 'vehicle' ? controls?.second || 'BRAKE' : 'RUN')
     setCamLabel(getCameraMode().label.split(' ')[0] || 'CAM')
-    els.exit?.classList.toggle('hidden', state.mode !== 'vehicle')
-    els.punch?.classList.toggle('hidden', !skating && state.mode !== 'foot' || dialogueBlocking || !!state.interior || aboveStreet)
+    const rideSpeed = Math.abs(player.vehicle?.speed || 0)
+    els.exit?.classList.toggle('hidden', state.mode !== 'vehicle' || (device.touch && rideSpeed > 0.8))
     els.handbrake?.classList.toggle('hidden',state.mode !== 'vehicle' || player.vehicle?.riderVisible || dialogueBlocking)
     els.touchRoot?.classList.toggle('mounted', state.mode === 'vehicle')
     els.touchRoot?.classList.toggle('dialogue', dialogueBlocking)
-    // Touch has a dedicated EXIT button while mounted. On a keyboard the exit
+    // Touch offers EXIT only at a stop. On a keyboard the exit
     // key shows when you get in and whenever you stop, so a ride is never a
     // trap, but it does not ride along on screen for the whole drive. It goes
     // above 3 m/s and comes back below 1 m/s, so it does not flicker while you
     // edge about at walking pace.
-    const rideSpeed = Math.abs(player.vehicle?.speed || 0)
     if (state.mode !== 'vehicle' || rideSpeed < 1) world.cruising = false
     else if (rideSpeed > 3 && state.time - (world.mountedAt ?? -Infinity) > 3) world.cruising = true
     const hint = canTraverse && ctx.kind === 'none' ? loftHint(state.player, device.touch, input.padActive) : null
     setInteractionPrompt(dialogueBlocking || world.transitBusy || (device.touch && state.mode === 'vehicle') || world.cruising ? null : hint || movementPrompt(ctx))
-    els.action?.classList.toggle('hint', !dialogueBlocking && state.mode !== 'vehicle' && ctx.kind !== 'none')
+    els.action?.classList.toggle('hint', !device.touch && !dialogueBlocking && state.mode !== 'vehicle' && ctx.kind !== 'none')
 
     const keyboardAction = consume('action')
     const touchPrimary = consume('primary')
@@ -1869,6 +1919,7 @@ function loop(now) {
         else if (ctx.kind === 'print-studio') openPrintStudio()
         else if (ctx.kind === 'mission') startMission(ctx.target)
         else if (ctx.kind === 'crate-quest') openCrateQuest()
+        else if (ctx.kind === 'garage') hicks.openGarage()
         else if (ctx.kind === 'interior-enter') enterInterior(ctx.target, { door: ctx.door })
         else if (ctx.kind === 'interior-exit') leaveMissionRoom(ctx.door)
         else if (ctx.kind === 'patch') practicePatch()

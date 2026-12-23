@@ -8,6 +8,7 @@ import { chromium } from 'playwright'
 import { playDig } from './play-dig.mjs'
 import { playRelay } from './play-relay.mjs'
 import { playNeighbors } from './play-neighbors.mjs'
+import { brakeToStop } from './touch-journey.mjs'
 
 const BASE = process.env.RAFFI_WORLD_URL || 'http://127.0.0.1:3000/world/index.html'
 const OUT = process.env.RAFFI_SMOKE_OUT || '/tmp/raffi-mission-campaign'
@@ -64,6 +65,7 @@ async function frames(page, count = 2) {
 async function pressKey(page, key) {
   if (MOBILE && key === 'e') {
     const mounted = await page.evaluate(() => Boolean(window.RAFFI_WORLD.getState().player.vehicle))
+    if (mounted) await brakeToStop(page)
     await page.locator(mounted ? '#btn-exit' : '#btn-action').tap()
   } else await page.keyboard.press(key)
   await frames(page)
@@ -203,12 +205,15 @@ async function playRequest(page, touch) {
       const hud = document.getElementById('hud')
       const prior = hud.dataset.quiet
       hud.dataset.quiet = 'secondary objective'
-      const radio = getComputedStyle(document.getElementById('btn-radio')).pointerEvents
+      const button = document.getElementById('btn-radio')
+      const radio = getComputedStyle(button).pointerEvents
+      const { x, y, width, height } = button.getBoundingClientRect()
+      const hit = button.contains(document.elementFromPoint(x + width / 2, y + height / 2))
       const cue = document.getElementById('courier')
       const fits = cue.scrollWidth <= cue.clientWidth + 1
       if (prior == null) delete hud.dataset.quiet
       else hud.dataset.quiet = prior
-      return radio !== 'none' && fits
+      return radio !== 'none' && hit && fits
     })
     assert.ok(usable, 'Slow Jam needs a tappable radio and a readable request while moving')
   }

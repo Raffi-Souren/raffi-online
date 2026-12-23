@@ -173,3 +173,9 @@
   .playing:not(.done) .sports-result { position: absolute; z-index: 2; top: 46px; right: 6px; margin: 0; }
 }
 @media (max-height: 550px) and (orientation: landscape) and (min-width: 780px) { .sports-side { flex: 0 0 auto; } }
+
+@media (pointer: coarse) {
+  .park-sports .sports-card:not(.playing) button,
+  .park-sports .sports-top button { min-height: 44px; }
+  .park-sports .sports-strip span { font-size: 11px; }
+}

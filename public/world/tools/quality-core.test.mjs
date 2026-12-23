@@ -1,6 +1,24 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { GOVERNOR, TIERS, canShadowCascade, applyLearnedCeiling, classifyGpu, createGovernor, readLearnedCeiling, startPlan, stepGovernor } from '../engine/quality-core.js'
+import { GOVERNOR, TIERS, canShadowCascade, applyLearnedCeiling, classifyGpu, courtBuffer, createGovernor, readLearnedCeiling, startPlan, stepGovernor } from '../engine/quality-core.js'
+
+test('park matches honor the active pixel budget in either orientation', () => {
+  const low = { maxPixels: 524288, pixelRatio: 1, shadowSize: 0 }
+  for (const [w, h, dpr] of [[1220, 690, 1], [390, 844, 3], [844, 390, 2], [2048, 1536, 2]]) {
+    const buffer = courtBuffer(w, h, dpr, low)
+    assert.ok(buffer.width * buffer.height <= low.maxPixels)
+    assert.ok(buffer.width <= w && buffer.height <= h)
+    assert.ok(Math.abs(buffer.width * h - buffer.height * w) < Math.max(w, h))
+    assert.equal(buffer.shadows, false)
+  }
+  assert.deepEqual(courtBuffer(1, 1, 1, { ...low, scale: .7 }), { width: 1, height: 1, shadows: false })
+})
+
+test('park matches follow Auto scale and preserve the high quality density cap', () => {
+  const high = { pixelRatio: 2, maxPixels: 2073600, shadowSize: 2048 }
+  assert.deepEqual(courtBuffer(400, 600, 3, high), { width: 600, height: 900, shadows: true })
+  assert.deepEqual(courtBuffer(400, 600, 1, { ...high, scale: .8 }), { width: 320, height: 480, shadows: true })
+})
 
 test('GPUs are recognised from what WebGL reports', () => {
   const cases = [

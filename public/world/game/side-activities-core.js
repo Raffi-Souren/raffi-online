@@ -55,6 +55,12 @@ export function stepHandheld(run, direction, dt) {
   }
 }
 
+// Touch shares the gold action with doors and rides. Never replace Gas
+// while mounted. The desktop shortcut still accepts a drive-in car.
+export function garageAccess(available, touch, mode) {
+  return { shortcut: available && !touch, action: available && touch && mode === 'foot' }
+}
+
 /**
  * Whose bonnet is up: the car you drove in, or else the nearest one that is
  * yours to take. Traffic rolls past the door all day and is never a customer.

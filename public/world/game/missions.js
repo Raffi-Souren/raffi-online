@@ -12,7 +12,7 @@ import { endNight, forgetNight, initBlackout, nightOn, nightSnapshot, relayDone,
 import { initParty, partySnapshot, resetParty } from './block-party.js'
 import { setComplianceTier } from './compliance.js'
 import { onComplianceCleared } from './pursuit.js'
-import { setWaypoint, setObjective, setCompliance, setRadio, toast } from './hud.js'
+import { currentObjective, setWaypoint, setObjective, setCompliance, setRadio, toast } from './hud.js'
 import { queueDialogue, dismissDialogue, clearPassingDialogue } from './dialogue.js'
 import { campaignUnlocks } from './save-core.js'
 import { makePropObject } from '../gen/props.js'
@@ -277,7 +277,7 @@ export function rehearse(id) {
   const { x, z, yaw = 0 } = stay ? state.interior.exit : state.player
   startMission(mission, {
     stay, street: { x, z, yaw }, waypoint: state.navigation.waypoint,
-    objective: document.getElementById('objective')?.textContent, offered,
+    objective: currentObjective(), offered,
   })
 }
 

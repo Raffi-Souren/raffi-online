@@ -1,6 +1,6 @@
 import { initHicks } from './hicks.js'
 import * as THREE from 'three'
-import { state, data } from '../engine/state.js'
+import { state, data, device } from '../engine/state.js'
 import { player, enterVehicle, teleportPlayer } from './player.js'
 import { onUpperLevel } from './loft-controls-core.js'
 import { resetInput, input } from '../engine/input.js'
@@ -8,7 +8,7 @@ import { paintVehicle } from '../gen/vehicles.js'
 import { cam, setCameraMode } from '../engine/camera.js'
 import { createVehicleVfx } from '../engine/vehicle-vfx.js'
 import { setWaypoint, toast } from './hud.js'
-import { createSprint, stepSprint, createHandheld, stepHandheld, garageCar } from './side-activities-core.js'
+import { createSprint, stepSprint, createHandheld, stepHandheld, garageCar, garageAccess } from './side-activities-core.js'
 
 let garage,
   panel,
@@ -47,8 +47,8 @@ export function initSideActivities(scene, vehicles, { graph, freeDrive, resetClo
   scene.add(marker)
   panel = document.createElement('div')
   panel.id = 'side-activities'
-  // Spawn is inside the garage radius. The first gameplay update reveals
-  // this shortcut once the player has left the boot screen.
+  // The separate desktop shortcut stays hidden on phones. At spawn,
+  // the ordinary gold action opens the same garage dialog.
   panel.innerHTML =
     '<button type="button" id="garage-open" hidden aria-keyshortcuts="G">Crib Garage<span class="kbd-hint"> · G</span></button><div id="sprint-status" role="status"></div><button type="button" id="sprint-cancel" hidden>End sprint</button>'
   document.body.append(panel)
@@ -71,7 +71,7 @@ export function initSideActivities(scene, vehicles, { graph, freeDrive, resetClo
     <section><h3>Harbor Sprint</h3><p>Six checkpoints. 90 seconds. Your customized car moves to the start. Follow the mint rings; brake before corners.</p><button type="button" id="garage-race">Start street time trial</button></section>
     <section><h3>Hicks Hook</h3><p>Take this car to the water. Loop either way around amber, straighten up at the mint bars and beat your time back to the line.</p><button type="button" id="garage-hook">Run Hicks Hook</button></section>
     <section id="garage-streets"><h3>Street races</h3><p>Take on local drivers through live traffic. Win all three to unlock the Nightline coupe on your phone.</p></section>
-    <details id="glovebox"><summary>Open the glovebox</summary><div class="pocket-console"><div class="pocket-label">RAF PORTABLE · 01</div><canvas width="480" height="272" aria-label="Night Shift hover racer. Drag to steer, or use arrow buttons."></canvas><p id="pocket-status" role="status">NIGHT SHIFT · an original WipEout-inspired hover run. Survive 60 seconds. Drag the screen, use arrow keys, or hold the buttons to steer.</p><div class="pocket-controls"><button type="button" id="pocket-left" aria-label="Steer handheld left">◀</button><button type="button" id="pocket-start">Play Night Shift</button><button type="button" id="pocket-pause">Pause run</button><button type="button" id="pocket-right" aria-label="Steer handheld right">▶</button></div></div></details>`
+    <details id="glovebox"><summary>Open the glovebox</summary><div class="pocket-console"><div class="pocket-label">RAF PORTABLE · 01</div><canvas width="480" height="272" aria-label="Night Shift hover racer. Drag to steer, or use arrow buttons."></canvas><p id="pocket-status" role="status">NIGHT SHIFT · an original WipEout-inspired hover run. Survive 60 seconds. ${device.touch ? 'Drag the screen or hold the buttons to steer.' : 'Drag the screen, use arrow keys, or hold the buttons to steer.'}</p><div class="pocket-controls"><button type="button" id="pocket-left" aria-label="Steer handheld left">◀</button><button type="button" id="pocket-start">Play Night Shift</button><button type="button" id="pocket-pause">Pause run</button><button type="button" id="pocket-right" aria-label="Steer handheld right">▶</button></div></div></details>`
   for (const race of hicks.streets?.list() || []) {
     const button = document.createElement('button')
     button.type = 'button'
@@ -193,7 +193,7 @@ export function initSideActivities(scene, vehicles, { graph, freeDrive, resetClo
     if (
       event.code !== 'KeyG' ||
       !state.ready ||
-      panel.querySelector('#garage-open').hidden ||
+      document.getElementById('view')?.inert ||
       event.repeat ||
       garage.open ||
       /INPUT|TEXTAREA|SELECT/.test(event.target?.tagName)
@@ -208,7 +208,7 @@ export function initSideActivities(scene, vehicles, { graph, freeDrive, resetClo
   window.addEventListener('resize', resetHandheldInput)
   document.addEventListener('visibilitychange', () => { if (document.hidden) resetHandheldInput() })
   drawHandheld()
-  return { ...hicks, available }
+  return { ...hicks, available, garageContext, openGarage }
 }
 function canVisit() {
   return (
@@ -220,6 +220,10 @@ function canVisit() {
     !sprint &&
     Math.hypot(state.player.x - garagePoint.x, state.player.z - garagePoint.z) < garagePoint.radius
   )
+}
+function garageContext() {
+  if (!garageAccess(canVisit(), device.touch, state.mode).action) return null
+  return { kind: 'garage', label: 'GARAGE', prompt: 'CRIB GARAGE' }
 }
 function openGarage() {
   if (!canVisit()) return
@@ -244,7 +248,7 @@ function closeGarage() {
 export function updateSideActivities(dt) {
   if (!panel) return
   if (!garage.open) vehicleVfx(player.vehicle, dt, state.stats.quality, !cam.reducedMotion && cam.feelIntensity > 0, input.handbrake)
-  panel.querySelector('#garage-open').hidden = !canVisit()
+  panel.querySelector('#garage-open').hidden = !garageAccess(canVisit(), device.touch, state.mode).shortcut
   if (garage.open) {
     if (garage.querySelector('#glovebox').open) {
       direction = Math.max(-1, Math.min(1, [...handheldOwners.values()].reduce((sum, value) => sum + value, 0)))
@@ -267,7 +271,7 @@ export function updateSideActivities(dt) {
   if (sprint.status === 'racing' && target) {
     marker.visible = true
     marker.position.set(target.x, 1.1, target.z)
-    label.textContent = `HARBOR SPRINT · ${sprint.checkpoint}/6 · ${(sprint.limit - sprint.elapsed).toFixed(1)}s`
+    label.textContent = `${device.touch ? 'Sprint' : 'HARBOR SPRINT'} · ${sprint.checkpoint}/6 · ${(sprint.limit - sprint.elapsed).toFixed(1)}s`
     if (previous !== sprint.checkpoint) {
       setWaypoint(target, `HARBOR SPRINT · ${sprint.checkpoint + 1}/6`)
       toast('Checkpoint!')
@@ -353,7 +357,7 @@ function drawHandheld() {
   garage.querySelector('#pocket-pause').disabled = !['playing', 'paused'].includes(handheld.phase)
   if (handheld.phase === 'paused') status.textContent = 'Paused. Your run will wait.'
   if (handheld.phase === 'playing')
-    status.textContent = 'Dodge the coral barriers. Drag to steer, or use arrow keys / ◀ ▶.'
+    status.textContent = device.touch ? 'Dodge the coral barriers. Drag to steer, or hold ◀ ▶.' : 'Dodge the coral barriers. Drag to steer, or use arrow keys / ◀ ▶.'
   else if (handheld.phase === 'won' || handheld.phase === 'lost') {
     status.textContent = `${handheld.phase === 'won' ? 'RUN COMPLETE' : 'SIGNAL OUT'} · ${handheld.score} points`
     startButton.textContent = 'Play again'

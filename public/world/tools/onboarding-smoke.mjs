@@ -6,6 +6,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
 import process from 'node:process'
 import { chromium } from 'playwright'
+import { brakeToStop, wakeTools } from './touch-journey.mjs'
 
 const BASE = process.env.RAFFI_WORLD_URL || 'http://127.0.0.1:3000/world/index.html'
 const OUT = process.env.RAFFI_SMOKE_OUT || '/tmp'
@@ -868,6 +869,34 @@ const mobileInitial = await mobile.evaluate(() => ({
 }))
 assert.match(mobileInitial.objective, /CHOOSE A RIDE OR TAKE THE SUBWAY/)
 assert.ok(Number.parseInt(mobileInitial.distance, 10) < 100, `opening walk is too far (${mobileInitial.distance})`)
+// A nearby person or ride can offer an action. Otherwise only Run and
+// Jump take up the right thumb, and neither moves when an offer appears.
+async function footButtons(expanded) {
+  await mobile.locator('#touch.on-foot').waitFor()
+  assert.equal(await mobile.locator('#game-question').isVisible(), false)
+  if (expanded) await wakeTools(mobile)
+  const buttons = await mobile.locator('#touch button:visible, #game-question:visible').evaluateAll(nodes =>
+    Object.fromEntries(nodes.map(el => {
+      const { x, y, width, height } = el.getBoundingClientRect()
+      const hit = el.contains(document.elementFromPoint(x + width / 2, y + height / 2))
+      return [el.id, { text: el.textContent.trim(), x, y, width, height, hit }]
+    })))
+  const expected = ['btn-second', 'btn-jump', 'btn-phone', 'btn-pause']
+  if (buttons['btn-action']) {
+    assert.ok(buttons['btn-action'].text && buttons['btn-action'].text !== '—', 'empty context button')
+    expected.push('btn-action')
+  } else if (expanded) expected.push('btn-slide')
+  if (expanded) expected.push('btn-radio', 'btn-cam', 'btn-punch')
+  assert.deepEqual(Object.keys(buttons).sort(), expected.sort(), 'unexpected controls on foot')
+  for (const [id, box] of Object.entries(buttons)) {
+    assert.ok(box.hit && box.width >= 44 && box.height >= 44, `${id} needs a clear 44px target`)
+  }
+  return [buttons['btn-second'], buttons['btn-jump']]
+}
+const simpleButtons = await footButtons(false)
+assert.deepEqual(simpleButtons.map(b => b.text), ['RUN', 'JUMP'])
+assert.equal(await mobile.locator('#zoom-controls').isVisible(), false)
+await mobile.screenshot({ path: OUT + '/raffi-world-simple-mobile.png' })
 assert.equal(await mobile.locator('#btn-pause').isVisible(), true, 'touch viewport has no way to open pause')
 const mobilePauseBox = await mobile.locator('#btn-pause').boundingBox()
 assert.ok(
@@ -899,6 +928,29 @@ assert.equal(
 )
 assert.equal(await mobile.locator('#pause').isVisible(), true)
 await mobile.screenshot({ path: OUT + '/raffi-world-pause-mobile.png' })
+assert.ok(await mobile.locator('[data-pause="cheats"]').isVisible())
+const extras = mobile.locator('[data-pause="extras"]')
+assert.equal(await extras.getAttribute('aria-pressed'), 'false')
+const zoom = mobile.locator('#zoom-amount')
+const initialZoom = await zoom.textContent()
+const cameraDistance = () => mobile.evaluate(async () => (await import('/world/engine/camera.js')).cam.pinch)
+const originalDistance = await cameraDistance()
+await mobile.locator('#btn-zoom-in').tap()
+assert.ok(Number.parseInt(await zoom.textContent(), 10) > Number.parseInt(initialZoom, 10))
+assert.ok(await cameraDistance() < originalDistance, 'zoom readout changed without moving the camera')
+await mobile.locator('#btn-zoom-out').tap()
+assert.equal(await zoom.textContent(), initialZoom)
+assert.ok(Math.abs(await cameraDistance() - originalDistance) < 1e-6)
+await extras.tap()
+assert.equal(await extras.getAttribute('aria-pressed'), 'true')
+await mobile.locator('[data-pause="resume"]').tap()
+await waitPaused(mobile, false)
+await mobile.locator('#btn-punch').waitFor()
+assert.deepEqual(await footButtons(true), simpleButtons, 'enabling extra controls moved the running or jumping thumb')
+await mobile.locator('#btn-pause').tap()
+await waitPaused(mobile, true)
+await extras.tap()
+assert.equal(await extras.getAttribute('aria-pressed'), 'false')
 await mobile.locator('[data-pause="resume"]').tap()
 await waitPaused(mobile, false)
 assert.equal(
@@ -907,6 +959,8 @@ assert.equal(
   'touch RESUME control did not unpause the game'
 )
 assert.equal(await mobile.locator('#pause').isVisible(), false)
+await mobile.locator('#btn-punch').waitFor({ state: 'hidden' })
+assert.deepEqual(await footButtons(false), simpleButtons)
 await mobile.evaluate(({ x, z }) => window.RAFFI_WORLD.teleport(x, z), board.at)
 await waitGameFrames(mobile)
 const promptLayout = await mobile.evaluate(() => {
@@ -998,6 +1052,7 @@ assert.ok(boardSpeedClear, 'the speed badge covered navigation on a phone')
 await mobile.screenshot({ path: OUT + '/board-controls-phone.png' })
 assert.equal((await mobile.locator('#touch').getAttribute('class') || '').includes('dialogue'), false)
 assert.equal(await mobile.locator('#btn-second').isVisible(), true)
+await wakeTools(mobile)
 assert.equal(await mobile.locator('#btn-radio').isVisible(), true)
 assert.equal(await mobile.locator('#btn-cam').isVisible(), true)
 const beforeMobileGas = await mobile.evaluate(() => window.RAFFI_WORLD.getState().player)
@@ -1022,6 +1077,8 @@ assert.ok(
   Math.hypot(afterMobileGas.x - beforeMobileGas.x, afterMobileGas.z - beforeMobileGas.z) > 0.7,
   'nonblocking caption stole mobile throttle'
 )
+assert.equal(await mobile.locator('#btn-exit').isVisible(), false, 'EXIT covers the view while rolling')
+await brakeToStop(mobile)
 assert.equal(await mobile.locator('#btn-exit').isVisible(), true)
 await mobile.evaluate(() => window.RAFFI_WORLD.dismissDialogue())
 await mobile.locator('#btn-exit').tap()
@@ -1079,6 +1136,20 @@ for (const grade of ['dusk', 'night']) {
   await waitGameFrames(mobile)
   await mobile.screenshot({ path: OUT + `/raffi-world-repaint-mobile-${grade}.png` })
 }
+
+// Exercise the real caption queue without waiting for a random street line.
+const notices = await mobile.evaluate(async () => {
+  const { bus } = await import('/world/engine/state.js')
+  window.RAFFI_WORLD.dismissDialogue()
+  bus.emit('dialogue', { text: 'Easy on the brakes.' })
+  bus.emit('toast', 'First cue')
+  bus.emit('toast', 'Last cue')
+  const line = document.querySelector('#subtitle.caption.show #subtitle-text')?.textContent
+  const overlap = !!document.querySelector('#toast.show')
+  window.RAFFI_WORLD.dismissDialogue()
+  return { line, overlap, next: document.querySelector('#toast.show')?.textContent }
+})
+assert.deepEqual(notices, { line: 'Easy on the brakes.', overlap: false, next: 'Last cue' })
 
 await mobileContext.close()
 

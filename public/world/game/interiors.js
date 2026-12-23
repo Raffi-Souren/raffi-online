@@ -6,7 +6,7 @@ import { state, data } from '../engine/state.js'
 import { applyGrade } from '../engine/render.js'
 import { teleportPlayer } from './player.js'
 import { buildAllInteriors } from '../gen/interiors.js'
-import { frontDoor } from './room-core.js'
+import { frontDoor, roomArrival } from './room-core.js'
 
 let deps = null
 let rooms = new Map()
@@ -181,7 +181,8 @@ export function enterInterior(id, options = {}) {
   state.interior = room.spec
   if (deps.world) deps.world.collision = room.collision
 
-  const spawn = options.spawn || sideDoor(room, options.door)?.in || room.spec.spawn
+  const entrance = options.spawn || sideDoor(room, options.door)?.in || room.spec.spawn
+  const spawn = roomArrival(room.spec, entrance, deps.touchPerspective?.() && !options.spawn && !options.door)
   teleportPlayer(spawn.x, spawn.z, spawn.yaw || 0)
 
   if (room.spec.grade) {
@@ -190,7 +191,7 @@ export function enterInterior(id, options = {}) {
     state.grade.blend = 1
     applyGrade(room.spec.grade, 1)
   }
-  deps.onEnter?.(room)
+  deps.onEnter?.(room, spawn !== entrance)
   return true
 }
 
