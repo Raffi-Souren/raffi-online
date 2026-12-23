@@ -65,6 +65,7 @@ test('the plaza is paved from the Court St approach to the loaner and clear thro
     [job.startVehicle.at, { x: 200, z: -294 }, 1.6],
     [{ x: 60, z: -194 }, job.marker, 1.6],
     [{ x: 0, z: -250 }, job.marker, 1.6],
+    [{ x: 220, z: -250 }, job.marker, 1.6],
   ]) {
     assert.equal(moveCircle(collision, a.x, a.z, b.x - a.x, b.z - a.z, radius).hit, false)
   }
