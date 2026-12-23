@@ -569,6 +569,7 @@ function setPaused(paused) {
   } else {
     els.canvas?.focus({ preventScroll: true })
   }
+  if (device.touch) updateHudContext()
 }
 
 function initPauseMenu() {

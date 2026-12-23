@@ -19,6 +19,8 @@ export function createHudContext(cfg = HUD_CONTEXT) {
       const moving = speed > (mode === 'vehicle' ? 1 : 0.6)
       if (moving) stoppedSince = null
       else if (stoppedSince === null) stoppedSince = t
+      // Pausing freezes game time. Don't carry the last street tap out of the menu.
+      if (paused) wakeUntil = -Infinity
       const awake = paused || t < wakeUntil
       const stopped = stoppedSince !== null && t - stoppedSince >= cfg.stop
       return {

@@ -62,3 +62,16 @@ test('the pause menu keeps everything up', () => {
   run(ctx, 0, 20, { speed: 10, mode: 'vehicle' })
   assert.equal(run(ctx, 20, 21, { speed: 10, mode: 'vehicle', paused: true }).secondary, true)
 })
+
+test('closing Pause returns to simple controls even when tapping the view just before pausing', () => {
+  const ctx = createHudContext()
+  const idle = { mode: 'foot', speed: 0 }
+  ctx.update(0, idle)
+  ctx.wake(10)
+  assert.equal(ctx.update(10, idle).secondary, true)
+  assert.equal(ctx.update(10, { ...idle, paused: true }).secondary, true)
+  // Game time does not advance in the menu.
+  assert.deepEqual(ctx.update(10, idle), { secondary: false, phone: true, heat: false, details: false, objective: false })
+  ctx.wake(10)
+  assert.equal(ctx.update(10, idle).secondary, true)
+})

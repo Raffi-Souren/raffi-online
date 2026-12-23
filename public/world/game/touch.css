@@ -235,6 +235,11 @@
 #stick-base.sprint { border-color: #ffe19c; }
 #stick-base.sprint #stick-knob { background: #f4c460c9; }
 
+/* No fading, untappable controls after closing Pause. Keep the requested
+   station visible until the passenger has their music. */
+#hud[data-quiet~="secondary"] #ride-tools #btn-cam,
+#hud[data-quiet~="secondary"]:not(:has(#courier[data-request])) #ride-tools #btn-radio { transition: none; }
+
 /* Station and view share a small strip, separate from the pedals. */
 #ride-tools {
   display: flex;
