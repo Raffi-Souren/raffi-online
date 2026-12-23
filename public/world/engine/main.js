@@ -109,6 +109,7 @@ import { ARCADE, arcadeContext, arcadeStop } from '../game/arcade-core.js'
 import { initLastRecord, raceCabinetContext, lastRecordContext, openFlyerTag, isFlyerTagOpen, requestRace } from '../game/last-record.js'
 import { initArcade } from '../game/arcade.js'
 import { initNewsstand, newsstandContext, updateNewsstand } from '../game/newsstand.js'
+import { initOdettes, odettesSnapshot, stepOdettes } from '../game/odettes.js'
 import { initStorefronts, updateStorefronts, storefrontContext, storefrontsSnapshot } from '../game/storefronts.js'
 import { initShops, shopContext, openShop, hideShop, isShopOpen, updateShops, shopsSnapshot } from '../game/shops.js'
 import { initUpstate, rideTrain, digContext, dig, upstateSnapshot } from '../game/upstate.js'
@@ -1289,6 +1290,7 @@ async function boot() {
     cityRoot: built.root,
     onStart: startMissionPresentation,
   })
+  initOdettes({ scene: gfx.scene, root: world.cityRoot, materials, atlas, small: device.mobile, completed: () => missionSnapshot().completed })
   initPursuit({
     scene: gfx.scene,
     materials,
@@ -1460,6 +1462,7 @@ async function boot() {
     startMissionById,
     confirmMissionBriefing,
     missionSnapshot,
+    odettesSnapshot,
     enterInterior,
     exitInterior,
     interiorSnapshot,
@@ -1995,6 +1998,7 @@ function loop(now) {
       updateFeel(dt)
       updateTransport(dt)
       stepParty(dt)
+      stepOdettes()
       if (nightOn()) updateCityPower(dt, state.player, cam.reducedMotion ? 0 : songPulse())
       if (!world.transitBusy && !state.interior) {
         updateTraffic(dt)

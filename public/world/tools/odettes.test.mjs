@@ -14,6 +14,8 @@ const { buildRoadGraph, buildRoadGeometry } = await import('../gen/roads.js')
 const { layoutAllLots } = await import('../gen/blocks.js')
 const { SHOP_FRONTS } = await import('../gen/shop-rooms.js')
 const { buildShopRow, dayThings, nightThings } = await import('../gen/odettes.js')
+const { SHEET_SIZE, buildSigns, cells, paintSheet, signGeometry } = await import('../gen/odettes-paint.js')
+const { brush, brushWidth } = await import('../gen/brush.js')
 const { CollisionWorld, moveCircle, resolveCircle } = await import('../engine/physics.js')
 const { cutPower, feedDistrict, powerAt, restorePower } = await import('../engine/city-power.js')
 
@@ -193,6 +195,115 @@ test('every light on the block answers to the district grid', t => {
   }
   assert.ok(feedDistrict(district.id, true))
   for (const light of block.atlas.lightSources) assert.equal(powerAt(light.x, light.z), 1)
+})
+
+/** A canvas that only remembers what was asked of it. */
+function sketchpad() {
+  const calls = [], own = {}
+  const ctx = new Proxy(own, {
+    get: (_, key) => key in own ? own[key] : (...args) => { calls.push([key, ...args]) },
+    set: (_, key, value) => { own[key] = value; calls.push(['set', key, value]); return true },
+  })
+  return { calls, canvas: { width: 0, height: 0, getContext: () => ctx }, ctx }
+}
+const signs = signGeometry(landmark, blocks.vertexLighting)
+const { position, uv } = signs.attributes
+/** Each painted panel as its corners and the cell of the sheet it shows, in drawing order. */
+const panels = Array.from({ length: position.count / 4 }, (_, q) => {
+  const at = [0, 1, 2, 3].map(i => new THREE.Vector3().fromBufferAttribute(position, q * 4 + i))
+  const px = [0, 1, 2, 3].map(i => [uv.getX(q * 4 + i) * SHEET_SIZE, (1 - uv.getY(q * 4 + i)) * SHEET_SIZE])
+  const name = Object.keys(cells).find(key => { const [x, y, w, h] = cells[key]; return px.every(([u, v]) => u >= x && u <= x + w && v >= y && v <= y + h) })
+  const normal = at[1].clone().sub(at[0]).cross(at[2].clone().sub(at[0])).normalize()
+  return { name, at, normal, middle: at[0].clone().add(at[2]).multiplyScalar(0.5), index: q * 6 }
+})
+const drawn = when => { const [start, count] = signs.userData[when]; return panels.filter(({ index }) => index >= start && index < start + count).map(({ name }) => name) }
+
+test('every sign has its own place on the one sheet, and nothing on it overlaps', () => {
+  const boxes = Object.entries(cells)
+  for (const [a, [x, y, w, h]] of boxes) {
+    assert.ok(x >= 0 && y >= 0 && x + w <= SHEET_SIZE && y + h <= SHEET_SIZE, `${a} runs off the sheet`)
+    for (const [b, [X, Y, W, H]] of boxes) if (a < b) assert.ok(x + w <= X || X + W <= x || y + h <= Y || Y + H <= y, `${a} and ${b} overlap`)
+    assert.ok(panels.some(({ name }) => name === a), `${a} is painted and never hung`)
+  }
+  assert.ok(panels.every(({ name }) => name), 'every panel shows exactly one cell')
+  assert.ok(signs.index.count / 3 < 80)
+})
+
+test('signs hang flat on something, face the street, and do not block it', () => {
+  const van = landmark.frontage.yard.truck
+  for (const { name, middle, normal, at } of panels) {
+    if (name === 'truck') { assert.ok(Math.abs(middle.x - van.x) < 3 && Math.abs(middle.z - van.z) < 1.2); continue }
+    const back = middle.clone().addScaledVector(normal, -0.6), front = middle.clone().addScaledVector(normal, 0.02)
+    if (name === 'wall') assert.ok(normal.x > 0.99, 'the Regulars face the yard')
+    else if (name === 'kitchen') assert.ok(normal.x > 0.99)
+    else assert.ok(normal.z > 0.9, `${name} faces the street`)
+    assert.ok(front.z < WALK, `${name} leans over the sidewalk`)
+    if (name === 'open' || name.startsWith('gate')) continue
+    const hit = stops(block.group, front.toArray(), back.toArray(), 0.3)
+    assert.ok(hit, `${name} is hung on air`)
+    for (const corner of at) {
+      const seen = stops(block.group, corner.clone().lerp(middle, 0.04).addScaledVector(normal, 0.03).toArray(), corner.clone().lerp(middle, 0.04).addScaledVector(normal, -0.6).toArray(), 0.4)
+      assert.ok(seen && seen.distance > 0.031, `a corner of ${name} is ${seen ? 'inside' : 'off'} its board`)
+    }
+  }
+})
+
+test('gates come down over every opening of the four shops that shut, and never over Odette', () => {
+  for (const row of rows) {
+    const shop = row.shops[0], face = row.z + row.depth / 2
+    for (const o of SHOP_FRONTS[shop].openings) {
+      const gate = panels.find(({ name, middle }) => name === 'gate-' + shop && Math.abs(middle.x - row.x - o.x) < 0.01)
+      assert.equal(!!gate, shop !== 'luncheonette', `${shop} at ${o.x}`)
+      if (!gate) continue
+      const xs = gate.at.map(p => p.x), ys = gate.at.map(p => p.y)
+      assert.ok(Math.max(...xs) - Math.min(...xs) > o.w - 0.01 && Math.max(...ys) - Math.min(...ys) > o.h - 0.01)
+      assert.ok(gate.middle.z < face && gate.middle.z > face - 0.3)
+    }
+  }
+  assert.ok(!drawn('day').some(name => name.startsWith('gate')))
+  assert.ok(drawn('day').includes('truck') && !drawn('night').includes('truck'))
+  for (const name of Object.keys(cells).filter(key => key !== 'truck')) assert.ok(drawn('night').includes(name), name)
+})
+
+test('the paint is one canvas and one mesh, lit by the street and changed only when it has to be', t => {
+  const made = []
+  globalThis.document = { createElement: () => { const pad = sketchpad(); made.push(pad); return pad.canvas } }
+  t.after(() => { delete globalThis.document })
+  const painted = buildSigns(landmark, blocks.vertexLighting, { small: true })
+  t.after(painted.dispose)
+  assert.equal(made.length, 1)
+  assert.equal(made[0].canvas.width, SHEET_SIZE / 2, 'phones carry a quarter of it')
+  assert.ok(painted.mesh.isMesh && painted.mesh.material.isMeshStandardMaterial)
+  assert.equal(painted.mesh.material.emissiveMap, null)
+  assert.equal(painted.mesh.material.emissive.getHex(), 0, 'a painted sign makes no light of its own')
+  const shader = { uniforms: {}, vertexShader: '#include <common>\n#include <begin_vertex>\n#include <project_vertex>', fragmentShader: '#include <common>\n#include <opaque_fragment>' }
+  painted.mesh.material.onBeforeCompile(shader)
+  assert.ok(shader.uniforms.uCut, 'the grid reaches it')
+  painted.show('night')
+  assert.deepEqual([painted.mesh.geometry.drawRange.start, painted.mesh.geometry.drawRange.count], signs.userData.night)
+  const { version } = painted.mesh.material.map
+  assert.equal(painted.repaint(false), false)
+  assert.equal(painted.mesh.material.map.version, version, 'no upload for nothing')
+  const before = made[0].calls.length
+  assert.equal(painted.repaint(true), true)
+  assert.ok(painted.mesh.material.map.version > version)
+  // Only the wall and her own sign are touched.
+  const clips = made[0].calls.slice(before).filter(([key]) => key === 'rect').map(([, ...box]) => box)
+  assert.deepEqual(clips, [cells.wall, cells['sign-luncheonette']])
+})
+
+test('Crate Dig puts a name on the wall that the old sign does not have', () => {
+  const read = (options) => { const { ctx, calls } = sketchpad(); paintSheet(ctx, options); return calls }
+  const old = read({ repainted: false }), now = read({ repainted: true })
+  // Painted on brick at the edge of a yard, the fresh one is a different sign, not a filter over the first.
+  assert.notDeepEqual(now, old)
+  assert.deepEqual(read({ repainted: true }), now, 'the same brush strokes every time')
+  assert.deepEqual(read({ repainted: false }), old)
+  assert.ok(old.length > now.length, 'forty summers is a lot of chips')
+  const moved = []
+  const pen = new Proxy({}, { get: (_, key) => key === 'moveTo' ? (...at) => moved.push(at) : () => {}, set: () => true })
+  brush(pen, 'hummed by Odette', 0, 0, 27, '#fff')
+  assert.ok(moved.length > 14 && brushWidth('hummed by Odette', 27) > brushWidth('hummed', 27))
 })
 
 test('the block takes one lot, and every other lot and street stays where it was', () => {
