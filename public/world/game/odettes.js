@@ -11,11 +11,15 @@ import { MeshBuilder } from '../gen/builder.js'
 import { buildSigns } from '../gen/odettes-paint.js'
 import { dayThings, nightThings } from '../gen/odettes.js'
 import { makeVehicle } from '../gen/vehicles.js'
-import { blockAt, distanceTo, maySwap, sameBlock } from './odettes-core.js'
+import { isDialogueActive } from './dialogue.js'
+import { blockAt, distanceTo, humBetween, maySwap, sameBlock } from './odettes-core.js'
+import { regularSpot } from './regulars.js'
 
 let deps, landmark, signs, bounds
 let things = null, truck = null, shown = null
-let fresh = true, steps = 0
+let fresh = true, steps = 0, hummed = 0
+/** How far a hum gets out of a window. */
+const EARSHOT = 24
 
 /** `completed()` is the save's finished jobs. `root` holds the city, `scene` the cars and people in it. */
 export function initOdettes(options) {
@@ -61,9 +65,21 @@ function dress(want) {
   shown = want
 }
 
+/** Walt's line, from her window, once his record is found. It never competes with a song, a job or a voice. */
+function hum() {
+  const from = hummed
+  hummed = state.time
+  if (!shown.repainted || state.radio.on || state.interior || state.mission.active || isDialogueActive()) return
+  const at = regularSpot('odette')
+  if (!at || Math.hypot(at.x - state.player.x, at.z - state.player.z) > EARSHOT) return
+  for (const note of humBetween(from, state.time)) bus.emit('street-sfx', { id: 'hum', x: at.x, z: at.z, reach: EARSHOT, rate: 2 ** (note / 12) })
+}
+
 /** On the fixed step. The clock is only read twice a second; nothing here needs better. */
 export function stepOdettes() {
-  if (!signs || (++steps % 30 && !fresh)) return
+  if (!signs) return
+  hum()
+  if (++steps % 30 && !fresh) return
   const want = blockAt(currentHour(), deps.completed())
   if (!sameBlock(shown, want)) {
     if (!maySwap({ fresh, indoors: !!state.interior, distance: distanceTo(bounds, state.player) })) return

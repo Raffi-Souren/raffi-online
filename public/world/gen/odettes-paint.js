@@ -12,6 +12,7 @@ import { addStreetPower } from '../engine/city-power.js'
 import { brush } from './brush.js'
 import { MeshBuilder } from './builder.js'
 import { SHOP_FRONTS } from './shop-rooms.js'
+import { HUM } from '../game/odettes-core.js'
 
 /** Laid out on a 2048 sheet. Phones paint the same one at half size. */
 export const SHEET_SIZE = 2048
@@ -32,8 +33,9 @@ const GATE = { x: -3.25, y: 0.27, w: 6.5, h: 2.5 }
 const NIGHT_SHOPS = ['keys', 'tailor', 'cobbler', 'florist']
 
 const INK = '#1f2b2b', BONE = '#f1e6cb', GOLD = '#e0a83c', RED = '#b03a29', TEAL = '#2f6a63'
-/** The five notes Walt could not get right until somebody hummed them back: white keys, counted from the first C. */
-export const HUMMED = [16, 18, 20, 19, 17]
+/** The keys under Walt's line, on a keyboard that starts at C and has its E at 16. Halves are the black ones. */
+const SCALE = [0, 0.5, 1, 1.5, 2, 3, 3.5, 4, 4.5, 5, 5.5, 6]
+export const HUMMED = [...new Set(HUM.map(({ note }) => 14 + Math.floor((note + 4) / 12) * 7 + SCALE[(note + 4) % 12]))]
 
 const mix = (a, b, t) => '#' + [1, 3, 5].map(i => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t).toString(16).padStart(2, '0')).join('')
 
@@ -123,7 +125,7 @@ function paintWall(ctx, fresh) {
     const top = 580, keys = 40, k = (w - 96) / keys
     fill(dark, 44, top - 9, w - 88, h - top - 38)
     for (let i = 0; i < keys; i++) fill(fresh && HUMMED.includes(i) ? gold : cream, 48 + i * k + 2, top, k - 4, h - top - 56)
-    for (let i = 0; i < keys - 1; i++) if (![2, 6].includes(i % 7)) fill(dark, 48 + (i + 1) * k - k * 0.3, top - 2, k * 0.6, 21)
+    for (let i = 0; i < keys - 1; i++) if (![2, 6].includes(i % 7)) fill(fresh && HUMMED.includes(i + 0.5) ? gold : dark, 48 + (i + 1) * k - k * 0.3, top - 2, k * 0.6, 21)
 
     if (fresh) {
       say('hummed by Odette', 1770, 476, 27, cream, { slant: 0.2, weight: 0.14, nib: 0.6, fit: 330 })

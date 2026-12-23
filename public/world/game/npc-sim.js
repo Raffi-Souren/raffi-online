@@ -289,7 +289,8 @@ export function updateNpcSim(dt, ctx = {}) {
     const chatting = speaker && a.activity?.id === speaker && !threat
     let activityPlan = chatting
       ? { verb: 'talk', target: 'raf', x: a.x, z: a.z, yaw: Math.atan2(state.player.x - a.x, state.player.z - a.z) }
-      : a.activity && !threat ? planActivity(a.activity, a.activityState, a, dt, vehicles) : null
+      : a.activity && !threat ? planActivity(a.activity, a.activityState, a, dt, vehicles, hour) : null
+    if (activityPlan?.carries !== undefined) a.mesh.userData.carriedItem = activityPlan.carries
     if (!chatting && activityPlan && a.activity.social && state.mode === 'foot' && !state.interior) {
       const dx = a.x - state.player.x, dz = a.z - state.player.z, distance = Math.hypot(dx, dz)
       if (distance < 1.3) activityPlan = { verb: 'walk', target: a.activity.id + ':make-room', x: a.x + (distance > 0.01 ? dx / distance : 1) * 0.9, z: a.z + (distance > 0.01 ? dz / distance : 0) * 0.9 }

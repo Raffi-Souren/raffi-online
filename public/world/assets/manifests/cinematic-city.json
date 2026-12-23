@@ -93,8 +93,8 @@
     {
       "path": "engine/character-accessories.js",
       "art": "Handheld phone geometry",
-      "bytes": 2674,
-      "sha256": "a2ad7a0726dbd6a8c4aa4f19f1faa9bc77c844fa62d8860ed80cada0afadae06"
+      "bytes": 3304,
+      "sha256": "0a7b5d37b6bacd93518795acb0afff0c6cd61bf7f500973307aac4d6a93c8324"
     }
   ]
 }

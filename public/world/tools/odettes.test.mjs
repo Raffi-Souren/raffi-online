@@ -16,6 +16,7 @@ const { SHOP_FRONTS } = await import('../gen/shop-rooms.js')
 const { buildShopRow, dayThings, nightThings } = await import('../gen/odettes.js')
 const { SHEET_SIZE, buildSigns, cells, paintSheet, signGeometry } = await import('../gen/odettes-paint.js')
 const { brush, brushWidth } = await import('../gen/brush.js')
+const { withinHours } = await import('../game/regulars-core.js')
 const { CollisionWorld, moveCircle, resolveCircle } = await import('../engine/physics.js')
 const { cutPower, feedDistrict, powerAt, restorePower } = await import('../engine/city-power.js')
 
@@ -263,6 +264,50 @@ test('gates come down over every opening of the four shops that shut, and never 
   assert.ok(!drawn('day').some(name => name.startsWith('gate')))
   assert.ok(drawn('day').includes('truck') && !drawn('night').includes('truck'))
   for (const name of Object.keys(cells).filter(key => key !== 'truck')) assert.ok(drawn('night').includes(name), name)
+})
+
+test('Odette is in plain sight at her window, and the crossword has two chairs', () => {
+  const { people } = load('regulars')
+  const at = id => people.find(person => person.id === id).posts[0]
+  const odette = at('odette'), deli = rows.at(-1), hatch = SHOP_FRONTS.luncheonette.openings.find(o => o.hatch)
+  assert.deepEqual([odette.from, odette.to], [6, 24])
+  assert.ok(Math.abs(odette.x - deli.x - hatch.x) < 0.1)
+  // From the counter, from the curb and from across the street, day and night.
+  for (const eye of [[odette.x, 1.6, 92.1], [odette.x + 1, 1.6, 95.5], [odette.x - 2, 1.7, 107]]) {
+    for (const group of [block.group, day.group, night.group]) assert.equal(stops(group, eye, [odette.x, 1.55, odette.z + 0.2], Math.hypot(eye[0] - odette.x, eye[2] - odette.z) - 0.3), undefined, `from ${eye}`)
+  }
+  assert.ok(Math.hypot(0, 92.05 - odette.z) < load('regulars').talkRadius, 'close enough to talk over the counter')
+  const table = yard.tables.find(({ things }) => things?.some(([, , what]) => what === 'crossword'))
+  for (const [i, id] of ['dez', 'pearl'].entries()) {
+    const post = at(id), [dx, dz, turn] = table.seats[i]
+    assert.equal(post.pose, 'sit')
+    assert.ok(post.from >= 6 && post.to <= 19 && post.fixed)
+    // Seated, the hips are a quarter of a metre behind the feet and over the chair.
+    const hips = [post.x - Math.sin(post.yaw) * 0.25, post.z - Math.cos(post.yaw) * 0.25]
+    assert.ok(Math.hypot(hips[0] - table.x - dx, hips[1] - table.z - dz) < 0.05, id)
+    assert.ok(Math.abs(Math.sin(post.yaw + turn)) < 0.01 && Math.cos(post.yaw + turn) > 0.99, `${id} sits the way the chair faces`)
+  }
+})
+
+test('Dusty has a clear way from the tailgate to the side door, and Cal to the window and the flowers', () => {
+  const { streetWalks } = load('npcs'), van = yard.truck
+  const parked = new CollisionWorld()
+  parked.addAll([...streets.solids, ...block.solids, { type: 'box', x: van.x, z: van.z, hx: 2.95, hz: 1.12, height: 3, tag: 'vehicle' }])
+  for (const id of ['yard-shift', 'bedford-bins']) {
+    const { points } = streetWalks.find(walk => walk.id === id)
+    for (const hour of [12, 22]) {
+      const stops = points.filter(({ hours }) => !hours || withinHours(hour, ...hours))
+      assert.ok(stops.length > 1)
+      stops.forEach((from, i) => {
+        const to = stops[(i + 1) % stops.length]
+        assert.equal(moveCircle(parked, from.x, from.z, to.x - from.x, to.z - from.z, 0.4).hit, false, `${id} at ${hour}: ${from.x},${from.z} to ${to.x},${to.z}`)
+      })
+    }
+  }
+  const [pallet, , door] = streetWalks.find(({ id }) => id === 'yard-shift').points
+  assert.ok(Math.hypot(pallet.x - yard.pallet.x, pallet.z - yard.pallet.z) < 1.5 && Math.hypot(door.x - yard.door.x, door.z - yard.door.z) < 1)
+  // Cal keeps to the shop side, so the measured walk past him stays yours.
+  for (const { z } of streetWalks.find(({ id }) => id === 'bedford-bins').points) assert.ok(z < 96.2 - BODY - 0.4)
 })
 
 test('the paint is one canvas and one mesh, lit by the street and changed only when it has to be', t => {

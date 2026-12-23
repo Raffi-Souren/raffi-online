@@ -10,12 +10,15 @@ globalThis.screen = { width: 1280, height: 720 }
 const paper = new Proxy({}, { get: () => () => {}, set: () => true })
 globalThis.document = { createElement: () => ({ width: 0, height: 0, getContext: () => paper }) }
 
-const { OPEN, SHUT, SWAP_AT, blockAt, distanceTo, maySwap, sameBlock } = await import('../game/odettes-core.js')
+const { HUM, OPEN, SHUT, SWAP_AT, blockAt, distanceTo, humBetween, maySwap, sameBlock } = await import('../game/odettes-core.js')
 const { initOdettes, odettesSnapshot, stepOdettes } = await import('../game/odettes.js')
+const { initRegulars } = await import('../game/regulars.js')
+const { strutLoop } = await import('../game/blackout-core.js')
+const { SONG } = await import('../game/set-time-song.js')
 const { actorCollisionBodies } = await import('../engine/actor-collisions.js')
 const { CollisionWorld, moveCircle } = await import('../engine/physics.js')
 const { bus, data, query, state } = await import('../engine/state.js')
-for (const key of ['npcs', 'world', 'blocks', 'vehicles']) data[key] = JSON.parse(readFileSync(new URL(`../data/${key}.json`, import.meta.url)))
+for (const key of ['npcs', 'world', 'blocks', 'vehicles', 'regulars', 'radio']) data[key] = JSON.parse(readFileSync(new URL(`../data/${key}.json`, import.meta.url)))
 const { yard } = data.world.landmarks.find(({ id }) => id === 'odettes').frontage
 
 test('open from six to seven by the clock, and Crate Dig is the only job that changes it', () => {
@@ -116,4 +119,49 @@ test('the parked truck keeps people out of itself and leaves the walk, the palle
   const { hx, hz } = bodies[0], { apron } = yard
   assert.ok(yard.truck.x - hz > apron.x - apron.w / 2 && yard.truck.x + hz < apron.x + apron.w / 2, 'length')
   assert.ok(yard.truck.z - hx > apron.z - apron.d / 2 && yard.truck.z + hx < apron.z + apron.d / 2, 'width')
+})
+
+test('what she hums is Walt’s own part, one note at a time', () => {
+  const keys = strutLoop('keys').filter(({ beat }) => beat < 8), pitch = hz => Math.round(12 * Math.log2(hz / 440) + 69) - SONG.key
+  assert.equal(HUM.length, 8)
+  for (const { beat, note } of HUM) {
+    // The record swings its off beats; the notes and their order are what she remembers.
+    const chord = keys.filter(hit => Math.abs(hit.beat - beat) < 0.1)
+    assert.ok(chord.length, `he plays at ${beat}`)
+    assert.ok(chord.some(hit => [hit.hz].flat().some(hz => (pitch(hz) - note) % 12 === 0)), `note ${note} is in his chord at ${beat}`)
+  }
+  // Every note once a round, however the frames fall.
+  for (const step of [1 / 60, 1 / 30, 0.25]) {
+    const heard = []
+    for (let i = 0; i * step < 20; i++) heard.push(...humBetween(100 + i * step, 100 + (i + 1) * step))
+    const tune = HUM.map(({ note }) => note).join()
+    assert.ok((heard.join() + ',' + heard.join()).includes(tune), heard.join())
+    assert.ok(heard.length >= 8 && heard.length <= 9, 'then she stops for a while')
+  }
+  assert.deepEqual(humBetween(5, 5), [])
+  assert.deepEqual(humBetween(5, 900), [], 'a loaded save does not play an hour of humming at once')
+})
+
+test('she hums once the record is found, near her window, and never over a song, a job or a room', () => {
+  const heard = [], off = bus.on('street-sfx', sound => heard.push(sound))
+  const { scene, completed, wait } = street(21, ['crate-dig'])
+  initRegulars({ scene, atlas: { uv: () => [0, 0, 1, 1], uvAt: (_, u, v) => [u, v] }, materials: { actor: new THREE.MeshBasicMaterial() } })
+  const listen = () => { heard.length = 0; for (let i = 0; i < 60 * 21; i++) { state.time += 1 / 60; wait(1) } return heard.length }
+  Object.assign(state.player, { x: -57, z: 96 })
+  assert.ok(listen() >= 8)
+  const [note] = heard
+  assert.equal(note.id, 'hum')
+  assert.ok(data.radio.sfx.hum && note.reach <= 24 && note.x === -57.25)
+  for (const [key, on, rest] of [['radio', { on: true }, { on: false }], ['mission', { active: 'escort' }, { active: null }]]) {
+    Object.assign(state[key], on)
+    assert.equal(listen(), 0, key)
+    Object.assign(state[key], rest)
+  }
+  state.player.x = -20
+  assert.equal(listen(), 0, 'out of earshot')
+  state.player.x = -57
+  completed.length = 0
+  bus.emit('save-loaded', {})
+  assert.equal(listen(), 0, 'before Crate Dig nobody knows it was her')
+  off?.()
 })
