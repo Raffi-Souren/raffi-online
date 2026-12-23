@@ -40,3 +40,13 @@ test('only the same-origin parent may return from the currently open quest', () 
     assert.equal(isCrateQuestReturn({ ...event, data }, parent, origin, true), false)
   }
 })
+
+test('first Crate Dig starts in pixels but resumed, completed and standalone jobs keep their 3D entrance', async () => {
+  const { firstCrateDig } = await import('../game/crate-quest-core.js')
+  const ask = (completed, id = 'crate-dig', host = true) => firstCrateDig(id, new Set(completed), host)
+  assert.equal(ask(['deal-clock']), true)
+  assert.equal(ask(['deal-clock', 'crate-quest']), false)
+  assert.equal(ask(['deal-clock', 'crate-dig']), false, 'older saves might have skipped the hunt')
+  assert.equal(ask(['deal-clock'], 'crate-dig', false), false, 'no React host in standalone mode')
+  assert.equal(ask([], 'deal-clock'), false)
+})

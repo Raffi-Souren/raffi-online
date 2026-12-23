@@ -10,7 +10,7 @@ globalThis.matchMedia = () => ({ matches: false })
 const { state, data } = await import('../engine/state.js')
 const { buildInterior } = await import('../gen/interiors.js')
 const { sheet } = await import('../gen/b-side-print.js')
-const { cam, initCamera, setCameraMode, updateCamera } = await import('../engine/camera.js')
+const { cam, initCamera, setCameraMode, updateCamera, alignShopView, movementBasis } = await import('../engine/camera.js')
 const { resolveCircle, slideCircle } = await import('../engine/physics.js')
 for (const key of ['world', 'blocks', 'crate', 'missions']) {
   data[key] = JSON.parse(readFileSync(new URL('../data/' + key + '.json', import.meta.url)))
@@ -89,4 +89,33 @@ test('both aisles are reachable but the bins, counter and store walls stay solid
     assert.ok(Math.abs(walk(0, 0, 0, sign * 10).z) < shop.bounds.maxZ)
   }
   assert.ok(walk(counter.room.x, counter.room.z, 0, -3).z > -5)
+})
+
+test('a forward press at either B-Side entrance follows the aisle immediately, even mid-orbit', () => {
+  for (const entrance of [shop.spawn, shop.doors[0].in]) {
+    for (const aspect of [375 / 507, 1280 / 720]) {
+      state.interior = null
+      state.mode = 'foot'
+      const p = Object.assign(state.player, { x: -60, z: 112, y: 0, yaw: 0, speed: 0 })
+      initCamera(aspect)
+      setCameraMode('chase')
+      cam.currentYaw = 0
+      cam.desiredYaw = Math.PI / 2
+      cam.orbitHold = 1
+      cam.target.set(p.x, 1.45, p.z)
+      state.interior = shop
+      Object.assign(p, entrance)
+      alignShopView()
+      assert.equal(cam.target.x, p.x)
+      assert.equal(cam.target.z, p.z)
+      for (let i = 0; i < 10; i++) {
+        updateCamera(0.1, p, { x: 0, z: 0 }, aspect, collision)
+        const { fx, fz } = movementBasis()
+        assert.ok(Math.abs(fx) < .01 && fz * Math.cos(entrance.yaw) > .99, JSON.stringify({ i, fx, fz }))
+        assert.ok(Math.abs(cam.target.x - p.x) < .01, 'the follow spring stays in the aisle')
+        p.speed = 2
+        p.z += .2 * fz
+      }
+    }
+  }
 })
