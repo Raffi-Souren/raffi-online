@@ -1154,6 +1154,7 @@ body:has(#crib-garage[open]) #side-activities {
 .phone-row[aria-pressed="true"] span { color: #005f53; font-weight: 650; }
 #phone-panel .phone-off { position: absolute; top: 8px; right: 16px; width: auto; padding: 0 10px; border: 0; color: var(--phone-teal); }
 #phone-panel .phone-off::after { display: none; }
+#phone-panel .phone-badco:enabled,
 #phone-panel[data-phone-app="river"] .phone-row:enabled:first-of-type { margin-top: 9px; padding: 12px 26px 12px 12px; background: #fff0cb; border: none; border-radius: 12px; }
 #phone-panel:is([data-phone-app="cars"], [data-phone-app="races"]) .phone-row { min-height: 44px; padding-block: 9px; font-variant-numeric: tabular-nums; }
 #phone-panel:is([data-phone-app="cars"], [data-phone-app="races"]) .phone-row:first-of-type { padding-left: 21px; color: var(--phone-teal); }
