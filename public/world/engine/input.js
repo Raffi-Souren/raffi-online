@@ -56,6 +56,7 @@ const keyMap = {
   ShiftLeft: 'run', ShiftRight: 'run',
   Space: 'space',
   KeyE: 'action', Enter: 'action',
+  Digit1: 'replyFirst', Digit2: 'replySecond',
   KeyF: 'second',
   KeyJ: 'punch',
   KeyK: 'jump',

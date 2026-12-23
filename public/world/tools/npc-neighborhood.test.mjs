@@ -29,3 +29,34 @@ test('coffee errand waits at curb for a real vehicle body then crosses after it 
 test('idle overlapping pedestrian bodies settle apart without adding people',()=>{
   setup();advance(2);const actors=npcActivitySnapshot();for(let i=0;i<actors.length;i++)for(let j=i+1;j<actors.length;j++)assert.ok(Math.hypot(actors[i].x-actors[j].x,actors[i].z-actors[j].z)>.77,`overlap ${actors[i].id}/${actors[j].id}`);assert.equal(actors.length,16);disposeNpcSim()
 })
+
+test('a street conversation turns only the chosen friend, then gives the conversation back to the pair', async () => {
+  const { neighborContext } = await import('../game/npc-sim.js')
+  const { startConversation } = await import('../game/neighbor-chat.js')
+  const { advanceDialogue, dismissDialogue } = await import('../game/dialogue.js')
+  setup()
+  try {
+    Object.assign(state.player, { x: -77, z: 109.12, yaw: -.33, speed: 3 })
+    advance(1)
+    assert.equal(neighborContext(), null)
+    state.player.speed = 0
+    const context = neighborContext()
+    assert.equal(context?.key, 'E')
+    assert.equal(context?.prompt, 'TALK · VIC')
+    const actor = context.target
+    const cursor = actor.activityState.index
+    startConversation(actor, 14, 0)
+    advance(2)
+    assert.deepEqual(npcActivitySnapshot().filter(a => a.target === 'raf').map(a => a.activity), ['record-friends-b'])
+    assert.equal(actor.activityState.index, cursor)
+    const facing = Math.atan2(state.player.x - actor.x, state.player.z - actor.z)
+    assert.ok(Math.cos(facing - actor.yaw) > .98)
+    advanceDialogue()
+    advance(1)
+    assert.notEqual(actor.target, 'raf')
+    assert.equal(actor.verb, 'talk')
+  } finally {
+    dismissDialogue()
+    disposeNpcSim()
+  }
+})
