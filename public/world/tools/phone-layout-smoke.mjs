@@ -5,6 +5,7 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
 import { chromium } from 'playwright'
+import { checkDriveAudio } from './drive-audio-render.mjs'
 import { brakeToStop, wakeTools } from './touch-journey.mjs'
 
 const out = process.env.RAFFI_SMOKE_OUT || '/tmp/raffi-phone-layout'
@@ -398,6 +399,7 @@ async function checkKeyboard(car) {
     await pc.locator('#phone-close').waitFor()
     await pc.keyboard.press('Escape')
     await pc.locator('#phone').waitFor({ state: 'hidden' })
+    assert.doesNotMatch(await pc.locator('#toast').textContent(), /run captured|not enough replay data/i)
     await pc.keyboard.down('Shift')
     await pc.keyboard.down('w')
     await pc.waitForFunction(() => window.city.player.speed > 3)
@@ -433,6 +435,7 @@ async function checkKeyboard(car) {
     await pc.locator('#desktop-pause').click()
     await pc.locator('[data-pause="resume"]').click()
     await pc.waitForFunction(() => !window.city.paused)
+    await checkDriveAudio(pc, out)
     assert.deepEqual(errors, [])
   } catch (error) {
     await pc.screenshot({ path: out + '/desktop-failure.png' }).catch(() => {})

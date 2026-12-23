@@ -121,14 +121,22 @@ export function feelProp(collider, normalX, normalZ, impact, driven = false) {
 }
 
 /** A car's speed into a wall or another body, from stepVehicle's lastImpact. */
-export function feelCarImpact(impact, vehicle, struck = false) {
+export function feelCarImpact(impact, vehicle, struck = false, incoming = null) {
   if (!(impact > 2)) return
   const now = state.time
   if (recent(feelState.lastImpactEvent, now, 0.35)) return
   feelState.lastImpactEvent = { impact, time: now }
   feelState.events++
   shake(Math.max(0.05, Math.min(0.6, impact * 0.05)))
-  bus.emit('impact', { kind: 'car', speed: impact, struck })
+  // The incoming normal points toward the hitter. For a self-inflicted
+  // impact the hull solver's normal points away from the surface.
+  const dx = incoming?.x ?? -(vehicle?.lastNormalX || 0)
+  const dz = incoming?.z ?? -(vehicle?.lastNormalZ || 0)
+  bus.emit('impact', {
+    kind: 'car', speed: impact, struck, dx, dz, yaw: vehicle?.yaw || 0,
+    metal: struck || vehicle?.lastCollider?.tag === 'vehicle',
+    mass: vehicle?.handling?.mass,
+  })
   if (vehicle && impact > 4 && motionAllowed()) {
     bus.emit('impact-dust', vehicle)
   }

@@ -107,6 +107,7 @@
         ]
       ],
       "sound": {
+        "voice": "city",
         "idleHz": 36,
         "speedHz": 3.5,
         "throttleHz": 8,
@@ -190,7 +191,16 @@
           "#4A4E52",
           "#3A3E42"
         ]
-      ]
+      ],
+      "sound": {
+        "voice": "city",
+        "idleHz": 43,
+        "speedHz": 4.4,
+        "throttleHz": 12,
+        "cutoff": 410,
+        "gain": 0.034,
+        "wave": "sawtooth"
+      }
     },
     "coupe-sport": {
       "label": "Low sports coupe",
@@ -272,6 +282,7 @@
         "bodyStyle": "sport"
       },
       "sound": {
+        "voice": "tuned",
         "idleHz": 52,
         "speedHz": 5.4,
         "throttleHz": 18,
@@ -350,7 +361,16 @@
           "#7A4A2E",
           "#5E3823"
         ]
-      ]
+      ],
+      "sound": {
+        "voice": "city",
+        "idleHz": 33,
+        "speedHz": 3.2,
+        "throttleHz": 7,
+        "cutoff": 260,
+        "gain": 0.036,
+        "wave": "sawtooth"
+      }
     },
     "van": {
       "label": "Panel van",
@@ -428,6 +448,7 @@
         ]
       },
       "sound": {
+        "voice": "diesel",
         "idleHz": 32,
         "speedHz": 3.0,
         "throttleHz": 7,
@@ -508,6 +529,7 @@
         ]
       ],
       "sound": {
+        "voice": "touring",
         "idleHz": 29,
         "speedHz": 2.8,
         "throttleHz": 6,
@@ -593,6 +615,7 @@
         ]
       },
       "sound": {
+        "voice": "diesel",
         "idleHz": 22,
         "speedHz": 2.1,
         "throttleHz": 4,
@@ -665,6 +688,15 @@
       "routeBoard": {
         "chance": 1.0,
         "color": "#FFB03A"
+      },
+      "sound": {
+        "voice": "diesel",
+        "idleHz": 21,
+        "speedHz": 1.9,
+        "throttleHz": 4,
+        "cutoff": 165,
+        "gain": 0.061,
+        "wave": "sawtooth"
       }
     },
     "grand-tourer": {
@@ -752,7 +784,16 @@
           "#4A1E2C",
           "#2E121C"
         ]
-      ]
+      ],
+      "sound": {
+        "voice": "touring",
+        "idleHz": 46,
+        "speedHz": 4.9,
+        "throttleHz": 15,
+        "cutoff": 530,
+        "gain": 0.05,
+        "wave": "sawtooth"
+      }
     },
     "skateboard": {
       "$comment": "Crib mobility option. The rider stays visible and the board uses the same arcade step as cars with a smaller collision circle.",
@@ -936,7 +977,16 @@
           "#ECEEF1",
           "#16181D"
         ]
-      ]
+      ],
+      "sound": {
+        "voice": "touring",
+        "idleHz": 41,
+        "speedHz": 4.3,
+        "throttleHz": 14,
+        "cutoff": 450,
+        "gain": 0.048,
+        "wave": "sawtooth"
+      }
     },
     "yellow-cab": {
       "label": "NYC yellow cab",
@@ -998,6 +1048,7 @@
         "taxi": true
       },
       "sound": {
+        "voice": "city",
         "idleHz": 39,
         "speedHz": 3.7,
         "throttleHz": 11,
@@ -1070,6 +1121,7 @@
         "rideshare": true
       },
       "sound": {
+        "voice": "quiet",
         "idleHz": 29,
         "speedHz": 2.9,
         "throttleHz": 6,
@@ -1142,6 +1194,7 @@
         "rideshare": true
       },
       "sound": {
+        "voice": "quiet",
         "idleHz": 31,
         "speedHz": 2.8,
         "throttleHz": 7,
@@ -1216,6 +1269,7 @@
         "stripe": "#234439"
       },
       "sound": {
+        "voice": "tuned",
         "idleHz": 63,
         "speedHz": 6.2,
         "throttleHz": 25,
@@ -1301,6 +1355,7 @@
         "delivery": true
       },
       "sound": {
+        "voice": "diesel",
         "idleHz": 24,
         "speedHz": 2.4,
         "throttleHz": 4,

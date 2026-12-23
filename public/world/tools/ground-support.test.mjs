@@ -447,6 +447,24 @@ test('both generated stair profiles follow the mesh rotation and omitted stairs 
   assert.deepEqual(absent.colliders.map(c => c.tag), ['building'])
 })
 
+test('rolling sound counts only tires on the actual sidewalk, including at the garage cut', () => {
+  const world = new CollisionWorld()
+  world.addAll(buildRoadGeometry(makeBuilderSet({}, atlas), atlas, graph, data.world))
+  const v = { ...car(), yaw: Math.PI / 2 }
+  const underTires = (x, z) => {
+    Object.assign(v, { x, z })
+    settleChassis(v, world, 1 / 60)
+    return v.pavement
+  }
+  assert.equal(underTires(-460, -145), 0)
+  assert.equal(underTires(-460, -148.5), .5)
+  assert.equal(underTires(-460, -150), 1)
+  assert.equal(underTires(-472, -150), 0)
+  assert.equal(underTires(-400, -145), 0)
+  world.add({ type: 'ramp', tag: 'stoop', x: -400, z: -145, w: 8, d: 8, baseHeight: .22, h: 0 })
+  assert.equal(underTires(-400, -145), 0)
+})
+
 test('curb lips support both sides of each road without filling garage cuts, junctions or travel lanes', () => {
   const world = new CollisionWorld()
   world.addAll(buildRoadGeometry(makeBuilderSet({}, atlas), atlas, graph, data.world))
