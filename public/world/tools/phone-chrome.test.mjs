@@ -1,0 +1,49 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import test from 'node:test'
+import * as rules from '../game/touch-controls-core.js'
+
+const css = readFileSync(new URL('../game/touch.css', import.meta.url), 'utf8')
+
+test('the short phone title leaves room for both start buttons without the desktop spacer', () => {
+  const compact = css.split('@media (pointer: coarse) and (max-height: 620px)')[1]?.split('@media')[0] || ''
+  assert.match(compact, /#boot-inner\s*\{[^}]*padding-top:\s*0/)
+  assert.match(compact, /#boot-start, #boot-continue\s*\{[^}]*min-height:\s*44px/)
+})
+
+test('a two-line phone goal stays above the map and a chase interrupts and restores it', () => {
+  const goal = 'CHOOSE A RIDE OR TAKE THE SUBWAY'
+  assert.match(css.match(/#objective\s*\{[^}]*line-clamp[^}]*\}/)?.[0] || '', /line-clamp:\s*2/)
+  assert.equal(rules.streetObjective(goal, 0, false), goal)
+  assert.match(rules.streetObjective(goal, 2, false), /out of sight/i)
+  assert.match(rules.streetObjective(goal, 3, true), /repaint/i)
+  assert.equal(rules.streetObjective('GO TO · CRATE DIG', 0, true), 'GO TO · CRATE DIG')
+})
+
+test('park instructions match the touch buttons while keyboard directions remain available', async () => {
+  const { parkWords } = await import('../game/sports-core.js')
+  const serve = 'Your serve · Space or SWING'
+  assert.equal(parkWords(serve, true), 'Your serve · Tap Swing')
+  assert.equal(parkWords(serve, false), serve)
+  const tennis = JSON.parse(readFileSync(new URL('../data/sports.json', import.meta.url))).sports.tennis
+  assert.doesNotMatch(parkWords(tennis.description, true), /Space|[EQ] \//)
+  assert.equal(parkWords('Opponent serves shortly', true), 'Opponent serves shortly')
+})
+
+test('the phone shop entrance leaves room for the camera, the exit and the nearest rack or chair', async () => {
+  const { frontDoor, roomArrival } = await import('../game/room-core.js')
+  const { interiors } = JSON.parse(readFileSync(new URL('../data/world.json', import.meta.url)))
+  const saved = { x: 2, z: 1, yaw: 0 }
+  for (const room of interiors) {
+    assert.equal(roomArrival(room, room.spawn, false), room.spawn)
+    assert.equal(roomArrival(room, saved, true), saved)
+    const at = roomArrival(room, room.spawn, true)
+    if (['barber', 'thrift'].includes(room.id)) {
+      assert.ok(room.bounds.maxZ - at.z > 5)
+      assert.equal(at.yaw, room.spawn.yaw)
+      const door = frontDoor(room)
+      assert.ok(Math.hypot(door.x - at.x, door.z - at.z) < door.radius)
+      for (const spot of room.spots) assert.ok(Math.hypot(spot.x - at.x, spot.z - at.z) > spot.radius)
+    } else assert.equal(at, room.spawn)
+  }
+})

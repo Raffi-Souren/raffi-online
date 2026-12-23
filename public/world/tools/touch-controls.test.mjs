@@ -38,11 +38,11 @@ test('a mission prompt, a blocking line, transit and a mounted ride show only th
     { action: true, jump: true, slide: true, punch: true })
 })
 
-test('touch captions take priority over notices except in a race with room for both', () => {
+test('touch captions take priority over notices even during a race', () => {
   const context = { blocking: false, touch: true, shortPortrait: false, race: false }
   assert.equal(deferNotice(context), true)
   assert.equal(deferNotice({ ...context, touch: false }), false)
-  assert.equal(deferNotice({ ...context, race: true }), false)
+  assert.equal(deferNotice({ ...context, race: true }), true)
   assert.equal(deferNotice({ ...context, race: true, shortPortrait: true }), true)
   assert.equal(deferNotice({ ...context, touch: false, blocking: true }), true)
 })

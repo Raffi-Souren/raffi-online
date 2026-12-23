@@ -275,12 +275,12 @@ test('a deliberate tap wakes the moving HUD but a drag, pinch or cancellation ke
   finger('pointermove', 1, 3)
   assert.match(move(.1), /secondary/)
   finger('pointerup', 1, 3)
-  assert.equal(move(.1), undefined)
+  assert.equal(move(.1), 'heat', 'a tap reveals the tools but never an empty Heat meter')
   assert.match(move(5), /secondary/)
   // Pointer one is already holding the stick, outside the view.
   finger('pointerdown', 2)
   finger('pointerup', 2)
-  assert.equal(move(.1), undefined)
+  assert.equal(move(.1), 'heat', 'a tap reveals the tools but never an empty Heat meter')
 })
 
 test('blur, rotation and hiding clear controls and stale pointer moves cannot rearm them', () => {

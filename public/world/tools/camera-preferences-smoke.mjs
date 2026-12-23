@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
 import { chromium } from 'playwright'
+import { brakeToStop } from './touch-journey.mjs'
 const base = process.env.RAFFI_WORLD_URL || 'http://127.0.0.1:3081/world/index.html'
 const out = process.env.RAFFI_SMOKE_OUT || '/tmp/raffi-camera-preferences'
 await fs.mkdir(out, { recursive: true })
@@ -18,7 +19,10 @@ try {
     await page.evaluate(async () => {
       window.cameraTest = { ...(await import('/world/engine/state.js')), ...(await import('/world/engine/camera.js')) }
     })
-    await page.locator('#game-question').click()
+    if (mobile) {
+      await page.locator('#btn-pause').tap()
+      await page.locator('[data-pause="cheats"]').tap()
+    } else await page.locator('#game-question').click()
     await page.locator('#cheat-code').fill('WHIP')
     await page.locator('#cheat-form button').click()
     await page.locator('#cheat-close').click()
@@ -40,8 +44,10 @@ try {
     assert.ok(pose.dot > 0.99)
     assert.equal(pose.reduced, true)
     await page.screenshot({ path: `${out}/${mobile ? 'phone' : 'desktop'}-hood.png` })
-    if (mobile) await page.locator('#btn-exit').tap()
-    else await page.keyboard.press('e')
+    if (mobile) {
+      await brakeToStop(page)
+      await page.locator('#btn-exit').tap()
+    } else await page.keyboard.press('e')
     await page.waitForFunction(() => cameraTest.state.mode === 'foot')
     await page.waitForTimeout(450)
     assert.ok(await page.evaluate(() => cameraTest.cam.camera.position.y - cameraTest.state.player.y > 2))

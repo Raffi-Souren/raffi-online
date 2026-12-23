@@ -1,0 +1,44 @@
+/* Trade the objective for a single race cue until the car finishes.
+   Leave two tap targets on the right. The rest of the card returns for
+   results, including the exact time, Retry and Free drive. */
+body:has(#touch:not(.hidden)) #side-activities:has(#hicks:not([hidden])) {
+  top: calc(8px + var(--safe-t));
+  left: calc(8px + var(--safe-l));
+  right: auto;
+  width: min(278px, calc(100vw - 112px - var(--safe-l) - var(--safe-r)));
+  max-width: none;
+  transform: none;
+  gap: 0;
+  grid-template-columns: minmax(0, 1fr);
+  pointer-events: none;
+}
+#hicks .race-line { display: none; }
+body:has(#touch:not(.hidden)) #side-activities #hicks:not([hidden]) {
+  display: block;
+  width: 100%;
+  padding: 5px 6px;
+}
+body:has(#touch:not(.hidden)) #hicks:not([data-stage=finish], [data-stage=miss]) {
+  height: 30px;
+  border-width: 1px;
+}
+body:has(#touch:not(.hidden)) #hicks:not([data-stage=finish], [data-stage=miss]) > :not(.race-line) {
+  display: none;
+}
+body:has(#touch:not(.hidden)) #hicks:not([data-stage=finish], [data-stage=miss]) .race-line {
+  display: block;
+  white-space: nowrap;
+  font-size: clamp(11px, 3.25vw, 12px);
+  line-height: 18px;
+}
+#hicks[data-brake] .race-line { color: #ffcf84; }
+#hicks[data-stage=straight] .race-line { color: #70ffdb; }
+
+body:has(#touch:not(.hidden)) #side-activities #hicks button { pointer-events: auto; }
+#race-pause:not([hidden]) { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+@media (orientation: landscape) and (max-height: 540px) {
+  body:has(#touch:not(.hidden)) #side-activities:has(#hicks:not([hidden])) {
+    left: calc(100px + var(--safe-l));
+    width: min(278px, calc(100vw - 316px - var(--safe-l) - var(--safe-r)));
+  }
+}

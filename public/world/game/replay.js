@@ -96,7 +96,7 @@ export function endRecordingRun() {
   if (ok) {
     runA = snap
     phase = 'ready'
-    toast('RUN CAPTURED · REWIND AVAILABLE', 2.8)
+    if (!device.touch) toast('RUN CAPTURED · REWIND AVAILABLE', 2.8)
   } else {
     runA = null
     phase = 'idle'
@@ -344,12 +344,13 @@ function updateRewindButton(softReady = false) {
   const ready = hasValidRun() || softReady
   if (ready) {
     btn.disabled = false
-    btn.textContent = 'REWIND — COMPARE RUNS'
+    btn.textContent = device.touch ? 'Rewind · Compare runs' : 'REWIND — COMPARE RUNS'
   } else {
     btn.disabled = true
-    btn.textContent = phase === 'recording'
-      ? 'REWIND — RECORDING…'
-      : 'REWIND — NEED A RUN'
+    const recording = phase === 'recording'
+    btn.textContent = device.touch
+      ? (recording ? 'Rewind · Recording…' : 'Rewind · Record a run first')
+      : (recording ? 'REWIND — RECORDING…' : 'REWIND — NEED A RUN')
   }
 }
 

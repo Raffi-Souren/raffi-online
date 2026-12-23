@@ -146,6 +146,54 @@ async function bounds(page, dialog, name) {
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1), false)
   return box
 }
+async function worldFillsScreen(page) {
+  await page.waitForFunction(() => {
+    const city = document.querySelector('iframe[title="RAFFI WORLD"]')
+    const box = city.getBoundingClientRect()
+    return (!document.fullscreenEnabled || document.fullscreenElement === city.parentElement)
+      && box.x === 0 && box.y === 0 && box.width === innerWidth && box.height === innerHeight
+  }, null, { polling: 100 })
+}
+// Resize the same running city inside the desktop shell, including the short
+// phone viewports left by browser chrome. Hit Pause and Resume through both
+// documents so a clipped or covered touch target fails the check.
+async function phoneWorldSizes(page, frame, expanded) {
+  const original = page.viewportSize()
+  try {
+    for (const [width, height] of [[375, 553], [375, 629], [393, 670], [670, 393], [629, 375], [553, 375]]) {
+      const label = `phone-world-${expanded ? "full" : "window"}-${width}x${height}`
+      await page.setViewportSize({ width, height })
+      await page.waitForFunction(({ width, height, expanded }) => {
+        if (innerWidth !== width || innerHeight !== height) return false
+        const world = document.querySelector('[data-window-id="world"][role="dialog"]')
+        const city = world.querySelector('iframe[title="RAFFI WORLD"]')
+        const box = city.getBoundingClientRect()
+        const nav = world.querySelector('nav[aria-label="Game navigation"]')
+        if (expanded) return !nav && box.left === 0 && box.top === 0 && box.width === width && box.height === height
+        if (!nav || box.bottom > height || box.right > width || box.top < nav.getBoundingClientRect().bottom) return false
+        // In landscape the controls float over the strip instead of occupying a title bar.
+        const title = world.querySelector("h2")
+        if (title.classList.contains("sr-only") !== (width > height)) return false
+        const buttons = world.querySelectorAll('[aria-label="Window controls"] button, nav button')
+        return buttons.length === 6 && [...buttons].every(button => {
+          const { x, y, width: w, height: h } = button.getBoundingClientRect()
+          return x >= 0 && y >= 0 && x + w <= width && y + h <= height && w >= 44 && h >= 44
+            && button.contains(document.elementFromPoint(x + w / 2, y + h / 2))
+        })
+      }, { width, height, expanded }, { polling: 100 })
+      await requireLiveFrames(page, label)
+      await frame.locator("#btn-pause").tap()
+      const leave = frame.locator('[data-pause="fullscreen"]')
+      await leave.waitFor()
+      assert.equal(await leave.getAttribute("aria-pressed"), String(expanded), label)
+      await frame.locator('[data-pause="resume"]').tap()
+      await frame.locator("#pause").waitFor({ state: "hidden" })
+      console.info(`PASS ${label}`)
+    }
+  } finally {
+    await page.setViewportSize(original)
+  }
+}
 async function minimize(page, app) {
   const dialog = shell(page, app)
   await requireLiveFrames(page, `${app}-minimize`)
@@ -498,6 +546,14 @@ try {
       const city = world.locator('iframe[title="RAFFI WORLD"]')
       await city.waitFor()
       const frame = await city.elementHandle()
+      if (name !== "desktop") {
+        const gestures = await world.evaluate(dialog => {
+          const title = dialog.querySelector('[aria-label="Window controls"]').parentElement
+          const strip = dialog.querySelector('nav[aria-label="Game navigation"]')
+          return [dialog, title, strip].map(node => getComputedStyle(node).touchAction)
+        })
+        assert.deepEqual(gestures, ["manipulation", "manipulation", "manipulation"], "double-tap zoom must be off across the whole World frame")
+      }
       await button(world, "Arcade").click()
       for (const title of ["Borough Grand Prix", "Overtime", "Signal Lost", "Dockyard", "Dead Wax", "Block Party Brawl"]) {
         await button(world, `Play ${title}`).waitFor()
@@ -598,17 +654,13 @@ try {
       await requireLiveFrames(page, `${name}-world-expand`)
       if (phone) await expand.tap()
       else await expand.click()
-      await page.waitForFunction(() => {
-        const city = document.querySelector('iframe[title="RAFFI WORLD"]')
-        const box = city.getBoundingClientRect()
-        return (!document.fullscreenEnabled || document.fullscreenElement === city.parentElement)
-          && box.x === 0 && box.y === 0 && box.width === innerWidth && box.height === innerHeight
-      }, null, { polling: 100 })
+      await worldFillsScreen(page)
       assert.equal(await dialog.getByRole("navigation", { name: "Game navigation" }).count(), 0)
       assert.equal(await dialog.getByRole("group", { name: "Window controls" }).count(), 0)
       assert.equal(await frame.evaluate(() => window.__windowQaToken), token)
       await requireLiveFrames(page, `${name}-world-fullscreen`)
       await page.screenshot({ path: `${out}/${name}-world-fullscreen.png` })
+      if (phone) await phoneWorldSizes(page, frame, true)
       if (phone) await frame.locator("#btn-pause").tap()
       else await frame.locator("#desktop-pause").click()
       const leave = frame.locator('[data-pause="fullscreen"]')
@@ -621,6 +673,7 @@ try {
       if (phone) await page.evaluate(() => { delete document.fullscreenEnabled })
       assert.equal(await frame.locator("#pause").isVisible(), true, "leaving fullscreen unpaused the city")
       await frame.locator('[data-pause="resume"]').click()
+      if (phone) await phoneWorldSizes(page, frame, false)
       assert.equal(await frame.evaluate(() => window.__windowQaToken), token)
       await bounds(page, dialog, "World after fullscreen")
       await minimize(page, "world")
@@ -683,6 +736,17 @@ try {
         const frame = await city.contentFrame()
         await frame.waitForFunction(() => document.getElementById("boot-progress")?.style.width,
           null, { polling: 100, timeout: 60000 })
+        // Repeat while the map is held. Chromium checks the gesture and
+        // bounds here, but cannot reproduce Safari's double-tap page zoom.
+        const title = world.getByRole("heading", { name: "RAFFI WORLD", exact: true })
+        for (let pair = 0; pair < 20; pair++) {
+          const { x, y, width, height } = await title.boundingBox()
+          await page.touchscreen.tap(x + width / 2, y + height / 2)
+          await page.touchscreen.tap(x + width / 2, y + height / 2)
+        }
+        assert.equal(await page.evaluate(() => visualViewport.scale), 1, "title taps zoomed the page")
+        assert.ok(await title.evaluate(node => node.parentElement.getBoundingClientRect().top >= visualViewport.offsetTop),
+          "title bar slipped above the visible viewport")
         // Before the city loads, the player needs a way out without Pause.
         await world.getByRole("button", { name: "Full screen", exact: true }).tap()
         await world.getByRole("button", { name: "Exit full screen", exact: true }).tap()
@@ -704,6 +768,14 @@ try {
         await world.getByRole("button", { name: "Back to city", exact: true }).click()
         await frame.locator("#boot.scene-ready").waitFor({ state: "attached", timeout: 120000 })
         assert.equal(await city.evaluate(node => node.isConnected && !node.hasAttribute("aria-hidden")), true)
+        // Unlike the auto-start route, a real phone tap should fill the page
+        // without a separate trip through the nav. Pause must get us back.
+        await frame.locator("#boot-start").tap()
+        await worldFillsScreen(page)
+        await frame.locator("#btn-pause").tap()
+        await frame.getByRole("button", { name: "Exit full screen", exact: true }).tap()
+        await world.getByRole("button", { name: "Full screen", exact: true }).waitFor()
+        assert.ok(await city.evaluate(node => node.isConnected), "Step outside replaced the city")
       } finally {
         release()
         await page.unroute(map)

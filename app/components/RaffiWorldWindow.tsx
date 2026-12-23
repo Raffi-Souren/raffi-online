@@ -80,15 +80,16 @@ function useWorldFullscreen(iframe: RefObject<HTMLIFrameElement>, load: number, 
       void document.exitFullscreen().catch(() => {})
     }
   }, [])
-  const toggle = useCallback(() => {
-    if (requested.current) return exit()
-    if (!active) return
+  const enter = useCallback(() => {
+    // Step outside can also be tapped after a manual expansion during boot.
+    if (!active || requested.current) return
     requested.current = true
     setExpanded(true)
     iframe.current?.focus({ preventScroll: true })
     // Must run in the tap, before a render or asynchronous message.
     if (document.fullscreenEnabled) void surface.current?.requestFullscreen?.().catch(() => {})
-  }, [active, exit, iframe])
+  }, [active, iframe])
+  const toggle = useCallback(() => requested.current ? exit() : enter(), [enter, exit])
 
   useEffect(() => {
     if (!active && requested.current) exit()
@@ -111,10 +112,14 @@ function useWorldFullscreen(iframe: RefObject<HTMLIFrameElement>, load: number, 
       event.preventDefault()
       toggle()
     }
+    frame.addEventListener("raffi-world:enter-fullscreen", enter)
     frame.addEventListener("raffi-world:toggle-fullscreen", fromPause)
     frame.dispatchEvent(new CustomEvent("raffi-world:fullscreen", { detail: { active: expanded } }))
-    return () => frame.removeEventListener("raffi-world:toggle-fullscreen", fromPause)
-  }, [expanded, iframe, load, toggle])
+    return () => {
+      frame.removeEventListener("raffi-world:enter-fullscreen", enter)
+      frame.removeEventListener("raffi-world:toggle-fullscreen", fromPause)
+    }
+  }, [enter, expanded, iframe, load, toggle])
 
   useEffect(() => {
     if (!expanded) return
@@ -493,6 +498,7 @@ export default function RaffiWorldWindow({ isOpen, onClose, onOpenShelf, cheatRe
     >
       {screen.expanded ? null : immersive ? (
         <nav aria-label="Game navigation" style={{
+          touchAction: "manipulation",
           height: IMMERSIVE_STRIP, flexShrink: 0, background: "#0b1418", display: "flex", alignItems: "center",
           gap: 8, paddingLeft: "calc(env(safe-area-inset-left, 0px) + 8px)", paddingTop: "env(safe-area-inset-top, 0px)",
         }}>

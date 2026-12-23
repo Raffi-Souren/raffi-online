@@ -33,6 +33,7 @@ export const CHANGELOG: readonly ChangeDay[] = [
   {
     date: "2026-12-22",
     changes: [
+      { kind: "tweak", text: "Step outside on a phone to fill the screen. Tap the street for radio and camera, find the garage on the gold button and retry races from Pause.", open: "world" },
       { kind: "tweak", text: "Raffi World goes full screen. On phones, push the stick farther to run, swipe down on Run to slide and find extra buttons in Pause. Street chatter stays off to the side.", open: "world" },
       { kind: "fix", text: "Park matches now respect your graphics setting, including the smaller screen budget on Performance.", open: "world" },
       { kind: "fix", text: "Skip a Blackout light show and the next instrument still comes in on beat. A change in Heat no longer calls in an extra cruiser.", open: "world" },

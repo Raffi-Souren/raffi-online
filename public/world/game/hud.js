@@ -12,7 +12,7 @@ import { cam } from '../engine/camera.js'
 import { mapPlaces, drawMapDetails, drawRelayMarkers } from './minimap-details.js'
 import { planRoute, openGround } from './route.js'
 import { frontDoor } from './room-core.js'
-import { deferNotice } from './touch-controls-core.js'
+import { deferNotice, streetObjective } from './touch-controls-core.js'
 import { nearestRoad } from '../gen/roads.js'
 
 let els = {}
@@ -41,16 +41,17 @@ export function initHud(elements, graph = null, collision = null) {
   places = mapPlaces(data.world)
   mapContext = els.minimapCanvas?.getContext('2d') || null
   buildPips()
+  if (device.touch && els.minimapLabel && typeof ResizeObserver !== 'undefined') {
+    new ResizeObserver(fitMapLabel).observe(els.minimapLabel)
+  }
   els.root?.classList.remove('hidden')
   bus.on('district', (d) => showDistrict(d))
   bus.on('toast', (msg) => toast(msg))
-  // On touch, a tip shares the same space as a passing subtitle. The race
-  // has space for both on taller screens.
+  // During races too, a tip waits for the passing subtitle to clear.
   bus.on('dialogue-state', (open, blocking) => {
     const shortPhone = matchMedia('(orientation: portrait) and (max-height: 640px)').matches
     dialogueOpen = !!open && deferNotice({
       blocking: !!blocking, touch: device.touch, shortPortrait: shortPhone,
-      race: document.getElementById('hicks')?.hidden === false,
     })
     if (dialogueOpen && toastTimer > 0 && els.toast?.textContent) {
       pendingToasts.unshift({ msg: els.toast.textContent, seconds: toastTimer, at: state.time })
@@ -126,8 +127,30 @@ export function subtitle(msg, seconds = 3.4) {
   if (msg) bus.emit('dialogue', { text: msg, duration: seconds })
 }
 
+let goal = ''
+export function currentObjective() { return goal }
+
+function fitMapLabel() {
+  const label = els.minimapLabel
+  if (label?.clientWidth) label.toggleAttribute('data-clipped', label.scrollWidth > label.clientWidth)
+}
+
+function mapLabel(text) {
+  if (!els.minimapLabel || els.minimapLabel.textContent === text) return
+  els.minimapLabel.textContent = text
+  if (device.touch) fitMapLabel()
+}
+
 export function setObjective(text) {
-  if (els.objective) els.objective.textContent = text || ''
+  goal = text || ''
+  showGoal()
+}
+
+function showGoal() {
+  if (!els.objective) return
+  const tier = device.touch && !state.interior && !state.mission.active ? Number(els.compliance?.dataset.tier) : 0
+  const line = streetObjective(goal, tier, state.mode === 'vehicle')
+  if (els.objective.textContent !== line) els.objective.textContent = line
 }
 
 export function setInteractionPrompt(action) {
@@ -156,7 +179,7 @@ export function setWaypoint(point, label = 'WAYPOINT', source = null) {
     waypoint = null
     state.navigation.waypoint = null
     routePoints = []
-    if (els.minimapLabel) els.minimapLabel.textContent = 'FREE ROAM'
+    mapLabel('FREE ROAM')
     if (els.minimapDistance) els.minimapDistance.textContent = '-- M'
     return
   }
@@ -166,7 +189,7 @@ export function setWaypoint(point, label = 'WAYPOINT', source = null) {
   state.navigation.waypoint = { ...waypoint }
   routePoints = []
   routeOrigin = { x: Infinity, z: Infinity }
-  if (els.minimapLabel) els.minimapLabel.textContent = waypoint.label
+  mapLabel(waypoint.label)
   drawMinimap()
 }
 
@@ -177,6 +200,7 @@ export function getWaypoint() {
 export function setCompliance(tier) {
   if (!els.compliance) return
   els.compliance.dataset.tier = String(tier)
+  showGoal()
   const pips = els.pips?.children
   if (!pips) return
   const heat = tier ? state.compliance.heat : 0
@@ -282,6 +306,7 @@ function updateSpeedo(ride) {
 }
 
 export function updateHud(dt, ride) {
+  if (device.touch) showGoal()
   updateStreet(dt)
   updateSpeedo(ride)
   if (arrivalTimer > 0) {
@@ -384,7 +409,7 @@ function drawMinimap() {
   if (roomMap) {
     roomMap = false
     if (els.objective) els.objective.hidden = false
-    if (els.minimapLabel) els.minimapLabel.textContent = waypoint?.label || 'FREE ROAM'
+    mapLabel(waypoint?.label || 'FREE ROAM')
     if (!waypoint && els.minimapDistance) els.minimapDistance.textContent = '-- M'
   }
   if (roadGraph?.segments) {
@@ -498,7 +523,7 @@ function drawRoom(ctx, room, cx, cy, radius) {
   if (els.minimapDistance) {
     els.minimapDistance.textContent = club ? 'DJ ' + booth + ' M' : (stop ? metres(stop.x, stop.z) : out) + ' M'
   }
-  if (els.minimapLabel) els.minimapLabel.textContent = club ? 'THE CLUB' : stop?.label || door.sign
+  mapLabel(club ? 'THE CLUB' : stop?.label || door.sign)
   els.minimap?.setAttribute('aria-label', club
     ? 'Club floor. Booth ' + booth + ' metres away. Exit at the south end.'
     : room.name + '. ' + (stop ? stop.label + ' ' + metres(stop.x, stop.z) + ' metres away. ' : '') + 'Exit ' + out + ' metres away.')

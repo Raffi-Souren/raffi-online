@@ -6,6 +6,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
 import process from 'node:process'
 import { chromium } from 'playwright'
+import { brakeToStop, wakeTools } from './touch-journey.mjs'
 
 const BASE = process.env.RAFFI_WORLD_URL || 'http://127.0.0.1:3000/world/index.html'
 const OUT = process.env.RAFFI_SMOKE_OUT || '/tmp'
@@ -872,13 +873,15 @@ assert.ok(Number.parseInt(mobileInitial.distance, 10) < 100, `opening walk is to
 // Jump take up the right thumb, and neither moves when an offer appears.
 async function footButtons(expanded) {
   await mobile.locator('#touch.on-foot').waitFor()
+  assert.equal(await mobile.locator('#game-question').isVisible(), false)
+  if (expanded) await wakeTools(mobile)
   const buttons = await mobile.locator('#touch button:visible, #game-question:visible').evaluateAll(nodes =>
     Object.fromEntries(nodes.map(el => {
       const { x, y, width, height } = el.getBoundingClientRect()
       const hit = el.contains(document.elementFromPoint(x + width / 2, y + height / 2))
       return [el.id, { text: el.textContent.trim(), x, y, width, height, hit }]
     })))
-  const expected = ['btn-second', 'btn-jump', 'btn-phone', 'btn-pause', 'game-question']
+  const expected = ['btn-second', 'btn-jump', 'btn-phone', 'btn-pause']
   if (buttons['btn-action']) {
     assert.ok(buttons['btn-action'].text && buttons['btn-action'].text !== '—', 'empty context button')
     expected.push('btn-action')
@@ -925,6 +928,7 @@ assert.equal(
 )
 assert.equal(await mobile.locator('#pause').isVisible(), true)
 await mobile.screenshot({ path: OUT + '/raffi-world-pause-mobile.png' })
+assert.ok(await mobile.locator('[data-pause="cheats"]').isVisible())
 const extras = mobile.locator('[data-pause="extras"]')
 assert.equal(await extras.getAttribute('aria-pressed'), 'false')
 const zoom = mobile.locator('#zoom-amount')
@@ -1048,6 +1052,7 @@ assert.ok(boardSpeedClear, 'the speed badge covered navigation on a phone')
 await mobile.screenshot({ path: OUT + '/board-controls-phone.png' })
 assert.equal((await mobile.locator('#touch').getAttribute('class') || '').includes('dialogue'), false)
 assert.equal(await mobile.locator('#btn-second').isVisible(), true)
+await wakeTools(mobile)
 assert.equal(await mobile.locator('#btn-radio').isVisible(), true)
 assert.equal(await mobile.locator('#btn-cam').isVisible(), true)
 const beforeMobileGas = await mobile.evaluate(() => window.RAFFI_WORLD.getState().player)
@@ -1072,6 +1077,8 @@ assert.ok(
   Math.hypot(afterMobileGas.x - beforeMobileGas.x, afterMobileGas.z - beforeMobileGas.z) > 0.7,
   'nonblocking caption stole mobile throttle'
 )
+assert.equal(await mobile.locator('#btn-exit').isVisible(), false, 'EXIT covers the view while rolling')
+await brakeToStop(mobile)
 assert.equal(await mobile.locator('#btn-exit').isVisible(), true)
 await mobile.evaluate(() => window.RAFFI_WORLD.dismissDialogue())
 await mobile.locator('#btn-exit').tap()

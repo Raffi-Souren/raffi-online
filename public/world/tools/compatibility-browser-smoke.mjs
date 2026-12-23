@@ -64,17 +64,26 @@ try {
       for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }]) {
         await page.setViewportSize(viewport)
         await page.waitForTimeout(150)
+        await page.locator('#btn-phone').waitFor({ state: 'visible' })
         const targets = await page.evaluate(() => {
-          const nodes = ['btn-pause', 'game-question'].map(id => document.getElementById(id))
+          const nodes = ['btn-pause', 'btn-phone'].map(id => document.getElementById(id))
           return nodes.map(node => {
             const r = node.getBoundingClientRect()
             return { x:r.x, y:r.y, right:r.right, bottom:r.bottom, width:r.width, height:r.height, hittable:node.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)) }
           })
         })
-        const [pause, question] = targets
-        assert.ok(pause.right <= question.x || question.right <= pause.x || pause.bottom <= question.y || question.bottom <= pause.y, 'Pause and question button overlap')
+        const [pause, phone] = targets
+        assert.ok(pause.right <= phone.x || phone.right <= pause.x || pause.bottom <= phone.y || phone.bottom <= pause.y, 'Pause and phone button overlap')
         assert.ok(targets.every(target => target.hittable && target.width >= 44 && target.height >= 44), 'touch action needs an unobstructed 44px target')
-        await page.locator('#game-question').tap()
+        assert.equal(await page.locator('#game-question').isVisible(), false)
+        await page.locator('#btn-pause').tap()
+        const controls = page.locator('[data-pause="cheats"]')
+        await controls.scrollIntoViewIfNeeded()
+        assert.ok(await controls.evaluate(el => {
+          const r = el.getBoundingClientRect()
+          return r.width >= 44 && r.height >= 44 && el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2))
+        }), 'Controls needs an unobstructed 44px target')
+        await controls.tap()
         await page.locator('#cheat-menu').waitFor({ state:'visible' })
         await page.locator('#cheat-close').tap()
         assert.equal(await page.evaluate(() => compat.state.paused), false)
@@ -82,7 +91,7 @@ try {
       await page.setViewportSize({ width:390, height:844 })
       await page.waitForFunction(() => Math.abs(compat.cam.persp.aspect - innerWidth / innerHeight) < .001)
       await page.waitForTimeout(250)
-      run.checks.push('Portrait/landscape Pause and question controls have separate 44px hit targets; actual taps open and exit cheats')
+      run.checks.push('Portrait/landscape Phone, Pause and Controls have unobstructed 44px targets. Taps open and exit cheats.')
     }
     await page.screenshot({ path: `${out}/${id}.png` })
     assert.deepEqual(errors, [])

@@ -18,8 +18,13 @@ export function touchActions({ foot, traversal, boarding, dialogue, busy, missio
   }
 }
 
-// One notice at a time in normal play. The timed race has its own measured
-// caption and timing lanes on larger screens.
-export function deferNotice({ blocking, touch, shortPortrait, race }) {
-  return blocking || shortPortrait || (touch && !race)
+export function deferNotice({ blocking, touch, shortPortrait }) {
+  return blocking || shortPortrait || touch
+}
+
+// Advice temporarily covers a street goal. Keep the underlying objective
+// intact so changing jobs or losing Heat never restores a stale marker.
+export function streetObjective(goal, tier, driving) {
+  if (!tier) return goal
+  return driving ? 'Lose the patrol or use a repaint bay' : 'Stay out of sight until Heat fades'
 }

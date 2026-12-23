@@ -22,6 +22,7 @@
 <link rel="stylesheet" href="./game/loft-keeper.css">
 <link rel="stylesheet" href="./game/night-school.css">
 <link rel="stylesheet" href="./game/touch.css">
+<link rel="stylesheet" href="./game/race-phone.css">
 <script type="importmap">
 {
   "imports": {
@@ -114,7 +115,7 @@
         <button id="btn-slide" class="tbtn hidden">SLIDE</button>
         <button id="btn-jump" class="tbtn hidden" aria-label="Jump, hold to climb or slow a fall">JUMP</button>
         <button id="btn-second" class="tbtn">RUN</button>
-        <button id="btn-punch" class="tbtn small" aria-label="Punch (J)">PUNCH</button>
+        <button id="btn-punch" class="tbtn small" aria-label="Punch">PUNCH</button>
         <button id="btn-handbrake" class="tbtn small hidden" aria-label="Hold handbrake">DRIFT</button>
         <button id="btn-exit" class="tbtn small hidden">EXIT</button>
       </div>
@@ -219,9 +220,21 @@
       <h2 id="pause-title">Take five.</h2>
       <p class="pause-location">Take your time.</p>
       <button data-pause="resume">Back to the block</button>
-      <button data-pause="fullscreen" aria-pressed="false">Full screen</button>
-      <button data-pause="extras" aria-pressed="false" hidden>Touch controls · Simple</button>
+      <div id="race-pause" hidden>
+        <button data-pause="race-retry">Retry</button>
+        <button data-pause="race-free">Free drive</button>
+      </div>
       <button data-pause="map">City map</button>
+      <button data-pause="fullscreen" aria-pressed="false">Full screen</button>
+      <section class="touch-help" hidden aria-label="Touch controls">
+        <h3>Touch controls</h3>
+        <p><strong>Move</strong> with your left thumb. Push farther to run. Drag the street to look around or pinch to zoom.</p>
+        <p><strong>Tap the street</strong> for radio, camera, time and cash. Use the gold button to interact.</p>
+        <p><strong>On foot</strong> hold Jump to climb. Swipe down on Run to slide. Turn on extra controls below for punch and slide.</p>
+        <p><strong>Driving</strong> steer on the left. Slide up on Gas for nitrous and back down for regular gas. Brake to stop and exit.</p>
+        <p><strong>Skating</strong> kick to push, ollie to jump, then flip or grab in the air. Tap Manual to balance. Pull back to stop and exit.</p>
+      </section>
+      <button data-pause="extras" aria-pressed="false" hidden>Touch controls · Simple</button>
       <button data-pause="cheats">Controls &amp; Raf’s cheat sheet</button>
       <button data-pause="saves">Save / Load</button>
       <button data-pause="rewind" disabled>Rewind unavailable</button>

@@ -10,6 +10,7 @@ import fs from 'node:fs/promises'
 import process from 'node:process'
 import { createHash } from 'node:crypto'
 import { chromium } from 'playwright'
+import { wakeTools } from './touch-journey.mjs'
 
 const BASE = process.env.RAFFI_WORLD_URL || 'http://127.0.0.1:3024/world/index.html'
 const OUT = process.env.RAFFI_SMOKE_OUT || '/tmp/raffi-camera-budget'
@@ -244,6 +245,8 @@ try {
     hasTouch: true,
   })
   const mpage = await readyPage(mobile)
+  await wakeTools(mpage)
+  await mpage.locator('#btn-radio').waitFor({ state: 'visible' })
   await mpage.evaluate(() => {
     document.getElementById('touch')?.classList.remove('hidden')
     const p = document.getElementById('interaction-prompt')

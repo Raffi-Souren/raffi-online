@@ -291,6 +291,7 @@ export default function WindowShell({
           aria-modal={isActive && !hidden ? "true" : undefined}
           tabIndex={-1}
           style={{
+            touchAction: "manipulation",
             backgroundColor: "#ffffff",
             color: "#111827",
             borderRadius: immersive ? 0 : "10px",
@@ -316,6 +317,7 @@ export default function WindowShell({
               if (!(event.target as HTMLElement).closest("button")) setMaximized((previous) => !previous)
             }}
             style={{
+              touchAction: "manipulation",
               background: terminalChrome ? "#151b18" : crateChrome ? "linear-gradient(to right, #FBBF24, #F59E0B)" : "linear-gradient(180deg, #3b82f6 0%, #2464dd 45%, #1c55c5 100%)",
               color: terminalChrome ? "#a2b5a7" : crateChrome ? "#332500" : "white",
               padding: "0 6px",

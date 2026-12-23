@@ -18,6 +18,7 @@ export default function GameShelfNav({ onBack, compact = false, backLabel = "Gam
       aria-label="Game navigation"
       className="game-touch"
       style={{
+        touchAction: "manipulation",
         display: "flex",
         alignItems: "center",
         justifyContent: "space-between",

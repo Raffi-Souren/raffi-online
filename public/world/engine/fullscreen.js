@@ -17,6 +17,13 @@ export function initFullscreen(button, view = window, page = document) {
   }
   paint(!!native())
   view.addEventListener('raffi-world:fullscreen', event => paint(!!event.detail?.active))
+  // Only a phone tap on Step outside opts in. A keyboard activation and a
+  // programmatic click both have detail 0. Older Safari omits pointerType.
+  if (view.parent !== view) page.getElementById?.('boot-start')?.addEventListener('click', event => {
+    if (expanded || (event.pointerType ? event.pointerType !== 'touch' : !(event.detail > 0))) return
+    if (!view.matchMedia('(pointer: coarse) and (max-width: 600px), (pointer: coarse) and (max-height: 520px)').matches) return
+    view.dispatchEvent(new CustomEvent('raffi-world:enter-fullscreen'))
+  }, { once: true })
   const sync = () => paint(!!native())
   page.addEventListener('fullscreenchange', sync)
   page.addEventListener('webkitfullscreenchange', sync)

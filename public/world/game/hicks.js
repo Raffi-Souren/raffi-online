@@ -2,13 +2,13 @@ import * as THREE from 'three'
 import { resetInput } from '../engine/input.js'
 import { cam, setCameraMode } from '../engine/camera.js'
 import { actorCollisionBodies } from '../engine/actor-collisions.js'
-import { data, state } from '../engine/state.js'
+import { data, device, state } from '../engine/state.js'
 import { animateVehicle } from '../gen/vehicles.js'
 import { hicksTurnaround } from '../gen/shoreline.js'
 import { ROAD_Y } from '../gen/roads.js'
 import { toast } from './hud.js'
 import { player, enterVehicle, teleportPlayer } from './player.js'
-import { hookGrooves, hicksCourse, startHook, stepHook, readHookBest, hookBays, hookParking, hookFleet, hookClearance, hookTurnSpeed, hookProgress } from './hicks-core.js'
+import { phoneRaceLine, hookGrooves, hicksCourse, startHook, stepHook, readHookBest, hookBays, hookParking, hookFleet, hookClearance, hookTurnSpeed, hookProgress } from './hicks-core.js'
 import { HICKS_TAPE, readHicksTape, tapePose } from './hicks-tape-core.js'
 import { initStreetRaces } from './street-race.js'
 
@@ -161,6 +161,19 @@ export function initHicks({ scene, graph, vehicles, panel, available, resetClock
   panel.append(hud)
   const [retry, end] = hud.querySelectorAll('button')
   const clock = hud.querySelector('b'), hint = hud.querySelector('[role=status]'), split = hud.querySelector('small')
+  const title = hud.querySelector('header span')
+  const line = device.touch && document.createElement('span')
+  if (line) {
+    line.className = 'race-line'
+    hud.append(line)
+  }
+  // Both races write the same clock, title and cue. Read that presentation
+  // once per step, without cloning the rival simulation or driving a timer.
+  function showLine() {
+    if (!line || hud.hidden) return
+    const text = phoneRaceLine(hud.dataset.street ? title.textContent : '', parseFloat(clock.textContent), hint.textContent)
+    if (line.textContent !== text) line.textContent = text
+  }
   const offer = document.createElement('button')
   offer.type = 'button'
   offer.hidden = true
@@ -169,7 +182,7 @@ export function initHicks({ scene, graph, vehicles, panel, available, resetClock
 
   const streets = materials && atlas && initStreetRaces({
     scene, graph, vehicles, materials, atlas, collision, available, reset: clear, mount,
-    hud, title: hud.querySelector('header span'), hint, clock, split,
+    hud, title, hint, clock, split,
   })
   function clear() {
     streets?.clear()
@@ -189,6 +202,7 @@ export function initHicks({ scene, graph, vehicles, panel, available, resetClock
     if (split.textContent !== detail) split.textContent = detail
     if (hud.dataset.stage !== run.stage) hud.dataset.stage = run.stage
     hud.toggleAttribute('data-brake', run.stage === 'approach' && run.braking)
+    showLine()
   }
   function clearBay(parked) {
     const { x, z } = parked
@@ -335,7 +349,11 @@ export function initHicks({ scene, graph, vehicles, panel, available, resetClock
         !e.target?.closest?.('input, textarea, [contenteditable], dialog')) again()
   })
   function update(dt) {
-    if (streets?.active()) return streets.update(dt)
+    if (streets?.active()) {
+      streets.update(dt)
+      showLine()
+      return
+    }
     if (!run) {
       const near = player.vehicle?.kind === 'car' && Math.abs(player.vehicle.speed) < 2 &&
         Math.hypot(player.vehicle.x - c.x, player.vehicle.z - c.grid) < 12
@@ -371,5 +389,5 @@ export function initHicks({ scene, graph, vehicles, panel, available, resetClock
     }
     display()
   }
-  return { start, choices, clear, update, streets, progress: () => ({ ...goal }), active: () => !!run }
+  return { start, choices, clear, retry: again, update, streets, progress: () => ({ ...goal }), active: () => !!run }
 }

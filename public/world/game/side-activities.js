@@ -1,6 +1,6 @@
 import { initHicks } from './hicks.js'
 import * as THREE from 'three'
-import { state, data } from '../engine/state.js'
+import { state, data, device } from '../engine/state.js'
 import { player, enterVehicle, teleportPlayer } from './player.js'
 import { onUpperLevel } from './loft-controls-core.js'
 import { resetInput, input } from '../engine/input.js'
@@ -8,7 +8,7 @@ import { paintVehicle } from '../gen/vehicles.js'
 import { cam, setCameraMode } from '../engine/camera.js'
 import { createVehicleVfx } from '../engine/vehicle-vfx.js'
 import { setWaypoint, toast } from './hud.js'
-import { createSprint, stepSprint, createHandheld, stepHandheld, garageCar } from './side-activities-core.js'
+import { createSprint, stepSprint, createHandheld, stepHandheld, garageCar, garageAccess } from './side-activities-core.js'
 
 let garage,
   panel,
@@ -47,8 +47,8 @@ export function initSideActivities(scene, vehicles, { graph, freeDrive, resetClo
   scene.add(marker)
   panel = document.createElement('div')
   panel.id = 'side-activities'
-  // Spawn is inside the garage radius. The first gameplay update reveals
-  // this shortcut once the player has left the boot screen.
+  // The separate desktop shortcut stays hidden on phones. At spawn,
+  // the ordinary gold action opens the same garage dialog.
   panel.innerHTML =
     '<button type="button" id="garage-open" hidden aria-keyshortcuts="G">Crib Garage<span class="kbd-hint"> · G</span></button><div id="sprint-status" role="status"></div><button type="button" id="sprint-cancel" hidden>End sprint</button>'
   document.body.append(panel)
@@ -193,7 +193,7 @@ export function initSideActivities(scene, vehicles, { graph, freeDrive, resetClo
     if (
       event.code !== 'KeyG' ||
       !state.ready ||
-      panel.querySelector('#garage-open').hidden ||
+      document.getElementById('view')?.inert ||
       event.repeat ||
       garage.open ||
       /INPUT|TEXTAREA|SELECT/.test(event.target?.tagName)
@@ -208,7 +208,7 @@ export function initSideActivities(scene, vehicles, { graph, freeDrive, resetClo
   window.addEventListener('resize', resetHandheldInput)
   document.addEventListener('visibilitychange', () => { if (document.hidden) resetHandheldInput() })
   drawHandheld()
-  return { ...hicks, available }
+  return { ...hicks, available, garageContext, openGarage }
 }
 function canVisit() {
   return (
@@ -220,6 +220,10 @@ function canVisit() {
     !sprint &&
     Math.hypot(state.player.x - garagePoint.x, state.player.z - garagePoint.z) < garagePoint.radius
   )
+}
+function garageContext() {
+  if (!garageAccess(canVisit(), device.touch, state.mode).action) return null
+  return { kind: 'garage', label: 'GARAGE', prompt: 'CRIB GARAGE' }
 }
 function openGarage() {
   if (!canVisit()) return
@@ -244,7 +248,7 @@ function closeGarage() {
 export function updateSideActivities(dt) {
   if (!panel) return
   if (!garage.open) vehicleVfx(player.vehicle, dt, state.stats.quality, !cam.reducedMotion && cam.feelIntensity > 0, input.handbrake)
-  panel.querySelector('#garage-open').hidden = !canVisit()
+  panel.querySelector('#garage-open').hidden = !garageAccess(canVisit(), device.touch, state.mode).shortcut
   if (garage.open) {
     if (garage.querySelector('#glovebox').open) {
       direction = Math.max(-1, Math.min(1, [...handheldOwners.values()].reduce((sum, value) => sum + value, 0)))
