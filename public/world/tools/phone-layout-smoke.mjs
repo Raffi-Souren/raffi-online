@@ -8,6 +8,7 @@ import { chromium } from 'playwright'
 import { checkDriveAudio } from './drive-audio-render.mjs'
 import { neighborVoice } from '../game/neighbor-voices.js'
 import { brakeToStop, wakeTools } from './touch-journey.mjs'
+import { checkVinylTouch } from './vinyl-touch.mjs'
 
 const out = process.env.RAFFI_SMOKE_OUT || '/tmp/raffi-phone-layout'
 const url = new URL(process.env.RAFFI_WORLD_URL || 'http://127.0.0.1:3000/world/index.html')
@@ -57,12 +58,13 @@ function inspect(moment) {
   const buttons = []
   const boxes = []
   const controls = moment === 'boot' ? '#boot button'
+    : moment === 'vinyl' ? '.panel.dig button'
     : moment === 'chat' ? '#neighbor-replies button, #btn-action' : '#hud button, #side-activities button'
   for (const el of document.querySelectorAll(controls)) {
     if (!visible(el)) continue
     const { left, top, width, height } = el.getBoundingClientRect()
     const css = getComputedStyle(el)
-    if (moment === 'chat' && (height < 44 || width < 44)) issues.push('small chat target ' + el.textContent.trim())
+    if ((moment === 'chat' || moment === 'vinyl') && (height < 44 || width < 44)) issues.push('small ' + moment + ' target ' + el.textContent.trim())
     if (el.id === 'btn-slide' && moment === 'board') {
       const text = document.createRange()
       text.selectNodeContents(el)
@@ -84,7 +86,7 @@ function inspect(moment) {
     boxes.push(box)
   }
 
-  if (moment === 'chat') return { issues, buttons, boxes }
+  if (moment === 'chat' || moment === 'vinyl') return { issues, buttons, boxes }
 
   if (moment === 'boot') {
     if (!visible(get('boot-start')) || get('boot-start').offsetHeight < 44) issues.push('Step outside missing or too small')
@@ -472,6 +474,7 @@ try {
   assert.equal(await page.locator('#stick-base.sprint').count(), 0)
 
   assert.equal(report.length, sizes.length * (2 + Object.keys(limits).length))
+  await checkVinylTouch(page, out, inspect)
   assert.deepEqual(failures, [])
   await checkKeyboard(rides.find(r => r.archetype === 'grand-tourer').at)
 } catch (error) {

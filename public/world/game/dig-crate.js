@@ -7,7 +7,7 @@
  */
 import { data } from '../engine/state.js'
 import { loopBeat, playSfx, setLoopPart } from '../engine/audio.js'
-import { cleanChain, counterBeat, HOLE, makeChain, makeTakes, openJacket, PATIENCE, TAKES, takeFit, takeLoop, tipFor } from './dig-core.js'
+import { cleanChain, counterBeat, HOLE, jacketTarget, makeChain, makeTakes, openJacket, PATIENCE, TAKES, takeFit, takeGuide, takeLoop, tipFor } from './dig-core.js'
 import { digPanel, el, fill, lines, pick, record, sleeve } from './dig-kit.js'
 
 // --------------------------------------------------------------- the crate ---
@@ -105,6 +105,14 @@ const PAD_FLIPS = { right: 1, down: 1, left: -1, up: -1 }
 /** The keys and buttons of any open crate. `crate()` is null while a record is out. */
 const flipping = (crate) => ({
   onKey(event, down) {
+    // E opens the crate in the world. Keep it usable on the record and
+    // the confirmation, even after a pointer tap moved keyboard focus.
+    if (event.code === 'KeyE') {
+      const primary = document.querySelector('.dig .panel-buttons button.primary')
+      if (!primary) return false
+      if (down && !event.repeat) primary.click()
+      return true
+    }
     const by = FLIPS[event.code]
     if (!by || !crate()) return false
     if (down) crate().move(by)
@@ -144,6 +152,11 @@ function groove(take) {
   const fits = new Set(HOLE.map(String))
   const root = el('div', 'groove', `<svg viewBox="0 0 326 120" aria-hidden="true">${[0, 1, 2, 3, 4, 5, 6, 7].map((beat) => `<path class="beat" d="M${beat * 40 + 1} 2V118"/>`).join('')}${
     TAKES[take].line.map((note) => bar(fits.has(String(note)) ? 'fits' : 'misses')(note)).join('')}${HOLE.map(bar('hole')).join('')}<path class="head" d="M0 0V120"/></svg>`)
+  const guide = takeGuide(TAKES[take].line)
+  const status = el('div', 'groove-guide')
+  status.dataset.cue = guide.cue
+  status.textContent = lines('takes').guide[guide.cue] + ' · ' + guide.matched + '/' + guide.total
+  root.append(status)
   const head = root.querySelector('.head')
   return { root, update() { head.setAttribute('transform', `translate(${(((loopBeat() % 8) + 8) % 8) * 40} 0)`) } }
 }
@@ -168,7 +181,10 @@ export function openTakes(stop, done) {
     update(dt) { crate.update(dt); line?.update() },
     onClose: () => { shown = null },
   })
-  const crate = flipCrate(panel.stage, cards, { onPull: pull })
+  const crate = flipCrate(panel.stage, cards, { onPull: pull, onFront(card) {
+    if (card.take) panel.say(say.tip)
+    else if (met || tries) panel.say(say.open)
+  } })
   setLoopPart('counter', counterBeat())
   panel.say(say.open)
   panel.wait(6.5, () => { if (!out && !tries) panel.say(say.tip) })
@@ -232,7 +248,13 @@ export function openChain(stop, done) {
     update(dt) { crate.update(dt) },
     onClose: () => { shown = null },
   })
-  const crate = flipCrate(panel.stage, cards, { tag: 'WALT’S', onPull: look })
+  function nextSleeve(wasted = false) {
+    const target = jacketTarget(chain)
+    if (target) panel.say(fill(wasted ? say.wasted : say.next, { title: name(target) }))
+  }
+  const crate = flipCrate(panel.stage, cards, { tag: 'WALT’S', onPull: look, onFront() {
+    if (chain.opened.length) nextSleeve()
+  } })
   panel.say(say.open)
   panel.wait(6.5, () => { if (!out && !chain.opened.length) panel.say(say.tip) })
   panel.buttons(crateButtons(crate, 'Look inside'))
@@ -254,7 +276,7 @@ export function openChain(stop, done) {
       panel.buttons([{ id: 'dig-take', label: 'Take the keys', primary: true, onPress: () => panel.answer({ part: 1, clean, tries: chain.opened.length }) }])
       return
     }
-    panel.say(fill(wasted ? say.wasted : say.next, { title: name(inside) }))
+    nextSleeve(wasted)
     panel.buttons([{ id: 'crate-back', label: 'Put it back', primary: true, onPress() {
       out.remove()
       out = null

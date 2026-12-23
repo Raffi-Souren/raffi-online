@@ -218,3 +218,34 @@ test('every rare record is real, sourced and hummable, and its front is a file t
   assert.equal(Object.keys(files).length, crate.records.filter(({ front }) => front).length)
   assert.ok(crate.records.filter(({ own }) => own).length >= 10, 'Raffi’s shelf is Raffi’s')
 })
+
+test('silent digging distinguishes late notes from wrong pitches and counts every matching outline', async () => {
+  const { takeGuide, HOLE } = await import('../game/dig-core.js')
+  assert.deepEqual(takeGuide(TAKES.right.line), { matched: HOLE.length, total: HOLE.length, cue: 'locked' })
+  assert.equal(takeGuide(TAKES.late.line).cue, 'timing')
+  assert.equal(takeGuide(TAKES.sour.line).cue, 'pitch')
+})
+
+test('putting a decoy back keeps the last legitimate jacket clue, including after a repeat', async () => {
+  const { jacketTarget } = await import('../game/dig-core.js')
+  const chain = makeChain(crate.jackets.map(r => r.id), 'Bedford')
+  assert.equal(jacketTarget(chain), 'strut')
+  const wrong = chain.cards.find(c => !chain.trail.includes(c.art))
+  for (const id of chain.trail) {
+    assert.equal(jacketTarget(chain), id)
+    openJacket(chain, wrong.art)
+    assert.equal(jacketTarget(chain), id)
+    openJacket(chain, id)
+    openJacket(chain, 'strut')
+  }
+  assert.equal(jacketTarget(chain), null)
+  assert.equal(cleanChain(chain), false)
+})
+
+test('Winston remembers a completed drum stop including a non-linear visit', async () => {
+  const { tunerGreeting } = await import('../game/dig-core.js')
+  const lines = crate.lines.tuner
+  assert.equal(tunerGreeting(lines, { collectedIndexes: [1, 3, 5] }), lines.open)
+  assert.equal(tunerGreeting(lines, { collectedIndexes: [2, 1] }), lines.otis)
+  assert.equal(tunerGreeting(lines), lines.open)
+})

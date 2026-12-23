@@ -474,7 +474,6 @@ function workStation(station) {
     }
     station.cleared = true
     run.work[stopKey(station.stage || 'route', station.index)] = result
-    if (run.mission.id === 'crate-dig') digWorkDone(result)
     if (station.type === 'block-party') {
       // Commit the escape and the set in the same step, even if a patrol followed us.
       setComplianceTier(0, 0)
@@ -566,6 +565,9 @@ function handleEvent(event) {
       break
     }
     case 'collect':
+      // A preview or a canceled pull earns nothing. Dress the board only
+      // after the rules have actually credited this pressing.
+      if (run.mission.id === 'crate-dig') digWorkDone(run.work[stopKey('collect', event.index)])
       hidePickup(event.index)
       // The part itself starts going round as you leave, so no preview over it.
       foundPressing(event.index, run.collectedIndexes.length, { quiet: true })
@@ -652,6 +654,9 @@ function pointToNextStop() {
       ? (run.escortWaiting ? 'YOUR CAR' : run.escortBoarded ? 'DROP OFF' : 'PICK UP')
       : (run.mission.name + ' · STOP ' + (run.completedPointIndexes.length + 1))
   const destination = run.mission.id === 'blackout' ? next.point.prompt
+    : run.mission.id === 'crate-dig' ? (next.point.room
+      ? (next.kind === 'collect' ? 'BEA · B-SIDE' : 'MIX · B-SIDE')
+      : next.point.prompt?.split(' · ').at(-1))
     : run.mission.id === 'deal-clock' ? 'STOP ' + (run.completedPointIndexes.length + 1) + ' · ' + next.point.label : null
   setWaypoint(next.point, run.avoid ? 'TAPE ROOM' : destination || label)
   updateObjectiveLine()

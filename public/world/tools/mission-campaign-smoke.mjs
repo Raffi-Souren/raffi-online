@@ -358,6 +358,11 @@ try {
     await page.evaluate(({ x, z }) => window.RAFFI_WORLD.teleport(x, z), at)
     await frames(page)
     await pressKey(page, 'e')
+    if (point.station === 'tuner') {
+      const greeting = page.locator('#dig-tuner .panel-say')
+      await greeting.waitFor()
+      assert.match(await greeting.textContent(), /Otis/, 'Winston remembers the earlier drum pickup')
+    }
     const { said, take } = await playDig(page, point.station, { touch: MOBILE })
     await page.screenshot({ path: `${OUT}/crate-dig-${point.station}.png` })
     await take()
