@@ -1,9 +1,46 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import test from 'node:test'
-import { normalizeVolume, skateContactSound, smoothClock, stepFootsteps, stepVariation, tireSqueal, vehicleMotorSignature } from '../engine/audio-core.js'
+import { driveSound, normalizeVolume, skateContactSound, smoothClock, stepFootsteps, stepVariation, tireSqueal, vehicleMotorSignature } from '../engine/audio-core.js'
 const radio = JSON.parse(fs.readFileSync(new URL('../data/radio.json', import.meta.url), 'utf8'))
 const cfg = radio.footsteps
+const gt = JSON.parse(fs.readFileSync(new URL('../data/vehicles.json', import.meta.url), 'utf8')).archetypes['grand-tourer']
+function drive(fields, time = 0, last) {
+  const v = Object.freeze({ x: 0, z: 0, speed: 22, rpm: .8, pedal: 1, gear: 3, handling: gt.handling, ...fields })
+  return driveSound(v, gt.sound, vehicleMotorSignature(gt.sound, v.speed, v.pedal, v), time, last)
+}
+
+test('boost still rises at redline and the shift, lift and pressure release have separate tails', () => {
+  const full = drive({ rpm: 1, speed: 44 })
+  const boost = drive({ rpm: 1, speed: 53, boosting: true })
+  assert.ok(boost.hz > full.hz * 1.1 && boost.exhaust > full.exhaust && boost.intake > full.intake)
+  const release = drive({ pedal: 0 }, .01, boost)
+  const coast = drive({ pedal: 0 }, .21, release)
+  assert.ok(release.thump > 0 && release.intake > coast.intake * 3 && coast.thump < .005)
+  const cut = drive({ gear: 4, shiftTimer: .09, rpm: .65 }, .02, full)
+  assert.ok(cut.thump > 0 && cut.exhaust < full.exhaust && cut.hz < full.hz)
+  assert.ok(drive({ gear: 4, shiftTimer: .03 }, .08, cut).thump < cut.thump / 3)
+  assert.equal(drive({ gear: 4 }, 1, full).thump, 0)
+  assert.equal(drive({ gear: 4, damage: 1 }, .02, full).thump, 0)
+})
+
+test('loaded tires scrub before a drift and curb thuds follow each axle without repeating on the sidewalk', () => {
+  const road = drive({})
+  const turn = drive({ angularVel: .32 })
+  const slide = drive({ lateral: 4.2, slip: .95 })
+  assert.ok(road.scrub === 0 && turn.scrub > 0 && slide.scrub > turn.scrub)
+  assert.ok(road.road < turn.road && turn.road < slide.road && slide.howlHz > turn.howlHz)
+  const front = drive({ pavement: .5 }, .02, road)
+  const rear = drive({ pavement: 1 }, .13, front)
+  const flat = drive({ pavement: 1 }, .35, rear)
+  assert.ok(front.bump > .5 && rear.bump > .5 && flat.bump < .01)
+  assert.ok(road.roadHz < front.roadHz && front.roadHz < flat.roadHz)
+  assert.ok(drive({ pavement: .5 }, .38, flat).bump > 0)
+  assert.equal(drive({ pavement: 1 }).bump, 0)
+  assert.equal(drive({ pavement: 1, x: 200 }, .01, road).bump, 0)
+  const parked = drive({ speed: 0, pavement: 1, angularVel: 1 }, .01, road)
+  assert.equal(parked.bump + parked.road + parked.scrub, 0)
+})
 
 test('wheel roll gives way to a scrape or a ringing rail, and stops between pop and landing', () => {
   const contact = patch => skateContactSound(radio.sfx, { speed: 8, ...patch })

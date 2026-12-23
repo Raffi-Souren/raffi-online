@@ -172,7 +172,6 @@
 #hud:has(#touch:not(.hidden)) .cl-pips i { width: 10px; height: 10px; }
 #hud:has(#touch:not(.hidden)) :is(#wallet, #clock) { display: inline-block; font-size: 12px; margin: 0; }
 #hud:has(#touch:not(.hidden)) #wallet { margin-left: 8px; }
-#hud:has(#touch:not(.hidden)) #compliance[data-tier="0"],
 #hud[data-quiet~="details"]:has(#touch:not(.hidden)) :is(#clock, #wallet) { display: none; }
 #hud:has(#touch:not(.hidden)):not([data-quiet~="heat"][data-quiet~="details"]) { --notice-gap: 28px; }
 #hud:has(#touch:not(.hidden)):not([data-quiet~="heat"], [data-quiet~="details"]) { --notice-gap: 43px; }
@@ -212,6 +211,8 @@
 /* The bottom pair never shifts when an offer comes or goes. An indoor
    action uses the same position as an outdoor one. */
 #btn-second { grid-area: 2 / 1; }
+/* Run is optional. This same slot is Brake or Flip on a ride. */
+#touch:not(.mounted):not([data-extras]) #btn-second { display: none; }
 #btn-jump { grid-area: 2 / 2; border-color: #99dcff; color: #d5efff; }
 #btn-action, #btn-slide { grid-area: 1 / 2; }
 #btn-punch { grid-area: 1 / 1; }
@@ -232,7 +233,10 @@
 #touch.skating #btn-second { grid-area: 1 / 3; }
 #touch.skating #btn-exit { grid-area: 2 / 1; width: var(--pad); height: 100%; }
 #touch.skating #btn-action { grid-area: 2 / 3; }
-#stick-base.sprint { border-color: #ffe19c; }
+#stick-base.sprint {
+  border-color: #ffe19c;
+  box-shadow: 0 0 0 2px #ffc74d85, 0 0 14px #ffc74d80, inset 0 0 10px #ffc74d55;
+}
 #stick-base.sprint #stick-knob { background: #f4c460c9; }
 
 /* No fading, untappable controls after closing Pause. Keep the requested

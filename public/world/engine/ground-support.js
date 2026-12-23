@@ -58,17 +58,25 @@ const scratch = []
 // The vehicle model stays upright and has no rollover state.
 const tilt = (rise, span) => Math.asin(Math.max(-.5, Math.min(.5, rise / span)))
 
-function supportAt(near, x, z, radius, bumpers, index) {
-  let top = 0, lip = 0
+function supportAt(near, x, z, radius, ride, bumperIndex) {
+  let top = 0, lip = 0, paving = false
   for (const c of near) {
     if (c.type !== 'ramp') continue
     const height = surfaceHeight(c, x, z, radius)
-    top = Math.max(top, height)
+    if (height > top) {
+      top = height
+      paving = c.tag === 'pavement'
+    }
     if (c.steps) lip = Math.max(lip, height)
   }
-  if (!bumpers) return top
+  // Only the tire contact changes the rolling sound. Half a lip keeps a
+  // wheel just grazing the edge from repeatedly sounding the curb.
+  if (bumperIndex === undefined) {
+    if (ride && paving && top >= .1) ride.pavement += .25
+    return top
+  }
   // The painted body must clear paving too. Only a stair can lift an axle.
-  bumpers[index] = top
+  ride.bumperSupport[bumperIndex] = top
   return lip
 }
 
@@ -124,14 +132,15 @@ export function settleChassis(v, world, dt) {
   // Vehicle-kit pivot order. Keep contact heights separate from bumper lift
   // so the suspension can extend when an overhang carries the chassis.
   const contacts = v.tireSupport ||= [0, 0, 0, 0]
-  const bumpers = v.bumperSupport ||= [0, 0, 0, 0]
+  v.bumperSupport ||= [0, 0, 0, 0]
+  v.pavement = 0
   const axle = index => {
     const { x, z } = wheels[index].pivot
     const wx = v.x + cos * x + sin * z, wz = v.z - sin * x + cos * z
-    const tire = supportAt(near, wx, wz, radius)
+    const tire = supportAt(near, wx, wz, radius, v)
     contacts[index] = tire
     const overhang = Math.sign(z) * (length * .5 - .12 - halfBase)
-    const lip = supportAt(near, wx + sin * overhang, wz + cos * overhang, radius, bumpers, index)
+    const lip = supportAt(near, wx + sin * overhang, wz + cos * overhang, radius, v, index)
     // The bumper can support a chassis before its front tire reaches a
     // tall step. Project that lift back from the bumper onto its axle.
     return Math.max(tire, (lip - .17) * (2 * halfBase) / (2 * halfBase + Math.abs(overhang)))

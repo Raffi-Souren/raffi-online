@@ -429,6 +429,10 @@ const transport = { time: 0, beat: 0, bar: 0, phase: 0 }
 /** Everyone else's engines, tyres and sirens, heard from where the camera looks. */
 function streetNoise() {
   const noise = chaseNoise()
+  for (const ride of world.vehicles) {
+    if (ride.traffic && !ride.occupied && ride.mesh.visible && ride.damage < 1 &&
+        Math.abs(ride.x - state.player.x) < 46 && Math.abs(ride.z - state.player.z) < 46) noise.cars.push(ride)
+  }
   const rival = hicks?.streets?.rivalCar()
   if (rival) noise.cars.push({ id: 'rival', x: rival.x, z: rival.z, speed: rival.speed, slip: rival.slip || 0, pedal: .9, archetypeId: rival.archetypeId })
   return { ...noise, ear: { x: state.player.x, z: state.player.z, yaw: cam.currentYaw + Math.PI } }
@@ -561,8 +565,8 @@ function setPaused(paused) {
     if (sound) sound.textContent = audioSnapshot().muted ? 'Sound: Off' : 'Sound: On'
     syncPauseQuality()
     setInteractionPrompt(null)
-    // Freeze run A when the player opens pause mid-record so REWIND can arm.
-    if (getReplayPhase() === 'recording') endRecordingRun()
+    // Opening Phone and other menus also pauses play. Rewind shows its own status.
+    if (getReplayPhase() === 'recording') endRecordingRun({ silent: true })
     const panel = els.pause?.querySelector('.pause-panel')
     if (panel && device.touch) panel.scrollTop = 0
     els.pause?.querySelector('[data-pause="resume"]')?.focus({ preventScroll: true })
@@ -1649,10 +1653,11 @@ function updateFootControls(enabled, ctx, skating, dialogue, mission, upstairs) 
   els.grip.classList.toggle('hidden', !grip)
   if (grip) els.gripLeft.value = motion.grip
   if (!device.touch) return
+  const extras = els.touchRoot.hasAttribute('data-extras')
   const actions = touchActions({
     foot: state.mode === 'foot', traversal: enabled, boarding: skating, dialogue,
     busy: world.transitBusy, mission, interaction: ctx.kind !== 'none', motion, upstairs,
-    extras: els.touchRoot.hasAttribute('data-extras'),
+    extras,
   })
   els.touchRoot.classList.toggle('on-foot', enabled)
   els.touchRoot.classList.toggle('skating', skating)
@@ -1666,11 +1671,14 @@ function updateFootControls(enabled, ctx, skating, dialogue, mission, upstairs) 
   if (els.punch.textContent !== punch) {
     els.punch.textContent = punch
     els.punch.setAttribute('aria-label', skating ? 'Hold a grab in the air' : 'Punch')
-    els.jump.setAttribute('aria-label', skating ? 'Hold and release to ollie' : 'Jump, hold to climb or slow a fall')
   }
   const label = skating ? 'OLLIE' : motion?.phase === 'climb' || motion?.nearClimb ? 'CLIMB'
     : motion?.phase === 'drift' ? 'COAST' : motion?.phase === 'grab' ? 'PULL' : 'JUMP'
   if (els.jump.textContent !== label) els.jump.textContent = label
+  const swipe = enabled && !extras && label === 'JUMP' && motion?.phase === 'ground' && motion.grounded
+  els.jump.toggleAttribute('data-swipe', !!swipe)
+  const help = skating ? 'Hold and release to ollie' : swipe ? 'Jump, swipe down to slide' : 'Jump, hold to climb or slow a fall'
+  if (els.jump.getAttribute('aria-label') !== help) els.jump.setAttribute('aria-label', help)
 }
 
 /**

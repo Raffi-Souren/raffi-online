@@ -869,8 +869,7 @@ const mobileInitial = await mobile.evaluate(() => ({
 }))
 assert.match(mobileInitial.objective, /CHOOSE A RIDE OR TAKE THE SUBWAY/)
 assert.ok(Number.parseInt(mobileInitial.distance, 10) < 100, `opening walk is too far (${mobileInitial.distance})`)
-// A nearby person or ride can offer an action. Otherwise only Run and
-// Jump take up the right thumb, and neither moves when an offer appears.
+// Jump stays under the same thumb when All restores Run to its left.
 async function footButtons(expanded) {
   await mobile.locator('#touch.on-foot').waitFor()
   assert.equal(await mobile.locator('#game-question').isVisible(), false)
@@ -881,20 +880,50 @@ async function footButtons(expanded) {
       const hit = el.contains(document.elementFromPoint(x + width / 2, y + height / 2))
       return [el.id, { text: el.textContent.trim(), x, y, width, height, hit }]
     })))
-  const expected = ['btn-second', 'btn-jump', 'btn-phone', 'btn-pause']
+  const expected = ['btn-jump', 'btn-phone', 'btn-pause']
   if (buttons['btn-action']) {
     assert.ok(buttons['btn-action'].text && buttons['btn-action'].text !== '—', 'empty context button')
     expected.push('btn-action')
   } else if (expanded) expected.push('btn-slide')
-  if (expanded) expected.push('btn-radio', 'btn-cam', 'btn-punch')
+  if (expanded) expected.push('btn-radio', 'btn-cam', 'btn-punch', 'btn-second')
   assert.deepEqual(Object.keys(buttons).sort(), expected.sort(), 'unexpected controls on foot')
   for (const [id, box] of Object.entries(buttons)) {
     assert.ok(box.hit && box.width >= 44 && box.height >= 44, `${id} needs a clear 44px target`)
   }
-  return [buttons['btn-second'], buttons['btn-jump']]
+  const jump = buttons['btn-jump']
+  if (expanded) {
+    const run = buttons['btn-second']
+    assert.equal(run.text, 'RUN')
+    assert.ok(run.x + run.width < jump.x && run.y === jump.y, 'Run should sit to the left of Jump')
+    assert.deepEqual([run.width, run.height], [jump.width, jump.height])
+  }
+  return jump
 }
-const simpleButtons = await footButtons(false)
-assert.deepEqual(simpleButtons.map(b => b.text), ['RUN', 'JUMP'])
+async function swipeToSlide(selector) {
+  const button = mobile.locator(selector)
+  await button.evaluate(async el => {
+    const { bus } = await import('/world/engine/state.js')
+    const presses = []
+    const off = bus.on('input', name => {
+      if (name === 'jump' || name === 'slide') presses.push(name)
+    })
+    window.readSwipe = () => { off(); return presses }
+    // Supply the drag during the actual touch-down. Waiting a CDP round
+    // trip between moves can turn a quick swipe into a hold on software GL.
+    el.addEventListener('pointerdown', e => {
+      for (const dy of [24, 36]) el.dispatchEvent(new PointerEvent('pointermove', {
+        pointerId: e.pointerId, pointerType: 'touch', buttons: 1,
+        clientX: e.clientX, clientY: e.clientY + dy, bubbles: true, cancelable: true,
+      }))
+    }, { once: true })
+  })
+  await button.tap()
+  await mobile.waitForFunction(() => window.__ONBOARDING_STATE__.player.traversal.phase === 'slide')
+  await mobile.waitForFunction(() => window.__ONBOARDING_STATE__.player.traversal.phase === 'ground')
+  assert.deepEqual(await mobile.evaluate(() => window.readSwipe()), ['slide'], selector + ' swipe')
+}
+const simpleJump = await footButtons(false)
+assert.equal(simpleJump.text, 'JUMP')
 assert.equal(await mobile.locator('#zoom-controls').isVisible(), false)
 await mobile.screenshot({ path: OUT + '/raffi-world-simple-mobile.png' })
 assert.equal(await mobile.locator('#btn-pause').isVisible(), true, 'touch viewport has no way to open pause')
@@ -946,7 +975,8 @@ assert.equal(await extras.getAttribute('aria-pressed'), 'true')
 await mobile.locator('[data-pause="resume"]').tap()
 await waitPaused(mobile, false)
 await mobile.locator('#btn-punch').waitFor()
-assert.deepEqual(await footButtons(true), simpleButtons, 'enabling extra controls moved the running or jumping thumb')
+assert.deepEqual(await footButtons(true), simpleJump, 'restoring Run moved the jumping thumb')
+await swipeToSlide('#btn-second')
 await mobile.locator('#btn-pause').tap()
 await waitPaused(mobile, true)
 await extras.tap()
@@ -960,7 +990,8 @@ assert.equal(
 )
 assert.equal(await mobile.locator('#pause').isVisible(), false)
 await mobile.locator('#btn-punch').waitFor({ state: 'hidden' })
-assert.deepEqual(await footButtons(false), simpleButtons)
+assert.deepEqual(await footButtons(false), simpleJump)
+await swipeToSlide('#btn-jump[data-swipe]')
 await mobile.evaluate(({ x, z }) => window.RAFFI_WORLD.teleport(x, z), board.at)
 await waitGameFrames(mobile)
 const promptLayout = await mobile.evaluate(() => {

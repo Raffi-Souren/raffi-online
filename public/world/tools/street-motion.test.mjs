@@ -175,6 +175,26 @@ test('a diagonal walk stays on one line while the lens eases round behind it', t
   assert.equal(cam.heldBasis, null)
 })
 
+test('opening a menu arms Rewind without putting a replay notice on the street', async t => {
+  const { scene, world } = street(t)
+  const { initHud } = await import('../game/hud.js')
+  const { initReplay, beginRecordingRun, endRecordingRun, disposeReplay } = await import('../game/replay.js')
+  globalThis.document = { getElementById: () => null }
+  t.after(() => { disposeReplay(); delete globalThis.document })
+  const toast = { textContent: '', classList: { add() {} } }, rewindBtn = {}
+  initHud({ toast })
+  initReplay({ scene, materials, collision: world, atlas, seed: 'FIXED', elements: { rewindBtn } })
+  beginRecordingRun()
+  assert.equal(endRecordingRun({ silent: true }), false)
+  assert.equal(rewindBtn.disabled, true)
+  assert.equal(toast.textContent, '')
+  beginRecordingRun()
+  for (let i = 0; i < 120; i++) updateNpcSim(dt)
+  assert.equal(endRecordingRun({ silent: true }), true)
+  assert.equal(rewindBtn.disabled, false)
+  assert.equal(toast.textContent, '')
+})
+
 test('32 desktop walkers, 16 on phones, extra routes wake locally and clear on reset', t => {
   const { scene, world } = street(t)
   const setup = desktop => initNpcSim({ scene, desktop, materials, atlas, collision: world, seed: 'FIXED' })
@@ -272,6 +292,30 @@ test('Heat gains show progress, ignore parking knocks and walls, and require dis
   assert.equal(impactHeat(strike, 3, post).heat, 0)
   assert.ok(impactHeat(strike, 3, { ...post, prop: {} }).heat > 0)
   assert.equal(impactHeat(strike, 7, { ...post, prop: {} }).heat, 0)
+})
+
+test('desktop pursuit guidance yields to jobs and restores the original goal on escape', async t => {
+  const { initHud, setCompliance, setObjective, currentObjective } = await import('../game/hud.js')
+  const objective = { textContent: '' }
+  const { mode, interior } = state
+  const active = state.mission.active
+  t.after(() => { Object.assign(state, { mode, interior }); state.mission.active = active })
+  Object.assign(state, { mode: 'foot', interior: null })
+  state.mission.active = null
+  initHud({ compliance: { dataset: {} }, objective })
+  setObjective('GO TO · CRATE DIG')
+  setCompliance(2)
+  assert.match(objective.textContent, /out of sight/i)
+  state.mode = 'vehicle'
+  setCompliance(2)
+  assert.match(objective.textContent, /repaint/i)
+  assert.equal(currentObjective(), 'GO TO · CRATE DIG')
+  setCompliance(0)
+  assert.equal(objective.textContent, currentObjective())
+  state.mission.active = 'deal-clock'
+  setObjective('SECOND LOBBY')
+  setCompliance(2)
+  assert.equal(objective.textContent, 'SECOND LOBBY')
 })
 
 test('Heat pips show a partial tier, pulse on rising Heat only and respect reduced motion', async t => {

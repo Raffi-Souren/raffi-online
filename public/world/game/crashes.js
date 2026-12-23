@@ -126,7 +126,7 @@ export function crash(hitter, mesh, { point, normal, closing, by = null }) {
   if (owner) owner.damage = mine ? blow.struckDamage : beaten(owner.damage, closing, by === 'shunt' ? .6 : 1)
   if (mine) {
     shoveDriven(ride, blow.push, blow.spin)
-    feelCarImpact(closing, ride, true)
+    feelCarImpact(closing, ride, true, normal)
     takeBlow(ride)
   } else if (ud.struck) ud.struck(blow, hitter, by)
   else if (ride && ud.gives) slide(ride, blow)

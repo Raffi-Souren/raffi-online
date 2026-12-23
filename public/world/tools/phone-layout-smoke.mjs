@@ -5,6 +5,7 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
 import { chromium } from 'playwright'
+import { checkDriveAudio } from './drive-audio-render.mjs'
 import { brakeToStop, wakeTools } from './touch-journey.mjs'
 
 const out = process.env.RAFFI_SMOKE_OUT || '/tmp/raffi-phone-layout'
@@ -12,7 +13,7 @@ const url = new URL(process.env.RAFFI_WORLD_URL || 'http://127.0.0.1:3000/world/
 url.search = new URLSearchParams({ debug: '1', seed: 'FIXED', tier: process.env.RAFFI_FUNCTIONAL_TIER || 'low', hour: '14' })
 const sizes = [[302, 405], [357, 390], [357, 466], [422, 600], [566, 258], [665, 313], [748, 278], [375, 507]]
 const limits = {
-  street: [16, 4], job: [18, 5], car: [18, 6], race: [20, 6], board: [20, 8], call: [28, 2],
+  street: [16, 3], job: [18, 4], car: [18, 6], race: [20, 6], board: [20, 8], call: [28, 2],
 }
 const report = []
 const failures = []
@@ -107,7 +108,9 @@ function inspect(moment) {
   if (visible(get('game-question')) || visible(get('compliance'))) issues.push('help or zero Heat visible')
   if (['btn-radio', 'btn-cam', 'clock', 'wallet'].some(id => visible(get(id)))) issues.push('wake-only controls showing')
   const required = ['pause']
-  if (moment !== 'call') required.push('phone', 'second')
+  if (moment !== 'call') required.push('phone')
+  if (['board', 'car', 'race'].includes(moment)) required.push('second')
+  else if (visible(get('btn-second'))) issues.push('Run visible in Simple')
   if (moment !== 'street') required.push('action')
   if (moment === 'car' || moment === 'race') required.push('exit', 'handbrake')
   if (moment === 'board') required.push('exit', 'slide', 'punch')
@@ -161,6 +164,11 @@ async function audit(moment) {
     const count = row.buttons.filter(b => b.id !== 'subtitle-next').length
     const pct = covered(row.boxes) * 100 / (width * height)
     const name = moment + '-' + width + 'x' + height
+    if (moment === 'job') {
+      const jump = b => b.id === 'btn-jump'
+      const street = report.find(r => r.name === 'street-' + width + 'x' + height)
+      assert.deepEqual(row.boxes.find(jump), street.boxes.find(jump), name + ' offer moved Jump')
+    }
     if (width === 375 && limits[moment]) {
       const [maxArea, maxCount] = limits[moment]
       if (pct > maxArea) row.issues.push(pct.toFixed(2) + '% over ' + maxArea + '%')
@@ -318,12 +326,121 @@ try {
   }
   await fs.writeFile(out + '/phone-shops.json', JSON.stringify(shops, null, 2))
 
+  // One thumb walks at ordinary travel, pushes through to sprint and
+  // lifts. Check the input and the visible cue agree on each change.
+  await place({ x: -433, z: -150.9 })
+  await page.evaluate(async () => { window.layout.input = (await import('/world/engine/input.js')).input })
+  const stick = await page.locator('#stick-zone').boundingBox()
+  const thumb = await page.context().newCDPSession(page)
+  const drag = (type, dy) => thumb.send('Input.dispatchTouchEvent', {
+    type, touchPoints: [{ x: stick.x + stick.width / 2, y: stick.y + stick.height / 2 - dy, id: 1 }],
+  })
+  try {
+    await drag('touchStart', 0)
+    await drag('touchMove', 54)
+    await page.waitForFunction(() => window.layout.input.moveAmount > .9)
+    assert.equal(await page.evaluate(() => window.layout.input.run), false)
+    assert.equal(await page.locator('#stick-base.sprint').count(), 0)
+    await drag('touchMove', 80)
+    await page.waitForFunction(() => window.layout.input.run)
+    await page.locator('#stick-base.on.sprint').waitFor()
+    await page.screenshot({ path: out + '/stick-sprint.png' })
+  } finally {
+    await thumb.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    await thumb.detach()
+  }
+  await page.waitForFunction(() => !window.layout.input.run && !window.layout.input.moveAmount)
+  assert.equal(await page.locator('#stick-base.sprint').count(), 0)
+
   assert.equal(report.length, sizes.length * (2 + Object.keys(limits).length))
   assert.deepEqual(failures, [])
+  await checkKeyboard(rides.find(r => r.archetype === 'grand-tourer').at)
 } catch (error) {
   await page.screenshot({ path: out + '/failure.png' }).catch(() => {})
   throw error
 } finally {
   await fs.writeFile(out + '/phone-layout.json', JSON.stringify({ report, failures }, null, 2))
   await browser.close()
+}
+
+// Replay the same street and car with a mouse and keyboard. Touch functions
+// belong in the bottom tools on desktop, never on top of the view.
+async function checkKeyboard(car) {
+  const pc = await browser.newPage({ viewport: { width: 1280, height: 800 } })
+  pc.setDefaultTimeout(90_000)
+  const errors = []
+  pc.on('pageerror', error => errors.push(error.message))
+  try {
+    await pc.goto(url.href, { waitUntil: 'domcontentloaded' })
+    await pc.waitForFunction(() => window.RAFFI_WORLD?.ready && window.RAFFI_WORLD.stats().drawCalls > 0)
+    await pc.addStyleTag({ content: '#debug { display:none !important }' })
+    await pc.evaluate(async () => {
+      window.city = (await import('/world/engine/state.js')).state
+      window.RAFFI_WORLD.dismissDialogue()
+      window.RAFFI_WORLD.teleport(-433, -150.9)
+    })
+    await pc.waitForFunction(() => window.city.player.traversal?.grounded)
+    assert.equal(await pc.locator('#touch').isVisible(), false)
+    assert.equal(await pc.locator('#compliance').isVisible(), false)
+    for (const width of [768, 1101, 1280]) {
+      await pc.setViewportSize({ width, height: 800 })
+      const targets = await pc.locator('#play-tools button').evaluateAll(items => items.map(button => {
+        const b = button.getBoundingClientRect()
+        const hit = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)
+        return b.top > innerHeight - 72 && b.bottom <= innerHeight && b.right <= innerWidth
+          && (innerWidth <= 1100 || b.left >= innerWidth - 330) && button.contains(hit)
+      }))
+      assert.deepEqual(targets, [true, true, true, true], 'desktop controls at ' + width)
+    }
+    await pc.screenshot({ path: out + '/desktop-street.png' })
+    await pc.locator('#game-question').click()
+    await pc.locator('#cheat-close').click()
+    await pc.keyboard.press('p')
+    await pc.locator('#phone-close').waitFor()
+    await pc.keyboard.press('Escape')
+    await pc.locator('#phone').waitFor({ state: 'hidden' })
+    assert.doesNotMatch(await pc.locator('#toast').textContent(), /run captured|not enough replay data/i)
+    await pc.keyboard.down('Shift')
+    await pc.keyboard.down('w')
+    await pc.waitForFunction(() => window.city.player.speed > 3)
+    await pc.keyboard.up('w')
+    await pc.keyboard.up('Shift')
+    await pc.keyboard.down('k')
+    await pc.waitForFunction(() => window.city.player.traversal.phase === 'air')
+    await pc.keyboard.up('k')
+    await pc.waitForFunction(() => window.city.player.traversal.grounded)
+    await pc.keyboard.press('z')
+    await pc.waitForFunction(() => window.city.player.traversal.phase === 'slide')
+    await pc.waitForFunction(() => window.city.player.traversal.phase === 'ground')
+    await pc.evaluate(({ x, z }) => window.RAFFI_WORLD.teleport(x, z), car)
+    await pc.locator('#interaction-prompt.show', { hasText: /GRAND TOURER/ }).waitFor()
+    await pc.keyboard.press('e')
+    await pc.waitForFunction(() => window.city.player.vehicle === 'grand-tourer')
+    await pc.keyboard.down('w')
+    await pc.waitForFunction(() => window.city.player.speed > 5)
+    await pc.keyboard.up('w')
+    // Taking the first ride advances the street goal from the garage to Deal Clock.
+    const goal = await pc.locator('#objective').textContent()
+    assert.ok(goal)
+    await pc.evaluate(() => window.RAFFI_WORLD.setComplianceTier(2))
+    await pc.locator('#compliance').waitFor()
+    assert.match(await pc.locator('#objective').innerText(), /repaint/i)
+    await pc.screenshot({ path: out + '/desktop-drive.png' })
+    await pc.evaluate(() => window.RAFFI_WORLD.setComplianceTier(0, 0))
+    await pc.locator('#compliance').waitFor({ state: 'hidden' })
+    assert.equal(await pc.locator('#objective').textContent(), goal)
+    const view = await pc.evaluate(() => window.city.camera.mode)
+    await pc.keyboard.press('c')
+    await pc.waitForFunction(mode => window.city.camera.mode !== mode, view)
+    await pc.locator('#desktop-pause').click()
+    await pc.locator('[data-pause="resume"]').click()
+    await pc.waitForFunction(() => !window.city.paused)
+    await checkDriveAudio(pc, out)
+    assert.deepEqual(errors, [])
+  } catch (error) {
+    await pc.screenshot({ path: out + '/desktop-failure.png' }).catch(() => {})
+    throw error
+  } finally {
+    await pc.close()
+  }
 }

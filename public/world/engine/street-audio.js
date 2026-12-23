@@ -56,6 +56,20 @@ export function createStreetVoices(context, noise, output) {
   hiss(scrapeFilter)
   const set = (param, value, now, ease) => param.setTargetAtTime(value, now, ease)
   const last = new Map()
+  // A patrol car can own both a siren and the nearest engine. Reuse its
+  // range sample so the two voices bend together in the same frame.
+  function doppler(id, d, time) {
+    const before = last.get(id)
+    if (before?.time === time) return before.bend
+    const dt = before ? time - before.time : 0
+    let bend = 1
+    if (dt > 0 && dt < .2) {
+      const closing = Math.max(-45, Math.min(45, (before.d - d) / dt))
+      bend = before.bend + (1 / (1 - closing / SOUND) - before.bend) * (1 - Math.exp(-10 * dt))
+    }
+    last.set(id, { d, time, bend })
+    return bend
+  }
 
   /** `street` = { ear: {x,z,yaw}, sirens: [{id,x,z,yelp}], cars: [{id,x,z,speed,slip,pedal,archetypeId}] }, or null for silence. */
   return function update(street, { vehicle, dialogue, time, now, level }) {
@@ -68,11 +82,7 @@ export function createStreetVoices(context, noise, output) {
       set(voice.level.gain, place ? .036 * place.gain * (i ? .7 : 1) * (dialogue ? .4 : 1) * level : 0, now, .09)
       if (!source) return
       // Coming at you it rides sharp, going away it drops: the tell of a near miss.
-      const before = last.get(source.id)
-      const dt = before ? time - before.time : 0
-      const closing = dt > 0 && dt < .2 ? Math.max(-45, Math.min(45, (before.d - source.d) / dt)) : 0
-      const bend = (before?.bend ?? 1) * .85 + .15 / (1 - closing / SOUND)
-      last.set(source.id, { d: source.d, time, bend })
+      const bend = doppler(source.id, source.d, time)
       set(voice.osc.frequency, sirenPitch(time, { yelp: source.yelp, phase: voice.phase }) * bend, now, .02)
       set(voice.filter.frequency, 900 + 1900 * place.bright, now, .1)
       if (voice.pan) set(voice.pan.pan, place.pan, now, .08)
@@ -87,15 +97,19 @@ export function createStreetVoices(context, noise, output) {
       const slide = tireSqueal(data.vehicles?.player?.tireSqueal, other.slip)
       if (slide.gain * place.gain > most) { most = slide.gain * place.gain; loudest = { slide, place } }
     }
-    set(car.level.gain, nearest ? .055 * nearest.place.gain * level : 0, now, .08)
+    const streetLevel = (dialogue ? .48 : 1) * level
+    set(car.level.gain, nearest ? (nearest.other.traffic ? .029 : .055) * nearest.place.gain * streetLevel : 0, now, .08)
     if (nearest) {
       const profile = data.vehicles?.archetypes[nearest.other.archetypeId]?.sound
       const voice = vehicleMotorSignature(profile, nearest.other.speed, nearest.other.pedal ?? .7)
-      set(motor.frequency, voice.hz, now, .05)
+      const other = nearest.other
+      const bend = doppler(other.id, Math.hypot(other.x - ear.x, other.z - ear.z), time)
+      if (motor.type !== voice.wave) motor.type = voice.wave
+      set(motor.frequency, voice.hz * bend, now, .05)
       set(motorFilter.frequency, voice.cutoff * 1.4 * nearest.place.bright, now, .06)
       if (car.pan) set(car.pan.pan, nearest.place.pan, now, .08)
     }
-    set(tyres.level.gain, most * .9 * level, now, .05)
+    set(tyres.level.gain, most * .9 * streetLevel, now, .05)
     if (loudest) {
       set(tyreFilter.frequency, loudest.slide.hz * .86, now, .05)
       if (tyres.pan) set(tyres.pan.pan, loudest.place.pan, now, .08)

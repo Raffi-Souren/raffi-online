@@ -259,7 +259,8 @@ export async function createNearCharacters(scene, { tier = 'medium', surfaceRoot
         entry.speed += (Math.min(velocity, 8) - entry.speed) * (1 - Math.exp(-14 * dt))
         const style = source.userData.locomotionStyle
         const animation = source.userData.animationState === 'sit' ? 'sit' : source.userData.animationState === 'talk' ? 'talk' : entry.speed < .16 ? 'idle' : entry.speed > 3.9 ? 'sprint' : entry.speed > 2.1 ? 'run' : style === 'purposeful' ? 'purposeful' : 'walk'
-        const action = selectAction(rig, animation, rig.current === null ? (source.userData.phase || 0) / (Math.PI * 2) % 1 : null)
+        const firstPose = rig.current === null
+        const action = selectAction(rig, animation, firstPose ? (source.userData.phase || 0) / (Math.PI * 2) % 1 : null)
         action.setEffectiveTimeScale(['idle', 'talk', 'sit'].includes(animation) ? 1 : Math.max(.5, Math.min(1.6, entry.speed / (['walk', 'purposeful'].includes(animation) ? 1.5 : animation === 'run' ? 3.2 : 5.7))))
         rig.model.position.copy(source.position); rig.model.position.y += floorOffset(entry); rig.model.quaternion.copy(source.quaternion)
         // Knocked down (knockdown-core): the body turns about the hips, not the
@@ -290,7 +291,12 @@ export async function createNearCharacters(scene, { tier = 'medium', surfaceRoot
         rig.knockPose?.restore()
         rig.fightPose?.restore()
         rig.elapsed += dt
-        if (rig.lod === 'near' || rig.elapsed >= 1 / 12) { rig.mixer.update(rig.elapsed); rig.elapsed = 0; stats.mixerUpdates++ }
+        // Apply the clip before its first draw. A streamed rig starts with arms out.
+        if (firstPose || rig.lod === 'near' || rig.elapsed >= 1 / 12) {
+          rig.mixer.update(rig.elapsed)
+          rig.elapsed = 0
+          stats.mixerUpdates++
+        }
         const reaction=source.userData.streetReaction
         // A sprint bump (strength 3) buckles longer and deeper than a jab or stumble.
         const flinchSpan=reaction?.strength>=3?.9:.7, flinchDepth=reaction?.strength>=3?.32:.18

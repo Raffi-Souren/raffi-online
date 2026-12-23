@@ -2,13 +2,13 @@
  * The audio clock schedules ahead of rendering. No downloaded recordings.
  */
 import { data, state, bus, clamp } from './state.js'
+import { createDriveVoices } from './drive-audio.js'
 import { createStreetVoices } from './street-audio.js'
-import { crashSound, placeSound, hostPlaysStation, normalizeVolume, skateContactSound, smoothClock, stepFootsteps, stepVariation, tireSqueal, vehicleMotorSignature } from './audio-core.js'
+import { crashSound, driverCrash, placeSound, hostPlaysStation, normalizeVolume, smoothClock, stepFootsteps, stepVariation } from './audio-core.js'
 import { createTransport, loopHits } from './loop-core.js'
 
 let context, master, music, engine, ambience, filter, analyser, noise
-let motor, motorGain, motorFilter, windGain, hum, humGain
-let motorTwin, squealGain, squealFilter
+let driveVoices, windGain, hum, humGain
 let stationId = null, step = 0, nextStep = 0, beatOrigin = 0
 let active = true, muted = false, timer = null, hostMusicPlaying = false
 let voices = 0
@@ -70,32 +70,7 @@ export async function unlockAudio() {
       seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
       samples[i] = (seed / 0xffffffff) * 2 - 1
     }
-    motor = context.createOscillator()
-    motor.type = 'sawtooth'
-    motorGain = context.createGain()
-    motorGain.gain.value = 0
-    motorFilter = context.createBiquadFilter()
-    motorFilter.frequency.value = 280
-    motor.connect(motorFilter).connect(motorGain).connect(engine)
-    motor.start()
-    // Mix the pair 3:1 so their slow beat never cancels the main voice.
-    motorTwin = context.createOscillator()
-    motorTwin.type = motor.type
-    motorTwin.detune.value = 11
-    const twinGain = context.createGain()
-    twinGain.gain.value = 1 / 3
-    motorTwin.connect(twinGain).connect(motorFilter)
-    motorTwin.start()
-    const squeal = context.createBufferSource()
-    squeal.buffer = noise
-    squeal.loop = true
-    squealFilter = context.createBiquadFilter()
-    squealFilter.type = 'bandpass'
-    squealFilter.Q.value = data.vehicles?.player?.tireSqueal?.noiseQ ?? 7.5
-    squealGain = context.createGain()
-    squealGain.gain.value = 0
-    squeal.connect(squealFilter).connect(squealGain).connect(engine)
-    squeal.start()
+    driveVoices = createDriveVoices(context, noise, engine, data.vehicles, data.radio.sfx)
     const wind = context.createBufferSource()
     wind.buffer = noise
     wind.loop = true
@@ -138,8 +113,15 @@ export async function unlockAudio() {
   return context.state === 'running'
 }
 
-function voice(config, hz, when, output, scale = 1, { rate = 1, bright = 1, pan = 0 } = {}) {
+function voice(config, hz, when, output, scale, shape) {
   if (!context || voices >= 80) return
+  scheduleVoice(context, noise, config, hz, when, output, scale, shape, () => { voices-- })
+  voices++
+}
+
+/** The same instrument can print a mix on an offline audio clock without
+ * opening the user's audio context or touching the live voice budget. */
+export function scheduleVoice(context, noise, config, hz, when, output, scale = 1, { rate = 1, bright = 1, pan = 0 } = {}, done) {
   const duration = Math.max(0.02, Math.min(3, config.decay || 0.15))
   const source = config.type === 'noise' ? context.createBufferSource() : context.createOscillator()
   if (config.type === 'noise') {
@@ -170,8 +152,7 @@ function voice(config, hz, when, output, scale = 1, { rate = 1, bright = 1, pan 
   let panner = null
   if (pan && context.createStereoPanner) { panner = context.createStereoPanner(); panner.pan.value = clamp(pan, -1, 1); envelope.connect(panner).connect(output) }
   else envelope.connect(output)
-  voices++
-  source.onended = () => { voices--; source.disconnect(); envelope.disconnect(); tone?.disconnect(); panner?.disconnect() }
+  source.onended = () => { done?.(); source.disconnect(); envelope.disconnect(); tone?.disconnect(); panner?.disconnect() }
   source.start(when, offset)
   source.stop(when + duration + 0.02)
 }
@@ -543,20 +524,7 @@ export function updateAudio({ dialogue = false, vehicle = null, street = null } 
   hum.frequency.setTargetAtTime(bed.tone, now, 0.5)
   const riding = !state.paused && state.mode === 'vehicle' && !!vehicle
   const mounted = riding && vehicle.kind !== 'skateboard'
-  const profile = data.vehicles?.archetypes[vehicle?.archetypeId]?.sound
-  const signature = vehicleMotorSignature(profile, vehicle?.speed ?? state.player.speed, vehicle?.pedal ?? vehicle?.throttle ?? 0, vehicle)
-  if (motor.type !== signature.wave) motor.type = motorTwin.type = signature.wave
-  motorGain.gain.setTargetAtTime(mounted ? .75 * signature.gain : 0, now, .04)
-  motor.frequency.setTargetAtTime(signature.hz, now, .035)
-  motorTwin.frequency.setTargetAtTime(signature.hz, now, .035)
-  motorFilter.frequency.setTargetAtTime(signature.cutoff, now, .045)
-  // One contact voice serves both the tires and board. Close it quickly
-  // on takeoff so the tail pop sounds clear of the pavement.
-  const board = vehicle?.kind === 'skateboard'
-  const contact = board ? skateContactSound(data.radio.sfx, vehicle) : tireSqueal(data.vehicles?.player?.tireSqueal, vehicle?.slip)
-  squealFilter.frequency.setTargetAtTime(contact.hz, now, .04)
-  squealFilter.Q.setTargetAtTime(contact.q, now, .025)
-  squealGain.gain.setTargetAtTime(riding && vehicle.kind !== 'scooter' ? contact.gain : 0, now, board ? .012 : .035)
+  driveVoices(riding ? vehicle : null, { now, time: state.time, dialogue })
   streetVoices(street, { vehicle: riding ? vehicle : null, dialogue, time: state.time, now, level: quiet })
   filter.frequency.setTargetAtTime(mounted ? 11000 : data.radio.mix.outOfVehicleMuffle.hz, now, 0.2)
   music.gain.setTargetAtTime((state.storyPlayingMusic || (!state.paused && state.radio.on && !state.radio.blackout)) && !hostMusicPlaying && !loop ? (dialogue ? data.radio.mix.duckUnderDialogue : 1) : 0, now, dialogue ? 0.08 : 0.3)
@@ -593,12 +561,9 @@ function playInStreet(id, at, reach = 80, { gain = 1, rate = 1 } = {}) {
 
 /** A car into something: a thump, then the panel, then glass on a big one, louder the harder. */
 function playImpact(event) {
-  const speed = Number(event?.speed) || 0
-  if (!(speed > 2)) return
-  const gain = clamp(0.55 + speed / 14, 0.55, 1.6)
-  const variation = { gain, rate: 0.92 + Math.random() * 0.16, bright: 0.9 + Math.random() * 0.25, pan: (Math.random() - 0.5) * 0.3 }
-  playSfx(crashSound(speed)?.id || 'car-hit', variation)
-  if (speed > 13) playSfx('glass', { gain: clamp(speed / 18, 0.6, 1.2), rate: 0.9 + Math.random() * 0.2 })
+  for (const hit of driverCrash(event, ear?.yaw)) {
+    playSfx(hit.id, { ...hit, rate: hit.rate * (.94 + Math.random() * .12), bright: .9 + Math.random() * .25 })
+  }
 }
 
 export function toggleMute() {

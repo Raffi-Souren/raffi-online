@@ -31,6 +31,17 @@ export const CHANGE_KINDS: Record<ChangeKind, { mark: string; label: string }> =
 
 export const CHANGELOG: readonly ChangeDay[] = [
   {
+    date: "2026-12-23",
+    changes: [
+      { kind: "fix", text: "On a phone, switching street races shows the new rival and starting instructions straight away.", open: "world" },
+      { kind: "tweak", text: "Fifteen rides have their own engine notes. Hear the shifts and boost, tires loading up before a drift, each axle crossing the curb, and which side took a hit.", open: "world" },
+      { kind: "fix", text: "Pedestrians start in a natural pose as they come into view. Opening the phone arms Rewind quietly in Pause.", open: "world" },
+      { kind: "tweak", text: "On desktop, Raffi World keeps Help by Pause and hides Heat until a chase starts. Lose the patrol and your previous goal comes back.", open: "world" },
+      { kind: "tweak", text: "The yellow question mark stays in the desktop taskbar, just like on a phone. Click it to play Downtown Dig.", open: "games" },
+      { kind: "tweak", text: "One less button on foot in Raffi World. Push the stick until it glows gold to run. Swipe down on Jump to slide, or bring Run back in Pause under Touch controls.", open: "world" },
+    ],
+  },
+  {
     date: "2026-12-22",
     changes: [
       { kind: "tweak", text: "Step outside on a phone to fill the screen. Tap the street for radio and camera, find the garage on the gold button and retry races from Pause.", open: "world" },

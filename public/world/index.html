@@ -77,8 +77,12 @@
       <span id="interaction-label">INTERACT</span>
     </div>
 
-    <button type="button" id="game-question" aria-label="Controls, Raf’s cheat sheet and radio" title="Controls, cheats and radio (?)" aria-haspopup="dialog" aria-controls="cheat-menu">?</button>
-    <div id="play-tools"><button type="button" id="desktop-camera">Change view <kbd>C</kbd></button><button type="button" id="desktop-phone">Phone <kbd>P</kbd></button><button type="button" id="desktop-pause">Pause <kbd>Esc</kbd></button></div>
+    <div id="play-tools" role="group" aria-label="Game controls">
+      <button type="button" id="desktop-camera" aria-label="Change view (C)">View <kbd>C</kbd></button>
+      <button type="button" id="desktop-phone">Phone <kbd>P</kbd></button>
+      <button type="button" id="game-question" aria-label="Controls, Raf’s cheat sheet and radio" title="Controls, cheats and radio (?)" aria-haspopup="dialog" aria-controls="cheat-menu">Help <kbd>?</kbd></button>
+      <button type="button" id="desktop-pause">Pause <kbd>Esc</kbd></button>
+    </div>
     <div id="skate-line" hidden>
       <strong></strong>
       <span></span>
@@ -228,9 +232,9 @@
       <button data-pause="fullscreen" aria-pressed="false">Full screen</button>
       <section class="touch-help" hidden aria-label="Touch controls">
         <h3>Touch controls</h3>
-        <p><strong>Move</strong> with your left thumb. Push farther to run. Drag the street to look around or pinch to zoom.</p>
+        <p><strong>Move</strong> with your left thumb. Push until the ring glows gold to run. Drag the street to look around or pinch to zoom.</p>
         <p><strong>Tap the street</strong> for radio, camera, time and cash. Use the gold button to interact.</p>
-        <p><strong>On foot</strong> hold Jump to climb. Swipe down on Run to slide. Turn on extra controls below for punch and slide.</p>
+        <p><strong>On foot</strong> tap Jump to hop or hold to climb. In Simple, swipe down on Jump to slide. All adds Run, Punch and Slide.</p>
         <p><strong>Driving</strong> steer on the left. Slide up on Gas for nitrous and back down for regular gas. Brake to stop and exit.</p>
         <p><strong>Skating</strong> kick to push, ollie to jump, then flip or grab in the air. Tap Manual to balance. Pull back to stop and exit.</p>
       </section>
@@ -285,7 +289,7 @@
           <span class="pc-key">Tab / Esc</span><span class="pc-what">Pause. Press ? for this sheet.</span>
         </div>
         <h3>Touch</h3>
-        <div class="pc-what">Drag left to move and push past the ring to run. Drag the view to look or pinch to zoom. Hold JUMP to climb. Swipe down on RUN to slide, or tap SLIDE at the scaffold. Pause and switch Touch controls to All for PUNCH, SLIDE, radio and camera shortcuts on foot.</div>
+        <div class="pc-what">Drag left to move and push past the ring to run. Drag the view to look or pinch to zoom. Hold JUMP to climb. Swipe down on Jump to slide in Simple, or on Run in All. Tap Slide at the scaffold. All adds Run, Punch, Slide, radio and camera shortcuts on foot.</div>
         <div class="pc-what">Steer with your left thumb. Slide up on GAS for nitrous, back for regular gas. Use BRAKE and DRIFT separately. On a board, use KICK to push, OLLIE to jump, FLIP or GRAB in the air and MANUAL to balance. EXIT gets you off.</div>
         <h3>Gamepad</h3>
         <div class="pc-what">Left stick to move or steer, right stick to look. Hold B to sprint. A to interact, X to punch, RB to jump or climb, LT to slide. RT and LT for gas and brake, RB to drift, hold the left stick down (L3) on the gas for nitrous, B to flip on a board, RB to ollie and X to grab. Flick down then up for a manual. LB for camera, Y for radio, Select for phone, D-pad ↑ for map and Start to pause.</div>
@@ -311,7 +315,7 @@
     <section class="cheat-panel">
       <div class="map-heading"><h2 id="cheat-title">Raf’s cheat sheet</h2><button id="cheat-close" type="button">Back to the block</button></div>
       <div class="cheat-help">
-        <p><strong>Sprint</strong> · Hold <kbd>Shift</kbd> while moving.<br>Hold <kbd>RUN</kbd> on touch or <kbd>B</kbd> on a gamepad.</p>
+        <p><strong>Sprint</strong> · Hold <kbd>Shift</kbd> while moving.<br>On touch, push past the ring or hold <kbd>RUN</kbd> in All. Hold <kbd>B</kbd> on a gamepad.</p>
         <button id="cheat-controls-toggle" type="button" aria-controls="cheat-controls" aria-expanded="false">All controls</button>
       </div>
       <div id="cheat-controls" hidden></div>
@@ -410,7 +414,7 @@
       <button id="boot-continue" class="hidden" type="button">Continue saved game</button>
       <button id="boot-start" class="hidden">Step outside</button>
       <div class="boot-controls"><span><kbd>WASD</kbd> Move</span><span><kbd>Shift</kbd> Run</span><span><kbd>E</kbd> Talk · drive · shop</span><span><kbd>Drag</kbd> Look</span><span><kbd>C</kbd> Camera</span><span><kbd>R</kbd> Radio</span><span><kbd>P</kbd> Phone</span><span><kbd>M</kbd> Map</span><span><kbd>J</kbd> Punch</span><span><kbd>🎮</kbd> Gamepad works too</span></div>
-      <p class="boot-touch-controls">Left thumb to move. Push farther to run. Drag the view to look around. Walk up to a ride to hop in.</p>
+      <p class="boot-touch-controls">Left thumb to move. Push past the ring to run. Drag the view to look. Walk up to a ride to hop in.</p>
     </div>
   </div>
 </div>

@@ -32,7 +32,18 @@ try{
  await page.evaluate(async()=>{const{player}=await import('/world/game/player.js');const v=player.vehicle;Object.assign(v,{x:-337.6,z:-434,y:0,yaw:0,speed:0});v.mesh.position.set(v.x,0,v.z);v.mesh.rotation.y=0});await sim(.2)
  await page.keyboard.down('w');await sim(.75);await page.keyboard.press('f');await page.waitForFunction(()=>Boolean(window.__POLISH.player.grind),null,{timeout:8000});await page.keyboard.up('w');await sim(.12);await shot('06-grind');const grinding=await observe();await page.keyboard.press('Tab');await page.waitForTimeout(50);const paused=await observe();await page.waitForTimeout(400);assert.equal((await observe()).time,paused.time);await page.keyboard.press('Escape');await sim(.8);await page.keyboard.press('f');await sim(.5);const landed=await observe();assert.equal(landed.grind,null);assert.equal(landed.trick,null);assert.ok(landed.score>0);await page.keyboard.press('e');await sim(.3);assert.equal((await observe()).player.vehicle,null);report.checks.push({id:'rail-flip-catch-pause-hopoff-exit',grinding,landed});await shot('07-rail-return-to-street');await closeContext()
  await boot(true);const cdp=await context.newCDPSession(page),point=async selector=>{const r=await page.locator(selector).boundingBox();assert.ok(r,selector);return{x:r.x+r.width/2,y:r.y+r.height/2}},touch=(type,points)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:points.map((p,i)=>({...p,id:i+1,radiusX:5,radiusY:5,force:1}))})
+ const toggleExtras = async expanded => {
+   await page.locator('#btn-pause').tap()
+   const extras = page.locator('[data-pause="extras"]')
+   await extras.tap()
+   assert.equal(await extras.getAttribute('aria-pressed'), String(expanded))
+   await page.locator('[data-pause="resume"]').tap()
+   await page.locator('#btn-second').waitFor({ state: expanded ? 'visible' : 'hidden' })
+ }
+ assert.equal(await page.locator('#btn-second').isVisible(), false)
+ await toggleExtras(true)
  const zone=await point('#stick-zone'),run=await point('#btn-second');let before=await observe();await touch('touchStart',[zone,run]);await touch('touchMove',[{x:zone.x,y:zone.y-45},run]);await sim(.7);let moving=await observe();assert.equal(moving.pinch,before.pinch);assert.ok(moving.player.speed>3);await touch('touchCancel',[]);await sim(.3);assert.ok((await observe()).player.speed<.1);assert.deepEqual((await observe()).held,[]);report.checks.push({id:'touch-move-run-cancel',before,moving});await shot('08-mobile-foot-controls')
+ await toggleExtras(false)
  const lookStart={x:250,y:270};before=await observe();await touch('touchStart',[zone,lookStart]);await touch('touchMove',[{x:zone.x-30,y:zone.y},{x:lookStart.x+60,y:lookStart.y-12}]);await sim(.4);const looking=await observe();assert.equal(looking.pinch,before.pinch);assert.ok(Math.abs(looking.camera.desiredYaw-before.camera.desiredYaw)>.15);await touch('touchCancel',[]);await sim(.2);report.checks.push({id:'touch-move-look-independent',before,looking});
  await page.evaluate(async () => {
    const { data } = await import('/world/engine/state.js')

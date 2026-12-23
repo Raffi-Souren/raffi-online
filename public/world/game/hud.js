@@ -148,7 +148,7 @@ export function setObjective(text) {
 
 function showGoal() {
   if (!els.objective) return
-  const tier = device.touch && !state.interior && !state.mission.active ? Number(els.compliance?.dataset.tier) : 0
+  const tier = !state.interior && !state.mission.active ? Number(els.compliance?.dataset.tier) : 0
   const line = streetObjective(goal, tier, state.mode === 'vehicle')
   if (els.objective.textContent !== line) els.objective.textContent = line
 }
@@ -306,7 +306,7 @@ function updateSpeedo(ride) {
 }
 
 export function updateHud(dt, ride) {
-  if (device.touch) showGoal()
+  showGoal()
   updateStreet(dt)
   updateSpeedo(ride)
   if (arrivalTimer > 0) {

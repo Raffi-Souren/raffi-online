@@ -89,18 +89,18 @@ export function beginRecordingRun() {
 /**
  * Freeze run A from current buffers. REWIND becomes available when samples exist.
  */
-export function endRecordingRun() {
+export function endRecordingRun({ silent = false } = {}) {
   setNpcRecording(false)
   const snap = snapshotNpcRun()
   const ok = (snap.decisions?.length || 0) > 0 && (snap.transforms?.length || 0) > 0
   if (ok) {
     runA = snap
     phase = 'ready'
-    if (!device.touch) toast('RUN CAPTURED · REWIND AVAILABLE', 2.8)
+    if (!silent && !device.touch) toast('RUN CAPTURED · REWIND AVAILABLE', 2.8)
   } else {
     runA = null
     phase = 'idle'
-    toast('NOT ENOUGH REPLAY DATA YET', 2.4)
+    if (!silent) toast('NOT ENOUGH REPLAY DATA YET', 2.4)
   }
   updateRewindButton()
   return ok
