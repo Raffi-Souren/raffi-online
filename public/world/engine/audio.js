@@ -2,6 +2,7 @@
  * The audio clock schedules ahead of rendering. No downloaded recordings.
  */
 import { data, state, bus, clamp } from './state.js'
+import { createFootsteps } from './footsteps.js'
 import { createDriveVoices } from './drive-audio.js'
 import { createStreetVoices } from './street-audio.js'
 import { crashSound, driverCrash, placeSound, hostPlaysStation, normalizeVolume, smoothClock, stepFootsteps, stepVariation } from './audio-core.js'
@@ -15,7 +16,7 @@ let voices = 0
 let streetVoices = null, ear = null
 let volume = 1, settingsLoaded = false, footstepState = null, lastSurface = null
 // Steps come from the animated feet ('footfall'); distance stepping covers the gaps.
-let footfalls = 0, lastFootfallAt = -Infinity
+let shoe, footfalls = 0, lastStepAt = -Infinity, lastFootfallAt = -Infinity
 // SET TIME's band while it plays (see startTrack), and the smoothed listening clock.
 let track = null, heard = null
 // A loop whose parts come and go while it plays (see startLoop).
@@ -90,11 +91,13 @@ export async function unlockAudio() {
     try { muted = localStorage.getItem('raffi-world-muted') === '1' } catch {}
     // An id, or { id, rate, gain, pan } for a pitched or placed one (a siren).
     bus.on('sfx', (event) => typeof event === 'string' ? playSfx(event) : playSfx(event?.id, event || {}))
+    shoe = createFootsteps(context, master)
     bus.on('footfall', (event) => {
+      if (!walking()) return
       lastFootfallAt = state.time
-      // A landed foot is a step: distance stepping starts counting afresh from here.
-      if (footstepState) footstepState = { ...footstepState, distance: 0 }
-      playFootstep(event?.speed, event?.foot)
+      // Even a late animation contact re-anchors the fallback to this foot.
+      footstepState = stepFootsteps(footstepState, state.player, false, data.radio.footsteps).state
+      playFootstep(event?.foot)
     })
     bus.on('impact', playImpact)
     // Something down the street: a crash that isn't yours, a hubcap, a horn.
@@ -513,11 +516,13 @@ export function updateAudio({ dialogue = false, vehicle = null, street = null } 
   // only speaks after a longer stretch than a stride: it fills a landing the frames
   // were too sparse to catch, or every step while the character is still loading.
   const steps = data.radio.footsteps
+  if (state.time < lastStepAt) lastStepAt = lastFootfallAt = -Infinity
   const listening = state.time - lastFootfallAt < 2
   const cadence = listening ? { ...steps, walkStride: steps.walkStride * 1.35, runStride: steps.runStride * 1.35 } : steps
-  const footsteps = stepFootsteps(footstepState, state.player, active && !state.paused && !document.hidden && state.mode === 'foot', cadence)
+  const footsteps = stepFootsteps(footstepState, state.player, walking(), cadence)
   footstepState = footsteps.state
-  for (let i = 0; i < footsteps.count; i++) playFootstep(state.player.speed)
+  // Never replay a backlog of contacts on one frame.
+  if (footsteps.count) playFootstep()
   const now = context.currentTime
   master.gain.setTargetAtTime(muted || !active || (state.paused && !state.storyPlayingMusic && !state.sportsPlayingSound) ? 0 : (data.radio.mix.masterGain || 0.55) * volume, now, 0.045)
   const quiet = state.paused ? 0 : 1
@@ -546,14 +551,28 @@ export function playSfx(id, { gain = 1, rate = 1, bright = 1, pan = 0 } = {}) {
   for (const [i, note] of (config.arp || [0]).entries()) voice(config, (config.hz || 220) * 2 ** (note / 12), now + i * 0.08, master, 1.3 * gain, shape)
 }
 
-/** One step: the surface underfoot, walking or running, never twice the same. */
-function playFootstep(speed, foot) {
+function walking() {
+  const move = state.player.traversal
+  return state.mode === 'foot' && state.player.speed > .3 && !state.paused && !document.hidden && audioAudible()
+    && (!move || (move.grounded && move.phase === 'ground' && !move.sliding && !move.roll))
+}
+
+function playFootstep(foot) {
+  // Distance and rig contacts can straddle a frame. This gap is shorter
+  // than a real sprint step and stops a late contact sounding twice.
+  if (voices >= 80 || state.time - lastStepAt < .125) return
   const steps = data.radio.footsteps
-  const surface = steps.surfaces[state.interior?.id] || steps.defaultSurface
-  const variation = stepVariation(footfalls++, { speed: speed ?? state.player.speed, foot, runSpeed: steps.runSpeed })
-  const id = variation.run > 0.5 && data.radio.sfx['footstep-' + surface + '-run'] ? 'footstep-' + surface + '-run' : 'footstep-' + surface
-  playSfx(id, variation)
+  const room = state.interior?.id
+  const deck = state.player.traversal?.surface
+  const steel = !room && (deck === 'escape' || deck === 'scaffold')
+  const surface = steel ? 'metal' : steps.surfaces[room] || steps.defaultSurface
+  const variation = stepVariation(footfalls, { speed: state.player.speed, foot, runSpeed: steps.runSpeed })
+  // Feathering the stick should sound lighter than a full walking stride.
+  variation.gain *= .55 + .45 * Math.min(1, state.player.speed / 2.3)
+  voices++
+  shoe(surface, footfalls++, variation, () => { voices-- })
   lastSurface = surface
+  lastStepAt = state.time
 }
 
 /** Plays a sound where it happened: nearer is louder, clearer and to its own side. */
@@ -583,5 +602,5 @@ export function audioSnapshot() {
     analyser.getFloatTimeDomainData(sample)
     rms = Math.sqrt(sample.reduce((sum, value) => sum + value * value, 0) / sample.length)
   }
-  return { supported: !!(window.AudioContext || window.webkitAudioContext), state: context?.state || 'locked', muted, volume: getVolume(), footsteps: footstepState?.total || 0, steps: footfalls, footstepSurface: lastSurface, hostMusicPlaying, station: stationId, step, voices, rms: clamp(rms, 0, 1), scheduled: timer !== null, track: track ? { bar: track.bar, held: track.held, lanes: track.lanes.map((lane) => +lane.gain.value.toFixed(2)) } : null, loop: loopParts() }
+  return { supported: !!(window.AudioContext || window.webkitAudioContext), state: context?.state || 'locked', muted, volume: getVolume(), footsteps: footfalls, steps: footfalls, footstepSurface: lastSurface, hostMusicPlaying, station: stationId, step, voices, rms: clamp(rms, 0, 1), scheduled: timer !== null, track: track ? { bar: track.bar, held: track.held, lanes: track.lanes.map((lane) => +lane.gain.value.toFixed(2)) } : null, loop: loopParts() }
 }

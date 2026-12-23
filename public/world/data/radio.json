@@ -178,7 +178,7 @@
     "runSpeed": 4.2,
     "teleportThreshold": 3,
     "defaultSurface": "concrete",
-    "surfaces": { "mainframe": "metal", "club-floor": "wood", "pitch": "grass" }
+    "surfaces": { "mainframe": "metal", "club-floor": "wood", "pitch": "grass", "thrift": "wood", "b-side": "wood", "venue": "wood" }
   },
 
   "$sfxComment": "All synthesised. No samples anywhere in this build.",
