@@ -102,3 +102,24 @@ test('the complete downtown landmark set stays within 3,000 triangles using shar
   assert.ok(set.triangleCount + (atlas.foliageSources?.length ?? 0) * 4 <= 3000)
   assert.ok(group.children.every(m => Object.values(materials).includes(m.material)))
 })
+
+test('the record stays on its own landing when Raf jumps or approaches a raised curb', async t => {
+  const { initMissions, updateMissions } = await import('../game/missions.js')
+  const previous = data.missions.missions
+  t.after(() => { data.missions.missions = previous })
+  const scene = new THREE.Scene()
+  const ground = new CollisionWorld()
+  ground.add({ type: 'ramp', x: 10, z: 20, w: 8, d: 5, baseHeight: .22, h: 0, tag: 'pavement' })
+  data.missions.missions = [{ ...job, marker: { x: 10, z: 20 } }]
+  Object.assign(state.player, { x: 10, z: 30, y: 0 })
+  initMissions({ scene, materials, atlas, collision: ground })
+  const marker = scene.getObjectByName('active-mission-marker')
+  assert.equal(marker.position.y, .26)
+  Object.assign(state.player, { z: 20, y: 1.2 })
+  updateMissions(1 / 60)
+  assert.equal(marker.position.y, .26)
+  assert.equal(scene.getObjectByName('mission-beacon-xray').visible, false)
+  Object.assign(state.player, { z: 200, y: 0 })
+  updateMissions(1 / 60)
+  assert.equal(scene.getObjectByName('mission-beacon-xray').visible, true)
+})

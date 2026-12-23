@@ -1275,6 +1275,7 @@ async function boot() {
   initNeighbors()
   initMissions({
     scene: gfx.scene,
+    collision,
     materials,
     atlas,
     vehicles: world.vehicles,
