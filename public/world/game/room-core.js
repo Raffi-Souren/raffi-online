@@ -10,11 +10,10 @@ export function frontDoor(room, job = null) {
   return { x: spawn.x, z: bounds.maxZ - 4, radius, sign: room.train ? 'TRAIN' : 'EXIT' }
 }
 
-// Both small shops open onto a clear centre aisle. A phone camera behind
-// the threshold has less than a metre before it hits the entrance wall.
-export function roomArrival(room, spawn, touchPerspective) {
-  if (touchPerspective && spawn === room.spawn && (room.id === 'barber' || room.id === 'thrift')) {
-    return { ...spawn, z: spawn.z - 4 }
-  }
-  return spawn
+// The camera follows a few metres behind. In a small room the entrance wall
+// pushes it into the back of your head, so step in until it has its space.
+const CAMERA_ROOM = 5.6
+export function roomArrival(room, spawn, perspective) {
+  const step = CAMERA_ROOM - (room.bounds.maxZ - spawn.z)
+  return perspective && spawn === room.spawn && step > 0 ? { ...spawn, z: spawn.z - step } : spawn
 }

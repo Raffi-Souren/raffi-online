@@ -85,4 +85,5 @@ export function parkWords(text, touch) {
   if (!touch || !text) return text
   return text.replace('Space or SWING', 'Tap Swing')
     .replace('E / SET', 'Set').replace('Space / SWING', 'Swing').replace('Q / LOB', 'Lob')
+    .replace('challenge with Space / PRESS', 'tap Press')
 }

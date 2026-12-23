@@ -13,6 +13,7 @@ url.search = new URLSearchParams({ debug: '1', seed: 'FIXED', tier: process.env.
 const sizes = [[302, 405], [357, 390], [357, 466], [422, 600], [566, 258], [665, 313], [748, 278], [375, 507]]
 const limits = {
   street: [16, 4], job: [18, 5], car: [18, 6], race: [20, 6], board: [20, 8], call: [28, 2],
+  garage: [16, 5], result: [30, 8], chase: [32, 8],
 }
 const report = []
 const failures = []
@@ -44,14 +45,27 @@ function covered(boxes) {
 // each corner's actual radius, including targets partly behind another box.
 function inspect(moment) {
   const issues = []
-  const visible = el => el?.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }) && el.offsetWidth && el.offsetHeight
+  const visible = el => !!(el?.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }) && el.offsetWidth && el.offsetHeight)
   const get = id => document.getElementById(id)
   const rect = el => {
     const { left, right, top, bottom } = el.getBoundingClientRect()
     const id = el.id || el.className || el.textContent.trim()
     if (left < -.5 || top < -.5 || right > innerWidth + .5 || bottom > innerHeight + .5) issues.push(id + ' outside viewport')
+    painted.push({ el, id, left, top, right, bottom })
     return { id, left: Math.max(0, left), top: Math.max(0, top), right: Math.min(innerWidth, right), bottom: Math.min(innerHeight, bottom) }
   }
+  // A word that breaks across two lines has a box on each.
+  const broken = el => {
+    const words = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), out = []
+    while (words.nextNode()) for (const { 0: word, index } of words.currentNode.data.matchAll(/\S+/g)) {
+      const range = document.createRange()
+      range.setStart(words.currentNode, index)
+      range.setEnd(words.currentNode, index + word.length)
+      if (new Set([...range.getClientRects()].map(r => Math.round(r.top))).size > 1) out.push(word)
+    }
+    return out
+  }
+  const painted = []
   const buttons = []
   const boxes = []
   const controls = moment === 'boot' ? '#boot button' : '#hud button, #side-activities button'
@@ -59,6 +73,7 @@ function inspect(moment) {
     if (!visible(el)) continue
     const { left, top, width, height } = el.getBoundingClientRect()
     const css = getComputedStyle(el)
+    for (const word of broken(el)) issues.push(word + ' breaks across two lines')
     if (el.id === 'btn-slide' && moment === 'board') {
       const text = document.createRange()
       text.selectNodeContents(el)
@@ -94,6 +109,13 @@ function inspect(moment) {
   ].join(','))) {
     if (visible(el)) boxes.push(rect(el))
   }
+  // Two things side by side keep to their own ground. A button on its own card does not count.
+  painted.forEach((a, i) => {
+    for (const b of painted.slice(i + 1)) {
+      if (a.el.contains(b.el) || b.el.contains(a.el)) continue
+      if (Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1) issues.push(a.id + ' and ' + b.id + ' overlap')
+    }
+  })
   const map = get('minimap')
   const goal = get('objective')
   const overlaps = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
@@ -104,16 +126,27 @@ function inspect(moment) {
     return { issues, buttons, boxes, goal: goal.textContent }
   }
 
-  if (visible(get('game-question')) || visible(get('compliance'))) issues.push('help or zero Heat visible')
-  if (['btn-radio', 'btn-cam', 'clock', 'wallet'].some(id => visible(get(id)))) issues.push('wake-only controls showing')
+  const wanted = moment === 'result' || moment === 'chase'
+  if (visible(get('game-question'))) issues.push('help visible')
+  if (visible(get('compliance')) !== wanted) issues.push(wanted ? 'Heat missing' : 'zero Heat visible')
+  if (moment !== 'chase' && ['btn-radio', 'btn-cam', 'clock', 'wallet'].some(id => visible(get(id)))) issues.push('wake-only controls showing')
   const required = ['pause']
   if (moment !== 'call') required.push('phone', 'second')
   if (moment !== 'street') required.push('action')
-  if (moment === 'car' || moment === 'race') required.push('exit', 'handbrake')
+  if (['car', 'race', 'result', 'chase'].includes(moment)) required.push('exit', 'handbrake')
   if (moment === 'board') required.push('exit', 'slide', 'punch')
-  if (moment === 'street' || moment === 'job' || moment === 'board') required.push('jump')
+  if (['street', 'job', 'board', 'garage'].includes(moment)) required.push('jump')
   for (const id of required) if (!visible(get('btn-' + id))) issues.push(id + ' missing')
-  if (moment !== 'call' && !visible(map)) issues.push('map missing')
+  // The result card has the map's corner until you retry or drive off.
+  if (moment !== 'call' && visible(map) !== (moment !== 'result')) issues.push('map ' + (moment === 'result' ? 'behind the result' : 'missing'))
+  if (wanted && ![...document.querySelectorAll('#toast, #subtitle.caption, .police-callout')].some(visible)) issues.push('message missing')
+  if (moment === 'garage') {
+    // The longest word the street puts on this button.
+    const button = get('btn-action'), label = button.textContent
+    button.textContent = 'SUBWAY'
+    if (broken(button).length) issues.push('SUBWAY breaks across two lines')
+    button.textContent = label
+  }
   if (moment === 'race') {
     const line = document.querySelector('#hicks .race-line')
     if (!visible(line) || !line.textContent.trim() || line.scrollWidth > line.clientWidth + 1 || line.offsetHeight > parseFloat(getComputedStyle(line).lineHeight) + 1) issues.push('race summary does not fit one line')
@@ -154,8 +187,16 @@ async function audit(moment) {
       })
       await page.locator('#objective').waitFor()
     }
+    if (moment === 'result') await wreck()
+    if (moment === 'chase') await wakeTools(page)
+    if (moment === 'result' || moment === 'chase') await page.evaluate(() => window.layout.toast('ENGINE’S DONE · GET OUT AND FIND ANOTHER RIDE', 5))
     await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))))
-    const row = await page.evaluate(inspect, moment)
+    // Police talk goes first and a notice waits its turn, so there can be a beat with neither.
+    let row = await page.evaluate(inspect, moment)
+    for (let tries = 0; row.issues.includes('message missing') && tries < 40; tries++) {
+      await page.waitForTimeout(100)
+      row = await page.evaluate(inspect, moment)
+    }
     // The transparent tap-to-continue layer gets tested too. It draws no
     // additional button over the text of the call.
     const count = row.buttons.filter(b => b.id !== 'subtitle-next').length
@@ -172,7 +213,26 @@ async function audit(moment) {
       await page.screenshot({ path: out + '/' + name + '.png' })
     }
     console.info(name, count + ' buttons', pct.toFixed(2) + '%', ...row.issues)
+    if (moment === 'result') await retry(name)
   }
+}
+
+/** Mid-race, out of nowhere: the car is done and there are police about. */
+async function wreck() {
+  await page.evaluate(() => {
+    window.layout.player.vehicle.damage = 1
+    window.RAFFI_WORLD.setComplianceTier(2)
+  })
+  await page.locator('#hicks[data-stage=miss]').waitFor()
+  await page.locator('#compliance').waitFor()
+}
+
+/** The green button has to give you the race back: on the line, sound car, nobody after you. */
+async function retry(name) {
+  await page.locator('#hicks button', { hasText: 'Retry' }).tap()
+  const ready = await page.locator('#hicks[data-stage=ready]').waitFor({ timeout: 10_000 }).then(() => true, () => false)
+  const left = await page.evaluate(() => ({ damage: window.layout.player.vehicle.damage, heat: window.layout.state.compliance.tier }))
+  assert.deepEqual({ ready, ...left }, { ready: true, damage: 0, heat: 0 }, name + ' Retry')
 }
 
 async function place(pose) {
@@ -215,8 +275,8 @@ try {
     const { state, data, bus } = await import('/world/engine/state.js')
     const { cam } = await import('/world/engine/camera.js')
     const { player } = await import('/world/game/player.js')
-    const { setObjective } = await import('/world/game/hud.js')
-    window.layout = { state, bus, cam, player, setObjective }
+    const { setObjective, toast } = await import('/world/game/hud.js')
+    window.layout = { state, bus, cam, player, setObjective, toast }
     window.RAFFI_WORLD.dismissDialogue()
     return {
       spawn: data.world.spawn,
@@ -247,7 +307,7 @@ try {
   await ride(rides.find(r => r.archetype === 'grand-tourer'), 'car')
   await place(spawn)
   await page.waitForFunction(() => /garage/i.test(document.getElementById('btn-action').textContent))
-  await page.screenshot({ path: out + '/garage.png' })
+  await audit('garage')
   await page.locator('#btn-action').tap()
   await page.locator('#garage-hook').tap()
   await page.locator('#hicks[data-stage=ready]').waitFor()
@@ -270,20 +330,39 @@ try {
   await page.locator('#btn-pause').tap()
   await page.locator('[data-pause=race-free]').tap()
   await page.locator('#hicks').waitFor({ state: 'hidden' })
+
+  await brakeToStop(page)
+  await page.locator('#btn-phone').tap()
+  await page.locator('#phone-river').tap()
+  await page.locator('#phone-races').tap()
+  await page.locator('[data-street-race=expressway]').tap()
+  await page.locator('#hicks[data-stage=ready]').waitFor()
+  await audit('result')
+  await page.locator('#btn-pause').tap()
+  const signs = await page.evaluate(() => ['btn-zoom-out', 'btn-zoom-in'].map(id => {
+    const button = document.getElementById(id), text = document.createRange()
+    text.selectNodeContents(button)
+    const sign = text.getBoundingClientRect(), box = button.getBoundingClientRect()
+    return Math.abs(sign.left + sign.right - box.left - box.right) / 2
+  }))
+  for (const off of signs) if (off > 1.5) failures.push('zoom sign ' + off.toFixed(1) + ' px off centre')
+  await page.screenshot({ path: out + '/pause.png' })
+  await page.locator('[data-pause=race-free]').tap()
+  await page.locator('#hicks').waitFor({ state: 'hidden' })
   await wakeTools(page)
   for (const id of ['btn-radio', 'clock', 'wallet']) assert.ok(await page.locator('#' + id).isVisible(), 'tap did not wake ' + id)
   assert.equal(await page.locator('#compliance').isVisible(), false, 'zero Heat on wake')
   await page.evaluate(() => window.RAFFI_WORLD.setComplianceTier(2))
   await page.locator('#compliance').waitFor()
   assert.match(await page.locator('#objective').innerText(), /repaint/i)
-  await page.screenshot({ path: out + '/chase.png' })
+  await audit('chase')
 
   await page.evaluate(() => window.RAFFI_WORLD.setComplianceTier(0, 0))
   await brakeToStop(page)
   await page.locator('#btn-exit').tap()
   await page.waitForFunction(() => window.layout.state.mode === 'foot')
   const shops = []
-  for (const id of ['thrift', 'barber']) {
+  for (const id of ['thrift', 'barber', 'b-side', 'venue']) {
     // Approach the real storefront. Only the street position is a fixture.
     // The gold button must put Raf and the chase lens in the aisle on entry.
     const door = await page.evaluate(async id => {
@@ -315,6 +394,13 @@ try {
     if (![...framing.head, ...framing.feet].every(n => Math.abs(n) < 1) || framing.head[1] <= framing.feet[1]) failures.push(id + ' player outside frame')
     await exit.tap()
     await page.waitForFunction(() => window.RAFFI_WORLD.interiorSnapshot().active === null)
+    // Out on the pavement the camera is already behind you, not swinging round to find you.
+    const behind = await page.evaluate(() => {
+      const { cam, state } = window.layout
+      const x = state.player.x - cam.camera.position.x, z = state.player.z - cam.camera.position.z
+      return (x * Math.sin(state.player.yaw) + z * Math.cos(state.player.yaw)) / Math.hypot(x, z)
+    })
+    if (!(behind > .7)) failures.push(id + ' camera on the way out: ' + behind.toFixed(2))
   }
   await fs.writeFile(out + '/phone-shops.json', JSON.stringify(shops, null, 2))
 

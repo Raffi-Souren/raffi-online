@@ -28,9 +28,12 @@ test('park instructions match the touch buttons while keyboard directions remain
   const tennis = JSON.parse(readFileSync(new URL('../data/sports.json', import.meta.url))).sports.tennis
   assert.doesNotMatch(parkWords(tennis.description, true), /Space|[EQ] \//)
   assert.equal(parkWords('Opponent serves shortly', true), 'Opponent serves shortly')
+  const defend = readFileSync(new URL('../game/sports-soccer-core.js', import.meta.url), 'utf8').match(/'(Win space[^']+)'/)[1]
+  assert.equal(parkWords(defend, true), 'Win space, then tap Press.')
+  assert.equal(parkWords(defend, false), defend)
 })
 
-test('the phone shop entrance leaves room for the camera, the exit and the nearest rack or chair', async () => {
+test('every room entrance leaves space for the camera, the exit and the nearest rack or chair', async () => {
   const { frontDoor, roomArrival } = await import('../game/room-core.js')
   const { interiors } = JSON.parse(readFileSync(new URL('../data/world.json', import.meta.url)))
   const saved = { x: 2, z: 1, yaw: 0 }
@@ -38,13 +41,13 @@ test('the phone shop entrance leaves room for the camera, the exit and the neare
     assert.equal(roomArrival(room, room.spawn, false), room.spawn)
     assert.equal(roomArrival(room, saved, true), saved)
     const at = roomArrival(room, room.spawn, true)
-    if (['barber', 'thrift'].includes(room.id)) {
-      assert.ok(room.bounds.maxZ - at.z > 5)
-      assert.equal(at.yaw, room.spawn.yaw)
-      const door = frontDoor(room)
-      assert.ok(Math.hypot(door.x - at.x, door.z - at.z) < door.radius)
-      for (const spot of room.spots) assert.ok(Math.hypot(spot.x - at.x, spot.z - at.z) > spot.radius)
-    } else assert.equal(at, room.spawn)
+    // Any closer to the wall behind you and all you see is your own back.
+    assert.ok(room.bounds.maxZ - at.z > 5, room.id)
+    if (room.bounds.maxZ - room.spawn.z > 6) assert.equal(at, room.spawn, room.id + ' is deep enough already')
+    assert.equal(at.yaw, room.spawn.yaw)
+    const door = frontDoor(room)
+    assert.ok(Math.hypot(door.x - at.x, door.z - at.z) <= door.radius, room.id)
+    for (const spot of room.spots || []) assert.ok(Math.hypot(spot.x - at.x, spot.z - at.z) > spot.radius, room.id)
   }
 })
 

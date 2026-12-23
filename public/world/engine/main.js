@@ -1211,12 +1211,13 @@ async function boot() {
     exteriorRoot: gfx.scene,
     playerRoot: player.group,
     // The HUD names the room you walked into, and the district again on the way out.
-    touchPerspective: () => device.touch && getCameraMode().kind === 'persp',
-    onEnter: (room, shopAisle) => {
+    perspective: () => getCameraMode().kind === 'persp',
+    onEnter: (room, steppedIn) => {
       bus.emit('district', { id: 'interior:' + room.spec.id, name: room.spec.name })
       const vault = room.spec.id === 'mainframe'
-      if (shopAisle) {
-        streetView = [cam.desiredYaw, cam.currentYaw, cam.manualFootLook, cam.desiredPitch, cam.pitch]
+      if (steppedIn) {
+        // B-Side sends you out facing the street, and the view with you. Anywhere else you are back as you were.
+        if (!room.spec.doors) streetView = [cam.desiredYaw, cam.currentYaw, cam.manualFootLook, cam.desiredPitch, cam.pitch]
         setCameraMode(cam.modeId)
         cam.orbitHold = 0
         cam.target.set(state.player.x, data.world.camera.footFocusHeight ?? 1.45, state.player.z)

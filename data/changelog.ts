@@ -33,6 +33,9 @@ export const CHANGELOG: readonly ChangeDay[] = [
   {
     date: "2026-12-23",
     changes: [
+      { kind: "fix", text: "Retry always gives you the race back. Wreck the car or pick up Heat and one tap puts you on the line again, patched up and with nobody after you.", open: "world" },
+      { kind: "tweak", text: "Walk into Casa Estrella, the barn or any of the small shops and you see the room, not the back of your head.", open: "world" },
+      { kind: "fix", text: "On phones, race results stay clear of your Heat, cash and messages, and button labels keep to one line when you turn the phone sideways.", open: "world" },
       { kind: "fix", text: "Change station inside a shop during Blackout and it switches right away, not when you walk back out.", open: "world" },
       { kind: "tweak", text: "Race rivals wear their own crashes now. If Gus ploughs into a parked truck, his nose folds and he slows down a little.", open: "world" },
     ],

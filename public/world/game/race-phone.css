@@ -38,9 +38,21 @@ body:has(#touch:not(.hidden)) #hicks:not([data-stage=finish], [data-stage=miss])
 #hicks[data-stage=straight] .race-line { color: #70ffdb; }
 
 body:has(#touch:not(.hidden)) #side-activities #hicks button { pointer-events: auto; }
-/* A result, unlike the live cue, needs the space behind it for both buttons. */
+/* A result, unlike the live cue, needs the space behind it for both buttons.
+   It takes the map's corner and leaves Heat and cash theirs. Messages wait
+   underneath, however many lines the result runs to (--result-h, hicks.js). */
 body:has(#hicks:is([data-stage=finish], [data-stage=miss]):not([hidden])) #hud:has(#touch:not(.hidden)) #minimap {
   visibility: hidden;
+}
+body:has(#touch:not(.hidden)) #side-activities:has(#hicks:is([data-stage=finish], [data-stage=miss]):not([hidden])) {
+  left: calc(8px + var(--safe-l));
+  width: min(278px, calc(100vw - 146px - var(--safe-l) - var(--safe-r)));
+}
+body:has(#hicks:is([data-stage=finish], [data-stage=miss]):not([hidden])) #hud:has(#touch:not(.hidden)) :is(#subtitle.caption, #toast, #job-slip, .police-callout) {
+  top: calc(16px + var(--result-h, 118px) + var(--safe-t));
+  left: calc(8px + var(--safe-l));
+  right: auto;
+  max-width: min(278px, calc(100vw - 16px - var(--safe-l) - var(--safe-r)));
 }
 body:has(#touch:not(.hidden)) #hicks small { font-size: 11px; }
 
@@ -63,5 +75,13 @@ body:has(#touch:not(.hidden)) #side-activities #sprint-status:not(:empty) {
   body:has(#touch:not(.hidden)) #side-activities:has(#hicks:not([hidden]), #hicks-offer:not([hidden]), #sprint-cancel:not([hidden])) {
     left: calc(100px + var(--safe-l));
     width: min(278px, calc(100vw - 316px - var(--safe-l) - var(--safe-r)));
+  }
+  /* Beside the car, which is in the middle and high up on a phone held sideways. */
+  body:has(#touch:not(.hidden)) #side-activities:has(#hicks:is([data-stage=finish], [data-stage=miss]):not([hidden])) {
+    left: calc(8px + var(--safe-l));
+    width: min(278px, calc(50vw - 48px - var(--safe-l)));
+  }
+  body:has(#hicks:is([data-stage=finish], [data-stage=miss]):not([hidden])) #hud:has(#touch:not(.hidden)) :is(#subtitle.caption, #toast, #job-slip, .police-callout) {
+    max-width: min(278px, calc(50vw - 48px - var(--safe-l)));
   }
 }

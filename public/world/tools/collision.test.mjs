@@ -14,6 +14,7 @@ const { emitProp } = await import('../gen/props.js')
 const { buildLandmarks } = await import('../gen/world.js')
 const { buildInterior } = await import('../gen/interiors.js')
 const { hideExteriorEntities } = await import('../game/interiors.js')
+const { roomArrival } = await import('../game/room-core.js')
 const { state, data } = await import('../engine/state.js')
 const { cam } = await import('../engine/camera.js')
 const { initPlayer, player, updatePlayer, settlePlayerContacts } = await import('../game/player.js')
@@ -222,11 +223,9 @@ test('campaign pickups and exterior objectives remain reachable outside solid la
 test('interior booth and goal posts are solid, with the goal mouth and spawn routes open', () => {
   for (const spec of worldData.interiors) {
     const room = buildInterior(spec, atlas, materials, props, blocks.vertexLighting)
-    assert.equal(
-      resolveCircle(room.collision, spec.spawn.x, spec.spawn.z, 0.45).hit,
-      false,
-      `${spec.id} spawn`,
-    )
+    for (const at of [spec.spawn, roomArrival(spec, spec.spawn, true)]) {
+      assert.equal(resolveCircle(room.collision, at.x, at.z, 0.45).hit, false, `${spec.id} arrival at ${at.z}`)
+    }
     if (spec.id === 'club-floor') {
       const booth = moveCircle(room.collision, 0, -18, 0, -8, 0.45)
       close(booth.z, -20.35)
