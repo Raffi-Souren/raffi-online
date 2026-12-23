@@ -9,7 +9,7 @@
  * baked shading survive the change.
  */
 
-export const REGION = { other: 0, tee: 1, forearm: 2, torso: 3, leg: 4, head: 5, upperArm: 6, shave: 7, foot: 8, shaveHead: 9, waist: 10, unset: 255 }
+export const REGION = { other: 0, tee: 1, forearm: 2, torso: 3, leg: 4, head: 5, upperArm: 6, shave: 7, foot: 8, shaveHead: 9, waist: 10, lapel: 11, sweater: 12, crew: 13, welt: 14, cuff: 15, stubble: 16, unset: 255 }
 
 const TORSO_BONES = new Set(['spine_01', 'spine_02', 'spine_03', 'pelvis', 'clavicle_l', 'clavicle_r', 'neck_01'])
 
@@ -33,6 +33,31 @@ export function vertexRegion(boneName, x, y, z, strip) {
   const region = boneRegion(boneName)
   if (region === REGION.torso && strip && z > strip.cz && Math.abs(x - strip.cx) < strip.halfWidth && y > strip.minY && y < strip.maxY) return REGION.tee
   return region
+}
+
+/** Bedford only. Cut the fronts in metres on the bind pose, so the
+ * lapel edges on either side of a UV seam still meet when Raf moves. */
+export function tailoredRegion(x, y, z) {
+  const side = Math.abs(x)
+  if (z <= 0.042 || y < 0.913 || y > 1.49 || side > 0.18) return null
+  // The jacket hangs open, narrowing at the first button.
+  const opening = 0.036 + Math.abs(y - 1.09) * 0.12
+  if (side < opening) {
+    const neck = 1.456 + 3.9 * side * side
+    return y >= neck && y < neck + 0.009 ? REGION.crew : REGION.sweater
+  }
+  if (side < opening + 0.005) return REGION.welt
+
+  // A slanted breast pocket on the wearer’s left.
+  if (x > 0.098 && x < 0.173 && Math.abs(y - 1.30 - (x - 0.098) * 0.1) < 0.005) return REGION.welt
+  if (y <= 1.09) return null
+  // Broad lapel, notch, then the collar folds back toward the neck.
+  const edge = y < 1.39 ? 0.041 + (y - 1.09) * 0.38
+    : y < 1.407 ? 0.155 - (y - 1.39) * 2.8
+    : y < 1.435 ? 0.107 + (y - 1.407) * 0.95
+    : 0.134 - (y - 1.435) * 0.72
+  if (side > edge) return null
+  return side > edge - 0.005 ? REGION.welt : REGION.lapel
 }
 
 /** The part most of a triangle's corners share (ties keep the first corner's). */
@@ -136,6 +161,13 @@ function blockNoise(x, y, size, salt = 0) {
  */
 export function patternAt(pattern, x, y) {
   switch (pattern) {
+    case 'houndstooth': {
+      // Four dark yarns, four light. In mixed squares a 2/2 twill
+      // alternates the warp and weft, yielding the broken check.
+      const warp = (x & 4) === 0, weft = (y & 4) === 0
+      const dark = ((x - y) & 3) < 2 ? warp : weft
+      return { factor: dark ? 0.875 : 1.125, mix: 0 }
+    }
     case 'rib': return { factor: x % 3 === 0 ? 0.8 : 1.06, mix: 0 }
     case 'paint': {
       const wash = blockNoise(x, y, 6, 1) * 0.6 + blockNoise(x, y, 2, 2) * 0.4
@@ -160,6 +192,9 @@ export function restylePixels(rgba, mask, w, pieces, garments) {
   const counts = { top: 0, tee: 0, sleeve: 0, bottom: 0, shoes: 0, shave: 0 }
   const { top, tee, bottom, shoes, beard } = pieces
   const topRgb = top?.color ? hexRgb(top.color) : null
+  const tailored = top?.id === 'bedford-check'
+  const sweaterRgb = tailored ? hexRgb(top.sweater) : null
+  const crewRgb = tailored ? hexRgb(top.crew) : null
   const teeRgb = tee?.color ? hexRgb(tee.color) : [235, 232, 223]
   const bottomRgb = bottom?.color ? hexRgb(bottom.color) : null
   const shoeRgb = shoes?.color ? hexRgb(shoes.color) : null
@@ -196,16 +231,38 @@ export function restylePixels(rgba, mask, w, pieces, garments) {
       }
       region = region === REGION.shave ? REGION.torso : REGION.head
     }
+    if (region > REGION.stubble) {
+      if (beard?.trim && r > b && r > 45) {
+        const seed = blockNoise(at % w, (at / w) | 0, 1, 13)
+        const shade = (region - REGION.stubble) / 16 * (.57 + .41 * seed)
+        for (let c = 0; c < 3; c++) {
+          const from = rgba[at * 4 + c]
+          rgba[at * 4 + c] = Math.round(from + (34 - c * 5 - from) * shade)
+        }
+      }
+      continue
+    }
     if (region === REGION.head) continue
     const l = luma(r, g, b)
+    if (tailored && !skinish && region >= REGION.lapel && region <= REGION.welt) {
+      const shade = l / poloLuma
+      if (region === REGION.crew) paint(at, crewRgb, shade)
+      else if (region === REGION.sweater) paint(at, sweaterRgb, shade)
+      else if (region === REGION.welt) paint(at, topRgb, shade * 0.58)
+      else paint(at, topRgb, shade * 1.23, top)
+      counts.top++
+      continue
+    }
     // Cloth is the dark texels that are not warm skin or pale socks. Which
     // garment is decided by where it sits (the bake bleeds denim into the
     // shirt hem), except the trainers' saturated blue.
     const shoeBlue = b > r + 48 && b > 80
     const cloth = !skinish && l < 150 && Math.max(g, b) >= r - 6
     const armOrTorso = region === REGION.torso || region === REGION.tee || region === REGION.upperArm || region === REGION.forearm
+    if (region === REGION.cuff) region = shoes?.id === 'bone' ? REGION.leg : REGION.foot
     if (region === REGION.foot) {
-      if (cloth && !shoeBlue && l < 100 && bottomRgb && !bottom?.keep) { paint(at, bottomRgb, l / jeansLuma, bottom); counts.bottom++ }
+      if (shoes?.id === 'bone' && !skinish) { paint(at, shoeRgb, .62 + .38 * l / shoeLuma, shoes); counts.shoes++ }
+      else if (cloth && !shoeBlue && l < 100 && bottomRgb && !bottom?.keep) { paint(at, bottomRgb, l / jeansLuma, bottom); counts.bottom++ }
       else if (shoeRgb && !shoes?.keep && !skinish) { paint(at, shoeRgb, l / shoeLuma, shoes); counts.shoes++ }
       continue
     }

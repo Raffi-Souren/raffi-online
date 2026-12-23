@@ -213,10 +213,34 @@ async function buyNightTransfer() {
   await page.screenshot({ path: out + '/night-transfer.png' })
   await page.locator('#shop-close').tap()
   await page.waitForFunction(() => !window.layout.state.paused)
-  await page.evaluate(async ({ x, z }) => {
+  await page.evaluate(async () => {
     const { teleportPlayer } = await import('/world/game/player.js')
+    const mirror = window.layout.state.interior.spots.find(s => s.kind === 'mirror')
+    teleportPlayer(mirror.x, mirror.z)
+  })
+  await page.locator('#btn-action', { hasText: /^MIRROR$/ }).tap()
+  for (const piece of ['Bedford houndstooth blazer', 'Pewter trousers', 'Bone court sneakers', 'Round black frames']) {
+    const choice = page.locator('#shop-items button', { hasText: piece })
+    await choice.tap()
+    assert.equal(await choice.getAttribute('aria-pressed'), 'true')
+  }
+  await page.locator('#shop-close').tap()
+  await page.waitForFunction(() => !window.layout.state.paused)
+  const kit = await page.evaluate(async ({ x, z }) => {
+    const { teleportPlayer } = await import('/world/game/player.js')
+    const { gfx } = await import('/world/engine/render.js')
     teleportPlayer(x, z)
+    const parts = []
+    gfx.scene.traverse(o => {
+      if (/^player-(fringe|glasses:)/.test(o.name)) parts.push(o.name)
+    })
+    return { parts: parts.sort(), cash: window.RAFFI_WORLD.life().cash, wardrobe: window.RAFFI_WORLD.wardrobe() }
   }, back)
+  assert.equal(kit.cash, paid.cash)
+  assert.deepEqual(kit.parts, ['player-fringe', 'player-glasses:round-ink'])
+  assert.equal(kit.wardrobe.look.top, 'bedford-check')
+  assert.ok(kit.wardrobe.owned.includes('top:transfer-blue'))
+  await page.screenshot({ path: out + '/bedford-check.png' })
 }
 
 async function place(pose) {
