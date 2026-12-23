@@ -1,5 +1,5 @@
 import { initNightSchool } from '../game/night-school.js'
-import { waterfrontMap } from '../game/waterfront-map.js'
+import { navigationMap } from '../game/waterfront-map.js'
 import { createFirstFrameGate, recoveryFor } from './boot-recovery.js'
 import { createHostActivity } from './host-activity-core.js'
 import { createStreetCombat } from '../game/street-combat.js'
@@ -1159,7 +1159,7 @@ async function boot() {
 
   setBoot(0.94, 'setting up the menus…')
   initPauseMenu()
-  const navigation = waterfrontMap(world.graph, data.world)
+  const navigation = navigationMap(world.graph, data.world)
   initWorldMap(navigation, () => { hideWorldMap(); setPaused(true) })
   initCheats({ close: () => setPaused(false), apply: applyCheat, station: tuneStation })
   initPhone({
