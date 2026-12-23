@@ -274,6 +274,30 @@ test('Heat gains show progress, ignore parking knocks and walls, and require dis
   assert.equal(impactHeat(strike, 7, { ...post, prop: {} }).heat, 0)
 })
 
+test('desktop pursuit guidance yields to jobs and restores the original goal on escape', async t => {
+  const { initHud, setCompliance, setObjective, currentObjective } = await import('../game/hud.js')
+  const objective = { textContent: '' }
+  const { mode, interior } = state
+  const active = state.mission.active
+  t.after(() => { Object.assign(state, { mode, interior }); state.mission.active = active })
+  Object.assign(state, { mode: 'foot', interior: null })
+  state.mission.active = null
+  initHud({ compliance: { dataset: {} }, objective })
+  setObjective('GO TO · CRATE DIG')
+  setCompliance(2)
+  assert.match(objective.textContent, /out of sight/i)
+  state.mode = 'vehicle'
+  setCompliance(2)
+  assert.match(objective.textContent, /repaint/i)
+  assert.equal(currentObjective(), 'GO TO · CRATE DIG')
+  setCompliance(0)
+  assert.equal(objective.textContent, currentObjective())
+  state.mission.active = 'deal-clock'
+  setObjective('SECOND LOBBY')
+  setCompliance(2)
+  assert.equal(objective.textContent, 'SECOND LOBBY')
+})
+
 test('Heat pips show a partial tier, pulse on rising Heat only and respect reduced motion', async t => {
   const { initHud, setCompliance } = await import('../game/hud.js')
   const pips = { children: [], appendChild(node) { this.children.push(node) } }

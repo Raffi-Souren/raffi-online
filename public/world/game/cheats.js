@@ -1,4 +1,4 @@
-/** The yellow question box's game rewards. Same actions for buttons and codes. */
+/** The control guide's game rewards. Same actions for buttons and codes. */
 import { data, state, device } from '../engine/state.js'
 
 let root, actions, result, codeField, controls, toggle
@@ -89,7 +89,7 @@ export function showCheats(code = null) {
   showControls(false)
   root.classList.remove('hidden')
   root.querySelector('.cheat-panel').scrollTop = 0
-  result.textContent = 'From the yellow box. With love.'
+  result.textContent = 'Pick a shortcut or enter a code.'
   if (code) activateCheat(code)
   syncStations()
   document.getElementById('cheat-close').focus()

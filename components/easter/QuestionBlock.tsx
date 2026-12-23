@@ -35,8 +35,7 @@ export default function QuestionBlock({ onClick, active = true }: QuestionBlockP
     }, reducedMotion ? 250 : 800)
   }
 
-  // Keep the dock's flex item in place when the button hides. The desktop
-  // field is fixed, so it still takes no space in the wide taskbar.
+  // Reserve the same quick-launch slot even while a window hides the shortcut.
   return (
     <div className="mystery-field" data-mystery-chase={active || undefined} data-settled={settled}>
       <button
@@ -44,7 +43,6 @@ export default function QuestionBlock({ onClick, active = true }: QuestionBlockP
         type="button"
         aria-label={settled ? "Play the secret level" : "Question block: unlock a secret level"}
         onClick={revealSurprise}
-        data-revealing={revealing}
         className="mystery-block focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
       >
         <span
@@ -69,8 +67,8 @@ export default function QuestionBlock({ onClick, active = true }: QuestionBlockP
         {revealing && (
           <Disc3
             className="found-record"
-            size={38}
-            style={{ position: "absolute", top: -12, left: 13, color: "#ffe878", fill: "#243549" }}
+            size={26}
+            style={{ position: "absolute", top: -10, left: 3, color: "#ffe878", fill: "#243549" }}
           />
         )}
       </button>
@@ -102,8 +100,6 @@ export default function QuestionBlock({ onClick, active = true }: QuestionBlockP
         )}
       </div>
       <style jsx>{`
-        /* A quick-launch item when space is tight. On wide screens the
-           wallpaper between both shortcut columns and welcome is free. */
         .mystery-field {
           flex: none;
           width: 32px;
@@ -119,32 +115,6 @@ export default function QuestionBlock({ onClick, active = true }: QuestionBlockP
           pointer-events: auto;
           cursor: pointer;
           touch-action: manipulation;
-        }
-        @media (min-width: 768px) and (min-height: 501px) {
-          .mystery-field {
-            position: fixed;
-            inset: 1.5rem 374px calc(120px + env(safe-area-inset-bottom, 0px)) 16.5rem;
-            width: auto;
-            height: auto;
-          }
-          .mystery-block {
-            position: absolute;
-            width: 64px;
-            height: 64px;
-            left: 0;
-            top: 0;
-            transform: translate(0, 10vh);
-          }
-        }
-        @media (min-width: 768px) and (min-height: 501px) and (prefers-reduced-motion: no-preference) {
-          .mystery-block { animation: chase 19s linear infinite; }
-          .mystery-block:focus, .mystery-block[data-revealing="true"] { animation-play-state: paused; }
-        }
-        @keyframes chase {
-          0%, 100% { transform: translate(0, 10vh); }
-          25% { transform: translate(calc(100vw - 374px - 16.5rem - 64px), 0); }
-          50% { transform: translate(0, calc(100dvh - 1.5rem - 184px - env(safe-area-inset-bottom, 0px))); }
-          75% { transform: translate(calc(100vw - 374px - 16.5rem - 64px), 45vh); }
         }
         @keyframes surprise-block {
           35% {

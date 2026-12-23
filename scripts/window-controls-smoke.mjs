@@ -406,6 +406,19 @@ try {
       await about.waitFor({ state: "hidden" })
       await crates.waitFor({ state: "hidden" })
       for (const app of ["about", "crates"]) assert.equal(await task(page, app).getAttribute("data-window-state"), "minimized")
+      // The secret level lives in Quick Launch, even on a wide desktop
+      // with motion enabled. A reveal cannot push a minimized task aside.
+      const shortcut = page.locator("[data-mystery-chase] button")
+      await shortcut.waitFor()
+      const docked = await shortcut.evaluate((button) => {
+        const bar = button.closest('[aria-label="Desktop taskbar"]').getBoundingClientRect()
+        const b = button.getBoundingClientRect()
+        return b.top >= bar.top && b.bottom <= bar.bottom && b.left >= bar.left && b.right <= bar.right
+          && b.width >= 32 && b.height >= 32 && getComputedStyle(button).animationName === "none"
+          && button.contains(document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2))
+      })
+      assert.ok(docked, "the secret level must stay still and clickable in the taskbar")
+      if (name === "desktop") await page.screenshot({ path: `${out}/desktop-secret-shortcut.png` })
       assert.equal(await showDesktop.getAttribute("aria-disabled"), null, "nothing to bring back")
       await showDesktop.click()
       await about.waitFor({ state: "visible" })

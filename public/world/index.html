@@ -77,8 +77,12 @@
       <span id="interaction-label">INTERACT</span>
     </div>
 
-    <button type="button" id="game-question" aria-label="Controls, Raf’s cheat sheet and radio" title="Controls, cheats and radio (?)" aria-haspopup="dialog" aria-controls="cheat-menu">?</button>
-    <div id="play-tools"><button type="button" id="desktop-camera">Change view <kbd>C</kbd></button><button type="button" id="desktop-phone">Phone <kbd>P</kbd></button><button type="button" id="desktop-pause">Pause <kbd>Esc</kbd></button></div>
+    <div id="play-tools" role="group" aria-label="Game controls">
+      <button type="button" id="desktop-camera" aria-label="Change view (C)">View <kbd>C</kbd></button>
+      <button type="button" id="desktop-phone">Phone <kbd>P</kbd></button>
+      <button type="button" id="game-question" aria-label="Controls, Raf’s cheat sheet and radio" title="Controls, cheats and radio (?)" aria-haspopup="dialog" aria-controls="cheat-menu">Help <kbd>?</kbd></button>
+      <button type="button" id="desktop-pause">Pause <kbd>Esc</kbd></button>
+    </div>
     <div id="skate-line" hidden>
       <strong></strong>
       <span></span>

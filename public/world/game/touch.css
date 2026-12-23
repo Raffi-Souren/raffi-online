@@ -172,7 +172,6 @@
 #hud:has(#touch:not(.hidden)) .cl-pips i { width: 10px; height: 10px; }
 #hud:has(#touch:not(.hidden)) :is(#wallet, #clock) { display: inline-block; font-size: 12px; margin: 0; }
 #hud:has(#touch:not(.hidden)) #wallet { margin-left: 8px; }
-#hud:has(#touch:not(.hidden)) #compliance[data-tier="0"],
 #hud[data-quiet~="details"]:has(#touch:not(.hidden)) :is(#clock, #wallet) { display: none; }
 #hud:has(#touch:not(.hidden)):not([data-quiet~="heat"][data-quiet~="details"]) { --notice-gap: 28px; }
 #hud:has(#touch:not(.hidden)):not([data-quiet~="heat"], [data-quiet~="details"]) { --notice-gap: 43px; }

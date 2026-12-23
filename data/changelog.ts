@@ -33,6 +33,8 @@ export const CHANGELOG: readonly ChangeDay[] = [
   {
     date: "2026-12-23",
     changes: [
+      { kind: "tweak", text: "On desktop, Raffi World keeps Help by Pause and hides Heat until a chase starts. Lose the patrol and your previous goal comes back.", open: "world" },
+      { kind: "tweak", text: "The yellow question mark stays in the desktop taskbar, just like on a phone. Click it to play Downtown Dig.", open: "games" },
       { kind: "tweak", text: "One less button on foot in Raffi World. Push the stick until it glows gold to run. Swipe down on Jump to slide, or bring Run back in Pause under Touch controls.", open: "world" },
     ],
   },

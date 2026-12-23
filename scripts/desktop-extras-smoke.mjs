@@ -233,8 +233,8 @@ try {
   {
     const source = await fs.readFile(new URL("../data/audio-library.ts", import.meta.url), "utf8")
     const grailUrl = source.slice(source.indexOf("export const GRAIL_MIX")).match(/url:\s*"([^"]+)"/)[1]
-    // Reduced motion stills the bobbing ? block, so it can be clicked. An
-    // earlier run here left the grail behind, so this one finds the spot chalked.
+    // Check the taskbar shortcut with reduced motion. An earlier run here
+    // left the grail behind, so this one finds the spot chalked.
     const { context, page } = await open({ viewport: { width: 1280, height: 800 }, reducedMotion: "reduce" }, { storage: { "raffi:dig-grail-hint": "1" } })
     await page.goto(`${base}/`, { waitUntil: "domcontentloaded", timeout: 120_000 })
     await desktopHydrated(page)
