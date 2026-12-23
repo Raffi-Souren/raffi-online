@@ -4,7 +4,8 @@
  * itself is untouched; everything here is derived from it at load.
  */
 import * as THREE from 'three'
-import { beardDensity, fitRoundLens, shapeRaf, waveOffset } from './portrait-core.js'
+import { portraitDetail } from './portrait-detail.js'
+import { beardDensity, fitRoundLens, shapeRaf, waveOffset, shirtParts } from './portrait-core.js'
 import { REGION, tailoredRegion, vertexRegion, rasterizeRegions, regionMedian, restylePixels, resolveLook, hexRgb } from './player-look-core.js'
 
 // Per shared template geometry: bind-pose analysis (done once, at rest).
@@ -71,21 +72,23 @@ function bindScale(mesh) {
 
 // Reuse the skin, joints, UVs and normals. Cache just the fitted positions
 // per template and never mutate the geometry shared by other actors.
-function fittedGeometry(mesh, analysis, key, rest, scale, fit, indices) {
+function fittedGeometry(mesh, analysis, key, rest, scale, fit, indices, crew = false) {
   if (analysis.shapes.has(key)) return analysis.shapes.get(key)
   const geometry = new THREE.BufferGeometry(), source = mesh.geometry
   const p = source.attributes.position
+  if (crew && source.index) analysis.shirt ??= shirtParts(rest, source.index.array)
   const out = new Float32Array(p.count * 3)
   for (let i = 0; i < p.count; i++) {
     const x = rest[i * 3], y = rest[i * 3 + 1], z = rest[i * 3 + 2]
-    const [px, py, pz] = fit(x, y, z)
+    const [px, py, pz] = fit(x, y, z, analysis.shirt?.[i] === 1)
     out[i * 3] = p.getX(i) + (px - x) / scale
     out[i * 3 + 1] = p.getY(i) + (py - y) / scale
     out[i * 3 + 2] = p.getZ(i) + (pz - z) / scale
   }
   for (const [name, attribute] of Object.entries(source.attributes)) geometry.setAttribute(name, attribute)
   geometry.setAttribute('position', new THREE.BufferAttribute(out, 3))
-  geometry.setIndex(indices || source.index)
+  const index = indices || source.index
+  geometry.setIndex(crew && source.index ? Array.from(indices || source.index.array).filter(i => analysis.shirt[i] <= 1) : index)
   geometry.computeBoundingSphere()
   analyses.set(geometry, analysis)
   analysis.shapes.set(key, geometry)
@@ -126,8 +129,9 @@ function analyse(model) {
     baseScale: bindScale(base), hairScale: hair && bindScale(hair),
     refine: {
       positions,
-      regions: new Set([REGION.torso, REGION.tee, REGION.head, REGION.leg, REGION.foot]),
+      regions: new Set([REGION.torso, REGION.tee, REGION.head, REGION.leg, REGION.foot, REGION.forearm]),
       classify: (region, x, y, z, tailored) => {
+        if (tailored && Math.abs(x) > .6) return tailoredRegion(x, y, z) ?? region
         if (region === REGION.foot) return y > .094 ? REGION.cuff : region
         if (region === REGION.head) {
           if (y < jaw.y && z < jaw.front) return REGION.shaveHead
@@ -137,7 +141,7 @@ function analyse(model) {
         // The shirt's hem moves with the thighs, but anything above the waist line is shirt.
         if (region === REGION.leg) return y > waist ? vertexRegion('spine_03', x, y, z, strip) : region
         if (region !== REGION.torso && region !== REGION.tee) return region
-        if (tailored && z > .042 && y > jaw.collar && y < 1.51 && Math.abs(x) < .08) return REGION.sweater
+        if (tailored && y > jaw.collar) return tailoredRegion(x, y, z) ?? REGION.shave
         if (y > jaw.collar && y < jaw.y + 0.02) return REGION.shave
         if (y < waist) return REGION.waist
         if (tailored) return tailoredRegion(x, y, z) ?? region
@@ -351,39 +355,15 @@ function partsBuilder() {
   }
 }
 
-// Each lock follows a short arc from inside the hair mass to a tapered
-// tip. One opaque batch attached to the existing head, hidden under hats.
-function fringe(model, analysis) {
+function facialDetail(model, analysis, waves) {
   if (!analysis.headRestInverse) return null
-  const parts = partsBuilder()
-  function curl(points, width, tone) {
-    const path = new THREE.CatmullRomCurve3(points.map(([x,y,z]) => new THREE.Vector3(x * .001, 1.7 + y * .001, z * .001)))
-    const lock = new THREE.TubeGeometry(path, 9, width * .001, 4, false)
-    const p = lock.attributes.position
-    for (let ring = 0; ring <= 9; ring++) {
-      const u = ring / 9, center = path.getPointAt(u)
-      const taper = (1 - u ** 2) * (.8 + .2 * Math.sin(u * Math.PI))
-      for (let j = ring * 5; j < ring * 5 + 5; j++) {
-        const v = new THREE.Vector3().fromBufferAttribute(p, j).lerp(center, 1 - taper)
-        p.setXYZ(j, v.x, v.y, v.z)
-      }
-    }
-    parts.add(lock, tone)
-  }
-  curl([[-22,53,123],[-10,53,162],[13,24,173],[37,14,156],[49,24,139]],13,'#362720')
-  curl([[-20,50,133],[-4,30,165],[14,3,167],[32,-1,155],[40,9,151]],8,'#281e19')
-  curl([[-22,42,125],[-35,34,155],[-37,11,155],[-55,2,133],[-59,13,121]],10,'#30231d')
-  curl([[-36,38,131],[-27,22,159],[-18,6,164],[-24,-4,158]],5,'#392923')
-  curl([[1,62,115],[39,52,144],[67,34,126],[78,29,103],[78,40,93]],12,'#32241e')
-  curl([[50,48,91],[76,41,110],[87,11,88],[82,-5,66]],10,'#2b1f1b')
-  curl([[-45,46,115],[-73,35,119],[-89,16,91],[-84,-6,81]],10,'#2b201c')
-  curl([[-51,59,90],[-38,92,80],[-15,103,91],[1,90,95]],9,'#30221e')
-  curl([[0,88,74],[22,103,47],[50,79,48],[67,57,71]],8,'#372820')
-  const geometry = parts.build().applyMatrix4(analysis.headRestInverse)
-  const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .82, envMapIntensity: .55 })
+  const geometry = portraitDetail(waves).applyMatrix4(analysis.headRestInverse)
+  const material = new THREE.MeshStandardMaterial({
+    vertexColors: true, side: THREE.DoubleSide, roughness: .76, envMapIntensity: .45,
+  })
   material.userData.authoredCharacter = true
   const mesh = new THREE.Mesh(geometry, material)
-  mesh.name = 'player-fringe'
+  mesh.name = 'player-portrait'
   mesh.frustumCulled = false
   model.getObjectByName('head').add(mesh)
   return mesh
@@ -552,11 +532,13 @@ export function applyPlayerLook(model, look, catalog) {
   const glasses = fitGlasses(model, pieces.glasses, analysis)
   const bodySource = base.geometry, hairSource = hair?.geometry
   const jacket = pieces.top.id === 'bedford-check'
+  const crew = jacket || pieces.top.kind === 'tee'
   const removeFrames = !pieces.glasses.keep && analysis.glasses
-  base.geometry = fittedGeometry(base, analysis, 'body:' + jacket + ':' + !!removeFrames, analysis.refine.positions,
-    analysis.baseScale, (x, y, z) => shapeRaf(x, y, z, jacket), removeFrames?.index)
-  const curls = hair && pieces.hair.id === 'natural' && !cap ? fringe(model, analysis) : null
-  if (curls) {
+  base.geometry = fittedGeometry(base, analysis, 'body:' + jacket + ':' + crew + ':' + !!removeFrames, analysis.refine.positions,
+    analysis.baseScale, (x, y, z, arm) => shapeRaf(x, y, z, jacket, arm), removeFrames?.index, crew)
+  const waves = hair && pieces.hair.id === 'natural' && !cap
+  const details = facialDetail(model, analysis, waves)
+  if (waves) {
     hair.geometry = fittedGeometry(hair, analysis, 'waves', analysis.hairPositions, analysis.hairScale, (x, y, z) => {
       const [dx, dy, dz] = waveOffset(x, y, z)
       return [x + dx, y + dy, z + dz]
@@ -574,7 +556,7 @@ export function applyPlayerLook(model, look, catalog) {
       glasses?.dispose()
       body?.texture.dispose()
       hairTexture?.dispose()
-      for (const mesh of [cap, curls]) {
+      for (const mesh of [cap, details]) {
         if (mesh) { mesh.removeFromParent(); mesh.geometry.dispose(); mesh.material.dispose() }
       }
       if (base?.material.userData.lookOriginalMap) base.material.map = base.material.userData.lookOriginalMap

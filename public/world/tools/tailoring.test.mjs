@@ -27,8 +27,13 @@ test('both lapels notch before the collar, framing a narrow curved crew neck', (
     assert.equal(tailoredRegion(sign * 0.12, 1.435, 0.12), REGION.lapel)
     assert.equal(tailoredRegion(sign * 0.06, 1.46, 0.12), REGION.sweater)
     assert.equal(tailoredRegion(sign * 0.06, 1.474, 0.12), REGION.crew)
+    assert.equal(tailoredRegion(sign * 0.06, 1.504, 0.055), REGION.crew)
   }
+  assert.equal(tailoredRegion(0, 1.473, 0.12), REGION.crew)
   assert.equal(tailoredRegion(0, 1.46, 0.12), REGION.crew)
+  assert.equal(tailoredRegion(0, 1.47, 0.089), REGION.neckband)
+  assert.equal(tailoredRegion(0, 1.482, 0.08), REGION.crew)
+  assert.equal(tailoredRegion(0.04, 1.51, 0.06), REGION.crew)
   assert.equal(tailoredRegion(0, 1.41, 0.12), REGION.sweater)
   assert.equal(tailoredRegion(0, 1.31, -0.1), null)
   assert.equal(tailoredRegion(0, 0.9, 0.12), null)
@@ -64,4 +69,44 @@ test('the knitted layer and collar ignore the tee selection and preserve skin an
   assert.deepEqual(hand, skin)
   assert.ok(trousers[0] > trousers[2] && trousers[0] < 80)
   assert.ok(shoe[0] > shoe[2] && shoe[2] > 190)
+})
+
+test('the crew stays continuous over dark tabs and bright buttons and ends at bare skin', () => {
+  const skin = [181, 135, 101]
+  const pixels = [[0, 1, 0], [110, 145, 135], [44, 68, 59], skin]
+  const rgba = new Uint8ClampedArray(pixels.flatMap(rgb => [...rgb, 255]))
+  const mask = [REGION.crew, REGION.crew, REGION.crew, REGION.crew]
+  restylePixels(rgba, mask, 4, resolveLook(outfit, catalog), { polo: pixels[2], skin })
+  assert.deepEqual(rgba.slice(0, 4), rgba.slice(4, 8))
+  assert.ok(rgba[0] > 200)
+  assert.deepEqual(rgba.slice(0, 4), rgba.slice(8, 12))
+  assert.deepEqual([...rgba.slice(12, 15)], skin)
+})
+
+test('crew neck removes the complete loose polo trim while preserving the connected shirt and skin', async () => {
+  const { shirtParts, shapeRaf } = await import('../engine/portrait-core.js')
+  const vertices = [
+    [0,1.52,0],[0,1.48,.09],[.04,1.49,.07], // collar tab
+    [0,1.43,.123],[.001,1.43,.123],[0,1.432,.123], // button
+    [0,1.48,.08],[.03,1.49,.074],[0,1.44,.11], // top of shirt
+    [.03,1.49,.074],[0,1.44,.11],[0,1.28,.168], // linked across UV seam
+    [0,1.476,.08],[.04,1.51,.064],[0,1.65,.145], // neck
+    [.335,1.5,0],[.358,1.483,.01],[.435,1.483,.01], // arm
+  ]
+  const indices = vertices.map((_,i) => i)
+  const parts = shirtParts(vertices.flat(), indices)
+  assert.deepEqual(indices.filter(i => parts[i] <= 1), indices.slice(6))
+  assert.deepEqual(indices.filter(i => parts[i] === 1), indices.slice(-3))
+  for (const sign of [-1,1]) {
+    const [x] = shapeRaf(sign * .358, 1.483, .01, true, true)
+    assert.ok(Math.abs(x) < .33 && Math.abs(x) > .31)
+  }
+})
+
+test('sleeves finish with a straight knit cuff on each wrist, independent of bone weights', () => {
+  for (const sign of [-1,1]) for (const z of [-.01,.04,.07]) {
+    assert.equal(tailoredRegion(sign*.64,1.46,z), REGION.forearm)
+    assert.equal(tailoredRegion(sign*.66,1.46,z), REGION.wrist)
+    assert.equal(tailoredRegion(sign*.675,1.46,z), REGION.other)
+  }
 })

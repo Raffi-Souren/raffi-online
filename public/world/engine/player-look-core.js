@@ -9,7 +9,7 @@
  * baked shading survive the change.
  */
 
-export const REGION = { other: 0, tee: 1, forearm: 2, torso: 3, leg: 4, head: 5, upperArm: 6, shave: 7, foot: 8, shaveHead: 9, waist: 10, lapel: 11, sweater: 12, crew: 13, welt: 14, cuff: 15, stubble: 16, unset: 255 }
+export const REGION = { other: 0, tee: 1, forearm: 2, torso: 3, leg: 4, head: 5, upperArm: 6, shave: 7, foot: 8, shaveHead: 9, waist: 10, lapel: 11, sweater: 12, crew: 13, welt: 14, cuff: 15, stubble: 16, neckband: 33, wrist: 34, unset: 255 }
 
 const TORSO_BONES = new Set(['spine_01', 'spine_02', 'spine_03', 'pelvis', 'clavicle_l', 'clavicle_r', 'neck_01'])
 
@@ -39,14 +39,21 @@ export function vertexRegion(boneName, x, y, z, strip) {
  * lapel edges on either side of a UV seam still meet when Raf moves. */
 export function tailoredRegion(x, y, z) {
   const side = Math.abs(x)
-  if (z <= 0.042 || y < 0.913 || y > 1.49 || side > 0.18) return null
+  // A perpendicular cuff across the wrist instead of a jagged boundary
+  // between the hand and forearm skin weights.
+  if (side > .6) return side < .65 ? REGION.forearm : side < .664 ? REGION.wrist : REGION.other
+  if (z <= 0.042 || y < 0.913 || y > 1.526 || side > 0.18) return null
   // The jacket hangs open, narrowing at the first button.
   const opening = 0.036 + Math.abs(y - 1.09) * 0.12
   if (side < opening) {
-    const neck = 1.456 + 3.9 * side * side
-    return y >= neck && y < neck + 0.009 ? REGION.crew : REGION.sweater
+    // Cotton follows the garment all the way to its real cut edge.
+    // Its height increases around the sides as the chest recedes.
+    const depth = y - (1.475 + 6.3 * side * side - .8 * Math.max(0, z - .09))
+    if (depth >= 0) return REGION.crew
+    return depth >= -.011 ? REGION.neckband : REGION.sweater
   }
-  if (side < opening + 0.005) return REGION.welt
+  if (y > 1.49) return null
+  if (side < opening + 0.0035) return REGION.welt
 
   // A slanted breast pocket on the wearer’s left.
   if (x > 0.098 && x < 0.173 && Math.abs(y - 1.30 - (x - 0.098) * 0.1) < 0.005) return REGION.welt
@@ -57,7 +64,10 @@ export function tailoredRegion(x, y, z) {
     : y < 1.435 ? 0.107 + (y - 1.407) * 0.95
     : 0.134 - (y - 1.435) * 0.72
   if (side > edge) return null
-  return side > edge - 0.005 ? REGION.welt : REGION.lapel
+  // The short gorge seam runs from the notch back to the roll line.
+  const gorge = 1.407 + (0.107 - side) * 0.52
+  const seam = side <= 0.107 && Math.abs(y - gorge) < 0.0018
+  return seam || side > edge - 0.0035 ? REGION.welt : REGION.lapel
 }
 
 /** The part most of a triangle's corners share (ties keep the first corner's). */
@@ -166,7 +176,7 @@ export function patternAt(pattern, x, y) {
       // alternates the warp and weft, yielding the broken check.
       const warp = (x & 4) === 0, weft = (y & 4) === 0
       const dark = ((x - y) & 3) < 2 ? warp : weft
-      return { factor: dark ? 0.875 : 1.125, mix: 0 }
+      return { factor: dark ? 0.91 : 1.09, mix: 0 }
     }
     case 'rib': return { factor: x % 3 === 0 ? 0.8 : 1.06, mix: 0 }
     case 'paint': {
@@ -231,7 +241,15 @@ export function restylePixels(rgba, mask, w, pieces, garments) {
       }
       region = region === REGION.shave ? REGION.torso : REGION.head
     }
-    if (region > REGION.stubble) {
+    if (tailored && region === REGION.wrist) {
+      paint(at, sweaterRgb, .91)
+      continue
+    }
+    if (tailored && region === REGION.neckband) {
+      if (!skinish) paint(at, sweaterRgb, 1.22)
+      continue
+    }
+    if (region > REGION.stubble && region <= REGION.stubble + 16) {
       if (beard?.trim && r > b && r > 45) {
         const seed = blockNoise(at % w, (at / w) | 0, 1, 13)
         const shade = (region - REGION.stubble) / 16 * (.57 + .41 * seed)
@@ -246,10 +264,12 @@ export function restylePixels(rgba, mask, w, pieces, garments) {
     const l = luma(r, g, b)
     if (tailored && !skinish && region >= REGION.lapel && region <= REGION.welt) {
       const shade = l / poloLuma
-      if (region === REGION.crew) paint(at, crewRgb, shade)
-      else if (region === REGION.sweater) paint(at, sweaterRgb, shade)
-      else if (region === REGION.welt) paint(at, topRgb, shade * 0.58)
-      else paint(at, topRgb, shade * 1.23, top)
+      // The original buttons and tabs contain nearly black texels and
+      // white highlights. Knit and cotton should read as one continuous rim.
+      if (region === REGION.crew) paint(at, crewRgb, 0.95)
+      else if (region === REGION.sweater) paint(at, sweaterRgb, 0.88 + 0.12 * Math.min(1.5, shade))
+      else if (region === REGION.welt) paint(at, topRgb, shade * 0.60)
+      else paint(at, topRgb, 1.04 + .12 * Math.min(1.5, shade), top)
       counts.top++
       continue
     }
@@ -269,7 +289,10 @@ export function restylePixels(rgba, mask, w, pieces, garments) {
     // The open front shows only the tee: buttons and placket shading go too.
     const polo = (cloth || (region === REGION.tee && !skinish)) && armOrTorso
     const jeans = cloth && !shoeBlue && (region === REGION.leg || region === REGION.waist)
-    if (polo && !top?.keep) {
+    if (tailored && (region === REGION.upperArm || region === REGION.forearm)) {
+      paint(at, topRgb, skinish ? .94 : .76 + .18 * Math.min(1.5, l / poloLuma), top)
+      counts.sleeve++
+    } else if (polo && !top?.keep) {
       const shade = l / poloLuma
       if (teeOnly || (open && region === REGION.tee)) { paint(at, teeRgb, shade, tee); counts.tee++ }
       else { paint(at, topRgb, shade, top); counts.top++ }

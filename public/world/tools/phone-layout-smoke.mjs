@@ -232,12 +232,12 @@ async function buyNightTransfer() {
     teleportPlayer(x, z)
     const parts = []
     gfx.scene.traverse(o => {
-      if (/^player-(fringe|glasses:)/.test(o.name)) parts.push(o.name)
+      if (/^player-(portrait|glasses:)/.test(o.name)) parts.push(o.name)
     })
     return { parts: parts.sort(), cash: window.RAFFI_WORLD.life().cash, wardrobe: window.RAFFI_WORLD.wardrobe() }
   }, back)
   assert.equal(kit.cash, paid.cash)
-  assert.deepEqual(kit.parts, ['player-fringe', 'player-glasses:round-ink'])
+  assert.deepEqual(kit.parts, ['player-glasses:round-ink', 'player-portrait'])
   assert.equal(kit.wardrobe.look.top, 'bedford-check')
   assert.ok(kit.wardrobe.owned.includes('top:transfer-blue'))
   await page.screenshot({ path: out + '/bedford-check.png' })
