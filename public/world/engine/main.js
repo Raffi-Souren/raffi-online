@@ -109,7 +109,6 @@ import { initLastRecord, raceCabinetContext, lastRecordContext, openFlyerTag, is
 import { initArcade } from '../game/arcade.js'
 import { initNewsstand, newsstandContext, updateNewsstand } from '../game/newsstand.js'
 import { initStorefronts, updateStorefronts, storefrontContext, storefrontsSnapshot } from '../game/storefronts.js'
-import { runwayOpen, updateRunway } from '../game/runway.js'
 import { initShops, shopContext, openShop, hideShop, isShopOpen, updateShops, shopsSnapshot } from '../game/shops.js'
 import { initUpstate, rideTrain, digContext, dig, upstateSnapshot } from '../game/upstate.js'
 import { initDjGig, boothContext, startSet, endSet, isSetOpen, updateDjGig, djSnapshot } from '../game/dj-gig.js'
@@ -1730,14 +1729,6 @@ function loop(now) {
 
   const aspect = els.canvas.clientWidth / Math.max(els.canvas.clientHeight, 1)
 
-  if (runwayOpen()) {
-    simulation.reset()
-    updateRunway(realDt)
-    setAudioActive(!!state.storyPlayingMusic)
-    updateAudio()
-    endInputFrame()
-    return
-  }
   updateLoftKeeper(state.paused ? 0 : dt, player.traversal?.route)
   if (panelOpen()) {
     simulation.reset()

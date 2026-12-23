@@ -26,7 +26,8 @@
       "accent": "#62ffce",
       "pattern": "quilt",
       "longSleeves": true,
-      "reward": "runway"
+      "price": 24,
+      "shop": "thrift"
     },
     "petal-lilac": {
       "name": "Petal Press jacket",

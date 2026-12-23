@@ -161,7 +161,6 @@ export function scheduleVoice(context, noise, config, hz, when, output, scale = 
 }
 
 function currentStation() {
-  if (state.storyPlayingMusic && state.storyMusic?.score) return state.storyMusic.score
   return state.storyPlayingMusic ? data.radio.stations.find(station => station.id === state.storyMusic?.station) || data.radio.stations[0] : data.radio.stations[state.radio.stationIndex]
 }
 function schedule() {
