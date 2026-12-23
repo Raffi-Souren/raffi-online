@@ -231,7 +231,7 @@ export default function DesktopWelcome({ collapsed, onCollapsedChange: setCollap
             <span key={index} aria-hidden="true" style={{ position: "absolute", ...spot, width: 4, height: 4, borderRadius: "50%", background: "radial-gradient(circle at 35% 30%, #f4f6f8, #7b858f)", boxShadow: "0 0 0 0.5px #5d6670" }} />
           ))}
           {/* The cassette sits behind a smoked window in the deck. */}
-          <span aria-hidden="true" style={{ flexShrink: 0, padding: 3, borderRadius: 5, background: "linear-gradient(180deg, #11161c, #262d35)", boxShadow: "inset 0 2px 4px rgba(0, 0, 0, 0.7), 0 1px 0 rgba(255, 255, 255, 0.7)" }}>
+          <span aria-hidden="true" className="welcome-cassette" style={{ flexShrink: 0, padding: 3, borderRadius: 5, background: "linear-gradient(180deg, #11161c, #262d35)", boxShadow: "inset 0 2px 4px rgba(0, 0, 0, 0.7), 0 1px 0 rgba(255, 255, 255, 0.7)" }}>
             <Cassette station={station} spinning={deck === "playing"} width={64} />
           </span>
           <span style={{ flex: 1, minWidth: 0, display: "grid", gap: 4 }}>
@@ -326,7 +326,7 @@ export default function DesktopWelcome({ collapsed, onCollapsedChange: setCollap
 
         </div>
         {/* Status bar, as at the foot of any XP window. */}
-        <div style={{ display: "flex", alignItems: "stretch", borderTop: "1px solid #d4d0c8", background: "linear-gradient(180deg, #f4f2ea, #e6e3d8)", boxShadow: "inset 0 1px 0 #ffffff" }}>
+        <div className="welcome-shortcuts" style={{ display: "flex", alignItems: "stretch", borderTop: "1px solid #d4d0c8", background: "linear-gradient(180deg, #f4f2ea, #e6e3d8)", boxShadow: "inset 0 1px 0 #ffffff" }}>
           <button
             type="button"
             onClick={onWorld}

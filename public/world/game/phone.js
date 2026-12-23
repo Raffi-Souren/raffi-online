@@ -370,7 +370,6 @@ function contacts() {
   }
   if (!active && !busy && !state.interior) {
     const ready = practiceReady()
-    heading('Side show', 'Atlantic Ave Thrift')
     row('First Fitting · Fashion show', ready ? runwayInvite() : 'Step outside on foot without Heat to walk the runway.', () => openRunway(() => show('contacts')), { disabled: !ready })
   }
   if (!active && !state.interior && !busy) {

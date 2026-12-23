@@ -384,6 +384,10 @@ try {
           })
           assert.ok(Object.values(fits).every(Boolean), `${w}×${h}: ${JSON.stringify(fits)}`)
         }
+        await page.setViewportSize({ width: 667, height: 375 })
+        const expanded = page.locator('[data-desktop-welcome][data-collapsed="false"]')
+        assert.ok(await expanded.evaluate(card => card.scrollHeight <= card.clientHeight + 1),
+          "the landscape welcome card must show the World shortcut without scrolling")
       } finally {
         await page.unroute(feed)
         await page.unroute(sports)

@@ -33,6 +33,7 @@ export const CHANGELOG: readonly ChangeDay[] = [
   {
     date: "2026-12-23",
     changes: [
+      { kind: "fix", text: "An older World window keeps the cash and progress you earned in another window.", open: "world" },
       { kind: "new", text: "First Fitting. Pick a look at Atlantic Ave Thrift or on your phone under Missions. Walk five Brooklyn stages to the beat and bring a jacket home.", open: "world" },
       { kind: "tweak", text: "Drive Brooklyn from the welcome card. Radio can point you to a BADCO tape and Missions has the route to Nico’s new dispatch window on Fulton.", open: "world" },
       { kind: "fix", text: "Back away from a wall with one press. Scrapes follow the length of the car and heavy crashes land harder. Losing the cops brings your route back.", open: "world" },
