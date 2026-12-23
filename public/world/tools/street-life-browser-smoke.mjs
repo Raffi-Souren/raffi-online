@@ -428,6 +428,7 @@ try {
   assert.equal(returned.skills.hustle.xp, delivered.skills.hustle.xp)
   assert.deepEqual(await wall(), bill)
   await capture('henry-after', henryView)
+  const previousPin = await page.evaluate(() => window.RAFFI_WORLD.getWaypoint())
 
   await page.locator('#btn-action', { hasText: /^TALK$/ }).tap()
   for (const words of [/your copy up first/, /Casa Estrella/]) {
@@ -440,7 +441,7 @@ try {
   await route.waitFor()
   const nell = await page.evaluate(() => window.RAFFI_WORLD.regulars().find(person => person.id === 'nell'))
   assert.ok(nell.shown && nell.heard.includes('first-edition'))
-  assert.equal(await page.evaluate(() => window.RAFFI_WORLD.getWaypoint()), null, 'Nell routed without being asked')
+  assert.deepEqual(await page.evaluate(() => window.RAFFI_WORLD.getWaypoint()), previousPin, 'Nell routed without being asked')
   await route.tap()
   await page.waitForFunction(() => window.RAFFI_WORLD.getWaypoint()?.label === 'CASA ESTRELLA')
   const patio = await page.evaluate(() => window.__LIFE__.data.world.interiors.find(room => room.id === 'venue').exit)
