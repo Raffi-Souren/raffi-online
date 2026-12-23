@@ -21,6 +21,18 @@ export function cinematicQuality(tier) {
   return CITY_TIERS[TIERS.indexOf(tier)] || CITY_TIERS[0]
 }
 
+// The park has its own WebGL canvas. Honor the city's current pixel budget
+// (including Auto's last measured scale) while the city itself is paused.
+export function courtBuffer(width, height, density, quality) {
+  const ratio = Math.min(density, 1.5, quality.pixelRatio,
+    Math.sqrt(quality.maxPixels / Math.max(1, width * height))) * (quality.scale ?? 1)
+  return {
+    width: Math.max(1, Math.floor(width * ratio)),
+    height: Math.max(1, Math.floor(height * ratio)),
+    shadows: quality.shadowSize > 0,
+  }
+}
+
 // Test the swept depth of a caster, not just the caster itself. A ray
 // travelling towards the camera can cast into every nearer slice and vice
 // versa. Allow the CSM shader's half fade (0.25 * split² / 2) plus four

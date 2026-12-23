@@ -1,8 +1,8 @@
 "use client"
 
-import { useCallback, useEffect, useRef, useState } from "react"
+import { type RefObject, useCallback, useEffect, useRef, useState } from "react"
 import dynamic from "next/dynamic"
-import { ArrowLeft, Gamepad2 } from "lucide-react"
+import { ArrowLeft, Gamepad2, Maximize, Minimize } from "lucide-react"
 
 import WindowShell, { useWindowActivity } from "../../components/ui/WindowShell"
 import WorldArcade, { isArcadeId, type ArcadeEntry, type ArcadeId } from "./WorldArcade"
@@ -64,6 +64,94 @@ function resolveWorldSrc(fromWindow: boolean, firstCard?: LectureId) {
 
 // The strip above an immersive World that holds the floating Back and window controls.
 const IMMERSIVE_STRIP = "calc(env(safe-area-inset-top, 0px) + 60px)"
+
+/** Keep the city mounted. The same surface fills the viewport when a phone
+ * doesn't allow native fullscreen or the browser declines the request. */
+function useWorldFullscreen(iframe: RefObject<HTMLIFrameElement>, load: number, active: boolean) {
+  const surface = useRef<HTMLDivElement>(null)
+  const requested = useRef(false)
+  const [expanded, setExpanded] = useState(false)
+  const [needsExit, setNeedsExit] = useState(false)
+
+  const exit = useCallback(() => {
+    requested.current = false
+    setExpanded(false)
+    if (document.fullscreenElement && document.fullscreenElement === surface.current) {
+      void document.exitFullscreen().catch(() => {})
+    }
+  }, [])
+  const enter = useCallback(() => {
+    // Step outside can also be tapped after a manual expansion during boot.
+    if (!active || requested.current) return
+    requested.current = true
+    setExpanded(true)
+    iframe.current?.focus({ preventScroll: true })
+    // Must run in the tap, before a render or asynchronous message.
+    if (document.fullscreenEnabled) void surface.current?.requestFullscreen?.().catch(() => {})
+  }, [active, iframe])
+  const toggle = useCallback(() => requested.current ? exit() : enter(), [enter, exit])
+
+  useEffect(() => {
+    if (!active && requested.current) exit()
+  }, [active, exit])
+
+  useEffect(() => {
+    // Escape or the browser's own exit control can end native fullscreen.
+    // A delayed request can also finish after we've left the city.
+    const changed = () => {
+      if (document.fullscreenElement !== surface.current || !requested.current) exit()
+    }
+    document.addEventListener("fullscreenchange", changed)
+    return () => document.removeEventListener("fullscreenchange", changed)
+  }, [exit])
+
+  useEffect(() => {
+    const frame = iframe.current?.contentWindow
+    if (!load || !frame) return
+    const fromPause = (event: Event) => {
+      event.preventDefault()
+      toggle()
+    }
+    frame.addEventListener("raffi-world:enter-fullscreen", enter)
+    frame.addEventListener("raffi-world:toggle-fullscreen", fromPause)
+    frame.dispatchEvent(new CustomEvent("raffi-world:fullscreen", { detail: { active: expanded } }))
+    return () => {
+      frame.removeEventListener("raffi-world:enter-fullscreen", enter)
+      frame.removeEventListener("raffi-world:toggle-fullscreen", fromPause)
+    }
+  }, [enter, expanded, iframe, load, toggle])
+
+  useEffect(() => {
+    if (!expanded) return
+    const frame = iframe.current?.contentWindow
+    const doc = frame?.document
+    // Boot and the graphics recovery screen have no Pause menu.
+    const boot = doc?.getElementById("boot")
+    const error = doc?.getElementById("graphics-error")
+    const sync = () => setNeedsExit(!boot?.classList.contains("hidden") || (!!error && !error.classList.contains("hidden")))
+    sync()
+    const observer = new MutationObserver(sync)
+    for (const panel of [boot, error]) {
+      if (panel) observer.observe(panel, { attributes: true, attributeFilter: ["class"] })
+    }
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.repeat || event.defaultPrevented) return
+      // A game dialog owns Escape until the player closes it.
+      if (doc?.querySelector('[role="dialog"][aria-modal="true"]:not(.hidden, [hidden], [aria-hidden="true"])')) return
+      event.preventDefault()
+      event.stopImmediatePropagation()
+      exit()
+    }
+    window.addEventListener("keydown", escape, true)
+    frame?.addEventListener("keydown", escape, true)
+    return () => {
+      observer.disconnect()
+      window.removeEventListener("keydown", escape, true)
+      frame?.removeEventListener("keydown", escape, true)
+    }
+  }, [expanded, exit, iframe, load])
+  return { surface, expanded, needsExit, toggle, exit }
+}
 
 export default function RaffiWorldWindow({ isOpen, onClose, onOpenShelf, cheatRequest, onOpenLab, onOpenLectures, inRoom, fromWindow = false, firstCard, cardRequest, hicksRequest }: RaffiWorldWindowProps) {
   // Resolve once: changing iframe src would restart the game.
@@ -135,7 +223,8 @@ export default function RaffiWorldWindow({ isOpen, onClose, onOpenShelf, cheatRe
   useEffect(syncWorldActivity, [syncWorldActivity])
   // A single press of Race ghost can open a new iframe or resume a warm one.
   // Never replay the request on focus, iframe reload or exiting another game.
-  const [frameLoaded, setFrameLoaded] = useState(false)
+  const [frameLoaded, setFrameLoaded] = useState(0)
+  const screen = useWorldFullscreen(iframeRef, frameLoaded, isOpen && active && !arcade && !questOpen)
   // A new object represents a new map request, including a repeat trip.
   // Keep a paused arcade game or crate hunt intact until the player returns.
   const handledCard = useRef<typeof cardRequest>()
@@ -360,6 +449,25 @@ export default function RaffiWorldWindow({ isOpen, onClose, onOpenShelf, cheatRe
     iframeRef.current?.contentWindow?.postMessage({ type: "raffi-world:race-result", result }, window.location.origin)
   }, [])
   const backLabel = arcade ? "Back to city" : "Game shelf"
+  const expandButton = !questOpen && !arcade && (
+    <button
+      type="button"
+      aria-label="Full screen"
+      title="Full screen · Return through Pause"
+      onClick={screen.toggle}
+      className="game-touch hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-500"
+      style={{
+        display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 6,
+        minHeight: 44, minWidth: 44, flexShrink: 0, padding: "0 8px",
+        borderRadius: immersive ? 99 : 4, fontWeight: 700, fontSize: 12,
+        color: immersive ? "#f4ecd8" : "#294b67",
+        border: immersive ? "1px solid #f4ecd859" : "1px solid #b4c1bd",
+      }}
+    >
+      <Maximize size={18} aria-hidden="true" />
+      {!immersive && <span className="hidden sm:inline">Full screen</span>}
+    </button>
+  )
   const arcadeLink = !questOpen && arcade !== "menu" && (
     <button
       type="button"
@@ -384,12 +492,13 @@ export default function RaffiWorldWindow({ isOpen, onClose, onOpenShelf, cheatRe
       fullBleed
       fill
       compact={compact}
-      immersive={immersive}
+      immersive={screen.expanded ? "fullscreen" : immersive}
       maxWidth="min(1400px, 100%)"
       closeOnEscape={false}
     >
-      {immersive ? (
+      {screen.expanded ? null : immersive ? (
         <nav aria-label="Game navigation" style={{
+          touchAction: "manipulation",
           height: IMMERSIVE_STRIP, flexShrink: 0, background: "#0b1418", display: "flex", alignItems: "center",
           gap: 8, paddingLeft: "calc(env(safe-area-inset-left, 0px) + 8px)", paddingTop: "env(safe-area-inset-top, 0px)",
         }}>
@@ -400,33 +509,53 @@ export default function RaffiWorldWindow({ isOpen, onClose, onOpenShelf, cheatRe
             <ArrowLeft size={16} /> {backLabel}
           </button>
           {arcadeLink}
+          {expandButton}
         </nav>
       ) : (
         <GameShelfNav onBack={back} backLabel={backLabel} compact={compact}>
           {!arcade && <span className="hidden sm:inline" style={{ fontSize: 11, color: "#5d6f7a", marginLeft: "auto", paddingRight: 4 }}>Your session stays open</span>}
           {arcadeLink}
+          {expandButton}
         </GameShelfNav>
       )}
-      <iframe
-        ref={iframeRef}
-        src={src}
-        onLoad={() => { syncWorldActivity(); syncCheatRequest(); syncHostAudio(); setFrameLoaded(true) }}
-        title="RAFFI WORLD"
-        tabIndex={questOpen || arcade ? -1 : 0}
-        aria-hidden={questOpen || arcade ? "true" : undefined}
-        allow="autoplay; fullscreen; gamepad; accelerometer; gyroscope"
+      <div
+        ref={screen.surface}
         style={{
-          border: "none",
-          display: "block",
-          position: arcade ? "absolute" : "relative",
-          visibility: questOpen || arcade ? "hidden" : "visible",
-          pointerEvents: questOpen || arcade ? "none" : "auto",
-          flex: "1 1 auto",
-          height: "100%",
-          minHeight: 0,
-          width: "100%",
+          flex: "1 1 auto", minHeight: 0, background: "#05070c",
+          position: screen.expanded ? "fixed" : arcade ? "absolute" : "relative",
+          inset: screen.expanded || arcade ? 0 : undefined,
+          padding: screen.expanded ? "env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)" : undefined,
+          visibility: questOpen || arcade ? "hidden" : undefined,
+          pointerEvents: questOpen || arcade ? "none" : undefined,
         }}
-      />
+      >
+        <iframe
+          ref={iframeRef}
+          src={src}
+          onLoad={() => { syncWorldActivity(); syncCheatRequest(); syncHostAudio(); setFrameLoaded(count => count + 1) }}
+          title="RAFFI WORLD"
+          tabIndex={questOpen || arcade ? -1 : 0}
+          aria-hidden={questOpen || arcade ? "true" : undefined}
+          allow="autoplay; fullscreen; gamepad; accelerometer; gyroscope"
+          style={{ border: "none", display: "block", height: "100%", width: "100%" }}
+        />
+        {screen.expanded && screen.needsExit && (
+          <button
+            type="button"
+            aria-label="Exit full screen"
+            title="Exit full screen"
+            onClick={screen.exit}
+            className="game-touch focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-300"
+            style={{
+              position: "absolute", top: "calc(8px + env(safe-area-inset-top))", right: "calc(8px + env(safe-area-inset-right))",
+              display: "grid", placeItems: "center", width: 44, height: 44, borderRadius: 10,
+              color: "#f4ecd8", border: "1px solid #f4ecd859", background: "rgba(16, 24, 32, 0.8)",
+            }}
+          >
+            <Minimize size={18} aria-hidden="true" />
+          </button>
+        )}
+      </div>
       {arcade && (
         <WorldArcade entry={entry} active={isOpen && active} game={arcade} onPlay={playArcade} raceChallenge={raceChallenge} onRaceResult={sendRaceResult} onExit={back} />
       )}

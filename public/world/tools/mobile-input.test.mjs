@@ -184,6 +184,106 @@ test('a resting thumb has a dead zone and diagonal movement stays normalized', (
   assert.ok(Math.abs(Math.hypot(input.move.x, input.move.y) - 1) < 1e-10)
 })
 
+test('pushing past the stick rim sprints, leaving the other thumb free to jump', () => {
+  pointer(elements.zone, 'pointerdown', 1)
+  for (const [distance, run] of [[52, false], [72, true], [63, true], [53, false], [80, true]]) {
+    pointer(elements.zone, 'pointermove', 1, 60, 80 - distance)
+    updateInput('foot')
+    assert.equal(input.moveAmount, 1)
+    assert.equal(input.run, run)
+  }
+  pointer(elements.jump, 'pointerdown', 2)
+  updateTraversalInput(true, false)
+  assert.ok(input.jump && input.run)
+  pointer(elements.zone, 'pointercancel', 1)
+  updateInput('foot')
+  assert.equal(input.run, false)
+  assert.equal(input.moveAmount, 0)
+  assert.ok(input.held.has('jump'))
+})
+
+test('swiping down on RUN adds one slide without releasing the movement thumb', () => {
+  pointer(elements.zone, 'pointerdown', 1)
+  pointer(elements.zone, 'pointermove', 1, 60, 35)
+  pointer(elements.second, 'pointerdown', 2)
+  pointer(elements.second, 'pointermove', 2, 60, 109)
+  updateInput('foot')
+  updateTraversalInput(true, false)
+  assert.ok(input.run && !input.slide && !input.slidePressed)
+  pointer(elements.second, 'pointermove', 2, 60, 110)
+  updateTraversalInput(true, false)
+  assert.ok(input.slide && input.slidePressed)
+  endInputFrame()
+  pointer(elements.second, 'pointermove', 2, 60, 131)
+  assert.equal(input.pressed.has('slide'), false)
+  pointer(elements.second, 'lostpointercapture', 2)
+  pointer(elements.second, 'pointermove', 2, 60, 145)
+  updateInput('foot')
+  updateTraversalInput(true, false)
+  assert.ok(!input.run && !input.slide && input.move.y > 0)
+})
+
+test('reset and vehicle controls cannot arm a foot slide or boost from a long steering drag', t => {
+  const before = state.mode
+  t.after(() => { state.mode = before })
+  pointer(elements.second, 'pointerdown', 1)
+  resetInput()
+  pointer(elements.second, 'pointermove', 1, 60, 140)
+  assert.equal(input.held.has('slide'), false)
+  state.mode = 'vehicle'
+  pointer(elements.zone, 'pointerdown', 2)
+  pointer(elements.zone, 'pointermove', 2, 150, 80)
+  pointer(elements.second, 'pointerdown', 3)
+  pointer(elements.second, 'pointermove', 3, 60, 140)
+  updateInput('vehicle', 'car')
+  assert.equal(input.brake, 1)
+  assert.equal(input.drive.x, 1)
+  assert.ok(!input.boost && !input.run && !input.held.has('slide'))
+})
+
+test('a deliberate tap wakes the moving HUD but a drag, pinch or cancellation keeps it quiet', async t => {
+  const { initHudContext, updateHudContext } = await import('../game/hud-context.js')
+  const { time, player: { x } } = state
+  t.after(() => { state.time = time; state.player.x = x })
+  const hud = { dataset: {} }
+  const view = new Surface()
+  initHudContext({ hud, view, touch: { classList: { contains: () => false } } })
+  const move = seconds => {
+    state.time += seconds
+    state.player.x += seconds * 3
+    updateHudContext()
+    return hud.dataset.quiet
+  }
+  const finger = (type, id = 1, dx = 0) =>
+    emit(view, type, { pointerId: id, isPrimary: id === 1, clientX: 60 + dx })
+  move(0)
+  assert.match(move(10), /secondary/)
+  finger('pointerdown')
+  finger('pointermove', 1, 40)
+  finger('pointerup')
+  assert.match(move(.1), /secondary/)
+  finger('pointerdown')
+  finger('pointerdown', 2)
+  finger('pointerup')
+  finger('pointerup', 2)
+  assert.match(move(.1), /secondary/)
+  finger('pointerdown')
+  finger('pointercancel')
+  finger('pointerup')
+  assert.match(move(.1), /secondary/)
+  finger('pointerdown')
+  finger('pointermove', 1, 3)
+  assert.match(move(.1), /secondary/)
+  finger('pointerup', 1, 3)
+  assert.equal(hud.dataset.quiet, 'heat', 'the camera, clock and wallet must all wake on release, even between frames')
+  assert.equal(move(.1), 'heat', 'a tap reveals the tools but never an empty Heat meter')
+  assert.match(move(5), /secondary/)
+  // Pointer one is already holding the stick, outside the view.
+  finger('pointerdown', 2)
+  finger('pointerup', 2)
+  assert.equal(move(.1), 'heat', 'a tap reveals the tools but never an empty Heat meter')
+})
+
 test('blur, rotation and hiding clear controls and stale pointer moves cannot rearm them', () => {
   for (const [target, event] of [[window, 'blur'], [window, 'resize'], [document, 'visibilitychange']]) {
     pointer(elements.zone, 'pointerdown', 1)

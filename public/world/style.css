@@ -388,68 +388,6 @@ button:focus-visible { outline: 3px solid var(--paper); outline-offset: 4px; }
   border: 2px solid rgba(255, 255, 255, 0.45);
 }
 
-#buttons {
-  position: absolute;
-  right: calc(16px + var(--safe-r));
-  bottom: calc(20px + var(--safe-b));
-  display: grid;
-  grid-template-columns: auto auto;
-  gap: 10px;
-  align-items: end;
-  justify-items: end;
-  pointer-events: auto;
-}
-
-.tbtn {
-  font-family: inherit;
-  font-size: 12px;
-  letter-spacing: 0.1em;
-  color: #f0ece0;
-  background: rgba(12, 16, 26, 0.62);
-  border: 2px solid rgba(255, 255, 255, 0.3);
-  border-radius: 50%;
-  width: 82px;
-  height: 82px;
-  padding: 0;
-  touch-action: none;
-  user-select: none;
-}
-.tbtn.primary {
-  grid-column: 2;
-  width: 96px;
-  height: 96px;
-  border-color: var(--amber);
-  color: var(--amber);
-  font-size: 13px;
-}
-.tbtn.small { width: 60px; height: 60px; font-size: 10px; }
-.tbtn:active { background: rgba(255, 255, 255, 0.22); }
-#btn-pause {
-  position: absolute;
-  top: calc(76px + var(--safe-t));
-  right: calc(14px + var(--safe-r));
-  width: 68px;
-  height: 44px;
-  border-radius: 3px;
-  border-color: rgba(255, 194, 58, 0.72);
-  color: var(--amber);
-  background: rgba(8, 12, 20, 0.76);
-  font-size: 9px;
-  pointer-events: auto;
-}
-#btn-exit { color: var(--pink); border-color: var(--pink); }
-/* Two thumb columns. SLIDE trades places with INTERACT. The running,
-   jumping and camera buttons stay put through a change in context. */
-#touch.on-foot #btn-jump { grid-area: 1 / 1; color: #b2e5ff; border-color: #83caff; }
-#touch.on-foot #btn-slide { grid-area: 1 / 2; }
-#touch.on-foot #btn-action { grid-row: 1; }
-@media (min-width: 601px) and (min-height: 541px) {
-  #touch.on-foot #btn-slide { width: 96px; height: 96px; }
-}
-#touch.on-foot #btn-second { grid-area: 2 / 2; }
-#touch.on-foot #btn-punch { grid-area: 2 / 1; }
-#touch.on-foot #btn-radio { grid-area: 3 / 1; }
-#touch.on-foot #btn-cam { grid-area: 3 / 2; }
 #loft-grip {
   position: absolute;
   top: 31%;
@@ -466,39 +404,6 @@ button:focus-visible { outline: 3px solid var(--paper); outline-offset: 4px; }
 #grip-left { margin-left: 7px; width: 76px; vertical-align: middle; }
 #grip-left::-webkit-meter-bar { background: #344456; border: 0; }
 #grip-left::-webkit-meter-optimum-value { background: #96dbff; }
-@media (max-height: 540px) and (orientation: landscape) {
-  #hud #touch.on-foot #btn-slide, #hud #touch.on-foot #btn-action { grid-area: 1 / 3; }
-  #hud #touch.on-foot #btn-second { grid-area: 1 / 2; }
-  #touch.on-foot #btn-radio { grid-area: 2 / 2; }
-  #touch.on-foot #btn-cam { grid-area: 2 / 3; }
-}
-.tbtn.hint { animation: action-hint 0.8s steps(2) infinite; }
-@keyframes action-hint {
-  50% { color: #111827; background: var(--amber); box-shadow: 0 0 0 5px rgba(255, 194, 58, 0.25); }
-}
-
-/* A blocking caption becomes one clear touch decision. Ordinary movement
-   controls get out of the way so NEXT cannot be mistaken for throttle. */
-#touch.dialogue #stick-zone,
-#touch.dialogue #btn-second,
-#touch.dialogue #btn-radio,
-#touch.dialogue #btn-cam,
-#touch.dialogue #btn-exit { display: none; }
-
-#touch.dialogue #buttons {
-  grid-template-columns: auto;
-  bottom: calc(205px + var(--safe-b));
-}
-
-#touch.dialogue #btn-action {
-  grid-column: 1;
-  width: 72px;
-  height: 72px;
-  color: var(--cyan);
-  border-color: var(--cyan);
-  background: rgba(12, 18, 30, 0.84);
-}
-
 /* ---------------------------------------------------- compliance catch --- */
 
 #catch-fade {
@@ -913,8 +818,7 @@ button:focus-visible { outline: 3px solid var(--paper); outline-offset: 4px; }
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
 
-/* The touch phone and zoom row ends at 128 + 44 px. Keep the garage
-   and the race panel below the entire row, including the safe inset. */
+/* Leave a clear lane for phone actions and the garage. */
 #side-activities { position: absolute; right: calc(12px + var(--safe-r)); top: calc(182px + var(--safe-t)); z-index: 15; display: grid; gap: 6px; max-width: min(300px, 55vw); font: 12px Tahoma, sans-serif; }
 #side-activities button, #sprint-status:not(:empty) { border: 1px solid #75a39b; border-radius: 4px; padding: 10px; background: #10292ee8; color: #d8f9dc; }
 #side-activities [hidden] { display: none; }
@@ -936,55 +840,7 @@ body:has(#hicks[data-street]) #objective { visibility: hidden; }
 #side-activities #hicks button:focus-visible { outline: 2px solid #fff; }
 /* Keep the pedals together on short screens, even after leaving the trial. */
 @media (orientation: portrait) and (max-width: 600px) and (max-height: 700px) {
-  #buttons:has(#btn-handbrake:not(.hidden)) #btn-second { grid-area: 1 / 1; }
   #hicks small { display: none; }
-}
-/* The map ends at 204px. Put the timer below it, with Retry and Free drive
-   beside the cue so a passing line never has to cover the controls. */
-@media (orientation: portrait) and (max-width: 700px) {
-  body:has(#touch:not(.hidden)) #side-activities:has(#hicks:not([hidden])) {
-    top: calc(204px + var(--safe-t));
-    width: min(376px, calc(100% - 24px - var(--safe-l) - var(--safe-r)));
-    max-width: none;
-  }
-  #hicks:not([hidden]) {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 118px;
-    align-items: center;
-    column-gap: 8px;
-    width: 100%;
-    padding: 5px;
-    line-height: 1.2;
-  }
-  #hicks div { grid-area: 1 / 2 / 4 / 3; margin-top: 0; }
-  /* Only the two passing messages participate in this column. The map,
-     stick, pedals and blocking conversations keep their absolute positions. */
-  body:has(#hicks:not([hidden])) #hud:has(#touch:not(.hidden)) {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    padding-top: calc(304px + var(--safe-t));
-    gap: 6px;
-  }
-  body:has(#hicks:not([hidden])) #hud:has(#touch:not(.hidden)) :is(#subtitle.caption.show, #toast.show) {
-    position: static;
-    transform: none;
-    transition-property: opacity;
-    margin-left: calc(14px + var(--safe-l));
-    flex: none;
-  }
-  body:has(#hicks:not([hidden])) #subtitle.caption { order: -1; }
-  /* The departing line leaves the column immediately. Don't let its old
-     absolute position flash through the line taking its place. */
-  body:has(#hicks:not([hidden])) #hud:has(#touch:not(.hidden)) :is(#subtitle, #toast):not(.show) {
-    transition: none;
-  }
-}
-@media (orientation: landscape) and (max-height: 540px) {
-  body:has(#touch:not(.hidden)) #side-activities:has(#hicks:not([hidden])) { top: calc(6px + var(--safe-t)); left: min(50%, calc(100% - 344px - var(--safe-r))); right: auto; transform: translateX(-50%); }
-  #hicks { width: 195px; padding: 5px; }
-  #hicks small { display: none; }
-  body:has(#hicks:not([hidden])) #hud:has(#touch:not(.hidden)) #toast { top: calc(158px + var(--safe-t)); }
 }
 #crib-garage { color: #dfede6; background: #111d25; border: 1px solid #668f94; border-radius: 12px; padding: 22px; width: min(640px, 94vw); max-height: 90dvh; overflow: auto; touch-action: pan-y; }
 #crib-garage::backdrop { background: #030b19b8; }
@@ -1095,40 +951,11 @@ body:has(#hicks[data-street]) #objective { visibility: hidden; }
   #cheat-menu .cheat-panel { padding: 12px 16px; }
   .cheat-help { margin-top: 8px; padding: 8px 10px; }
 }
-/* Touch actions share a row below Heat; neither button covers the other. */
-#hud:has(#touch:not(.hidden)) #game-question {
-  top: calc(76px + var(--safe-t));
-  right: calc(94px + var(--safe-r));
-}
-
-/* Separate actions have their own touch owner; zoom never borrows either thumb. */
-.tbtn.zoom { width: 44px; height: 44px; font-size: 22px; border-radius: 8px; }
 #btn-action.nitro::after { display: block; content: "↑ NOS"; margin-top: 3px; color: #83e7ff; font: 700 10px/1 Tahoma, sans-serif; }
 #btn-action.nitro.boosting { border-color: #83e7ff; background: #0b506be0; color: #fff; }
 #btn-handbrake { color: #f3cb78; border-color: #f3cb78; }
-#touch.dialogue #btn-punch, #touch.dialogue #btn-handbrake, #touch.dialogue .zoom { display:none; }
-
-#btn-zoom-in, #btn-zoom-out { position: absolute; right: 186px; bottom: 0; }
-#btn-zoom-in { bottom: 52px; }
-
-/* Keep phone actions beside the movement thumb, with zoom above the cluster. */
-@media (max-width: 600px) {
-  #buttons { grid-template-columns: repeat(2, 64px); gap: 8px; right: calc(12px + var(--safe-r)); bottom: calc(16px + var(--safe-b)); }
-  #buttons .tbtn { width: 64px; height: 64px; font-size: 10px; }
-  #buttons .zoom { width: 44px; height: 44px; font-size: 22px; right: 0; bottom: calc(100% + 8px); }
-  #buttons #btn-zoom-in { right: 52px; }
-}
-
-/* Keep both thumb clusters clear in a short landscape viewport. */
+/* Keep the subtitle between the thumb controls on short landscape screens. */
 @media (max-height: 540px) and (min-width: 601px) {
-  #hud:has(#touch:not(.hidden)) #buttons { grid-template-columns: repeat(3, 54px); gap: 8px; right: calc(12px + var(--safe-r)); bottom: calc(12px + var(--safe-b)); }
-  #hud:has(#touch:not(.hidden)) #buttons .tbtn { width: 54px; height: 54px; font-size: 10px; }
-  #hud:has(#touch:not(.hidden)) #buttons .primary { grid-column: 3; grid-row: 1; }
-  #hud:has(#touch:not(.hidden)) #btn-second { grid-column: 2; grid-row: 1; }
-  #hud:has(#touch:not(.hidden)) #btn-handbrake { grid-column: 1; grid-row: 1; }
-  #hud:has(#touch:not(.hidden)) #btn-exit { grid-column: 3; grid-row: 2; }
-  #hud:has(#touch:not(.hidden)) #buttons .zoom { right: 0; bottom: calc(100% + 8px); width: 44px; height: 44px; font-size: 20px; }
-  #hud:has(#touch:not(.hidden)) #btn-zoom-in { right: 52px; }
   #hud:has(#touch:not(.hidden)) #subtitle { width: min(420px, calc(100vw - 420px)); bottom: calc(16px + var(--safe-b)); min-height: 0; padding: 12px; border-width: 2px; box-shadow: 3px 3px 0 var(--speaker-accent); }
   #hud:has(#touch:not(.hidden)) #subtitle-text { font-size: 13px; }
   #hud:has(#touch:not(.hidden)) #subtitle-kicker { display: none; }
@@ -1136,9 +963,7 @@ body:has(#hicks[data-street]) #objective { visibility: hidden; }
   #hud:has(#touch:not(.hidden)) #minimap-canvas { width: 112px; height: 112px; }
   #hud:has(#touch:not(.hidden)) #minimap-distance { top: 86px; font-size: 11px; }
   #hud:has(#touch:not(.hidden)) #minimap-label { font-size: 11px; }
-  #hud:has(#touch:not(.hidden)) #buttons #btn-zoom-in { right: 52px; }
   #hud:has(#touch:not(.hidden)) #interaction-prompt { bottom: 155px; max-width: 240px; }
-  #touch.dialogue #buttons { bottom: 12px; }
 }
 
 #graphics-error button[hidden] { display: none; }
@@ -1164,17 +989,7 @@ body:has(#crib-garage[open]) #side-activities {
   pointer-events: none;
 }
 
-/* M7: short landscape (844x390, 667x375). One top-right row for Heat-side
-   buttons, zoom as a column left of the action grid, minimap beside the label. */
 @media (max-height: 540px) and (orientation: landscape) {
-  #hud:has(#touch:not(.hidden)) #btn-pause { top: calc(10px + var(--safe-t)); right: calc(12px + var(--safe-r)); }
-  #hud:has(#touch:not(.hidden)) #game-question { top: calc(10px + var(--safe-t)); right: calc(90px + var(--safe-r)); }
-  #hud:has(#touch:not(.hidden)) #buttons { grid-template-columns: repeat(3, 54px); gap: 8px; right: calc(12px + var(--safe-r)); bottom: calc(12px + var(--safe-b)); }
-  #hud:has(#touch:not(.hidden)) #buttons .tbtn { width: 54px; height: 54px; font-size: 10px; }
-  #hud:has(#touch:not(.hidden)) #buttons .zoom,
-  #hud:has(#touch:not(.hidden)) #buttons #btn-zoom-in,
-  #hud:has(#touch:not(.hidden)) #buttons #btn-zoom-out { width: 44px; height: 44px; right: calc(100% + 8px); bottom: 0; font-size: 20px; }
-  #hud:has(#touch:not(.hidden)) #buttons #btn-zoom-in { bottom: 52px; }
   #hud:has(#touch:not(.hidden)) ~ #side-activities,
   body:has(#touch:not(.hidden)) #side-activities { top: calc(64px + var(--safe-t)); right: calc(12px + var(--safe-r)); max-width: 200px; font-size: 11px; }
   #side-activities #garage-open { padding: 8px 10px; }
@@ -1197,7 +1012,6 @@ body:has(#crib-garage[open]) #side-activities {
 #river-boarding button { display: block; margin: 14px auto 0; min-height: 44px; padding: 0 16px; background: #ffe6b7; color: #112b38; cursor: pointer; border: 0; border-radius: 5px; }
 
 /* ----------------------------------------------------------- Raf’s phone --- */
-#btn-phone { position: absolute; top: calc(128px + var(--safe-t)); right: calc(14px + var(--safe-r)); width: 68px; height: 44px; border-radius: 3px; border-color: rgba(119, 214, 255, 0.72); color: #9fe3ff; background: rgba(8, 12, 20, 0.76); font-size: 9px; pointer-events: auto; }
 #phone {
   --phone-case: #142c3b;
   --phone-ink: #122c3c;
@@ -1370,7 +1184,6 @@ body:has(#crib-garage[open]) #side-activities {
   #phone-tabs { max-height: 32dvh; overflow-y: auto; touch-action: pan-y; }
   #phone-panel { padding-top: 10px; }
 }
-#touch.dialogue #btn-phone { display: none; }
 
 /* --------------------------------------------------------- street life --- */
 #wallet { margin-top: 4px; font-size: 13px; font-weight: 700; color: #f2bd45; text-shadow: 0 1px 0 #0008; }
@@ -1452,14 +1265,8 @@ body.photo-mode #hud, body.photo-mode #side-activities { visibility: hidden; }
   #hud:has(#touch:not(.hidden)) #subtitle.caption { top: auto; left: 50%; bottom: calc(16px + var(--safe-b)); max-width: min(420px, calc(100vw - 420px)); transform: translate(-50%, 0); }
 }
 
-/* Short landscape touch: Pause and the question block sat on top of the Heat
-   panel (its HEAT label showed through Pause); they now sit to its left. A line
-   on screen ran into the zoom buttons left of the action grid (zoom out could
-   not be tapped while it showed); it now centres between the left thumb and
-   the zoom column. 242px = action grid (12 + 178) + gap 8 + zoom 44. */
+/* Leave room at the top for the map and toolbar. */
 @media (max-height: 540px) and (orientation: landscape) {
-  #hud:has(#touch:not(.hidden)) #btn-pause { right: calc(118px + var(--safe-r)); }
-  #hud:has(#touch:not(.hidden)) #game-question { right: calc(194px + var(--safe-r)); }
   #hud:has(#touch:not(.hidden)) .hud-top-left { max-width: calc(100vw - 118px - 256px - var(--safe-l) - var(--safe-r)); }
 }
 @media (max-height: 540px) and (min-width: 601px) {
@@ -1468,17 +1275,15 @@ body.photo-mode #hud, body.photo-mode #side-activities { visibility: hidden; }
 }
 
 /* ---------------------------------------------- contextual touch HUD --- */
-/* game/hud-context.js marks what the moment does not need on #hud; it fades
-   away and comes back when you stop, tap the view, get in or out of a ride,
-   or when what it shows changes (the GTA way). Only a touch HUD goes quiet. */
-#hud :is(#btn-zoom-in, #btn-zoom-out, #btn-radio, #btn-cam, #game-question, #btn-phone, .hud-top-right, .hud-top-left) {
+/* Touch only. Stopping restores Phone. A tap reveals the other controls. */
+#hud :is(#btn-radio, #btn-cam, #game-question, #btn-phone, .hud-top-right, .hud-top-left) {
   transition: opacity 0.3s ease, visibility 0s linear 0s;
 }
 /* A moving player still needs the handoff cue and the engineer's radio. */
-#hud[data-quiet~="secondary"] :is(#btn-zoom-in, #btn-zoom-out, #btn-cam, #game-question),
+#hud[data-quiet~="secondary"] :is(#btn-cam, #game-question),
 #hud[data-quiet~="secondary"]:not(:has(#courier[data-request])) #btn-radio,
 #hud[data-quiet~="phone"] #btn-phone,
-#hud[data-quiet~="heat"] .hud-top-right,
+#hud[data-quiet~="heat"][data-quiet~="details"] .hud-top-right,
 #hud[data-quiet~="objective"] .hud-top-left:has(#district-name[hidden]):not(:has(#courier)) {
   opacity: 0;
   visibility: hidden;
@@ -1486,13 +1291,8 @@ body.photo-mode #hud, body.photo-mode #side-activities { visibility: hidden; }
   transition: opacity 0.45s ease, visibility 0s linear 0.45s;
 }
 
-/* Upright phone. Zoom sat above the action cluster, which in a short window
-   (the World in a window, Safari's bars showing) put it on top of Phone; it
-   now sits beside Phone. Heat folds to two lines so Pause and the question
-   block sit clear under it (Pause covered the cash). */
+/* Fold Heat to two lines on phones. */
 @media (max-width: 600px) and (orientation: portrait) {
-  #hud:has(#touch:not(.hidden)) #buttons .zoom { position: fixed; top: calc(128px + var(--safe-t)); bottom: auto; right: calc(90px + var(--safe-r)); }
-  #hud:has(#touch:not(.hidden)) #buttons #btn-zoom-in { right: calc(142px + var(--safe-r)); }
   #hud:has(#touch:not(.hidden)) .hud-top-right { padding: 5px 8px; }
   #hud:has(#touch:not(.hidden)) .cl-label { display: inline; margin-right: 6px; }
   #hud:has(#touch:not(.hidden)) .cl-pips { margin-top: 0; vertical-align: -1px; }
@@ -1608,8 +1408,7 @@ body.photo-mode #hud, body.photo-mode #side-activities { visibility: hidden; }
 /* On touch screens the map moves to the top. Give speed its own space
    between the map and Help, with gear and units stacked on small phones. */
 @media (max-width: 600px) and (orientation: portrait) {
-  #hud:has(#touch:not(.hidden)):has(#speedo:not([hidden])) :is(#district-name, #street-name),
-  #hud:has(#touch:not(.hidden)):has(#speedo:not([hidden])) #district-name:not([hidden]) ~ #street-name:not([hidden]) + #objective {
+  #hud:has(#touch:not(.hidden)):has(#speedo:not([hidden])) :is(#district-name, #street-name) {
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -1778,22 +1577,6 @@ body.photo-mode #hud, body.photo-mode #side-activities { visibility: hidden; }
   .police-callout-text { font-size: 13px; padding: 4px 7px 3px; }
 }
 
-/* Board controls keep the bottom left free for steering. The same buttons
-   retain their pointer owners when a foot action changes its label. */
-#hud #touch.skating #buttons {
-  --pad: clamp(46px, 15vw, 56px);
-  grid-template-columns: repeat(3, var(--pad));
-  gap: 6px;
-}
-#hud #touch.skating #buttons .tbtn:not(.zoom) { width: var(--pad); height: var(--pad); font-size: 10px; letter-spacing: .025em; }
-#hud #touch.skating #buttons #btn-slide { grid-area: 1 / 1; font-size: 9px; }
-#hud #touch.skating #buttons #btn-punch { grid-area: 1 / 2; }
-#hud #touch.skating #buttons #btn-second { grid-area: 1 / 3; }
-#hud #touch.skating #buttons #btn-jump { grid-area: 2 / 2; color: var(--cyan); border-color: var(--cyan); }
-#hud #touch.skating #buttons #btn-action { grid-area: 2 / 3; }
-#hud #touch.skating #buttons #btn-radio { grid-area: 3 / 1; }
-#hud #touch.skating #buttons #btn-cam { grid-area: 3 / 2; }
-#hud #touch.skating #buttons #btn-exit { grid-area: 3 / 3; }
 
 #skate-line {
   --ink: var(--amber);
@@ -1816,9 +1599,6 @@ body.photo-mode #hud, body.photo-mode #side-activities { visibility: hidden; }
 #skate-line .line-meter i { display: block; position: absolute; inset: -3px auto -3px var(--progress); width: 3px; background: #fff; }
 #skate-line .line-meter.charge i { inset: 0 auto 0 0; width: var(--progress); background: var(--cyan); }
 #hud:has(#touch:not(.hidden)) #skate-line { bottom: calc(210px + var(--safe-b)); }
-@media (min-width: 601px) and (min-height: 541px) {
-  #hud #touch.skating #buttons .zoom { right: calc(100% + 8px); }
-}
 @media (orientation: landscape) and (max-height: 540px) {
   #hud:has(#touch:not(.hidden)) #skate-line { bottom: calc(92px + var(--safe-b)); left: calc(50% - 48px); max-width: calc(100vw - 428px); }
 }

@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
 import { chromium } from 'playwright'
+import { wakeTools } from './touch-journey.mjs'
 
 const BASE = process.env.RAFFI_WORLD_URL || 'http://127.0.0.1:3025/world/index.html'
 const OUT = process.env.RAFFI_SMOKE_OUT || '/tmp/raffi-replay-smoke'
@@ -204,6 +205,8 @@ try {
   // Mobile
   const mob = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
   const mpage = await ready(mob)
+  await wakeTools(mpage)
+  await mpage.locator('#btn-radio').waitFor({ state: 'visible' })
   await mpage.evaluate(() => {
     document.getElementById('touch')?.classList.remove('hidden')
     document.getElementById('rewind')?.classList.remove('hidden')

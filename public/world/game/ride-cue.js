@@ -8,7 +8,7 @@
  */
 
 import * as THREE from 'three'
-import { state, data } from '../engine/state.js'
+import { state, data, device } from '../engine/state.js'
 
 const RIDE_ID = 'crib-car'
 const FAR = 45
@@ -65,7 +65,10 @@ export function updateRideCue(camera, vehicles, blocked) {
   } else {
     // At the side the car is on, level with it but clear of the HUD's corners.
     const y = ((1 - Math.max(-0.45, Math.min(0.45, ny))) / 2) * box.height
-    place(right ? box.width - EDGE : EDGE, y, right ? '-100%, -50%' : '0, -50%')
+    // On narrow screens the right edge is also the Garage action.
+    const pad = device.touch && right && document.getElementById('buttons')
+    const limit = pad ? pad.getBoundingClientRect().top - box.top - 18 : box.height
+    place(right ? box.width - EDGE : EDGE, Math.min(y, limit), right ? '-100%, -50%' : '0, -50%')
   }
   el.classList.add('show')
 }

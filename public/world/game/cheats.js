@@ -1,5 +1,5 @@
 /** The yellow question box's game rewards. Same actions for buttons and codes. */
-import { data, state } from '../engine/state.js'
+import { data, state, device } from '../engine/state.js'
 
 let root, actions, result, codeField, controls, toggle
 
@@ -17,7 +17,10 @@ export function initCheats(callbacks) {
   // Pause owns the list. Keep the native button so Enter and Space work
   // normally while gameplay input is suspended.
   controls = document.getElementById('cheat-controls')
-  controls.append(document.querySelector('#pause .pause-controls').cloneNode(true))
+  if (device.touch) {
+    root.querySelector('.cheat-help p').textContent = 'Sprint · Push the stick farther or hold Run while moving.'
+    controls.append(document.querySelector('#pause .touch-help').cloneNode(true))
+  } else controls.append(document.querySelector('#pause .pause-controls').cloneNode(true))
   toggle = document.getElementById('cheat-controls-toggle')
   toggle.addEventListener('click', () => showControls(controls.hidden))
   const grid = document.getElementById('cheat-actions')

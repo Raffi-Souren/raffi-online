@@ -78,3 +78,11 @@ export function classifySportIntent(raw){
   if(ids.length===1)return {kind:/\bwatch\b/.test(text)?'watch':/\bpractice\b/.test(text)?'practice':'play',id:ids[0]}
   return {kind:'clarify'}
 }
+
+// Keep the court model and its keyboard cues intact. Touch uses the labels
+// on the buttons, including the serve after each point.
+export function parkWords(text, touch) {
+  if (!touch || !text) return text
+  return text.replace('Space or SWING', 'Tap Swing')
+    .replace('E / SET', 'Set').replace('Space / SWING', 'Swing').replace('Q / LOB', 'Lob')
+}

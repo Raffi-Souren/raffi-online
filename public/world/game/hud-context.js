@@ -11,7 +11,33 @@ let applied = ''
 export function initHudContext(elements) {
   els = elements
   context = createHudContext()
-  els.view?.addEventListener('pointerdown', () => context.wake(state.time))
+  // A drag or a pinch changes the view without bringing the whole HUD back.
+  // Count contacts on the view only. The other thumb may be steering.
+  const contacts = new Set()
+  let tap = null
+  els.view?.addEventListener('pointerdown', e => {
+    contacts.add(e.pointerId)
+    tap = contacts.size === 1 ? { id: e.pointerId, x: e.clientX, y: e.clientY } : null
+  })
+  els.view?.addEventListener('pointermove', e => {
+    if (tap && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) > 8) tap = null
+  })
+  els.view?.addEventListener('pointerup', e => {
+    contacts.delete(e.pointerId)
+    if (tap?.id === e.pointerId) {
+      context.wake(state.time)
+      // A fading button can still be visible after closing Pause. Activate
+      // all the targets on release, even if the next frame is expensive.
+      updateHudContext()
+    }
+    tap = null
+  })
+  const cancel = e => {
+    contacts.delete(e.pointerId)
+    if (tap?.id === e.pointerId) tap = null
+  }
+  els.view?.addEventListener('pointercancel', cancel)
+  els.view?.addEventListener('lostpointercapture', cancel)
 }
 
 /** Call once a frame; marks what is quiet on the HUD root for the CSS. */

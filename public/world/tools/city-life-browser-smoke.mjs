@@ -120,25 +120,53 @@ async function checkHookMessages() {
   await caption.waitFor()
   assert.equal(await caption.locator('#subtitle-text').textContent(), line)
   await separate(card, caption)
-  if (height <= 640 && height > width) {
-    assert.equal(await toast.count(), 0, 'short portrait should defer the notice')
-    assert.equal(outgoingOpacity, '0', 'the previous notice is still painted behind the caption')
-  } else {
-    await separate(card, toast)
-    await separate(caption, toast)
-  }
+  assert.equal(await toast.count(), 0, 'the notice must wait its turn in either orientation')
+  assert.equal(outgoingOpacity, '0', 'the previous notice is still painted behind the caption')
   await caption.evaluate(node => Promise.all(node.getAnimations().map(animation => animation.finished)))
   await capture('phone-hicks-dialogue-' + width)
   const captionOpacity = await page.evaluate(() => {
     window.RAFFI_WORLD.dismissDialogue()
     return getComputedStyle(document.getElementById('subtitle')).opacity
   })
-  if (height > width) assert.equal(captionOpacity, '0', 'the caption is still painted over the returning notice')
+  assert.equal(captionOpacity, '0', 'the caption is still painted over the returning notice')
   await toast.waitFor()
+  assert.equal(await caption.count(), 0, 'caption must yield before the notice returns')
   await toast.evaluate(node => Promise.all(node.getAnimations().map(animation => animation.finished)))
   assert.equal(await toast.textContent(), 'RUN CAPTURED · REWIND AVAILABLE')
   await separate(card, toast)
   await capture('phone-hicks-notice-' + width)
+}
+
+async function checkRaceLine() {
+  const card = page.locator('#hicks')
+  const line = card.locator('.race-line')
+  await page.locator('#touch.mounted #btn-handbrake').waitFor()
+  await page.locator('#btn-phone').waitFor()
+  await page.locator('#btn-exit').waitFor()
+  await line.waitFor()
+  assert.ok((await line.innerText()).trim().length, 'empty race cue')
+  assert.ok(await line.evaluate(el => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight),
+    'race cue was clipped at ' + JSON.stringify(page.viewportSize()))
+  const rect = await card.boundingBox()
+  assert.ok(rect && rect.y < 32 && rect.height <= 32 && rect.x >= 0 && rect.x + rect.width <= page.viewportSize().width,
+    'expected one top line, got ' + JSON.stringify(rect))
+  assert.equal(await page.locator('.hud-top-left').isVisible(), false, 'empty goal box during a race')
+  assert.equal(await card.locator('button:visible').count(), 0, 'race actions belong in Pause until the finish')
+  for (const id of ['btn-phone', 'btn-pause', 'btn-action', 'btn-second', 'btn-handbrake', 'btn-exit']) {
+    const box = await page.locator('#' + id).boundingBox()
+    assert.ok(box && (rect.y + rect.height <= box.y || rect.x + rect.width <= box.x ||
+      box.x + box.width <= rect.x || box.y + box.height <= rect.y), id + ' overlaps the race')
+  }
+}
+
+async function raceAction(action) {
+  await page.locator('#btn-pause').tap()
+  const retry = page.locator('[data-pause=race-retry]')
+  const free = page.locator('[data-pause=race-free]')
+  await retry.waitFor()
+  assert.ok(await free.isVisible() && await paused())
+  await (action === 'retry' ? retry : free).tap()
+  await page.waitForFunction(() => !window.__CITY__.state.paused)
 }
 
 const phoneOpen = () => page.evaluate(() => window.RAFFI_WORLD.phone().open && !document.getElementById('phone').classList.contains('hidden'))
@@ -280,10 +308,12 @@ try {
   await page.waitForSelector('#btn-phone', { state: 'visible', timeout: 30_000 })
   // At spawn the garage and phone are both live. A centre tap alone
   // misses partial overlaps at the edge of a 44px touch target.
-  await page.waitForSelector('#garage-open', { state: 'visible', timeout: 30_000 })
+  const garageAction = page.locator('#btn-action.primary', { hasText: /^GARAGE$/i })
+  await garageAction.waitFor()
+  assert.equal(await page.locator('#garage-open').isVisible(), false, 'duplicate Crib Garage shortcut on touch')
   const phoneRect = await page.locator('#btn-phone').boundingBox()
-  const garageRect = await page.locator('#garage-open').boundingBox()
-  assert.ok(garageRect && phoneRect && garageRect.y >= phoneRect.y + phoneRect.height,
+  const garageRect = await garageAction.boundingBox()
+  assert.ok(garageRect && phoneRect && garageRect.height >= 44 && garageRect.width >= 44 && garageRect.y >= phoneRect.y + phoneRect.height,
     'garage overlaps the phone row: ' + JSON.stringify({ phoneRect, garageRect }))
   await page.locator('#btn-phone').tap()
   await page.waitForFunction(() => window.RAFFI_WORLD.phone().open, null, { timeout: 30_000 })
@@ -308,14 +338,14 @@ try {
   await page.waitForFunction(() => !window.RAFFI_WORLD.phone().open, null, { timeout: 30_000 })
   assert.equal(await phoneOpen(), false)
   assert.equal(await paused(), false)
-  await page.locator('#garage-open').tap()
+  await garageAction.tap()
+  await page.locator('#crib-garage[open]').waitFor()
   await page.locator('#garage-hook').tap()
   await page.waitForSelector('#hicks[data-stage="ready"]')
-  const hookRect = await page.locator('#hicks').boundingBox()
-  assert.ok(hookRect && hookRect.y >= phoneRect.y + phoneRect.height, 'trial covers the phone row')
+  await checkRaceLine()
   await capture('phone-hicks-ready')
   await checkHookMessages()
-  await page.locator('#hicks button').first().tap()
+  await raceAction('retry')
 
   // Choose real parked cars by touch. The old car must vacate the lane
   // before the next physics step, even after rotating the phone.
@@ -349,6 +379,7 @@ try {
       return { id: v.archetypeId, x: v.x, z: v.z, speed: v.speed, occupied: v.occupied }
     })
     assert.deepEqual(after, { ...grid, id: next, speed: 0, occupied: true })
+    await checkRaceLine()
     await capture('phone-hicks-swap-' + width)
     await checkHookMessages()
     // A visible Gas button can still be under Free drive. Check the full
@@ -392,11 +423,11 @@ try {
     })
     assert.ok(speedClear, 'the speed and boost badge needs a clear spot at ' + width)
     await capture('phone-hicks-moving-' + width)
-    await page.locator('#hicks button').first().tap()
+    await raceAction('retry')
     await page.waitForSelector('#hicks[data-stage="ready"]')
   }
   await pedals.detach()
-  await page.locator('#hicks button').last().tap()
+  await raceAction('free')
   await page.waitForSelector('#hicks', { state: 'hidden' })
   assert.equal(await page.evaluate(() => window.__CITY__.state.mode), 'vehicle')
 
@@ -418,22 +449,25 @@ try {
   await page.waitForSelector(ready)
   assert.equal(await phoneOpen(), false)
   assert.equal(await page.evaluate(() => window.RAFFI_WORLD.getWaypoint()?.source), 'race')
+  await checkRaceLine()
   const gasPedal = await page.locator('#btn-action').boundingBox()
   const driver = await context.newCDPSession(page)
   await driver.send('Input.dispatchTouchEvent', {
     type: 'touchStart', touchPoints: [{ x: gasPedal.x + gasPedal.width / 2, y: gasPedal.y + gasPedal.height / 2, id: 1 }],
   })
   try {
-    await page.waitForFunction(() => window.__CITY__.playerModule.player.vehicle?.speed > 0 &&
+    await page.waitForFunction(() => window.__CITY__.playerModule.player.vehicle?.speed > 1 &&
       document.querySelector('#hicks')?.dataset.stage === 'racing', null, { timeout: 30_000 })
+    await page.locator('#btn-exit').waitFor({ state: 'hidden' })
   } finally {
     await driver.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
     await driver.detach()
   }
+  assert.match(await page.locator('#hicks .race-line').innerText(), /^(1st|2nd) · \d+\/\d+ · \d+:\d\d · /)
   await capture('phone-heights-sprint')
-  await page.locator('#hicks button').first().tap()
+  await raceAction('retry')
   await page.waitForSelector(ready)
-  await page.locator('#hicks button').last().tap()
+  await raceAction('free')
   await page.waitForSelector('#hicks', { state: 'hidden' })
   assert.deepEqual(await page.evaluate(() => window.RAFFI_WORLD.getWaypoint()), priorPin)
   await page.locator('#btn-phone').tap()
@@ -442,8 +476,10 @@ try {
   await page.locator('[data-street-race=waterfront]').tap()
   await page.waitForSelector('#hicks[data-street=waterfront][data-stage=ready]')
   assert.match(await page.locator('#hicks [role=status]').textContent(), /Gold/)
+  await checkRaceLine()
+  assert.match(await page.locator('#hicks .race-line').innerText(), /Gold/)
   await capture('phone-waterfront-grid')
-  await page.locator('#hicks button').last().tap()
+  await raceAction('free')
   await page.waitForSelector('#hicks', { state: 'hidden' })
   assert.deepEqual(await page.evaluate(() => window.RAFFI_WORLD.getWaypoint()), priorPin)
   await context.close()
