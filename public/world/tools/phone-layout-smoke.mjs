@@ -403,7 +403,7 @@ try {
     const { cam } = await import('/world/engine/camera.js')
     const { player } = await import('/world/game/player.js')
     const { setObjective, toast } = await import('/world/game/hud.js')
-    window.layout = { state, bus, cam, player, setObjective, toast }
+    window.layout = { state, data, bus, cam, player, setObjective, toast }
     window.RAFFI_WORLD.dismissDialogue()
     return {
       spawn: data.world.spawn,
@@ -502,7 +502,7 @@ try {
     const exit = page.locator('#btn-action', { hasText: /^EXIT$/ })
     await exit.waitFor()
     const framing = await page.evaluate(() => {
-      const { cam, player, state } = window.layout
+      const { cam, player, state, data } = window.layout
       const at = height => {
         const p = player.group.position.clone()
         p.y += height
@@ -511,13 +511,15 @@ try {
       return {
         id: state.interior.id, mode: cam.modeId,
         distance: cam.camera.position.distanceTo(at(1.45)),
+        // 4 m back in most rooms. B-Side keeps its camera closer, and in proportion.
+        least: 4 * (state.interior.footDistance ?? data.world.camera.footDistance) / data.world.camera.footDistance,
         head: at(1.75).project(cam.camera).toArray(),
         feet: at(0).project(cam.camera).toArray(),
       }
     })
     await page.screenshot({ path: out + '/' + id + '-entry.png' })
     shops.push(framing)
-    if (framing.id !== id || framing.mode !== 'chase' || !(framing.distance > 4)) failures.push(id + ' camera at the door: ' + JSON.stringify(framing))
+    if (framing.id !== id || framing.mode !== 'chase' || !(framing.distance > framing.least)) failures.push(id + ' camera at the door: ' + JSON.stringify(framing))
     if (![...framing.head, ...framing.feet].every(n => Math.abs(n) < 1) || framing.head[1] <= framing.feet[1]) failures.push(id + ' player outside frame')
     if (id === 'thrift') await buyNightTransfer()
     await exit.tap()
