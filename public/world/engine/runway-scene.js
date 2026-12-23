@@ -311,6 +311,7 @@ function houseLights(p, w, act, t, age) {
         oval(x, y + 4, r, r + 1, PAPER)
       }
     } else if (act === 1) {
+      c.globalAlpha = .85
       for (let k = 0; k < 5; k++) {
         const x = w * (.24 + k * .068)
         const y = 207 + 75 * Math.sin(k * 1.4 + side * .5 + t * .22)
@@ -446,13 +447,14 @@ function markers(p, s, space, t) {
 
 // Outfit pieces live on a 400-unit figure. Foot contacts, hips, shoulders
 // and wrists all have separate arcs. The paper train lags the step.
-function drape(p, look, cloth, pose, breeze) {
+function drape(p, look, cloth, pose, breeze, room) {
   const { c, path } = p
   const { accent, trim, shadow } = cloth
   if (look === 1) return
   c.save()
   c.translate(0, look === 0 ? 84 : 161)
-  c.scale((look === 0 ? 1 : -1) * (1 + .085 * breeze + .12 * pose), 1)
+  const billow = Math.min(room / 147, 1 + .085 * breeze + .12 * pose)
+  c.scale((look === 0 ? 1 : -1) * billow, 1)
   if (look === 0) {
     path('M-40 8Q20 -10 44 -2C57 50 91 89 112 125Q148 178 136 231L103 211L106 261L56 239L37 275L-79 244L-59 152Z', accent, INK, 3)
     path('M33 5Q55 99 104 211L59 176L56 239L21 186L-67 227L-40 9Z', '#e97623')
@@ -496,16 +498,29 @@ function leg(p, side, look, cloth, swing, weight, pose, lift) {
   }
 }
 
+// Each pair is the angle of the upper sleeve and forearm measured from
+// vertical. Turn the joints through their arcs so arms keep their length.
+const HIP = [39, -50]
+const POSES = [
+  { lead: [96, 168], back: HIP, tilt: .08 },             // A wave to the stoop
+  { lead: [115, -148], back: [115, -148], tilt: 0 },     // Open like petals
+  { lead: [123, -120], back: [26, -5], tilt: -.04 },    // Tip the glasses
+  { lead: [85, 128], back: HIP, tilt: .14 },             // A crane over the water
+  { lead: [116, 173], back: [18, 24], tilt: .09 },      // Disco point
+]
 
-function sleeve(p, side, look, cloth, swing, reach, hip) {
+function sleeve(p, side, look, cloth, swing, pose, amount) {
   const { c, path, line, oval } = p
   const { color, accent, trim, shadow } = cloth
   c.save()
   c.scale(side, 1)
-  const elbowX = 55 + 16 * hip + 34 * reach
-  const elbowY = 143 - 68 * reach - 22 * hip
-  const wristX = 58 - 12 * swing - 24 * hip + 44 * reach
-  const wristY = 205 - 20 * swing - 54 * hip - 184 * reach
+  const upper = mix(15, pose[0], amount) * TAU / 360
+  const lower = mix(4 - 12 * swing, pose[1], amount) * TAU / 360
+  const length = 57 - 13 * swing * (1 - amount)
+  const elbowX = 40 + 56 * Math.sin(upper)
+  const elbowY = 86 + 56 * Math.cos(upper)
+  const wristX = elbowX + length * Math.sin(lower)
+  const wristY = elbowY + length * Math.cos(lower)
   // Articulated sleeves run from shoulder to elbow and elbow to cuff.
   function piece(x, y, toX, toY, fore) {
     c.save()
@@ -516,8 +531,13 @@ function sleeve(p, side, look, cloth, swing, reach, hip) {
       c.save()
       c.translate(0, length)
       c.rotate(.12 + .1 * swing)
-      path('M-7 -4L5 -5L9 7L5 20L2 21L-1 18L-4 11L-8 14L-9 9Z', SKIN, INK, 1.8)
-      path('M5 2L4 14L0 18L4 21L10 7Z', '#873e44')
+      if (pose === POSES[4].lead && amount > .65) {
+        path('M-7 -4L6 -5L10 8L6 15L0 15L-2 26L-6 26L-7 12L-13 8L-12 4L-6 5Z', SKIN, INK, 1.8)
+        p.glint(-4, 28, 8, GOLD)
+      } else {
+        path('M-7 -4L5 -5L9 7L5 20L2 21L-1 18L-4 11L-8 14L-9 9Z', SKIN, INK, 1.8)
+      }
+      path('M5 2L4 11L0 14L5 15L9 7Z', '#873e44')
       c.restore()
     }
     c.scale(1, length / 60)
@@ -623,7 +643,7 @@ function portrait(p, tilt) {
   c.restore()
 }
 
-function model(p, s, t, x, height, hold, stride, turn) {
+function model(p, s, t, x, height, hold, stride, turn, width) {
   const { c, oval } = p
   const look = s.look
   const { primary, accent, trim } = LOOKS[look]
@@ -635,7 +655,8 @@ function model(p, s, t, x, height, hold, stride, turn) {
   const sign = s.lane ? -s.lane : (Math.floor((s.poseFrame || 0) / 100) % 2 ? 1 : -1)
   const swing = mix(stride, .24 * sign, stance)
   const sway = 4 * swing - sign * 6 * stance
-  const lean = .033 * stride + .06 * turn + .085 * sign * stance
+  const pose = POSES[s.act]
+  const lean = .033 * stride * (1 - stance) + .06 * turn + pose.tilt * sign * stance
   const lift = (1 - stance) * (1 - Math.abs(stride)) * 7
   c.save()
   c.translate(x, 513)
@@ -643,7 +664,9 @@ function model(p, s, t, x, height, hold, stride, turn) {
   oval(2, -1, 79, 12, '#140b2c63')
   oval(-2, -3, 47, 8, '#140b2c8c')
   c.translate(0, -400 + 5 * stance - lift)
-  drape(p, look, cloth, stance, breeze)
+  // Fold the trailing fabric in on narrow phones so the full look fits.
+  const room = (width * .48 - (look === 0 ? x : -x)) * 400 / height
+  drape(p, look, cloth, stance, breeze, room)
   for (const dir of (swing < 0 ? [1, -1] : [-1, 1])) {
     leg(p, dir, look, cloth, dir * swing, 1 - Math.max(0, -dir * swing), stance, lift)
   }
@@ -652,9 +675,9 @@ function model(p, s, t, x, height, hold, stride, turn) {
   c.translate(0, -183 + Math.sin(t * 2.4) * 1.8)
   const cuffs = []
   for (const side of [-1, 1]) {
-    const raise = side === sign ? (s.done ? 1 : hold) : 0
-    const hip = side === -sign ? stance : 0
-    cuffs.push(sleeve(p, side, look, cloth, -swing * side, raise, hip))
+    const lead = side === sign
+    const angles = !s.frame ? (lead ? [13, 4] : HIP) : lead ? pose.lead : pose.back
+    cuffs.push(sleeve(p, side, look, cloth, -swing * side, angles, stance))
   }
   jacket(p, look, cloth, breeze)
   for (const cuff of cuffs) cuff()
@@ -705,7 +728,7 @@ export function createRunwayScene(canvas) {
     if (!width || !height) return
     const w = width * 720 / height
     const portrait = w < 650
-    const space = Math.min(w * .242, 205)
+    const space = Math.min(w * .208, 205)
     const act = state.act
     const t = reduced ? 0 : state.beat || state.idleTime || 0
     const age = reduced || act === 0 ? 8 : state.actBeat
@@ -716,7 +739,7 @@ export function createRunwayScene(canvas) {
     const poseAge = ageOf(state.poseFrame)
     const hold = ease(poseAge / 5) * (1 - ease((poseAge - 19) / 11))
     const cheer = state.last?.points ? 1 - ease(ageOf(state.last.frame) / 23) : 0
-    const size = Math.min(state.frame && !state.done ? 382 : 397, w * (state.frame ? 1.02 : 1.19))
+    const size = Math.min(state.frame && !state.done ? 382 : 397, w * (state.frame ? .96 : 1.19))
     // Cache only the current venue, with no textures kept after leaving.
     if (!scenery && canvas.ownerDocument) scenery = canvas.ownerDocument.createElement('canvas')
     if (scenery && (venue !== act || scenery.width !== width || scenery.height !== height)) {
@@ -747,7 +770,7 @@ export function createRunwayScene(canvas) {
     p.poly('#fff0be20', x - beam, 513, x + beam, 513, 38, 0, -38, 0)
     p.oval(x, 513, beam, 24, '#fff0be24')
     markers(p, state, space, t)
-    model(p, state, t, x, size, hold, Math.cos(t * Math.PI), turn)
+    model(p, state, t, x, size, hold, Math.cos(t * Math.PI), turn, w)
     if (!reduced && (cheer || act === 4 || state.done)) shower(p, w, x, t, state.done ? 1 : cheer)
     c.restore()
   }
