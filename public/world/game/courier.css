@@ -26,7 +26,7 @@
 /* A portrait phone has 62px above the map. Keep the two-line objective
    and tip visible together even when a new street name would pop up. */
 @media (max-width: 700px) {
-  #courier { font-size: 10px; margin-top: 1px; }
+  #courier { font-size: 11px; margin-top: 1px; }
   .hud-top-left:has(#courier) :is(#street-name, #district-name) { display: none; }
 }
 
@@ -35,7 +35,7 @@
   display: inline-flex;
   gap: 2px;
   vertical-align: middle;
-  font: 800 10px/1 Tahoma, sans-serif;
+  font: 800 11px/1 Tahoma, sans-serif;
   font-variant-numeric: tabular-nums;
   text-shadow: none;
 }

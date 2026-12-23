@@ -33,6 +33,9 @@ export const CHANGELOG: readonly ChangeDay[] = [
   {
     date: "2026-12-23",
     changes: [
+      { kind: "new", text: "Finish Flyer Drop and find Mae’s numbered Casa Estrella poster on Henry Street. Nell remembers the delivery, and playing the patio puts your name on the bill.", open: "world" },
+      { kind: "tweak", text: "The first tape you find goes to the top of Radio on your phone. Tap the mix to take it for a drive on BADCO FM.", open: "world" },
+      { kind: "fix", text: "Returning to High graphics or stepping back outside reuses the street’s shadow shaders.", open: "world" },
       { kind: "fix", text: "Waterfront boxing has smaller gloves and a guard that fits each fighter. Jabs land on the padding and the combo score stays clear of the faces.", open: "world" },
       { kind: "fix", text: "An older World window keeps the cash and progress you earned in another window.", open: "world" },
       { kind: "new", text: "Night Transfer is on the rack at Atlantic Ave Thrift. Pick up the quilted jacket for $24 or put yours back on at the mirror.", open: "world" },

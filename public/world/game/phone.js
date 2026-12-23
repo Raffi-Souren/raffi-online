@@ -175,11 +175,16 @@ function row(label, detail, onClick, options = {}) {
 /** Two things to listen to: the city's stations, which play what they play, and the tapes you own. */
 function radio() {
   const mine = foundTapes().reverse()
-  heading('Radio', mine.length ? 'BADCO FM plays your finds. Pick a mix under Your tapes.' : null)
+  // On a small screen let the first find take the place of the free
+  // route. With a collection, keep the full dial ahead of the long list.
+  const firstMix = device.touch && mine.length === 1
+  heading('Radio', mine.length && !firstMix ? 'BADCO FM plays your finds. Pick a mix under Your tapes.' : null)
   const tapesAt = data.radio.stations.findIndex((station) => station.hostMixes)
   // What you can play first; each row keeps its real place on the dial.
   const stations = data.radio.stations.map((station, index) => ({ station, index })).filter(({ station }) => !station.hostMixes)
-  if (!mine.length && !data.radio.stations[tapesAt]?.unlocked) tapeTip()
+  if (firstMix) {
+    tapeRow(mine[0], tapesAt, 'Tap to play your first mix', 'radio', 'BADCO FM · ').classList.add('phone-badco')
+  } else if (!mine.length && !data.radio.stations[tapesAt]?.unlocked) tapeTip()
   heading('Stations')
   for (const { station, index } of stations.filter(({ station }) => station.unlocked)) {
     const tuned = state.radio.on && state.radio.stationIndex === index
@@ -190,7 +195,7 @@ function radio() {
     }, { pressed: tuned })
     stationRow.dataset.station = index
   }
-  if (mine.length || data.radio.stations[tapesAt]?.unlocked) {
+  if (!firstMix && (mine.length || data.radio.stations[tapesAt]?.unlocked)) {
     heading('Your tapes · BADCO FM')
     for (const tape of mine) tapeRow(tape, tapesAt, `BADCOMPANY mix · found on ${tape.street}`, 'radio')
     // The MIXTAPE code can open the deck before the first find.
@@ -222,6 +227,7 @@ function tapeRow(tape, index, detail, app, number = '') {
     panel.querySelector(`[data-tape="${tape.id}"]`)?.focus()
   }, { pressed: tuned })
   button.dataset.tape = tape.id
+  return button
 }
 
 function river() {

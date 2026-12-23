@@ -338,7 +338,7 @@ export default function DesktopWelcome({ collapsed, onCollapsedChange: setCollap
             <CarFront size={18} aria-hidden="true" />
             <span style={{ display: "grid", gap: 2, textAlign: "left", lineHeight: 1.1 }}>
               <strong>Raffi World</strong>
-              <span style={{ fontSize: 10.5 }}>Drive Brooklyn</span>
+              <span style={{ fontSize: 11 }}>Drive Brooklyn</span>
             </span>
           </button>
           <button type="button" onClick={() => onNews()} className={linkClass} style={linkStyle}>
