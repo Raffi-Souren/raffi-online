@@ -7,9 +7,47 @@
     {"id": "henry-stroll", "archetype": "commuter", "points": [{"x": -392, "z": -171, "pause": 1.25}, {"x": -392, "z": -139, "pause": 2.5}]},
     {"id": "henry-lunch", "archetype": "suit", "points": [{"x": -407.2, "z": -225, "pause": 1.25}, {"x": -407.2, "z": -191, "pause": 2.5}]},
     {"id": "court-errand", "archetype": "suit", "points": [{"x": -92.8, "z": -350, "pause": 1.25}, {"x": -92.8, "z": -317, "pause": 2.5}]},
-    {"id": "campus-tour", "archetype": "delegate", "points": [{"x": 52.8, "z": -236, "pause": 1.25}, {"x": 52.8, "z": -204, "pause": 2.5}]},
-    {"id": "campus-coffee", "archetype": "suit", "points": [{"x": 67.2, "z": -231, "pause": 1.25}, {"x": 67.2, "z": -196, "pause": 2.5}]},
-    {"id": "fulton-shift", "archetype": "commuter", "points": [{"x": 80, "z": -243.2, "pause": 1.25}, {"x": 119, "z": -243.2, "pause": 2.5}]},
+    {
+      "id": "campus-tour", "archetype": "delegate",
+      "points": [
+        {"x": 67.2, "z": -220, "pause": 3},
+        {"x": 67.2, "z": -244.6},
+        {"x": 82, "z": -244.6, "verb": "buy", "pause": 4, "yaw": 0},
+        {"x": 82, "z": -243.4, "verb": "enter", "inside": true, "pause": 7, "yaw": 0},
+        {"x": 82, "z": -244.6},
+        {"x": 67.2, "z": -244.6}
+      ]
+    },
+    {
+      "id": "campus-coffee", "archetype": "suit",
+      "points": [
+        {"x": 52.8, "z": -219, "pause": 2.5},
+        {"x": 52.8, "z": -245.4},
+        {"x": 31, "z": -245.4, "verb": "buy", "pause": 5, "yaw": 0},
+        {"x": 52.8, "z": -245.4}
+      ]
+    },
+    {
+      "id": "willow-bakery",
+      "role": "neighborhood-resident",
+      "archetype": "commuter",
+      "locomotion": "balanced",
+      "walkSpeed": 1.3,
+      "points": [
+        {
+          "x": -444,
+          "z": -139.4,
+          "pause": 6,
+          "verb": "idle"
+        },
+        {
+          "x": -431,
+          "z": -139.4,
+          "pause": 8,
+          "verb": "idle"
+        }
+      ]
+    },
     {"id": "bedford-bins", "archetype": "digger", "points": [{"x": -49, "z": 96.4, "pause": 1.25}, {"x": -18, "z": 96.4, "pause": 2.5}]},
     {"id": "union-club", "archetype": "raver", "points": [{"x": 121, "z": 153.4, "pause": 1.25}, {"x": 157, "z": 153.4, "pause": 2.5}]},
     {"id": "smith-night", "archetype": "raver", "points": [{"x": 212.8, "z": 183, "pause": 1.25}, {"x": 212.8, "z": 227, "pause": 2.5}]},
@@ -371,24 +409,15 @@
       ]
     },
     {
-      "id": "willow-bakery",
-      "role": "neighborhood-resident",
-      "archetype": "commuter",
-      "locomotion": "balanced",
-      "walkSpeed": 1.3,
+      "id": "fulton-shift", "archetype": "commuter", "role": "doorstep-delivery",
+      "locomotion": "purposeful", "carriedItem": "parcel", "walkSpeed": 1.5,
       "points": [
-        {
-          "x": -444,
-          "z": -139.4,
-          "pause": 6,
-          "verb": "idle"
-        },
-        {
-          "x": -431,
-          "z": -139.4,
-          "pause": 8,
-          "verb": "idle"
-        }
+        {"x": 54, "z": -255.9, "pause": 6, "verb": "talk", "yaw": 3.14159},
+        {"x": 38, "z": -255.9},
+        {"x": 38, "z": -245, "crossing": true},
+        {"x": 38, "z": -243.4, "pause": 7, "verb": "enter", "inside": true, "yaw": 0},
+        {"x": 38, "z": -245},
+        {"x": 38, "z": -255.9, "crossing": true}
       ]
     },
     {

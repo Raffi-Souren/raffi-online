@@ -1,0 +1,104 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import test from 'node:test'
+import * as THREE from 'three'
+
+globalThis.location = { search: '' }
+globalThis.matchMedia = () => ({ matches: false })
+globalThis.window = { devicePixelRatio: 1 }
+globalThis.screen = { width: 1280, height: 720 }
+
+const { data, state } = await import('../engine/state.js')
+const { buildAtlas } = await import('../gen/atlas.js')
+const { makeBuilderSet, meshesFrom } = await import('../gen/builder.js')
+const { buildLandmarks } = await import('../gen/world.js')
+const { makePropObject } = await import('../gen/props.js')
+const { CollisionWorld, moveCircle, resolveCircle } = await import('../engine/physics.js')
+const { initNpcSim, updateNpcSim, npcActivitySnapshot, disposeNpcSim } = await import('../game/npc-sim.js')
+for (const key of ['blocks', 'dialogue', 'missions', 'npcs', 'props', 'world']) {
+  data[key] = JSON.parse(readFileSync(new URL('../data/' + key + '.json', import.meta.url)))
+}
+const job = data.missions.missions.find(m => m.id === 'deal-clock')
+
+// Exercise real atlas allocation as well as the scene. A miss silently samples white.
+const text = []
+const ctx = new Proxy({ getImageData: () => ({ data: [] }), fillText: s => text.push(s) },
+  { get: (o, key) => o[key] ?? (() => ({ addColorStop() {} })) })
+globalThis.document = { createElement: () => ({ getContext: () => ctx }) }
+const atlas = buildAtlas(data.blocks, data.dialogue)
+delete globalThis.document
+const materials = Object.fromEntries(['opaque', 'alpha', 'emissive', 'actor'].map(k => [k, new THREE.MeshBasicMaterial()]))
+const set = makeBuilderSet(data.blocks.vertexLighting, atlas)
+const solids = buildLandmarks(set, atlas, data.props, data.world, 'downtown')
+const collision = new CollisionWorld()
+collision.addAll(solids)
+const group = meshesFrom(set, materials)
+const hit = (origin, dir, far = 40) =>
+  new THREE.Raycaster(new THREE.Vector3(...origin), new THREE.Vector3(...dir), 0, far).intersectObject(group)
+
+test('Fulton has a dispatch counter, two recessed shopfronts and working lights at street level', () => {
+  assert.ok(text.includes('NICO’S DISPATCH') && text.includes('FULTON COFFEE') && text.includes('NIGHT SHIFT PRESS'))
+  const booth = solids.find(c => c.tag === 'dispatch')
+  assert.ok(booth && Math.hypot(booth.x - job.marker.x, booth.z - job.marker.z) < 14)
+  assert.ok(resolveCircle(collision, booth.x, booth.z, .4).hit)
+  const front = booth.z + booth.hz
+  const counter = hit([booth.x, 1, -250], [0, 0, -1])[0]
+  assert.ok(Math.abs(counter.point.z - front) < .05)
+  const glass = hit([booth.x, 1.65, -250], [0, 0, -1]).find(h => h.object.material === materials.opaque)
+  assert.ok(glass.point.z < front - .3)
+  for (const x of [34, 86]) {
+    const window = hit([x + 2, 1.5, -247], [0, 0, 1], 6).find(h => h.object.material === materials.opaque)
+    assert.ok(window?.point.z > -242.4, 'display has depth behind the glass')
+    assert.ok(atlas.lightSources.some(p => p.type === 'shop' && Math.hypot(p.x - x, p.z + 243) < 4))
+  }
+  assert.ok(atlas.lightSources.some(p => p.type === 'shop' && Math.hypot(p.x - booth.x, p.z - front) < 2))
+})
+
+test('the plaza is paved from the Court St approach to the loaner and clear through both lobby doors', () => {
+  for (const [x, z] of [[-85, -254], [0, -250], [60, -250], [72, -258], [100, -258], [175, -275]]) {
+    const paved = hit([x, .1, z], [0, -1, 0], .1)[0]
+    assert.ok(paved && paved.point.y <= .03, 'flush paving at ' + [x, z])
+  }
+  for (const [a, b, radius] of [
+    [job.marker, job.startVehicle.at, .5],
+    [job.startVehicle.at, { x: 200, z: -258 }, 1.6],
+    [job.startVehicle.at, { x: 200, z: -294 }, 1.6],
+    [{ x: 60, z: -194 }, job.marker, 1.6],
+    [{ x: 0, z: -250 }, job.marker, 1.6],
+  ]) {
+    assert.equal(moveCircle(collision, a.x, a.z, b.x - a.x, b.z - a.z, radius).hit, false)
+  }
+  assert.ok(solids.some(c => c.tag === 'bench') && solids.some(c => c.tag === 'planter-tree'))
+})
+
+test('the on-street mission cue leaves eye level clear while the distant beacon handles navigation', () => {
+  const mark = makePropObject(atlas, data.props, 'mission-marker', materials, data.blocks.vertexLighting)
+  const bounds = new THREE.Box3().setFromObject(mark)
+  assert.ok(bounds.max.y < .5 && bounds.max.x >= 1.8, 'no second post over the player')
+  assert.notEqual(atlas.uv('gold-record'), atlas.uv('white'))
+  assert.equal(mark.children.length, 1)
+})
+
+test('the same 16 mobile residents include a delivery stop and an errand inside a Fulton shop', t => {
+  t.after(disposeNpcSim)
+  Object.assign(state.player, job.marker)
+  state.mode = 'foot'
+  initNpcSim({ scene: new THREE.Scene(), materials, atlas, collision, seed: 'FIXED' })
+  assert.equal(npcActivitySnapshot().length, 16)
+  const seen = new Set()
+  for (let i = 0; i < 80 * 60; i++) {
+    updateNpcSim(1 / 60, { hour: 14 })
+    if (i % 12) continue
+    const courier = npcActivitySnapshot().find(a => a.activity === 'fulton-shift')
+    assert.ok(courier, 'Fulton only has passers-by on desktop')
+    assert.equal(courier.recoveries, 0)
+    if (courier.verb === 'enter' && !courier.visible) seen.add('inside')
+    if (courier.verb === 'talk' && courier.visible) seen.add('counter')
+  }
+  assert.deepEqual(seen, new Set(['inside', 'counter']))
+})
+
+test('the complete downtown landmark set stays within 3,000 triangles using shared city batches', () => {
+  assert.ok(set.triangleCount + (atlas.foliageSources?.length ?? 0) * 4 <= 3000)
+  assert.ok(group.children.every(m => Object.values(materials).includes(m.material)))
+})

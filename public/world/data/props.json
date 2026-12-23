@@ -1340,47 +1340,10 @@
     "mission-marker": {
       "collide": null,
       "instanced": false,
-      "spins": true,
-      "$comment": "Tall beacon so GPS goals stay visible between buildings under iso/chase cams.",
+      "chunked": false,
+      "$comment": "The beam in missions.js shows the way from afar. A single record lies flush on the spot as you arrive.",
       "parts": [
-        {
-          "shape": "cyl",
-          "r": 1.8,
-          "h": 0.08,
-          "y": 0.06,
-          "seg": 12,
-          "color": "#FFE347",
-          "emissive": 0.75,
-          "alpha": 0.55
-        },
-        {
-          "shape": "cyl",
-          "r": 0.22,
-          "h": 14.0,
-          "y": 7.0,
-          "seg": 8,
-          "color": "#FFE347",
-          "emissive": 1.0
-        },
-        {
-          "shape": "cyl",
-          "r": 0.55,
-          "h": 0.35,
-          "y": 14.2,
-          "seg": 8,
-          "color": "#FF3D8A",
-          "emissive": 1.0
-        },
-        {
-          "shape": "cone",
-          "r": 1.0,
-          "h": 2.4,
-          "y": 16.0,
-          "seg": 6,
-          "color": "#FFE347",
-          "emissive": 1,
-          "flipY": true
-        }
+        { "shape": "plane", "w": 4, "d": 4, "tile": "gold-record", "alpha": 0.95 }
       ]
     },
     "garage-pad": {
