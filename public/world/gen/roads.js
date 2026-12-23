@@ -263,6 +263,9 @@ export function buildRoadGeometry(set, atlas, graph, world, district = null) {
     return x >= bounds.minX - pad && x <= bounds.maxX + pad && z >= bounds.minZ - pad && z <= bounds.maxZ + pad
   }
 
+  const padAt = node => Math.max(0, ...node.edges.map(e => e.width ? e.width / 2 : graph.halfWidthAt(e.lanes))) + .2
+  // Keep the entire three-metre centre mark behind the crossing.
+  const dashLimit = node => node.edges.length < 3 ? 0 : padAt(node) + 2.4 + 1.6 + 1.5
   const walkTile = walk
   void cobble
 
@@ -318,8 +321,11 @@ export function buildRoadGeometry(set, atlas, graph, world, district = null) {
       }
     }
     const dashes = Math.max(1, Math.floor(len / 9))
+    const first = dashLimit(graph.nodes.get(s.a))
+    const last = len - dashLimit(graph.nodes.get(s.b))
     for (let i = 0; !s.local && i < dashes; i++) {
       const t = (i + .5) / dashes
+      if (t * len < first || t * len > last) continue
       emitLaneDash(b, atlas, s.ax + (s.bx - s.ax) * t, s.az + (s.bz - s.az) * t, s.horizontal)
     }
     if (s.local) localStreetSurfaces(b, atlas, s, curbH)
@@ -328,9 +334,7 @@ export function buildRoadGeometry(set, atlas, graph, world, district = null) {
   // Intersections: asphalt pad + four crosswalks.
   for (const node of graph.nodes.values()) {
     if (!inDistrict(node.x, node.z)) continue
-    let maxHw = 0
-    for (const e of node.edges) maxHw = Math.max(maxHw, e.width ? e.width / 2 : graph.halfWidthAt(e.lanes))
-    const pad = maxHw + 0.2
+    const pad = padAt(node)
     set.opaque.plane({ x: node.x, y: ROAD_Y + 0.005, z: node.z, w: pad * 2, d: pad * 2, color: '#ffffff', rect: road })
 
     for (const e of node.edges.length >= 3 ? node.edges : []) {
@@ -338,17 +342,15 @@ export function buildRoadGeometry(set, atlas, graph, world, district = null) {
       const dx = away ? Math.sign(e.bx - e.ax) : Math.sign(e.ax - e.bx)
       const dz = away ? Math.sign(e.bz - e.az) : Math.sign(e.az - e.bz)
       const cwOffset = pad + 2.4
-      if (dx !== 0) {
-        set.opaque.plane({
-          x: node.x + dx * cwOffset, y: ROAD_Y + 0.02, z: node.z,
-          w: 3.2, d: maxHw * 2 - 0.6, color: '#ffffff', rect: cross,
-        })
-      } else if (dz !== 0) {
-        set.opaque.plane({
-          x: node.x, y: ROAD_Y + 0.02, z: node.z + dz * cwOffset,
-          w: maxHw * 2 - 0.6, d: 3.2, color: '#ffffff', rect: cross, ry: Math.PI / 2,
-        })
-      }
+      // The stripe run follows the curb-to-curb axis. Rotate the whole
+      // quad once for east-west traffic. An avenue meeting a narrower road
+      // changes the pad size, never the width of that road's crossing.
+      const width = (e.width ?? graph.halfWidthAt(e.lanes) * 2) - .6
+      const bars = Math.max(1, Math.min(12, Math.round(width / 1.25)))
+      set.opaque.plane({
+        x: node.x + dx * cwOffset, y: ROAD_Y + .02, z: node.z + dz * cwOffset,
+        w: width, d: 3.2, ry: dx ? Math.PI / 2 : 0, color: '#ffffff', rect: cross, su: bars / 12,
+      })
     }
     void rng
   }

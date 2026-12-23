@@ -33,6 +33,7 @@ export const CHANGELOG: readonly ChangeDay[] = [
   {
     date: "2026-12-23",
     changes: [
+      { kind: "tweak", text: "Fresh crosswalk paint follows the width of each street. Look for the coupe’s longer roofline, new rims and split brake lights on your next drive.", open: "world" },
       { kind: "tweak", text: "Raf has a new cut and round frames. Try the Bedford blazer, pewter trousers and bone sneakers for free at the thrift mirror.", open: "world" },
       { kind: "tweak", text: "Hear your sneakers roll from heel to toe on concrete, wood, metal and grass. Sprint for a quicker, heavier footfall.", open: "world" },
       { kind: "new", text: "Finish Flyer Drop and find Mae’s numbered Casa Estrella poster on Henry Street. Nell remembers the delivery, and playing the patio puts your name on the bill.", open: "world" },

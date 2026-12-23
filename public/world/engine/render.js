@@ -443,7 +443,10 @@ function createWaterMaterial() {
 // At Hicks, pairs of polished wheel paths flare out into the turning circle.
 // Use the existing wet-road noise and roughness sample, no new texture reads.
 const ASPHALT = /* glsl */ `
-  if (urbanSlot == 1.0 && vSurfaceUp > 0.9 && abs(vSurfaceWorld.y - ${ROAD_Y}) < 0.008 && vViewPosition.z < 105.0) {
+  // Painted crossings sit 2 cm above the road. Keep road grit continuous
+  // between stripes without extending the height range on other surfaces.
+  float asphaltDepth = urbanMaterial.a == 0.0 ? 0.021 : 0.008;
+  if (urbanSlot == 1.0 && vSurfaceUp > 0.9 && abs(vSurfaceWorld.y - ${ROAD_Y}) < asphaltDepth && vViewPosition.z < 105.0) {
     vec2 road = vSurfaceWorld.xz;
     float variation = basinNoise(road * vec2(0.22, 0.12));
     float detail = 1.0 - smoothstep(52.0, 105.0, vViewPosition.z);

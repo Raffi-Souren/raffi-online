@@ -59,12 +59,14 @@ export async function prepareUrbanSurfaces(atlas, tier) {
   const loader = new THREE.TextureLoader()
   const normal = detailMap(loader, 'normal.webp', [128, 128, 255, 255])
   const roughness = detailMap(loader, 'roughness.webp', [192, 192, 192, 255])
-  const [config, albedo] = await Promise.all([
+  const white = atlas.uv('white')
+  const [config, albedo, paint] = await Promise.all([
     fetch(new URL('surfaces.json', SURFACE_ROOT)).then((response) => {
       if (!response.ok) throw new Error('Urban material palette unavailable')
       return response.json()
     }),
     loader.loadAsync(new URL('albedo.webp', SURFACE_ROOT).href),
+    atlas.uv('crosswalk') === white ? null : loader.loadAsync(new URL('crosswalk.webp', SURFACE_ROOT).href).catch(() => null),
     ...(tier === 'performance' ? [] : [normal.load(), roughness.load()]),
   ])
   albedo.colorSpace = THREE.SRGBColorSpace
@@ -72,7 +74,6 @@ export async function prepareUrbanSurfaces(atlas, tier) {
   const maskData = new Uint8Array(maskSize * maskSize * 4)
   const atlasContext = atlas.canvas.getContext('2d')
   const cellSize = 256
-  const white = atlas.uv('white')
   const tint = new THREE.Color()
   const entries = []
   for (const [name, definition] of Object.entries(data.blocks.facades)) {
@@ -83,6 +84,9 @@ export async function prepareUrbanSurfaces(atlas, tier) {
     entries.push({ names: ['wall/' + name, 'flat/' + name], slot: 0, tint: rgb })
   }
   entries.push({ names: ['road', 'roof-tar'], slot: 1, tint: [1, 1, 1] })
+  // Asphalt normally has a white tint. Reserve a zero blue channel to
+  // read coverage from the existing atlas instead, in both city shaders.
+  entries.push({ names: ['crosswalk'], slot: 1, tint: [1, 1, 0] })
   entries.push({ names: ['sidewalk'], slot: 2, tint: [1, 1, 1] })
   entries.push({ names: ['cobble'], slot: 3, tint: [1, 1, 1] })
   for (const entry of entries) for (const name of entry.names) {
@@ -94,6 +98,23 @@ export async function prepareUrbanSurfaces(atlas, tier) {
       maskData[p + 1] = Math.round(entry.tint[0] * 255)
       maskData[p + 2] = Math.round(entry.tint[1] * 255)
       maskData[p + 3] = Math.round(entry.tint[2] * 255)
+    }
+    if (name === 'crosswalk') {
+      const { px, py } = rect
+      atlasContext.save()
+      atlasContext.fillStyle = '#000'
+      atlasContext.fillRect(px, py, cellSize, cellSize)
+      // Four-pixel black gutters keep adjacent signs out of the mips.
+      if (paint) {
+        atlasContext.drawImage(paint.image, px + 4, py + 4, 248, 248)
+        paint.dispose()
+      } else {
+        atlasContext.fillStyle = '#ddd'
+        const step = 248 / 12
+        for (let i = 0; i < 12; i++) atlasContext.fillRect(px + 4 + (i + .25) * step, py + 19, step / 2, 218)
+      }
+      atlasContext.restore()
+      continue
     }
     // Low tier gets the same authored surface identities in its existing atlas.
     const x = (entry.slot % 2) * 1024
@@ -162,7 +183,16 @@ export function applyUrbanSurfaceShader(shader, surfaces) {
       urbanBitangent = vec3(0.0, 1.0, 0.0);
     }
     urbanUV = vec2(dot(vSurfaceWorld, urbanTangent), dot(vSurfaceWorld, urbanBitangent)) / urbanScale;
-    if (urbanMaterial.r > 0.1) diffuseColor.rgb = diffuse * urbanSample(uSurfaceAlbedo).rgb * urbanMaterial.gba;
+    if (urbanMaterial.r > 0.1) {
+      vec3 albedo = diffuse * urbanSample(uSurfaceAlbedo).rgb;
+      if (urbanSlot == 1.0 && urbanMaterial.a == 0.0) {
+        // The city map already contains the baked mask here. Keep the road's
+        // world-space aggregate, wetness and normals underneath the paint.
+        diffuseColor.rgb = mix(albedo, vec3(.74, .72, .65), diffuseColor.r);
+      } else {
+        diffuseColor.rgb = albedo * urbanMaterial.gba;
+      }
+    }
   `)
   shader.fragmentShader = shader.fragmentShader.replace('#include <roughnessmap_fragment>', /* glsl */ `
     #include <roughnessmap_fragment>
