@@ -179,3 +179,12 @@
   .park-sports .sports-top button { min-height: 44px; }
   .park-sports .sports-strip span { font-size: 11px; }
 }
+
+/* Keep the combo below the gloves and above the timing strip. */
+.sports-stage[data-sport=boxing] .sports-toast { top: 56%; }
+.sports-stage[data-sport=boxing] .sports-toast strong { font-size: clamp(18px, 3.6vw, 32px); }
+.sports-stage[data-sport=boxing] .sports-toast small { font-size: 13px; }
+@media (max-height: 480px) {
+  .sports-stage[data-sport=boxing] .sports-toast { top: 52%; }
+  .sports-stage[data-sport=boxing] .sports-toast strong { font-size: 18px; }
+}
