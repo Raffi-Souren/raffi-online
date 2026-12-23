@@ -139,7 +139,10 @@ export function scheduleVoice(context, noise, config, hz, when, output, scale = 
   const envelope = context.createGain()
   const level = Math.min(0.22, (config.gain || 0.15) * 0.12 * scale)
   envelope.gain.setValueAtTime(0.0001, when)
-  envelope.gain.exponentialRampToValueAtTime(Math.max(0.0002, level), when + 0.004)
+  const attack = config.attack ?? .004
+  envelope.gain.exponentialRampToValueAtTime(Math.max(.0002, level), when + attack)
+  // Hold the first few chassis cycles under load before the panel springs back.
+  if (config.hold) envelope.gain.setValueAtTime(level, when + attack + config.hold)
   envelope.gain.exponentialRampToValueAtTime(0.0001, when + duration)
   let tone = null
   if (config.lpf || config.hpf || config.bpf) {

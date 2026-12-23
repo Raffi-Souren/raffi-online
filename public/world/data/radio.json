@@ -293,19 +293,24 @@
       { "type": "noise", "bpf": 2440, "q": 1.5, "decay": 0.16, "gain": 0.39, "delay": 0.143 }
     ] },
     "body-rattle": { "layers": [
-      { "type": "triangle", "hz": 417, "slideTo": 158, "decay": 0.19, "gain": 0.25, "delay": 0.027 },
+      { "type": "noise", "bpf": 525, "q": 2.6, "decay": 0.23, "gain": 0.81, "delay": 0.027 },
       { "type": "noise", "bpf": 760, "q": 1.3, "decay": 0.29, "gain": 0.72, "delay": 0.055 },
       { "type": "sine", "hz": 97, "slideTo": 60, "decay": 0.21, "gain": 0.41, "delay": 0.105 },
       { "type": "noise", "bpf": 2380, "q": 2, "decay": 0.26, "gain": 0.43, "delay": 0.165 },
       { "type": "noise", "bpf": 1550, "q": 1.2, "decay": 0.19, "gain": 0.24, "delay": 0.261 }
     ] },
     "crash-heavy": { "layers": [
-      { "type": "sine", "hz": 92, "slideTo": 34, "decay": 0.42, "gain": 0.95 },
-      { "type": "noise", "lpf": 700, "decay": 0.3, "gain": 0.8 },
-      { "type": "noise", "bpf": 1900, "q": 0.8, "decay": 0.34, "gain": 0.6, "delay": 0.015 },
-      { "type": "sawtooth", "hz": 310, "slideTo": 120, "decay": 0.26, "lpf": 1700, "gain": 0.26, "delay": 0.02 },
-      { "type": "noise", "bpf": 3400, "q": 1.4, "decay": 0.4, "gain": 0.34, "delay": 0.09 },
-      { "type": "noise", "hpf": 5600, "decay": 0.6, "gain": 0.2, "delay": 0.16 }
+      { "type": "noise", "bpf": 2340, "q": 0.7, "attack": 0.001, "decay": 0.13, "gain": 0.85 },
+      { "type": "sine", "hz": 63, "slideTo": 43, "hold": 0.036, "decay": 0.73, "gain": 0.9 },
+      { "type": "sine", "hz": 118, "slideTo": 70, "hold": 0.024, "decay": 0.46, "gain": 0.82 },
+      { "type": "sine", "hz": 171, "slideTo": 112, "hold": 0.016, "decay": 0.23, "gain": 0.59 },
+      { "type": "noise", "bpf": 740, "q": 0.65, "decay": 0.43, "gain": 0.84, "delay": 0.014 },
+      { "type": "noise", "bpf": 1360, "q": 1.1, "hold": 0.019, "decay": 0.31, "gain": 0.83, "delay": 0.039 },
+      { "type": "noise", "bpf": 3420, "q": 1.4, "decay": 0.41, "gain": 0.5, "delay": 0.092 },
+      { "type": "noise", "bpf": 675, "q": 1.7, "decay": 0.38, "gain": 0.64, "delay": 0.184 },
+      { "type": "noise", "hpf": 5600, "decay": 0.46, "gain": 0.2, "delay": 0.248 },
+      { "type": "noise", "bpf": 2770, "q": 2.3, "decay": 0.16, "gain": 0.22, "delay": 0.393 },
+      { "type": "noise", "bpf": 3580, "q": 1.1, "decay": 0.21, "gain": 0.1, "delay": 0.507 }
     ] },
     "hubcap": { "layers": [
       { "type": "sine", "hz": 1180, "decay": 0.34, "gain": 0.2 },

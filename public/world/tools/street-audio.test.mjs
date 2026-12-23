@@ -137,3 +137,11 @@ test('a sustained wall scrape stays on its side, then goes silent without alloca
   assert.equal(levels().length, 0)
   assert.equal(context.made.length, count)
 })
+
+test('a heavy crash moves the body first, then sheds material after the initial crush', () => {
+  const layers = radio.sfx['crash-heavy'].layers
+  const thuds = layers.filter(l => l.type === 'sine' && l.hz < 150 && (l.delay || 0) < .03)
+  assert.ok(thuds.length >= 2 && thuds.some(l => (l.slideTo || l.hz) < 60), 'chassis and cabin resonances')
+  assert.ok(layers.some(l => l.type === 'noise' && (l.delay || 0) < .004 && l.bpf > 1000), 'sharp leading edge')
+  assert.ok(layers.some(l => l.type === 'noise' && l.delay > .38), 'late debris')
+})
