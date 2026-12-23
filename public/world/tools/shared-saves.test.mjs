@@ -131,3 +131,67 @@ test('the guard only applies to another writer advancing the checkpoint', async 
   saves.updateSaves(60)
   assert.equal(JSON.parse(store.get(auto)).player.x, state.player.x)
 })
+
+test('two finished matches can have equal counts but different medals, bests, ladders or discoveries', async t => {
+  prepareCity()
+  const saves = await import('../game/saves.js')
+  const { restoreSportsProgress } = await import('../game/sports.js')
+  saves.initSaves()
+  const auto = SAVE_PREFIX + 'auto'
+  const { save } = saves.captureSave()
+  t.after(() => restoreSportsProgress(save.sports))
+  const win = { played: 1, wins: 1, best: 5, medal: true, lastWon: true }
+  const loss = { played: 1, wins: 0, best: 5, medal: false, lastWon: false }
+  for (const [sport, other, local] of [
+    ['boxing', { ...win, ladder: 1 }, loss],
+    ['soccer', { ...loss, best: 9 }, loss],
+    ['boxing', { ...win, wins: 2, played: 2, ladder: 2 }, { ...win, wins: 2, played: 2, ladder: 1 }],
+    ['boxing', { ...loss, combos: ['one-two'] }, { ...win, combos: ['local-express'] }],
+    ['tennis', { ...win, ladder: 1, sweeps: ['jules'] }, { ...win, ladder: 1 }],
+  ]) {
+    const before = JSON.stringify({ ...save, sports: { ...save.sports, [sport]: other } })
+    store.set(auto, before)
+    assert.ok(restoreSportsProgress({ ...save.sports, [sport]: local }))
+    bus.emit('sports-checkpoint')
+    assert.equal(store.get(auto), before, sport + ' lost an achievement')
+  }
+  // A better record that keeps all of the other window's progress is valid.
+  const tennis = { ...win, played: 2, ladder: 1, sweeps: ['jules'], best: 12, lastWon: false }
+  assert.ok(restoreSportsProgress({ ...save.sports, tennis }))
+  bus.emit('sports-checkpoint')
+  assert.deepEqual(JSON.parse(store.get(auto)).sports.tennis, tennis)
+})
+
+test('print checkpoints preserve distinct editions and allow the 32-print history to roll over', async t => {
+  prepareCity()
+  const saves = await import('../game/saves.js')
+  const { restorePrintProgress } = await import('../game/print-studio.js')
+  const { createPrintJob, recordPrint } = await import('../game/print-core.js')
+  saves.initSaves()
+  const auto = SAVE_PREFIX + 'auto'
+  const { save } = saves.captureSave()
+  t.after(() => restorePrintProgress(save.printing))
+  function print(collection, id) {
+    const layer = { coverage: Array(48).fill(1), offset: { x: 0, y: 0 } }
+    return recordPrint(collection, { ...createPrintJob({}, id), phase: 'done', layers: [layer, layer] }).state
+  }
+  const other = print(save.printing, 'poster-a')
+  const before = JSON.stringify({ ...save, printing: other })
+  store.set(auto, before)
+  const local = print(save.printing, 'poster-b')
+  assert.ok(restorePrintProgress(local))
+  bus.emit('print-checkpoint')
+  assert.equal(store.get(auto), before, 'different edition with the same count')
+  assert.ok(restorePrintProgress(print(local, 'poster-c')))
+  bus.emit('print-checkpoint')
+  assert.equal(store.get(auto), before, 'a second unrelated print cannot retire the first edition')
+  assert.ok(saves.saveGame('slot-1').ok)
+  assert.equal(JSON.parse(store.get(SAVE_PREFIX + 'slot-1')).printing.last.id, 'poster-c')
+  let full = other
+  for (let i = 1; i < 32; i++) full = print(full, 'poster-' + i)
+  store.set(auto, JSON.stringify({ ...save, printing: full }))
+  const next = print(full, 'poster-32')
+  assert.ok(restorePrintProgress(next))
+  bus.emit('print-checkpoint')
+  assert.deepEqual(JSON.parse(store.get(auto)).printing, next)
+})

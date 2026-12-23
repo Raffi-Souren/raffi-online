@@ -1,6 +1,7 @@
 /** Local autosave and three manual slots. Loading never trusts stored JSON. */
 import { state, data, bus, districtAt, gradeForHour, currentHour } from '../engine/state.js'
 import { sportsProgressSnapshot, restoreSportsProgress } from './sports.js'
+import { boxingLadder, tennisLadder } from './sports-core.js'
 import { printProgressSnapshot, restorePrintProgress } from './print-studio.js'
 import { storySnapshot, restoreStory, focusStory } from './story.js'
 import { resetInput } from '../engine/input.js'
@@ -74,6 +75,26 @@ export function captureSave() {
   }, data)
 }
 
+function losesSport(id, old, next) {
+  // Two windows can finish the same number of matches with different results.
+  // The ladder readers also understand wins from before ladders existed.
+  if (old.played > next.played || old.wins > next.wins || old.best > next.best) return true
+  if (id === 'boxing') return boxingLadder(old) > boxingLadder(next) ||
+    old.combos?.some(combo => !next.combos?.includes(combo))
+  if (id === 'tennis') return tennisLadder(old) > tennisLadder(next) ||
+    old.sweeps?.some(rival => !next.sweeps?.includes(rival))
+  return false
+}
+
+function losesPrint(old, next) {
+  const added = next.printed - old.printed
+  if (added < 0 || (added === 0 && old.last?.id !== next.last?.id)) return true
+  // recordPrint keeps the latest 32 IDs. Only a new edition can push the
+  // oldest one off that list, even if both windows printed different work.
+  const retired = Math.max(0, old.recent.length + added - 32)
+  return old.recent.slice(retired).some(id => !next.recent.includes(id))
+}
+
 // A different window may have advanced while this one was roaming.
 // Only compare externally changed autosaves. A deliberate load or manual
 // overwrite in this window can still move the player to an earlier point.
@@ -84,8 +105,8 @@ function losesProgress(old, next) {
     (old.story.branch && old.story.branch !== next.story.branch) ||
     old.story.rewarded.some(id => !next.story.rewarded.includes(id)) ||
     old.story.collected.some(id => !next.story.collected.includes(id)) ||
-    old.printing.printed > next.printing.printed ||
-    Object.keys(old.sports).some(id => old.sports[id].played > next.sports[id].played)
+    losesPrint(old.printing, next.printing) ||
+    Object.keys(old.sports).some(id => losesSport(id, old.sports[id], next.sports[id]))
 }
 
 export function saveGame(slot = 'slot-1', { quiet = false } = {}) {
