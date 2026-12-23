@@ -588,6 +588,41 @@ try {
         return window.__windowQaToken
       })
       await bounds(page, dialog, "World")
+      const expand = dialog.getByRole("button", { name: "Full screen", exact: true })
+      const phone = name === "phone"
+      // Exercise the in-window fallback on a phone. Desktop uses the browser's
+      // native API. Neither transition may replace the running city.
+      if (phone) await page.evaluate(() => {
+        Object.defineProperty(document, "fullscreenEnabled", { configurable: true, value: false })
+      })
+      await requireLiveFrames(page, `${name}-world-expand`)
+      if (phone) await expand.tap()
+      else await expand.click()
+      await page.waitForFunction(() => {
+        const city = document.querySelector('iframe[title="RAFFI WORLD"]')
+        const box = city.getBoundingClientRect()
+        return (!document.fullscreenEnabled || document.fullscreenElement === city.parentElement)
+          && box.x === 0 && box.y === 0 && box.width === innerWidth && box.height === innerHeight
+      }, null, { polling: 100 })
+      assert.equal(await dialog.getByRole("navigation", { name: "Game navigation" }).count(), 0)
+      assert.equal(await dialog.getByRole("group", { name: "Window controls" }).count(), 0)
+      assert.equal(await frame.evaluate(() => window.__windowQaToken), token)
+      await requireLiveFrames(page, `${name}-world-fullscreen`)
+      await page.screenshot({ path: `${out}/${name}-world-fullscreen.png` })
+      if (phone) await frame.locator("#btn-pause").tap()
+      else await frame.locator("#desktop-pause").click()
+      const leave = frame.locator('[data-pause="fullscreen"]')
+      await leave.waitFor()
+      assert.match(await leave.innerText(), /exit|window/i)
+      if (phone) await leave.tap()
+      else await leave.click()
+      await expand.waitFor()
+      await page.waitForFunction(() => !document.fullscreenElement, null, { polling: 100 })
+      if (phone) await page.evaluate(() => { delete document.fullscreenEnabled })
+      assert.equal(await frame.locator("#pause").isVisible(), true, "leaving fullscreen unpaused the city")
+      await frame.locator('[data-pause="resume"]').click()
+      assert.equal(await frame.evaluate(() => window.__windowQaToken), token)
+      await bounds(page, dialog, "World after fullscreen")
       await minimize(page, "world")
       await pause(page)
       const position = () => frame.evaluate(() => {
@@ -648,6 +683,10 @@ try {
         const frame = await city.contentFrame()
         await frame.waitForFunction(() => document.getElementById("boot-progress")?.style.width,
           null, { polling: 100, timeout: 60000 })
+        // Before the city loads, the player needs a way out without Pause.
+        await world.getByRole("button", { name: "Full screen", exact: true }).tap()
+        await world.getByRole("button", { name: "Exit full screen", exact: true }).tap()
+        await page.waitForFunction(() => !document.fullscreenElement, null, { polling: 100 })
         await world.getByRole("button", { name: "Arcade", exact: true }).click()
         await world.getByRole("button", { name: "Play Signal Lost", exact: true }).waitFor()
         assert.equal(await city.getAttribute("aria-hidden"), "true")

@@ -12,6 +12,7 @@ import { cam } from '../engine/camera.js'
 import { mapPlaces, drawMapDetails, drawRelayMarkers } from './minimap-details.js'
 import { planRoute, openGround } from './route.js'
 import { frontDoor } from './room-core.js'
+import { deferNotice } from './touch-controls-core.js'
 import { nearestRoad } from '../gen/roads.js'
 
 let els = {}
@@ -43,11 +44,14 @@ export function initHud(elements, graph = null, collision = null) {
   els.root?.classList.remove('hidden')
   bus.on('district', (d) => showDistrict(d))
   bus.on('toast', (msg) => toast(msg))
-  // Short phones only have room for one line of UI between the map and
-  // the thumb controls. Queue the tip there even for a passing subtitle.
+  // On touch, a tip shares the same space as a passing subtitle. The race
+  // has space for both on taller screens.
   bus.on('dialogue-state', (open, blocking) => {
     const shortPhone = matchMedia('(orientation: portrait) and (max-height: 640px)').matches
-    dialogueOpen = !!open && (!!blocking || shortPhone)
+    dialogueOpen = !!open && deferNotice({
+      blocking: !!blocking, touch: device.touch, shortPortrait: shortPhone,
+      race: document.getElementById('hicks')?.hidden === false,
+    })
     if (dialogueOpen && toastTimer > 0 && els.toast?.textContent) {
       pendingToasts.unshift({ msg: els.toast.textContent, seconds: toastTimer, at: state.time })
       toastTimer = 0
@@ -106,7 +110,7 @@ export function toast(msg, seconds = 2.6) {
   if (dialogueOpen) {
     if (pendingToasts.some((item) => item.msg === msg)) return
     pendingToasts.push({ msg, seconds, at: state.time })
-    while (pendingToasts.length > 2) pendingToasts.shift()
+    while (pendingToasts.length > (device.touch ? 1 : 2)) pendingToasts.shift()
     return
   }
   showToast(msg, seconds)
@@ -201,6 +205,11 @@ export function radioReads(station) {
 
 export function setRadio(station) {
   if (!els.radio) return
+  if (els.btnRadio) {
+    const label = station ? radioReads(station).id : ''
+    els.btnRadio.dataset.station = label
+    els.btnRadio.setAttribute('aria-label', label ? 'Next station, playing ' + label : 'Turn on radio')
+  }
   if (!station) {
     els.radio.classList.add('hidden')
     return

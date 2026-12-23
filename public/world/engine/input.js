@@ -15,6 +15,7 @@
 
 import { device, bus, state } from './state.js'
 import { readPad, firstPad } from './gamepad-core.js'
+import { stickSprint } from '../game/touch-controls-core.js'
 
 export const input = {
   /** Screen-relative movement, -1..1 each axis. y+ is "away from viewer". */
@@ -218,6 +219,7 @@ function onKeyUp(e) {
 
 const stick = {
   id: null,
+  sprint: false,
   originX: 0,
   originY: 0,
   x: 0,
@@ -266,7 +268,7 @@ function bindLook(canvas) {
     bus.emit('pinch', input.pinch)
   }, { passive: false })
   // Two fingers on the view pinch the camera in and out, as on any phone map;
-  // the + / − buttons fade away with the rest of the quiet HUD.
+  // explicit zoom steps are also available in Pause.
   const spread = () => { const [a, b] = [...fingers.values()]; return Math.hypot(a.x - b.x, a.y - b.y) || 1 }
   canvas.addEventListener('pointerdown', (event) => {
     if (event.pointerType !== 'touch' || state.paused) return
@@ -289,8 +291,10 @@ function bindLook(canvas) {
 }
 
 function setStickVisual(on, ox, oy, kx, ky) {
+  if (!on) stick.sprint = false
   if (!els.base) return
   els.base.classList.toggle('on', on)
+  els.base.classList.toggle('sprint', stick.sprint)
   if (on) {
     els.base.style.left = ox + 'px'
     els.base.style.top = oy + 'px'
@@ -319,6 +323,7 @@ function onStickMove(e) {
   let dx = e.clientX - rect.left - stick.originX
   let dy = e.clientY - rect.top - stick.originY
   const len = Math.hypot(dx, dy)
+  stick.sprint = state.mode === 'foot' && stickSprint(len, stick.sprint)
   if (len > stick.radius) {
     dx = (dx / len) * stick.radius
     dy = (dy / len) * stick.radius
@@ -341,6 +346,7 @@ function onStickUp(e) {
 // Keep the two-thumb layout. The same captured pointer that holds GAS
 // can push through to nitrous, then slide back down to plain throttle.
 const gasOrigins = new Map()
+const runOrigins = new Map()
 function bindButton(el, name) {
   if (!el) return
   const up = (event) => {
@@ -349,6 +355,7 @@ function bindButton(el, name) {
       input.board = { cancel: true }
     }
     release(name, event.pointerId)
+    if (name === 'second' && runOrigins.delete(event.pointerId)) release('slide', event.pointerId)
     if (name === 'primary') {
       gasOrigins.delete(event.pointerId)
       release('boost', event.pointerId)
@@ -361,11 +368,17 @@ function bindButton(el, name) {
       if (!actionOwners.get('boost')?.has(event.pointerId)) press('boost', event.pointerId)
     } else if (y - event.clientY < 15) release('boost', event.pointerId)
   })
+  if (name === 'second') el.addEventListener('pointermove', event => {
+    const y = runOrigins.get(event.pointerId)
+    if (state.mode !== 'foot' || state.paused || y == null || event.clientY - y < 30) return
+    if (!actionOwners.get('slide')?.has(event.pointerId)) press('slide', event.pointerId)
+  })
   el.addEventListener('pointerdown', (event) => {
     event.preventDefault()
     if (state.paused || !state.ready || event.button !== 0) return
     el.setPointerCapture(event.pointerId)
     if (name === 'primary' && state.mode === 'vehicle') gasOrigins.set(event.pointerId, event.clientY)
+    if (name === 'second' && state.mode === 'foot') runOrigins.set(event.pointerId, event.clientY)
     press(name, event.pointerId)
   })
   for (const event of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(event, up)
@@ -383,6 +396,7 @@ export function resetInput() {
   lastForwardTap = -Infinity
   forwardRun = false
   gasOrigins.clear()
+  runOrigins.clear()
   actionOwners.clear()
   input.held.clear()
   input.pressed.clear()
@@ -442,10 +456,6 @@ export function initInput(elements) {
   bindButton(els.exit, 'exit')
   bindButton(els.pauseButton, 'pause')
   bindButton(els.phoneButton, 'phone')
-
-  for (const [id, delta] of [['btn-zoom-in', -.12], ['btn-zoom-out', .12]]) {
-    document.getElementById(id)?.addEventListener('click', () => { if(state.paused)return; input.pinch=Math.max(.75,Math.min(1.6,input.pinch+delta));bus.emit('pinch',input.pinch) })
-  }
 
   if (device.touch && els.touchRoot) els.touchRoot.classList.remove('hidden')
 }
@@ -511,7 +521,7 @@ export function updateInput(mode, vehicleKind = null) {
   input.drive.x = Math.max(-1, Math.min(1, dx))
   input.drive.y = Math.max(-1, Math.min(1, dy))
 
-  input.run = keyHeld('run') || (mode !== 'vehicle' && forwardRun && keyHeld('up')) || (mode !== 'vehicle' && input.held.has('second'))
+  input.run = keyHeld('run') || (mode === 'foot' && (stick.sprint || (forwardRun && keyHeld('up')) || input.held.has('second')))
   // Space = handbrake. CAM is reserved for camera-mode cycling, not drift.
   input.handbrake = keyHeld('space') || input.held.has('handbrake')
   input.boost = mode === 'vehicle' && vehicleKind === 'car' && (isHeld('boost') || isHeld('run'))
@@ -574,5 +584,8 @@ export function setSecondLabel(text) {
 }
 
 export function setCamLabel(text) {
-  if (els.cam && els.cam.textContent !== text) els.cam.textContent = text
+  if (els.cam && els.cam.dataset.view !== text) {
+    els.cam.dataset.view = text
+    els.cam.setAttribute('aria-label', 'Switch camera, currently ' + text)
+  }
 }

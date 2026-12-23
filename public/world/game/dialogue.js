@@ -134,7 +134,9 @@ function showNext() {
   els.root?.style.setProperty('--speaker-accent', current.accent)
   if (els.kicker) els.kicker.textContent = current.delivery === 'call' ? 'INCOMING CALL' : 'DIALOGUE'
   if (els.speaker) els.speaker.textContent = current.label
-  if (els.text) els.text.textContent = ''
+  // Paint a stable line on phones. The timing below still owns every
+  // callback and the first tap on a briefing still finishes its text.
+  if (els.text) els.text.textContent = device.touch && !current.blocking ? current.text : ''
   if (els.next) els.next.classList.remove('ready')
   if (els.next) els.next.hidden = !current.blocking
 }
@@ -151,7 +153,7 @@ export function updateDialogue(dt) {
   if (visibleCharacters < current.text.length) {
     // The box types like a handheld RPG; a subtitle is all but instant.
     visibleCharacters = Math.min(current.text.length, visibleCharacters + dt * (current.blocking ? 44 : 140))
-    if (els.text) els.text.textContent = current.text.slice(0, Math.floor(visibleCharacters))
+    if (els.text && (!device.touch || current.blocking)) els.text.textContent = current.text.slice(0, Math.floor(visibleCharacters))
     if (visibleCharacters >= current.text.length) els.next?.classList.add('ready')
     return
   }

@@ -33,6 +33,7 @@ export const CHANGELOG: readonly ChangeDay[] = [
   {
     date: "2026-12-22",
     changes: [
+      { kind: "tweak", text: "Raffi World goes full screen. On phones, push the stick farther to run, swipe down on Run to slide and find extra buttons in Pause. Street chatter stays off to the side.", open: "world" },
       { kind: "fix", text: "Skip a Blackout light show and the next instrument still comes in on beat. A change in Heat no longer calls in an extra cruiser.", open: "world" },
       { kind: "fix", text: "Rear bumps push you down the road, loose parts come off the corner you hit and either racer can earn the contact bonus.", open: "world" },
       { kind: "new", text: "Take penalties at The Bowl the way you shoot hoops in the room: drag to aim, let go to shoot, or tap a side. Step on the lit spot for five kicks any time.", open: "world" },

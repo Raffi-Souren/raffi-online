@@ -75,8 +75,8 @@ interface WindowShellProps {
   maxWidth?: string
   /** Trim chrome so full-bleed apps remain usable in short landscape views. */
   compact?: boolean
-  /** Games can temporarily use the viewport while retaining their mounted state. */
-  immersive?: boolean
+  /** Fullscreen games provide their own exit control in place of the floating title bar. */
+  immersive?: boolean | "fullscreen"
   /** Override context activity when a shell is used without a provider. */
   active?: boolean
   /** Override the context stacking layer when needed by a standalone caller. */
@@ -322,7 +322,7 @@ export default function WindowShell({
               minHeight: terminalChrome || compact ? "44px" : "52px",
               borderBottom: terminalChrome ? "1px solid #34433a" : crateChrome ? "1px solid #c59621" : "1px solid #17449f",
               boxShadow: terminalChrome ? undefined : "inset 0 1px 0 rgba(255, 255, 255, 0.28)",
-              display: "flex",
+              display: immersive === "fullscreen" ? "none" : "flex",
               alignItems: "center",
               justifyContent: "center",
               borderTopLeftRadius: "9px",

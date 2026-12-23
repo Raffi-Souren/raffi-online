@@ -1,0 +1,267 @@
+/* Pause holds the less frequent choices. This row works with a single
+   finger, and pinch still works directly on the view. */
+.pause-panel button[hidden] { display: none; }
+.pause-panel { touch-action: pan-y; overscroll-behavior: contain; }
+#zoom-controls {
+  display: grid;
+  grid-template-columns: 1fr 48px 48px;
+  gap: 6px;
+  align-items: center;
+  padding-left: 12px;
+  font-size: 13px;
+}
+#zoom-amount { color: var(--cyan); margin-left: 6px; }
+#zoom-controls button { height: 44px; font-size: 18px; padding: 0; }
+@media (pointer: coarse) {
+  .pause-panel { padding: 18px; }
+  .pause-panel h2 { font-size: 30px; }
+  .pause-location { margin-bottom: 12px; }
+  .pause-panel button { min-height: 44px; }
+}
+
+/* Empty space around the thumb targets belongs to the camera. */
+.tbtn {
+  pointer-events: auto;
+  touch-action: none;
+  padding: 0;
+  user-select: none;
+  background: rgb(10 20 33 / 74%);
+  border: 1.5px solid rgb(230 242 249 / 52%);
+  color: #f7f7ee;
+  font: 700 11px/1.1 Tahoma, sans-serif;
+  letter-spacing: .03em;
+}
+.tbtn svg {
+  width: 21px; height: 21px;
+  fill: none; stroke: currentColor; stroke-width: 1.8;
+  stroke-linecap: round; stroke-linejoin: round;
+  pointer-events: none;
+}
+.tbtn:active { background: #406078; }
+.tbtn:focus-visible { outline: 2px solid white; outline-offset: 2px; }
+
+/* A single row alongside the map. Keep Pause on the end even if
+   notifications or a conversation put one of the other buttons away. */
+#hud:has(#touch:not(.hidden)) {
+  --tools-top: calc(72px + var(--safe-t));
+  --tools-right: calc(10px + var(--safe-r));
+  --pad: clamp(60px, 17vw, 76px);
+}
+#hud:has(#touch:not(.hidden)) :is(#game-question, #btn-pause, #btn-phone) {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  top: var(--tools-top);
+  width: 44px; height: 44px;
+  border: 1px solid #adcbe24d;
+  background: rgb(12 24 39 / 86%);
+  border-radius: 0;
+  color: #e6f3fc;
+  box-shadow: none;
+}
+#hud:has(#touch:not(.hidden)) #game-question {
+  right: calc(88px + var(--tools-right));
+  border-radius: 14px 0 0 14px;
+  color: var(--amber);
+  font: 700 21px Georgia, serif;
+}
+#hud #touch #btn-phone { right: calc(44px + var(--tools-right)); border-inline: 0; }
+#hud #touch #btn-pause { right: var(--tools-right); border-radius: 0 14px 14px 0; }
+#hud[data-quiet~="secondary"] #btn-pause,
+#hud #touch.dialogue #btn-pause, #hud:has(#shootout-view) #touch #btn-pause { border-radius: 14px; }
+#hud:has(#shootout-view) #touch #btn-pause { top: calc(10px + var(--safe-t)); right: calc(10px + var(--safe-r)); }
+#hud:has(#touch.dialogue) :is(#game-question, #btn-phone, #ride-tools, #stick-zone),
+#hud:has(#shootout-view) #ride-tools { display: none; }
+
+#buttons {
+  position: absolute;
+  bottom: calc(16px + var(--safe-b));
+  right: calc(12px + var(--safe-r));
+  display: grid;
+  grid-template-columns: repeat(2, var(--pad));
+  grid-auto-rows: var(--pad);
+  align-items: center;
+  justify-items: center;
+  gap: 9px;
+  pointer-events: none;
+}
+#buttons .tbtn {
+  width: var(--pad);
+  height: var(--pad);
+  border-radius: 50%;
+  font-size: clamp(10px, 2.7vw, 12px);
+  overflow-wrap: anywhere;
+  box-shadow: inset 0 1px 0 #ffffff24, 0 2px 5px #0003;
+}
+#buttons .primary {
+  color: #2d240d;
+  background: #ffda79;
+  border: 2px solid #fff0bb;
+  font-weight: 800;
+}
+#buttons .primary:active { background: #ffbc48; }
+#buttons #btn-action.nitro::after { color: #624301; font-size: 9px; }
+#buttons #btn-action.boosting { background: #85e1ee; border-color: #c6fbff; }
+#buttons #btn-action.boosting::after { color: #143f53; }
+
+/* The bottom pair never shifts when an offer comes or goes. An indoor
+   action uses the same position as an outdoor one. */
+#btn-second { grid-area: 2 / 1; }
+#btn-jump { grid-area: 2 / 2; border-color: #99dcff; color: #d5efff; }
+#btn-action, #btn-slide { grid-area: 1 / 2; }
+#btn-punch { grid-area: 1 / 1; }
+#buttons #btn-punch, #buttons #btn-exit { width: 82%; height: 82%; font-size: 10px; }
+#btn-exit { grid-area: 1 / 1; color: #ffd0ce; border-color: #da9699; }
+#btn-handbrake { grid-area: 1 / 2; }
+#touch.mounted #btn-action { grid-area: 2 / 2; }
+#touch.skating #buttons { --pad: clamp(46px, 15vw, 56px); grid-template-columns: repeat(3, var(--pad)); gap: 6px; }
+#touch.skating #btn-slide { grid-area: 1 / 1; font-size: 9px; }
+#touch.skating #btn-punch { grid-area: 1 / 2; width: 100%; height: 100%; }
+#touch.skating #btn-second { grid-area: 1 / 3; }
+#touch.skating #btn-exit { grid-area: 2 / 1; width: 100%; height: 100%; }
+#touch.skating #btn-action { grid-area: 2 / 3; }
+#stick-base.sprint { border-color: #ffe19c; }
+#stick-base.sprint #stick-knob { background: #f4c460c9; }
+
+/* Station and view share a small strip, separate from the pedals. */
+#ride-tools {
+  display: flex;
+  gap: 3px;
+  position: absolute;
+  left: calc(12px + var(--safe-l));
+  bottom: calc(14px + var(--safe-b));
+}
+#ride-tools .tbtn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  height: 44px;
+  border: 1px solid #adcbe24d;
+  border-radius: 12px;
+  color: #e0f1ff;
+}
+#ride-tools #btn-radio { width: 64px; gap: 4px; font-size: 10px; }
+#btn-radio svg { width: 14px; color: var(--cyan); }
+#btn-radio:not([data-station=""])[data-station] { flex-direction: column; }
+#btn-radio:not([data-station=""])[data-station] svg { display: none; }
+#btn-radio:not([data-station=""])[data-station]::after { content: attr(data-station); color: var(--cyan); }
+#hud:has(#courier[data-request]) #btn-radio { border-color: #7cf29c; color: #7cf29c; }
+#hud:has(#touch:not(.hidden)) .hud-bottom-left,
+#touch:not(.mounted, [data-extras]) #ride-tools { display: none; }
+
+/* One readable decision at the bottom, away from the map. The entire
+   card remains a tap target for people used to tapping Continue. */
+#touch.dialogue #buttons { grid-template-columns: var(--pad); }
+#touch.dialogue #buttons .tbtn:not(#btn-action) { display: none; }
+#touch.dialogue #buttons #btn-action { grid-area: 1 / 1; }
+#hud:has(#touch.dialogue) #subtitle.show:not(.caption) {
+  left: calc(12px + var(--safe-l)); right: calc(12px + var(--safe-r));
+  bottom: calc(26px + var(--pad) + var(--safe-b));
+  top: auto;
+  margin-inline: auto;
+  transform: none;
+  width: auto;
+  max-width: 460px;
+  min-height: 0;
+  max-height: 44dvh;
+  overflow-y: auto;
+  touch-action: pan-y;
+  pointer-events: auto;
+  padding: 12px 14px;
+  border: 0;
+  border-left: 3px solid var(--speaker-accent, var(--cyan));
+  border-radius: 10px;
+  box-shadow: 0 4px 14px #0003;
+  background: rgb(10 20 32 / 94%);
+  color: #fff9e8;
+  text-shadow: none;
+}
+#hud:has(#touch.dialogue) #subtitle-kicker { display: none; }
+#hud:has(#touch.dialogue) #subtitle-next:not([hidden]) {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  padding: 0; margin: 0; border: 0; background: transparent; color: transparent;
+}
+#hud:has(#touch.dialogue) #subtitle-next:focus-visible { outline-offset: -3px; }
+
+/* One shared space beside the map. No slide-in, no reflow of the controls,
+   and the view can still be dragged through a passing line. */
+#hud:has(#touch:not(.hidden)) :is(#subtitle.caption, #toast, #job-slip) {
+  font: 600 12px/1.35 Tahoma, sans-serif;
+  letter-spacing: normal;
+  padding: 7px 10px;
+  text-align: left;
+  overflow-wrap: anywhere;
+  border: 0;
+  border-radius: 8px;
+  box-shadow: none;
+  transition: opacity .12s;
+  pointer-events: none;
+}
+#hud:has(#touch:not(.hidden)) :is(#subtitle.caption, #toast) { background: rgb(10 20 32 / 83%); }
+#hud:has(#touch:not(.hidden)) #subtitle.caption #subtitle-speaker {
+  display: inline; margin-right: 6px; font-size: 10px;
+}
+#hud:has(#touch:not(.hidden)) #subtitle.caption #subtitle-text {
+  display: inline; font: inherit;
+}
+#hud:has(#touch:not(.hidden)) :is(#subtitle, #toast, #job-slip):not(.show) { transition: none; }
+#hud:has(#touch:not(.hidden)):has(#subtitle.show) #job-slip,
+#hud:has(#touch:not(.hidden)):has(#job-slip.show) #toast { visibility: hidden; transition: none; }
+#hud:has(#touch:not(.hidden)) #job-slip header { display: flex; flex-wrap: wrap; gap: 2px 6px; }
+#hud:has(#touch:not(.hidden)) #job-slip header strong { font-size: 13px; }
+#hud:has(#touch:not(.hidden)) #job-slip :is(p, dl, ul) { display: none; }
+#hud:has(#touch:not(.hidden)) #job-slip::after { content: "Details in Phone › Contacts"; font-size: 11px; }
+body:not(:has(#hicks:not([hidden]))) #hud:has(#touch:not(.hidden)) :is(#subtitle.caption, #toast, #job-slip) {
+  top: calc(123px + var(--safe-t));
+  bottom: auto;
+  left: auto;
+  right: calc(10px + var(--safe-r));
+  width: fit-content;
+  max-width: min(266px, calc(100vw - 144px - var(--safe-l) - var(--safe-r)));
+  transform: none;
+}
+#hud:has(#touch:not(.hidden)) #stamina {
+  left: calc(12px + var(--safe-l)); bottom: calc(5px + var(--safe-b));
+  width: 106px; height: 5px; transform: none;
+}
+#hud:has(#touch:not(.hidden)) #interaction-prompt {
+  bottom: calc(38px + var(--pad) + var(--safe-b));
+  left: calc(12px + var(--safe-l));
+  max-width: min(240px, calc(100vw - 2 * var(--pad) - 48px - var(--safe-l) - var(--safe-r)));
+  transform: none;
+  transition: opacity .12s;
+  border: 0;
+  border-radius: 8px;
+  background: rgb(10 20 32 / 76%);
+}
+#hud:has(#touch:not(.hidden)) #interaction-key { display: none; }
+#hud:has(#touch:not(.hidden)) #interaction-label { font-size: 11px; letter-spacing: .02em; }
+#hud:has(#touch:not(.hidden)):has(#subtitle.show, #toast.show, #job-slip.show) #ride-cue { opacity: 0; }
+
+@media (orientation: portrait) {
+  body:has(#touch:not(.hidden)) #side-activities:has(#garage-open:not([hidden])):not(:has(#hicks:not([hidden]))) {
+    left: calc(12px + var(--safe-l));
+    top: calc(210px + var(--safe-t));
+    right: auto;
+    max-width: 126px;
+  }
+}
+@media (orientation: landscape) and (max-height: 540px) {
+  #hud:has(#touch:not(.hidden)) {
+    --tools-top: calc(10px + var(--safe-t));
+    --tools-right: calc(118px + var(--safe-r));
+    --pad: 54px;
+  }
+  #touch.skating #buttons { --pad: 46px; }
+  body:not(:has(#hicks:not([hidden]))) #hud:has(#touch:not(.hidden)) :is(#subtitle.caption, #toast, #job-slip) {
+    top: auto; right: auto;
+    bottom: calc(12px + var(--safe-b)); left: 50%;
+    max-width: min(340px, calc(100vw - 332px - var(--safe-l) - var(--safe-r)));
+    transform: translateX(-50%);
+  }
+  #hud:has(#touch:not(.hidden)) #interaction-prompt { max-width: 160px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #hud:has(#touch:not(.hidden)) :is(#subtitle, #toast, #job-slip, #interaction-prompt) { transition: none; }
+}

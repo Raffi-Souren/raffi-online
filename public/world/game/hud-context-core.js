@@ -6,7 +6,7 @@
  *
  * - Always on: the map, the movement stick, the actions for what you are
  *   doing (gas, brake, exit...) and Pause.
- * - Secondary (zoom, radio, camera, the question block): on while you are
+ * - Secondary (radio, camera, help): on while you are
  *   stopped, for a few seconds after a tap on the view, after getting in or
  *   out, and at the start.
  * - Phone: as secondary, and always while a text is unread.

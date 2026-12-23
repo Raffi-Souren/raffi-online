@@ -21,6 +21,7 @@
 <link rel="stylesheet" href="./game/shootout-view.css">
 <link rel="stylesheet" href="./game/loft-keeper.css">
 <link rel="stylesheet" href="./game/night-school.css">
+<link rel="stylesheet" href="./game/touch.css">
 <script type="importmap">
 {
   "imports": {
@@ -93,9 +94,21 @@
     <!-- Touch controls -->
     <div id="loft-grip" class="hidden"><label for="grip-left">GRIP</label><meter id="grip-left" min="0" max="1" low="0.24" high="0.5" optimum="1" value="1"></meter></div>
     <div id="touch" class="hidden">
-      <button id="btn-pause" class="tbtn pause-btn" aria-label="Pause game">PAUSE</button>
-      <button id="btn-phone" class="tbtn pause-btn" aria-label="Open Raf’s phone">PHONE</button>
+      <button id="btn-pause" class="tbtn" aria-label="Pause game">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path stroke-width="4" d="M8 5v14m8-14v14"/></svg>
+      </button>
+      <button id="btn-phone" class="tbtn" aria-label="Open Raf’s phone">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5.5" y="2" width="13" height="20" rx="3"/><path d="M11 18.5h2"/></svg>
+      </button>
       <div id="stick-zone"><div id="stick-base"><div id="stick-knob"></div></div></div>
+      <div id="ride-tools">
+        <button id="btn-radio" class="tbtn" aria-label="Next radio station">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 15V9m4 10V5m5 17V2m5 16V6m4 9V9"/></svg>RADIO
+        </button>
+        <button id="btn-cam" class="tbtn" aria-label="Switch camera">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4l2-3h6l2 3h4a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="4"/></svg>
+        </button>
+      </div>
       <div id="buttons">
         <button id="btn-action" class="tbtn primary">ENTER</button>
         <button id="btn-slide" class="tbtn hidden">SLIDE</button>
@@ -103,10 +116,6 @@
         <button id="btn-second" class="tbtn">RUN</button>
         <button id="btn-punch" class="tbtn small" aria-label="Punch (J)">PUNCH</button>
         <button id="btn-handbrake" class="tbtn small hidden" aria-label="Hold handbrake">DRIFT</button>
-        <button id="btn-radio" class="tbtn small">RADIO</button>
-        <button id="btn-cam" class="tbtn small">CAM</button>
-        <button id="btn-zoom-in" class="tbtn zoom" aria-label="Zoom closer">+</button>
-        <button id="btn-zoom-out" class="tbtn zoom" aria-label="Zoom farther">−</button>
         <button id="btn-exit" class="tbtn small hidden">EXIT</button>
       </div>
     </div>
@@ -210,6 +219,8 @@
       <h2 id="pause-title">Take five.</h2>
       <p class="pause-location">Take your time.</p>
       <button data-pause="resume">Back to the block</button>
+      <button data-pause="fullscreen" aria-pressed="false">Full screen</button>
+      <button data-pause="extras" aria-pressed="false" hidden>Touch controls · Simple</button>
       <button data-pause="map">City map</button>
       <button data-pause="cheats">Controls &amp; Raf’s cheat sheet</button>
       <button data-pause="saves">Save / Load</button>
@@ -217,6 +228,11 @@
       <button data-pause="grade">Time of day: Auto</button>
       <button data-pause="quality">Graphics: Auto</button>
       <button data-pause="driving-view">Driving view: Chase</button>
+      <div id="zoom-controls" role="group" aria-label="Camera zoom">
+        <span>Zoom <output id="zoom-amount">100%</output></span>
+        <button id="btn-zoom-out" type="button" aria-label="Zoom farther">−</button>
+        <button id="btn-zoom-in" type="button" aria-label="Zoom closer">+</button>
+      </div>
       <button data-pause="motion">Camera motion: Normal</button>
       <button data-pause="sound">Sound: On</button>
       <label class="sound-volume" for="sound-volume"><span>Volume <output id="sound-volume-value" for="sound-volume">100%</output></span><input id="sound-volume" type="range" min="0" max="100" step="5" value="100" aria-label="Game volume"></label>
@@ -256,7 +272,8 @@
           <span class="pc-key">Tab / Esc</span><span class="pc-what">Pause. Press ? for this sheet.</span>
         </div>
         <h3>Touch</h3>
-        <div class="pc-what">Move with your left thumb and hold RUN to sprint. Hold JUMP to climb or slow a fall. Tap SLIDE under a rail. Drag to look, pinch to zoom. Open PHONE for the map. Slide up on GAS for nitrous, slide back for regular gas. Use BRAKE and DRIFT in a car. Use KICK to push, OLLIE to jump and FLIP or GRAB in the air. Use MANUAL for balance and EXIT to get off.</div>
+        <div class="pc-what">Drag left to move and push past the ring to run. Drag the view to look or pinch to zoom. Hold JUMP to climb. Swipe down on RUN to slide, or tap SLIDE at the scaffold. Pause and switch Touch controls to All for PUNCH, SLIDE, radio and camera shortcuts on foot.</div>
+        <div class="pc-what">Steer with your left thumb. Slide up on GAS for nitrous, back for regular gas. Use BRAKE and DRIFT separately. On a board, use KICK to push, OLLIE to jump, FLIP or GRAB in the air and MANUAL to balance. EXIT gets you off.</div>
         <h3>Gamepad</h3>
         <div class="pc-what">Left stick to move or steer, right stick to look. Hold B to sprint. A to interact, X to punch, RB to jump or climb, LT to slide. RT and LT for gas and brake, RB to drift, hold the left stick down (L3) on the gas for nitrous, B to flip on a board, RB to ollie and X to grab. Flick down then up for a manual. LB for camera, Y for radio, Select for phone, D-pad ↑ for map and Start to pause.</div>
       </div>
@@ -380,7 +397,7 @@
       <button id="boot-continue" class="hidden" type="button">Continue saved game</button>
       <button id="boot-start" class="hidden">Step outside</button>
       <div class="boot-controls"><span><kbd>WASD</kbd> Move</span><span><kbd>Shift</kbd> Run</span><span><kbd>E</kbd> Talk · drive · shop</span><span><kbd>Drag</kbd> Look</span><span><kbd>C</kbd> Camera</span><span><kbd>R</kbd> Radio</span><span><kbd>P</kbd> Phone</span><span><kbd>M</kbd> Map</span><span><kbd>J</kbd> Punch</span><span><kbd>🎮</kbd> Gamepad works too</span></div>
-      <p class="boot-touch-controls">Left thumb to move. Drag the view to look around, pinch to zoom. Tap a ride to get going.</p>
+      <p class="boot-touch-controls">Left thumb to move. Push farther to run. Drag the view to look around. Walk up to a ride to hop in.</p>
     </div>
   </div>
 </div>

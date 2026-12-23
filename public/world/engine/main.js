@@ -54,6 +54,8 @@ import {
   setInteractionPrompt, toast,
 } from '../game/hud.js'
 import { initHudContext, updateHudContext } from '../game/hud-context.js'
+import { touchActions } from '../game/touch-controls-core.js'
+import { initFullscreen } from './fullscreen.js'
 import {
   initDialogue, queueDialogue, updateDialogueFrame, advanceDialogue,
   isDialogueBlocking, dismissDialogue,
@@ -553,6 +555,7 @@ function setPaused(paused) {
   if (state.paused) {
     player.blockedTime = 0
     const sound = els.pause?.querySelector('[data-pause="sound"]')
+    document.getElementById('zoom-amount').textContent = Math.round(100 / input.pinch) + '%'
     if (sound) sound.textContent = audioSnapshot().muted ? 'Sound: Off' : 'Sound: On'
     syncPauseQuality()
     setInteractionPrompt(null)
@@ -566,6 +569,31 @@ function setPaused(paused) {
 
 function initPauseMenu() {
   syncPauseGradeLabel()
+  const extras = els.pause.querySelector('[data-pause="extras"]')
+  const controlsKey = 'raffi-world:touch-extras'
+  const showExtras = on => {
+    els.touchRoot.toggleAttribute('data-extras', on)
+    extras.setAttribute('aria-pressed', String(on))
+    extras.textContent = on ? 'Touch controls · All' : 'Touch controls · Simple'
+  }
+  if (device.touch) {
+    extras.hidden = false
+    let expanded = false
+    try { expanded = localStorage.getItem(controlsKey) === '1' } catch {}
+    showExtras(expanded)
+    extras.addEventListener('click', () => {
+      const on = !els.touchRoot.hasAttribute('data-extras')
+      showExtras(on)
+      try { localStorage.setItem(controlsKey, on ? '1' : '0') } catch {}
+    })
+  }
+  for (const [id, delta] of [['btn-zoom-in', -.12], ['btn-zoom-out', .12]]) {
+    document.getElementById(id).addEventListener('click', () => {
+      input.pinch = Math.max(.75, Math.min(1.6, input.pinch + delta))
+      bus.emit('pinch', input.pinch)
+      document.getElementById('zoom-amount').textContent = Math.round(100 / input.pinch) + '%'
+    })
+  }
   const syncCameraPreferences = () => {
     const view = els.pause.querySelector('[data-pause="driving-view"]')
     view.textContent = 'Driving view: ' + (getDrivingView() === 'hood' ? 'Hood' : 'Chase')
@@ -936,6 +964,7 @@ function startMissionPresentation(mission) {
 
 async function boot() {
   grab()
+  initFullscreen(els.pause.querySelector('[data-pause="fullscreen"]'))
 
   setBoot(0.02, 'reading /data…')
   await loadData((f, name) => setBoot(0.02 + f * 0.28, 'loaded ' + name))
@@ -1143,7 +1172,7 @@ async function boot() {
     interactionLabel: els.interactionLabel,
     minimap: els.minimap, minimapCanvas: els.minimapCanvas,
     minimapDistance: els.minimapDistance, minimapLabel: els.minimapLabel,
-    radio: els.radio, radioId: els.radioId, radioName: els.radioName, radioBpm: els.radioBpm,
+    radio: els.radio, radioId: els.radioId, radioName: els.radioName, radioBpm: els.radioBpm, btnRadio: els.btnRadio,
     toast: els.toast, subtitle: els.subtitle,
   }, navigation, collision)
   initRideCue(els.hud)
@@ -1527,7 +1556,7 @@ function startGame() {
   beginRecordingRun()
   const d = districtAt(state.player.x, state.player.z)
   if (d) bus.emit('district', d)
-  if (!query.auto && !pendingHicks) toast(device.touch ? 'Left thumb: move · Drag the view: look · Pinch: zoom' : 'WASD move · Drag to look · E interact · R radio · P phone', 4.5)
+  if (!device.touch && !query.auto && !pendingHicks) toast('WASD move · Drag to look · E interact · R radio · P phone', 4.5)
   if (pendingHicks) startTapeRace()
   else if (pendingCard) routeToCard()
   else if (world.atSchool) {
@@ -1597,20 +1626,23 @@ function updateLoftScene(tier) {
   })
 }
 
-// Keep JUMP in one thumb position. The other slot is SLIDE only when
-// there is no conversation, ride or other interaction to offer.
-function updateFootControls(enabled, ctx, skating) {
+function updateFootControls(enabled, ctx, skating, dialogue, mission, upstairs) {
   const motion = player.traversal
   const grip = enabled && motion && (motion.phase === 'climb' || motion.grip < 0.99)
   els.grip.classList.toggle('hidden', !grip)
   if (grip) els.gripLeft.value = motion.grip
   if (!device.touch) return
-  const slide = enabled && ctx.kind === 'none'
+  const actions = touchActions({
+    foot: state.mode === 'foot', traversal: enabled, boarding: skating, dialogue,
+    busy: world.transitBusy, mission, interaction: ctx.kind !== 'none', motion, upstairs,
+    extras: els.touchRoot.hasAttribute('data-extras'),
+  })
   els.touchRoot.classList.toggle('on-foot', enabled)
   els.touchRoot.classList.toggle('skating', skating)
-  els.jump.classList.toggle('hidden', !enabled && !skating)
-  els.slide.classList.toggle('hidden', !slide && !skating)
-  els.action.classList.toggle('hidden', slide)
+  els.jump.classList.toggle('hidden', !actions.jump)
+  els.slide.classList.toggle('hidden', !actions.slide)
+  els.action.classList.toggle('hidden', !actions.action)
+  els.punch.classList.toggle('hidden', !actions.punch)
   const manual = skating ? 'MANUAL' : 'SLIDE'
   if (els.slide.textContent !== manual) els.slide.textContent = manual
   const punch = skating ? 'GRAB' : 'PUNCH'
@@ -1769,7 +1801,7 @@ function loop(now) {
       const tip = mode.kind === 'persp'
         ? (mode.id === 'chase' ? ' · Q/X orbit · C again FREE' : ' · Q/X orbit · C again')
         : ' · C again for 3D'
-      toast('CAMERA · ' + mode.label + tip, 2.2)
+      toast(device.touch ? mode.label : 'CAMERA · ' + mode.label + tip, 2.2)
     }
     if (consume('rotate-left')) rotateView(1)
     if (consume('rotate-right')) rotateView(-1)
@@ -1793,7 +1825,7 @@ function loop(now) {
     const missionAction = missionActionLabel()
     const canTraverse = state.mode === 'foot' && !state.interior && !dialogueBlocking && !world.transitBusy && !missionWantsAction() && !pursuitBlocksControl()
     const skating = player.vehicle?.kind === 'skateboard' && !dialogueBlocking && !world.transitBusy
-    updateFootControls(canTraverse, ctx, skating)
+    updateFootControls(canTraverse, ctx, skating, dialogueBlocking, missionAction, aboveStreet)
     updateBoardInput(skating)
     if (canTraverse && !cam.reducedMotion) {
       for (const ride of world.vehicles) {
@@ -1809,7 +1841,6 @@ function loop(now) {
     setSecondLabel(state.mode === 'vehicle' ? controls?.second || 'BRAKE' : 'RUN')
     setCamLabel(getCameraMode().label.split(' ')[0] || 'CAM')
     els.exit?.classList.toggle('hidden', state.mode !== 'vehicle')
-    els.punch?.classList.toggle('hidden', !skating && state.mode !== 'foot' || dialogueBlocking || !!state.interior || aboveStreet)
     els.handbrake?.classList.toggle('hidden',state.mode !== 'vehicle' || player.vehicle?.riderVisible || dialogueBlocking)
     els.touchRoot?.classList.toggle('mounted', state.mode === 'vehicle')
     els.touchRoot?.classList.toggle('dialogue', dialogueBlocking)
@@ -1823,7 +1854,7 @@ function loop(now) {
     else if (rideSpeed > 3 && state.time - (world.mountedAt ?? -Infinity) > 3) world.cruising = true
     const hint = canTraverse && ctx.kind === 'none' ? loftHint(state.player, device.touch, input.padActive) : null
     setInteractionPrompt(dialogueBlocking || world.transitBusy || (device.touch && state.mode === 'vehicle') || world.cruising ? null : hint || movementPrompt(ctx))
-    els.action?.classList.toggle('hint', !dialogueBlocking && state.mode !== 'vehicle' && ctx.kind !== 'none')
+    els.action?.classList.toggle('hint', !device.touch && !dialogueBlocking && state.mode !== 'vehicle' && ctx.kind !== 'none')
 
     const keyboardAction = consume('action')
     const touchPrimary = consume('primary')
