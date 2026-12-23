@@ -6,7 +6,7 @@
 import { state, data, currentHour } from '../engine/state.js'
 import { makePed, animatePed } from '../gen/peds.js'
 import { queueDialogue } from './dialogue.js'
-import { earn } from './life.js'
+import { earn, lifeProfile } from './life.js'
 import {
   REGULARS_KEY, addFlag, addScore, emptyMemory, hasNews, memoryOf, offerFrom, postAt, readMemory, talkTo, writeMemory,
 } from './regulars-core.js'
@@ -22,11 +22,11 @@ let roomRoot = () => null
 let street = null
 
 const nyDay = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/New_York' })
-const facts = () => ({ day: nyDay(), hour: currentHour(), night: state.grade?.current === 'night', heat: state.compliance.tier, ...city() })
+const facts = () => ({ day: nyDay(), hour: currentHour(), night: state.grade?.current === 'night', heat: state.compliance.tier, gigs: lifeProfile().gigs, ...city() })
 
 function save() { try { storage()?.setItem(REGULARS_KEY, writeMemory(memory)) } catch {} }
 
-/** `facts()` adds what only the missions know: { completed, active }. `room(id)` finds a room's group. */
+/** `facts()` adds mission and venue progress. `room(id)` finds a room's group. */
 export function initRegulars({ scene, materials, atlas, facts: more, room }) {
   const config = data.regulars
   if (!config) return

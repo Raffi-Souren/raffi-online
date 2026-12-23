@@ -1,8 +1,23 @@
 {
-  "$comment": "The regulars: people with a place in the city, hours they keep and a memory of you. Original characters only; no real people. `look` is a body from population.json and `outfit.dye` tints its clothes (linear multipliers). `posts` run from hour `from` up to `to` on the city clock and may pass midnight; a post with `room` is indoors. `lines` are tried in order: the first that fits is said, once, unless it says `again`; those take turns. `when` can ask: met, metAtLeast, done / notDone (missions), during (the mission on now), night, hours, heat, newDay, flag / noFlag, score. `offers` are what they would do with you after a word that day.",
+  "$comment": "The regulars: people with a place in the city, hours they keep and a memory of you. Original characters only; no real people. `look` is a body from population.json and `outfit.dye` tints its clothes (linear multipliers). `posts` run from hour `from` up to `to` on the city clock and may pass midnight; a post with `room` is indoors. `lines` are tried in order: the first that fits is said, once, unless it says `again`; those take turns. `when` can ask: met, metAtLeast, done / notDone (missions), during (the mission on now), night, hours, heat, newDay, flag / noFlag, score, gigWins (by gig ID), playedPatio. `offers` are what they would do with you after a word that day.",
   "$story": "UNION ST STRUT was cut in the back room of B-Side Records in the summer of '77 by the block's own band, the Union Street Regulars: Ray on bass (Bea's father; the bass rode on his wagon's roof rack), Walt on keys (Lorna's husband; he wrote the part on their stoop), Otis on drums (the room was too small, so he played in the yard), Winston on organ, and Lonnie's mother Dolores on the horn (through the back door, so the neighbours could sleep). Tasha's aunt cut the scratches over it at the Bowl years later. The night the power went out across the city they played it in the street by headlights until morning. The master tape was never seen again. Six pressings are left, one part on each.",
   "talkRadius": 2.6,
   "people": [
+    {
+      "id": "nell", "name": "NELL", "accent": "#FFA669", "archetype": "commuter", "look": "rosa",
+      "outfit": { "dye": [0.72, 0.78, 0.68] },
+      "colors": { "shirt": "#445B60", "hair": "#443135", "skin": "#A26442" },
+      "posts": [{ "from": 0, "to": 24, "x": -408.35, "y": 0.22, "z": -181.1, "yaw": 1.15 }],
+      "offers": [{ "kind": "flyer-route", "label": "ROUTE", "prompt": "ROUTE · CASA ESTRELLA", "when": { "gigWins": { "flyer-drop": 1 } } }],
+      "lines": [
+        { "id": "patio", "when": { "gigWins": { "flyer-drop": 1 }, "playedPatio": true }, "say": ["Look who’s on the wall. Last time you were carrying the bill. Now you’re on it.", "My sister was at your set at Casa Estrella. She’s still asking me what you closed with."] },
+        { "id": "first-edition", "when": { "gigWins": { "flyer-drop": 1 }, "playedPatio": false }, "say": ["I put your copy up first. Everyone getting off the bus can see it.", "Ever play the patio at Casa Estrella? Give Marisol a minute on the decks and Mae’ll put your name up here."] },
+        { "id": "second-edition", "when": { "gigWins": { "flyer-drop": 2 } }, "say": ["New ink this time. I kept the last one for the kid upstairs. She’s papering her room in these."] },
+        { "id": "hello", "when": { "met": 0 }, "say": ["Nell. I keep the wall on Henry. Nothing goes up over a show that hasn’t happened yet.", "Ask Mae for Flyer Drop. I saved her a spot."] },
+        { "id": "stairs", "again": true, "say": ["My sister takes a photo of every poster. Same stoop, same angle, thirty years."] },
+        { "id": "rain", "again": true, "say": ["A little flour, a little water. One good rain and I get to start over."] }
+      ]
+    },
     {
       "id": "sol", "name": "SOL", "accent": "#FFCA62", "archetype": "commuter", "look": "dev",
       "outfit": { "dye": [1.14, 0.82, 0.65], "activity": "phone" },

@@ -111,7 +111,7 @@ import { initNewsstand, newsstandContext, updateNewsstand } from '../game/newsst
 import { initStorefronts, updateStorefronts, storefrontContext, storefrontsSnapshot } from '../game/storefronts.js'
 import { initShops, shopContext, openShop, hideShop, isShopOpen, updateShops, shopsSnapshot } from '../game/shops.js'
 import { initUpstate, rideTrain, digContext, dig, upstateSnapshot } from '../game/upstate.js'
-import { initDjGig, boothContext, startSet, endSet, isSetOpen, updateDjGig, djSnapshot } from '../game/dj-gig.js'
+import { initDjGig, boothContext, startSet, endSet, isSetOpen, updateDjGig, patioSets, djSnapshot } from '../game/dj-gig.js'
 import { boothView, clubContext, enterClub, leaveClub, playClub, updateClub, danceBeat } from '../game/club.js'
 import { liveFloor, initSetTime, isSetTimeOpen, updateSetTime, setTimeSnapshot, debugPlaySetTime, debugSetTimePress } from '../game/set-time.js'
 import { initLife, updateLife, coffeeContext, buyCoffee, lifeSnapshot, notePhoto, pay, payFine, walletCash } from '../game/life.js'
@@ -1034,7 +1034,10 @@ async function boot() {
   initSetTime()
   initLife({ collision, textArrived: setPhoneUnread })
   initLoftKeeper({ scene: gfx.scene, materials, atlas, canvas: els.canvas, render: renderView, onCall: () => { world.flockUntil = state.time + 9 } })
-  initGigs({ scene: gfx.scene, deliverRide: (archetype) => deliverVehicle(archetype, 'gig:' + archetype).error || null })
+  initGigs({
+    scene: gfx.scene, cityRoot: world.cityRoot, freeToRoute, patioSets,
+    deliverRide: (archetype) => deliverVehicle(archetype, 'gig:' + archetype).error || null,
+  })
   initPhoto({
     close: () => setPaused(false),
     gameCamera: () => cam.camera,
@@ -1269,7 +1272,7 @@ async function boot() {
   initFieldNotes({ unreadChanged: setNotesUnread })
   initRegulars({
     scene: gfx.scene, materials, atlas, room: (id) => interiorById(id)?.group,
-    facts: () => { const { active, completed } = missionSnapshot(); return { active, completed } },
+    facts: () => { const { active, completed } = missionSnapshot(); return { active, completed, patioSets: patioSets() } },
   })
   initDominoes()
   initNeighbors()
