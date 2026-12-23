@@ -13,6 +13,7 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
 import { chromium } from 'playwright'
+import { frameProbe } from './frame-probe.mjs'
 
 const base = process.env.RAFFI_WORLD_URL || 'http://127.0.0.1:3000/world/index.html'
 const out = process.env.RAFFI_SMOKE_OUT || '/tmp/raffi-world-graphics'
@@ -22,7 +23,7 @@ const browser = await chromium.launch({
   headless: true,
   args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
 })
-const report = { tiers: {}, auto: null }
+const report = { tiers: {}, auto: null, pacing: {} }
 const problems = []
 
 async function open(params) {
@@ -45,9 +46,12 @@ async function open(params) {
     window.__GFX__ = { state, gfx }
     window.RAFFI_WORLD.dismissDialogue()
   })
+  if (params.tier === 'low') report.launchToReadyMs = await page.evaluate(() => performance.now())
+  const settled = await frameProbe(page)
   // Let shadows, cascades and the first bloom chain settle in simulation time.
   const until = await page.evaluate(() => window.__GFX__.state.time + 1.5)
   await page.waitForFunction((until) => window.__GFX__.state.time >= until, until, { timeout: 180_000 })
+  report.pacing[params.tier || 'auto'] = await settled()
   return { context, page, complaints }
 }
 
@@ -107,14 +111,20 @@ try {
     const { page } = tiered
     const seen = tiered.complaints.length
     if (param !== 'low') {
+      const transition = await frameProbe(page)
       await page.evaluate((preset) => window.RAFFI_WORLD.setQuality(preset), param)
       // Shadows refresh at 30 Hz of game time and bloom is immediate, so a few
       // frames settle a switch; on a CPU renderer each High frame takes seconds.
       const until = await page.evaluate(() => window.__GFX__.state.time + 0.4)
       await page.waitForFunction((until) => window.__GFX__.state.time >= until, until, { timeout: 180_000 })
+      report.pacing[param] = await transition()
     }
     const complaints = tiered.complaints.slice(seen)
     const state = await snapshot(page)
+    if (param === 'high') state.cityPrograms = await page.evaluate(() => {
+      const { gfx } = window.__GFX__
+      return [...gfx.renderer.properties.get(gfx.materials.opaque).programs.values()].map(program => program.id)
+    })
     state.bytes = await picture(page, `tier-${param}`)
     state.complaints = complaints
     report.tiers[param] = state
@@ -141,9 +151,11 @@ try {
     const seen = tiered.complaints.length
     const depth = {}
     for (const preset of ['balanced', 'high']) {
+      const transition = await frameProbe(page)
       await page.evaluate((preset) => window.RAFFI_WORLD.setQuality(preset), preset)
       const until = await page.evaluate(() => window.__GFX__.state.time + 0.3)
       await page.waitForFunction((until) => window.__GFX__.state.time >= until, until, { timeout: 180_000 })
+      report.pacing['return-' + preset] = await transition()
       depth[preset] = await page.evaluate(() => {
         const { renderer, rt } = window.__GFX__.gfx
         const previous = renderer.getRenderTarget()
@@ -157,9 +169,10 @@ try {
     const cascades = await page.evaluate(() => {
       const { gfx } = window.__GFX__
       const props = gfx.renderer.properties.get(gfx.materials.opaque)
-      return { uniforms: !!props.uniforms?.CSM_cascades, maps: window.RAFFI_WORLD.getQuality().activeShadowMaps }
+      return { cityProgram: props.currentProgram.id, uniforms: !!props.uniforms?.CSM_cascades, maps: window.RAFFI_WORLD.getQuality().activeShadowMaps }
     })
     report.roundTrip = { ...cascades, depth, complaints: tiered.complaints.slice(seen) }
+    if (!report.tiers.high.cityPrograms.includes(cascades.cityProgram)) problems.push('Returning to High recompiled the city shader')
     if (!cascades.uniforms || cascades.maps.length !== 3 || report.roundTrip.complaints.length) problems.push('High → Balanced → High lost its cascades · ' + JSON.stringify(report.roundTrip))
   }
   // Use the actual camera and shutter so the lens and its depth input must

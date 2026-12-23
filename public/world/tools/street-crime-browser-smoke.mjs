@@ -9,6 +9,7 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
 import { chromium } from 'playwright'
+import { frameProbe } from './frame-probe.mjs'
 
 const url = new URL(process.env.RAFFI_WORLD_URL || 'http://127.0.0.1:3000/world/index.html')
 url.searchParams.set('debug', '1'); url.searchParams.set('tier', 'low'); url.searchParams.set('seed', 'FIXED'); url.searchParams.delete('auto')
@@ -166,10 +167,12 @@ try {
 
   // 3. A car beaten to a wreck: smoke, the bar under the speed, then the engine quits.
   await freshCar('crime-damage')
+  const impact = await frameProbe(page)
   const stages = await page.evaluate(() => [1, 2, 3, 4, 5].map(() => window.RAFFI_WORLD.crashCar(16).stage))
   report.damageStages = stages
   assert.equal(stages.at(-1), 'wrecked', JSON.stringify(stages))
   await wait(1)
+  report.heavyCollisions = await impact()
   const smoke = await page.evaluate(() => ({ ...window.RAFFI_WORLD.carDamage(), bar: !document.getElementById('car-health').hidden, stage: document.getElementById('car-health').dataset.stage }))
   report.smoke = smoke
   assert.ok(smoke.smoking > 0, 'no smoke from a wreck')
@@ -356,6 +359,38 @@ try {
   assert.equal(end.heat, 0)
   assert.equal(end.damage, .72)
   report.checks.push('Holding Gas from rest in a smoking sedan moves a commuter aside without a knockdown, Heat or damage')
+
+  // Restore the normal population after the single-pedestrian fixture.
+  // Stage a three-bar chase followed by an escape through an actual repaint
+  // bay. The full minute is wall time, with simulated time reported separately.
+  await page.evaluate(async () => {
+    const { gfx, atlas, state } = window.__CRIME__
+    const { initNpcSim } = await import('/world/game/npc-sim.js')
+    initNpcSim({ scene: gfx.scene, materials: gfx.materials, atlas, collision: window.RAFFI_WORLD.collision(), seed: state.seed })
+  })
+  const pursuit = await frameProbe(page)
+  await page.evaluate(() => window.RAFFI_WORLD.setComplianceTier(3, 30))
+  await page.waitForFunction(() => window.RAFFI_WORLD.pursuitSnapshot().active.some(actor => actor.kind === 'vehicle'), null, { timeout: 15000 })
+  await wait(1)
+  report.pursuit = await pursuit()
+  report.repaint = await page.evaluate(async () => {
+    const { data, car, state } = window.__CRIME__
+    const { updateCompliance } = await import('/world/game/compliance.js')
+    const { x, z } = data.world.repaintShops[0].at
+    Object.assign(car, { x, z, speed: 0, lateral: 0, angularVel: 0 })
+    car.mesh.position.set(x, 0, z)
+    Object.assign(state.player, { x, z, speed: 0 })
+    updateCompliance(1 / 60)
+    return { ...window.RAFFI_WORLD.complianceSnapshot(), phase: window.RAFFI_WORLD.pursuitSnapshot().phase }
+  })
+  assert.equal(report.repaint.heat, 0)
+  assert.equal(report.repaint.phase, 'idle')
+  assert.ok(report.repaint.clearCount > 0)
+  const afterEscape = await frameProbe(page)
+  await page.waitForTimeout(60_000)
+  report.afterEscape = await afterEscape()
+  assert.ok(report.afterEscape.count > 0 && report.afterEscape.gameSeconds > 0, 'the city stopped drawing after the escape')
+  report.checks.push('Repaint ends a three-bar pursuit and the city keeps drawing for a minute')
 
   assert.deepEqual(report.errors, [])
   console.log('Street crime browser passed: ' + report.checks.length + ' checks')

@@ -52,13 +52,6 @@ const harborReflection = { value: false }
 const rainFilm = { value: 0 }
 let csm = null
 let csmProjection = ''
-/**
- * Each new set of cascades gets its own shader program key. three keeps one
- * uniforms object per material and reuses a cached program for a known key,
- * so cascades rebuilt with the old key would draw with the uniforms the old
- * cascades' dispose() deleted, and crash.
- */
-let csmGeneration = 0
 const originalCacheKeys = new Map()
 const originalMaterialHooks = new Map()
 const lowLightUniforms = { uLowSun: { value: sunDirection }, uLowKey: { value: new THREE.Color(1, 1, 1) }, uLowFill: { value: new THREE.Color(0.65, 0.72, 0.85) } }
@@ -1002,7 +995,7 @@ function restrictCascadeCasters(cascades, index) {
   }
 }
 
-function updateCascades(camera) {
+export function updateCascades(camera) {
   const enabled = gfx.quality.csm && camera.isPerspectiveCamera && !state.interior
   if (!enabled) { removeCascades(); return false }
   if (!csm) {
@@ -1016,7 +1009,6 @@ function updateCascades(camera) {
       lightNear: 1, lightFar: 700, shadowBias: -0.000035,
     })
     csm.fade = true
-    csmGeneration++
     csm.updateFrustums()
     csm.lights.forEach((light, index) => {
       restrictCascadeCasters(csm, index)
@@ -1041,10 +1033,15 @@ function updateCascades(camera) {
     material.userData.preCSMHook = hook
     if (!originalCacheKeys.has(material)) originalCacheKeys.set(material, material.customProgramCacheKey)
     const baseKey = originalCacheKeys.get(material)
-    const generation = csmGeneration
-    material.customProgramCacheKey = () => baseKey.call(material) + ':csm' + generation
+    material.customProgramCacheKey = () => baseKey.call(material) + ':csm'
     csm.setupMaterial(material)
     const csmHook = material.onBeforeCompile
+    // r183 shares one live uniform set across this material's cached programs.
+    // CSM.dispose removes its entries, and cache hits bypass onBeforeCompile.
+    // Reconnect the current set to the new cascades before the next draw so
+    // every room exit or quality round trip can reuse the same street shader.
+    const uniforms = gfx.renderer.properties.get(material).uniforms
+    if (uniforms) csmHook({ uniforms })
     material.onBeforeCompile = (shader, renderer) => { hook?.(shader, renderer); csmHook(shader, renderer) }
     material.needsUpdate = true
   }
