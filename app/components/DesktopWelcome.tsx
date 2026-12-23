@@ -1,7 +1,7 @@
 "use client"
 
 import { useRef } from "react"
-import { FileText, FlaskConical, LoaderCircle, Minus, Newspaper, Pause, Play, UserRound, X } from "lucide-react"
+import { CarFront, FileText, FlaskConical, LoaderCircle, Minus, Newspaper, Pause, Play, UserRound, X } from "lucide-react"
 import { BADCOMPANY_MIXES } from "@/data/audio-library"
 import { RADIO_STATIONS, stationFor } from "@/data/radio-stations"
 import { NEWS_LANES, headlines } from "@/lib/news"
@@ -17,6 +17,7 @@ interface DesktopWelcomeProps {
   collapsed: boolean
   onCollapsedChange: (collapsed: boolean) => void
   onAbout: () => void
+  onWorld: () => void
   onResearch: () => void
   /** Opens today's edition, at a story when one was picked. */
   onNews: (storyId?: string) => void
@@ -43,7 +44,7 @@ function WelcomeListening() {
   return <span data-welcome-listening={listening} style={{ marginLeft: "auto", color: "#4b5563", fontSize: 10.5, fontWeight: 600, whiteSpace: "nowrap" }}>{listening} listening</span>
 }
 
-export default function DesktopWelcome({ collapsed, onCollapsedChange: setCollapsed, onAbout, onResearch, onNews, onScores, onDismiss }: DesktopWelcomeProps) {
+export default function DesktopWelcome({ collapsed, onCollapsedChange: setCollapsed, onAbout, onWorld, onResearch, onNews, onScores, onDismiss }: DesktopWelcomeProps) {
   const titleRef = useRef<HTMLButtonElement>(null)
   const { currentTrack, isPlaying, isLoading, needsTap, error, setPlaylist, playTrack, togglePlay, onAir, goLive, retryTrack } = useAudio()
   const { reducedMotion } = useMotionPreference()
@@ -88,10 +89,13 @@ export default function DesktopWelcome({ collapsed, onCollapsedChange: setCollap
   const linkStyle = {
     display: "inline-flex",
     alignItems: "center",
-    gap: 6,
+    flexDirection: "column",
+    justifyContent: "center",
+    flex: 1,
+    gap: 2,
     minHeight: 44,
     border: 0,
-    padding: "0 9px",
+    padding: "0 2px",
     background: "transparent",
     color: "#21487f",
     cursor: "pointer",
@@ -323,17 +327,31 @@ export default function DesktopWelcome({ collapsed, onCollapsedChange: setCollap
         </div>
         {/* Status bar, as at the foot of any XP window. */}
         <div style={{ display: "flex", alignItems: "stretch", borderTop: "1px solid #d4d0c8", background: "linear-gradient(180deg, #f4f2ea, #e6e3d8)", boxShadow: "inset 0 1px 0 #ffffff" }}>
-          <button type="button" onClick={() => onNews()} className={linkClass} style={{ ...linkStyle, flex: 1, justifyContent: "center" }}>
+          <button
+            type="button"
+            onClick={onWorld}
+            aria-label="Drive Brooklyn in Raffi World"
+            title="Explore Brooklyn on foot or by car"
+            className={linkClass}
+            style={{ ...linkStyle, flex: "0 0 37%", flexDirection: "row", gap: 5, color: "#18471b", background: "linear-gradient(#f6fff0, #cce7b9)", boxShadow: "inset 0 1px #fff, inset -1px 0 #a7bc96" }}
+          >
+            <CarFront size={18} aria-hidden="true" />
+            <span style={{ display: "grid", gap: 2, textAlign: "left", lineHeight: 1.1 }}>
+              <strong>Raffi World</strong>
+              <span style={{ fontSize: 10.5 }}>Drive Brooklyn</span>
+            </span>
+          </button>
+          <button type="button" onClick={() => onNews()} className={linkClass} style={linkStyle}>
             <Newspaper size={14} aria-hidden="true" />
             News
           </button>
           <span aria-hidden="true" style={{ width: 1, margin: "8px 0", background: "#b9b5aa", boxShadow: "1px 0 0 #ffffff" }} />
-          <button type="button" onClick={() => { setCollapsed(true); onResearch() }} className={linkClass} style={{ ...linkStyle, flex: 1, justifyContent: "center" }}>
+          <button type="button" onClick={() => { setCollapsed(true); onResearch() }} className={linkClass} style={linkStyle}>
             <FlaskConical size={14} aria-hidden="true" />
             Research
           </button>
           <span aria-hidden="true" style={{ width: 1, margin: "8px 0", background: "#b9b5aa", boxShadow: "1px 0 0 #ffffff" }} />
-          <button type="button" onClick={onAbout} className={linkClass} style={{ ...linkStyle, flex: 1, justifyContent: "center" }}>
+          <button type="button" onClick={onAbout} className={linkClass} style={linkStyle}>
             <UserRound size={14} aria-hidden="true" />
             About
           </button>

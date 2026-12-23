@@ -45,7 +45,7 @@ const DESKTOP_SHORTCUTS = [
   { action: "about", icon: "👤", label: "ABOUT", description: "Who’s behind this desktop" },
   { action: "news", icon: "📰", label: "NEWS", description: "Today’s edition" },
   { action: "ipod", icon: "🎧", label: "iPod", description: "Mixes & music" },
-  { action: "games", icon: "🎮", label: "GAMES", description: "Pick up and play" },
+  { action: "games", icon: "🎮", label: "GAMES", description: "Drive Brooklyn in Raffi World or play a quick game" },
   { action: "lab", icon: "🧪", label: "LAB", description: "Projects, experiments & papers" },
   { action: "blogroll", icon: "🌐", label: "BLOGROLL", description: "Sites and people worth a visit" },
   { action: "notes", icon: "📝", label: "NOTES", description: "My writing, papers & talks, plus Night School" },
@@ -570,6 +570,7 @@ export default function Home() {
               onCollapsedChange={changeWelcomeCollapsed}
               onDismiss={dismissWelcome}
               onAbout={() => openWindow("about")}
+              onWorld={() => openWindow("world")}
               onResearch={() => openWindow("lab", "architecture-studio")}
               onNews={(storyId) => {
                 if (storyId) setNewsFocus((previous) => ({ id: storyId, request: (previous?.request ?? 0) + 1 }))

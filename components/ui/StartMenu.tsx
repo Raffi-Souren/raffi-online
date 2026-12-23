@@ -43,7 +43,7 @@ export default function StartMenu({ isOpen, onClose, onOpenWindow, onShowWelcome
     { icon: "👤", label: "About", description: "Who’s behind this desktop", action: () => onOpenWindow("about") },
     { icon: "📰", label: "News", description: "Today’s edition", action: () => onOpenWindow("news") },
     { icon: "🎧", label: "iPod", description: "Mixes & music", action: () => onOpenWindow("ipod") },
-    { icon: "🎮", label: "Games", description: "Pick up and play", action: () => onOpenWindow("games") },
+    { icon: "🎮", label: "Games", description: "Raffi World & arcade games", action: () => onOpenWindow("games") },
     { icon: "🧪", label: "Lab", description: "Projects, experiments & papers", action: () => onOpenWindow("lab") },
     { icon: "🌐", label: "Blogroll", description: "Sites and people worth a visit", action: () => onOpenWindow("blogroll") },
     { icon: "📝", label: "Notes", description: "Writing, research & talks", action: () => onOpenWindow("notes") },

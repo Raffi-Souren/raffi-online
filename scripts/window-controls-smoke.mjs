@@ -354,6 +354,12 @@ try {
           await page.goto(base, { waitUntil: "domcontentloaded" })
           await page.locator('[data-welcome-headlines="ready"]').waitFor({ state: "attached" })
           assert.equal(await page.locator(".welcome-headline:visible").count(), w === 320 ? 1 : 3)
+          const drive = page.getByRole("button", { name: "Drive Brooklyn in Raffi World", exact: true })
+          assert.ok(await drive.evaluate(button => {
+            const rect = button.getBoundingClientRect()
+            return rect.height >= 44 && button.scrollWidth <= button.clientWidth &&
+              button.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2))
+          }), "World must be directly reachable from the welcome card")
           // Return from an app to reveal the block with the card still expanded.
           await page.locator('[data-desktop-app="about"] button').click()
           const about = shell(page, "about")
