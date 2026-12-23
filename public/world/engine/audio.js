@@ -2,6 +2,7 @@
  * The audio clock schedules ahead of rendering. No downloaded recordings.
  */
 import { data, state, bus, clamp } from './state.js'
+import { isOnRoad } from '../gen/roads.js'
 import { createFootsteps } from './footsteps.js'
 import { createDriveVoices } from './drive-audio.js'
 import { createStreetVoices } from './street-audio.js'
@@ -557,6 +558,11 @@ function walking() {
     && (!move || (move.grounded && move.phase === 'ground' && !move.sliding && !move.roll))
 }
 
+// Share the exact curb line used by the road builder. Query it once per
+// contact rather than guessing from the car's last wheel sample.
+let footstepRoads = null
+export function setFootstepRoads(graph) { footstepRoads = graph }
+
 function playFootstep(foot) {
   // Distance and rig contacts can straddle a frame. This gap is shorter
   // than a real sprint step and stops a late contact sounding twice.
@@ -565,7 +571,8 @@ function playFootstep(foot) {
   const room = state.interior?.id
   const deck = state.player.traversal?.surface
   const steel = !room && (deck === 'escape' || deck === 'scaffold')
-  const surface = steel ? 'metal' : steps.surfaces[room] || steps.defaultSurface
+  const asphalt = !room && !steel && footstepRoads && isOnRoad(footstepRoads, state.player.x, state.player.z)
+  const surface = steel ? 'metal' : asphalt ? 'asphalt' : steps.surfaces[room] || steps.defaultSurface
   const variation = stepVariation(footfalls, { speed: state.player.speed, foot, runSpeed: steps.runSpeed })
   // Feathering the stick should sound lighter than a full walking stride.
   variation.gain *= .55 + .45 * Math.min(1, state.player.speed / 2.3)

@@ -37,7 +37,7 @@ test('one planted foot makes one sound, even when the animation arrives late', a
   globalThis.document = { hidden: false }
   t.mock.method(globalThis, 'setInterval', () => 0)
   const { data, state, bus } = await import('../engine/state.js')
-  const { unlockAudio, updateAudio, audioSnapshot, setVolume, toggleMute } = await import('../engine/audio.js')
+  const { unlockAudio, updateAudio, audioSnapshot, setVolume, toggleMute, setFootstepRoads } = await import('../engine/audio.js')
   for (const name of ['vehicles', 'radio']) data[name] = JSON.parse(readFileSync(new URL('../data/' + name + '.json', import.meta.url)))
   await unlockAudio()
   updateAudio()
@@ -96,13 +96,27 @@ test('one planted foot makes one sound, even when the animation arrives late', a
   setVolume(0)
   advance(2); step()
   assert.equal(sources.length, start + 4)
+  setVolume(1)
+  state.interior = null
+  p.traversal.surface = null
+  p.z = 5
+  setFootstepRoads({ segments: [{ horizontal:true, ax:-100, bx:100, az:5, halfWidth:3 }] })
+  advance(.6)
+  step('r')
+  assert.equal(audioSnapshot().footstepSurface, 'asphalt')
+  const tread = sources.at(-1).buffer.getChannelData(0)
+  p.z = 8.1
+  advance(0)
+  step('l')
+  assert.equal(audioSnapshot().footstepSurface, 'concrete')
+  assert.notDeepEqual(tread, sources.at(-1).buffer.getChannelData(0))
 })
 
 test('separate heel and sole, bounded tails and genuinely different takes on each surface', async () => {
   const { renderFootstep, SAMPLE_RATE } = await import('../engine/footsteps.js')
   const rms = samples => Math.sqrt(samples.reduce((n, s) => n + s * s, 0) / samples.length)
   const peaks = []
-  for (const surface of ['concrete', 'grass', 'metal', 'wood']) {
+  for (const surface of ['concrete', 'grass', 'metal', 'wood', 'asphalt']) {
     let walk = 0, run = 0
     for (let take = 0; take < 6; take++) {
       for (const running of [false, true]) {

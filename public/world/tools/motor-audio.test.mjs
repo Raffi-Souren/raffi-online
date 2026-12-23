@@ -1,6 +1,23 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
+import { skidSound } from '../engine/audio-core.js'
+
+test('a sliding tire needs ground speed and changes tone with grip and surface', () => {
+  const wheel = Object.freeze({ speed: 22, slip: .88 })
+  const road = skidSound({}, wheel, 0)
+  const sidewalk = skidSound({}, wheel, 0, 1)
+  const scrub = skidSound({}, { ...wheel, slip: .48 }, 0)
+  for (const car of [{ speed: 0, slip: 1 }, { speed: 28, slip: .42 }]) {
+    const quiet = skidSound({}, car, 0)
+    assert.equal(quiet.gain + quiet.toneGain, 0)
+  }
+  assert.ok(skidSound({}, { speed: 0, lateral: -6, slip: 1 }, 0).gain > 0, 'sideways speed counts')
+  assert.ok(road.gain > scrub.gain && road.toneGain > scrub.toneGain && road.toneHz > scrub.toneHz)
+  assert.ok(road.toneGain > sidewalk.toneGain && road.hz < sidewalk.hz, 'rougher concrete, less ringing')
+  assert.ok(road.toneHz < road.hz && road.toneHz !== skidSound({}, wheel, .1).toneHz)
+  assert.deepEqual(road, skidSound({}, { ...wheel, speed: -22 }, 0))
+})
 
 // Observe the Web Audio targets. No audio clock or device is needed.
 test('the live pedal opens the engine filter and one contact voice follows the tires and board', async t => {
@@ -56,6 +73,8 @@ test('the live pedal opens the engine filter and one contact voice follows the t
   assert.equal(twin.frequency.value - hz, data.vehicles.archetypes['coupe-sport'].sound.throttleHz)
   assert.equal(filter.frequency.value - cutoff, 180)
   assert.ok(tire.output.gain.value > 0)
+  const resonance = nodes.find(n => n.type === 'bandpass' && n.Q.value > 30)
+  assert.ok(resonance.output.gain.value > 0 && resonance.frequency.value < tire.frequency.value)
   const crank = nodes.find(n => n.wave)
   const exhaust = crank.output.output.gain
   assert.ok(crank.wave.real.some(v => v !== 0))
@@ -68,6 +87,7 @@ test('the live pedal opens the engine filter and one contact voice follows the t
   updateAudio({ vehicle })
   assert.equal(tire.output.gain.value, 0)
   assert.equal(exhaust.value, 0)
+  assert.equal(resonance.output.gain.value, 0)
   state.paused = false
   updateAudio({ vehicle })
   assert.ok(tire.output.gain.value > 0)
@@ -99,6 +119,7 @@ test('the live pedal opens the engine filter and one contact voice follows the t
   updateAudio({ vehicle: board })
   assert.equal(filter.output.gain.value, 0)
   assert.equal(tire.frequency.value, 380)
+  assert.equal(resonance.output.gain.value, 0)
   assert.ok(tire.output.gain.value > 0)
   board.boardAirborne = true
   updateAudio({ vehicle: board })

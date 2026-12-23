@@ -97,7 +97,7 @@ import { chaseNoise,
 } from '../game/pursuit.js'
 import { initDebug, updateDebugCamera, updateDebugReadout, debugState, exposeAuditApi } from './debug.js'
 import { updateOpaqueFogCull } from './cull-opaque.js'
-import { unlockAudio, updateAudio, setAudioActive, audioBeat, audioSnapshot, toggleMute, playSfx, setHostMusicPlaying, requestMusicFocus, resetAudioTransport, getVolume, getOutputVolume, setVolume } from './audio.js'
+import { setFootstepRoads, unlockAudio, updateAudio, setAudioActive, audioBeat, audioSnapshot, toggleMute, playSfx, setHostMusicPlaying, requestMusicFocus, resetAudioTransport, getVolume, getOutputVolume, setVolume } from './audio.js'
 import { hostPlaysStation } from './audio-core.js'
 import { initWorldMap, showWorldMap, hideWorldMap, isWorldMapOpen } from '../game/world-map.js'
 import { initCheats, showCheats, hideCheats, cheatsOpen } from '../game/cheats.js'
@@ -430,7 +430,7 @@ const transport = { time: 0, beat: 0, bar: 0, phase: 0 }
 function streetNoise() {
   const noise = chaseNoise()
   for (const ride of world.vehicles) {
-    if (ride.traffic && !ride.occupied && ride.mesh.visible && ride.damage < 1 &&
+    if ((ride.traffic || ride.coastingOut) && !ride.occupied && ride.mesh.visible && ride.damage < 1 &&
         Math.abs(ride.x - state.player.x) < 46 && Math.abs(ride.z - state.player.z) < 46) noise.cars.push(ride)
   }
   const rival = hicks?.streets?.rivalCar()
@@ -1005,6 +1005,7 @@ async function boot() {
     grade: state.grade.current,
   })
   world.graph = built.graph
+  setFootstepRoads(world.graph)
   world.districts = built.districts
   world.cityRoot = built.root
   world.fogCards = built.fogCards

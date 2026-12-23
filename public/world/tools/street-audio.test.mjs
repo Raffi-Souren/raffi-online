@@ -145,3 +145,34 @@ test('a heavy crash moves the body first, then sheds material after the initial 
   assert.ok(layers.some(l => l.type === 'noise' && (l.delay || 0) < .004 && l.bpf > 1000), 'sharp leading edge')
   assert.ok(layers.some(l => l.type === 'noise' && l.delay > .38), 'late debris')
 })
+
+test('street skids follow the sliding car, including a shunted cab with zero engine speed', () => {
+  const context = fakeContext(), update = createStreetVoices(context, {}, { kind: 'out' })
+  const built = context.made.length
+  const ear = { x: 0, z: 0, yaw: 0 }
+  const cab = { id: 'cab', traffic: true, x: 8, z: 0, yaw: 0, speed: 0, mesh: { userData: { vx: 7, vz: 0 } } }
+  const idler = { id: 'near', x: -3, z: 0, speed: 0 }
+  const step = (time, car, options) => update({ ear, sirens: [], cars: [idler, car] }, { time, now: time, level: 1, ...options })
+  const tone = context.made.find(n => n.kind === 'filter' && n.Q.value > 30)
+  const edge = context.made.find(n => n.kind === 'filter' && n.type === 'bandpass' && n.Q.value > 5 && n !== tone)
+  step(0, cab)
+  assert.ok(tone.to.gain.value > 0 && edge.to.gain.value > 0)
+  assert.ok(tone.to.to.pan.value < -.5 && edge.to.to.pan.value < -.5, 'the engine is nearer on the other side')
+  step(.02, { ...cab, yaw: Math.PI / 2 })
+  assert.equal(tone.to.gain.value + edge.to.gain.value, 0, 'rolling in line with the wheels')
+
+  const ride = { id: 'coasting', x: -4, z: 5, coastingOut: true, speed: 20, slip: .9 }
+  for (let i = 0; i < 20; i++) step(.1 + i / 60, { ...ride, z: ride.z + (20 - i) / 3 })
+  step(.5, ride)
+  const approaching = tone.frequency.value, near = edge.to.gain.value
+  assert.ok(near > 0 && tone.to.to.pan.value > 0)
+  step(.5, ride, { dialogue: true })
+  assert.ok(edge.to.gain.value < near * .6)
+  step(.5, ride, { vehicle: { kind: 'car' } })
+  assert.ok(edge.to.gain.value < near, 'less high end through the cabin')
+  for (let i = 1; i <= 20; i++) step(.5 + i / 60, { ...ride, z: ride.z + i / 3 })
+  assert.ok(tone.frequency.value < approaching && edge.to.gain.value < near)
+  step(1, ride, { level: 0 })
+  assert.equal(tone.to.gain.value + edge.to.gain.value, 0)
+  assert.equal(context.made.length, built)
+})

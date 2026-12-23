@@ -1,6 +1,6 @@
 /** The driver's car. Build the graph once at unlock, including the shift and
  * lift sounds. No samples, per-cylinder timers or node creation on a drive. */
-import { driveSound, skateContactSound, tireSqueal, vehicleMotorSignature } from './audio-core.js'
+import { driveSound, skateContactSound, skidSound, vehicleMotorSignature } from './audio-core.js'
 
 // Relative exhaust pressure at each firing in one four-stroke cycle. Different
 // paths to the tailpipe accent alternate banks. Model the uneven pulse train
@@ -53,7 +53,7 @@ export function createDriveVoices(context, noise, output, vehicles, skateSfx) {
     source.loop = true
     source.connect(layer.filter)
     source.start()
-    return layer
+    return { ...layer, source }
   }
   const oscillator = (to, wave) => {
     const node = context.createOscillator()
@@ -78,6 +78,10 @@ export function createDriveVoices(context, noise, output, vehicles, skateSfx) {
     for (const [id, bank] of Object.entries(banks)) waves.set(id, exhaustWave(context, bank))
   }
   const contact = hiss(1800, vehicles?.player?.tireSqueal?.noiseQ ?? 7.5, 1)
+  // A narrow band of the same contact noise rings like rubber without
+  // an oscillator holding a pure note over the engine.
+  const resonance = voice('bandpass', 920, 44)
+  contact.source.connect(resonance.filter)
   const road = hiss(300, .72, .83)
   const intake = hiss(960, 1.4, 1.13)
   const shift = hiss(135, .9, .67)
@@ -89,7 +93,7 @@ export function createDriveVoices(context, noise, output, vehicles, skateSfx) {
   const body = oscillator(knock, 'sine')
   const joints = gain(road.level.gain)
   const seams = oscillator(joints, 'sawtooth')
-  const layers = [motor, exhaust, contact, road, intake, shift, tread]
+  const layers = [motor, exhaust, contact, resonance, road, intake, shift, tread]
   let last = null, family = null
   const set = (param, target, now, tau) => param.setTargetAtTime(target, now, tau)
 
@@ -142,10 +146,14 @@ export function createDriveVoices(context, noise, output, vehicles, skateSfx) {
     set(tread.level.gain, car ? mix * sound.scrub * (.052 + .17 * (vehicle.slip || 0)) : 0, now, .03)
 
     // Reuse the contact filter for urethane and trucks on a grind rail.
-    const tire = board ? skateContactSound(skateSfx, vehicle) : tireSqueal(vehicles?.player?.tireSqueal, vehicle.slip)
+    const tire = board ? skateContactSound(skateSfx, vehicle) : skidSound(vehicles?.player?.tireSqueal, vehicle, time, pavement)
     set(contact.filter.frequency, tire.hz, now, .04)
     set(contact.filter.Q, tire.q, now, .025)
-    set(contact.level.gain, vehicle.kind === 'scooter' ? 0 : mix * tire.gain, now, board ? .012 : .035)
+    // Spin up promptly. Leave a short tail as the tires regain purchase.
+    const ease = !car ? .012 : tire.gain ? .02 : .058
+    set(contact.level.gain, vehicle.kind === 'scooter' ? 0 : mix * tire.gain, now, ease)
+    if (car) set(resonance.filter.frequency, tire.toneHz, now, .021)
+    set(resonance.level.gain, car ? mix * tire.toneGain : 0, now, ease)
     last = { vehicle, sound }
   }
 }
