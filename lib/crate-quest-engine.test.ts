@@ -4,10 +4,12 @@ import {
   canWalkCrateQuest,
   createCrateQuest,
   CRATE_QUEST_SPEED,
+  encodeQuestCheckpoint,
   interactCrateQuest,
   nearbyQuestEntity,
   QUEST_ENTITIES,
   QUEST_RECORDS,
+  restoreQuestCheckpoint,
   startCrateQuest,
   tickCrateQuest,
   type CrateQuestState,
@@ -136,4 +138,67 @@ test("dialogue and completion freeze movement, diagonal speed is normalized, and
   assert.equal(fresh.phase, "intro")
   assert.deepEqual(fresh.records, [])
   assert.equal(fresh.courtyardTip, false)
+})
+
+test("refresh keeps the bag, Milo's clue and the exact walking position without repeating dialogue", () => {
+  const game = createCrateQuest()
+  assert.equal(encodeQuestCheckpoint(game), null)
+  startCrateQuest(game)
+  visit(game, "peak-bin")
+  const before = JSON.stringify(game)
+  const saved = encodeQuestCheckpoint(game)
+  assert.ok(saved)
+  assert.equal(JSON.stringify(game), before)
+  assert.equal(saved.includes(game.dialogue!.text), false)
+  const resumed = restoreQuestCheckpoint(saved)
+  assert.ok(resumed)
+  assert.deepEqual({ ...resumed }, { ...game, phase: "playing", dialogue: null })
+  interactCrateQuest(resumed)
+  assert.match(resumed.dialogue!.text, /already packed/)
+  assert.deepEqual(resumed.records, ["peak"])
+  closeDialogue(resumed)
+  visit(resumed, "milo")
+  const tipped = restoreQuestCheckpoint(encodeQuestCheckpoint(resumed))
+  assert.ok(tipped?.courtyardTip)
+  visit(tipped, "yard-bin")
+  closeDialogue(tipped)
+  visit(tipped, "warmup-bin")
+  const packed = restoreQuestCheckpoint(encodeQuestCheckpoint(tipped))
+  assert.ok(packed)
+  assert.deepEqual(packed.records, ["peak", "closer", "warmup"])
+  assert.equal(packed.phase, "playing", "a full bag still needs Mara")
+  visit(packed, "mara")
+  const won = restoreQuestCheckpoint(encodeQuestCheckpoint(packed))
+  assert.equal(won?.phase, "complete")
+  assert.deepEqual(won, packed)
+})
+
+test("a checkpoint rejects bad storage, blocked positions and invented progress", () => {
+  const game = createCrateQuest()
+  startCrateQuest(game)
+  tickCrateQuest(game, 0.035, -1, 0)
+  const raw = encodeQuestCheckpoint(game)
+  assert.ok(raw)
+  assert.deepEqual(restoreQuestCheckpoint(raw), game)
+  const saved = JSON.parse(raw)
+  const overflow = JSON.stringify({ ...saved, elapsed: "huge" }).replace('"huge"', "1e999")
+  for (const invalid of [null, "", "{", "null", "[]", "true", "{}", overflow]) {
+    assert.equal(restoreQuestCheckpoint(invalid), null)
+  }
+  for (const patch of [
+    { version: 0 }, { phase: "paused" }, { phase: "complete" }, { elapsed: -1 }, { courtyardTip: 1 },
+    { player: null }, { records: "peak" }, { records: ["forged"] }, { records: ["warmup", "warmup"] },
+    { records: ["closer"], courtyardTip: false },
+    { records: ["warmup", "peak", "closer"], courtyardTip: true, phase: "complete" },
+  ]) {
+    assert.equal(restoreQuestCheckpoint(JSON.stringify({ ...saved, ...patch })), null)
+  }
+  for (const patch of [
+    { x: "14.5" }, { y: -10 }, { stride: -1 }, { facing: "sideways" }, { x: 14.5, y: 18.5 },
+    { x: 14.5, y: 13.5 }, { x: 3.5, y: 4.5 }, { x: 4.5, y: 7.5 }, { x: 1.1, y: 12.5 },
+  ]) {
+    assert.equal(restoreQuestCheckpoint(JSON.stringify({ ...saved, player: { ...saved.player, ...patch } })), null)
+  }
+  assert.equal(encodeQuestCheckpoint({ ...game, elapsed: NaN }), null)
+  assert.equal(encodeQuestCheckpoint({ ...game, records: ["peak", "peak"] }), null)
 })

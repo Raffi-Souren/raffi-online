@@ -172,3 +172,57 @@ export function interactCrateQuest(state: CrateQuestState) {
   }
   state.phase = "dialogue"
 }
+
+function questObject(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value)
+}
+
+function questCounter(value: unknown): value is number {
+  return typeof value === "number" && value >= 0 && value <= Number.MAX_SAFE_INTEGER
+}
+
+/** Copy only durable progress. Use the same collision and interaction rules as live play. */
+function questProgress(value: unknown): Omit<CrateQuestState, "dialogue"> | null {
+  if (!questObject(value)) return null
+  const { phase, player, records, courtyardTip, elapsed } = value
+  if ((phase !== "playing" && phase !== "complete") || !questObject(player)) return null
+  const { x, y, facing, stride } = player
+  if (typeof x !== "number" || typeof y !== "number" || !canWalkCrateQuest(x, y)) return null
+  if (facing !== "up" && facing !== "down" && facing !== "left" && facing !== "right") return null
+  if (!questCounter(elapsed) || !questCounter(stride) || typeof courtyardTip !== "boolean") return null
+  if (!Array.isArray(records) || records.length > QUEST_RECORDS.length) return null
+  const bag: QuestRecord[] = []
+  for (const id of records) {
+    if (!QUEST_RECORDS.some(record => record.id === id) || bag.includes(id)) return null
+    if (id === "closer" && !courtyardTip) return null
+    bag.push(id)
+  }
+  const progress: Omit<CrateQuestState, "dialogue"> = {
+    phase, player: { x, y, facing, stride }, records: bag, courtyardTip, elapsed,
+  }
+  if (phase === "complete") {
+    if (bag.length !== QUEST_RECORDS.length) return null
+    const contact = nearbyQuestEntity({ ...progress, phase: "playing", dialogue: null })
+    if (contact?.kind !== "collector") return null
+  }
+  return progress
+}
+
+export function encodeQuestCheckpoint(game: CrateQuestState): string | null {
+  // Interactions award the record or clue before the message opens.
+  const progress = questProgress(game.phase === "dialogue" ? { ...game, phase: "playing" } : game)
+  return progress ? JSON.stringify({ version: 1, ...progress }) : null
+}
+
+export function restoreQuestCheckpoint(raw: string | null): CrateQuestState | null {
+  if (!raw || raw.length > 1024) return null
+  let saved: unknown
+  try {
+    saved = JSON.parse(raw)
+  } catch {
+    return null
+  }
+  if (!questObject(saved) || saved.version !== 1) return null
+  const progress = questProgress(saved)
+  return progress ? { ...progress, dialogue: null } : null
+}
