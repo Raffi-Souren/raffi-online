@@ -674,6 +674,9 @@ export function formatObjective(run, templates = {}) {
     const total = run.route.points.length
     const done = run.completedPointIndexes.length
     if (run.avoid) return withClock(run.pastSensors ? 'PATCH THE TAPE' : 'FOLLOW GOLD · AVOID X')
+    if (run.mission.id === 'deal-clock') {
+      return withClock('DRIVE TO ' + run.route.points[done].label + ' · ' + done + '/' + total + ' DROPS')
+    }
     if (run.mission.id === 'yard-run') return withClock(done ? 'DELIVERY ' + done + '/' + (total - 1) : 'PICK UP THE GEAR')
     if (run.mission.id === 'blackout') {
       // The last stop is a set, not a sixth relay.

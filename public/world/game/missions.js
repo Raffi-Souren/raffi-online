@@ -651,7 +651,8 @@ function pointToNextStop() {
     : next.kind === 'escort'
       ? (run.escortWaiting ? 'YOUR CAR' : run.escortBoarded ? 'DROP OFF' : 'PICK UP')
       : (run.mission.name + ' · STOP ' + (run.completedPointIndexes.length + 1))
-  const destination = run.mission.id === 'blackout' ? next.point.prompt : null
+  const destination = run.mission.id === 'blackout' ? next.point.prompt
+    : run.mission.id === 'deal-clock' ? 'STOP ' + (run.completedPointIndexes.length + 1) + ' · ' + next.point.label : null
   setWaypoint(next.point, run.avoid ? 'TAPE ROOM' : destination || label)
   updateObjectiveLine()
 }
