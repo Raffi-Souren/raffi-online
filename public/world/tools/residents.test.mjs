@@ -55,14 +55,38 @@ test('distance controls gait, reading is for stops and reduced motion keeps idle
 })
 
 // Run the authored clip and skeleton in Node. Pixel decoding belongs to the browser smoke.
-async function idleRig() {
-  const bytes = await readFile(new URL('../assets/population/mae-near.glb', import.meta.url))
+async function loadRig(file) {
+  const bytes = await readFile(new URL('../assets/population/' + file, import.meta.url))
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
   loader.register(parser => ({
     name: 'test-texture',
     beforeRoot() { parser.loadTextureImage = () => Promise.resolve(new THREE.Texture()) },
   }))
-  const { scene, animations } = await loader.parseAsync(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length), '')
+  return loader.parseAsync(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length), '')
+}
+
+test('Performance residents leave the T-pose on their first visible frame, then sample at 12 Hz', async t => {
+  const catalog = JSON.parse(await readFile(new URL('../data/population.json', import.meta.url), 'utf8'))
+  t.mock.method(globalThis, 'fetch', async () => Response.json(catalog))
+  const scene = new THREE.Scene(), actor = new THREE.Group()
+  actor.userData = { ...seed(0), rig: 'biped', appearanceId: 'ari' }
+  scene.add(actor)
+  const template = await loadRig('ari-far.glb')
+  const cast = await createNearCharacters(scene, { tier: 'performance', loadTemplate: async () => template })
+  t.after(() => cast.dispose())
+  const frame = () => cast.update(1 / 60, { player: { x: 0, z: 5 }, seed: 'FIXED' })
+  frame()
+  await new Promise(resolve => setImmediate(resolve))
+  assert.equal(frame().far, 1)
+  const hand = side => scene.getObjectByName('hand_' + side).getWorldPosition(new THREE.Vector3())
+  const span = hand('l').distanceTo(hand('r'))
+  assert.ok(span < .8, 'first frame has outstretched arms at ' + span + ' m')
+  assert.equal(frame().mixerUpdates, 0)
+  assert.equal(Array.from({ length: 5 }, () => frame().mixerUpdates).reduce((a, b) => a + b), 1)
+})
+
+async function idleRig() {
+  const { scene, animations } = await loadRig('mae-near.glb')
   scene.animations = animations
   const mixer = new THREE.AnimationMixer(scene)
   mixer.clipAction(animations.find(clip => clip.name === 'idle')).play()

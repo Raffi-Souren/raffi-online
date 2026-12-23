@@ -175,6 +175,26 @@ test('a diagonal walk stays on one line while the lens eases round behind it', t
   assert.equal(cam.heldBasis, null)
 })
 
+test('opening a menu arms Rewind without putting a replay notice on the street', async t => {
+  const { scene, world } = street(t)
+  const { initHud } = await import('../game/hud.js')
+  const { initReplay, beginRecordingRun, endRecordingRun, disposeReplay } = await import('../game/replay.js')
+  globalThis.document = { getElementById: () => null }
+  t.after(() => { disposeReplay(); delete globalThis.document })
+  const toast = { textContent: '', classList: { add() {} } }, rewindBtn = {}
+  initHud({ toast })
+  initReplay({ scene, materials, collision: world, atlas, seed: 'FIXED', elements: { rewindBtn } })
+  beginRecordingRun()
+  assert.equal(endRecordingRun({ silent: true }), false)
+  assert.equal(rewindBtn.disabled, true)
+  assert.equal(toast.textContent, '')
+  beginRecordingRun()
+  for (let i = 0; i < 120; i++) updateNpcSim(dt)
+  assert.equal(endRecordingRun({ silent: true }), true)
+  assert.equal(rewindBtn.disabled, false)
+  assert.equal(toast.textContent, '')
+})
+
 test('32 desktop walkers, 16 on phones, extra routes wake locally and clear on reset', t => {
   const { scene, world } = street(t)
   const setup = desktop => initNpcSim({ scene, desktop, materials, atlas, collision: world, seed: 'FIXED' })

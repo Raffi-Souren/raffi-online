@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import test from 'node:test'
 globalThis.location ||= { search: '' }; globalThis.matchMedia ||= () => ({ matches: false }); globalThis.window ||= { devicePixelRatio: 1 }; globalThis.screen ||= { width: 1280, height: 720 }
 const { data } = await import('../engine/state.js')
-const { placeSound, crashSound, sirenPitch, scrapeSound } = await import('../engine/audio-core.js')
+const { placeSound, crashSound, driverCrash, sirenPitch, scrapeSound } = await import('../engine/audio-core.js')
 const { createStreetVoices } = await import('../engine/street-audio.js')
 data.vehicles = JSON.parse(fs.readFileSync(new URL('../data/vehicles.json', import.meta.url)))
 const radio = JSON.parse(fs.readFileSync(new URL('../data/radio.json', import.meta.url)))
@@ -25,6 +25,21 @@ test('harder crashes sound bigger, and every one of them is an instrument we hav
   assert.ok(heard.every((h) => h.gain > 0 && h.gain <= 1.5))
   assert.ok(crashSound(400).gain <= 1.5)
   for (const id of [...heard.map((h) => h.id), 'hubcap', 'hubcap-settle', 'bumper-drop', 'car-alarm']) assert.ok(radio.sfx[id], id)
+})
+
+test('the impacted side follows the camera, while the crunch follows angle, speed and mass', () => {
+  const side = { speed: 6, dx: 1, metal: true }
+  const left = driverCrash(side), right = driverCrash(side, Math.PI)
+  assert.deepEqual(left.map(v => v.id), ['car-hit', 'panel-drag'])
+  assert.ok(left.every((v, i) => v.pan < 0 && right[i].pan === -v.pan))
+  const straight = driverCrash({ ...side, yaw: Math.PI / 2 })
+  assert.deepEqual(straight.map(v => v.id), ['car-hit', 'body-rattle'])
+  assert.ok(straight[0].gain > left[0].gain)
+  const truck = driverCrash({ speed: 19, mass: 3500, dz: 1 })
+  assert.deepEqual(truck.map(v => v.id), ['crash-heavy', 'body-rattle', 'glass'])
+  assert.ok(truck[0].rate < straight[0].rate)
+  assert.ok([...left, ...straight, ...truck].every(hit => radio.sfx[hit.id].layers.length > 1))
+  assert.deepEqual(driverCrash({ speed: 1 }), [])
 })
 
 test('the siren sweeps smoothly, quicker when they are close, and metal only drags while you move', () => {
@@ -56,20 +71,23 @@ function fakeContext() {
 test('a chase builds no new voices, bends the siren as it passes and goes quiet after', () => {
   const context = fakeContext(), update = createStreetVoices(context, {}, { kind: 'out' })
   const built = context.made.length
-  const [first] = context.made.filter((n) => n.kind === 'osc')
+  const [first, , car] = context.made.filter((n) => n.kind === 'osc')
   const loud = () => context.made.filter((n) => n.kind === 'gain').reduce((sum, n) => sum + n.gain.value, 0)
   assert.equal(loud(), 0, 'silent until there is something to hear')
   const ear = { x: 0, z: 0, yaw: 0 }
   const step = (time, street) => update(street, { vehicle: null, dialogue: false, time, now: time, level: 1 })
-  let coming, going
+  let coming, going, beforePass, afterPass
   for (let i = 0; i <= 240; i++) {
     const time = i / 60, z = -60 + 30 * time
     step(time, { ear, sirens: [{ id: 'a', x: 3, z }, { id: 'b', x: 30, z: 40 }, { id: 'c', x: 90, z: 90 }], cars: [{ id: 'a', x: 3, z, speed: 30, slip: .9, archetypeId: 'rideshare-sedan' }] })
     const bend = first.frequency.value / sirenPitch(time)
     if (i === 90) coming = bend
     if (i === 180) going = bend
+    if (i === 90) beforePass = car.frequency.value
+    if (i === 180) afterPass = car.frequency.value
   }
   assert.ok(coming > 1.04 && going < .96, 'sharp on the way in, flat on the way out')
+  assert.ok(beforePass > afterPass * 1.1, 'engine and siren bend together')
   assert.ok(loud() > 0)
   step(4.1, { ear, sirens: [], cars: [] })
   assert.equal(loud(), 0)

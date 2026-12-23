@@ -429,6 +429,10 @@ const transport = { time: 0, beat: 0, bar: 0, phase: 0 }
 /** Everyone else's engines, tyres and sirens, heard from where the camera looks. */
 function streetNoise() {
   const noise = chaseNoise()
+  for (const ride of world.vehicles) {
+    if (ride.traffic && !ride.occupied && ride.mesh.visible && ride.damage < 1 &&
+        Math.abs(ride.x - state.player.x) < 46 && Math.abs(ride.z - state.player.z) < 46) noise.cars.push(ride)
+  }
   const rival = hicks?.streets?.rivalCar()
   if (rival) noise.cars.push({ id: 'rival', x: rival.x, z: rival.z, speed: rival.speed, slip: rival.slip || 0, pedal: .9, archetypeId: rival.archetypeId })
   return { ...noise, ear: { x: state.player.x, z: state.player.z, yaw: cam.currentYaw + Math.PI } }
@@ -561,8 +565,8 @@ function setPaused(paused) {
     if (sound) sound.textContent = audioSnapshot().muted ? 'Sound: Off' : 'Sound: On'
     syncPauseQuality()
     setInteractionPrompt(null)
-    // Freeze run A when the player opens pause mid-record so REWIND can arm.
-    if (getReplayPhase() === 'recording') endRecordingRun()
+    // Opening Phone and other menus also pauses play. Rewind shows its own status.
+    if (getReplayPhase() === 'recording') endRecordingRun({ silent: true })
     const panel = els.pause?.querySelector('.pause-panel')
     if (panel && device.touch) panel.scrollTop = 0
     els.pause?.querySelector('[data-pause="resume"]')?.focus({ preventScroll: true })
