@@ -33,8 +33,8 @@
     {
       "path": "engine/render.js",
       "art": "Road aggregate, wheel tracks, worn asphalt and rippled tug reflections",
-      "bytes": 57479,
-      "sha256": "f391f8d6b6ebfe2c610e17a841c0294c2a68adf89179642879e4c530fecdf1c1"
+      "bytes": 57535,
+      "sha256": "6a87abe234071130fa41c2bcceb7e92dc2cce15f94accaa9c732bb827e13ba98"
     },
     {
       "path": "game/street-race.js",
