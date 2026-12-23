@@ -212,7 +212,7 @@ export const state = {
 
   camera: { x: 0, z: 0, yaw: 0, zoom: 1, orthoHeight: 46 },
 
-  grade: { current: 'dusk', target: 'dusk', blend: 1, forced: null },
+  grade: { current: 'dusk', target: 'dusk', blend: 1, next: null, forced: null },
 
   /** `tape`: which found tape BADCO FM is on, null until you choose one or the desktop says. */
   radio: { on: false, stationIndex: 0, tape: null, bpm: 92, beat: 0, bar: 0, beatPhase: 0 },
