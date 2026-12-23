@@ -1,0 +1,92 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import test from 'node:test'
+import * as THREE from 'three'
+
+globalThis.location = { search: '' }
+globalThis.window = { devicePixelRatio: 1 }
+globalThis.matchMedia = () => ({ matches: false })
+
+const { state, data } = await import('../engine/state.js')
+const { buildInterior } = await import('../gen/interiors.js')
+const { sheet } = await import('../gen/b-side-print.js')
+const { cam, initCamera, setCameraMode, updateCamera } = await import('../engine/camera.js')
+const { resolveCircle, slideCircle } = await import('../engine/physics.js')
+for (const key of ['world', 'blocks', 'crate', 'missions']) {
+  data[key] = JSON.parse(readFileSync(new URL('../data/' + key + '.json', import.meta.url)))
+}
+const shop = data.world.interiors.find(room => room.id === 'b-side')
+const { group, collision } = buildInterior(shop, null, null, null, data.blocks.vertexLighting)
+const counter = data.missions.missions.find(m => m.id === 'crate-dig').objectives[0].points[0]
+const shelf = shop.spots.find(s => s.id === 'own')
+const radius = .45
+
+function face(x, z, yaw, aspect) {
+  assert.equal(resolveCircle(collision, x, z, radius).hit, false, 'walkable approach')
+  state.mode = 'foot'
+  state.interior = shop
+  const p = Object.assign(state.player, { x, z, y: 0, yaw, speed: 0 })
+  initCamera(aspect)
+  setCameraMode('chase')
+  cam.target.set(x, data.world.camera.footFocusHeight, z)
+  for (let tick = 0; tick < 90; tick++) updateCamera(1 / 60, p, { x: 0, z: 0 }, aspect, collision)
+  cam.camera.updateMatrixWorld()
+}
+
+// A point can be on screen but hidden behind a pendant light. Cast against
+// the actual room including its fixtures, ignoring the decorative light rays.
+function visible(point, sleeve) {
+  const ndc = point.clone().project(cam.camera)
+  if (Math.max(Math.abs(ndc.x), Math.abs(ndc.y), Math.abs(ndc.z)) >= 1) return false
+  const lens = cam.camera.position
+  const ray = new THREE.Raycaster(lens, point.clone().sub(lens).normalize(), .01, lens.distanceTo(point) + .02)
+  const [hit] = ray.intersectObject(group.getObjectByName('b-side:shop'))
+  if (!hit) return !sleeve
+  if (hit.point.distanceTo(point) > .02) return false
+  if (!sleeve) return true
+  const { u0, v0, u1, v1 } = sheet.uv(sleeve)
+  return hit.uv.x >= u0 && hit.uv.x <= u1 && hit.uv.y >= v0 && hit.uv.y <= v1
+}
+
+for (const [width, height] of [[375, 507], [1280, 720], [390, 844]]) {
+  test(`B-Side shelf stays visible from the end of the bin through the LOOK prompt at ${width}×${height}`, () => {
+    const own = data.crate.records.flatMap((record, i) => record.own ? ['sleeve' + i] : [])
+    const perRow = Math.ceil(own.length / 2)
+    for (const x of [4.4, 4.9, shelf.x, 6.4]) {
+      assert.ok(Math.abs(x - shelf.x) <= shelf.radius)
+      face(x, shelf.z, Math.PI / 2, width / height)
+      for (const [row, y] of [2.02, 1.5].entries()) {
+        let count = 0
+        for (let i = 0; i < perRow; i++) {
+          const z = shelf.z + (i - (perRow - 1) / 2) * .52
+          if (visible(new THREE.Vector3(shop.bounds.maxX - .05, y, z), own[row * perRow + i])) count++
+        }
+        // In tall full screen the outside edges can leave frame at arm's length.
+        assert.ok(count >= (width / height < .5 ? perRow - 2 : perRow), `x=${x} y=${y} shows ${count}/${perRow} sleeves`)
+      }
+    }
+  })
+
+  test(`the approach to Bea keeps her and the decks in view at ${width}×${height}`, () => {
+    for (const z of [-3.3, -3.8, counter.room.z]) {
+      assert.ok(Math.abs(z - counter.room.z) <= counter.room.radius)
+      face(counter.room.x, z, Math.PI, width / height)
+      assert.ok(visible(new THREE.Vector3(counter.who.x, 1.6, counter.who.z)), 'Bea')
+      for (const x of [-3.27, -2.23]) assert.ok(visible(new THREE.Vector3(x, 1.21, -5.42)), 'deck')
+    }
+  })
+}
+
+test('both aisles are reachable but the bins, counter and store walls stay solid', () => {
+  const walk = (x, z, dx, dz) => slideCircle(collision, x, z, dx, dz, radius)
+  assert.ok(!walk(0, shop.spawn.z, shelf.x, 0).hit)
+  assert.ok(!walk(shelf.x, shop.spawn.z, 0, shelf.z - shop.spawn.z).hit)
+  assert.ok(!walk(0, shop.spawn.z, 0, counter.room.z - shop.spawn.z).hit)
+  assert.ok(!walk(0, counter.room.z, counter.room.x, 0).hit)
+  for (const sign of [-1, 1]) {
+    assert.ok(Math.abs(walk(0, 0, sign * 6, 0).x) < 2)
+    assert.ok(Math.abs(walk(0, shop.spawn.z, sign * 9, 0).x) < shop.bounds.maxX)
+    assert.ok(Math.abs(walk(0, 0, 0, sign * 10).z) < shop.bounds.maxZ)
+  }
+  assert.ok(walk(counter.room.x, counter.room.z, 0, -3).z > -5)
+})

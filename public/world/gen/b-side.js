@@ -60,7 +60,7 @@ export function buildBSide(spec, atlas, materials, props, lighting) {
   const lit = new MeshBuilder(lighting, sheet)
   const b = spec.bounds, rng = makeRng('b-side')
   const colliders = []
-  const block = (x, z, hx, hz, tag) => colliders.push({ type: 'box', x, z, hx, hz, tag })
+  const block = (x, z, hx, hz, tag, height) => colliders.push({ type: 'box', x, z, hx, hz, tag, height })
   const uv = (name) => sheet.uv(name)
 
   /** A flat surface, cut fine enough for the lamplight to fall across it. Corners run counter-clockwise. */
@@ -179,7 +179,9 @@ export function buildBSide(spec, atlas, materials, props, lighting) {
     }
     box(cx, 1.0, cz, 0.06, 0.34, long, '#6b4a33', 'wood')
     for (const z of [from - 0.03, from + long + 0.03]) box(cx, 0.55, z, 1.5, 1.05, 0.06, '#8a5f3e', 'wood')
-    block(cx, cz, 0.8, long / 2 + 0.08, 'record-bin')
+    // Keep the base solid for walking, but let the shoulder camera clear
+    // the sleeve tops. The little genre dividers don't form a wall.
+    block(cx, cz, 0.8, long / 2 + 0.08, 'record-bin', 1.15)
     pool(cx, cz, 2.6, long + 1.4)
   }
 
