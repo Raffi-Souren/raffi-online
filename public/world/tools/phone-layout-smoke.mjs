@@ -12,7 +12,7 @@ const url = new URL(process.env.RAFFI_WORLD_URL || 'http://127.0.0.1:3000/world/
 url.search = new URLSearchParams({ debug: '1', seed: 'FIXED', tier: process.env.RAFFI_FUNCTIONAL_TIER || 'low', hour: '14' })
 const sizes = [[302, 405], [357, 390], [357, 466], [422, 600], [566, 258], [665, 313], [748, 278], [375, 507]]
 const limits = {
-  street: [16, 4], job: [18, 5], car: [18, 6], race: [20, 6], board: [20, 8], call: [28, 2],
+  street: [16, 3], job: [18, 4], car: [18, 6], race: [20, 6], board: [20, 8], call: [28, 2],
 }
 const report = []
 const failures = []
@@ -107,7 +107,9 @@ function inspect(moment) {
   if (visible(get('game-question')) || visible(get('compliance'))) issues.push('help or zero Heat visible')
   if (['btn-radio', 'btn-cam', 'clock', 'wallet'].some(id => visible(get(id)))) issues.push('wake-only controls showing')
   const required = ['pause']
-  if (moment !== 'call') required.push('phone', 'second')
+  if (moment !== 'call') required.push('phone')
+  if (['board', 'car', 'race'].includes(moment)) required.push('second')
+  else if (visible(get('btn-second'))) issues.push('Run visible in Simple')
   if (moment !== 'street') required.push('action')
   if (moment === 'car' || moment === 'race') required.push('exit', 'handbrake')
   if (moment === 'board') required.push('exit', 'slide', 'punch')
@@ -161,6 +163,11 @@ async function audit(moment) {
     const count = row.buttons.filter(b => b.id !== 'subtitle-next').length
     const pct = covered(row.boxes) * 100 / (width * height)
     const name = moment + '-' + width + 'x' + height
+    if (moment === 'job') {
+      const jump = b => b.id === 'btn-jump'
+      const street = report.find(r => r.name === 'street-' + width + 'x' + height)
+      assert.deepEqual(row.boxes.find(jump), street.boxes.find(jump), name + ' offer moved Jump')
+    }
     if (width === 375 && limits[moment]) {
       const [maxArea, maxCount] = limits[moment]
       if (pct > maxArea) row.issues.push(pct.toFixed(2) + '% over ' + maxArea + '%')
@@ -317,6 +324,32 @@ try {
     await page.waitForFunction(() => window.RAFFI_WORLD.interiorSnapshot().active === null)
   }
   await fs.writeFile(out + '/phone-shops.json', JSON.stringify(shops, null, 2))
+
+  // One thumb walks at ordinary travel, pushes through to sprint and
+  // lifts. Check the input and the visible cue agree on each change.
+  await place({ x: -433, z: -150.9 })
+  await page.evaluate(async () => { window.layout.input = (await import('/world/engine/input.js')).input })
+  const stick = await page.locator('#stick-zone').boundingBox()
+  const thumb = await page.context().newCDPSession(page)
+  const drag = (type, dy) => thumb.send('Input.dispatchTouchEvent', {
+    type, touchPoints: [{ x: stick.x + stick.width / 2, y: stick.y + stick.height / 2 - dy, id: 1 }],
+  })
+  try {
+    await drag('touchStart', 0)
+    await drag('touchMove', 54)
+    await page.waitForFunction(() => window.layout.input.moveAmount > .9)
+    assert.equal(await page.evaluate(() => window.layout.input.run), false)
+    assert.equal(await page.locator('#stick-base.sprint').count(), 0)
+    await drag('touchMove', 80)
+    await page.waitForFunction(() => window.layout.input.run)
+    await page.locator('#stick-base.on.sprint').waitFor()
+    await page.screenshot({ path: out + '/stick-sprint.png' })
+  } finally {
+    await thumb.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    await thumb.detach()
+  }
+  await page.waitForFunction(() => !window.layout.input.run && !window.layout.input.moveAmount)
+  assert.equal(await page.locator('#stick-base.sprint').count(), 0)
 
   assert.equal(report.length, sizes.length * (2 + Object.keys(limits).length))
   assert.deepEqual(failures, [])

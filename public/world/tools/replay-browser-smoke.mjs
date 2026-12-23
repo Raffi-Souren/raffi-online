@@ -204,7 +204,11 @@ try {
 
   // Mobile
   const mob = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
+  // Keep the rewind overlap check meaningful for both Run and Jump.
+  await mob.addInitScript(() => localStorage.setItem('raffi-world:touch-extras', '1'))
   const mpage = await ready(mob)
+  await mpage.locator('#btn-second').waitFor()
+  await mpage.locator('#btn-jump').waitFor()
   await wakeTools(mpage)
   await mpage.locator('#btn-radio').waitFor({ state: 'visible' })
   await mpage.evaluate(() => {
@@ -222,17 +226,20 @@ try {
     const rw = box('rewind')
     const action = box('btn-action')
     const second = box('btn-second')
+    const jump = box('btn-jump')
     const radio = box('btn-radio')
     const map = box('minimap')
     return {
       hitAction: hit(rw, action),
       hitSecond: hit(rw, second),
+      hitJump: hit(rw, jump),
       hitRadio: hit(rw, radio),
       hitMap: hit(rw, map),
     }
   })
   assert.equal(layout.hitAction, false)
   assert.equal(layout.hitSecond, false)
+  assert.equal(layout.hitJump, false)
   assert.equal(layout.hitRadio, false)
   assert.equal(layout.hitMap, false)
   await mpage.screenshot({ path: OUT + '/replay-mobile-390.png' })

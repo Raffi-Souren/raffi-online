@@ -1649,10 +1649,11 @@ function updateFootControls(enabled, ctx, skating, dialogue, mission, upstairs) 
   els.grip.classList.toggle('hidden', !grip)
   if (grip) els.gripLeft.value = motion.grip
   if (!device.touch) return
+  const extras = els.touchRoot.hasAttribute('data-extras')
   const actions = touchActions({
     foot: state.mode === 'foot', traversal: enabled, boarding: skating, dialogue,
     busy: world.transitBusy, mission, interaction: ctx.kind !== 'none', motion, upstairs,
-    extras: els.touchRoot.hasAttribute('data-extras'),
+    extras,
   })
   els.touchRoot.classList.toggle('on-foot', enabled)
   els.touchRoot.classList.toggle('skating', skating)
@@ -1666,11 +1667,14 @@ function updateFootControls(enabled, ctx, skating, dialogue, mission, upstairs) 
   if (els.punch.textContent !== punch) {
     els.punch.textContent = punch
     els.punch.setAttribute('aria-label', skating ? 'Hold a grab in the air' : 'Punch')
-    els.jump.setAttribute('aria-label', skating ? 'Hold and release to ollie' : 'Jump, hold to climb or slow a fall')
   }
   const label = skating ? 'OLLIE' : motion?.phase === 'climb' || motion?.nearClimb ? 'CLIMB'
     : motion?.phase === 'drift' ? 'COAST' : motion?.phase === 'grab' ? 'PULL' : 'JUMP'
   if (els.jump.textContent !== label) els.jump.textContent = label
+  const swipe = enabled && !extras && label === 'JUMP' && motion?.phase === 'ground' && motion.grounded
+  els.jump.toggleAttribute('data-swipe', !!swipe)
+  const help = skating ? 'Hold and release to ollie' : swipe ? 'Jump, swipe down to slide' : 'Jump, hold to climb or slow a fall'
+  if (els.jump.getAttribute('aria-label') !== help) els.jump.setAttribute('aria-label', help)
 }
 
 /**

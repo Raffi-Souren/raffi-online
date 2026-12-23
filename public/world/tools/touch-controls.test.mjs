@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { initFullscreen } from '../engine/fullscreen.js'
-import { deferNotice, stickSprint, touchActions } from '../game/touch-controls-core.js'
+import { deferNotice, jumpGesture, stickSprint, touchActions } from '../game/touch-controls-core.js'
 
 const street = {
   foot: true, traversal: true, boarding: false, dialogue: false, busy: false,
@@ -14,6 +14,19 @@ test('sprint starts beyond the usual walking radius and releases at a lower thre
   assert.equal(stickSprint(72, false), true)
   assert.equal(stickSprint(54, true), true)
   assert.equal(stickSprint(53, true), false)
+})
+
+test('Jump accepts a quick tap or a hold and gives deliberate downward travel time to become a slide', () => {
+  assert.equal(jumpGesture(1, 3, 30, true), 'jump')
+  assert.equal(jumpGesture(0, 0, 69), null)
+  assert.equal(jumpGesture(1, 2, 70), 'jump')
+  assert.equal(jumpGesture(0, 9, 80), null)
+  assert.equal(jumpGesture(0, 9, 170), 'jump')
+  assert.equal(jumpGesture(2, 19, 85), null)
+  assert.equal(jumpGesture(2, 20, 90), 'slide')
+  assert.equal(jumpGesture(-8, 21, 50, true), 'slide')
+  assert.equal(jumpGesture(25, 20, 60, true), 'jump')
+  assert.equal(jumpGesture(3, -24, 30), 'jump')
 })
 
 test('a clear street has no empty action button, and a nearby action takes priority over slide', () => {

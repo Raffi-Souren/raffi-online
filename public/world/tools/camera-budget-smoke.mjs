@@ -244,7 +244,11 @@ try {
     isMobile: true,
     hasTouch: true,
   })
+  // Exercise both thumb targets. Simple hides Run.
+  await mobile.addInitScript(() => localStorage.setItem('raffi-world:touch-extras', '1'))
   const mpage = await readyPage(mobile)
+  await mpage.locator('#btn-second').waitFor()
+  await mpage.locator('#btn-jump').waitFor()
   await wakeTools(mpage)
   await mpage.locator('#btn-radio').waitFor({ state: 'visible' })
   await mpage.evaluate(() => {
@@ -266,6 +270,7 @@ try {
     const prompt = box(document.getElementById('interaction-prompt'))
     const primary = box(document.getElementById('btn-action'))
     const second = box(document.getElementById('btn-second'))
+    const jump = box(document.getElementById('btn-jump'))
     const radio = box(document.getElementById('btn-radio'))
     return {
       prompt,
@@ -274,12 +279,14 @@ try {
       radio,
       hitPrimary: hit(prompt, primary),
       hitSecond: hit(prompt, second),
+      hitJump: hit(prompt, jump),
       hitRadio: hit(prompt, radio),
     }
   })
   await mpage.screenshot({ path: OUT + '/mobile-390-layout.png' })
   assert.equal(overlap.hitPrimary, false, 'interaction-prompt overlaps #btn-action')
   assert.equal(overlap.hitSecond, false, 'interaction-prompt overlaps #btn-second')
+  assert.equal(overlap.hitJump, false, 'interaction-prompt overlaps #btn-jump')
   assert.equal(overlap.hitRadio, false, 'interaction-prompt overlaps #btn-radio')
   await mobile.close()
 

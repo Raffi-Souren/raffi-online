@@ -31,6 +31,12 @@ export const CHANGE_KINDS: Record<ChangeKind, { mark: string; label: string }> =
 
 export const CHANGELOG: readonly ChangeDay[] = [
   {
+    date: "2026-12-23",
+    changes: [
+      { kind: "tweak", text: "One less button on foot in Raffi World. Push the stick until it glows gold to run. Swipe down on Jump to slide, or bring Run back in Pause under Touch controls.", open: "world" },
+    ],
+  },
+  {
     date: "2026-12-22",
     changes: [
       { kind: "tweak", text: "Step outside on a phone to fill the screen. Tap the street for radio and camera, find the garage on the gold button and retry races from Pause.", open: "world" },
