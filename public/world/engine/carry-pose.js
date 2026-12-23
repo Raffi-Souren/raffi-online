@@ -30,8 +30,8 @@ export function createCarryPose(model) {
       active = true
       model.updateMatrixWorld(true)
       for (const [shoulder, elbow, wrist, side] of arms) {
-        aim(shoulder, elbow, side * 0.1, -0.94, 0.32)
-        aim(elbow, wrist, side * -0.16, 0.1, 1)
+        aim(shoulder, elbow, side * 0.1, -0.98, 0.16)
+        aim(elbow, wrist, side * -0.16, -0.12, 1)
       }
     },
   }
