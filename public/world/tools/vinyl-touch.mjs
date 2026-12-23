@@ -1,0 +1,146 @@
+// Muted Crate Dig in the phone's actual window. Only briefing and placement
+// are fixtures. Use the visible jackets and groove to solve each shuffled box.
+import assert from 'node:assert/strict'
+
+export async function checkVinylTouch(page, out, inspect) {
+  const { bea, lorna, whites, guide, spawn } = await page.evaluate(async () => {
+    const { data } = await import('/world/engine/state.js')
+    const { toggleMute } = await import('/world/engine/audio.js')
+    const world = window.RAFFI_WORLD
+    if (!world.audioSnapshot().muted) toggleMute()
+    if (!world.startMissionById('crate-dig') || !world.confirmMissionBriefing()) throw new Error('Could not start Crate Dig')
+    world.dismissDialogue()
+    const job = data.missions.missions.find(m => m.id === 'crate-dig')
+    const [bea, lorna] = job.objectives.find(o => o.kind === 'collect').points
+    const { spawn } = data.world.interiors.find(r => r.id === bea.room.id)
+    return { bea, lorna, whites: data.crate.whites, guide: data.crate.lines.takes.guide, spawn }
+  })
+  const tap = selector => page.locator(selector).tap()
+  const action = async (at, label) => {
+    await page.evaluate(({ x, z }) => window.RAFFI_WORLD.teleport(x, z), at)
+    await page.locator('#btn-action', { hasText: new RegExp('^' + label + '$') }).tap()
+  }
+  const collected = () => page.evaluate(() => window.RAFFI_WORLD.missionSnapshot().collected)
+  const front = () => page.textContent('.crate-front b')
+
+  // Check both sizes on the same open panel. The footer must leave room
+  // for the record name and the visual cue, even with a three-line hint.
+  async function check(name, content, ids) {
+    for (const [width, height] of [[375, 507], [357, 390]]) {
+      await page.setViewportSize({ width, height })
+      const stage = name + '-' + width + 'x' + height
+      const fits = await page.locator(content).evaluate(async node => {
+        const panel = node.closest('.panel')
+        const entering = [panel, node.closest('.pulled')].flatMap(el => el?.getAnimations() || [])
+        await Promise.all(entering.filter(a => a.effect.getTiming().iterations !== Infinity).map(a => a.finished))
+        const box = node.getBoundingClientRect()
+        const footer = panel.querySelector('footer').getBoundingClientRect()
+        return box.height > 0 && box.top >= 0 && box.bottom <= footer.top + .5 && footer.bottom <= innerHeight + .5
+      })
+      const row = await page.evaluate(inspect, 'vinyl')
+      await page.screenshot({ path: out + '/' + stage + '.png' })
+      assert.ok(fits, stage + ' content clipped or under footer')
+      assert.deepEqual(row.issues, [], stage + ' controls')
+      for (const id of ids) assert.ok(row.buttons.some(b => b.id === id), stage + ' missing ' + id)
+    }
+  }
+
+  await action(bea, 'ENTER')
+  await page.waitForFunction(() => window.RAFFI_WORLD.interiorSnapshot().active === 'b-side')
+  await page.waitForFunction(async () => (await import('/world/game/interiors.js')).activeInterior().shop.painted)
+  await page.evaluate(() => window.RAFFI_WORLD.setCameraMode('chase'))
+  await action(bea.room, 'DIG')
+  await page.locator('#dig-takes').waitFor()
+  await check('vinyl-crate', '.crate-front', ['crate-prev', 'crate-pull', 'crate-next'])
+  await tap('#crate-pull')
+  await page.locator('.pulled-words q').waitFor()
+  await check('vinyl-rare', '.pulled-words', ['crate-back'])
+  // Some pressings fit. Longer liner notes must scroll independently of Back.
+  const readable = await page.locator('.pulled-words').evaluate(words => {
+    if (words.scrollHeight <= words.clientHeight + 1) return true
+    const css = getComputedStyle(words)
+    return /auto|scroll/.test(css.overflowY) && /auto|pan-y|manipulation/.test(css.touchAction)
+      && getComputedStyle(words.closest('.panel')).touchAction !== 'none'
+  })
+  assert.ok(readable, 'rare pressing text clipped without touch scrolling')
+  await tap('#crate-back')
+
+  // The right label can come first. Remember its slot and come back after
+  // finding a mismatch. Putting one back must never grant a part.
+  let match = -1, wrong = false, slot = 0
+  while (slot < 6 && (match < 0 || !wrong)) {
+    await tap('#crate-next')
+    slot++
+    const title = await front()
+    if (!whites.some(name => title.includes(name))) continue
+    await tap('.crate')
+    await page.locator('.groove').waitFor()
+    const cue = await page.locator('.groove-guide').innerText()
+    if (await page.locator('.groove .misses').count()) {
+      assert.ok(cue.includes(guide.pitch) || cue.includes(guide.timing), 'missing tip for a wrong take')
+      if (!wrong) await check('vinyl-miss', '.groove', ['crate-back'])
+      wrong = true
+    } else {
+      assert.ok(cue.includes(guide.locked), 'missing tip for a matching take')
+      match = slot
+      if (wrong) break
+    }
+    await tap('#crate-back')
+    assert.deepEqual(await collected(), [])
+  }
+  assert.ok(wrong && match >= 0, 'expected both a wrong take and a matching take')
+  if (slot !== match) {
+    for (let i = slot; i > match; i--) await tap('#crate-prev')
+    await tap('.crate')
+  }
+  assert.ok(await page.locator('.groove .fits').count())
+  assert.equal(await page.locator('.groove .misses').count(), 0)
+  await check('vinyl-match', '.groove', ['crate-keep'])
+  await tap('#crate-keep')
+  await check('vinyl-bass', '.groove', ['dig-take'])
+  assert.match(await page.textContent('#dig-take'), /take the bass/i)
+  await tap('#dig-take')
+  await page.locator('#dig-takes').waitFor({ state: 'detached' })
+  assert.deepEqual(await collected(), [0])
+  const board = await page.evaluate(async () => {
+    const { activeInterior } = await import('/world/game/interiors.js')
+    const found = activeInterior().group.getObjectByName('b-side:found')
+    return { visible: found.visible, indices: found.geometry.index.count }
+  })
+  assert.deepEqual(board, { visible: true, indices: 6 }, 'first jacket missing before leaving B-Side')
+  const settled = await page.evaluate(() => window.layout.state.time + 1)
+  await page.waitForFunction(t => window.layout.state.time >= t, settled)
+  await page.screenshot({ path: out + '/vinyl-board.png' })
+
+  await action(spawn, 'EXIT')
+  await page.waitForFunction(() => !window.RAFFI_WORLD.interiorSnapshot().active)
+  await action(lorna, 'DIG')
+  await page.locator('#dig-chain').waitFor()
+  // Read each title once, then flip straight to the jacket the last label named.
+  const titles = [await front()]
+  while (titles.length < 8) {
+    await tap('#crate-next')
+    titles.push(await front())
+  }
+  let target = 'Union St Strut', at = titles.length - 1
+  for (let hop = 0; hop < 4; hop++) {
+    const next = titles.indexOf(target)
+    assert.ok(next >= 0, 'missing jacket ' + target)
+    while (at !== next) {
+      await tap(at < next ? '#crate-next' : '#crate-prev')
+      at += Math.sign(next - at)
+    }
+    assert.equal(await front(), target)
+    await tap('#crate-pull')
+    target = await page.textContent('.pulled-words b')
+    if (hop < 3) {
+      await tap('#crate-back')
+      assert.ok((await page.textContent('#dig-chain .panel-say')).includes(target), 'lost next jacket clue')
+    }
+  }
+  await check('vinyl-keys', '.pulled-words', ['dig-take'])
+  await tap('#dig-take')
+  await page.locator('#dig-chain').waitFor({ state: 'detached' })
+  assert.deepEqual(await collected(), [0, 1])
+  assert.equal(await page.evaluate(() => window.RAFFI_WORLD.audioSnapshot().muted), true)
+}

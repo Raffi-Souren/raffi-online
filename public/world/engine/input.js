@@ -15,7 +15,7 @@
 
 import { device, bus, state } from './state.js'
 import { readPad, firstPad } from './gamepad-core.js'
-import { stickSprint } from '../game/touch-controls-core.js'
+import { jumpGesture, stickSprint } from '../game/touch-controls-core.js'
 
 export const input = {
   /** Screen-relative movement, -1..1 each axis. y+ is "away from viewer". */
@@ -56,6 +56,7 @@ const keyMap = {
   ShiftLeft: 'run', ShiftRight: 'run',
   Space: 'space',
   KeyE: 'action', Enter: 'action',
+  Digit1: 'replyFirst', Digit2: 'replySecond',
   KeyF: 'second',
   KeyJ: 'punch',
   KeyK: 'jump',
@@ -156,11 +157,13 @@ export function isHeld(name) { return input.held.has(name) }
 // Keep a quick tap until the first physics tick, even on a 120 Hz display.
 export function updateTraversalInput(enabled, freeSpacePress) {
   if (!enabled) {
+    footTouch = null
     input.jump = input.jumpPressed = input.slide = input.slidePressed = jumpingWithSpace = false
     return
   }
   jumpingWithSpace = (jumpingWithSpace || freeSpacePress) && isHeld('space')
-  input.jump = jumpingWithSpace || isHeld('jump') || isHeld('handbrake')
+  if (footTouch) resolveFootTouch()
+  input.jump = jumpingWithSpace || isHeld('jump') || isHeld('handbrake') || footTouch?.action === 'jump'
   input.jumpPressed ||= freeSpacePress || input.pressed.has('jump') || input.pressed.has('handbrake')
   input.slide = isHeld('slide') || triggerSlide
   input.slidePressed ||= input.slide || input.pressed.has('slide')
@@ -343,6 +346,24 @@ function onStickUp(e) {
   setStickVisual(false)
 }
 
+// Only Simple's ground jump shares its button with a swipe. Feed the
+// traversal latches directly so a held thumb can't charge a board ollie
+// when the same button changes jobs. Gesture timing never advances physics.
+let footTouch = null
+function resolveFootTouch(event) {
+  const thumb = footTouch
+  if (!thumb || thumb.action || state.paused || state.mode !== 'foot') return
+  if (event) {
+    thumb.dx = event.clientX - thumb.x
+    thumb.dy = event.clientY - thumb.y
+  }
+  thumb.action = jumpGesture(thumb.dx, thumb.dy, performance.now() - thumb.start, event?.type === 'pointerup')
+  if (!thumb.action) return
+  if (thumb.action === 'slide') input.slidePressed = true
+  else input.jumpPressed = true
+  bus.emit('input', thumb.action)
+}
+
 // Keep the two-thumb layout. The same captured pointer that holds GAS
 // can push through to nitrous, then slide back down to plain throttle.
 const gasOrigins = new Map()
@@ -350,6 +371,11 @@ const runOrigins = new Map()
 function bindButton(el, name) {
   if (!el) return
   const up = (event) => {
+    if (name === 'jump' && footTouch?.id === event.pointerId) {
+      if (event.type === 'pointerup') resolveFootTouch(event)
+      footTouch = null
+      return
+    }
     if (event.type === 'pointercancel' && name === 'jump' && state.player.vehicle === 'skateboard') {
       input.pressed.delete(name)
       input.board = { cancel: true }
@@ -361,6 +387,9 @@ function bindButton(el, name) {
       release('boost', event.pointerId)
     }
   }
+  if (name === 'jump') el.addEventListener('pointermove', event => {
+    if (footTouch?.id === event.pointerId) resolveFootTouch(event)
+  })
   if (name === 'primary') el.addEventListener('pointermove', event => {
     const y = gasOrigins.get(event.pointerId)
     if (y == null || state.paused) return
@@ -377,6 +406,11 @@ function bindButton(el, name) {
     event.preventDefault()
     if (state.paused || !state.ready || event.button !== 0) return
     el.setPointerCapture(event.pointerId)
+    if (name === 'jump' && event.pointerType === 'touch' && state.mode === 'foot' && el.hasAttribute('data-swipe')) {
+      footTouch ??= { id: event.pointerId, x: event.clientX, y: event.clientY, dx: 0, dy: 0, start: performance.now() }
+      input.anyInputYet = true
+      return
+    }
     if (name === 'primary' && state.mode === 'vehicle') gasOrigins.set(event.pointerId, event.clientY)
     if (name === 'second' && state.mode === 'foot') runOrigins.set(event.pointerId, event.clientY)
     press(name, event.pointerId)

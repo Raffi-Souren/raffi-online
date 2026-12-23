@@ -26,6 +26,43 @@
 /* A portrait phone has 62px above the map. Keep the two-line objective
    and tip visible together even when a new street name would pop up. */
 @media (max-width: 700px) {
-  #courier { font-size: 10px; margin-top: 1px; }
+  #courier { font-size: 11px; margin-top: 1px; }
   .hud-top-left:has(#courier) :is(#street-name, #district-name) { display: none; }
+}
+
+/* The same four envelopes on the dashboard and the paper receipt. */
+.handoff-stamps {
+  display: inline-flex;
+  gap: 2px;
+  vertical-align: middle;
+  font: 800 11px/1 Tahoma, sans-serif;
+  font-variant-numeric: tabular-nums;
+  text-shadow: none;
+}
+.handoff-stamps i {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 14px;
+  border: 1px solid #b4bfcd;
+  border-radius: 2px;
+  font-style: normal;
+  color: #102c36;
+}
+.handoff-stamps i:not([data-stamp]) {
+  background: linear-gradient(35deg, transparent 46%, #b4bfcd 47% 57%, transparent 58%) left top / 50% 60% no-repeat,
+              linear-gradient(-35deg, transparent 46%, #b4bfcd 47% 57%, transparent 58%) right top / 50% 60% no-repeat;
+}
+.handoff-stamps [data-stamp="clean"] { background: #87ecd4; border-color: #58bda7; }
+.handoff-stamps [data-stamp="rushed"] { background: #ffbc77; border-color: #ca7338; font-size: 13px; }
+#job-slip .handoff-stamps { float: right; transform: rotate(-2deg); }
+@media (max-width: 360px) {
+  .handoff-stamps i { width: 16px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  #courier [data-stamp] { animation: sign-for-drop .24s ease-out; }
+}
+@keyframes sign-for-drop {
+  from { transform: scale(1.35) rotate(-8deg); }
+  55% { transform: scale(.92); }
 }

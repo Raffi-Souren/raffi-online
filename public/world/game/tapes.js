@@ -11,7 +11,7 @@
 import * as THREE from 'three'
 import { state, data, bus } from '../engine/state.js'
 import { cam } from '../engine/camera.js'
-import { toast } from './hud.js'
+import { getWaypoint, setWaypoint, setObjective, toast } from './hud.js'
 import { TAPES_KEY, collectTape, readFound, tapeInReach, writeFound } from './tapes-core.js'
 
 const HOVER = 0.95
@@ -95,6 +95,19 @@ export function updateTapes() {
   place(state.time)
 }
 
+// The first lead is free. Lena's paid tips still cover the rest of the shelf.
+export function tapeLead(catalog, collected, player) {
+  const tape = tapeInReach(catalog, new Set(collected), player.x, player.z, Infinity)
+  return tape && { tape, free: collected.length === 0 }
+}
+
+export function routeTape(tape) {
+  if (state.mission.active || state.interior || !tape || found.has(tape.id)) return false
+  setWaypoint(tape.at, 'BADCO FM', 'map')
+  setObjective('FIND THE TAPE · ' + tape.street.toUpperCase())
+  return true
+}
+
 function pickUp(tape) {
   const result = collectTape(found, tape.id, ids())
   if (!result.added) return
@@ -105,9 +118,14 @@ function pickUp(tape) {
   const first = result.count === 1
   applyTapeUnlocks()
   publishMarkers()
+  const pin = getWaypoint()
+  if (pin?.source === 'map' && pin.label === 'BADCO FM' && pin.x === tape.at.x && pin.z === tape.at.z) {
+    setWaypoint(null)
+    setObjective('BADCO FM · PHONE › RADIO')
+  }
   bus.emit('tape-found', { count: result.count, total })
   toast(first
-    ? `TAPE FOUND · ${tape.title} · 1/${total} · it’s on your radio now`
+    ? `TAPE FOUND · ${tape.title} · 1/${total} · BADCO FM · Phone › Radio`
     : `TAPE ${result.count}/${total} · ${tape.title}${result.count === total ? ' · the whole shelf' : ''} · on your radio now`, 4)
 }
 

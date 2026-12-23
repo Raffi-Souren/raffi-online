@@ -2,20 +2,22 @@
  * The audio clock schedules ahead of rendering. No downloaded recordings.
  */
 import { data, state, bus, clamp } from './state.js'
+import { isOnRoad } from '../gen/roads.js'
+import { createFootsteps } from './footsteps.js'
+import { createDriveVoices } from './drive-audio.js'
 import { createStreetVoices } from './street-audio.js'
-import { crashSound, placeSound, hostPlaysStation, normalizeVolume, skateContactSound, smoothClock, stepFootsteps, stepVariation, tireSqueal, vehicleMotorSignature } from './audio-core.js'
+import { crashSound, driverCrash, placeSound, hostPlaysStation, normalizeVolume, smoothClock, stepFootsteps, stepVariation } from './audio-core.js'
 import { createTransport, loopHits } from './loop-core.js'
 
 let context, master, music, engine, ambience, filter, analyser, noise
-let motor, motorGain, motorFilter, windGain, hum, humGain
-let motorTwin, squealGain, squealFilter
+let driveVoices, windGain, hum, humGain
 let stationId = null, step = 0, nextStep = 0, beatOrigin = 0
 let active = true, muted = false, timer = null, hostMusicPlaying = false
 let voices = 0
 let streetVoices = null, ear = null
 let volume = 1, settingsLoaded = false, footstepState = null, lastSurface = null
 // Steps come from the animated feet ('footfall'); distance stepping covers the gaps.
-let footfalls = 0, lastFootfallAt = -Infinity
+let shoe, footfalls = 0, lastStepAt = -Infinity, lastFootfallAt = -Infinity
 // SET TIME's band while it plays (see startTrack), and the smoothed listening clock.
 let track = null, heard = null
 // A loop whose parts come and go while it plays (see startLoop).
@@ -70,32 +72,7 @@ export async function unlockAudio() {
       seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
       samples[i] = (seed / 0xffffffff) * 2 - 1
     }
-    motor = context.createOscillator()
-    motor.type = 'sawtooth'
-    motorGain = context.createGain()
-    motorGain.gain.value = 0
-    motorFilter = context.createBiquadFilter()
-    motorFilter.frequency.value = 280
-    motor.connect(motorFilter).connect(motorGain).connect(engine)
-    motor.start()
-    // Mix the pair 3:1 so their slow beat never cancels the main voice.
-    motorTwin = context.createOscillator()
-    motorTwin.type = motor.type
-    motorTwin.detune.value = 11
-    const twinGain = context.createGain()
-    twinGain.gain.value = 1 / 3
-    motorTwin.connect(twinGain).connect(motorFilter)
-    motorTwin.start()
-    const squeal = context.createBufferSource()
-    squeal.buffer = noise
-    squeal.loop = true
-    squealFilter = context.createBiquadFilter()
-    squealFilter.type = 'bandpass'
-    squealFilter.Q.value = data.vehicles?.player?.tireSqueal?.noiseQ ?? 7.5
-    squealGain = context.createGain()
-    squealGain.gain.value = 0
-    squeal.connect(squealFilter).connect(squealGain).connect(engine)
-    squeal.start()
+    driveVoices = createDriveVoices(context, noise, engine, data.vehicles, data.radio.sfx)
     const wind = context.createBufferSource()
     wind.buffer = noise
     wind.loop = true
@@ -115,11 +92,13 @@ export async function unlockAudio() {
     try { muted = localStorage.getItem('raffi-world-muted') === '1' } catch {}
     // An id, or { id, rate, gain, pan } for a pitched or placed one (a siren).
     bus.on('sfx', (event) => typeof event === 'string' ? playSfx(event) : playSfx(event?.id, event || {}))
+    shoe = createFootsteps(context, master)
     bus.on('footfall', (event) => {
+      if (!walking()) return
       lastFootfallAt = state.time
-      // A landed foot is a step: distance stepping starts counting afresh from here.
-      if (footstepState) footstepState = { ...footstepState, distance: 0 }
-      playFootstep(event?.speed, event?.foot)
+      // Even a late animation contact re-anchors the fallback to this foot.
+      footstepState = stepFootsteps(footstepState, state.player, false, data.radio.footsteps).state
+      playFootstep(event?.foot)
     })
     bus.on('impact', playImpact)
     // Something down the street: a crash that isn't yours, a hubcap, a horn.
@@ -138,8 +117,15 @@ export async function unlockAudio() {
   return context.state === 'running'
 }
 
-function voice(config, hz, when, output, scale = 1, { rate = 1, bright = 1, pan = 0 } = {}) {
+function voice(config, hz, when, output, scale, shape) {
   if (!context || voices >= 80) return
+  scheduleVoice(context, noise, config, hz, when, output, scale, shape, () => { voices-- })
+  voices++
+}
+
+/** The same instrument can print a mix on an offline audio clock without
+ * opening the user's audio context or touching the live voice budget. */
+export function scheduleVoice(context, noise, config, hz, when, output, scale = 1, { rate = 1, bright = 1, pan = 0 } = {}, done) {
   const duration = Math.max(0.02, Math.min(3, config.decay || 0.15))
   const source = config.type === 'noise' ? context.createBufferSource() : context.createOscillator()
   if (config.type === 'noise') {
@@ -157,7 +143,10 @@ function voice(config, hz, when, output, scale = 1, { rate = 1, bright = 1, pan 
   const envelope = context.createGain()
   const level = Math.min(0.22, (config.gain || 0.15) * 0.12 * scale)
   envelope.gain.setValueAtTime(0.0001, when)
-  envelope.gain.exponentialRampToValueAtTime(Math.max(0.0002, level), when + 0.004)
+  const attack = config.attack ?? .004
+  envelope.gain.exponentialRampToValueAtTime(Math.max(.0002, level), when + attack)
+  // Hold the first few chassis cycles under load before the panel springs back.
+  if (config.hold) envelope.gain.setValueAtTime(level, when + attack + config.hold)
   envelope.gain.exponentialRampToValueAtTime(0.0001, when + duration)
   let tone = null
   if (config.lpf || config.hpf || config.bpf) {
@@ -170,8 +159,7 @@ function voice(config, hz, when, output, scale = 1, { rate = 1, bright = 1, pan 
   let panner = null
   if (pan && context.createStereoPanner) { panner = context.createStereoPanner(); panner.pan.value = clamp(pan, -1, 1); envelope.connect(panner).connect(output) }
   else envelope.connect(output)
-  voices++
-  source.onended = () => { voices--; source.disconnect(); envelope.disconnect(); tone?.disconnect(); panner?.disconnect() }
+  source.onended = () => { done?.(); source.disconnect(); envelope.disconnect(); tone?.disconnect(); panner?.disconnect() }
   source.start(when, offset)
   source.stop(when + duration + 0.02)
 }
@@ -529,11 +517,13 @@ export function updateAudio({ dialogue = false, vehicle = null, street = null } 
   // only speaks after a longer stretch than a stride: it fills a landing the frames
   // were too sparse to catch, or every step while the character is still loading.
   const steps = data.radio.footsteps
+  if (state.time < lastStepAt) lastStepAt = lastFootfallAt = -Infinity
   const listening = state.time - lastFootfallAt < 2
   const cadence = listening ? { ...steps, walkStride: steps.walkStride * 1.35, runStride: steps.runStride * 1.35 } : steps
-  const footsteps = stepFootsteps(footstepState, state.player, active && !state.paused && !document.hidden && state.mode === 'foot', cadence)
+  const footsteps = stepFootsteps(footstepState, state.player, walking(), cadence)
   footstepState = footsteps.state
-  for (let i = 0; i < footsteps.count; i++) playFootstep(state.player.speed)
+  // Never replay a backlog of contacts on one frame.
+  if (footsteps.count) playFootstep()
   const now = context.currentTime
   master.gain.setTargetAtTime(muted || !active || (state.paused && !state.storyPlayingMusic && !state.sportsPlayingSound) ? 0 : (data.radio.mix.masterGain || 0.55) * volume, now, 0.045)
   const quiet = state.paused ? 0 : 1
@@ -543,20 +533,7 @@ export function updateAudio({ dialogue = false, vehicle = null, street = null } 
   hum.frequency.setTargetAtTime(bed.tone, now, 0.5)
   const riding = !state.paused && state.mode === 'vehicle' && !!vehicle
   const mounted = riding && vehicle.kind !== 'skateboard'
-  const profile = data.vehicles?.archetypes[vehicle?.archetypeId]?.sound
-  const signature = vehicleMotorSignature(profile, vehicle?.speed ?? state.player.speed, vehicle?.pedal ?? vehicle?.throttle ?? 0, vehicle)
-  if (motor.type !== signature.wave) motor.type = motorTwin.type = signature.wave
-  motorGain.gain.setTargetAtTime(mounted ? .75 * signature.gain : 0, now, .04)
-  motor.frequency.setTargetAtTime(signature.hz, now, .035)
-  motorTwin.frequency.setTargetAtTime(signature.hz, now, .035)
-  motorFilter.frequency.setTargetAtTime(signature.cutoff, now, .045)
-  // One contact voice serves both the tires and board. Close it quickly
-  // on takeoff so the tail pop sounds clear of the pavement.
-  const board = vehicle?.kind === 'skateboard'
-  const contact = board ? skateContactSound(data.radio.sfx, vehicle) : tireSqueal(data.vehicles?.player?.tireSqueal, vehicle?.slip)
-  squealFilter.frequency.setTargetAtTime(contact.hz, now, .04)
-  squealFilter.Q.setTargetAtTime(contact.q, now, .025)
-  squealGain.gain.setTargetAtTime(riding && vehicle.kind !== 'scooter' ? contact.gain : 0, now, board ? .012 : .035)
+  driveVoices(riding ? vehicle : null, { now, time: state.time, dialogue })
   streetVoices(street, { vehicle: riding ? vehicle : null, dialogue, time: state.time, now, level: quiet })
   filter.frequency.setTargetAtTime(mounted ? 11000 : data.radio.mix.outOfVehicleMuffle.hz, now, 0.2)
   music.gain.setTargetAtTime((state.storyPlayingMusic || (!state.paused && state.radio.on && !state.radio.blackout)) && !hostMusicPlaying && !loop ? (dialogue ? data.radio.mix.duckUnderDialogue : 1) : 0, now, dialogue ? 0.08 : 0.3)
@@ -575,14 +552,34 @@ export function playSfx(id, { gain = 1, rate = 1, bright = 1, pan = 0 } = {}) {
   for (const [i, note] of (config.arp || [0]).entries()) voice(config, (config.hz || 220) * 2 ** (note / 12), now + i * 0.08, master, 1.3 * gain, shape)
 }
 
-/** One step: the surface underfoot, walking or running, never twice the same. */
-function playFootstep(speed, foot) {
+function walking() {
+  const move = state.player.traversal
+  return state.mode === 'foot' && state.player.speed > .3 && !state.paused && !document.hidden && audioAudible()
+    && (!move || (move.grounded && move.phase === 'ground' && !move.sliding && !move.roll))
+}
+
+// Share the exact curb line used by the road builder. Query it once per
+// contact rather than guessing from the car's last wheel sample.
+let footstepRoads = null
+export function setFootstepRoads(graph) { footstepRoads = graph }
+
+function playFootstep(foot) {
+  // Distance and rig contacts can straddle a frame. This gap is shorter
+  // than a real sprint step and stops a late contact sounding twice.
+  if (voices >= 80 || state.time - lastStepAt < .125) return
   const steps = data.radio.footsteps
-  const surface = steps.surfaces[state.interior?.id] || steps.defaultSurface
-  const variation = stepVariation(footfalls++, { speed: speed ?? state.player.speed, foot, runSpeed: steps.runSpeed })
-  const id = variation.run > 0.5 && data.radio.sfx['footstep-' + surface + '-run'] ? 'footstep-' + surface + '-run' : 'footstep-' + surface
-  playSfx(id, variation)
+  const room = state.interior?.id
+  const deck = state.player.traversal?.surface
+  const steel = !room && (deck === 'escape' || deck === 'scaffold')
+  const asphalt = !room && !steel && footstepRoads && isOnRoad(footstepRoads, state.player.x, state.player.z)
+  const surface = steel ? 'metal' : asphalt ? 'asphalt' : steps.surfaces[room] || steps.defaultSurface
+  const variation = stepVariation(footfalls, { speed: state.player.speed, foot, runSpeed: steps.runSpeed })
+  // Feathering the stick should sound lighter than a full walking stride.
+  variation.gain *= .55 + .45 * Math.min(1, state.player.speed / 2.3)
+  voices++
+  shoe(surface, footfalls++, variation, () => { voices-- })
   lastSurface = surface
+  lastStepAt = state.time
 }
 
 /** Plays a sound where it happened: nearer is louder, clearer and to its own side. */
@@ -593,12 +590,9 @@ function playInStreet(id, at, reach = 80, { gain = 1, rate = 1 } = {}) {
 
 /** A car into something: a thump, then the panel, then glass on a big one, louder the harder. */
 function playImpact(event) {
-  const speed = Number(event?.speed) || 0
-  if (!(speed > 2)) return
-  const gain = clamp(0.55 + speed / 14, 0.55, 1.6)
-  const variation = { gain, rate: 0.92 + Math.random() * 0.16, bright: 0.9 + Math.random() * 0.25, pan: (Math.random() - 0.5) * 0.3 }
-  playSfx(crashSound(speed)?.id || 'car-hit', variation)
-  if (speed > 13) playSfx('glass', { gain: clamp(speed / 18, 0.6, 1.2), rate: 0.9 + Math.random() * 0.2 })
+  for (const hit of driverCrash(event, ear?.yaw)) {
+    playSfx(hit.id, { ...hit, rate: hit.rate * (.94 + Math.random() * .12), bright: .9 + Math.random() * .25 })
+  }
 }
 
 export function toggleMute() {
@@ -615,5 +609,5 @@ export function audioSnapshot() {
     analyser.getFloatTimeDomainData(sample)
     rms = Math.sqrt(sample.reduce((sum, value) => sum + value * value, 0) / sample.length)
   }
-  return { supported: !!(window.AudioContext || window.webkitAudioContext), state: context?.state || 'locked', muted, volume: getVolume(), footsteps: footstepState?.total || 0, steps: footfalls, footstepSurface: lastSurface, hostMusicPlaying, station: stationId, step, voices, rms: clamp(rms, 0, 1), scheduled: timer !== null, track: track ? { bar: track.bar, held: track.held, lanes: track.lanes.map((lane) => +lane.gain.value.toFixed(2)) } : null, loop: loopParts() }
+  return { supported: !!(window.AudioContext || window.webkitAudioContext), state: context?.state || 'locked', muted, volume: getVolume(), footsteps: footfalls, steps: footfalls, footstepSurface: lastSurface, hostMusicPlaying, station: stationId, step, voices, rms: clamp(rms, 0, 1), scheduled: timer !== null, track: track ? { bar: track.bar, held: track.held, lanes: track.lanes.map((lane) => +lane.gain.value.toFixed(2)) } : null, loop: loopParts() }
 }

@@ -5,15 +5,18 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
 import { chromium } from 'playwright'
+import { checkDriveAudio } from './drive-audio-render.mjs'
+import { neighborVoice } from '../game/neighbor-voices.js'
 import { brakeToStop, wakeTools } from './touch-journey.mjs'
+import { checkVinylTouch } from './vinyl-touch.mjs'
 
 const out = process.env.RAFFI_SMOKE_OUT || '/tmp/raffi-phone-layout'
 const url = new URL(process.env.RAFFI_WORLD_URL || 'http://127.0.0.1:3000/world/index.html')
 url.search = new URLSearchParams({ debug: '1', seed: 'FIXED', tier: process.env.RAFFI_FUNCTIONAL_TIER || 'low', hour: '14' })
 const sizes = [[302, 405], [357, 390], [357, 466], [422, 600], [566, 258], [665, 313], [748, 278], [375, 507]]
 const limits = {
-  street: [16, 4], job: [18, 5], car: [18, 6], race: [20, 6], board: [20, 8], call: [28, 2],
-  garage: [16, 5], result: [30, 8], chase: [32, 8],
+  street: [16, 3], job: [18, 4], car: [18, 6], race: [20, 6], board: [20, 8], call: [28, 2],
+  garage: [16, 4], result: [30, 8], chase: [32, 8],
 }
 const report = []
 const failures = []
@@ -68,12 +71,15 @@ function inspect(moment) {
   const painted = []
   const buttons = []
   const boxes = []
-  const controls = moment === 'boot' ? '#boot button' : '#hud button, #side-activities button'
+  const controls = moment === 'boot' ? '#boot button'
+    : moment === 'vinyl' ? '.panel.dig button'
+    : moment === 'chat' ? '#neighbor-replies button, #btn-action' : '#hud button, #side-activities button'
   for (const el of document.querySelectorAll(controls)) {
     if (!visible(el)) continue
     const { left, top, width, height } = el.getBoundingClientRect()
     const css = getComputedStyle(el)
     for (const word of broken(el)) issues.push(word + ' breaks across two lines')
+    if ((moment === 'chat' || moment === 'vinyl') && (height < 44 || width < 44)) issues.push('small ' + moment + ' target ' + el.textContent.trim())
     if (el.id === 'btn-slide' && moment === 'board') {
       const text = document.createRange()
       text.selectNodeContents(el)
@@ -94,6 +100,8 @@ function inspect(moment) {
     buttons.push({ id: box.id, hits, samples })
     boxes.push(box)
   }
+
+  if (moment === 'chat' || moment === 'vinyl') return { issues, buttons, boxes }
 
   if (moment === 'boot') {
     if (!visible(get('boot-start')) || get('boot-start').offsetHeight < 44) issues.push('Step outside missing or too small')
@@ -131,7 +139,9 @@ function inspect(moment) {
   if (visible(get('compliance')) !== wanted) issues.push(wanted ? 'Heat missing' : 'zero Heat visible')
   if (moment !== 'chase' && ['btn-radio', 'btn-cam', 'clock', 'wallet'].some(id => visible(get(id)))) issues.push('wake-only controls showing')
   const required = ['pause']
-  if (moment !== 'call') required.push('phone', 'second')
+  if (moment !== 'call') required.push('phone')
+  if (['board', 'car', 'race', 'result', 'chase'].includes(moment)) required.push('second')
+  else if (visible(get('btn-second'))) issues.push('Run visible in Simple')
   if (moment !== 'street') required.push('action')
   if (['car', 'race', 'result', 'chase'].includes(moment)) required.push('exit', 'handbrake')
   if (moment === 'board') required.push('exit', 'slide', 'punch')
@@ -202,6 +212,11 @@ async function audit(moment) {
     const count = row.buttons.filter(b => b.id !== 'subtitle-next').length
     const pct = covered(row.boxes) * 100 / (width * height)
     const name = moment + '-' + width + 'x' + height
+    if (moment === 'job') {
+      const jump = b => b.id === 'btn-jump'
+      const street = report.find(r => r.name === 'street-' + width + 'x' + height)
+      assert.deepEqual(row.boxes.find(jump), street.boxes.find(jump), name + ' offer moved Jump')
+    }
     if (width === 375 && limits[moment]) {
       const [maxArea, maxCount] = limits[moment]
       if (pct > maxArea) row.issues.push(pct.toFixed(2) + '% over ' + maxArea + '%')
@@ -233,6 +248,118 @@ async function retry(name) {
   const ready = await page.locator('#hicks[data-stage=ready]').waitFor({ timeout: 10_000 }).then(() => true, () => false)
   const left = await page.evaluate(() => ({ damage: window.layout.player.vehicle.damage, heat: window.layout.state.compliance.tier }))
   assert.deepEqual({ ready, ...left }, { ready: true, damage: 0, heat: 0 }, name + ' Retry')
+}
+
+async function buyNightTransfer() {
+  const { before, back } = await page.evaluate(async () => {
+    const { teleportPlayer } = await import('/world/game/player.js')
+    const { earn, walletCash } = await import('/world/game/life.js')
+    const room = window.layout.state.interior
+    const rack = room.spots.find(s => s.kind === 'thrift')
+    const back = { x: window.layout.state.player.x, z: window.layout.state.player.z }
+    earn(24, { quiet: true })
+    teleportPlayer(rack.x, rack.z)
+    return { before: walletCash(), back }
+  })
+  await page.locator('#btn-action', { hasText: /^BROWSE$/ }).tap()
+  const jacket = page.locator('#shop-items button', { hasText: 'Night Transfer jacket' })
+  await jacket.waitFor()
+  assert.match(await jacket.innerText(), /\$24/)
+  assert.doesNotMatch(await page.locator('#shop-menu').innerText(), /First Fitting|Fire Escape jacket|Petal Press jacket/i)
+  assert.ok((await jacket.boundingBox()).height >= 44)
+  await jacket.tap()
+  await page.locator('#shop-items button[aria-pressed=true]', { hasText: 'Night Transfer' }).waitFor()
+  await jacket.tap()
+  const paid = await page.evaluate(() => ({
+    cash: window.RAFFI_WORLD.life().cash,
+    wardrobe: JSON.parse(localStorage.getItem('raffi-world:wardrobe:v1')),
+  }))
+  assert.equal(paid.cash, before - 24, 'tapping a worn jacket charged twice')
+  assert.equal(paid.wardrobe.look.top, 'transfer-blue')
+  assert.ok(paid.wardrobe.owned.includes('top:transfer-blue'))
+  await page.screenshot({ path: out + '/night-transfer.png' })
+  await page.locator('#shop-close').tap()
+  await page.waitForFunction(() => !window.layout.state.paused)
+  await page.evaluate(async () => {
+    const { teleportPlayer } = await import('/world/game/player.js')
+    const mirror = window.layout.state.interior.spots.find(s => s.kind === 'mirror')
+    teleportPlayer(mirror.x, mirror.z)
+  })
+  await page.locator('#btn-action', { hasText: /^MIRROR$/ }).tap()
+  for (const piece of ['Bedford houndstooth blazer', 'Pewter trousers', 'Bone court sneakers', 'Round black frames']) {
+    const choice = page.locator('#shop-items button', { hasText: piece })
+    await choice.tap()
+    assert.equal(await choice.getAttribute('aria-pressed'), 'true')
+  }
+  await page.locator('#shop-close').tap()
+  await page.waitForFunction(() => !window.layout.state.paused)
+  const kit = await page.evaluate(async ({ x, z }) => {
+    const { teleportPlayer } = await import('/world/game/player.js')
+    const { gfx } = await import('/world/engine/render.js')
+    teleportPlayer(x, z)
+    const parts = []
+    gfx.scene.traverse(o => {
+      if (/^player-(portrait|glasses:)/.test(o.name)) parts.push(o.name)
+    })
+    return { parts: parts.sort(), cash: window.RAFFI_WORLD.life().cash, wardrobe: window.RAFFI_WORLD.wardrobe() }
+  }, back)
+  assert.equal(kit.cash, paid.cash)
+  assert.deepEqual(kit.parts, ['player-glasses:round-ink', 'player-portrait'])
+  assert.equal(kit.wardrobe.look.top, 'bedford-check')
+  assert.ok(kit.wardrobe.owned.includes('top:transfer-blue'))
+  await settleCamera()
+  await page.screenshot({ path: out + '/bedford-check.png' })
+}
+
+async function settleCamera() {
+  const until = await page.evaluate(() => window.layout.state.time + 1)
+  await page.waitForFunction(t => window.layout.state.time >= t, until)
+}
+
+async function sidewalkChat() {
+  // Vic stops beside Ren on Bedford. Both stay at their respective spots
+  // while talking. Approach from the street, beyond Ren and Lorna’s reach.
+  const vic = neighborVoice('record-friends-b')
+  const talk = page.locator('#btn-action', { hasText: /^TALK$/ })
+  const chat = page.locator('#subtitle.show.chatting')
+  const replies = page.locator('#neighbor-replies button')
+  const approach = async () => {
+    await page.evaluate(async () => {
+      const { teleportPlayer } = await import('/world/game/player.js')
+      teleportPlayer(-77, 109.12, -.33)
+      window.RAFFI_WORLD.setCameraMode('chase')
+    })
+    await settleCamera()
+    await talk.tap()
+    await chat.waitFor()
+    assert.equal(await chat.locator('#subtitle-speaker').textContent(), vic.name)
+  }
+  const finish = async text => {
+    await chat.locator('#subtitle-next.ready:not([hidden])').waitFor({ state: 'attached' })
+    assert.equal(await chat.locator('#subtitle-text').textContent(), text)
+    assert.equal(await replies.first().isVisible(), false)
+    await page.locator('#btn-action', { hasText: /^NEXT$/ }).tap()
+    await chat.waitFor({ state: 'hidden' })
+  }
+
+  await approach()
+  await page.locator('#btn-action', { hasText: /^LATER$/ }).waitFor()
+  assert.equal(await chat.locator('#subtitle-text').textContent(), vic.day)
+  assert.deepEqual(await replies.locator('span').allTextContents(), vic.choices.map(c => c.label))
+  const row = await page.evaluate(inspect, 'chat')
+  assert.equal(row.buttons.length, 3, 'two answers and Later')
+  assert.deepEqual(row.issues, [])
+  await page.screenshot({ path: out + '/sidewalk-chat.png' })
+  await replies.nth(1).tap()
+  await finish(vic.choices[1].reply)
+
+  // Break contact before returning. Only placement is a fixture. The
+  // reply and what Vic remembers must come from the real touch buttons.
+  await page.evaluate(() => window.RAFFI_WORLD.teleport(-74.4, 109.12))
+  await settleCamera()
+  await talk.waitFor({ state: 'hidden' })
+  await approach()
+  await finish(vic.choices[1].again)
 }
 
 async function place(pose) {
@@ -392,6 +519,7 @@ try {
     shops.push(framing)
     if (framing.id !== id || framing.mode !== 'chase' || !(framing.distance > 4)) failures.push(id + ' camera at the door: ' + JSON.stringify(framing))
     if (![...framing.head, ...framing.feet].every(n => Math.abs(n) < 1) || framing.head[1] <= framing.feet[1]) failures.push(id + ' player outside frame')
+    if (id === 'thrift') await buyNightTransfer()
     await exit.tap()
     await page.waitForFunction(() => window.RAFFI_WORLD.interiorSnapshot().active === null)
     // Out on the pavement the camera is already behind you, not swinging round to find you.
@@ -403,13 +531,124 @@ try {
     if (!(behind > .7)) failures.push(id + ' camera on the way out: ' + behind.toFixed(2))
   }
   await fs.writeFile(out + '/phone-shops.json', JSON.stringify(shops, null, 2))
+  await sidewalkChat()
+
+  // One thumb walks at ordinary travel, pushes through to sprint and
+  // lifts. Check the input and the visible cue agree on each change.
+  await place({ x: -433, z: -150.9 })
+  await page.evaluate(async () => { window.layout.input = (await import('/world/engine/input.js')).input })
+  const stick = await page.locator('#stick-zone').boundingBox()
+  const thumb = await page.context().newCDPSession(page)
+  const drag = (type, dy) => thumb.send('Input.dispatchTouchEvent', {
+    type, touchPoints: [{ x: stick.x + stick.width / 2, y: stick.y + stick.height / 2 - dy, id: 1 }],
+  })
+  try {
+    await drag('touchStart', 0)
+    await drag('touchMove', 54)
+    await page.waitForFunction(() => window.layout.input.moveAmount > .9)
+    assert.equal(await page.evaluate(() => window.layout.input.run), false)
+    assert.equal(await page.locator('#stick-base.sprint').count(), 0)
+    await drag('touchMove', 80)
+    await page.waitForFunction(() => window.layout.input.run)
+    await page.locator('#stick-base.on.sprint').waitFor()
+    await page.screenshot({ path: out + '/stick-sprint.png' })
+  } finally {
+    await thumb.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    await thumb.detach()
+  }
+  await page.waitForFunction(() => !window.layout.input.run && !window.layout.input.moveAmount)
+  assert.equal(await page.locator('#stick-base.sprint').count(), 0)
 
   assert.equal(report.length, sizes.length * (2 + Object.keys(limits).length))
+  await checkVinylTouch(page, out, inspect)
   assert.deepEqual(failures, [])
+  await checkKeyboard(rides.find(r => r.archetype === 'grand-tourer').at)
 } catch (error) {
   await page.screenshot({ path: out + '/failure.png' }).catch(() => {})
   throw error
 } finally {
   await fs.writeFile(out + '/phone-layout.json', JSON.stringify({ report, failures }, null, 2))
   await browser.close()
+}
+
+// Replay the same street and car with a mouse and keyboard. Touch functions
+// belong in the bottom tools on desktop, never on top of the view.
+async function checkKeyboard(car) {
+  const pc = await browser.newPage({ viewport: { width: 1280, height: 800 } })
+  pc.setDefaultTimeout(90_000)
+  const errors = []
+  pc.on('pageerror', error => errors.push(error.message))
+  try {
+    await pc.goto(url.href, { waitUntil: 'domcontentloaded' })
+    await pc.waitForFunction(() => window.RAFFI_WORLD?.ready && window.RAFFI_WORLD.stats().drawCalls > 0)
+    await pc.addStyleTag({ content: '#debug { display:none !important }' })
+    await pc.evaluate(async () => {
+      window.city = (await import('/world/engine/state.js')).state
+      window.RAFFI_WORLD.dismissDialogue()
+      window.RAFFI_WORLD.teleport(-433, -150.9)
+    })
+    await pc.waitForFunction(() => window.city.player.traversal?.grounded)
+    assert.equal(await pc.locator('#touch').isVisible(), false)
+    assert.equal(await pc.locator('#compliance').isVisible(), false)
+    for (const width of [768, 1101, 1280]) {
+      await pc.setViewportSize({ width, height: 800 })
+      const targets = await pc.locator('#play-tools button').evaluateAll(items => items.map(button => {
+        const b = button.getBoundingClientRect()
+        const hit = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)
+        return b.top > innerHeight - 72 && b.bottom <= innerHeight && b.right <= innerWidth
+          && (innerWidth <= 1100 || b.left >= innerWidth - 330) && button.contains(hit)
+      }))
+      assert.deepEqual(targets, [true, true, true, true], 'desktop controls at ' + width)
+    }
+    await pc.screenshot({ path: out + '/desktop-street.png' })
+    await pc.locator('#game-question').click()
+    await pc.locator('#cheat-close').click()
+    await pc.keyboard.press('p')
+    await pc.locator('#phone-close').waitFor()
+    await pc.keyboard.press('Escape')
+    await pc.locator('#phone').waitFor({ state: 'hidden' })
+    assert.doesNotMatch(await pc.locator('#toast').textContent(), /run captured|not enough replay data/i)
+    await pc.keyboard.down('Shift')
+    await pc.keyboard.down('w')
+    await pc.waitForFunction(() => window.city.player.speed > 3)
+    await pc.keyboard.up('w')
+    await pc.keyboard.up('Shift')
+    await pc.keyboard.down('k')
+    await pc.waitForFunction(() => window.city.player.traversal.phase === 'air')
+    await pc.keyboard.up('k')
+    await pc.waitForFunction(() => window.city.player.traversal.grounded)
+    await pc.keyboard.press('z')
+    await pc.waitForFunction(() => window.city.player.traversal.phase === 'slide')
+    await pc.waitForFunction(() => window.city.player.traversal.phase === 'ground')
+    await pc.evaluate(({ x, z }) => window.RAFFI_WORLD.teleport(x, z), car)
+    await pc.locator('#interaction-prompt.show', { hasText: /GRAND TOURER/ }).waitFor()
+    await pc.keyboard.press('e')
+    await pc.waitForFunction(() => window.city.player.vehicle === 'grand-tourer')
+    await pc.keyboard.down('w')
+    await pc.waitForFunction(() => window.city.player.speed > 5)
+    await pc.keyboard.up('w')
+    // Taking the first ride advances the street goal from the garage to Deal Clock.
+    const goal = await pc.locator('#objective').textContent()
+    assert.ok(goal)
+    await pc.evaluate(() => window.RAFFI_WORLD.setComplianceTier(2))
+    await pc.locator('#compliance').waitFor()
+    assert.match(await pc.locator('#objective').innerText(), /repaint/i)
+    await pc.screenshot({ path: out + '/desktop-drive.png' })
+    await pc.evaluate(() => window.RAFFI_WORLD.setComplianceTier(0, 0))
+    await pc.locator('#compliance').waitFor({ state: 'hidden' })
+    assert.equal(await pc.locator('#objective').textContent(), goal)
+    const view = await pc.evaluate(() => window.city.camera.mode)
+    await pc.keyboard.press('c')
+    await pc.waitForFunction(mode => window.city.camera.mode !== mode, view)
+    await pc.locator('#desktop-pause').click()
+    await pc.locator('[data-pause="resume"]').click()
+    await pc.waitForFunction(() => !window.city.paused)
+    await checkDriveAudio(pc, out)
+    assert.deepEqual(errors, [])
+  } catch (error) {
+    await pc.screenshot({ path: out + '/desktop-failure.png' }).catch(() => {})
+    throw error
+  } finally {
+    await pc.close()
+  }
 }

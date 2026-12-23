@@ -4,7 +4,9 @@
  * itself is untouched; everything here is derived from it at load.
  */
 import * as THREE from 'three'
-import { REGION, vertexRegion, rasterizeRegions, regionMedian, restylePixels, resolveLook, hexRgb } from './player-look-core.js'
+import { portraitDetail } from './portrait-detail.js'
+import { beardDensity, fitRoundLens, shapeRaf, waveOffset, shirtParts } from './portrait-core.js'
+import { REGION, tailoredRegion, vertexRegion, rasterizeRegions, regionMedian, restylePixels, resolveLook, hexRgb } from './player-look-core.js'
 
 // Per shared template geometry: bind-pose analysis (done once, at rest).
 const analyses = new WeakMap()
@@ -63,6 +65,36 @@ function bounds(positions, keep) {
   return { min, max }
 }
 
+function bindScale(mesh) {
+  const rig = mesh.skeleton
+  return rig.bones[0].matrixWorld.clone().multiply(rig.boneInverses[0]).getMaxScaleOnAxis()
+}
+
+// Reuse the skin, joints, UVs and normals. Cache just the fitted positions
+// per template and never mutate the geometry shared by other actors.
+function fittedGeometry(mesh, analysis, key, rest, scale, fit, indices, crew = false) {
+  if (analysis.shapes.has(key)) return analysis.shapes.get(key)
+  const geometry = new THREE.BufferGeometry(), source = mesh.geometry
+  const p = source.attributes.position
+  if (crew && source.index) analysis.shirt ??= shirtParts(rest, source.index.array)
+  const out = new Float32Array(p.count * 3)
+  for (let i = 0; i < p.count; i++) {
+    const x = rest[i * 3], y = rest[i * 3 + 1], z = rest[i * 3 + 2]
+    const [px, py, pz] = fit(x, y, z, analysis.shirt?.[i] === 1)
+    out[i * 3] = p.getX(i) + (px - x) / scale
+    out[i * 3 + 1] = p.getY(i) + (py - y) / scale
+    out[i * 3 + 2] = p.getZ(i) + (pz - z) / scale
+  }
+  for (const [name, attribute] of Object.entries(source.attributes)) geometry.setAttribute(name, attribute)
+  geometry.setAttribute('position', new THREE.BufferAttribute(out, 3))
+  const index = indices || source.index
+  geometry.setIndex(crew && source.index ? Array.from(indices || source.index.array).filter(i => analysis.shirt[i] <= 1) : index)
+  geometry.computeBoundingSphere()
+  analyses.set(geometry, analysis)
+  analysis.shapes.set(key, geometry)
+  return geometry
+}
+
 function analyse(model) {
   const { base, hair } = findMeshes(model)
   if (!base) return null
@@ -91,17 +123,28 @@ function analyse(model) {
   const jaw = { y: head.min[1] + (head.max[1] - head.min[1]) * 0.13, front: head.max[2] - 0.042, collar: strip.maxY - 0.02 }
   const result = {
     regions,
-    jaw,
+    jaw, shapes: new Map(), hairPositions,
+    // The GLBs have uniformly quantized positions. Record the scale at
+    // rest, before animation, so a mirror change works in any pose.
+    baseScale: bindScale(base), hairScale: hair && bindScale(hair),
     refine: {
       positions,
-      regions: new Set([REGION.torso, REGION.tee, REGION.head, REGION.leg]),
-      classify: (region, x, y, z) => {
-        if (region === REGION.head) return y < jaw.y && z < jaw.front ? REGION.shaveHead : region
+      regions: new Set([REGION.torso, REGION.tee, REGION.head, REGION.leg, REGION.foot, REGION.forearm]),
+      classify: (region, x, y, z, tailored) => {
+        if (tailored && Math.abs(x) > .6) return tailoredRegion(x, y, z) ?? region
+        if (region === REGION.foot) return y > .094 ? REGION.cuff : region
+        if (region === REGION.head) {
+          if (y < jaw.y && z < jaw.front) return REGION.shaveHead
+          const density = Math.round(beardDensity(x, y, z) * 16)
+          return density ? REGION.stubble + density : region
+        }
         // The shirt's hem moves with the thighs, but anything above the waist line is shirt.
         if (region === REGION.leg) return y > waist ? vertexRegion('spine_03', x, y, z, strip) : region
         if (region !== REGION.torso && region !== REGION.tee) return region
+        if (tailored && y > jaw.collar) return tailoredRegion(x, y, z) ?? REGION.shave
         if (y > jaw.collar && y < jaw.y + 0.02) return REGION.shave
         if (y < waist) return REGION.waist
+        if (tailored) return tailoredRegion(x, y, z) ?? region
         return vertexRegion('spine_03', x, y, z, strip)
       },
     },
@@ -152,7 +195,15 @@ function findGlasses(base, positions, bones, head, { data: texels, w, h }) {
   }
   const drop = new Set(), verts = new Set()
   for (const group of groups.values()) {
-    if (group.tris.length < 4 || group.dark / group.tris.length < 0.6 || group.y / group.tris.length < eyeLow) continue
+    if (group.dark / group.tris.length < 0.6 || group.y / group.tris.length < eyeLow) continue
+    // Some tiny hinge and nose-pad islands are two triangles. Include those
+    // near the lenses without removing small dark elements inside the ears.
+    if (group.tris.length < 4) {
+      const nearLens = group.tris.every(t => positions[index[t] * 3 + 2] > head.max[2] - .026 &&
+        Math.abs(positions[index[t] * 3 + 1] - 1.66) < .023)
+      if (nearLens) for (const t of group.tris) drop.add(t)
+      continue
+    }
     for (const t of group.tris) { drop.add(t); verts.add(index[t]); verts.add(index[t + 1]); verts.add(index[t + 2]) }
   }
   if (!drop.size) return null
@@ -206,9 +257,12 @@ function hairTopRegions(hair, positions, box) {
   return { regions, uv: plainUv(hair.geometry), index: hair.geometry.index?.array || null, masks: new Map() }
 }
 
-function maskFor(entry, w, h) {
-  const key = `${w}x${h}`
-  if (!entry.masks.has(key)) entry.masks.set(key, rasterizeRegions(entry.uv, entry.index, entry.regions, w, h, 3, entry.refine || null))
+function maskFor(entry, w, h, tailored = false) {
+  const key = `${w}x${h}:${tailored}`
+  if (!entry.masks.has(key)) {
+    const refine = tailored ? { ...entry.refine, classify: (r, x, y, z) => entry.refine.classify(r, x, y, z, true) } : entry.refine
+    entry.masks.set(key, rasterizeRegions(entry.uv, entry.index, entry.regions, w, h, 3, refine))
+  }
   return entry.masks.get(key)
 }
 
@@ -236,11 +290,11 @@ function paintBody(base, analysis, pieces) {
   if (!original?.image) return null
   base.material.userData.lookOriginalMap = original
   const { width: w, height: h } = original.image
-  const mask = maskFor(analysis, w, h)
+  const mask = maskFor(analysis, w, h, pieces.top.id === 'bedford-check')
   const { canvas, context, pixels } = canvasOf(original.image)
   if (!garmentCache.has(original.image)) {
     garmentCache.set(original.image, {
-      polo: regionMedian(pixels.data, mask, REGION.torso, 3),
+      polo: regionMedian(pixels.data, maskFor(analysis, w, h), REGION.torso, 3),
       jeans: regionMedian(pixels.data, mask, REGION.leg, 3),
       skin: regionMedian(pixels.data, mask, REGION.head, 2),
       shoes: regionMedian(pixels.data, mask, REGION.foot, 2),
@@ -299,6 +353,20 @@ function partsBuilder() {
       return geometry
     },
   }
+}
+
+function facialDetail(model, analysis, waves) {
+  if (!analysis.headRestInverse) return null
+  const geometry = portraitDetail(waves).applyMatrix4(analysis.headRestInverse)
+  const material = new THREE.MeshStandardMaterial({
+    vertexColors: true, side: THREE.DoubleSide, roughness: .76, envMapIntensity: .45,
+  })
+  material.userData.authoredCharacter = true
+  const mesh = new THREE.Mesh(geometry, material)
+  mesh.name = 'player-portrait'
+  mesh.frustumCulled = false
+  model.getObjectByName('head').add(mesh)
+  return mesh
 }
 
 function capGeometry(cap, analysis) {
@@ -385,7 +453,8 @@ function rod(a, b, radius) {
 
 function glassesGeometry(piece, frame) {
   const parts = partsBuilder()
-  const { left, right, back } = frame
+  const { back } = frame
+  const [left, right] = piece.shield ? [frame.left, frame.right] : [fitRoundLens(frame.left), fitRoundLens(frame.right)]
   const color = piece.color || '#c9a65e'
   if (piece.shield) {
     // One wraparound visor across both eyes, out to the temples.
@@ -409,35 +478,29 @@ function glassesGeometry(piece, frame) {
   }
   // Bridge between the lenses, and the temples back to the ears.
   const bridgeY = (left.y + right.y) / 2 + Math.min(left.ry, right.ry) * 0.35
-  parts.add(rod([left.x - left.rx * 0.95, bridgeY, left.z], [right.x + right.rx * 0.95, bridgeY, right.z], wire), color)
+  const crown = [0, bridgeY + .003, left.z + .002]
   for (const lens of [left, right]) {
     const side = Math.sign(lens.x)
-    parts.add(rod([lens.x + side * lens.rx * 0.97, lens.y + lens.ry * 0.25, lens.z - 0.002], [lens.outer + side * 0.006, lens.y + lens.ry * 0.3, back + 0.012], wire), color)
+    parts.add(rod([lens.x - side * lens.rx * .92, bridgeY, lens.z], crown, wire), color)
+    parts.add(rod([lens.x + side * lens.rx * .94, lens.y + lens.ry * .25, lens.z], [lens.outer, lens.y + lens.ry * .25, lens.z - .002], wire * 1.3), color)
+  }
+  for (const lens of [left, right]) {
+    const side = Math.sign(lens.x)
+    parts.add(rod([lens.outer, lens.y + lens.ry * 0.25, lens.z - 0.002], [lens.outer + side * 0.006, lens.y + lens.ry * 0.3, back + 0.062], wire), color)
   }
   return parts.build()
 }
 
 /** Swaps the baked frames for the chosen pair (or none); returns what to undo. */
-function fitGlasses(model, base, piece, analysis) {
+function fitGlasses(model, piece, analysis) {
   const frame = analysis.glasses
   if (!frame || piece.keep) return null
-  if (!analysis.glassesFree) {
-    // Shares every attribute with the template; only the triangle list is new.
-    const geometry = new THREE.BufferGeometry()
-    for (const [name, attribute] of Object.entries(base.geometry.attributes)) geometry.setAttribute(name, attribute)
-    geometry.setIndex(frame.index)
-    geometry.boundingBox = base.geometry.boundingBox
-    geometry.boundingSphere = base.geometry.boundingSphere
-    analysis.glassesFree = geometry
-  }
-  const original = base.geometry
-  base.geometry = analysis.glassesFree
   let mesh = null
   const headBone = model.getObjectByName('head')
   if (!piece.none && headBone && analysis.headRestInverse) {
     const geometry = glassesGeometry(piece, frame)
     geometry.applyMatrix4(analysis.headRestInverse)
-    const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: piece.shield ? 0.18 : 0.32, metalness: piece.shield ? 0.5 : 0.85, envMapIntensity: 0.8 })
+    const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: piece.shield ? 0.18 : 0.32, metalness: piece.shield ? 0.5 : piece.acetate ? .08 : .58, envMapIntensity: 0.8 })
     material.userData.authoredCharacter = true
     mesh = new THREE.Mesh(geometry, material)
     mesh.name = 'player-glasses:' + piece.id
@@ -447,7 +510,6 @@ function fitGlasses(model, base, piece, analysis) {
   return {
     name: mesh?.name || null,
     dispose() {
-      base.geometry = original
       if (mesh) { mesh.removeFromParent(); mesh.geometry.dispose(); mesh.material.dispose() }
     },
   }
@@ -467,7 +529,21 @@ export function applyPlayerLook(model, look, catalog) {
   const body = paintBody(base, analysis, pieces)
   const hairTexture = hair ? paintHair(hair, analysis, pieces.hair) : null
   const cap = fitCap(model, pieces.cap, analysis)
-  const glasses = fitGlasses(model, base, pieces.glasses, analysis)
+  const glasses = fitGlasses(model, pieces.glasses, analysis)
+  const bodySource = base.geometry, hairSource = hair?.geometry
+  const jacket = pieces.top.id === 'bedford-check'
+  const crew = jacket || pieces.top.kind === 'tee'
+  const removeFrames = !pieces.glasses.keep && analysis.glasses
+  base.geometry = fittedGeometry(base, analysis, 'body:' + jacket + ':' + crew + ':' + !!removeFrames, analysis.refine.positions,
+    analysis.baseScale, (x, y, z, arm) => shapeRaf(x, y, z, jacket, arm), removeFrames?.index, crew)
+  const waves = hair && pieces.hair.id === 'natural' && !cap
+  const details = facialDetail(model, analysis, waves)
+  if (waves) {
+    hair.geometry = fittedGeometry(hair, analysis, 'waves', analysis.hairPositions, analysis.hairScale, (x, y, z) => {
+      const [dx, dy, dz] = waveOffset(x, y, z)
+      return [x + dx, y + dy, z + dz]
+    })
+  }
   return {
     pieces,
     counts: body?.counts || null,
@@ -475,10 +551,14 @@ export function applyPlayerLook(model, look, catalog) {
     glasses: glasses?.name || null,
     frames: analysis.glasses ? { triangles: analysis.glasses.triangles } : null,
     dispose() {
+      base.geometry = bodySource
+      if (hair) hair.geometry = hairSource
       glasses?.dispose()
       body?.texture.dispose()
       hairTexture?.dispose()
-      if (cap) { cap.removeFromParent(); cap.geometry.dispose(); cap.material.dispose() }
+      for (const mesh of [cap, details]) {
+        if (mesh) { mesh.removeFromParent(); mesh.geometry.dispose(); mesh.material.dispose() }
+      }
       if (base?.material.userData.lookOriginalMap) base.material.map = base.material.userData.lookOriginalMap
       if (hair?.material.userData.lookOriginalMap) hair.material.map = hair.material.userData.lookOriginalMap
       if (hair) hair.visible = true

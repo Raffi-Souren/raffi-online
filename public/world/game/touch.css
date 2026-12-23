@@ -172,7 +172,6 @@
 #hud:has(#touch:not(.hidden)) .cl-pips i { width: 10px; height: 10px; }
 #hud:has(#touch:not(.hidden)) :is(#wallet, #clock) { display: inline-block; font-size: 12px; margin: 0; }
 #hud:has(#touch:not(.hidden)) #wallet { margin-left: 8px; }
-#hud:has(#touch:not(.hidden)) #compliance[data-tier="0"],
 #hud[data-quiet~="details"]:has(#touch:not(.hidden)) :is(#clock, #wallet) { display: none; }
 #hud:has(#touch:not(.hidden)):not([data-quiet~="heat"][data-quiet~="details"]) { --notice-gap: 28px; }
 #hud:has(#touch:not(.hidden)):not([data-quiet~="heat"]):not([data-quiet~="details"]) { --notice-gap: 43px; }
@@ -213,6 +212,8 @@
 /* The bottom pair never shifts when an offer comes or goes. An indoor
    action uses the same position as an outdoor one. */
 #btn-second { grid-area: 2 / 1; }
+/* Run is optional. This same slot is Brake or Flip on a ride. */
+#touch:not(.mounted):not([data-extras]) #btn-second { display: none; }
 #btn-jump { grid-area: 2 / 2; border-color: #99dcff; color: #d5efff; }
 #btn-action, #btn-slide { grid-area: 1 / 2; }
 #btn-punch { grid-area: 1 / 1; }
@@ -233,7 +234,10 @@
 #touch.skating #btn-second { grid-area: 1 / 3; }
 #touch.skating #btn-exit { grid-area: 2 / 1; width: var(--pad); height: 100%; }
 #touch.skating #btn-action { grid-area: 2 / 3; }
-#stick-base.sprint { border-color: #ffe19c; }
+#stick-base.sprint {
+  border-color: #ffe19c;
+  box-shadow: 0 0 0 2px #ffc74d85, 0 0 14px #ffc74d80, inset 0 0 10px #ffc74d55;
+}
 #stick-base.sprint #stick-knob { background: #f4c460c9; }
 
 /* No fading, untappable controls after closing Pause. Keep the requested
@@ -334,7 +338,7 @@ body:has(#hicks:not([hidden])) #hud:has(#touch:not(.hidden)) .hud-top-left { dis
 #hud:has(#touch:not(.hidden)) #job-slip header { display: flex; flex-wrap: wrap; gap: 2px 6px; }
 #hud:has(#touch:not(.hidden)) #job-slip header strong { font-size: 13px; }
 #hud:has(#touch:not(.hidden)) #job-slip :is(p, dl, ul) { display: none; }
-#hud:has(#touch:not(.hidden)) #job-slip::after { content: "Details in Phone › Contacts"; font-size: 11px; }
+#hud:has(#touch:not(.hidden)) #job-slip::after { content: "Details in Phone › Missions"; font-size: 11px; }
 body #hud:has(#touch:not(.hidden)) :is(#subtitle.caption, #toast, #job-slip, .police-callout) {
   top: calc(var(--notice-top) + var(--notice-gap, 0px));
   bottom: auto;
@@ -392,3 +396,41 @@ body #hud:has(#touch:not(.hidden)) :is(#subtitle.caption, #toast, #job-slip, .po
 @media (prefers-reduced-motion: reduce) {
   #hud:has(#touch:not(.hidden)) :is(#subtitle, #toast, #job-slip, #interaction-prompt) { transition: none; }
 }
+
+/* Street conversation. Leave the centre open for the two people. */
+#subtitle.chatting {
+  color: #fff9e8; background: #101e2d; border-color: #192a39;
+  box-shadow: 0 3px 0 var(--speaker-accent);
+}
+#subtitle.chatting #subtitle-kicker { font-size: 11px; letter-spacing: .06em; }
+#subtitle.chatting #subtitle-speaker { font-size: 13px; letter-spacing: .04em; }
+#hud:has(#touch.hidden):has(#neighbor-replies:not([hidden])) #subtitle.chatting.show {
+  top: auto; left: 50%; right: auto; transform: translateX(-50%);
+  width: min(690px, calc(100% - 34px)); max-width: none;
+  bottom: calc(100px + var(--safe-b));
+}
+#neighbor-replies:not([hidden]) {
+  position: absolute; z-index: 32; bottom: calc(16px + var(--safe-b));
+  inset-inline: 0; margin: 0 auto; width: min(690px, calc(100% - 34px));
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px;
+  pointer-events: auto;
+}
+#neighbor-replies button {
+  display: flex; align-items: center; gap: 10px; min-height: 48px;
+  padding: 8px 12px; border-radius: 9px; border: 1px solid #81909c;
+  background: rgb(11 25 38 / 95%); color: #fff9e8; text-align: left;
+  font: 600 15px/1.25 "Trebuchet MS", sans-serif;
+  cursor: pointer; touch-action: manipulation;
+}
+#neighbor-replies button:is(:focus-visible, :hover, :active) {
+  border-color: #ffd081; background: #253c4f;
+}
+#neighbor-replies kbd { color: #ffd081; font-size: 14px; }
+#hud:has(#touch:not(.hidden)) #neighbor-replies {
+  left: calc(9px + var(--safe-l)); right: calc(var(--pad) + 22px + var(--safe-r));
+  width: auto; max-width: 550px; gap: 6px;
+}
+#hud:has(#touch:not(.hidden)) #neighbor-replies button {
+  font-size: 13px; padding: 7px 9px; min-height: var(--pad);
+}
+#hud:has(#touch:not(.hidden)) #neighbor-replies kbd { display: none; }

@@ -45,6 +45,7 @@ async function boot(context) {
       playerModule: await import('/world/game/player.js'),
       physics: await import('/world/engine/physics.js'),
       roads: await import('/world/gen/roads.js'),
+      flyerSnapshot: (await import('/world/game/gigs.js')).flyerSnapshot,
     }
     window.RAFFI_WORLD.dismissDialogue()
   })
@@ -378,6 +379,76 @@ try {
   assert.equal(await page.evaluate(() => window.RAFFI_WORLD.dropGig()), true)
   assert.equal(await gig(), null)
   assert.equal((await life()).cash, 0, 'a dropped gig paid')
+
+  // ---- Mae’s last stop. Compare the same patch of Henry Street before
+  // the delivery and on a return visit, after rebuilding the whole city.
+  const flyer = await page.evaluate(() => window.__LIFE__.data.life.gigs.find(entry => entry.id === 'flyer-drop'))
+  assert.equal(flyer.stops.length, 5)
+  const lastStoop = { ...flyer.stops.at(-1), yaw: -Math.PI / 2 }
+  const wall = () => page.evaluate(() => window.__LIFE__.flyerSnapshot())
+  const henryView = () => {
+    const { x, z } = window.__LIFE__.flyerSnapshot()
+    const camera = window.__LIFE__.camera.cam.persp.clone()
+    camera.fov = 60
+    camera.updateProjectionMatrix()
+    camera.position.set(x + 4.5, 1.8, z + 0.6)
+    camera.lookAt(x, 1.65, z)
+    camera.updateMatrixWorld(true)
+    window.RAFFI_WORLD.renderAuditView(camera)
+  }
+  await place(lastStoop)
+  assert.equal((await wall()).visible, false, 'the show bill went up before the run')
+  await capture('henry-before', henryView)
+
+  await place({ ...flyer.start, yaw: 0 })
+  await page.locator('#btn-action', { hasText: /^GIG$/ }).tap()
+  await page.waitForFunction(() => window.RAFFI_WORLD.gig()?.id === 'flyer-drop')
+  for (const [step, stop] of flyer.stops.entries()) {
+    assert.equal((await gig()).step, step)
+    assert.equal((await wall()).visible, false, 'a partial delivery put the poster up')
+    assert.equal((await page.evaluate(() => window.RAFFI_WORLD.getWaypoint())).label, stop.label)
+    await place({ ...stop, yaw: lastStoop.yaw })
+    await page.waitForFunction(index => window.RAFFI_WORLD.gig()?.step !== index, step)
+  }
+  assert.equal(await gig(), null)
+  const delivered = await life()
+  assert.equal(delivered.gigs[flyer.id].wins, 1)
+  assert.equal(delivered.cash, flyer.pay.base + flyer.pay.timeCap, 'fast delivery did not pay the full rate')
+  assert.equal(delivered.skills.hustle.xp, 25)
+  const bill = await wall()
+  assert.equal(bill.edition, 1)
+  assert.equal(bill.visible, true)
+  assert.equal(bill.headliner, false)
+  await page.close()
+  await boot(context)
+  await place(lastStoop)
+  const returned = await life()
+  assert.deepEqual(returned.gigs[flyer.id], delivered.gigs[flyer.id])
+  assert.equal(returned.cash, delivered.cash)
+  assert.equal(returned.skills.hustle.xp, delivered.skills.hustle.xp)
+  assert.deepEqual(await wall(), bill)
+  await capture('henry-after', henryView)
+  const previousPin = await page.evaluate(() => window.RAFFI_WORLD.getWaypoint())
+
+  await page.locator('#btn-action', { hasText: /^TALK$/ }).tap()
+  for (const words of [/your copy up first/, /Casa Estrella/]) {
+    await page.locator('#subtitle.show #subtitle-text', { hasText: words }).waitFor()
+    await page.locator('#subtitle-next.ready:not([hidden])').waitFor({ state: 'attached' })
+    assert.equal(await page.locator('#subtitle-speaker').textContent(), 'NELL')
+    await page.locator('#btn-action', { hasText: /^NEXT$/ }).tap()
+  }
+  const route = page.locator('#btn-action', { hasText: /^ROUTE$/ })
+  await route.waitFor()
+  const nell = await page.evaluate(() => window.RAFFI_WORLD.regulars().find(person => person.id === 'nell'))
+  assert.ok(nell.shown && nell.heard.includes('first-edition'))
+  assert.deepEqual(await page.evaluate(() => window.RAFFI_WORLD.getWaypoint()), previousPin, 'Nell routed without being asked')
+  await route.tap()
+  await page.waitForFunction(() => window.RAFFI_WORLD.getWaypoint()?.label === 'CASA ESTRELLA')
+  const patio = await page.evaluate(() => window.__LIFE__.data.world.interiors.find(room => room.id === 'venue').exit)
+  const waypoint = await page.evaluate(() => window.RAFFI_WORLD.getWaypoint())
+  assert.deepEqual(waypoint, { x: patio.x, z: patio.z, source: 'map', label: 'CASA ESTRELLA' })
+  assert.equal((await life()).cash, delivered.cash, 'returning to Nell paid twice')
+  report.flyer = { stops: flyer.stops.length, cash: delivered.cash, bill, heard: nell.heard, waypoint }
   await context.close()
 
   assert.deepEqual(errors, [], 'page errors')

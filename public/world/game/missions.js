@@ -7,6 +7,7 @@
 
 import * as THREE from 'three'
 import { state, data, bus, clamp } from '../engine/state.js'
+import { surfaceHeight } from '../engine/ground-support.js'
 import { powerSnapshot } from '../engine/city-power.js'
 import { endNight, forgetNight, initBlackout, nightOn, nightSnapshot, relayDone, startNight, stepNight, tailedAt } from './blackout.js'
 import { initParty, partySnapshot, resetParty } from './block-party.js'
@@ -473,7 +474,6 @@ function workStation(station) {
     }
     station.cleared = true
     run.work[stopKey(station.stage || 'route', station.index)] = result
-    if (run.mission.id === 'crate-dig') digWorkDone(result)
     if (station.type === 'block-party') {
       // Commit the escape and the set in the same step, even if a patrol followed us.
       setComplianceTier(0, 0)
@@ -565,6 +565,9 @@ function handleEvent(event) {
       break
     }
     case 'collect':
+      // A preview or a canceled pull earns nothing. Dress the board only
+      // after the rules have actually credited this pressing.
+      if (run.mission.id === 'crate-dig') digWorkDone(run.work[stopKey('collect', event.index)])
       hidePickup(event.index)
       // The part itself starts going round as you leave, so no preview over it.
       foundPressing(event.index, run.collectedIndexes.length, { quiet: true })
@@ -650,7 +653,11 @@ function pointToNextStop() {
     : next.kind === 'escort'
       ? (run.escortWaiting ? 'YOUR CAR' : run.escortBoarded ? 'DROP OFF' : 'PICK UP')
       : (run.mission.name + ' · STOP ' + (run.completedPointIndexes.length + 1))
-  const destination = run.mission.id === 'blackout' ? next.point.prompt : null
+  const destination = run.mission.id === 'blackout' ? next.point.prompt
+    : run.mission.id === 'crate-dig' ? (next.point.room
+      ? (next.kind === 'collect' ? 'BEA · B-SIDE' : 'MIX · B-SIDE')
+      : next.point.prompt?.split(' · ').at(-1))
+    : run.mission.id === 'deal-clock' ? 'STOP ' + (run.completedPointIndexes.length + 1) + ' · ' + next.point.label : null
   setWaypoint(next.point, run.avoid ? 'TAPE ROOM' : destination || label)
   updateObjectiveLine()
 }
@@ -953,6 +960,17 @@ function showEndCard(tally) {
 let marked = null
 function setMarker(point, room = null) {
   marked = point ? { x: point.x, z: point.z, room } : null
+  if (marked && marker) {
+    // The record rests on its own pavement, even when Raf jumps or stands below the curb.
+    let ground = 0
+    if (!room && deps.collision) {
+      for (const c of deps.collision.query(point.x, point.z, .1)) {
+        if (c.type === 'ramp') ground = Math.max(ground, surfaceHeight(c, point.x, point.z))
+      }
+    }
+    marker.position.set(point.x, ground + .04, point.z)
+    marker.scale.setScalar(room ? .5 : 1)
+  }
   showMarker()
 }
 
@@ -962,16 +980,7 @@ function setMarker(point, room = null) {
  */
 function showMarker() {
   const here = !!marked && marked.room === (state.interior?.id || null)
-  if (marker) {
-    marker.visible = here
-    if (here) {
-      const off = Math.hypot(marked.x - state.player.x, marked.z - state.player.z)
-      // Up on the kerb with you, or the pavement swallows it. Its post sinks into the ring as you arrive too, and
-      // there is no sky indoors to put one in.
-      marker.position.set(marked.x, 0.04 + (off < 9 ? clamp(state.player.y, 0, 0.24) : 0), marked.z)
-      marker.scale.set(marked.room ? 0.5 : 1, marked.room ? 0.02 : clamp((off - 4) / 14, 0.02, 1), marked.room ? 0.5 : 1)
-    }
-  }
+  if (marker) marker.visible = here
   if (!beacon) return
   const away = here ? clamp((Math.hypot(marked.x - state.player.x, marked.z - state.player.z) - 12) / 34, 0, 1) : 0
   beacon.visible = away > 0

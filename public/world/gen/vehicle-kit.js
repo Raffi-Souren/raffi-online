@@ -99,18 +99,28 @@ function rod(builder, a, b, width, color, tile, caps = true) {
   }
 }
 
-function wheel(builder, { x, z, radius, width, side, detail, atlas }) {
+function wheel(builder, { x, z, radius, width, side, detail, atlas, sport, utility }) {
   const start = builder.vertCount, seg = detail ? 24 : 10
-  const rings = detail ? [[-.5, .77], [-.5, .9], [-.34, 1], [.34, 1], [.5, .9], [.5, .68]] : [[-.5, .8], [-.32, 1], [.32, 1], [.5, .74]]
+  // Profile runs inboard to outboard. Keep both tyres closed at the disc,
+  // spending the hidden second inboard bevel on a machined lip instead.
+  const rings = detail
+    ? [[-.5, .7], [-.34, 1], [.34, 1], [.5, .91], [.5, .715], [.555, .635]]
+    : [[-.5, .7], [-.32, 1], [.32, 1], [.5, .7]]
+  // Keep increasing X for both windings. Mirror the profile, not the normals.
+  if (side < 0) {
+    rings.reverse()
+    for (const ring of rings) ring[0] *= -1
+  }
   const P = (ring, a) => v(x + ring[0] * width, radius + Math.cos(a) * radius * ring[1], z + Math.sin(a) * radius * ring[1])
   for (let r = 0; r < rings.length - 1; r++) for (let s = 0; s < seg; s++) {
     const a = s / seg * Math.PI * 2, b = (s + 1) / seg * Math.PI * 2
     const points = [P(rings[r], a), P(rings[r], b), P(rings[r + 1], b), P(rings[r + 1], a)]
     const dr = (rings[r + 1][1] - rings[r][1]) * radius, dx = (rings[r + 1][0] - rings[r][0]) * width
     const len = Math.hypot(dr, dx), normals = [a, b, b, a].map(angle => v(-dr / len, Math.cos(angle) * dx / len, Math.sin(angle) * dx / len))
-    builder.quad(points, '#d2d2d2', atlas.uv('car-rubber'), 1, 1, { normals })
+    const lip = detail && r === (side > 0 ? rings.length - 2 : 0)
+    builder.quad(points, lip ? '#e3e2dc' : '#d2d2d2', atlas.uv(lip ? 'car-chrome' : 'car-rubber'), 1, 1, { normals })
   }
-  const outerX = x + side * width * .505
+  const outerX = x + side * width * (detail ? .495 : .505)
   const disc = (r, color, offset = 0) => {
     for (let s = 0; s < seg; s++) {
       const a = s / seg * Math.PI * 2, b = (s + 1) / seg * Math.PI * 2
@@ -119,18 +129,51 @@ function wheel(builder, { x, z, radius, width, side, detail, atlas }) {
       builder._tri(v(outerX + side * offset, radius, z), side > 0 ? p0 : p1, side > 0 ? p1 : p0, color, atlas.uv('car-chrome'), 1)
     }
   }
-  disc(radius * .73, '#454b50')
+  disc(radius * (detail ? .7 : .73), '#454b50')
   if (detail) {
-    // Five swept alloy spokes expose the darker brake disc beneath them.
-    for (let s = 0; s < 5; s++) {
-      const a = s / 5 * Math.PI * 2
-      const point = (r, angle) => v(outerX + side * .016, radius + Math.cos(angle) * r, z + Math.sin(angle) * r)
-      const points = [point(radius * .17, a - .25), point(radius * .68, a - .12), point(radius * .68, a + .12), point(radius * .17, a + .4)]
-      panel(builder, side > 0 ? points : points.toReversed(), '#c7c9ca', atlas.uv('car-chrome'))
+    // The spoke tips meet the bevel. A dished centre shows the spin
+    // through a glint even when the face is almost edge-on.
+    const spokes = sport ? 7 : utility ? 6 : 5
+    const half = sport ? .068 : utility ? .175 : .115
+    const point = (r, angle, depth) => v(x + side * width * depth, radius + Math.cos(angle) * r * radius, z + Math.sin(angle) * r * radius)
+    for (let s = 0; s < spokes; s++) {
+      const a = s / spokes * Math.PI * 2
+      const points = [point(.16, a - .16, .52), point(.65, a - half, .555), point(.65, a + half, .555), point(.16, a + .38, .52)]
+      panel(builder, side > 0 ? points : points.toReversed(), '#ced2d3', atlas.uv('car-chrome'))
     }
-    disc(radius * .2, '#9b9fa2', .024)
+    disc(radius * (utility ? .28 : .2), '#838b93', width * .045)
   } else disc(radius * .53, '#a0a6ab', .012)
   return { start, end: builder.vertCount, front: z > 0, pivot: { x, y: radius, z } }
+}
+
+// Smoked buckets sit below the deck. Only the two red lenses use the
+// brake and damage channel. The clear and amber inserts stay unlit.
+function rearLamp(b, { side, width, belt, rear, detail, inner }) {
+  const red = '#f94a38', lamp = b.atlas.uv('taillamp')
+  if (!detail) return range(b, () => b.box({
+    x: side * width * .34, y: belt - .09, z: rear - .027, w: width * .24, h: .12, d: .065, color: red, rect: lamp,
+  }), red)
+
+  const rubber = b.atlas.uv('car-rubber'), chrome = b.atlas.uv('car-chrome')
+  const point = (u, h, d) => v(side * width * u, belt - h, rear - d)
+  const corners = (left, right, top, bottom, d) =>
+    [point(right, bottom, d), point(left, bottom, d), point(left, top, d), point(right, top, d)]
+  const lens = (points, color, tile) => panel(b, side > 0 ? points : points.toReversed(), color, tile)
+  const back = corners(inner - .01, .468, .004, .17, 0)
+  const face = corners(inner, .46, .022, .158, .07)
+  for (let i = 0; i < 4; i++) {
+    const next = (i + 1) % 4
+    lens([back[i], back[next], face[next], face[i]], '#92959a', rubber)
+  }
+  lens(face, '#454d50', rubber)
+  lens(corners(inner + .007, inner + .04, .043, .137, .073), '#dadbd3', chrome)
+  lens(corners(.42, .453, .043, .137, .073), '#df741f', b.atlas.uv('white'))
+  // One metal strip links the two lamp housings across the tailgate.
+  if (side > 0) lens(corners(-inner, inner, .144, .159, .04), '#626c71', chrome)
+  return range(b, () => {
+    lens(corners(inner + .048, .413, .035, .082, .074), red, lamp)
+    lens(corners(inner + .048, .413, .098, .145, .074), red, lamp)
+  }, red)
 }
 
 // Size the wheel and both kinds of driver to the same headroom and footwell.
@@ -174,13 +217,17 @@ export function buildStreetVehicle({ archetype, appearance = {}, silhouette: S, 
   const belt = bus ? 1.3 : truck ? 1.2 : pickup ? 1.08 : van ? 1.12 : suv ? 1.11 : sport ? .82 : .94
   const roof = bus ? 2.9 : van ? 2.3 : truck ? 2.35 : pickup ? 1.88 : suv ? 1.86 : sport ? 1.31 : hatch ? 1.52 : wagon ? 1.55 : 1.47
   const cabFront = length / 2 - S.hood.length + (van || bus ? .14 : 0)
-  const cabRear = pickup || truck ? cabFront - S.cabin.length : van || bus || wagon || hatch ? -length / 2 + .22 : cabFront - S.cabin.length
+  // On the two generated coupes sweep the rear glass back over the axle,
+  // keeping the original hard point for the seat, wheel and door hinge.
+  const fastback = sport && archetype !== 'grand-tourer'
+  const cabinEnd = cabFront - S.cabin.length
+  const cabRear = van || bus || wagon || hatch ? -length / 2 + .22 : cabinEnd - (fastback ? .65 : 0)
   const roofFront = cabFront - (bus ? .16 : van || truck ? .28 : sport ? .62 : .5)
-  const roofRear = cabRear + (van || bus || wagon ? .12 : hatch ? .24 : sport ? .45 : .34)
+  const roofRear = cabRear + (van || bus || wagon ? .12 : hatch ? .24 : fastback ? .65 : sport ? .45 : .34)
   // The car faces +Z, so its left seat is at positive local X. Anchor the
   // driver's head to the windshield, not the midpoint of a long truck bed.
   const driverSeat = { x: width * .21, y: (belt + roof) / 2,
-    z: Math.max(roofRear + .20, Math.min(roofFront - .42, cabFront - .67)),
+    z: Math.max((fastback ? cabinEnd + .45 : roofRear) + .20, Math.min(roofFront - .42, cabFront - .67)),
     belt, roof, roofFront, roofRear, cabFront, cabRear }
   const cabW = width * .465, roofW = width * (van || bus || truck ? .438 : pickup ? .415 : .38)
   const hullRanges = [], cabinRanges = [], wheels = [], heads = [], tails = []
@@ -448,18 +495,53 @@ export function buildStreetVehicle({ archetype, appearance = {}, silhouette: S, 
   const bumpers = {}
   for (const side of [-1, 1]) {
     const z = side * (length / 2 + .048), start = b.vertCount
-    round({ x: 0, y: belt - .27, z, w: width * .89, h: .21, d: .12, r: .045 }, '#30383e', rubber)
-    if (detail) box({ x: 0, y: belt - .29, z: z + side * .066, w: .34, h: .14, d: .015 }, '#d8d5c8', white)
+    round({ x: 0, y: belt - .27, z, w: width * .91, h: .19, d: .12, r: .045 }, '#737d85', rubber)
+    if (detail) {
+      const plate = (y, depth, w, h, color, tile) => box({ y: belt - y, z: z + side * depth,
+        w, h, d: .01, faces: [side > 0 ? 'south' : 'north'] }, color, tile)
+      // Keep the trim and plate on the breakaway bumper, including its
+      // recessed dark surround and the narrow enamel band.
+      plate(.224, .057, width * .86, .014, sport ? '#555c62' : '#b1b5b8', chrome)
+      plate(.274, .06, .38, .16, '#373836', rubber)
+      plate(.274, .063, .329, .13, '#e2dac0', white)
+      plate(.228, .066, .329, .018, '#334455', white)
+    }
     bumpers[side > 0 ? 'front' : 'rear'] = { start, end: b.vertCount }
   }
   round({ x: 0, y: belt - .085, z: length / 2 + .06, w: width * .46, h: .2, d: .07, r: .028 }, '#a4aaad', chrome)
   box({ x: 0, y: belt - .085, z: length / 2 + .102, w: width * .415, h: .14, d: .012 })
   if (detail) for (let i = -2; i <= 2; i++) box({ x: i * width * .075, y: belt - .085, z: length / 2 + .115, w: .018, h: .13, d: .012 }, '#939a9f', chrome)
+  if (detail) {
+    // The lower intake and outlets belong to the apron. They stay on
+    // the body when a bumper drops and fold with the surrounding metal.
+    const vent = (x, front, w, h, depth, color, tile) => {
+      const y = belt - .48, z = front * (length / 2 + depth)
+      const corners = [v(x - w, y - h, z), v(x + w, y - h, z),
+        v(x + w * .83, y + h, z), v(x - w * .83, y + h, z)]
+      panel(b, front > 0 ? corners : corners.toReversed(), color, tile)
+    }
+    vent(0, 1, width * (sport ? .35 : .26), .053, .006, '#636466', rubber)
+    vent(0, 1, width * (sport ? .32 : .23), .006, .009, '#515656', chrome)
+    if (!utility) for (const side of sport ? [-1, 1] : [-1]) {
+      const x = side * width * .3
+      vent(x, -1, .115, .052, .006, '#777f81', chrome)
+      vent(x, -1, .102, .039, .009, '#373d42', rubber)
+    }
+  }
   for (const side of [-1, 1]) {
     const x = side * width * .34
     round({ x, y: belt - .055, z: length / 2 + .025, w: width * .23, h: .15, d: .115, r: .037 }, '#222c33', rubber)
-    heads.push(range(b, () => box({ x, y: belt - .045, z: length / 2 + .089, w: width * .195, h: .062, d: .014 }, '#e3e8e8', atlas.uv('headlamp')), '#e3e8e8'))
-    tails.push(range(b, () => round({ x, y: belt - .035, z: -length / 2 - .027, w: width * .24, h: .12, d: .065, r: .027 }, '#f94a38', atlas.uv('taillamp')), '#f94a38'))
+    const head = (offset, w, color, tile) => box({ x: x + side * width * offset, y: belt - .05,
+      z: length / 2 + .089, w: width * w, h: .072, d: .014 }, color, tile)
+    if (detail) head(.085, .025, '#e78d36', white)
+    heads.push(range(b, () => {
+      const light = atlas.uv('headlamp')
+      if (detail) {
+        head(-.063, .071, '#e3e8e8', light)
+        head(.021, .081, '#e3e8e8', light)
+      } else head(0, .195, '#e3e8e8', light)
+    }, '#e3e8e8'))
+    tails.push(rearLamp(b, { side, width, belt, rear: -length / 2, detail, inner: sport ? .15 : utility ? .27 : .215 }))
   }
   let strobe = null, strobeB = null
   const strobeColors = S.strobe?.colors?.length === 2 ? S.strobe.colors.slice() : null
@@ -469,7 +551,7 @@ export function buildStreetVehicle({ archetype, appearance = {}, silhouette: S, 
     strobe = range(b, () => round({ x: -half / 2 - .01, y: roof + .1, z, w: half - .02, h: S.strobe.height, d: .24, r: .04 }, strobeColors[0], atlas.uv('beacon')), strobeColors[0])
     strobeB = range(b, () => round({ x: half / 2 + .01, y: roof + .1, z, w: half - .02, h: S.strobe.height, d: .24, r: .04 }, strobeColors[1], atlas.uv('beacon')), strobeColors[1])
   } else if (S.strobe) strobe = range(b, () => round({ x: 0, y: roof + .1, z: (roofRear + roofFront) / 2, w: S.strobe.width, h: S.strobe.height, d: .24, r: .04 }, S.strobe.color, atlas.uv('beacon')), S.strobe.color)
-  for (const side of [-1, 1]) for (const z of [-S.wheelbase / 2, S.wheelbase / 2]) wheels.push(wheel(b, { x: side * S.trackWidth / 2, z, radius: wr, width: S.wheelWidth, side, detail, atlas }))
+  for (const side of [-1, 1]) for (const z of [-S.wheelbase / 2, S.wheelbase / 2]) wheels.push(wheel(b, { x: side * S.trackWidth / 2, z, radius: wr, width: S.wheelWidth, side, detail, atlas, sport, utility }))
   // No alpha blob is embedded in the body: physical tire contact and the
   // renderer's cheap fallback shadow own grounding without translucent faces.
   const geometry = b.build()

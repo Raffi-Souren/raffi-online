@@ -354,6 +354,12 @@ try {
           await page.goto(base, { waitUntil: "domcontentloaded" })
           await page.locator('[data-welcome-headlines="ready"]').waitFor({ state: "attached" })
           assert.equal(await page.locator(".welcome-headline:visible").count(), w === 320 ? 1 : 3)
+          const drive = page.getByRole("button", { name: "Drive Brooklyn in Raffi World", exact: true })
+          assert.ok(await drive.evaluate(button => {
+            const rect = button.getBoundingClientRect()
+            return rect.height >= 44 && button.scrollWidth <= button.clientWidth &&
+              button.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2))
+          }), "World must be directly reachable from the welcome card")
           // Return from an app to reveal the block with the card still expanded.
           await page.locator('[data-desktop-app="about"] button').click()
           const about = shell(page, "about")
@@ -378,6 +384,10 @@ try {
           })
           assert.ok(Object.values(fits).every(Boolean), `${w}×${h}: ${JSON.stringify(fits)}`)
         }
+        await page.setViewportSize({ width: 667, height: 375 })
+        const expanded = page.locator('[data-desktop-welcome][data-collapsed="false"]')
+        assert.ok(await expanded.evaluate(card => card.scrollHeight <= card.clientHeight + 1),
+          "the landscape welcome card must show the World shortcut without scrolling")
       } finally {
         await page.unroute(feed)
         await page.unroute(sports)
@@ -406,6 +416,19 @@ try {
       await about.waitFor({ state: "hidden" })
       await crates.waitFor({ state: "hidden" })
       for (const app of ["about", "crates"]) assert.equal(await task(page, app).getAttribute("data-window-state"), "minimized")
+      // The secret level lives in Quick Launch, even on a wide desktop
+      // with motion enabled. A reveal cannot push a minimized task aside.
+      const shortcut = page.locator("[data-mystery-chase] button")
+      await shortcut.waitFor()
+      const docked = await shortcut.evaluate((button) => {
+        const bar = button.closest('[aria-label="Desktop taskbar"]').getBoundingClientRect()
+        const b = button.getBoundingClientRect()
+        return b.top >= bar.top && b.bottom <= bar.bottom && b.left >= bar.left && b.right <= bar.right
+          && b.width >= 32 && b.height >= 32 && getComputedStyle(button).animationName === "none"
+          && button.contains(document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2))
+      })
+      assert.ok(docked, "the secret level must stay still and clickable in the taskbar")
+      if (name === "desktop") await page.screenshot({ path: `${out}/desktop-secret-shortcut.png` })
       assert.equal(await showDesktop.getAttribute("aria-disabled"), null, "nothing to bring back")
       await showDesktop.click()
       await about.waitFor({ state: "visible" })

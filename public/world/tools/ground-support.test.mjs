@@ -447,6 +447,24 @@ test('both generated stair profiles follow the mesh rotation and omitted stairs 
   assert.deepEqual(absent.colliders.map(c => c.tag), ['building'])
 })
 
+test('rolling sound counts only tires on the actual sidewalk, including at the garage cut', () => {
+  const world = new CollisionWorld()
+  world.addAll(buildRoadGeometry(makeBuilderSet({}, atlas), atlas, graph, data.world))
+  const v = { ...car(), yaw: Math.PI / 2 }
+  const underTires = (x, z) => {
+    Object.assign(v, { x, z })
+    settleChassis(v, world, 1 / 60)
+    return v.pavement
+  }
+  assert.equal(underTires(-460, -145), 0)
+  assert.equal(underTires(-460, -148.5), .5)
+  assert.equal(underTires(-460, -150), 1)
+  assert.equal(underTires(-472, -150), 0)
+  assert.equal(underTires(-400, -145), 0)
+  world.add({ type: 'ramp', tag: 'stoop', x: -400, z: -145, w: 8, d: 8, baseHeight: .22, h: 0 })
+  assert.equal(underTires(-400, -145), 0)
+})
+
 test('curb lips support both sides of each road without filling garage cuts, junctions or travel lanes', () => {
   const world = new CollisionWorld()
   world.addAll(buildRoadGeometry(makeBuilderSet({}, atlas), atlas, graph, data.world))
@@ -461,6 +479,30 @@ test('curb lips support both sides of each road without filling garage cuts, jun
   for (const side of [-1, 1]) {
     close(height(-400 + side * (henry.halfWidth - .1), -165), .22)
     close(height(-400 + side * (henry.halfWidth - .15), -165), 0)
+  }
+})
+
+test('one fresh reverse press backs off a stoop or wall after holding gas at a slight angle', () => {
+  initPlayer()
+  const wall = new CollisionWorld()
+  wall.add({ type: 'box', x: 0, z: 0, hx: 100, hz: 1 })
+  for (const world of [streets, wall]) for (const hz of [60, 30, 120]) for (const side of [-1, 1]) {
+    const pos = world === streets ? { x: -395.55, z: henry.z, yaw: Math.PI / 2 } : { x: 0, z: -9, yaw: 0 }
+    const v = { ...car(), ...pos, handling, archetypeId: 'grand-tourer', yaw: pos.yaw + side * .1 }
+    assert.ok(enterVehicle(v))
+    const drive = (pedal, frames) => {
+      const input = { ...pedal, move: { x: 0, y: 0 } }
+      for (let i = 0; i < frames; i++) updatePlayer(1 / hz, input, world, 0)
+    }
+    drive(gas, 2 * hz)
+    assert.ok(v.stuckFrames > 0 && v.impactFace > .95)
+    assert.ok(v.speed > 0 && v.speed < .1, 'the blocked car still has a little forward roll')
+    const atWall = world === streets ? v.x : v.z
+    drive(reverse, hz)
+    assert.ok(v.speed < -1 && !v.brakeHold, 'reverse must not latch a stop at the wall')
+    assert.ok((world === streets ? v.x : v.z) < atWall - 1)
+    assert.equal(v.stuckFrames, 0)
+    assert.ok(exitVehicle(world))
   }
 })
 

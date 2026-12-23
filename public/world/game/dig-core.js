@@ -109,6 +109,13 @@ export function takeFit(line) {
   const hole = new Set(HOLE.map(([step, note]) => step + ':' + note))
   return line.filter(([step, note]) => hole.has(step + ':' + note)).length / Math.max(HOLE.length, line.length)
 }
+/** The same comparison the player can see in Bea's piano roll. */
+export function takeGuide(line) {
+  const matched = line.filter(([s, n]) => HOLE.some(([step, note]) => s === step && n === note)).length
+  const onBeat = line.every(([s]) => HOLE.some(([step]) => step === s))
+  return { matched, total: HOLE.length, cue: takeFit(line) === 1 ? 'locked' : onBeat ? 'pitch' : 'timing' }
+}
+
 /** A bass line as a two-bar part of the loop. */
 export const takeLoop = (line) => [0, 8].flatMap((turn) => line.map(([step, note]) => ({ beat: turn + stepBeat(step), part: 'bass', gain: 0.9, hz: [pitch('bass', note)] })))
 
@@ -149,6 +156,16 @@ export function openJacket(chain, id) {
   if (!chain.opened.includes(id)) chain.opened.push(id)
   return { inside: card.inside, found: card.inside === 'strut', wasted: !chain.trail.includes(id) }
 }
+/** Only remember clues the player actually found, starting with the
+ * band's jacket. A wrong sleeve cannot send them round the decoy loop. */
+export function jacketTarget(chain) {
+  return chain.trail.find(id => !chain.opened.includes(id)) ?? null
+}
+
+export function tunerGreeting(lines, run) {
+  return run?.collectedIndexes?.includes(2) ? lines.otis : lines.open
+}
+
 /** No jacket opened that the last one didn't name. */
 export const cleanChain = (chain) => chain.opened.every((id) => chain.trail.includes(id))
 

@@ -12,11 +12,13 @@ import { state, data, bus } from '../engine/state.js'
 import { cam } from '../engine/camera.js'
 import { setObjective, setWaypoint, toast } from './hud.js'
 import { createGigRun, gigPay, gigSignal, gigUnlocked, recordGig, stepGigRun } from './life-core.js'
+import { createHenryWall } from './flyer-drop.js'
+import { registerActivity } from './regulars.js'
 import { earn, gainSkill, lifeEvent, lifeLevels, lifeProfile, markDirty } from './life.js'
 
 const START_RADIUS = 3.6
 const GOLD = 0xf2bd45
-let deps = null
+let deps = null, henryWall = null
 let rings = null, beacon = null
 let run = null, gig = null
 let objectiveAt = -1
@@ -34,6 +36,16 @@ const rideOf = () => (state.mode !== 'vehicle' ? null : data.vehicles.archetypes
 
 export function initGigs(options) {
   deps = options
+  henryWall = createHenryWall(options.cityRoot || options.scene)
+  refreshFlyer()
+  // A second, voluntary tap after Nell speaks. Never steal a job’s route.
+  const patio = data.world?.interiors?.find(room => room.id === 'venue')?.exit
+  const canRoute = () => !!patio && !run && lifeProfile().gigs['flyer-drop']?.wins > 0 && !!options.freeToRoute?.()
+  registerActivity('flyer-route', () => {
+    if (!canRoute()) return
+    setWaypoint(patio, 'CASA ESTRELLA', 'map')
+    setObjective('DJ GIG · CASA ESTRELLA · BERGEN ST')
+  }, canRoute)
   const group = new THREE.Group()
   group.name = 'gig-markers'
   rings = new THREE.InstancedMesh(new THREE.TorusGeometry(1.5, 0.09, 6, 28), new THREE.MeshBasicMaterial({ color: GOLD, transparent: true, opacity: 0.9, depthWrite: false, fog: true }), gigs().length)
@@ -48,6 +60,13 @@ export function initGigs(options) {
   publishMarkers()
   bus.on('kickflip', noteGigFlip)
 }
+
+function refreshFlyer() {
+  const wins = lifeProfile().gigs['flyer-drop']?.wins || 0
+  henryWall.update(wins, wins > 0 && deps.patioSets?.() > 0)
+}
+
+export const flyerSnapshot = () => henryWall?.snapshot()
 
 function publishMarkers() {
   // The maps show where open gigs start, and nothing while one is running.
@@ -143,7 +162,8 @@ function finish() {
     // Fresh from the barber: the client tips on top.
     const fresh = data.looks?.fresh
     const tip = fresh && (state.freshUntil || 0) > state.time ? Math.max(1, Math.round(result.pay * fresh.gigBonus)) : 0
-    end(`${name} DONE · +$${result.pay}${tip ? ` · +$${tip} fresh-cut tip` : ''} · ${time}${result.best ? ' · new best' : ''}`)
+    const flyer = id === 'flyer-drop'
+    end(`${name} DONE · +$${result.pay}${tip ? ` · +$${tip} fresh-cut tip` : ''} · ${time}${result.best ? ' · new best' : ''}${flyer ? ' · Talk to Nell' : ''}`)
     earn(tip, { quiet: true })
     bus.emit('sfx', 'pickup')
     gainSkill('hustle', hustle.xpPerGig + (result.best ? hustle.xpPerBest : 0))
@@ -155,6 +175,7 @@ function finish() {
     bus.emit('sfx', 'ui-deny')
   }
   markDirty()
+  if (id === 'flyer-drop' && status === 'done') refreshFlyer()
   lifeEvent({ type: 'gig', id, result: status, count: Object.values(profile.gigs).reduce((sum, record) => sum + record.wins, 0) })
 }
 
@@ -191,7 +212,10 @@ export function updateGigs(dt) {
     }
   }
   place()
-  if (state.frame % 120 === 0) publishMarkers()
+  if (state.frame % 120 === 0) {
+    publishMarkers()
+    refreshFlyer() // A patio set or a delivery in another window can change the bill.
+  }
 }
 
 /** A kickflip during a line counts toward its trick bonus. */

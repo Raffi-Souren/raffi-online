@@ -8,11 +8,12 @@
 import { state, data, bus, device } from '../engine/state.js'
 import { toast } from './hud.js'
 import {
-  LIFE_KEY, SKILLS, addCash, addXp, canSprint, createStamina, emptyProfile, levels, readProfile, receiveTexts,
+  LIFE_KEY, SKILLS, addCash, addXp, canSprint, createStamina, emptyProfile, levels, mergeProfile, readProfile, receiveTexts,
   scoreTrick, skillLevel, skillProgress, spend, stepStamina, textsFor, unreadTexts,
 } from './life-core.js'
 
 let profile = emptyProfile()
+let lastStored = null
 let stamina = createStamina()
 let wiredUntil = -Infinity
 let carts = []
@@ -37,6 +38,8 @@ export function initLife({ collision, textArrived } = {}) {
   let stored = null
   try { stored = storage()?.getItem(LIFE_KEY) ?? null } catch {}
   profile = stored ? readProfile(stored, catalog()) : emptyProfile()
+  lastStored = stored
+  globalThis.addEventListener?.('storage', onStorage)
   stamina = createStamina()
   onText = textArrived || onText
   carts = (collision?.all || []).filter((collider) => collider.tag === 'food-cart').map((collider) => ({ x: collider.x, z: collider.z }))
@@ -54,10 +57,36 @@ export function initLife({ collision, textArrived } = {}) {
   })
 }
 
+function onStorage(event) {
+  if (event.key === LIFE_KEY) refreshProfile()
+}
+
+// Storage events can arrive after a payment or a background XP flush.
+// Recheck synchronously before those operations as well.
+function refreshProfile() {
+  const target = storage()
+  if (!target) return
+  let raw
+  try { raw = target.getItem(LIFE_KEY) } catch { return }
+  if (raw !== lastStored) {
+    Object.assign(profile, mergeProfile(profile, lastStored, raw, catalog()))
+    lastStored = raw
+    onText(unreadTexts(profile).length)
+    paint()
+  }
+  return target
+}
+
 function save() {
-  dirty = false
   savedAt = state.time
-  try { storage()?.setItem(LIFE_KEY, JSON.stringify(profile)) } catch {}
+  const target = refreshProfile()
+  if (!target) return
+  try {
+    const raw = JSON.stringify(profile)
+    target.setItem(LIFE_KEY, raw)
+    lastStored = raw
+    dirty = false
+  } catch {}
 }
 
 function touch(now = false) {
@@ -134,6 +163,7 @@ export function updateLife(dt, ride) {
 
 /** A loaded save moves the clock: timers stamped before it no longer mean anything. */
 export function resetLifeClock() {
+  refreshProfile()
   wiredUntil = -Infinity
   savedAt = state.time
   nextTextAt = state.time + TEXT_GAP
@@ -144,6 +174,7 @@ export function resetLifeClock() {
 // --------------------------------------------------------------- cash ---
 
 export function bankTrick(points) {
+  refreshProfile()
   const payout = scoreTrick(profile, points)
   if (payout) return earn(payout, { quiet: true })
   touch(true)
@@ -151,6 +182,7 @@ export function bankTrick(points) {
 }
 
 export function earn(amount, { quiet = false } = {}) {
+  refreshProfile()
   const gain = addCash(profile, amount)
   if (gain && !quiet) bus.emit('sfx', 'pickup')
   if (profile.cash >= 500 && cashMilestone < 500) lifeEvent({ type: 'cash', value: profile.cash })
@@ -161,6 +193,7 @@ export function earn(amount, { quiet = false } = {}) {
 
 /** Takes a fine: as much of `amount` as the wallet holds. Returns what was paid. */
 export function payFine(amount) {
+  refreshProfile()
   const paid = Math.min(profile.cash, Math.max(0, Math.floor(Number(amount) || 0)))
   if (paid && spend(profile, paid)) touch(true)
   return paid
@@ -168,11 +201,13 @@ export function payFine(amount) {
 
 /** The wallet, for anything that needs to know what a fine can take. */
 export function walletCash() {
+  refreshProfile()
   return profile.cash
 }
 
 /** Pays `cost` if the wallet covers it; says how much is missing if not. */
 export function pay(cost, what) {
+  refreshProfile()
   if (spend(profile, cost)) { touch(true); return true }
   toast(`${what} is $${cost}. You’re $${cost - profile.cash} short · Gigs on your phone pay.`, 4)
   bus.emit('sfx', 'ui-deny')

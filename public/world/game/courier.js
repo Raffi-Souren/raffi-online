@@ -39,24 +39,52 @@ export function courierRow(cue, value, { alert = false } = {}) {
     objective.after(row)
   }
   if (row.firstChild.textContent !== cue) row.firstChild.textContent = cue
-  if (row.lastChild.textContent !== value) row.lastChild.textContent = value
+  if (value !== null && row.lastChild.textContent !== value) row.lastChild.textContent = value
   if (row.hasAttribute('data-alert') !== alert) row.toggleAttribute('data-alert', alert)
   return true
 }
 
+/** One stamp per envelope, kept in order on the road and on the receipt. */
+export function stampHandoffs(strip, stamps) {
+  strip.className = 'handoff-stamps'
+  for (const [index, tip] of stamps.entries()) {
+    let stamp = strip.children[index]
+    if (!stamp) {
+      stamp = document.createElement('i')
+      strip.append(stamp)
+    }
+    if (tip === null || stamp.dataset.stamp) continue
+    stamp.dataset.stamp = tip ? 'clean' : 'rushed'
+    stamp.textContent = tip ? '$' + tip : '×'
+  }
+}
+
+function paintHandoff(score) {
+  const recent = score.hold > 0
+  const warning = recent ? score.cue === 'Too fast' : score.brake
+  const cue = recent ? (warning ? 'Too fast · Heat' : score.cue)
+    : !score.approaching ? 'Tip $' + handoffTip(score) + ' · ≤' + HANDOFF_MPH + ' mph'
+      : score.ready ? 'Ready · ' + score.mph + ' mph'
+        : (score.brake ? 'Brake ' : 'Ease ') + score.mph + '→' + HANDOFF_MPH + ' mph'
+  if (!courierRow(cue, null, { alert: warning })) return
+  const strip = row.lastChild
+  const count = String(score.stops.length)
+  if (strip.dataset.count === count) return
+  stampHandoffs(strip, score.stamps)
+  strip.dataset.count = count
+}
+
 function paint(run, score) {
-  const handoff = run.mission.id === 'deal-clock'
-  const value = handoff ? score.clean + '/' + run.route.points.length : Math.round(score.quality * 100) + '%'
+  if (run.mission.id === 'deal-clock') return paintHandoff(score)
+  const value = Math.round(score.quality * 100) + '%'
   const request = score.requests
   const want = request?.want
   const tuning = want && request.listened > 0
   const cue = tuning ? 'Tuning ' + want
     : score.hold > 0 ? score.cue
-    : handoff ? (score.brake ? 'Brake' : 'Tip $' + handoffTip(score)) + ' ≤' + HANDOFF_MPH + ' mph'
       : want ? 'Play ' + want + ' · ' + Math.ceil(request.timer) + 's'
         : run.escort ? 'Ride · ' + mph(run.escort.speedLimit) + ' mph' : 'Cargo'
-  const warning = handoff ? (score.hold > 0 ? score.cue === 'Too fast' : score.brake)
-    : score.hold > 0 || score.quality < .5
+  const warning = score.hold > 0 || score.quality < .5
   if (!courierRow(cue, value, { alert: warning })) return
   if (row.hasAttribute('data-request') !== !!want) row.toggleAttribute('data-request', !!want)
   if (tuning) row.style.setProperty('--tuned', request.listened / REQUEST_LISTEN)
@@ -72,7 +100,9 @@ export function stepCourier(run, vehicle, dt) {
 
 /** True for a smooth Deal Clock handoff, false for a rushed one. */
 export function courierStop(run, event) {
-  return scoreHandoff(run, event)
+  const clean = scoreHandoff(run, event)
+  if (clean !== undefined && row) paintHandoff(run.courier)
+  return clean
 }
 
 export function closeCourier() {

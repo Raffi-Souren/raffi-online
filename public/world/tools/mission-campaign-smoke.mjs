@@ -5,6 +5,7 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
 import { chromium } from 'playwright'
+import { frameProbe } from './frame-probe.mjs'
 import { playDig } from './play-dig.mjs'
 import { playRelay } from './play-relay.mjs'
 import { playNeighbors } from './play-neighbors.mjs'
@@ -357,6 +358,11 @@ try {
     await page.evaluate(({ x, z }) => window.RAFFI_WORLD.teleport(x, z), at)
     await frames(page)
     await pressKey(page, 'e')
+    if (point.station === 'tuner') {
+      const greeting = page.locator('#dig-tuner .panel-say')
+      await greeting.waitFor()
+      assert.match(await greeting.textContent(), /Otis/, 'Winston remembers the earlier drum pickup')
+    }
     const { said, take } = await playDig(page, point.station, { touch: MOBILE })
     await page.screenshot({ path: `${OUT}/crate-dig-${point.station}.png` })
     await take()
@@ -415,7 +421,9 @@ try {
     setCameraMode('chase')
     return previous
   })
+  report.clubVisits = []
   async function visitClub() {
+    const entry = await frameProbe(page)
     await page.evaluate(() => window.RAFFI_WORLD.teleport(140, 167.4))
     await frames(page)
     await pressKey(page, 'e')
@@ -426,6 +434,7 @@ try {
       const { activeInterior } = await import('/world/game/interiors.js')
       return activeInterior().club.guests.filter(g => g.mesh.visible && g.mesh.userData.actorBatched).length
     }), 32)
+    report.clubVisits.push(await entry())
   }
   await visitClub()
   await page.waitForFunction(() => window.RAFFI_WORLD.nearCharacterStats().active >= 12)
@@ -476,10 +485,12 @@ try {
     cam.manualFootLook = true
     cam.desiredYaw = cam.currentYaw = Math.PI
   })
+  const terminal = await frameProbe(page)
   await startOfferedAndAccept(page, 'cold-boot', { x: 60, z: -201 })
   snap = await page.evaluate(() => window.RAFFI_WORLD.missionSnapshot())
   assert.equal(snap.interior, 'mainframe')
   await frames(page, 6)
+  report.terminal = await terminal()
   await clubShot('vault')
   assert.equal(await walkVault(page, [[0, 32], [0,28]]), false)
   await frames(page, 5)
@@ -789,10 +800,12 @@ try {
   })
   await frames(page, 4)
   const button = page.locator('#btn-action')
+  const phoneClub = await frameProbe(page)
   await button.tap()
   await page.waitForFunction(() => window.RAFFI_WORLD.interiorSnapshot().active === 'club-floor')
   await frames(page, 6)
   await page.waitForFunction(() => window.RAFFI_WORLD.nearCharacterStats().active >= 8)
+  report.clubVisits.push(await phoneClub())
   await clubShot('touch-door')
   for (const [z, label] of [[4, 'DANCE'], [-19.5, 'SPIN']]) {
     await page.evaluate(z => window.RAFFI_WORLD.teleport(0, z), z)
@@ -850,12 +863,14 @@ try {
   await frames(page)
   await button.tap()
   await page.waitForFunction(() => !window.RAFFI_WORLD.interiorSnapshot().active)
+  const phoneTerminal = await frameProbe(page)
   await page.evaluate(() => window.RAFFI_WORLD.teleport(60, -206))
   await frames(page, 3)
   await button.tap()
   await page.waitForFunction(() => window.RAFFI_WORLD.missionSnapshot().active === 'cold-boot')
   await finishDialogue(page)
   await frames(page, 5)
+  report.phoneTerminal = await phoneTerminal()
   await clubShot('vault-touch')
   assert.ok(await walkVault(page, [[0,28], [-4,28], [-4,20], [4,20], [4,8], [0,8], [0,-3]]))
   await clubShot('patch-touch')

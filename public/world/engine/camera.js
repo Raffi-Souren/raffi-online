@@ -74,6 +74,12 @@ function springStep(value, velocity, target, omega, dt) {
   return [decay * (offset + j1 * dt) + target, decay * (velocity - j1 * omega * dt)]
 }
 
+// A shorter boom in tight aisles keeps pendant lights out of the shot.
+// Read the same target both when selecting a view and while following the player.
+function walkingDistance() {
+  return state.interior?.footDistance ?? data.world.camera.footDistance ?? 6.2
+}
+
 export function initCamera(aspect) {
   cam.bridgeView = 0
   cam.drive = null
@@ -156,7 +162,7 @@ export function cycleCameraMode(dir = 1) {
       : (mode.id === 'free' ? 0.24 : data.world.camera.footPitch ?? 0.24)
     cam.pitch = cam.desiredPitch
     // Street-level chase pullback; rides need more room than foot.
-    cam.chaseDistance = mounted ? (['skateboard', 'scooter'].includes(state.player.vehicle) ? 7.2 : 13) : data.world.camera.footDistance ?? 6.2
+    cam.chaseDistance = mounted ? (['skateboard', 'scooter'].includes(state.player.vehicle) ? 7.2 : 13) : walkingDistance()
     cam.boomDistance = cam.chaseDistance
   }
   return mode
@@ -264,7 +270,7 @@ export function updateCamera(dt, focus, velocity, aspect, collisionWorld = null,
   }
   const frame = mode.id === 'chase' && !mounted && !state.interior && !cam.reducedMotion && !cam.manualFootLook && !cam.orbitHold
     ? traversalFrame(focus, velocity, cam.currentYaw, aspect) : null
-  const footDistance = (c.footDistance ?? 6.2) + (frame?.pullback ?? 0)
+  const footDistance = walkingDistance() + (frame?.pullback ?? 0)
   const ride = state.player.vehicle
   const speed = Math.abs(state.player.speed || 0)
   const car = mounted && ride && ride !== 'skateboard' && ride !== 'scooter'

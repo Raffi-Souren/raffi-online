@@ -16,6 +16,7 @@ import { emitProp, placeStreetFurniture, placeRoofProps } from './props.js'
 import { buildBrownstoneRow, buildBrooklynBlock, buildMusicVenue } from './brooklyn.js'
 import { buildPromenadeBridge } from './promenade-bridge.js'
 import { buildLanding } from './landing.js'
+import { buildFulton, buildShopWindow } from './fulton.js'
 import { buildShoreline, buildWaterfront, promenadeInlet } from './shoreline.js'
 import { buildLookout } from './lookout.js'
 import { buildFoliage } from './foliage.js'
@@ -168,21 +169,26 @@ export function buildLandmarks(set, atlas, propsData, world, districtId) {
         const thickness = 1.4
         // Both doors lead through to the plaza. Match the glass on both
         // sides to the volumes used by the walker and the camera.
-        function glass(x, z, width, depth) {
+        function glass(x, z, width, depth, shop = null) {
+          const wall = { type: 'box', x, z, hx: width / 2, hz: depth / 2, height: h, tag: 'lobby' }
           set.opaque.box({
             x, y: h / 2, z, w: width, h, d: depth,
             color: '#ffffff', rect: atlas.uv('wall/glass-smoke'),
-            faces: ['east', 'west', 'south', 'north'],
+            faces: shop ? ['east', 'west', 'south'] : ['east', 'west', 'south', 'north'],
           })
-          colliders.push({ type: 'box', x, z, hx: width / 2, hz: depth / 2, height: h, tag: 'lobby' })
+          if (shop) buildShopWindow(set, atlas, wall, shop)
+          colliders.push(wall)
         }
         for (const side of [-1, 1]) {
           const x = lm.at.x + side * (w - panel) / 2
           glass(lm.at.x + side * (w - thickness) / 2, lm.at.z, thickness, d - thickness)
-          for (const end of [-1, 1]) glass(x, lm.at.z + end * d / 2, panel, thickness)
+          const shop = side < 0 ? 'coffee' : 'press'
+          glass(x, lm.at.z - d / 2, panel, thickness, lm.fulton && shop)
+          glass(x, lm.at.z + d / 2, panel, thickness)
           // Leave the central passage open to the overhead views.
           set.opaque.plane({ x, y: h, z: lm.at.z, w: panel, d: d + thickness, color: '#6e7276', rect: white })
         }
+        if (lm.fulton) colliders.push(...buildFulton(set, atlas, propsData, lm.fulton))
         break
       }
 

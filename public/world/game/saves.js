@@ -1,6 +1,7 @@
 /** Local autosave and three manual slots. Loading never trusts stored JSON. */
 import { state, data, bus, districtAt, gradeForHour, currentHour } from '../engine/state.js'
 import { sportsProgressSnapshot, restoreSportsProgress } from './sports.js'
+import { boxingLadder, tennisLadder } from './sports-core.js'
 import { printProgressSnapshot, restorePrintProgress } from './print-studio.js'
 import { storySnapshot, restoreStory, focusStory } from './story.js'
 import { resetInput } from '../engine/input.js'
@@ -23,6 +24,7 @@ import { SAVE_VERSION, SAVE_SLOTS, SAVE_PREFIX, validateSaveRecord, saveSummary 
 
 let deps = null
 let autoElapsed = 0
+let knownAuto = null
 let loadedRide = null
 let offCheckpoint = null
 let lastError = null
@@ -34,6 +36,7 @@ function storage() {
 export function initSaves(options = {}) {
   deps = options
   autoElapsed = 0
+  try { knownAuto = storage()?.getItem(SAVE_PREFIX + 'auto') ?? null } catch {}
   offCheckpoint?.()
   const saveCheckpoint = () => saveGame('auto', { quiet: true })
   const offMission = bus.on('mission-checkpoint', saveCheckpoint)
@@ -72,6 +75,40 @@ export function captureSave() {
   }, data)
 }
 
+function losesSport(id, old, next) {
+  // Two windows can finish the same number of matches with different results.
+  // The ladder readers also understand wins from before ladders existed.
+  if (old.played > next.played || old.wins > next.wins || old.best > next.best) return true
+  if (id === 'boxing') return boxingLadder(old) > boxingLadder(next) ||
+    old.combos?.some(combo => !next.combos?.includes(combo))
+  if (id === 'tennis') return tennisLadder(old) > tennisLadder(next) ||
+    old.sweeps?.some(rival => !next.sweeps?.includes(rival))
+  return false
+}
+
+function losesPrint(old, next) {
+  const added = next.printed - old.printed
+  if (added < 0 || (added === 0 && old.last?.id !== next.last?.id)) return true
+  // recordPrint keeps the latest 32 IDs. Only a new edition can push the
+  // oldest one off that list, even if both windows printed different work.
+  const retired = Math.max(0, old.recent.length + added - 32)
+  return old.recent.slice(retired).some(id => !next.recent.includes(id))
+}
+
+// A different window may have advanced while this one was roaming.
+// Only compare externally changed autosaves. A deliberate load or manual
+// overwrite in this window can still move the player to an earlier point.
+function losesProgress(old, next) {
+  return old.seed !== next.seed ||
+    old.completed.some(id => !next.completed.includes(id)) ||
+    (old.activeMission && next.activeMission !== old.activeMission && !next.completed.includes(old.activeMission)) ||
+    (old.story.branch && old.story.branch !== next.story.branch) ||
+    old.story.rewarded.some(id => !next.story.rewarded.includes(id)) ||
+    old.story.collected.some(id => !next.story.collected.includes(id)) ||
+    losesPrint(old.printing, next.printing) ||
+    Object.keys(old.sports).some(id => losesSport(id, old.sports[id], next.sports[id]))
+}
+
 export function saveGame(slot = 'slot-1', { quiet = false } = {}) {
   if (!SAVE_SLOTS.includes(slot)) return { ok: false, error: 'Choose a valid save slot.' }
   if (!state.ready || !deps) return { ok: false, error: 'The city is still loading.' }
@@ -80,7 +117,19 @@ export function saveGame(slot = 'slot-1', { quiet = false } = {}) {
   try {
     const target = storage()
     if (!target) throw new Error('unavailable')
-    target.setItem(SAVE_PREFIX + slot, JSON.stringify(record.save))
+    if (slot === 'auto' && quiet) {
+      const raw = target.getItem(SAVE_PREFIX + slot)
+      if (raw && raw !== knownAuto) {
+        const latest = validateSaveRecord(raw, data)
+        if (latest.ok && losesProgress(latest.save, record.save)) {
+          lastError = 'Another window advanced the autosave. Save to a manual slot to keep this run.'
+          return { ok: false, error: lastError }
+        }
+      }
+    }
+    const serialized = JSON.stringify(record.save)
+    target.setItem(SAVE_PREFIX + slot, serialized)
+    if (slot === 'auto') knownAuto = serialized
     lastError = null
     autoElapsed = 0
     bus.emit('saves-changed')
@@ -129,16 +178,18 @@ export function restoreSavedView(aspect, collision) {
 
 export function loadGame(slot = 'auto') {
   if (!SAVE_SLOTS.includes(slot) || !deps || !state.ready) return { ok: false, error: 'This save cannot be loaded yet.' }
-  let parsed
+  let parsed, auto
   try {
     const raw = storage()?.getItem(SAVE_PREFIX + slot)
     if (!raw) return { ok: false, error: 'This slot is empty.' }
     parsed = validateSaveRecord(raw, data)
+    auto = slot === 'auto' ? raw : storage()?.getItem(SAVE_PREFIX + 'auto')
   } catch { return { ok: false, error: 'Browser storage is unavailable.' } }
   if (!parsed.ok) return parsed
   const save = parsed.save
   if (save.seed !== state.seed) return { ok: false, error: 'This save belongs to another city seed.' }
 
+  knownAuto = auto
   resetInput()
   dismissDialogue()
   stopCompare()

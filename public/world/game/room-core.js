@@ -12,8 +12,9 @@ export function frontDoor(room, job = null) {
 
 // The camera follows a few metres behind. In a small room the entrance wall
 // pushes it into the back of your head, so step in until it has its space.
-const CAMERA_ROOM = 5.6
+// A room with tight aisles keeps the camera closer and needs less.
+const CAMERA_DISTANCE = 6.2
 export function roomArrival(room, spawn, perspective) {
-  const step = CAMERA_ROOM - (room.bounds.maxZ - spawn.z)
+  const step = (room.footDistance ?? CAMERA_DISTANCE) - .6 - (room.bounds.maxZ - spawn.z)
   return perspective && spawn === room.spawn && step > 0 ? { ...spawn, z: spawn.z - step } : spawn
 }

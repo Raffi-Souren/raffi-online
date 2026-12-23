@@ -128,3 +128,23 @@ test('the wardrobe saves what you own and never dresses you in what you do not',
   assert.deepEqual(readWardrobe({ version: 1, owned: ['top:ghost', 'nonsense', 42] }, catalog).owned, [])
   assert.ok(ownedPieces(catalog).has('glasses:none'), 'free pieces are always yours')
 })
+
+test('earned jackets stay wearable, only Night Transfer reaches the thrift rack', () => {
+  const before = readWardrobe(null, catalog)
+  for (const id of ['escape-red', 'transfer-blue', 'petal-lilac']) {
+    const onRack = id === 'transfer-blue'
+    assert.ok(!ownedPieces(catalog).has('top:' + id))
+    assert.ok(!catalog.tops[id].find)
+    const item = shopStock(catalog, 'thrift').find(item => item.id === id)
+    assert.equal(Boolean(item), onRack)
+    if (onRack) {
+      assert.equal(item.owned, false)
+      assert.ok(item.price > 0 && !catalog.tops[id].reward)
+      assert.equal(shopStock(catalog, 'thrift', ['top:' + id]).find(item => item.id === id).owned, true)
+    } else assert.ok(!catalog.tops[id].shop)
+    const restored = readWardrobe(writeWardrobe({ ...before, owned: ['top:' + id] }), catalog)
+    assert.deepEqual(restored.look, before.look)
+    assert.ok(wearable(catalog, 'top', restored.owned).some(piece => piece.id === id))
+    assert.equal(readWardrobe(writeWardrobe({ ...restored, look: { ...restored.look, top: id } }), catalog).look.top, id)
+  }
+})

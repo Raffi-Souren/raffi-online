@@ -150,3 +150,25 @@ test('every Lab storefront points at a real Lab room inside the city', () => {
     for (const tape of tapes.tapes) assert.ok(Math.hypot(front.x - tape.at.x, front.z - tape.at.z) > 3, `${front.slug} sign covers ${tape.id}`)
   }
 })
+
+test('a first-time listener can find BADCO FM from Radio and keep the route when taking a car', async () => {
+  const { state, data } = await import('../engine/state.js')
+  const { getWaypoint, setWaypoint, currentObjective } = await import('../game/hud.js')
+  const { routeTape, tapeLead } = await import('../game/tapes.js')
+  Object.assign(data, { tapes, world })
+  const here = { x: -330, z: -250 }
+  const first = tapeLead(tapes.tapes, [], here)
+  assert.equal(first.tape.street, 'Fulton St')
+  assert.equal(first.free, true)
+  assert.equal(tapeLead(tapes.tapes, [first.tape.id], here).free, false)
+  assert.equal(tapeLead(tapes.tapes, ids, here), null)
+  setWaypoint(world.spawn, 'YOUR MAP PIN', 'map')
+  state.mission.active = 'deal-clock'
+  assert.equal(routeTape(first.tape), false)
+  assert.equal(getWaypoint().label, 'YOUR MAP PIN')
+  state.mission.active = null
+  assert.equal(routeTape(first.tape), true)
+  assert.deepEqual(getWaypoint(), { ...first.tape.at, label: 'BADCO FM', source: 'map' })
+  assert.match(currentObjective(), /FULTON ST/)
+  setWaypoint(null)
+})

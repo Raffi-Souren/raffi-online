@@ -173,3 +173,47 @@
 .mixer-count i.on { background: #fff6dc; }
 .mixer-count i.on:first-child { background: #ff7d6b; box-shadow: 0 0 12px #ff7d6b; }
 @container (max-aspect-ratio: 1/1) { .mixer-faders { grid-template-columns: repeat(3, minmax(0, 1fr)); } .mixer-faders small { min-height: 0; } .mixer-faders button[aria-pressed="true"] i { transform: translateY(-26px); } .mixer-faders i { width: 44%; } }
+
+/* Keep the whole crate between the shop sign and the controls. These
+   panels run in an XP window that can be shorter than the phone. */
+.dig:has(.crate) .panel-stage { min-height: 0; }
+.dig:has(.crate) .crate { --s: min(calc((100cqh - 58px) / 1.44), 70cqw, 340px); }
+.dig:has(.crate) .crate-front { border-top: 1px solid #ffffff26; }
+.dig:has(.crate) .panel-buttons button { font: 700 15px/1.15 "Trebuchet MS", sans-serif; }
+.dig:has(.crate) .panel-buttons :is(#crate-prev, #crate-next) { font-size: 26px; }
+.groove-guide {
+  margin-top: 6px; color: #ffb498; font: 700 14px/1.25 "Trebuchet MS", sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.groove-guide[data-cue="locked"] { color: var(--amber); }
+.dig:has(.pulled:not(.peek, .playing)) { touch-action: pan-y; }
+.pulled:not(.peek, .playing) .pulled-words {
+  max-height: 100%; min-height: 0; overflow-y: auto; touch-action: pan-y;
+  overscroll-behavior: contain; scrollbar-width: thin;
+}
+@container (max-aspect-ratio: 1/1) and (min-height: 331px) {
+  .pulled:not(.peek, .playing) { grid-template-rows: var(--p) minmax(0, 1fr); }
+  .pulled.playing { --p: min(35cqh, 54cqw, 260px); gap: 8px; }
+  .playing .groove svg { max-height: 27cqh; }
+}
+@container (max-height: 330px) {
+  .pulled { grid-template-rows: minmax(0, 1fr); align-content: stretch; }
+  .pulled-sleeve, .pulled-disc { margin-right: 0; }
+  .pulled-words { width: 100%; }
+  .pulled.peek { --p: min(54cqh, 28cqw); }
+  .pulled.peek .pulled-words { padding-left: calc(var(--p) * .7); }
+  .peek .pulled-sleeve, .peek .pulled-disc { margin-right: 0; }
+  .pulled-words b { font-size: 17px; }
+  .pulled-words span, .groove-guide { font-size: 13px; }
+  .groove { margin-top: 6px; }
+}
+@media (max-height: 530px) {
+  .dig:has(.crate) { gap: 7px; }
+  .dig:has(.crate) > footer { gap: 6px; }
+  .dig:has(.crate) .panel-buttons button { padding-inline: 6px; }
+  .dig:has(.crate) .panel-say { font-size: 14px; line-height: 1.26; min-height: 2.52em; }
+}
+@media (max-height: 350px) and (min-aspect-ratio: 6/5) {
+  .dig:has(.crate) .panel-buttons button { flex-basis: 0; font-size: 13px; }
+  .dig:has(.crate) .panel-buttons :is(#crate-prev, #crate-next) { flex-basis: 48px; }
+}

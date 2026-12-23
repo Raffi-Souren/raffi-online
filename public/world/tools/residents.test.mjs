@@ -55,14 +55,38 @@ test('distance controls gait, reading is for stops and reduced motion keeps idle
 })
 
 // Run the authored clip and skeleton in Node. Pixel decoding belongs to the browser smoke.
-async function idleRig() {
-  const bytes = await readFile(new URL('../assets/population/mae-near.glb', import.meta.url))
+async function loadRig(file) {
+  const bytes = await readFile(new URL('../assets/population/' + file, import.meta.url))
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
   loader.register(parser => ({
     name: 'test-texture',
     beforeRoot() { parser.loadTextureImage = () => Promise.resolve(new THREE.Texture()) },
   }))
-  const { scene, animations } = await loader.parseAsync(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length), '')
+  return loader.parseAsync(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length), '')
+}
+
+test('Performance residents leave the T-pose on their first visible frame, then sample at 12 Hz', async t => {
+  const catalog = JSON.parse(await readFile(new URL('../data/population.json', import.meta.url), 'utf8'))
+  t.mock.method(globalThis, 'fetch', async () => Response.json(catalog))
+  const scene = new THREE.Scene(), actor = new THREE.Group()
+  actor.userData = { ...seed(0), rig: 'biped', appearanceId: 'ari' }
+  scene.add(actor)
+  const template = await loadRig('ari-far.glb')
+  const cast = await createNearCharacters(scene, { tier: 'performance', loadTemplate: async () => template })
+  t.after(() => cast.dispose())
+  const frame = () => cast.update(1 / 60, { player: { x: 0, z: 5 }, seed: 'FIXED' })
+  frame()
+  await new Promise(resolve => setImmediate(resolve))
+  assert.equal(frame().far, 1)
+  const hand = side => scene.getObjectByName('hand_' + side).getWorldPosition(new THREE.Vector3())
+  const span = hand('l').distanceTo(hand('r'))
+  assert.ok(span < .8, 'first frame has outstretched arms at ' + span + ' m')
+  assert.equal(frame().mixerUpdates, 0)
+  assert.equal(Array.from({ length: 5 }, () => frame().mixerUpdates).reduce((a, b) => a + b), 1)
+})
+
+async function idleRig() {
+  const { scene, animations } = await loadRig('mae-near.glb')
   scene.animations = animations
   const mixer = new THREE.AnimationMixer(scene)
   mixer.clipAction(animations.find(clip => clip.name === 'idle')).play()
@@ -227,4 +251,45 @@ test('the Willow Place chase view cuts only the spectator render, including befo
   cast.dispose()
   assert.equal(actor.userData.behindPlayer, undefined)
   assert.equal(actor.visible, true)
+})
+
+test('street clothing reads the activity, never the face, and stays put across tiers', async () => {
+  const { prepareClothing } = await import('../engine/population.js')
+  const { createResidentRig, disposeResidentRig } = await import('../engine/near-characters.js')
+  const style = residentStyle({ ...seed(0), activityRole: 'doorstep-delivery' })
+  assert.equal(style.print, 'courier')
+  assert.equal(residentStyle({ ...seed(2), carriedItem: 'records' }).print, 'vinyl')
+  assert.equal(residentStyle({ ...seed(3), activityId: 'prospect-loop' }).print, 'track')
+  assert.equal(residentStyle({ ...seed(0), appearanceId: 'ari', carriedItem: 'parcel' }).print, undefined)
+  // Pinned outer-shell vertex counts. Including a hand, head, skirt or
+  // undershirt in the connected section must fail even on the distant rig.
+  const tops = {
+    ari: [898, 253], noah: [625, 183], inez: [904, 254], malik: [1024, 257],
+    owen: [913, 258], sam: [859, 226], rosa: [558, 113], kai: [1783, 745],
+  }
+  for (const [id, counts] of Object.entries(tops)) {
+    for (const lod of ['near', 'far']) {
+      const template = await loadRig(id + '-' + lod + '.glb')
+      const body = template.scene.getObjectByName(id + '_body_clothing')
+      prepareClothing(body)
+      const { position, residentTop } = body.geometry.attributes
+      let shirt = 0
+      for (let i = 0; i < position.count; i++) {
+        if (!residentTop.getX(i)) continue
+        shirt++
+        assert.ok(position.getY(i) < .8 && position.getY(i) > -.15 && Math.abs(position.getX(i)) < .85)
+      }
+      assert.equal(shirt, counts[lod === 'near' ? 0 : 1], id + ' ' + lod)
+      const rig = createResidentRig(template, { id }, lod, style)
+      const mesh = rig.model.getObjectByName(body.name)
+      assert.equal(mesh.geometry, body.geometry)
+      assert.equal(rig.model.scale.x, style.width)
+      const shader = { ...THREE.ShaderLib.standard, uniforms: {} }
+      mesh.material.onBeforeCompile(shader)
+      assert.match(shader.vertexShader, /residentTop/)
+      assert.match(shader.fragmentShader, /streetPrint/)
+      assert.equal(shader.uniforms.streetPrint.value.name, 'courier')
+      disposeResidentRig(rig)
+    }
+  }
 })

@@ -187,6 +187,14 @@ test('opposite bumper hits twist opposite ways and a heavier obstacle absorbs mo
   assert.equal(bumperResponse(gt, { bumper: 1 }, 18, 0, 1, 0).spin, 0)
 })
 
+test('the brake holds through contact, a sideswipe or a moving impact', () => {
+  const blocked = { ...car(.01), stuckFrames: 12, impactFace: 1 }
+  for (const condition of [{ brakeHold: true }, { impactFace: .2 }, { lateral: 3 }, { speed: 1 }]) {
+    const motion = integrateCar({ ...blocked, ...condition }, gt, brake, dt)
+    assert.ok(motion.brakeHold && motion.speed >= 0)
+  }
+})
+
 test('a last inch of forward roll still engages the brake, never reverse on the same press', () => {
   for (const [id, { handling }] of fleet) {
     for (const hz of [30, 60, 120]) {

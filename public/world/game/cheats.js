@@ -1,4 +1,4 @@
-/** The yellow question box's game rewards. Same actions for buttons and codes. */
+/** The control guide's game rewards. Same actions for buttons and codes. */
 import { data, state, device } from '../engine/state.js'
 
 let root, actions, result, codeField, controls, toggle
@@ -18,7 +18,7 @@ export function initCheats(callbacks) {
   // normally while gameplay input is suspended.
   controls = document.getElementById('cheat-controls')
   if (device.touch) {
-    root.querySelector('.cheat-help p').textContent = 'Sprint · Push the stick farther or hold Run while moving.'
+    root.querySelector('.cheat-help p').textContent = 'Sprint · Push until the stick glows gold. All also gives you a Run button.'
     controls.append(document.querySelector('#pause .touch-help').cloneNode(true))
   } else controls.append(document.querySelector('#pause .pause-controls').cloneNode(true))
   toggle = document.getElementById('cheat-controls-toggle')
@@ -89,7 +89,7 @@ export function showCheats(code = null) {
   showControls(false)
   root.classList.remove('hidden')
   root.querySelector('.cheat-panel').scrollTop = 0
-  result.textContent = 'From the yellow box. With love.'
+  result.textContent = 'Pick a shortcut or enter a code.'
   if (code) activateCheat(code)
   syncStations()
   document.getElementById('cheat-close').focus()

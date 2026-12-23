@@ -1,5 +1,5 @@
 import { initNightSchool } from '../game/night-school.js'
-import { waterfrontMap } from '../game/waterfront-map.js'
+import { navigationMap } from '../game/waterfront-map.js'
 import { createFirstFrameGate, recoveryFor } from './boot-recovery.js'
 import { createHostActivity } from './host-activity-core.js'
 import { createStreetCombat } from '../game/street-combat.js'
@@ -57,7 +57,7 @@ import { initHudContext, updateHudContext } from '../game/hud-context.js'
 import { touchActions } from '../game/touch-controls-core.js'
 import { initFullscreen } from './fullscreen.js'
 import {
-  initDialogue, queueDialogue, updateDialogueFrame, advanceDialogue,
+  initDialogue, queueDialogue, updateDialogueFrame, advanceDialogue, choosingReply, chooseReply,
   isDialogueBlocking, dismissDialogue,
 } from '../game/dialogue.js'
 import {
@@ -78,7 +78,8 @@ import { panelOpen, panelView, updatePanel } from '../game/panel.js'
 import { digSnapshot, enterShop, initDig, shopSpotContext, updateDig, useShopSpot } from '../game/dig.js'
 import { initRegulars, regularContext, regularsSnapshot, takeOffer, talkToRegular, updateRegulars } from '../game/regulars.js'
 import { initSideActivities, updateSideActivities, sideActivityOpen } from '../game/side-activities.js'
-import { soundHorn } from '../game/npc-sim.js'
+import { startConversation } from '../game/neighbor-chat.js'
+import { soundHorn, neighborContext, bumpAside } from '../game/npc-sim.js'
 import { beatenCars, carContact, corneringLoad, crashSnapshot, initCrashes, settleContact, updateCrashes } from '../game/crashes.js'
 import { initTraffic, updateTraffic, updateTrafficCabins, trafficSnapshot } from '../game/traffic.js'
 import { prepareDriver, beginDriverHandoff } from './driver-handoff.js'
@@ -97,7 +98,7 @@ import { chaseNoise,
 } from '../game/pursuit.js'
 import { initDebug, updateDebugCamera, updateDebugReadout, debugState, exposeAuditApi } from './debug.js'
 import { updateOpaqueFogCull } from './cull-opaque.js'
-import { unlockAudio, updateAudio, setAudioActive, audioBeat, audioSnapshot, toggleMute, playSfx, setHostMusicPlaying, requestMusicFocus, resetAudioTransport, getVolume, getOutputVolume, setVolume } from './audio.js'
+import { setFootstepRoads, unlockAudio, updateAudio, setAudioActive, audioBeat, audioSnapshot, toggleMute, playSfx, setHostMusicPlaying, requestMusicFocus, resetAudioTransport, getVolume, getOutputVolume, setVolume } from './audio.js'
 import { hostPlaysStation } from './audio-core.js'
 import { initWorldMap, showWorldMap, hideWorldMap, isWorldMapOpen } from '../game/world-map.js'
 import { initCheats, showCheats, hideCheats, cheatsOpen } from '../game/cheats.js'
@@ -111,7 +112,7 @@ import { initNewsstand, newsstandContext, updateNewsstand } from '../game/newsst
 import { initStorefronts, updateStorefronts, storefrontContext, storefrontsSnapshot } from '../game/storefronts.js'
 import { initShops, shopContext, openShop, hideShop, isShopOpen, updateShops, shopsSnapshot } from '../game/shops.js'
 import { initUpstate, rideTrain, digContext, dig, upstateSnapshot } from '../game/upstate.js'
-import { initDjGig, boothContext, startSet, endSet, isSetOpen, updateDjGig, djSnapshot } from '../game/dj-gig.js'
+import { initDjGig, boothContext, startSet, endSet, isSetOpen, updateDjGig, patioSets, djSnapshot } from '../game/dj-gig.js'
 import { boothView, clubContext, enterClub, leaveClub, playClub, updateClub, danceBeat } from '../game/club.js'
 import { liveFloor, initSetTime, isSetTimeOpen, updateSetTime, setTimeSnapshot, debugPlaySetTime, debugSetTimePress } from '../game/set-time.js'
 import { initLife, updateLife, coffeeContext, buyCoffee, lifeSnapshot, notePhoto, pay, payFine, walletCash } from '../game/life.js'
@@ -429,6 +430,10 @@ const transport = { time: 0, beat: 0, bar: 0, phase: 0 }
 /** Everyone else's engines, tyres and sirens, heard from where the camera looks. */
 function streetNoise() {
   const noise = chaseNoise()
+  for (const ride of world.vehicles) {
+    if ((ride.traffic || ride.coastingOut) && !ride.occupied && ride.mesh.visible && ride.damage < 1 &&
+        Math.abs(ride.x - state.player.x) < 46 && Math.abs(ride.z - state.player.z) < 46) noise.cars.push(ride)
+  }
   const rival = hicks?.streets?.rivalCar()
   if (rival) noise.cars.push({ id: 'rival', x: rival.x, z: rival.z, speed: rival.speed, slip: rival.slip || 0, pedal: .9, archetypeId: rival.archetypeId })
   return { ...noise, ear: { x: state.player.x, z: state.player.z, yaw: cam.currentYaw + Math.PI } }
@@ -561,8 +566,8 @@ function setPaused(paused) {
     if (sound) sound.textContent = audioSnapshot().muted ? 'Sound: Off' : 'Sound: On'
     syncPauseQuality()
     setInteractionPrompt(null)
-    // Freeze run A when the player opens pause mid-record so REWIND can arm.
-    if (getReplayPhase() === 'recording') endRecordingRun()
+    // Opening Phone and other menus also pauses play. Rewind shows its own status.
+    if (getReplayPhase() === 'recording') endRecordingRun({ silent: true })
     const panel = els.pause?.querySelector('.pause-panel')
     if (panel && device.touch) panel.scrollTop = 0
     els.pause?.querySelector('[data-pause="resume"]')?.focus({ preventScroll: true })
@@ -1001,6 +1006,7 @@ async function boot() {
     grade: state.grade.current,
   })
   world.graph = built.graph
+  setFootstepRoads(world.graph)
   world.districts = built.districts
   world.cityRoot = built.root
   world.fogCards = built.fogCards
@@ -1030,7 +1036,10 @@ async function boot() {
   initSetTime()
   initLife({ collision, textArrived: setPhoneUnread })
   initLoftKeeper({ scene: gfx.scene, materials, atlas, canvas: els.canvas, render: renderView, onCall: () => { world.flockUntil = state.time + 9 } })
-  initGigs({ scene: gfx.scene, deliverRide: (archetype) => deliverVehicle(archetype, 'gig:' + archetype).error || null })
+  initGigs({
+    scene: gfx.scene, cityRoot: world.cityRoot, freeToRoute, patioSets,
+    deliverRide: (archetype) => deliverVehicle(archetype, 'gig:' + archetype).error || null,
+  })
   initPhoto({
     close: () => setPaused(false),
     gameCamera: () => cam.camera,
@@ -1123,7 +1132,7 @@ async function boot() {
   bus.on('scrap', ({ event, id, x, z } = {}) => {
     const say = (kind) => { const text = scrapLine(kind, id, scraps); if (text) bus.emit('dialogue', { text, label: 'PASSER-BY', accent: '#E8B07A', duration: 2.2 }) }
     if (event === 'start') { scraps++; say('square') }
-    else if (event === 'shout') say('mouthy')
+    else if (event === 'shout' && !bumpAside(id)) say('mouthy')
     else if (event === 'swing') bus.emit('sfx', 'boxing-guard')
     else if (event === 'hit' && state.mode === 'foot') {
       // Knocked back a step, never down.
@@ -1155,7 +1164,7 @@ async function boot() {
 
   setBoot(0.94, 'setting up the menus…')
   initPauseMenu()
-  const navigation = waterfrontMap(world.graph, data.world)
+  const navigation = navigationMap(world.graph, data.world)
   initWorldMap(navigation, () => { hideWorldMap(); setPaused(true) })
   initCheats({ close: () => setPaused(false), apply: applyCheat, station: tuneStation })
   initPhone({
@@ -1199,6 +1208,7 @@ async function boot() {
     speaker: els.subtitleSpeaker,
     text: els.subtitleText,
     next: els.subtitleNext,
+    replies: document.getElementById('neighbor-replies'),
   })
   let streetView
   initInteriors({
@@ -1266,12 +1276,13 @@ async function boot() {
   initFieldNotes({ unreadChanged: setNotesUnread })
   initRegulars({
     scene: gfx.scene, materials, atlas, room: (id) => interiorById(id)?.group,
-    facts: () => { const { active, completed } = missionSnapshot(); return { active, completed } },
+    facts: () => { const { active, completed } = missionSnapshot(); return { active, completed, patioSets: patioSets() } },
   })
   initDominoes()
   initNeighbors()
   initMissions({
     scene: gfx.scene,
+    collision,
     materials,
     atlas,
     vehicles: world.vehicles,
@@ -1650,10 +1661,11 @@ function updateFootControls(enabled, ctx, skating, dialogue, mission, upstairs) 
   els.grip.classList.toggle('hidden', !grip)
   if (grip) els.gripLeft.value = motion.grip
   if (!device.touch) return
+  const extras = els.touchRoot.hasAttribute('data-extras')
   const actions = touchActions({
     foot: state.mode === 'foot', traversal: enabled, boarding: skating, dialogue,
     busy: world.transitBusy, mission, interaction: ctx.kind !== 'none', motion, upstairs,
-    extras: els.touchRoot.hasAttribute('data-extras'),
+    extras,
   })
   els.touchRoot.classList.toggle('on-foot', enabled)
   els.touchRoot.classList.toggle('skating', skating)
@@ -1667,11 +1679,14 @@ function updateFootControls(enabled, ctx, skating, dialogue, mission, upstairs) 
   if (els.punch.textContent !== punch) {
     els.punch.textContent = punch
     els.punch.setAttribute('aria-label', skating ? 'Hold a grab in the air' : 'Punch')
-    els.jump.setAttribute('aria-label', skating ? 'Hold and release to ollie' : 'Jump, hold to climb or slow a fall')
   }
   const label = skating ? 'OLLIE' : motion?.phase === 'climb' || motion?.nearClimb ? 'CLIMB'
     : motion?.phase === 'drift' ? 'COAST' : motion?.phase === 'grab' ? 'PULL' : 'JUMP'
   if (els.jump.textContent !== label) els.jump.textContent = label
+  const swipe = enabled && !extras && label === 'JUMP' && motion?.phase === 'ground' && motion.grounded
+  els.jump.toggleAttribute('data-swipe', !!swipe)
+  const help = skating ? 'Hold and release to ollie' : swipe ? 'Jump, swipe down to slide' : 'Jump, hold to climb or slow a fall'
+  if (els.jump.getAttribute('aria-label') !== help) els.jump.setAttribute('aria-label', help)
 }
 
 /**
@@ -1844,6 +1859,11 @@ function loop(now) {
     const dialogueBlocking = isDialogueBlocking()
     const missionAction = missionActionLabel()
     const canTraverse = state.mode === 'foot' && !state.interior && !dialogueBlocking && !world.transitBusy && !missionWantsAction() && !pursuitBlocksControl()
+    // Errands, rides and doors always win. Keep Space available to jump.
+    if (canTraverse && ctx.kind === 'none' && !aboveStreet && player.traversal?.grounded &&
+        !missionAction && !state.mission.active && !work && !gigSnapshot() && getReplayPhase() !== 'comparing') {
+      ctx = neighborContext() || ctx
+    }
     const skating = player.vehicle?.kind === 'skateboard' && !dialogueBlocking && !world.transitBusy
     updateFootControls(canTraverse, ctx, skating, dialogueBlocking, missionAction, aboveStreet)
     updateBoardInput(skating)
@@ -1853,7 +1873,7 @@ function loop(now) {
       }
     }
     setActionLabel(
-      dialogueBlocking ? 'NEXT'
+      dialogueBlocking ? (choosingReply() ? 'LATER' : 'NEXT')
         : missionAction || (state.mode === 'vehicle' ? controls?.action || 'GAS' : ctx.label)
     )
     els.action?.classList.toggle('nitro', !dialogueBlocking && !missionAction && player.vehicle?.kind === 'car')
@@ -1882,16 +1902,18 @@ function loop(now) {
     consume('second')
     const punchPressed = consume('punch')
     if (punchPressed && !skating && !aboveStreet && !dialogueBlocking && !world.transitBusy) streetCombat?.punch()
-    updateTraversalInput(canTraverse, spacePressed && ctx.kind === 'none')
-    const spaceAction = state.mode !== 'vehicle' && spacePressed
+    updateTraversalInput(canTraverse, spacePressed && (ctx.kind === 'none' || ctx.kind === 'neighbor'))
+    const spaceAction = state.mode !== 'vehicle' && spacePressed && ctx.kind !== 'neighbor'
     const spaceMicroExit = state.mode === 'vehicle' &&
       player.vehicle?.kind === 'scooter' &&
       spacePressed
     const exitPressed = consume('exit')
     // Nonblocking calls auto-dismiss and never steal throttle, exit, or world
     // interactions. Only an authored blocking conversation owns NEXT.
-    const dialogueHandled = dialogueBlocking &&
-      (keyboardAction || touchPrimary || spaceAction) && advanceDialogue()
+    const first = consume('replyFirst'), second = consume('replySecond')
+    const dialogueHandled = dialogueBlocking && (choosingReply() && (first || second)
+      ? chooseReply(first ? 0 : 1)
+      : (keyboardAction || touchPrimary || spaceAction) && advanceDialogue())
 
     // All context inputs are edge-triggered, so a time lock is unnecessary.
     // Keeping transitions immediately responsive also means a control that is
@@ -1909,6 +1931,7 @@ function loop(now) {
         }
       } else if ((keyboardAction || touchPrimary || spaceAction) && state.mode !== 'vehicle') {
         if (ctx.kind === 'loft') talkToKeeper(ctx.target)
+        else if (ctx.kind === 'neighbor') startConversation(ctx.target, currentHour(), state.compliance.tier)
         else if (ctx.kind === 'enter') {
           const handoff = cam.reducedMotion || !playerCharacter ? null : beginDriverHandoff(ctx.target, state.player, world.collision, state.time)
           if (enterVehicle(ctx.target, handoff)) onRideMounted(ctx.target)

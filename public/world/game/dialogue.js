@@ -13,7 +13,7 @@
  * once a session, and no more than a few passing lines ever wait.
  */
 
-import { bus, data, device } from '../engine/state.js'
+import { bus, data, device, state } from '../engine/state.js'
 
 let els = {}
 let queue = []
@@ -27,6 +27,12 @@ const MAX_WAITING = 3
 
 export function initDialogue(elements) {
   els = elements
+  els.replies?.querySelectorAll('button').forEach((button, i) => {
+    button.addEventListener('click', event => {
+      event.stopPropagation()
+      chooseReply(i)
+    })
+  })
   els.next?.addEventListener('click', (event) => {
     event.stopPropagation()
     advanceDialogue()
@@ -58,6 +64,9 @@ export function queueDialogue(lineIds, options = {}) {
     .filter((item) => item?.text)
   const lines = resolved.map((line, i) => ({
     ...line,
+    replies: options.replies,
+    kicker: options.kicker,
+    neighbor: options.neighbor,
     blocking: options.blocking ?? line.blocking ?? false,
     duration: options.duration ?? line.duration ?? null,
     onComplete: i === resolved.length - 1 ? options.onComplete || null : null,
@@ -104,7 +113,7 @@ function buildLine(source, options) {
   const raw = (device.touch && source.touch) || source.subtitle || source.text || ''
   const text = String(raw).replace(/\{(\w+)\}/g, (_, key) => substitutions[key] ?? '')
   const speaker = source.speaker || options.speaker || null
-  const speakerData = data.dialogue.speakers?.[speaker] || null
+  const speakerData = data.dialogue?.speakers?.[speaker] || null
   return {
     text,
     label: source.label || speakerData?.label || options.label || 'RAFFI WORLD',
@@ -132,13 +141,22 @@ function showNext() {
   els.root?.classList.toggle('call', current.delivery === 'call')
   els.root?.classList.toggle('caption', !current.blocking)
   els.root?.style.setProperty('--speaker-accent', current.accent)
-  if (els.kicker) els.kicker.textContent = current.delivery === 'call' ? 'INCOMING CALL' : 'DIALOGUE'
+  if (els.kicker) els.kicker.textContent = current.kicker || (current.delivery === 'call' ? 'INCOMING CALL' : 'DIALOGUE')
+  if (els.replies) {
+    els.replies.hidden = !current.replies
+    if (current.replies) els.replies.querySelectorAll('span').forEach((el, i) => { el.textContent = current.replies[i] })
+  }
+  els.root?.classList.toggle('chatting', !!current.neighbor)
   if (els.speaker) els.speaker.textContent = current.label
   // Paint a stable line on phones. The timing below still owns every
   // callback and the first tap on a briefing still finishes its text.
   if (els.text) els.text.textContent = device.touch && !current.blocking ? current.text : ''
   if (els.next) els.next.classList.remove('ready')
-  if (els.next) els.next.hidden = !current.blocking
+  if (els.next) els.next.hidden = !current.blocking || !!current.replies
+  if (current.replies) {
+    visibleCharacters = current.text.length
+    if (els.text) els.text.textContent = current.text
+  }
 }
 
 // A blocking call must finish typing even on a slow renderer. Limit the
@@ -177,15 +195,27 @@ export function advanceDialogue() {
   return true
 }
 
-function finishCurrent() {
+export function dialogueNeighbor() { return current?.neighbor || null }
+export function choosingReply() { return !!current?.replies }
+export function chooseReply(index) {
+  if (state.paused || !Number.isInteger(index) || !current?.replies?.[index]) return false
+  finishCurrent(index)
+  return true
+}
+
+function finishCurrent(index) {
   const callback = current?.onComplete
   current = null
-  if (callback) callback()
+  if (callback) {
+    if (index === undefined) callback()
+    else callback(index)
+  }
   if (!current) showNext()
 }
 
 function hideBox() {
-  els.root?.classList.remove('show', 'call', 'caption')
+  if (els.replies) els.replies.hidden = true
+  els.root?.classList.remove('show', 'call', 'caption', 'chatting')
   if (els.text) els.text.textContent = ''
   bus.emit('dialogue-state', false, false)
 }

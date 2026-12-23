@@ -4,8 +4,17 @@ export function stickSprint(distance, running) {
   return distance >= (running ? 54 : 72)
 }
 
+// Resolve a grounded Simple touch once. Give a downward swipe a little
+// longer to cross the button, without delaying taps or an upward flick.
+export function jumpGesture(dx, dy, elapsedMs, lifted = false) {
+  const down = dy > Math.abs(dx)
+  if (down && dy >= 20) return 'slide'
+  if (lifted || dy <= -12 || elapsedMs >= (down && dy >= 6 ? 160 : 70)) return 'jump'
+  return null
+}
+
 // A street with nothing to interact with needs no placeholder button.
-// The right thumb keeps Jump and Run even when an offer comes into range.
+// Jump stays under the thumb even when an offer comes into range.
 export function touchActions({ foot, traversal, boarding, dialogue, busy, mission, interaction, motion, extras, upstairs }) {
   const context = !busy && (mission || interaction)
   const free = foot && !dialogue && !busy

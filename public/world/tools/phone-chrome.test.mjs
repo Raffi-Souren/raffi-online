@@ -35,15 +35,18 @@ test('park instructions match the touch buttons while keyboard directions remain
 
 test('every room entrance leaves space for the camera, the exit and the nearest rack or chair', async () => {
   const { frontDoor, roomArrival } = await import('../game/room-core.js')
-  const { interiors } = JSON.parse(readFileSync(new URL('../data/world.json', import.meta.url)))
+  const { interiors, camera } = JSON.parse(readFileSync(new URL('../data/world.json', import.meta.url)))
   const saved = { x: 2, z: 1, yaw: 0 }
   for (const room of interiors) {
     assert.equal(roomArrival(room, room.spawn, false), room.spawn)
     assert.equal(roomArrival(room, saved, true), saved)
     const at = roomArrival(room, room.spawn, true)
-    // Any closer to the wall behind you and all you see is your own back.
-    assert.ok(room.bounds.maxZ - at.z > 5, room.id)
-    if (room.bounds.maxZ - room.spawn.z > 6) assert.equal(at, room.spawn, room.id + ' is deep enough already')
+    // Any closer to the wall behind you and all you see is your own back. Any
+    // further in and you skip part of a shop whose camera already sits closer.
+    const boom = room.footDistance ?? camera.footDistance, space = room.bounds.maxZ - at.z
+    assert.ok(space > boom - 1.2, room.id)
+    if (room.bounds.maxZ - room.spawn.z > boom - .2) assert.equal(at, room.spawn, room.id + ' is deep enough already')
+    else assert.ok(space <= boom, room.id + ' starts at the door, not in the middle')
     assert.equal(at.yaw, room.spawn.yaw)
     const door = frontDoor(room)
     assert.ok(Math.hypot(door.x - at.x, door.z - at.z) <= door.radius, room.id)

@@ -173,8 +173,8 @@ export function initHicks({ scene, graph, vehicles, panel, available, resetClock
     // A result can run to several lines. Phone messages wait right under it.
     new ResizeObserver(() => document.body.style.setProperty('--result-h', hud.offsetHeight + 'px')).observe(hud)
   }
-  // Both races write the same clock, title and cue. Read that presentation
-  // once per step, without cloning the rival simulation or driving a timer.
+  // Render the phone line with the clock and cue. A new race can open
+  // between ticks while the previous opponent's line is still on screen.
   function showLine() {
     if (!line || hud.hidden) return
     const text = phoneRaceLine(hud.dataset.street ? title.textContent : '', parseFloat(clock.textContent), hint.textContent)
@@ -189,7 +189,7 @@ export function initHicks({ scene, graph, vehicles, panel, available, resetClock
 
   const streets = materials && atlas && initStreetRaces({
     scene, graph, vehicles, materials, atlas, collision, available, reset: clear, mount,
-    hud, title, hint, clock, split,
+    hud, title, hint, clock, split, showLine,
   })
   function clear() {
     streets?.clear()
@@ -364,7 +364,6 @@ export function initHicks({ scene, graph, vehicles, panel, available, resetClock
   function update(dt) {
     if (streets?.active()) {
       streets.update(dt)
-      showLine()
       return
     }
     if (!run) {

@@ -6,6 +6,8 @@
 import * as THREE from 'three'
 import { state, data, makeRng, bus } from '../engine/state.js'
 import { resolveCircle, moveCircle, clampToBounds } from '../engine/physics.js'
+import { conversationCandidate, currentNeighbor, neighborAside } from './neighbor-chat.js'
+import { neighborVoice } from './neighbor-voices.js'
 import { shoveFraction } from './bump-core.js'
 import { SCRAP, stepScrap } from './scrap-core.js'
 import { knockdownEnds, knockdownPose, startKnockdown } from './knockdown-core.js'
@@ -28,6 +30,24 @@ const RESIDENTS = 16 // authored errands keep their clocks, even offscreen
 const ACTIVE_RADIUS = 65
 let pendingHorn = null
 let hornReadyAt = 0
+let nextRemarkAt = 0
+
+/** Polite distance, a clear line of sight, and only when Raf slows down. */
+export function neighborContext() {
+  const p = state.player
+  if (!collisionRef || state.mode !== 'foot' || state.interior || p.speed > 1.3) return null
+  const person = conversationCandidate(actors, p)
+  if (!person) return null
+  const sight = moveCircle(collisionRef, p.x, p.z, person.x - p.x, person.z - p.z, .1)
+  if (Math.hypot(sight.x - person.x, sight.z - person.z) > .12) return null
+  const name = neighborVoice(person.activity.id).name
+  return { kind: 'neighbor', key: 'E', target: person, label: 'TALK', prompt: 'TALK · ' + name.toUpperCase() }
+}
+
+export function bumpAside(id) {
+  const person = actors.find(a => a.id === id)
+  return neighborAside(person?.activity?.id, 'bump')
+}
 
 /** Schedule the reaction on the same fixed tick as the next decision. */
 export function soundHorn(v) {
@@ -147,7 +167,7 @@ export function disposeNpcSim() {
   simTime = 0
   recording = false
   vehiclePoses = new WeakMap()
-  pendingHorn = null; hornReadyAt = 0
+  pendingHorn = null; hornReadyAt = 0; nextRemarkAt = 0
 }
 
 /**
@@ -188,7 +208,7 @@ export function resetNpcToStart() {
   }
   lastSampleT = null
   vehiclePoses = new WeakMap()
-  pendingHorn = null; hornReadyAt = 0
+  pendingHorn = null; hornReadyAt = 0; nextRemarkAt = 0
 }
 
 export function setNpcRecording(on) {
@@ -248,6 +268,7 @@ export function updateNpcSim(dt, ctx = {}) {
 
   // Resolve in array order — insertion order is the collision non-determinism
   // surface when two sims diverge slightly (WORLD-BIBLE path divergence).
+  const speaker = currentNeighbor()
   let routeBudget = 1
   for (let i = 0; i < actors.length; i++) {
     const a = actors[i]
@@ -263,8 +284,13 @@ export function updateNpcSim(dt, ctx = {}) {
       ? ctx.threatNear(a.x, a.z, a.arch.policy?.fleeRadius || 7)
       : false)
 
-    let activityPlan = a.activity && !threat ? planActivity(a.activity, a.activityState, a, dt, vehicles) : null
-    if (activityPlan && a.activity.social && state.mode === 'foot' && !state.interior) {
+    // A conversation pauses this errand at its exact cursor. An incoming
+    // car or a scuffle still takes priority over looking at the player.
+    const chatting = speaker && a.activity?.id === speaker && !threat
+    let activityPlan = chatting
+      ? { verb: 'talk', target: 'raf', x: a.x, z: a.z, yaw: Math.atan2(state.player.x - a.x, state.player.z - a.z) }
+      : a.activity && !threat ? planActivity(a.activity, a.activityState, a, dt, vehicles) : null
+    if (!chatting && activityPlan && a.activity.social && state.mode === 'foot' && !state.interior) {
       const dx = a.x - state.player.x, dz = a.z - state.player.z, distance = Math.hypot(dx, dz)
       if (distance < 1.3) activityPlan = { verb: 'walk', target: a.activity.id + ':make-room', x: a.x + (distance > 0.01 ? dx / distance : 1) * 0.9, z: a.z + (distance > 0.01 ? dz / distance : 0) * 0.9 }
     }
@@ -281,6 +307,8 @@ export function updateNpcSim(dt, ctx = {}) {
       const burst = streetReflex(a, vehicles, horn)
       if (burst) {
         a.reflex = { ...burst, until: simTime + burst.duration - 1e-8 }
+        if (burst.target === 'horn' && simTime >= nextRemarkAt && !state.mission.active &&
+            neighborAside(a.activity?.id, 'horn')) nextRemarkAt = simTime + 8
         a.reactedUntil = simTime + (burst.target === 'horn' ? .36 : 1.1)
         a.detour = null
         a.blockedFor = 0
@@ -380,7 +408,7 @@ export function updateNpcSim(dt, ctx = {}) {
     // Plan at most one bounded detour per tick, then take a short idle pause
     // and choose another errand if its endpoint is genuinely unreachable.
     if(a.detour && a.detour.target!==a.target)a.detour=null
-    if(!burst && a.blockedFor>.45 && routeBudget>0 && simTime>=a.recoverUntil && simTime>=a.routeAgainAt){
+    if(!burst && !chatting && a.blockedFor>.45 && routeBudget>0 && simTime>=a.recoverUntil && simTime>=a.routeAgainAt){
       routeBudget--
       const blockers=actors.filter(other=>other!==a && other.mesh.visible && Math.hypot(other.x-a.x,other.z-a.z)<14).map(other=>({type:'circle',x:other.x,z:other.z,r:.75}))
       blockers.push(...actorCollisionBodies(vehicleObjects,a.x,a.z,a.mesh,14))
@@ -408,7 +436,7 @@ export function updateNpcSim(dt, ctx = {}) {
     // jumping straight to a run: a startled sprint no longer pops on.
     a.moveSpeed ??= wanted
     a.moveSpeed += Math.max(-9 * dt, Math.min(6 * dt, wanted - a.moveSpeed))
-    if (floored) a.moveSpeed = 0
+    if (floored || chatting) a.moveSpeed = 0
     const speed = burst?.speed ?? a.moveSpeed
 
     if (speed > 0.05) {
@@ -538,7 +566,7 @@ export function updateNpcSim(dt, ctx = {}) {
     a.blockedFor = speed>.05 && actualSpeed<speed*.2 && Math.hypot(a.goalX-a.x,a.goalZ-a.z)>.5 ? a.blockedFor+dt : 0
     const talking = a.verb === 'talk' || (a.activity && ['buy', 'enter'].includes(a.verb) && actualSpeed < 0.2)
     const st = actualSpeed < 0.2 ? (talking ? 'talk' : 'idle') : actualSpeed > 2.5 ? 'run' : 'walk'
-    if (a.verb === 'talk') { const peer = actors.find((actor) => actor.id === (a.activity?.peer || a.target)); if (peer) { const yaw = Math.atan2(peer.x - a.x, peer.z - a.z); a.yaw += Math.atan2(Math.sin(yaw-a.yaw),Math.cos(yaw-a.yaw)) * Math.min(1,dt*5) } }
+    if (!chatting && a.verb === 'talk') { const peer = actors.find((actor) => actor.id === (a.activity?.peer || a.target)); if (peer) { const yaw = Math.atan2(peer.x - a.x, peer.z - a.z); a.yaw += Math.atan2(Math.sin(yaw-a.yaw),Math.cos(yaw-a.yaw)) * Math.min(1,dt*5) } }
     a.mesh.rotation.y = a.yaw
     a.mesh.rotation.x = burst?.target === 'clear-lane'
       ? .32 * Math.sin(Math.PI * (burst.until - simTime) / burst.duration) : 0

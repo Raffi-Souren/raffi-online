@@ -202,6 +202,83 @@ test('pushing past the stick rim sprints, leaving the other thumb free to jump',
   assert.ok(input.held.has('jump'))
 })
 
+function simpleJump(t) {
+  let now = 0
+  t.mock.method(performance, 'now', () => now)
+  elements.jump.hasAttribute = key => key === 'data-swipe'
+  t.after(() => { delete elements.jump.hasAttribute })
+  return (type, ms, dy = 0) => {
+    now = ms
+    if (type === 'frame') updateTraversalInput(true, false)
+    else emit(elements.jump, type, { pointerId: 7, pointerType: 'touch', clientY: 80 + dy })
+  }
+}
+
+test('Simple slides once without a preceding hop, even across frames at a sprint', t => {
+  const finger = simpleJump(t)
+  pointer(elements.zone, 'pointerdown', 1)
+  pointer(elements.zone, 'pointermove', 1, 60, 0)
+  updateInput('foot')
+  finger('pointerdown', 0)
+  finger('frame', 20)
+  assert.ok(input.run && !input.jump && !input.jumpPressed)
+  finger('pointermove', 42, 10)
+  finger('frame', 76)
+  assert.ok(!input.jump && !input.jumpPressed && !input.slidePressed)
+  finger('pointermove', 89, 22)
+  endInputFrame()
+  finger('frame', 99)
+  assert.ok(input.slidePressed && !input.jumpPressed && !input.jump)
+  input.slidePressed = false
+  finger('pointermove', 110, 36)
+  finger('pointerup', 124, 38)
+  finger('frame', 140)
+  assert.ok(input.run && !input.jumpPressed && !input.slidePressed && !input.slide)
+})
+
+test('Simple keeps a tap through a frame without physics, and a held jump cannot also slide', t => {
+  const finger = simpleJump(t)
+  finger('pointerdown', 0)
+  finger('pointerup', 40, 2)
+  endInputFrame()
+  finger('frame', 45)
+  assert.ok(input.jumpPressed && !input.jump && !input.slidePressed)
+  resetInput()
+  finger('pointerdown', 100)
+  finger('frame', 173)
+  assert.ok(input.jump && input.jumpPressed)
+  input.jumpPressed = false
+  finger('pointermove', 200, 30)
+  finger('frame', 220)
+  assert.ok(input.jump && !input.jumpPressed && !input.slidePressed)
+  finger('pointerup', 240, 32)
+  finger('frame', 250)
+  assert.ok(!input.jump && !input.slidePressed)
+})
+
+test('a lost Simple thumb cannot trigger a jump, slide or board trick', t => {
+  const finger = simpleJump(t)
+  for (const cancel of ['pointercancel', 'lostpointercapture', 'reset', 'disabled']) {
+    resetInput()
+    finger('pointerdown', 0)
+    if (cancel === 'reset') resetInput()
+    else if (cancel === 'disabled') updateTraversalInput(false, false)
+    else finger(cancel, 10)
+    finger('pointerup', 44, 26)
+    finger('frame', 120)
+    assert.ok(!input.jumpPressed && !input.slidePressed && !input.jump, cancel)
+  }
+  finger('pointerdown', 150)
+  finger('frame', 222)
+  assert.ok(input.jump)
+  updateBoardInput(true)
+  assert.ok(!input.board.hold && !input.board.pop && !input.board.manual)
+  updateTraversalInput(false, false)
+  finger('pointerup', 260)
+  finger('frame', 300)
+  assert.ok(!input.jump && !input.jumpPressed)
+})
+
 test('swiping down on RUN adds one slide without releasing the movement thumb', () => {
   pointer(elements.zone, 'pointerdown', 1)
   pointer(elements.zone, 'pointermove', 1, 60, 35)

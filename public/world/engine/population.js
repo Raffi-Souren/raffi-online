@@ -1,15 +1,19 @@
 /** Stable visual identities, independent of gameplay role and relationship state. */
+import { Uint8BufferAttribute } from 'three'
+
 let catalogPromise = null
 const assignments = new Map()
 const templates = new Map()
 const sharedTextures = new Map()
 
 /**
- * Fit the sports polo once in its normalized T-pose, before caching. Both
+ * Separate the outer garment once in its normalized T-pose, before caching. Both
  * LODs combine skin, trousers and shirt in one indexed mesh. Follow joined
  * faces across UV seams to keep the sleeves separate from the arms inside.
  */
-function fitSportsPolo({ attributes: { position }, index }) {
+export function prepareClothing({ geometry, name }) {
+  if (geometry.hasAttribute('residentTop')) return
+  const { attributes: { position }, index } = geometry
   const parts = new Int32Array(position.count)
   const seams = new Map()
   const root = i => {
@@ -26,14 +30,46 @@ function fitSportsPolo({ attributes: { position }, index }) {
     parts[root(index.getX(t + 1))] = a
     parts[root(index.getX(t + 2))] = a
   }
-  // Each section has an unambiguous anchor at the crown, hands or ribs.
+  // Find the sleeves in the outstretched arms of the bind pose.
   const section = new Map()
   for (let i = 0; i < parts.length; i++) {
     const y = position.getY(i)
-    if (y > .86) section.set(root(i), 'head')
-    if (Math.abs(position.getX(i)) > .8) section.set(root(i), 'arm')
-    if (y > .25 && y < .45) section.set(root(i), 'shirt')
+    if (y > .52 && Math.abs(position.getX(i)) > .26) section.set(root(i), 'shirt')
   }
+  // An overall bib or a long neckline may occupy the torso too. Exclude
+  // the full connected piece whenever it runs to the legs, hands or crown.
+  for (let i = 0; i < parts.length; i++) {
+    const y = position.getY(i)
+    if (y > .86) section.set(root(i), 'head')
+    if (Math.abs(position.getX(i)) > .84) section.set(root(i), 'arm')
+    if (y < -.15) section.set(root(i), 'legs')
+  }
+  const mask = new Uint8Array(position.count)
+  for (let i = 0; i < parts.length; i++) {
+    if (section.get(root(i)) === 'shirt') mask[i] = 1
+  }
+  geometry.setAttribute('residentTop', new Uint8BufferAttribute(mask, 1))
+
+  if (name === 'ari_body_clothing' || name === 'inez_body_clothing') {
+    for (let i = 0; i < parts.length; i++) {
+      const x = position.getX(i), y = position.getY(i)
+      if (name === 'ari_body_clothing') {
+        // Ease both cuffs out over the coat, keep the palms inside the
+        // hand grip and taper the hem instead of hiding the fingers.
+        if (mask[i] || section.get(root(i)) === 'arm') {
+          const reach = Math.min(1, Math.max(0, (Math.abs(x) - .31) / .38))
+          const tuck = Math.min(1, Math.max(0, (.38 - y) / .2))
+          const cuff = mask[i] ? Math.sign(x) * Math.max(0, Math.abs(x) - .49) * .22 : 0
+          position.setXY(i, x * (1 - tuck * .14) - cuff, y + .047 * reach)
+        }
+      } else if (mask[i] && y < .23) {
+        // The skirt can poke through the blouse in the lower detail mesh.
+        const widen = 1 + Math.min(.12, .85 * (.23 - y))
+        position.setXYZ(i, x * widen, y, position.getZ(i) * widen)
+      }
+    }
+  }
+  if (name !== 'malik_body_clothing') return
   const fade = x => Math.max(0, Math.min(1, x))
   for (let i = 0; i < parts.length; i++) {
     const piece = section.get(root(i))
@@ -68,7 +104,7 @@ export async function loadPopulationTemplate(identityId, lod = 'near') {
       .then(template => {
         template.scene.traverse(object => {
           if (!object.isMesh) return
-          if (object.name === 'malik_body_clothing') fitSportsPolo(object.geometry)
+          if (identityId !== 'player' && object.name === identityId + '_body_clothing') prepareClothing(object)
           for (const material of Array.isArray(object.material) ? object.material : [object.material]) {
             const texture = material.map
             if (!texture?.name?.startsWith('population-tex-')) continue

@@ -53,11 +53,11 @@ function createRig(template, identity, lod, style = null) {
     object.castShadow = lod === 'near'; object.receiveShadow = true; object.frustumCulled = false
     object.material = object.material.clone(); object.material.userData.authoredCharacter = true
     object.material.envMapIntensity = .5; materials.add(object.material)
-    if (style) detailResident(object, style.dye)
+    if (style) detailResident(object, style.dye, style.print, lod === 'near')
   })
   const mixer = new THREE.AnimationMixer(model)
   const actions = new Map(template.animations.map(clip => [clip.name, mixer.clipAction(clip)]))
-  const resident = style && createResidentPose(model, style)
+  const resident = lod === 'near' && style ? createResidentPose(model, style) : null
   if (style) { model.scale.x *= style.width; model.scale.z *= style.depth }
   return { model, mixer, actions, materials, skeletons, triangles, draws, bones, lod, resident, current: null, elapsed: 0 }
 }
@@ -105,7 +105,7 @@ export async function createNearCharacters(scene, { tier = 'medium', surfaceRoot
     const identity = appearanceForActor(source, seed, catalog)
     source.userData.populationIdentity = identity.id
     entries.set(source, {
-      source, identity, far: null, near: null, pending: null, rig: null, wantNear: false,
+      source, identity, style: residentStyle(source.userData), far: null, near: null, pending: null, rig: null, wantNear: false,
       accessory: null, carriedItem: null, last: source.position.clone(), speed: 0,
       floor: { x: Infinity, z: Infinity, y: 0, offset: 0 },
     })
@@ -127,7 +127,7 @@ export async function createNearCharacters(scene, { tier = 'medium', surfaceRoot
     const template = farTemplates.get(identity.id)
     // Commit only on a frame where this source is still present and visible.
     entry.last.copy(source.position)
-    entry.rig = entry.far = createRig(template, identity, 'far')
+    entry.rig = entry.far = createRig(template, identity, 'far', entry.style)
     root.add(entry.far.model)
     // A batched source is already on layer 31. The batcher owns its original
     // mask and restores it on a quality change or when an actor leaves the pool.
@@ -164,7 +164,7 @@ export async function createNearCharacters(scene, { tier = 'medium', surfaceRoot
     if (entry.pending || failedNear.has(entry.identity.id)) return
     entry.pending = loadTemplate(entry.identity.id, 'near').then(template => {
       if (disposed || !capacity || entries.get(entry.source) !== entry || !entry.wantNear) return
-      entry.near = createRig(template, entry.identity, 'near', residentStyle(entry.source.userData))
+      entry.near = createRig(template, entry.identity, 'near', entry.style)
       entry.near.model.visible = false; root.add(entry.near.model)
       swap(entry, entry.near)
     }).catch(error => {
@@ -259,7 +259,8 @@ export async function createNearCharacters(scene, { tier = 'medium', surfaceRoot
         entry.speed += (Math.min(velocity, 8) - entry.speed) * (1 - Math.exp(-14 * dt))
         const style = source.userData.locomotionStyle
         const animation = source.userData.animationState === 'sit' ? 'sit' : source.userData.animationState === 'talk' ? 'talk' : entry.speed < .16 ? 'idle' : entry.speed > 3.9 ? 'sprint' : entry.speed > 2.1 ? 'run' : style === 'purposeful' ? 'purposeful' : 'walk'
-        const action = selectAction(rig, animation, rig.current === null ? (source.userData.phase || 0) / (Math.PI * 2) % 1 : null)
+        const firstPose = rig.current === null
+        const action = selectAction(rig, animation, firstPose ? (source.userData.phase || 0) / (Math.PI * 2) % 1 : null)
         action.setEffectiveTimeScale(['idle', 'talk', 'sit'].includes(animation) ? 1 : Math.max(.5, Math.min(1.6, entry.speed / (['walk', 'purposeful'].includes(animation) ? 1.5 : animation === 'run' ? 3.2 : 5.7))))
         rig.model.position.copy(source.position); rig.model.position.y += floorOffset(entry); rig.model.quaternion.copy(source.quaternion)
         // Knocked down (knockdown-core): the body turns about the hips, not the
@@ -290,7 +291,12 @@ export async function createNearCharacters(scene, { tier = 'medium', surfaceRoot
         rig.knockPose?.restore()
         rig.fightPose?.restore()
         rig.elapsed += dt
-        if (rig.lod === 'near' || rig.elapsed >= 1 / 12) { rig.mixer.update(rig.elapsed); rig.elapsed = 0; stats.mixerUpdates++ }
+        // Apply the clip before its first draw. A streamed rig starts with arms out.
+        if (firstPose || rig.lod === 'near' || rig.elapsed >= 1 / 12) {
+          rig.mixer.update(rig.elapsed)
+          rig.elapsed = 0
+          stats.mixerUpdates++
+        }
         const reaction=source.userData.streetReaction
         // A sprint bump (strength 3) buckles longer and deeper than a jab or stumble.
         const flinchSpan=reaction?.strength>=3?.9:.7, flinchDepth=reaction?.strength>=3?.32:.18

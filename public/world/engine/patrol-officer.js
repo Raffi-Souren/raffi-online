@@ -11,8 +11,8 @@ const pitch = new THREE.Quaternion(), goal = new THREE.Quaternion()
 const sideAxis = new THREE.Vector3(1, 0, 0)
 
 export function makeOfficer(index = 0) {
-  const skin = index % 2 ? '#995638' : '#be7c55'
-  const shade = index % 2 ? '#743f30' : '#97543d'
+  const skin = index % 2 ? '#9f6346' : '#c38b6c'
+  const shade = index % 2 ? '#693b2e' : '#914e40'
   const beard = index % 2 ? '#2a2224' : '#423437'
   const vertices = [], colours = [], indices = [], joints = [], weights = [], bones = []
   const rgb = new THREE.Color()
@@ -34,10 +34,10 @@ export function makeOfficer(index = 0) {
     weights.push(1 - mix, mix, 0, 0)
   }
   function profile(bone, x, color, rows, sides = 10, lower) {
-    rgb.set(color)
     for (let r = 0; r < rows.length; r++) {
-      // Height, half width, half depth, Z offset, bend weight.
-      const [y, w, d, z = 0, mix = 0] = rows[r]
+      // Height, half width, half depth, Z offset, bend weight, baked shading.
+      const [y, w, d, z = 0, mix = 0, tone = 1] = rows[r]
+      rgb.set(color).multiplyScalar(tone)
       const start = vertices.length / 3
       for (let i = 0; i < sides; i++) {
         const a = i * 2 * Math.PI / sides
@@ -54,11 +54,13 @@ export function makeOfficer(index = 0) {
       [y + .58 * h, .86 * w, .86 * d, z], [y + h, .001, .001, z],
     ], sides)
   }
-  function trim(bone, color, x, y, z, w, h, d, angle = 0) {
+  function trim(bone, color, x, y, z, w, h, d, angle = 0, yaw = 0) {
     const start = vertices.length / 3, c = Math.cos(angle), s = Math.sin(angle)
+    const cy = Math.cos(yaw), sy = Math.sin(yaw)
     rgb.set(color)
     for (const dz of [-d / 2, d / 2]) for (const dy of [-h / 2, h / 2]) for (const dx of [-w / 2, w / 2]) {
-      vertex(bone, x + c * dx - s * dy, y + s * dx + c * dy, z + dz)
+      const across = c * dx - s * dy
+      vertex(bone, x + cy * across + sy * dz, y + s * dx + c * dy, z + cy * dz - sy * across)
     }
     for (const i of [4,5,6,5,7,6, 0,2,1,1,2,3, 0,4,2,4,6,2, 1,3,5,3,7,5, 2,6,3,3,6,7, 0,1,4,1,5,4]) indices.push(start + i)
   }
@@ -66,86 +68,92 @@ export function makeOfficer(index = 0) {
   const pelvis = joint('pelvis', null, 0, HIP)
   const chest = joint('spine_01', pelvis, 0, .05)
   const head = joint('head', chest, 0, .545)
-  profile(pelvis, 0, ink, [[.835,.02,.03],[.87,.16,.1],[.95,.184,.131],[1.04,.15,.115]])
-  profile(pelvis, 0, leather, [[.954,.185,.134],[1.014,.185,.134]], 14)
+  profile(pelvis, 0, ink, [[.835,.02,.03,0,0,.48],[.87,.154,.099],[.95,.174,.129],[1.04,.15,.115]])
+  profile(pelvis, 0, leather, [[.954,.18,.133],[1.014,.18,.133]], 14)
   trim(pelvis, '#afb5ba', 0,.985,.135,.072,.041,.012)
   trim(pelvis, ink, 0,.985,.142,.052,.022,.005)
   profile(chest, 0, navy, [
-    [.987,.163,.119],[1.049,.187,.14],[1.104,.174,.13],[1.25,.20,.151,.005],
-    [1.381,.214,.142],[1.459,.229,.105,-.007],[1.503,.094,.084],[1.51,.01,.01],
+    [.987,.161,.119,0,0,.48],[1.049,.178,.14],[1.104,.168,.13,0,0,.77],[1.25,.19,.148,.005],
+    [1.381,.197,.139,0,0,1.12],[1.459,.211,.102,-.007],[1.503,.091,.084,0,0,.67],[1.51,.01,.01],
   ], 14)
   // Stand collar, zip, pocket flaps, a clipped shoulder radio and utility belt.
-  profile(chest, 0, skin, [[1.471,.072,.073],[1.603,.066,.068]])
-  profile(chest, 0, ink, [[1.456,.108,.103],[1.537,.084,.086],[1.538,.068,.066]])
-  trim(chest, ink, 0,1.278,.142,.014,.26,.034)
+  profile(chest, 0, skin, [[1.471,.067,.068,0,0,.5],[1.603,.062,.064,0,0,.8]])
+  profile(chest, 0, ink, [[1.456,.098,.097],[1.521,.078,.077],[1.522,.059,.056]])
+  trim(chest, ink, 0,1.278,.139,.009,.26,.034)
   for (const sign of [-1, 1]) {
-    trim(chest, twill, sign * .083,1.288,.137,.098,.091,.032)
-    trim(chest, seam, sign * .083,1.322,.15,.098,.012,.014)
-    trim(chest, twill, sign * .054,1.46,.096,.057,.118,.031,-sign * .47)
-    trim(chest, ink, sign * .164,1.472,-.006,.08,.017,.084,-sign * .26)
-    trim(pelvis, leather, sign * .131,.96,.102,.072,.115,.059)
-    trim(pelvis, navy, sign * .131,.992,.13,.067,.028,.01)
+    trim(chest, twill, sign * .078,1.288,.127,.095,.083,.032,0,sign * .316)
+    trim(chest, seam, sign * .082,1.322,.14,.095,.011,.013,0,sign * .316)
+    trim(chest, twill, sign * .049,1.452,.095,.052,.108,.031,-sign * .47)
+    trim(chest, ink, sign * .149,1.472,-.006,.08,.017,.084,-sign * .26)
+    trim(pelvis, leather, sign * .119,.96,.102,.072,.115,.059)
+    trim(pelvis, navy, sign * .119,.992,.13,.067,.028,.01)
   }
-  trim(chest, leather, -.136,1.375,.12,.068,.085,.047,.13)
-  trim(chest, ink, -.163,1.442,.118,.009,.063,.012,.13)
-  for (let i = 0; i < 3; i++) trim(chest, seam, -.136,1.361 + .012 * i,.145,.046,.005,.004,.13)
+  trim(chest, leather, -.123,1.375,.11,.068,.085,.047,.13,-.5)
+  trim(chest, ink, -.15,1.442,.096,.009,.063,.012,.13,-.5)
+  for (let i = 0; i < 3; i++) trim(chest, seam, -.136,1.361 + .012 * i,.132,.046,.005,.004,.13,-.5)
   // A fictional pair of crossing river lines, repeated on the back and cap.
   for (const sign of [-1, 1]) {
-    trim(chest, brass, .087 + sign * .015,1.373,.146,.038,.016,.011,sign * .43)
-    trim(chest, tape, sign * .062,1.366,-.135,.132,.019,.014,sign * .24)
+    trim(chest, brass, .086 + sign * .015,1.373,.125 - sign * .005,.038,.016,.013,sign * .43,.34)
+    trim(chest, tape, sign * .062,1.366,-.127,.132,.019,.015,sign * .24,-sign * .24)
   }
 
-  // Jaw, cheekbones, ears, cropped hair and a visor shading the eye sockets.
+  // The jaw and stubble share the cheek profile. A second shell showed
+  // as a strap through the mouth and neck when the head turned.
   profile(head, 0, skin, [
-    [1.521,.023,.043,.047],[1.547,.066,.08,.042],[1.59,.093,.101,.021],
-    [1.648,.103,.115,.009],[1.717,.099,.108,.004],[1.762,.066,.078],
+    [1.523,.024,.033,.045,0,.23],[1.542,.054,.066,.043,0,.33],
+    [1.568,.072,.081,.029,0,index % 2 ? .69 : .53],[1.589,.078,.088,.023,0,.94],
+    [1.629,.089,.103,.008],[1.653,.087,.098,.007,0,.79],
+    [1.682,.089,.104,.005,0,.78],[1.724,.085,.098,.003,0,.53],
   ], 14)
-  profile(head, 0, beard, [[1.53,.05,.055,.042],[1.555,.076,.085,.039],[1.583,.093,.103,.022]], 14)
-  oval(head, beard, 0,1.666,-.061,.108,.107,.085, 10)
+  // Nape and cropped temples, open at the face.
+  profile(head, 0, beard, [[1.571,.043,.028,-.057],[1.616,.077,.056,-.05],
+    [1.675,.092,.068,-.042],[1.715,.089,.074,-.031]], 10)
   for (const sign of [-1, 1]) {
-    oval(head, shade, sign * .099,1.628,.004,.02,.036,.023)
-    oval(head, skin, sign * .103,1.632,.01,.016,.026,.019)
-    oval(head, '#dac5af', sign * .042,1.657,.112,.022,.009,.008)
-    oval(head, sole, sign * .041,1.657,.119,.008,.008,.006)
-    trim(head, beard, sign * .043,1.672,.115,.042,.009,.012,-sign * .08)
-    trim(head, beard, sign * .095,1.665,.04,.014,.058,.024)
+    oval(head, shade, sign * .087,1.625,.001,.014,.032,.019)
+    oval(head, skin, sign * .089,1.63,.006,.012,.024,.015)
+    oval(head, '#ceb9a3', sign * .033,1.644,.098,.017,.006,.008)
+    oval(head, sole, sign * .032,1.645,.104,.007,.006,.003)
+    trim(head, beard, sign * .033,1.662,.098,.037,.007,.009,sign * .095,sign * .42)
+    trim(head, beard, sign * .084,1.66,.025,.009,.055,.023)
   }
-  profile(head, 0, skin, [[1.603,.009,.01,.124],[1.616,.02,.019,.13],[1.667,.01,.009,.115]], 6)
-  trim(head, shade, 0,1.59,.123,.044,.01,.009)
-  trim(head, beard, 0,1.589,.129,.038,.004,.004)
-  profile(head, 0, navy, [[1.694,.114,.132],[1.736,.119,.138],[1.778,.098,.11],[1.801,.001,.001]], 14)
-  profile(head, 0, ink, [[1.687,.113,.132],[1.716,.117,.137]], 14)
-  oval(head, ink, 0,1.698,.128,.128,.009,.082, 12)
-  trim(head, brass, 0,1.746,.135,.044,.017,.007)
+  profile(head, 0, skin, [[1.599,.008,.008,.11,0,.55],[1.609,.017,.016,.118],[1.655,.008,.007,.101,0,.86]], 6)
+  oval(head, shade, 0,1.582,.111,.026,.005,.005, 6)
+  profile(head, 0, navy, [[1.683,.099,.116],[1.729,.104,.121],[1.765,.089,.101],[1.786,.001,.001]], 14)
+  profile(head, 0, ink, [[1.679,.1,.116],[1.706,.103,.121]], 14)
+  oval(head, ink, 0,1.689,.117,.11,.007,.076, 10)
+  trim(head, brass, 0,1.731,.117,.032,.017,.008)
 
   const limbs = [-1, 1].map(sign => {
-    const id = sign === 1 ? 'l' : 'r', x = sign * .098, arm = sign * .245
+    const id = sign === 1 ? 'l' : 'r', x = sign * .093, arm = sign * .209
     const thigh = joint('thigh_' + id, pelvis, x, 0)
     const knee = joint('calf_' + id, thigh, 0, (ANKLE - HIP) / 2)
     const boot = joint('foot_' + id, knee, 0, (ANKLE - HIP) / 2)
     profile(thigh, x, ink, [
-      [.108,.072,.079,0,1],[.19,.067,.075,0,1],[.338,.084,.087,-.012,1],
-      [.464,.075,.079,0,.87],[.52,.081,.089,.006,.5],[.601,.091,.096],
-      [.802,.104,.119],[.921,.093,.105],
+      [.108,.061,.069,0,1,.65],[.19,.061,.066,0,1],[.338,.074,.079,-.012,1],
+      [.464,.067,.076,0,.87,.73],[.52,.073,.081,.006,.5,1.21],[.601,.078,.085],
+      [.802,.095,.113],[.921,.088,.102,0,0,.61],
     ], 8, knee)
-    profile(boot, x, sole, [[.002,.079,.147,.055],[.031,.081,.153,.055]])
-    profile(boot, x, leather, [[.03,.081,.153,.055],[.082,.079,.144,.053],[.12,.076,.098,.014],[.183,.069,.073]])
-    profile(knee, x, navy, [[.137,.076,.08],[.173,.078,.081]], 8)
+    profile(boot, x, sole, [[.002,.067,.143,.055],[.031,.069,.147,.055]])
+    profile(boot, x, leather, [[.03,.069,.147,.055],[.082,.067,.138,.053],[.12,.066,.092,.014],[.183,.064,.065]])
+    profile(knee, x, navy, [[.137,.066,.073],[.173,.068,.074]], 8)
 
     const shoulder = joint('upperarm_' + id, chest, arm, .419)
     const elbow = joint('lowerarm_' + id, shoulder, 0, -.304)
     const hand = joint('hand_' + id, elbow, 0, -.267)
     profile(shoulder, arm, navy, [
-      [.852,.048,.052,0,1],[.941,.052,.061,0,1],[1.041,.068,.069,0,1],
-      [1.115,.065,.06,0,.5],[1.187,.072,.071],[1.362,.082,.089],
-      [1.421,.08,.086],[1.466,.053,.066],[1.478,.008,.009],
+      [.852,.04,.045,0,1],[.941,.045,.049,0,1],[1.041,.057,.062,0,1],
+      [1.115,.054,.056,0,.5,.68],[1.187,.058,.064],[1.362,.068,.074],
+      [1.421,.065,.071],[1.46,.043,.053],[1.468,.004,.006],
     ], 8, elbow)
-    profile(shoulder, arm, tape, [[1.283,.081,.084],[1.304,.082,.086]], 8)
-    profile(elbow, arm, ink, [[.846,.05,.054],[.882,.054,.059]], 8)
-    oval(hand, skin, arm,.805,0,.039,.077,.057)
-    oval(hand, skin, arm - sign * .032,.795,.045,.02,.05,.022)
+    profile(shoulder, arm, tape, [[1.283,.065,.071],[1.301,.066,.072]], 8)
+    profile(elbow, arm, ink, [[.846,.042,.047],[.882,.047,.051]], 8)
+    oval(hand, skin, arm,.805,0,.033,.076,.051)
+    oval(hand, skin, arm - sign * .027,.795,.041,.016,.046,.019)
     for (let finger = 0; finger < 4; finger++) {
-      oval(hand, skin, arm,.741 + Math.abs(finger - 1) * .007,.036 - finger * .024,.021,.052,.015, 4)
+      const tip = .696 + Math.abs(finger - 1) * .008, z = .033 - finger * .022
+      profile(hand, arm, skin, [
+        [tip,.001,.001,z],[tip + .008,.012,.01,z],[.757,.016,.012,z],[.781,.01,.01,z],
+      ], 4)
     }
     return { sign, thigh, knee, boot, shoulder, elbow, hand }
   })
@@ -194,9 +202,9 @@ export function animateOfficer(mesh, { dt = 0, distance = 0, reach = 0, reducedM
     limb.boot.rotation.set(leg.ankle, 0, 0)
     // Right palm up facing the runner, left forearm drawn in across the vest.
     const arm = .12 + .21 * run - sign * swing * (.34 + .24 * run)
-    shoulder.rotation.set(THREE.MathUtils.lerp(arm, sign < 0 ? -1.31 : -.21, rig.reach), 0, sign * .096)
+    shoulder.rotation.set(THREE.MathUtils.lerp(arm, sign < 0 ? -1.31 : -.21, rig.reach), 0, sign * (.105 + .04 * run))
     elbow.rotation.x = THREE.MathUtils.lerp(-.26 - run * .79, sign < 0 ? -.54 : -2.28, rig.reach)
-    elbow.rotation.z = sign > 0 ? -.72 * rig.reach : 0
+    elbow.rotation.z = THREE.MathUtils.lerp(-sign * (.105 + .21 * run), sign > 0 ? -.72 : 0, rig.reach)
     hand.rotation.set(sign < 0 ? -1.15 * rig.reach : 0, (sign < 0 ? 1.44 : -.55) * rig.reach, 0)
   }
   if (fall) {

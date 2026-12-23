@@ -132,6 +132,7 @@ async function startSport(id, kind) {
     pauseButton.hidden = false
     pauseButton.textContent = device.touch ? 'Pause' : 'Pause · P'
     brief.classList.add('hidden')
+    stage.dataset.sport = id
     playing(true)
     hud.classList.remove('hidden')
     legend.classList.toggle('hidden', device.touch || kind === 'watch')

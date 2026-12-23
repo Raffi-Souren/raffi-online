@@ -1,12 +1,29 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
+import { skidSound } from '../engine/audio-core.js'
+
+test('a sliding tire needs ground speed and changes tone with grip and surface', () => {
+  const wheel = Object.freeze({ speed: 22, slip: .88 })
+  const road = skidSound({}, wheel, 0)
+  const sidewalk = skidSound({}, wheel, 0, 1)
+  const scrub = skidSound({}, { ...wheel, slip: .48 }, 0)
+  for (const car of [{ speed: 0, slip: 1 }, { speed: 28, slip: .42 }]) {
+    const quiet = skidSound({}, car, 0)
+    assert.equal(quiet.gain + quiet.toneGain, 0)
+  }
+  assert.ok(skidSound({}, { speed: 0, lateral: -6, slip: 1 }, 0).gain > 0, 'sideways speed counts')
+  assert.ok(road.gain > scrub.gain && road.toneGain > scrub.toneGain && road.toneHz > scrub.toneHz)
+  assert.ok(road.toneGain > sidewalk.toneGain && road.hz < sidewalk.hz, 'rougher concrete, less ringing')
+  assert.ok(road.toneHz < road.hz && road.toneHz !== skidSound({}, wheel, .1).toneHz)
+  assert.deepEqual(road, skidSound({}, { ...wheel, speed: -22 }, 0))
+})
 
 // Observe the Web Audio targets. No audio clock or device is needed.
 test('the live pedal opens the engine filter and one contact voice follows the tires and board', async t => {
   const nodes = []
   const param = () => ({
-    value: 0, setTargetAtTime(value) { this.value = value },
+    value: 0, setTargetAtTime(value) { assert.ok(Number.isFinite(value)); this.value = value },
     setValueAtTime(value) { this.value = value }, exponentialRampToValueAtTime(value) { this.value = value },
   })
   function node() {
@@ -14,6 +31,7 @@ test('the live pedal opens the engine filter and one contact voice follows the t
       gain: param(), frequency: param(), detune: param(), Q: param(), threshold: param(), ratio: param(),
       playbackRate: param(), connect(next) { this.output = next; return next },
       start(time) { this.startAt = time }, stop(time) { this.stopAt = time },
+      setPeriodicWave(wave) { this.wave = wave },
     }
     nodes.push(n)
     return n
@@ -28,6 +46,7 @@ test('the live pedal opens the engine filter and one contact voice follows the t
     createOscillator = node
     createBufferSource = node
     createBiquadFilter = node
+    createPeriodicWave(real, imag) { return { real, imag } }
     createBuffer(channels, frames) { return { getChannelData: () => new Float32Array(frames) } }
   }
   globalThis.location = { search: '' }
@@ -54,9 +73,21 @@ test('the live pedal opens the engine filter and one contact voice follows the t
   assert.equal(twin.frequency.value - hz, data.vehicles.archetypes['coupe-sport'].sound.throttleHz)
   assert.equal(filter.frequency.value - cutoff, 180)
   assert.ok(tire.output.gain.value > 0)
+  const resonance = nodes.find(n => n.type === 'bandpass' && n.Q.value > 30)
+  assert.ok(resonance.output.gain.value > 0 && resonance.frequency.value < tire.frequency.value)
+  const crank = nodes.find(n => n.wave)
+  const exhaust = crank.output.output.gain
+  assert.ok(crank.wave.real.some(v => v !== 0))
+  assert.equal(crank.wave.real[0], 0)
+  const open = exhaust.value
+  assert.ok(open > 0)
+  updateAudio({ vehicle, dialogue: true })
+  assert.ok(exhaust.value > 0 && exhaust.value < open * .6)
   state.paused = true
   updateAudio({ vehicle })
   assert.equal(tire.output.gain.value, 0)
+  assert.equal(exhaust.value, 0)
+  assert.equal(resonance.output.gain.value, 0)
   state.paused = false
   updateAudio({ vehicle })
   assert.ok(tire.output.gain.value > 0)
@@ -66,12 +97,29 @@ test('the live pedal opens the engine filter and one contact voice follows the t
   assert.equal(filter.output.gain.value, 0)
   assert.equal(nodes.length, count)
 
+  // Reuse the same graph and the same authored wave for each family.
+  const waves = new Set()
+  for (const [archetypeId, spec] of Object.entries(data.vehicles.archetypes)) {
+    if (spec.kind && spec.kind !== 'car') continue
+    state.mode = 'vehicle'
+    const car = { ...vehicle, archetypeId, handling: spec.handling, speed: 26, rpm: .9, boosting: true }
+    updateAudio({ vehicle: car })
+    waves.add(crank.wave)
+    assert.ok(exhaust.value > 0)
+    car.damage = 1
+    updateAudio({ vehicle: car })
+    assert.equal(exhaust.value, 0)
+  }
+  assert.equal(waves.size, 5)
+  assert.equal(nodes.length, count)
+
   // The board uses that same contact voice, leaving both oscillators silent.
   const board = { kind: 'skateboard', speed: 9 }
   state.mode = 'vehicle'
   updateAudio({ vehicle: board })
   assert.equal(filter.output.gain.value, 0)
   assert.equal(tire.frequency.value, 380)
+  assert.equal(resonance.output.gain.value, 0)
   assert.ok(tire.output.gain.value > 0)
   board.boardAirborne = true
   updateAudio({ vehicle: board })

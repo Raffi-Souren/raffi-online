@@ -350,7 +350,10 @@ async function trials(t, available = () => true) {
     dataset = {}
     setAttribute() {}
     toggleAttribute() {}
-    append(node) { if (node.id === 'hicks') this.hud = node }
+    append(node) {
+      if (node.id === 'hicks') this.hud = node
+      if (node.className === 'race-line') this.line = node
+    }
     querySelector() { return {} }
     querySelectorAll() { return [new Element(), new Element()] }
   }
@@ -362,6 +365,7 @@ async function trials(t, available = () => true) {
     configurable: true, value: { getItem: k => records.get(k), setItem: (k, value) => records.set(k, value) },
   })
   globalThis.document = { createElement: () => new Element(), getElementById: () => null }
+  globalThis.ResizeObserver = class { observe() {} }
   const previous = player.vehicle
   let hicks
   t.after(() => {
@@ -370,6 +374,7 @@ async function trials(t, available = () => true) {
     if (original) Object.defineProperty(globalThis, 'localStorage', original)
     else delete globalThis.localStorage
     delete globalThis.document
+    delete globalThis.ResizeObserver
   })
   initCamera(1)
   player.group = new THREE.Group()
@@ -433,6 +438,10 @@ test('Retry puts you back on the line after a wreck or a bump that brought Heat,
 })
 
 test('the live race controller restores navigation, pays once, and unlocks one reusable Nightline without touching Hicks', async t => {
+  const { device } = await import('../engine/state.js')
+  const touch = device.touch
+  device.touch = true
+  t.after(() => { device.touch = touch })
   const { walletCash } = await import('../game/life.js')
   const { getWaypoint, setWaypoint } = await import('../game/hud.js')
   const { actorCollisionBodies } = await import('../engine/actor-collisions.js')
@@ -450,6 +459,8 @@ test('the live race controller restores navigation, pays once, and unlocks one r
     batcher.update()
     assert.ok(player.vehicle === car, 'raced in your own car')
     assert.equal(panel.hud.dataset.stage, 'ready')
+    assert.equal(panel.hud.line.textContent, 'vs ' + course.rival + ' · ' +
+      (course.goldTotal ? 'Gas to go · Gold = NOS' : 'Gas starts the race'), 'refresh the phone line before the first tick')
     assert.equal(getWaypoint().source, 'race')
     assert.equal(actorCollisionBodies(scene.children, car.x, car.z, car.mesh).length, 1)
     if (course.goldTotal) car.nitro = .6
@@ -473,6 +484,7 @@ test('the live race controller restores navigation, pays once, and unlocks one r
     assert.ok(hicks.streets.list()[i].won)
   }
   hicks.clear()
+  device.touch = touch
   const again = initHicks(args)
   assert.ok(again.streets.unlocked())
   again.streets.list()[0].start(true)
