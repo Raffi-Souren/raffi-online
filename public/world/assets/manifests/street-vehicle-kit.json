@@ -9,8 +9,8 @@
   "sources": [
     {
       "path": "gen/vehicle-kit.js",
-      "bytes": 30597,
-      "sha256": "208821a4acf0d1b1b3f14a4457660c5d166de004dfab45dc5437d546cf3d5e66"
+      "bytes": 34707,
+      "sha256": "6c128285160bcd0f0bd200262365376268addf27bf882db31fdf27f3b28f915d"
     },
     {
       "path": "gen/traffic-cabins.js",
@@ -24,8 +24,8 @@
     },
     {
       "path": "gen/atlas.js",
-      "bytes": 28181,
-      "sha256": "5273658ccc82e8ffa7dfe385290fab0d2310e78583a9d8d4e0f87082f4c2878b"
+      "bytes": 28293,
+      "sha256": "c707202ad54512d1dc92a74ebf08e9782a308f7a724eca103d66531aa70d220a"
     },
     {
       "path": "engine/actor-batching.js",
@@ -39,13 +39,13 @@
     },
     {
       "path": "engine/audio-core.js",
-      "bytes": 7247,
-      "sha256": "583ea22308c901544acb9502b50ef977ba59b274562aac6c6c139490e23906f9"
+      "bytes": 13117,
+      "sha256": "33daf50c047c54ea3eb85e57ae90d7fa685e2146cfa310047065adda5bdcfcd7"
     },
     {
       "path": "data/vehicles.json",
-      "bytes": 29531,
-      "sha256": "cec87b1e7e728bcf0cb134acc9dd5ef94893c54a8f4d8e147d3d2e14dd8d5468"
+      "bytes": 30779,
+      "sha256": "db2a71fc21fe028281fb03e02e8815be73d70d27b7299b610de033149cc50d71"
     },
     {
       "path": "data/traffic.json",
@@ -105,7 +105,9 @@
     "Curved body panels with open wheel arches",
     "Separate sloped glazing, pillars and roof",
     "Recessed grille, lights, door handles and mirrors",
-    "24-segment tires with alloy spokes in the near mesh",
+    "24-segment tires with bevelled rims and five, six or seven spokes in the near mesh",
+    "Paired brake lenses, clear inserts, amber corners and breakaway bumper trim",
+    "Longer fastback roof and rear glazing on both generated coupes",
     "10-segment wheels and omitted small fittings in the far mesh",
     "Original physical car-paint/glass/rubber/chrome atlas tiles",
     "Per-instance body/roof palette, GPU wheel spin and steering, independent brake lamps"
@@ -141,6 +143,7 @@
         "drag": 0.42
       },
       "sound": {
+        "voice": "city",
         "idleHz": 36,
         "speedHz": 3.5,
         "throttleHz": 8,
@@ -157,10 +160,10 @@
       "lods": [
         {
           "level": 0,
-          "triangles": 4204,
-          "vertices": 5810,
-          "geometryBytes": 280864,
-          "geometrySha256": "00c819b1f71283a6fabe537232df5b74fda89b17ac74efcff3feb44a9066c086",
+          "triangles": 4074,
+          "vertices": 5790,
+          "geometryBytes": 279204,
+          "geometrySha256": "986e4d201c9031df29bcc39545772d0999d9071cb219733a002c48c7d530aaa5",
           "materialSlots": 1,
           "wheelPivots": [
             {
@@ -191,7 +194,7 @@
           "triangles": 1148,
           "vertices": 1837,
           "geometryBytes": 87716,
-          "geometrySha256": "cb577746f9f07558d7183d13f170b1b77d734ce890f5315107524bb9280990b9",
+          "geometrySha256": "0e5b56aab39e8c0bfab6f912ba5a83344191ec9919846d0f3538e3cdcd12ec15",
           "materialSlots": 1,
           "wheelPivots": [
             {
@@ -240,6 +243,15 @@
         "reversePower": 0.95,
         "escapeBoost": 3.2
       },
+      "sound": {
+        "voice": "city",
+        "idleHz": 43,
+        "speedHz": 4.4,
+        "throttleHz": 12,
+        "cutoff": 410,
+        "gain": 0.034,
+        "wave": "sawtooth"
+      },
       "ambientTraffic": true,
       "parked": true,
       "collisionFootprint": {
@@ -249,10 +261,10 @@
       "lods": [
         {
           "level": 0,
-          "triangles": 4192,
-          "vertices": 5808,
-          "geometryBytes": 280704,
-          "geometrySha256": "600b845c1140aabc38273ece6799e1fae629d2f169074487d8e30bca0f6dd268",
+          "triangles": 4062,
+          "vertices": 5788,
+          "geometryBytes": 279044,
+          "geometrySha256": "36f3c6ab6146d005073c8f6d7e993838759758f6b586c0d18ba85881311194d4",
           "materialSlots": 1,
           "wheelPivots": [
             {
@@ -283,7 +295,7 @@
           "triangles": 1148,
           "vertices": 1837,
           "geometryBytes": 87716,
-          "geometrySha256": "5014c72378d50043a79ff931a9dfeca9dfc1ed519477716a46cf8e1931e31322",
+          "geometrySha256": "4adf08e44b7fbb32371ee8efb2b6a85d20bebc86c1134e3ddaf0ed337f3034cf",
           "materialSlots": 1,
           "wheelPivots": [
             {
@@ -331,6 +343,7 @@
         "drag": 0.36
       },
       "sound": {
+        "voice": "tuned",
         "idleHz": 52,
         "speedHz": 5.4,
         "throttleHz": 18,
@@ -347,10 +360,10 @@
       "lods": [
         {
           "level": 0,
-          "triangles": 4172,
-          "vertices": 5719,
-          "geometryBytes": 276668,
-          "geometrySha256": "d745f02f36eef951a4ab86d21923b62e0e302769c02eb654d9cdf85be61e4cb2",
+          "triangles": 4062,
+          "vertices": 5739,
+          "geometryBytes": 276888,
+          "geometrySha256": "9a87929801cf4a9fbd1babce3840fb57066a6417e4c5067043351aabf8ea95aa",
           "materialSlots": 1,
           "wheelPivots": [
             {
@@ -381,7 +394,7 @@
           "triangles": 1148,
           "vertices": 1837,
           "geometryBytes": 87716,
-          "geometrySha256": "30c890d540848560353456b34fbada2dc50a942ceec223258e60aa61134dcf41",
+          "geometrySha256": "dd8a28f400cc6e569fbb8f3e360ed78771017cae4dd393f452311fedc2bd1b1b",
           "materialSlots": 1,
           "wheelPivots": [
             {
@@ -425,6 +438,15 @@
         "mass": 1550,
         "drag": 0.46
       },
+      "sound": {
+        "voice": "city",
+        "idleHz": 33,
+        "speedHz": 3.2,
+        "throttleHz": 7,
+        "cutoff": 260,
+        "gain": 0.036,
+        "wave": "sawtooth"
+      },
       "ambientTraffic": true,
       "parked": true,
       "collisionFootprint": {
@@ -434,10 +456,10 @@
       "lods": [
         {
           "level": 0,
-          "triangles": 4256,
-          "vertices": 5932,
-          "geometryBytes": 286544,
-          "geometrySha256": "e417bf583cc5a011e76e99ec2db4d9fc177324b4b8b9ace585ad7a604cce78a5",
+          "triangles": 4126,
+          "vertices": 5912,
+          "geometryBytes": 284884,
+          "geometrySha256": "9362beef50cca75a09ada3ff7fa0f8c32ce81c196f51ce5d3f31977d911d0abc",
           "materialSlots": 1,
           "wheelPivots": [
             {
@@ -468,7 +490,7 @@
           "triangles": 1148,
           "vertices": 1837,
           "geometryBytes": 87716,
-          "geometrySha256": "53fc1e326abc27315dbcc5ab816025407cd65a4518827239ad07c659e638b42a",
+          "geometrySha256": "2394f31f04e49e115056d12f15572cf5a6ba747378507c1b30c83f8e3ade96c7",
           "materialSlots": 1,
           "wheelPivots": [
             {
@@ -513,6 +535,7 @@
         "drag": 0.55
       },
       "sound": {
+        "voice": "diesel",
         "idleHz": 32,
         "speedHz": 3,
         "throttleHz": 7,
@@ -529,10 +552,10 @@
       "lods": [
         {
           "level": 0,
-          "triangles": 4154,
-          "vertices": 5729,
-          "geometryBytes": 277000,
-          "geometrySha256": "f9e87fd4a5d53a182e625c5e61975b50b82691e751641c4c3289c6cb872e1600",
+          "triangles": 4028,
+          "vertices": 5717,
+          "geometryBytes": 275716,
+          "geometrySha256": "ed1f63588569fdd2664c1bde5622cd24585ec51930c9e4ede5d6aa1d717a3051",
           "materialSlots": 1,
           "wheelPivots": [
             {
@@ -563,7 +586,7 @@
           "triangles": 1098,
           "vertices": 1713,
           "geometryBytes": 81960,
-          "geometrySha256": "50e3492f699cec1de0cfe78ae31c119aaee9e4448b3447954cf99c7c1d1d530e",
+          "geometrySha256": "2f74ef6b4f43fce046783f75459de9a8d042b349048e9b1679f7aeaa1d90d59e",
           "materialSlots": 1,
           "wheelPivots": [
             {
@@ -608,6 +631,7 @@
         "drag": 0.52
       },
       "sound": {
+        "voice": "touring",
         "idleHz": 29,
         "speedHz": 2.8,
         "throttleHz": 6,
@@ -624,10 +648,10 @@
       "lods": [
         {
           "level": 0,
-          "triangles": 4362,
-          "vertices": 5908,
-          "geometryBytes": 286124,
-          "geometrySha256": "073dbac6448d6febba8ed2f2d91976e608ce7456dd2526bccc9915ced51da007",
+          "triangles": 4236,
+          "vertices": 5896,
+          "geometryBytes": 284840,
+          "geometrySha256": "8be292b4980b09a8a8abe4a8ade1e175db4c84e8cb3c791a26cff320b00088dd",
           "materialSlots": 1,
           "wheelPivots": [
             {
@@ -658,7 +682,7 @@
           "triangles": 1118,
           "vertices": 1828,
           "geometryBytes": 87140,
-          "geometrySha256": "d41a912b531e3a0ef552b166cc916ade7a8e92c612a25e75bf00c0d646c6f80f",
+          "geometrySha256": "e74019ab03b643fef753ddbd274739cb8e990b2a07578deccd29ab22c2203271",
           "materialSlots": 1,
           "wheelPivots": [
             {
@@ -703,6 +727,7 @@
         "drag": 0.68
       },
       "sound": {
+        "voice": "diesel",
         "idleHz": 22,
         "speedHz": 2.1,
         "throttleHz": 4,
@@ -719,10 +744,10 @@
       "lods": [
         {
           "level": 0,
-          "triangles": 4330,
-          "vertices": 5946,
-          "geometryBytes": 287604,
-          "geometrySha256": "2fa8db21f6ee75d828443e23e5f3d7dc356cea8d729c54dfaa71ddb3bbb6e75b",
+          "triangles": 4204,
+          "vertices": 5934,
+          "geometryBytes": 286320,
+          "geometrySha256": "38906d16066d7c3b155429ee73c231c4d2ef842c759815e6818ad0c46e83fc5a",
           "materialSlots": 1,
           "wheelPivots": [
             {
@@ -753,7 +778,7 @@
           "triangles": 1134,
           "vertices": 1785,
           "geometryBytes": 85344,
-          "geometrySha256": "cf746a2ef94e2a7ae7cb21f3ffd2f0b2f1e8e274118adc5ae743d5ce228ba8ec",
+          "geometrySha256": "744232c1a08b22251a082056cc8bcf2a1690239dfb02ef439dccf93a6098936d",
           "materialSlots": 1,
           "wheelPivots": [
             {
@@ -799,6 +824,15 @@
         "mass": 5200,
         "drag": 0.8
       },
+      "sound": {
+        "voice": "diesel",
+        "idleHz": 21,
+        "speedHz": 1.9,
+        "throttleHz": 4,
+        "cutoff": 165,
+        "gain": 0.061,
+        "wave": "sawtooth"
+      },
       "ambientTraffic": false,
       "parked": true,
       "collisionFootprint": {
@@ -808,10 +842,10 @@
       "lods": [
         {
           "level": 0,
-          "triangles": 4214,
-          "vertices": 5809,
-          "geometryBytes": 280880,
-          "geometrySha256": "3bc2666d123af8ea01ae99eba7b3cf0f2a7cbc26816c44642e74236d684ae476",
+          "triangles": 4088,
+          "vertices": 5797,
+          "geometryBytes": 279596,
+          "geometrySha256": "181ff283d9560154c4aa97bef0519de4123497c59908e1eb58f866a5123785c5",
           "materialSlots": 1,
           "wheelPivots": [
             {
@@ -842,7 +876,7 @@
           "triangles": 1120,
           "vertices": 1757,
           "geometryBytes": 84028,
-          "geometrySha256": "07834de5ff0e7f1622f963522fe109ffb9447e0845be016dde5f84ed2d0b328c",
+          "geometrySha256": "f9db7be3313b097ed3ff2c48434558dc8ae77db582c9ec2b265ccffda5df4f76",
           "materialSlots": 1,
           "wheelPivots": [
             {
@@ -886,6 +920,15 @@
         "mass": 1500,
         "drag": 0.4
       },
+      "sound": {
+        "voice": "touring",
+        "idleHz": 41,
+        "speedHz": 4.3,
+        "throttleHz": 14,
+        "cutoff": 450,
+        "gain": 0.048,
+        "wave": "sawtooth"
+      },
       "ambientTraffic": false,
       "parked": false,
       "collisionFootprint": {
@@ -895,10 +938,10 @@
       "lods": [
         {
           "level": 0,
-          "triangles": 4424,
-          "vertices": 6003,
-          "geometryBytes": 290676,
-          "geometrySha256": "2409e8652a3a06fc7b6a24a97e0ffef135619cb789bddb8e7903578c98f1241e",
+          "triangles": 4294,
+          "vertices": 5983,
+          "geometryBytes": 289016,
+          "geometrySha256": "b5b104952d324487724a3f13dc4c5e6e7874a12474e86135749acc70f08b43f8",
           "materialSlots": 1,
           "wheelPivots": [
             {
@@ -929,7 +972,7 @@
           "triangles": 1172,
           "vertices": 1885,
           "geometryBytes": 89972,
-          "geometrySha256": "a6deb1b888c3ee79afb842464d61b854766b62efb64d2c679bd6591ca52a67e5",
+          "geometrySha256": "7ec7f4e8c912ab819d57a3cdb48f6d5552901e8f27d5915ada88c629d43ff328",
           "materialSlots": 1,
           "wheelPivots": [
             {
@@ -978,6 +1021,7 @@
         "drag": 0.42
       },
       "sound": {
+        "voice": "city",
         "idleHz": 39,
         "speedHz": 3.7,
         "throttleHz": 11,
@@ -994,10 +1038,10 @@
       "lods": [
         {
           "level": 0,
-          "triangles": 4472,
-          "vertices": 6354,
-          "geometryBytes": 306408,
-          "geometrySha256": "499cad9119294c8b7f84df6bf2bd22cf32f830051caae81c24122dd9f00a0e18",
+          "triangles": 4342,
+          "vertices": 6334,
+          "geometryBytes": 304748,
+          "geometrySha256": "ab8e6be7dd3b65127702bf5fc1c5b9b3f11284df04e4fe54e9ac0e36807c2ec3",
           "materialSlots": 1,
           "wheelPivots": [
             {
@@ -1028,7 +1072,7 @@
           "triangles": 1180,
           "vertices": 1901,
           "geometryBytes": 90724,
-          "geometrySha256": "a138e77d3b055a825f3dbcadc02408f8949182061c0b823aaed5cd07dd0aa9f1",
+          "geometrySha256": "82cc89fa040a92a0555c57423ca9b8913237362bbd0a752f3164ae44c71ea947",
           "materialSlots": 1,
           "wheelPivots": [
             {
@@ -1077,6 +1121,7 @@
         "drag": 0.42
       },
       "sound": {
+        "voice": "quiet",
         "idleHz": 29,
         "speedHz": 2.9,
         "throttleHz": 6,
@@ -1093,10 +1138,10 @@
       "lods": [
         {
           "level": 0,
-          "triangles": 4230,
-          "vertices": 5863,
-          "geometryBytes": 283352,
-          "geometrySha256": "ae6d0e40f50734cdff4c4152a48953003b0432b02ab596615e7ab1a518e433b0",
+          "triangles": 4100,
+          "vertices": 5843,
+          "geometryBytes": 281692,
+          "geometrySha256": "bcb852acc5d79944b1f3f611129c22ddea72282aac315760df377a322c6f1837",
           "materialSlots": 1,
           "wheelPivots": [
             {
@@ -1127,7 +1172,7 @@
           "triangles": 1148,
           "vertices": 1837,
           "geometryBytes": 87716,
-          "geometrySha256": "400326fb9aa4591ff825480bc37866837d39129946008acc9ab9ab8ebb510806",
+          "geometrySha256": "e0cb280e3722f663a6a96cf1a0cccc9265e65dbda4d0f8ee259b5e4dc4b5cf72",
           "materialSlots": 1,
           "wheelPivots": [
             {
@@ -1176,6 +1221,7 @@
         "drag": 0.46
       },
       "sound": {
+        "voice": "quiet",
         "idleHz": 31,
         "speedHz": 2.8,
         "throttleHz": 7,
@@ -1192,10 +1238,10 @@
       "lods": [
         {
           "level": 0,
-          "triangles": 4282,
-          "vertices": 5985,
-          "geometryBytes": 289032,
-          "geometrySha256": "2f9c9c5dd327b24b4b964b020092e06f713ae0f66eee35c044a10a03aac46b86",
+          "triangles": 4152,
+          "vertices": 5965,
+          "geometryBytes": 287372,
+          "geometrySha256": "4e87810e4cb7b776b53d4929027746e1d42ec4c9222f977472e39a7bfb16ecb0",
           "materialSlots": 1,
           "wheelPivots": [
             {
@@ -1226,7 +1272,7 @@
           "triangles": 1148,
           "vertices": 1837,
           "geometryBytes": 87716,
-          "geometrySha256": "b3310bf8806ca345cd40c61b2b9d47cd96383d3292f9fea4aaf89c01a136fd11",
+          "geometrySha256": "3795fc1c22f70d841d6250ac5ad7c8c6c05e3e8b3d8d8562a4d96ddaba5c8484",
           "materialSlots": 1,
           "wheelPivots": [
             {
@@ -1276,6 +1322,7 @@
         "drag": 0.36
       },
       "sound": {
+        "voice": "tuned",
         "idleHz": 63,
         "speedHz": 6.2,
         "throttleHz": 25,
@@ -1292,10 +1339,10 @@
       "lods": [
         {
           "level": 0,
-          "triangles": 4296,
-          "vertices": 5973,
-          "geometryBytes": 288588,
-          "geometrySha256": "777f380bc9575a6f158931ce9ad71dbd828b7325401ea3ef1936f24f3359c672",
+          "triangles": 4186,
+          "vertices": 5993,
+          "geometryBytes": 288808,
+          "geometrySha256": "49c3a69dd08e8456e931eda1062aec640322bbf40ffba8c3dc9b6be3f293c0d0",
           "materialSlots": 1,
           "wheelPivots": [
             {
@@ -1326,7 +1373,7 @@
           "triangles": 1204,
           "vertices": 1949,
           "geometryBytes": 92980,
-          "geometrySha256": "13392e2beca5413edc116d035d8792183874c4c8131a1651fd8e6470789ff5ad",
+          "geometrySha256": "f3dea0cb3d465870374821b59b46fa330bf54ea7658556c4ecc174c05fe40602",
           "materialSlots": 1,
           "wheelPivots": [
             {
@@ -1375,6 +1422,7 @@
         "drag": 0.68
       },
       "sound": {
+        "voice": "diesel",
         "idleHz": 24,
         "speedHz": 2.4,
         "throttleHz": 4,
@@ -1391,10 +1439,10 @@
       "lods": [
         {
           "level": 0,
-          "triangles": 4362,
-          "vertices": 6003,
-          "geometryBytes": 290304,
-          "geometrySha256": "15bc8e8c5527a76cc61f975bf7c12ee646531c8d593bdeab53b173fd03739bfd",
+          "triangles": 4236,
+          "vertices": 5991,
+          "geometryBytes": 289020,
+          "geometrySha256": "1fa1f76b16ec93e884cd1890c12c8f56c98f5cf6a4f0fb3383d63eb9d9efb4b8",
           "materialSlots": 1,
           "wheelPivots": [
             {
@@ -1425,7 +1473,7 @@
           "triangles": 1162,
           "vertices": 1841,
           "geometryBytes": 87976,
-          "geometrySha256": "75f458790f4853dbc612326c0f9bdd3eccb6d9e466f825b7412ae6b38ade765c",
+          "geometrySha256": "9f8a6269a7907577ae7ca4e7eda38cebd22dcb2befaef8ea453e8e2cfa87e25e",
           "materialSlots": 1,
           "wheelPivots": [
             {

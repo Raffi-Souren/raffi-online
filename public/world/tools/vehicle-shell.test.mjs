@@ -7,7 +7,7 @@ globalThis.location = { search: '' }
 globalThis.matchMedia = () => ({ matches: false })
 globalThis.window = { devicePixelRatio: 1 }
 globalThis.screen = { width: 1280, height: 720 }
-const { makeVehicle } = await import('../gen/vehicles.js')
+const { makeVehicle, animateVehicle } = await import('../gen/vehicles.js')
 const { prepareHeroVehicle } = await import('../engine/hero-vehicle.js')
 const vehicles = JSON.parse(readFileSync(new URL('../data/vehicles.json', import.meta.url)))
 const atlas = { uv: () => ({ u0: 0, v0: 0, u1: 1, v1: 1 }), uvAt: (_, u, v) => [u, v] }
@@ -83,5 +83,70 @@ test('the Grove GT shares one steering wheel in the near trim batch across reloa
     assert.deepEqual(count(low), far)
     checkGrip(model.getObjectByName('grove-trim'), vehicle.userData.driverSeat)
     vehicle.geometry.dispose()
+  }
+})
+
+test('both wheel faces meet the tyre at a bevelled alloy rim and turn with the hub', () => {
+  for (const [id, arch] of Object.entries(vehicles.archetypes)) {
+    if (arch.kind || id === 'grand-tourer') continue
+    const mesh = car(id)
+    const rims = []
+    for (const { start, end, pivot } of mesh.userData.wheels) {
+      const { position: p, normal: n } = mesh.geometry.attributes
+      const side = Math.sign(pivot.x)
+      const hits = r => new THREE.Raycaster(
+        new THREE.Vector3(pivot.x + side * .4, pivot.y * (1 + r), pivot.z),
+        new THREE.Vector3(-side, 0, 0), 0, .35
+      ).intersectObject(mesh).filter(h => h.face.a >= start && h.face.a < end)
+      for (const r of [.62, .66, .7, .74, .76, .82]) assert.ok(hits(r).length, id + ' gap at ' + side + ' / ' + r)
+      const lip = hits(.68)[0].face.a
+      assert.ok((p.getX(lip) - pivot.x) * side >= arch.silhouette.wheelWidth * .49)
+      assert.ok(n.getX(lip) * side > .35 && n.getX(lip) * side < .97, id + ' rim catches raking light')
+      rims.push({ lip, pivot, height: p.getY(lip) - pivot.y })
+    }
+    animateVehicle(mesh, 1 / 60, mesh.userData.wheelRadius * Math.PI * 30, 0, false)
+    for (const { lip, pivot, height } of rims) {
+      const offset = mesh.geometry.attributes.position.getZ(lip) - pivot.z
+      assert.ok(Math.abs(offset - height) < 1e-6, id + ' quarter turn')
+    }
+    mesh.geometry.dispose()
+  }
+})
+
+test('paired rear lenses sit in a dark recess, only the two red rows react to braking', () => {
+  for (const [id, arch] of Object.entries(vehicles.archetypes)) {
+    if (arch.kind || id === 'grand-tourer') continue
+    const mesh = car(id)
+    const { length, width, driverSeat, lights } = mesh.userData
+    const rows = []
+    for (const side of [-1, 1]) for (const drop of [.055, .09, .125]) {
+      const [hit] = ray(side * width * .34, driverSeat.belt - drop, -length / 2 - .3, 1, .4).intersectObject(mesh)
+      assert.ok(hit, id + ' rear lamp housing')
+      const i = hit.face.a
+      assert.equal(lights.tail.some(range => range.start <= i && i < range.end), drop !== .09, id + ' row at ' + drop)
+      rows.push(i)
+    }
+    const colors = brake => {
+      animateVehicle(mesh, 1 / 60, 0, 0, brake)
+      return rows.map(i => mesh.geometry.attributes.color.getX(i))
+    }
+    const coast = colors(false), stop = colors(true)
+    for (let i = 0; i < rows.length; i++) {
+      if (i % 3 === 1) assert.equal(stop[i], coast[i])
+      else assert.ok(stop[i] > 2 * coast[i])
+    }
+    mesh.geometry.dispose()
+  }
+})
+
+test('sport and track roofs reach the rear axle with the same seating and hood clearance', () => {
+  for (const id of ['coupe-sport', 'track-coupe']) {
+    const mesh = car(id)
+    const { driverSeat: seat, wheels, length } = mesh.userData
+    assert.ok(seat.roofFront - seat.roofRear > .9, id + ' long canopy')
+    assert.ok(seat.cabRear < wheels[0].pivot.z, id + ' rear window meets deck over rear axle')
+    assert.ok(Math.abs(seat.cabFront - seat.z - .95) < 1e-6, id + ' seat anchor')
+    assert.ok(Math.abs(length / 2 - seat.cabFront - vehicles.archetypes[id].silhouette.hood.length) < 1e-6)
+    mesh.geometry.dispose()
   }
 })
