@@ -75,14 +75,14 @@
     {
       "path": "engine/resident-material.js",
       "art": "Facial and garment detail",
-      "bytes": 2515,
-      "sha256": "094184343331bddaf5235435bb37c21cf57d79f64887d5c1979adaa6a02fea8e"
+      "bytes": 5895,
+      "sha256": "bd3e33c0f6780092641cda05b70b00b630ee900e12abfe4587b60f35121b63d7"
     },
     {
       "path": "engine/resident-core.js",
       "art": "Resident clothing and silhouettes",
-      "bytes": 3285,
-      "sha256": "f882e92e526e892c448ea47cb97495dcda7dd0b2eb7d2099bfa2b48aa91c2dee"
+      "bytes": 4237,
+      "sha256": "3703a8f95b81c2d76383be0462811bfb168bcf39d8b5713c72367ddae36520e6"
     },
     {
       "path": "engine/resident-pose.js",

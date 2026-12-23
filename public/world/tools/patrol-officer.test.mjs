@@ -50,6 +50,32 @@ test('one lit patrol skin, one collision body, an open stop gesture and no verte
   disposeOfficer(mesh)
 })
 
+test('patrol uniforms fit the person at rest and the raised hand still opens clear of the vest', () => {
+  for (const index of [0, 1]) {
+    const mesh = makeOfficer(index)
+    const { position, skinIndex } = mesh.geometry.attributes
+    const point = new THREE.Vector3()
+    function bounds(select) {
+      mesh.updateMatrixWorld(true)
+      const box = new THREE.Box3()
+      for (let i = 0; i < position.count; i++) {
+        mesh.getVertexPosition(i, point)
+        if (select(mesh.skeleton.bones[skinIndex.getX(i)].name, point.y)) box.expandByPoint(point)
+      }
+      return box
+    }
+    const width = box => box.max.x - box.min.x
+    const shoulders = bounds((_, y) => y > 1.32 && y < 1.46)
+    assert.ok(width(shoulders) > .5 && width(shoulders) < .58)
+    assert.ok(width(bounds(name => name === 'head')) < .22, 'including the visor')
+    assert.ok(width(bounds(name => name === 'foot_l')) < .14, 'including the outsole')
+    for (let i = 0; i < 30; i++) animateOfficer(mesh, { dt: 1 / 60, reach: 1 })
+    const stop = bounds(name => name === 'hand_r')
+    assert.ok(stop.min.z > .5 && width(stop) > .09 && stop.max.y - stop.min.y > .16)
+    disposeOfficer(mesh)
+  }
+})
+
 test('the officer falls about the hips, both knees stay up, then the pool resets upright', () => {
   const mesh = makeOfficer()
   const bone = name => mesh.getObjectByName(name).getWorldPosition(new THREE.Vector3())
