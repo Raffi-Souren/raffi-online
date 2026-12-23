@@ -24,7 +24,7 @@ import {
 import { initRenderer, initMaterials, applyGrade, refreshDusk, resize, renderFrame, gfx, getQuality, cycleQuality, setQuality, feedQualityGovernor } from './render.js'
 import {
   initCamera, updateCamera, rotateView, setPinch, cam,
-  cycleCameraMode, getCameraMode, setCameraMode, orbitView, getDrivingView, setDrivingView, setReducedMotion,
+  cycleCameraMode, getCameraMode, setCameraMode, alignShopView, orbitView, getDrivingView, setDrivingView, setReducedMotion,
 } from './camera.js'
 import { initInput, updateInput, updateBoardInput, updateTraversalInput, endInputFrame, input, consume, resetInput, setActionLabel, setSecondLabel, setCamLabel } from './input.js'
 import { CollisionWorld, resolveCircle, moveCircle, clampToBounds, slideStats } from './physics.js'
@@ -1238,11 +1238,9 @@ async function boot() {
     onEnter: (room, shopAisle) => {
       bus.emit('district', { id: 'interior:' + room.spec.id, name: room.spec.name })
       const vault = room.spec.id === 'mainframe'
-      if (shopAisle) {
+      if (shopAisle || (room.spec.id === 'b-side' && getCameraMode().kind === 'persp')) {
         streetView = [cam.desiredYaw, cam.currentYaw, cam.manualFootLook, cam.desiredPitch, cam.pitch]
-        setCameraMode(cam.modeId)
-        cam.orbitHold = 0
-        cam.target.set(state.player.x, data.world.camera.footFocusHeight ?? 1.45, state.player.z)
+        alignShopView()
       } else if (vault || room.spec.id === 'pitch') {
         // Cut to the far end rather than swinging round from the street.
         streetView = [cam.desiredYaw, cam.currentYaw, cam.manualFootLook, cam.desiredPitch, cam.pitch]
@@ -1258,11 +1256,7 @@ async function boot() {
         // Replace any advice from the last venue with the room's own cue.
         if (vault) toast('MNFR · Follow the gold path to the reels', 2.4)
       }
-      if (room.spec.id === 'b-side') {
-        void enterShop()
-        // Eyes up: the shop is worth seeing from the door.
-        cam.desiredPitch = cam.pitch = 0.2
-      }
+      if (room.spec.id === 'b-side') void enterShop()
       if (room.spec.id === 'club-floor') enterClub(room, materials, atlas, missionSnapshot().completed.includes('set-time'))
     },
     onExit: (room) => {

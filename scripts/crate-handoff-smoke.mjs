@@ -184,15 +184,18 @@ async function check(browser, touch) {
     assert.equal(await frame.evaluate(() => window.RAFFI_WORLD.missionSnapshot().status), "active")
     await page.keyboard.press("e")
     await frame.waitForFunction(() => window.RAFFI_WORLD.missionSnapshot().interior === "b-side")
-    // Walking uses the live camera axes. Let the chase view swing from the street
-    // to the centre aisle before walking straight toward the back wall.
+    // The first forward press must follow the aisle after the cut from the street.
     await frame.waitForFunction(async () => {
       const { movementBasis } = await import("/world/engine/camera.js")
       return movementBasis().fz < -0.9998
     })
     // The aisle ends at z=-2.68 and the counter starts at -4.93. Allow for a slow frame
     // and walk deceleration. Stop on the DIG prompt rather than running into the book.
-    await hold(page, "w", () => frame.waitForFunction(() => window.RAFFI_WORLD.getState().player.z < -3.55))
+    await hold(page, "w", () => frame.waitForFunction(() => {
+      const { x, z } = window.RAFFI_WORLD.getState().player
+      if (Math.abs(x) > .45) throw new Error("Forward left the aisle at " + JSON.stringify({ x, z }))
+      return z < -3.55
+    }))
     await hold(page, "a", () => frame.locator("#interaction-label").filter({ hasText: /DIG · RAY/ }).waitFor())
     await page.keyboard.press("e")
     const fronts = frame.locator("#dig-takes .crate-front")

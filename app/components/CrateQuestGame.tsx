@@ -543,7 +543,7 @@ export default function CrateQuestGame({ onComplete: finish, onExit: leave, acti
                     <p style={{ fontSize: 12, lineHeight: 1.7 }}>
                       Mara: “Warmth, momentum, and a way home. That's a set with a story.”
                     </p>
-                    <p style={{ fontSize: 12 }}>Next up after Deal Clock, help Bea piece together a song in 3D at B-Side.</p>
+                    <p style={{ fontSize: 12 }}>“Bea at B-Side could use those ears. She’s looking for her dad’s bass line on an old pressing.”</p>
                     <ol style={{ paddingLeft: 20, fontSize: 12, lineHeight: 1.8 }}>
                       {QUEST_RECORDS.map((record) => (
                         <li key={record.id}>
