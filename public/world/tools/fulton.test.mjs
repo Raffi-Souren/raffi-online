@@ -123,3 +123,82 @@ test('the record stays on its own landing when Raf jumps or approaches a raised 
   updateMissions(1 / 60)
   assert.equal(scene.getObjectByName('mission-beacon-xray').visible, true)
 })
+
+test('an attendant works the window, points out the record and remembers completed deliveries', async () => {
+  const { initRegulars, regularSpot, regularContext, updateRegulars } = await import('../game/regulars.js')
+  const { emptyMemory, talkTo } = await import('../game/regulars-core.js')
+  data.regulars = JSON.parse(readFileSync(new URL('../data/regulars.json', import.meta.url)))
+  Object.assign(state.player, job.marker)
+  state.mode = 'foot'
+  initRegulars({ scene: new THREE.Scene(), materials, atlas })
+  const post = regularSpot('sol')
+  assert.ok(post?.ped.visible)
+  assert.equal(regularContext(), null, 'no competing action on the record')
+  const booth = solids.find(c => c.tag === 'dispatch')
+  const front = booth.z + booth.hz
+  assert.ok(post.z < front - .4 && post.z > front - .7)
+  // Check the approach angle as well as straight on. A mullion in front
+  // of the face makes this feel like an empty window on the walk east.
+  for (const origin of [[31, 3, -250], [54, 1.7, -253]]) {
+    const delta = new THREE.Vector3(post.x, 1.7, post.z).sub(new THREE.Vector3(...origin))
+    const far = delta.length()
+    assert.equal(hit(origin, delta.normalize().toArray(), far).length, 0)
+  }
+  Object.assign(state.player, { x: post.x, z: front + 1 })
+  updateRegulars(1 / 60)
+  assert.equal(regularContext()?.target, 'sol')
+  assert.equal(post.ped.userData.animationState, 'talk')
+  const sol = data.regulars.people.find(p => p.id === 'sol')
+  const first = talkTo(emptyMemory(), sol)
+  assert.match(first.line.say.join(' '), /gold record/i)
+  const back = talkTo(first.memory, sol, { completed: [job.id] })
+  assert.equal(back.line.when.done, job.id)
+})
+
+test('the walk past the window and the far service lane have tree shade and lit edges', () => {
+  for (const x of [46, 80, 129, 167]) {
+    const z = x < 100 ? -250 : -258 - (x - 100) * .255
+    const near = p => Math.hypot(p.x - x, p.z - z) < 11
+    const tree = solids.find(c => c.tag === 'planter-tree' && near(c))
+    assert.ok(tree, 'tree at ' + x)
+    assert.ok(atlas.foliageSources.some(near))
+    assert.ok(hit([tree.x, .09, tree.z - 1.6], [0, -1, 0], .09).some(h => h.object.material === materials.alpha), 'shade beyond the planter')
+  }
+  assert.ok(atlas.lightSources.some(p => p.x > 129 && p.type === 'street'))
+  for (const x of [114, 149, 182, 204]) {
+    const z = -258 - (x - 100) * .255
+    for (const off of [-5, 5]) assert.ok(hit([x, .09, z + off], [0, -1, 0], .09).some(h => h.object.material === materials.opaque))
+  }
+})
+
+test('desktop errands start on the plaza and carry on through both lobby doors', t => {
+  t.after(disposeNpcSim)
+  Object.assign(state.player, { x: 37, z: -250 })
+  state.mode = 'foot'
+  initNpcSim({ scene: new THREE.Scene(), materials, atlas, collision, seed: 'FIXED', desktop: true })
+  assert.equal(npcActivitySnapshot().length, 32)
+  const errands = () => npcActivitySnapshot().filter(a => ['campus-coffee', 'campus-tour'].includes(a.activity))
+  assert.equal(errands().filter(a => a.visible && a.x > 37 && a.z < -243).length, 2)
+  const lobby = new Set(), shops = new Set()
+  for (let i = 0; i < 85 * 60; i++) {
+    updateNpcSim(1 / 60, { hour: 14 })
+    if (i % 15) continue
+    assert.equal(npcActivitySnapshot().find(a => a.activity === 'fulton-shift').recoveries, 0)
+    for (const a of errands()) {
+      assert.equal(a.recoveries, 0)
+      if (a.z > -230) lobby.add(a.activity)
+      if (a.verb === 'buy') shops.add(a.activity)
+    }
+  }
+  assert.equal(shops.size, 2)
+  assert.deepEqual(lobby, shops)
+})
+
+test('the café lights span the plaza above head height without obscuring the record', () => {
+  const eye = [31, 3.4, -250]
+  const toward = new THREE.Vector3(job.marker.x, .08, job.marker.z).sub(new THREE.Vector3(...eye))
+  const far = toward.length()
+  assert.equal(hit(eye, toward.normalize().toArray(), far).length, 0)
+  const lamps = hit([37, 3.32, -250], [1, 0, 0], 15)
+  assert.ok(lamps.some(h => h.object.material === materials.emissive))
+})

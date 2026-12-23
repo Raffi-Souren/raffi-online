@@ -3,6 +3,7 @@
  * goods and lamps use the district batches and the city's power grid. */
 import { emitSurfaceTiles } from './roads.js'
 import { emitProp } from './props.js'
+import { emitBranch, emitLeafCluster } from './foliage.js'
 
 const ink = '#19333c', brass = '#cc9049', cream = '#ffe6b3', red = '#ad432a'
 const north = Math.PI
@@ -139,7 +140,9 @@ export function buildShopWindow(set, atlas, wall, shop) {
   }
   set.emissive.billboard({ ...face(0, 3.37, -1.39, 6.4, 1.2), rect: board(atlas, cafe ? 1 : 2), emissive: true })
   lamp(set, atlas, x, 3.03, front - .9, lit)
-  set.alpha.plane({ x, y: .034, z: front - .2, w: hx * 2.4, d: 4.4, color: '#000000', rect: atlas.uv('blob') })
+  for (const u of [-8, 0, 8]) {
+    set.alpha.plane({ x: x + u, y: .034, z: front, w: 14, d: 8, color: '#1f2028', rect: atlas.uv('blob') })
+  }
 }
 
 /** A parcel window with the four stamped envelopes ready to go. */
@@ -176,10 +179,30 @@ function dispatch(set, atlas, { x, z }) {
   }
   box(0, 4.65, 0, .22, 1.5, .22, ink)
   set.alpha.billboard({ x, y: 5.07, z: z + .13, w: 2.4, h: 2.4, rect: atlas.uv('gold-record') })
-  set.alpha.plane({ x, y: .033, z, w: 12, d: 7.5, color: '#000000', rect: atlas.uv('blob') })
+  set.alpha.plane({ x, y: .033, z, w: 15, d: 10, color: '#14151c', rect: atlas.uv('blob') })
   lamp(set, atlas, x, 2.68, front + .24, '#ffc779')
   return { type: 'box', tag: 'dispatch', x, z, hx, hz, height: 3.94,
     overhangs: [{ type: 'box', tag: 'awning', x, z, hx: 4.05, hz: 2.5, y: 2.73, height: 1.21 }] }
+}
+
+/** A strand from the kiosk roof to the café lintel. Seven bulbs share the
+ * window emission batch and never occupy the local light pool. */
+function festoon(set, kiosk) {
+  const start = { x: kiosk.x - 3.85, z: kiosk.z + 1.99 }
+  const end = { x: 45.86, z: -242.99 }
+  let previous = { ...start, y: 3.87 }
+  for (let i = 1; i <= 8; i++) {
+    const t = i / 8
+    const p = { x: start.x + (end.x - start.x) * t, z: start.z + (end.z - start.z) * t,
+      y: 3.87 + .06 * t - 2 * t * (1 - t) }
+    set.alpha.quad([previous, p, { ...p, y: p.y + .03 }, { ...previous, y: previous.y + .03 }], ink)
+    previous = p
+    if (i < 8) {
+      for (const ry of [-Math.PI / 2, Math.PI / 2]) {
+        set.emissive.billboard({ ...p, y: p.y - .08, w: .12, h: .16, ry, color: '#ffb862', emissive: true })
+      }
+    }
+  }
 }
 
 /** A narrow strip of cobbles from Court between two existing buildings opens
@@ -199,11 +222,16 @@ function paving(b, atlas, pickup) {
   tile(68, 100, -261.5, -254.5, 'road')
   tile(68, 100, -254.5, -242.7)
   const edge = (x, offset) => ({ x, y: .02, z: pickup.z + offset - (x - 100) * .255 })
-  const apron = x => ({ x, y: .02, z: -242.7 })
-  b.quad([apron(100), apron(112), edge(112, 3.5), edge(100, 3.5)], '#ffffff', atlas.uv('sidewalk'))
+  // Continue both sides of the plaza until they meet the raised walk on Smith.
+  const walk = atlas.uv('sidewalk')
   for (let i = 0; i < 10; i++) {
     const x = 100 + i * 11.08, next = x + 11.08
-    b.quad([edge(x, 3.5), edge(next, 3.5), edge(next, -3.5), edge(x, -3.5)], '#ffffff', atlas.uv('road'))
+    const strip = (a, b) => [edge(x, b), edge(next, b), edge(next, a), edge(x, a)]
+    b.quad(strip(-21, -3.7), '#ffffff', atlas.uv('cobble'))
+    b.quad(strip(-3.7, -3.5), cream)
+    b.quad(strip(-3.5, 3.5), '#ffffff', atlas.uv('road'))
+    b.quad(strip(3.5, 3.7), cream)
+    b.quad(strip(3.7, 15.3), '#ffffff', walk)
   }
   const line = (x, z, w, d, color, ry = 0) => b.plane({ x, y: .03, z, w, d, color, ry })
   const stripe = '#edba64'
@@ -219,10 +247,30 @@ function paving(b, atlas, pickup) {
   for (const z of [-246, -254]) line(60, z, 12.2, .15, brass)
 }
 
+/** A forked plane tree with two overlapping crowns. Both retain three leaf
+ * sprays on Performance. The shadows still read beyond the square planter. */
+function streetTree(set, atlas, x, z) {
+  const b = set.opaque
+  const h = 3.1 + Math.sin(x) * .3
+  b.box({ x, y: .26, z, w: 1.8, d: 1.8, h: .52, color: '#b9ab92', topColor: '#93775e', topRect: atlas.uv('dirt') })
+  b.cylinder({ x, y: h / 2 + .26, z, h: h - .52, r: .22, rTop: .14, seg: 6, caps: false, color: '#554235' })
+  for (const side of [-1, 1]) {
+    const fork = { x: x + .65 * side, y: h + 1.1 + .33 * side, z: z + .39 * side }
+    emitBranch(b, atlas, { x, y: h - .2, z }, fork, .12)
+    emitLeafCluster(atlas, { ...fork, r: 1.84, sy: .94, color: side > 0 ? '#74904c' : '#4e703e' })
+  }
+  const blob = atlas.uv('blob')
+  set.alpha.plane({ x, y: .035, z, w: 4.1, d: 4.1, color: '#111116', rect: blob })
+  set.alpha.plane({ x: x - .6, y: .035, z, w: 7, d: 6, color: '#34323a', rect: blob })
+  return { type: 'box', tag: 'planter-tree', x, z, hx: .9, hz: .9 }
+}
+
 export function buildFulton(set, atlas, props, plan) {
   paving(set.opaque, atlas, plan.pickup)
+  festoon(set, plan.dispatch)
   const solids = [dispatch(set, atlas, plan.dispatch)]
-  for (const [kind, points] of [['planter-tree', plan.trees], ['bench', plan.benches], ['streetlight-modern', plan.lights]]) {
+  for (const [x, z] of plan.trees) solids.push(streetTree(set, atlas, x, z))
+  for (const [kind, points] of [['bench', plan.benches], ['streetlight-modern', plan.lights]]) {
     for (const [x, z] of points) {
       const yaw = kind === 'streetlight-modern' ? -Math.PI / 2 : z > -250 ? Math.PI : 0
       const solid = emitProp(set, atlas, props, kind, x, 0, z, yaw)

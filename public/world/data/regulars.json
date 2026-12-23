@@ -4,6 +4,19 @@
   "talkRadius": 2.6,
   "people": [
     {
+      "id": "sol", "name": "SOL", "accent": "#FFCA62", "archetype": "commuter", "look": "dev",
+      "outfit": { "dye": [1.14, 0.82, 0.65], "activity": "phone" },
+      "colors": { "shirt": "#EB973D", "hair": "#34282B", "skin": "#AE7452" },
+      "posts": [{ "from": 0, "to": 24, "x": 54.55, "y": 0.12, "z": -257.47, "yaw": -0.28, "fixed": true }],
+      "lines": [
+        { "id": "lights", "when": { "done": "blackout" }, "say": ["When the lights came back, every lobby phone rang at once. I let them. You were still playing."] },
+        { "id": "receipt", "when": { "done": "deal-clock" }, "say": ["Four signed slips. I pinned yours up by the clock.", "Bea called twice to ask when you’re coming by B-Side."] },
+        { "id": "clock", "when": { "met": 0, "notDone": "deal-clock" }, "say": ["Sol. I take calls for Nico. You here for the run?", "Step on that gold record in the square when you’re ready."] },
+        { "id": "coffee", "again": true, "say": ["Two sugars. I never ask. They see me lift this phone and start pouring."] },
+        { "id": "stamp", "again": true, "say": ["Bea still seals every envelope with a red stamp. I tried tape once. Once."] }
+      ]
+    },
+    {
       "id": "bea", "name": "BEA", "accent": "#FF7FB2", "archetype": "commuter", "look": "sam", "outfit": { "dye": [1.15, 0.72, 0.6], "width": 0.98 },
       "posts": [{ "from": 10, "to": 2, "room": "b-side", "x": -3.7, "z": -6.35, "yaw": 0, "fixed": true }],
       "offers": [{ "kind": "daily-dig", "label": "HELP", "prompt": "HELP BEA CLOSE UP", "first": true, "when": { "done": "crate-dig", "during": null } }],
