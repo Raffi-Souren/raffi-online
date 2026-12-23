@@ -318,6 +318,10 @@ export function buildRoadGeometry(set, atlas, graph, world, district = null) {
         } else {
           colliders.push(pavement({ ...curb, y: curbH }))
         }
+        // Where a driveway cuts the curb, you can see the end of the slab. Give it one.
+        const ends = (s.curbCuts || []).filter(cut => cut.side === sign)
+        const faces = [ends.some(cut => cut.to === a) && (s.horizontal ? 'west' : 'north'), ends.some(cut => cut.from === end) && (s.horizontal ? 'east' : 'south')].filter(Boolean)
+        if (faces.length) b.box({ ...strip(center, sign * (hw + (sw - CURB_WIDTH / 2) / 2), end - a, sw + CURB_WIDTH / 2), y: SIDEWALK_Y / 2, h: SIDEWALK_Y, color: '#b4b0a4', rect: atlas.uv('white'), faces })
       }
     }
     const dashes = Math.max(1, Math.floor(len / 9))

@@ -27,8 +27,8 @@
     },
     {
       "path": "data/world.json",
-      "bytes": 49445,
-      "sha256": "894f6c82f335a8c6aa6925613323f5d1ed4d0f058a4338ddb8679fec7f4fc22a"
+      "bytes": 49570,
+      "sha256": "e23fccfa385a283c8df4743fec8450c9407cf28d93660a92117da1745b1764a7"
     },
     {
       "path": "data/blocks.json",

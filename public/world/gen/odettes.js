@@ -71,11 +71,12 @@ function buildWorks(set, atlas, { x, z, w, d, h }) {
       slab({ x: u, y: 2.72, z: f - 0.22, w: open, h: 0.06, d: 0.09, color: GREEN })
     }
   }
-  // Gooseneck lamps over the sign: they come on with the street.
-  for (const u of [-9.6, -3.2, 3.2, 9.6]) {
-    k.tilted({ x: u, y: 9.72, z: f + 0.42, w: 0.05, h: 0.05, d: 0.86, tilt: -0.3, color: IRON })
-    turned({ x: u, y: 9.52, z: f + 0.86, seg: 9, color: IRON, profile: [[0.24, 0], [0.09, 0.15], [0, 0.2]] })
-    glow({ x: u, y: 9.51, z: f + 0.86, w: 0.2, h: 0.03, d: 0.2, color: '#ffdf9f' })
+  // Gooseneck lamps, tucked under the cornice and over the sign: they come on with the street.
+  for (const u of [-5.4, -1.8, 1.8, 5.4]) {
+    bit({ x: u, y: 8.93, z: f + 0.02, w: 0.13, h: 0.13, d: 0.05, color: IRON })
+    k.tilted({ x: u, y: 8.99, z: f + 0.3, w: 0.045, h: 0.045, d: 0.6, tilt: -0.24, color: IRON })
+    turned({ x: u, y: 8.82, z: f + 0.6, seg: 9, color: IRON, profile: [[0.24, 0], [0.1, 0.14], [0.035, 0.18], [0.03, 0.26]] })
+    glow({ x: u, y: 8.82, z: f + 0.6, w: 0.24, h: 0.03, d: 0.24, color: '#ffdf9f' })
   }
   lamp({ x: -bay / 2, y: 2.9, z: f - 0.6, color: '#ffd79b', power: 46, distance: 10 })
   for (let i = 0; i < 6; i++) for (const y of [2.4, 6.5]) set.opaque.billboard({ ...place(-w / 2 + (i + 0.5) * w / 6, y, -f - 0.02), ry: Math.PI, w: 2.3, h: 1.9, rect: glass, color: '#84918a' })
@@ -165,9 +166,9 @@ export function chair(k, { x, y, z, turn = 0, color = GREEN, tip = 0 }) {
 
 function buildYard(set, atlas, yard) {
   const k = tools(set, atlas)
-  const { slab, bit, glow, bulb, lamp, ground, turned } = k
+  const { slab, bit, glow, bulb, lamp, ground, turned, tilted } = k
   const colliders = []
-  const { ground: floor, apron, tables, stand, piano, hatch, bins, pallet, door, lights } = yard
+  const { ground: floor, apron, tables, stand, piano, hatch, bins, pallet, door, board, gate, lights } = yard
   emitPavement(set.opaque, colliders, { ...floor, y: WALK, color: '#e9e0d2', rect: atlas.uv('cobble') }, 5)
   emitSurfaceTiles(set.opaque, { ...apron, y: APRON, color: '#cfc9bf', rect: atlas.uv('cobble') }, 5)
   // A stone edge where the yard steps down to the loading side.
@@ -205,6 +206,21 @@ function buildYard(set, atlas, yard) {
   for (const side of [-1, 1]) bit({ x: hatch.x + 0.02, y: WALK + 0.35, z: hatch.z + side * 0.05, w: hatch.hx * 1.9, h: 0.03, d: 0.04, color: '#8b938d' })
   colliders.push({ type: 'box', ...hatch, height: WALK + 0.36, tag: 'cellar-hatch' })
 
+  // A two-leaf gate closes the alley between the luncheonette and the works.
+  const top = WALK + 2.5
+  slab({ x: gate.x, y: (WALK + top) / 2, z: gate.z, w: gate.hx * 2, h: top - WALK - 0.1, d: 0.05, color: '#5c7a69' })
+  for (let i = 0; i < 9; i++) bit({ x: gate.x - gate.hx + (i + 0.5) * gate.hx * 2 / 9, y: (WALK + top) / 2 + (i % 2) * 0.03, z: gate.z + 0.045, w: gate.hx * 2 / 9 - 0.025, h: top - WALK - 0.12, d: 0.04, color: i % 3 ? '#64836f' : '#587563' })
+  for (const y of [0.5, 2.05]) slab({ x: gate.x, y: WALK + y, z: gate.z + 0.085, w: gate.hx * 2, h: 0.13, d: 0.05, color: GREEN })
+  slab({ x: gate.x, y: top + 0.05, z: gate.z + 0.02, w: gate.hx * 2, h: 0.09, d: 0.2, color: '#c9bea5' })
+  for (const side of [-1, 1]) bit({ x: gate.x + side * 0.07, y: WALK + 1.2, z: gate.z + 0.12, w: 0.035, h: 0.2, d: 0.05, color: IRON })
+  colliders.push({ type: 'box', ...gate, height: top + 0.1, tag: 'gate' })
+
+  // Odette's chalkboard stays out. She rewrites it, but she does not carry it in. The writing is with the signs.
+  tilted({ ...board, w: 0.66, h: 1.02, d: 0.05, tilt: -0.2, color: '#6d4a30' })
+  tilted({ ...board, z: board.z - 0.27, w: 0.6, h: 0.96, d: 0.04, tilt: 0.22, color: '#59402d' })
+  ground({ x: board.x, y: WALK + 0.012, z: board.z - 0.12, w: 1, d: 0.9 })
+  colliders.push({ type: 'box', x: board.x, z: board.z - 0.13, hx: 0.34, hz: 0.27, height: WALK + 1, tag: 'chalkboard' })
+
   // Loading pallet at the truck's tail.
   for (let i = 0; i < 4; i++) bit({ x: pallet.x, y: APRON + 0.12, z: pallet.z - pallet.hz + 0.14 + i * (pallet.hz * 2 - 0.28) / 3, w: pallet.hx * 2, h: 0.035, d: 0.2, color: '#a98b62' })
   for (const side of [-1, 0, 1]) bit({ x: pallet.x + side * (pallet.hx - 0.08), y: APRON + 0.055, z: pallet.z, w: 0.1, h: 0.1, d: pallet.hz * 2, color: '#8a6e4a' })
@@ -214,7 +230,9 @@ function buildYard(set, atlas, yard) {
   for (const b of bins) {
     for (let i = -1; i <= 1; i++) {
       const x = b.x + i * 0.62
-      turned({ x, y: WALK, z: b.z, seg: 10, color: i ? '#8b938f' : '#78817d', profile: [[0.2, 0], [0.225, 0.02], [0.25, 0.62], [0.265, 0.64], [0.265, 0.67]] })
+      // Outside, over the rim, and back down the inside to what is left in there.
+      turned({ x, y: WALK, z: b.z, seg: 10, color: i ? '#8b938f' : '#78817d', profile: [[0.2, 0], [0.225, 0.02], [0.25, 0.62], [0.265, 0.64], [0.265, 0.67], [0.24, 0.67]] })
+      turned({ x, y: WALK, z: b.z, seg: 10, color: '#4c5451', profile: [[0.24, 0.67], [0.224, 0.32], [0, 0.36]] })
       ground({ x, y: WALK + 0.012, z: b.z, w: 0.9, d: 0.9 })
     }
     colliders.push({ type: 'box', x: b.x, z: b.z, hx: 0.9, hz: 0.29, height: WALK + 0.8, tag: 'trash-cans' })
@@ -290,7 +308,7 @@ function kit(set, atlas) {
 /** Seven in the morning to seven at night: umbrellas up, flowers out, the delivery on the apron. */
 export function dayThings(set, atlas, { yard }) {
   const k = kit(set, atlas), rng = makeRng('odettes:day')
-  const { tables, stand, piano, hatch, bins, pallet, board } = yard
+  const { tables, stand, piano, hatch, bins, pallet } = yard
   for (const t of tables) {
     if (t.umbrella) umbrella(k, { ...t, color: t.umbrella }, true)
     for (const [dx, dz, turn] of t.seats) chair(k, { x: t.x + dx, y: WALK, z: t.z + dz, turn, color: t.color })
@@ -301,7 +319,9 @@ export function dayThings(set, atlas, { yard }) {
     for (let i = 0; i < n; i++) flowers(k, rng, { x: stand.x - stand.hx + 0.22 + i * 0.4, y: WALK + 0.26 + row * 0.24, z: stand.z + stand.hz - 0.18 - row * 0.34, r: 0.125, stems: 8 })
   }
   upright(k, { ...piano, y: WALK + 0.12, turn: -Math.PI / 2, color: '#6b8577' })
-  k.bit({ x: piano.x + 0.62, y: WALK + 0.5, z: piano.z + 0.1, w: 0.34, h: 0.05, d: 0.6, color: '#7a4a2d' })
+  // The bench goes back under the keys. House rule.
+  k.bit({ x: piano.x + 0.43, y: WALK + 0.6, z: piano.z + 0.06, w: 0.3, h: 0.05, d: 0.62, color: '#7a4a2d' })
+  for (const a of [-1, 1]) for (const b of [-1, 1]) k.bit({ x: piano.x + 0.43 + a * 0.12, y: WALK + 0.35, z: piano.z + 0.06 + b * 0.27, w: 0.04, h: 0.46, d: 0.04, color: '#5a3524' })
   crate(k, { x: hatch.x - 0.2, y: WALK + 0.36, z: hatch.z + 0.32, color: '#b3402f', goods: 'milk' })
   crate(k, { x: hatch.x - 0.18, y: WALK + 0.36, z: hatch.z - 0.22, turn: 0.2, color: '#4b7394', goods: 'greens' })
   crate(k, { x: hatch.x - 0.19, y: WALK + 0.66, z: hatch.z + 0.3, turn: -0.1, color: '#4b7394', goods: 'bread' })
@@ -309,8 +329,6 @@ export function dayThings(set, atlas, { yard }) {
     crate(k, { x: pallet.x + (i % 2 ? 0.24 : -0.24), y: APRON + 0.14 + Math.floor(i / 4) * 0.3, z: pallet.z + (Math.floor(i / 2) % 2 ? 0.22 : -0.22), turn: (i % 3 - 1) * 0.06, color: ['#4b7394', '#b3402f', '#d6cfba', '#5d6b45', '#4b7394'][i], goods })
   }
   for (const b of bins) for (let i = -1; i <= 1; i++) k.turned({ x: b.x + i * 0.62, y: WALK + 0.67, z: b.z, seg: 10, color: i ? '#9aa29e' : '#858e8a', profile: [[0.28, -0.03], [0.285, 0.01], [0.2, 0.07], [0.04, 0.09], [0.035, 0.13], [0, 0.135]] })
-  // The chalkboard frame. The writing is painted with the signs.
-  k.tilted({ ...board, w: 0.66, h: 1.02, d: 0.05, tilt: -0.2, color: '#6d4a30' })
 }
 
 function tableThing(k, x, y, z, what) {
