@@ -138,7 +138,7 @@ export function traversalFrame(p, velocity, yaw, aspect) {
 export function createJumpFrame() {
   return {
     phase: 0, speed: 0, reduced: false, lead: 0, pace: 0, airTime: -1, impact: 0,
-    pose: { drop: 0, arch: 0, nod: 0, grip: 0, plant: 0,
+    pose: { phase: 'jump', drop: 0, arch: 0, nod: 0, grip: 0, plant: 0,
       hands: [[0, 0, 0], [0, 0, 0]], feet: [[0, 0], [0, 0]] },
   }
 }
@@ -175,12 +175,14 @@ function jumpPose(move, height, frame) {
     front[1] = .015 + tuck * (.21 + .2 * pace)
     back[0] = -.11 - tuck * (.045 + .17 * pace)
     back[1] = .012 + tuck * (.16 + .07 * pace)
-    drive[0] = .36 + .21 * spread
-    drive[1] = 1.09 + .24 * spread + (.39 + .12 * pace) * rise * energy
-    drive[2] = .13 + tuck * (.15 + .16 * pace)
-    trail[0] = .39 + .2 * spread
-    trail[1] = 1.08 + .19 * spread + .24 * rise * (1 - pace)
-    trail[2] = -.08 + tuck * (.15 - .36 * pace)
+    // Drive the opposite wrist up and forward, opening for balance at
+    // the apex. Leave room to bend the trailing elbow behind the hand.
+    drive[0] = .33 + .21 * spread
+    drive[1] = 1.09 + .21 * spread + (.24 + .12 * pace) * rise * energy
+    drive[2] = .19 + tuck * (.11 + .07 * pace)
+    trail[0] = .36 + .2 * spread
+    trail[1] = 1.08 + .14 * spread + .11 * rise * (1 - pace)
+    trail[2] = .025 + tuck * (.06 - .14 * pace)
   } else {
     const squash = unit(move.squash)
     if (frame.airTime >= 0) frame.impact = squash
@@ -198,10 +200,11 @@ function jumpPose(move, height, frame) {
     front[0] = .13 - travel
     back[0] = -.12 - .45 * travel
     front[1] = back[1] = 0
-    drive[0] = trail[0] = .38 + .065 * bend
-    drive[1] = trail[1] = 1.08 - .3 * bend
-    drive[2] = .13 - .21 * bend
-    trail[2] = -.08 - .14 * bend
+    drive[0] = .33 + .07 * bend
+    trail[0] = .36 + .06 * bend
+    drive[1] = trail[1] = 1.08 - .25 * bend
+    drive[2] = .19 - .12 * bend
+    trail[2] = .025 - .08 * bend
   }
   return pose
 }

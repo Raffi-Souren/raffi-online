@@ -7,7 +7,8 @@ import { buildSkateRails } from '../gen/skate-park.js'
 import { buildBlueLoft, buildFlock } from '../gen/blue-loft.js'
 import { LOFT } from '../game/loft-layout-core.js'
 import { initLoftKeeper, loftKeeperContext, talkToKeeper, updateLoftKeeper, isKeeperOpen, keeperPoseChanged, closeKeeper, loftSnapshot } from '../game/loft-keeper.js'
-import { loftHint, onUpperLevel, windowArrival } from '../game/loft-controls-core.js'
+import { apartmentContext, loftHint, onUpperLevel, windowArrival } from '../game/loft-controls-core.js'
+import { apartmentEntrance } from '../gen/apartment.js'
 import { riverLanding, riverArrival, riverContext } from '../game/landing-core.js'
 import { createRiverTrip } from '../game/landing.js'
 /**
@@ -47,7 +48,7 @@ import { nearestRoad } from '../gen/roads.js'
 import { makeRng } from './state.js'
 import {
   initPlayer, updatePlayer, updateCoastingCars, setCarContact, settlePlayerContacts, spawnVehicle, contextAction, movementPrompt,
-  enterVehicle, exitVehicle, teleportPlayer, player, carHitCount,
+  enterVehicle, exitVehicle, teleportPlayer, plantFeet, player, carHitCount,
   isBoardTrickActive,
 } from '../game/player.js'
 import {
@@ -218,6 +219,7 @@ window.addEventListener('message', (event) => {
 const els = {}
 const world = {
   loft: null,
+  apartment: null,
   promenade: null,
   riverStop: null,
   atLanding: false,
@@ -1166,7 +1168,8 @@ async function boot() {
   setBoot(0.94, 'setting up the menus…')
   initPauseMenu()
   const navigation = navigationMap(world.graph, data.world)
-  initWorldMap(navigation, () => { hideWorldMap(); setPaused(true) })
+  world.apartment = embedded ? apartmentEntrance(data.world) : null
+  initWorldMap(navigation, () => { hideWorldMap(); setPaused(true) }, world.apartment)
   initCheats({ close: () => setPaused(false), apply: applyCheat, station: tuneStation })
   initPhone({
     close: () => setPaused(false),
@@ -1196,7 +1199,7 @@ async function boot() {
     minimapNorth: els.minimapNorth, minimapDistance: els.minimapDistance, minimapLabel: els.minimapLabel,
     radio: els.radio, radioId: els.radioId, radioName: els.radioName, radioBpm: els.radioBpm, btnRadio: els.btnRadio,
     toast: els.toast, subtitle: els.subtitle,
-  }, navigation, collision)
+  }, navigation, collision, world.apartment)
   initRideCue(els.hud)
   initPoliceCallouts(els.hud)
   initHudContext({
@@ -1848,10 +1851,11 @@ function loop(now) {
     const offer = missionContext(door, embedded)
     // At the decks, B-Side’s door also covers the last metre of the party.
     const atDecks = work && nightOn()
+    const home = work || offer || world.transitBusy || pursuitBlocksControl() ? null : apartmentContext(state, world.apartment)
     let ctx = aboveStreet
       ? contextAction([], player.traversal.grounded ? [loftKeeperContext()] : [])
       : ['club-floor', 'mainframe', 'pitch'].includes(state.interior?.id) ? contextAction([], [state.interior.id === 'club-floor' && clubContext(), patchContext(), penaltyContext(), door])
-      : contextAction(world.vehicles, [work, work ? null : partyContext(), work ? null : regularContext(), recordShopQuest(), world.school.context(), storyContext(), sportsContext(), printStudioContext(), offer, transitAction(), offer?.atDoor || atDecks ? null : door, labFrontContext(), newsstandContext(), storefrontContext(), shopContext(), shopSpotContext(), digContext(), boothContext(), gigContext(), coffeeContext(), work ? null : streetStoryContext(), lastRecordContext(), raceCabinetContext(arcadeContext(state, embedded)), riverContext(state, world.riverStop)])
+      : contextAction(world.vehicles, [work, home, work ? null : partyContext(), work ? null : regularContext(), recordShopQuest(), world.school.context(), storyContext(), sportsContext(), printStudioContext(), offer, transitAction(), offer?.atDoor || atDecks ? null : door, labFrontContext(), newsstandContext(), storefrontContext(), shopContext(), shopSpotContext(), digContext(), boothContext(), gigContext(), coffeeContext(), work ? null : streetStoryContext(), lastRecordContext(), raceCabinetContext(arcadeContext(state, embedded)), riverContext(state, world.riverStop)])
     // A nearby ride or person takes precedence over the garage forecourt.
     if (ctx.kind === 'none' && !aboveStreet) ctx = hicks.garageContext() || ctx
     const controls = player.vehicle?.controls
@@ -1943,6 +1947,18 @@ function loop(now) {
         else if (ctx.kind === 'mission') startMission(ctx.target)
         else if (ctx.kind === 'crate-intro') openCrateQuest(ctx.target)
         else if (ctx.kind === 'crate-quest') openCrateQuest()
+        else if (ctx.kind === 'apartment') {
+          resetInput()
+          plantFeet()
+          const pin = getWaypoint()
+          if (pin?.source === 'map' && pin.x === ctx.x && pin.z === ctx.z) {
+            setWaypoint(null)
+            setObjective('')
+          }
+          window.parent.postMessage({ type: 'raffi-world:apartment', action: 'enter' }, location.origin)
+          endInputFrame()
+          return
+        }
         else if (ctx.kind === 'garage') hicks.openGarage()
         else if (ctx.kind === 'interior-enter') enterInterior(ctx.target, { door: ctx.door })
         else if (ctx.kind === 'interior-exit') leaveMissionRoom(ctx.door)

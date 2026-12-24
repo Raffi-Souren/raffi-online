@@ -269,3 +269,33 @@ test('smooth traffic drivers follow chassis pitch, touch the actual wheel and cl
   }
   cabins.dispose()
 })
+
+test('the engineer’s window and passenger door swing independently on the same car and in a shared batch', async () => {
+  const { swingPassengerDoor } = await import('../gen/vehicles.js')
+  const scene = new THREE.Scene(), batcher = createActorBatcher(scene)
+  const cars = [1, 2].map(seed => makeVehicle(data, 'compact', seed, material, atlas, {}))
+  const { driverSeat, width, basePositions } = cars[0].userData
+  const ray = new THREE.Raycaster(new THREE.Vector3(-width / 2 - .18, driverSeat.belt - .25, driverSeat.z),
+    new THREE.Vector3(1, 0, 0), 0, .46)
+  assert.ok(ray.intersectObject(cars[0]).length)
+  swingPassengerDoor(cars[0], 1.46)
+  assert.equal(ray.intersectObject(cars[0]).length, 0, 'clear through the open right door')
+  assert.equal(cars[0].userData.driverDoor.angle, 0)
+  swingPassengerDoor(cars[0], 0)
+  assert.deepEqual(cars[0].geometry.attributes.position.array, basePositions)
+  scene.add(...cars)
+  batcher.update()
+  swingPassengerDoor(cars[0], 1.46)
+  assert.equal(batcher.update().batches, 1)
+  const batch = scene.children.find(o => o.isInstancedMesh && o.visible)
+  const pane = cars[0].userData.panes.find(p => p.corners.every(v => v.x < 0))
+  assert.equal(batch.geometry.attributes.actorRig.getW(pane.start), 14)
+  const shader = { uniforms: {}, vertexShader: THREE.ShaderLib.standard.vertexShader }
+  batch.material.onBeforeCompile(shader, {})
+  const { data: texels, width: stride } = shader.uniforms.actorData.value.image
+  assert.equal(texels[3], 0)
+  assert.ok(Math.abs(texels[7] - 1.46) < 1e-6)
+  assert.equal(texels[stride * 4 + 7], 0)
+  batcher.dispose()
+  for (const car of cars) car.geometry.dispose()
+})

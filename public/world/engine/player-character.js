@@ -202,7 +202,7 @@ export async function createPlayerCharacter(player, { tier = 'medium', surfaceRo
    * instead of popping. A clip that was playing (a jab, stepping out of a
    * car) fades out under the blend as it fades in.
    */
-  function updateGait(speed, dt) {
+  function updateGait(speed, dt, plant) {
     const { gait, names, durations } = locomotion
     if (current !== 'gait') {
       const old = actions.get(current)
@@ -224,7 +224,15 @@ export async function createPlayerCharacter(player, { tier = 'medium', surfaceRo
     }
     gaitIn = Math.min(1, gaitIn + dt / 0.16)
     const weights = gaitWeights(speed, gait)
-    gaitPhase = (gaitPhase + gaitPhaseRate(speed, weights, gait, durations) * dt) % 1
+    const rate = gaitPhaseRate(speed, weights, gait, durations)
+    locomotion.distance = rate > 0 ? speed / rate : 0
+    // Blend the current stride directly into the jump base. Scaling the
+    // speed instead flashed through the walk and run clips on each landing.
+    if (plant > 0) {
+      for (const name of names) weights[name] *= 1 - plant
+      weights.idle += plant
+    }
+    gaitPhase = (gaitPhase + rate * (1 - plant) * dt) % 1
     let top = 'idle'
     for (const name of names) {
       const action = actions.get(name)
@@ -429,12 +437,16 @@ export async function createPlayerCharacter(player, { tier = 'medium', surfaceRo
       jump.speed = Math.abs(p.speed || 0)
       jump.reduced = reducedMotion
       const pose = roll || traversalPose(walking ? move : null, p.y, jump)
+      let support = 0
       if (!boarding && !transition && interactionTime === 0) {
         if (car) select('drive')
         else if (vehicle) select('idle')
         else {
-          const weights = updateGait(dance != null ? .85 : jump.speed * (pose ? 1 - (pose.plant ?? 1) : 1), dt)
-          if (!pose && !move?.stair) visual.position.y += gaitIn * gaitSoleOffset(weights)
+          const weights = updateGait(dance != null ? .85 : jump.speed, dt, pose ? pose.plant ?? 1 : 0)
+          if (!pose && !move?.stair) {
+            support = gaitIn * (weights.run + (weights.sprint || 0))
+            visual.position.y += gaitIn * gaitSoleOffset(weights)
+          }
         }
       }
       updateLensVisibility(state.mode, camera)
@@ -448,6 +460,7 @@ export async function createPlayerCharacter(player, { tier = 'medium', surfaceRo
       loftPose.restore()
       locomotion.gaitPose.restore()
       mixer.update(dt)
+      if (support > 0) locomotion.gaitPose.plant(gaitPhase, locomotion.distance, support, target.y)
       if (boarding) player.handoff.reach(state.time, model, visual)
       if (walking && !reducedMotion && (!move || move.phase === 'ground' || move.phase === 'air')) {
         const blend = gaitIn * (1 - (pose?.plant ?? 0))

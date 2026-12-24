@@ -50,8 +50,8 @@
       "path": "game/minimap-details.js",
       "notes": "East River landing marker.",
       "license": "CC0-1.0",
-      "bytes": 7589,
-      "sha256": "96e50d4253db0945a7691e80210e901757e6ca1033c425242fdb6cc1b87033b9"
+      "bytes": 7708,
+      "sha256": "9a1700ba8697548a9858c296dc27d806914c440063765f767ba437d08d00dc71"
     },
     {
       "path": "gen/atlas.js",

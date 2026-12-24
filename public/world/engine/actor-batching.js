@@ -46,6 +46,7 @@ function bindRig(geometry, source) {
     markRange(rig, ud.parts.head, ud.parts.head.pivot, 6)
   } else {
     if (ud.suspension) markRange(rig, { start: 0, end: ud.wheels[0].start }, { x: 0, y: ud.wheelRadius, z: 0 }, 12)
+    if (ud.passengerDoor) for (const range of ud.passengerDoor.ranges) markRange(rig, range, ud.passengerDoor.pivot, 14)
     if (ud.driverDoor) for (const range of ud.driverDoor.ranges) markRange(rig, range, ud.driverDoor.pivot, 13)
     for (const wheel of ud.wheels || []) markRange(rig, wheel, wheel.pivot, wheel.front ? 11 : 10)
   }
@@ -118,7 +119,7 @@ vec3 poseActor(vec3 p, bool isDirection) {
     // Swing the door about its post, then apply the chassis tilt about
     // axle height. Normals turn with the panel in both render passes.
     if (part > 12.5) {
-      float angle = readActor(0.0).a;
+      float angle = part > 13.5 ? -readActor(1.0).a : readActor(0.0).a;
       float sn = sin(angle), cs = cos(angle);
       local.xz = vec2(local.x * cs - local.z * sn, local.x * sn + local.z * cs);
       if (!isDirection) local.xz += actorRig.xz;
@@ -303,7 +304,8 @@ function writeInstance(batch, mesh, index) {
     const color = palette[slot] || { r: 1, g: 1, b: 1 }
     batch.values.set([color.r, color.g, color.b, 1], offset + slot * 4)
   }
-  // Paint uses RGB. The spare body alpha drives only this car's hinge.
+  // Paint uses RGB. Body and roof alpha independently drive this car's hinges.
+  if (ud.passengerDoor) batch.values[offset + 7] = ud.passengerDoor.angle
   if (ud.driverDoor) batch.values[offset + 3] = ud.driverDoor.angle
   // Cars use the spare sixth palette texel for four corner offsets.
   // Two-wheel rigs keep the texture's initial zeros.

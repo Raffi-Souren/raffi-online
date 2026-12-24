@@ -33,13 +33,13 @@ let routePoints = []
 let routeOrigin = { x: Infinity, z: Infinity }
 let places = []
 
-export function initHud(elements, graph = null, collision = null) {
+export function initHud(elements, graph = null, collision = null, apartment = null) {
   els = elements
   els.gear = els.speedo?.querySelector?.('#gear')
   els.nitro = els.speedo?.querySelector?.('#nitro')
   roadGraph = graph
   routeWorld = collision
-  places = mapPlaces(data.world)
+  places = mapPlaces(data.world, apartment)
   mapContext = els.minimapCanvas?.getContext('2d') || null
   buildPips()
   if (device.touch && els.minimapLabel && typeof ResizeObserver !== 'undefined') {

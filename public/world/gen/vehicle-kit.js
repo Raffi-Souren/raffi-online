@@ -232,10 +232,11 @@ export function buildStreetVehicle({ archetype, appearance = {}, silhouette: S, 
   const cabW = width * .465, roofW = width * (van || bus || truck ? .438 : pickup ? .415 : .38)
   const hullRanges = [], cabinRanges = [], wheels = [], heads = [], tails = []
   // Only the near shell ever opens. Each fitting keeps its own paint slot,
-  // but shares a hinge with the sheet metal and driver's window.
+  // but shares a hinge with its door's sheet metal and window.
   const hinge = cabFront - .05, latch = Math.max(cabRear + .07, driverSeat.z - .39)
-  const driverDoor = detail && !bus ? { pivot: v(width * .48, wr, hinge), span: hinge - latch, ranges: [], angle: 0 } : null
-  function onDoor(start) { driverDoor?.ranges.push({ start, end: b.vertCount }) }
+  const door = side => detail && !bus ? { pivot: v(side * width * .48, wr, hinge), span: hinge - latch, ranges: [], angle: 0 } : null
+  const driverDoor = door(1), passengerDoor = door(-1)
+  function onDoor(side, start) { (side > 0 ? driverDoor : passengerDoor)?.ranges.push({ start, end: b.vertCount }) }
   const box = (o, color = '#24292d', tile = rubber) => b.box({ ...o, color, rect: tile })
   const round = (o, color = bodyColor, tile = metal) => detail ? rounded(b, { ...o, color, tile }) : box(o, color, tile)
   const marking = (index) => {
@@ -246,7 +247,7 @@ export function buildStreetVehicle({ archetype, appearance = {}, silhouette: S, 
   const sideDecal = (side, y, z, w, h, tile) => {
     const start = b.vertCount
     b.billboard({ x: side * (width / 2 + .009), y, z, w, h, ry: -side * Math.PI / 2, color: '#ffffff', rect: tile })
-    if (side > 0) onDoor(start)
+    onDoor(side, start)
   }
 
   // Longitudinal sheet-metal rings leave genuinely open wheel arches. The
@@ -266,7 +267,7 @@ export function buildStreetVehicle({ archetype, appearance = {}, silhouette: S, 
       zValues.add(cz + Math.cos(a) * (wr + .07))
     }
     const zs = [...new Set([...zValues].filter(z => Math.abs(z) <= length / 2).map(z => Math.round(z * 1e6) / 1e6))].sort((a, b) => a - b)
-    const pos = [], idx = [], doorFaces = []
+    const pos = [], idx = [], left = [], right = []
     for (const z of zs) {
       const end = Math.max(0, (Math.abs(z) - (length / 2 - .32)) / .32)
       const w = width / 2 * (1 - .08 * end), top = belt - .08 * end
@@ -287,17 +288,18 @@ export function buildStreetVehicle({ archetype, appearance = {}, silhouette: S, 
         if (detail && mid > seatBack && mid < dash) continue
       }
       const a = r * 9 + j, c = (r + 1) * 9 + j
-      const faces = driverDoor && j >= 5 && mid > latch && mid < hinge ? doorFaces : idx
+      const panel = driverDoor && mid > latch && mid < hinge
+      const faces = panel && j >= 5 ? left : panel && j < 3 ? right : idx
       faces.push(a, c, c + 1, a, c + 1, a + 1)
     }
     // Remapping the panels separately duplicates only the vertices on the
     // seam. An open door cannot stretch a triangle still bound to the car.
-    for (const faces of [idx, doorFaces]) {
+    for (const faces of [idx, left, right]) {
       if (!faces.length) continue
       const g = new THREE.BufferGeometry()
       g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(faces); g.computeVertexNormals()
       const panel = append(b, g, bodyColor, metal)
-      if (faces === doorFaces) onDoor(panel.start)
+      if (faces !== idx) onDoor(faces === left ? 1 : -1, panel.start)
     }
     // Close both ends of the shell, from the exact lower corners of
     // the terminal ring to behind the bumper. No detached side flaps.
@@ -333,8 +335,8 @@ export function buildStreetVehicle({ archetype, appearance = {}, silhouette: S, 
     // through the driver and would hide the lower half of the rim.
     box({ x: 0, y: sill + .04, z: (seatBack + dash) / 2,
       w: width * .84, d: dash - seatBack, h: .04, faces: ['up'] }, '#252d35')
-    if (driverDoor) box({ x: width * .45, y: sill + .04, z: (latch + hinge) / 2,
-      w: width * .08, d: hinge - latch, h: .08, faces: ['up', 'east'] }, '#303b46')
+    if (driverDoor) for (const side of [-1, 1]) box({ x: side * width * .45, y: sill + .04, z: (latch + hinge) / 2,
+      w: width * .08, d: hinge - latch, h: .08, faces: ['up', side > 0 ? 'east' : 'west'] }, '#303b46')
     for (const z of [seatBack, dash]) {
       box({ x: 0, y: (belt + sill) / 2 + .045, z, w: width * .84, d: .035, h: belt - sill,
         faces: ['up', z === dash ? 'north' : 'south'] }, '#303b46')
@@ -343,18 +345,19 @@ export function buildStreetVehicle({ archetype, appearance = {}, silhouette: S, 
     appendWheelLiners(b, S)
     // Seat backs are dark even when an empty car is seen against a bright sky.
     for (const side of [-1, 1]) {
-      if (side > 0 && driverDoor) {
+      if (driverDoor) {
+        const inside = side > 0 ? 'west' : 'east'
         const start = b.vertCount
         const bottom = 2 * wr + .07
-        box({ x: width * .448, y: (belt + bottom) / 2, z: (latch + hinge) / 2,
-          w: width * .066, h: belt - bottom, d: hinge - latch, faces: ['west', 'north', 'down'] }, '#303b46')
-        box({ x: width * .448, y: (sill + bottom) / 2, z: (latch + S.wheelbase / 2 - wr - .07) / 2,
-          w: width * .066, h: bottom - sill, d: S.wheelbase / 2 - wr - .07 - latch, faces: ['west', 'north', 'down'] }, '#303b46')
-        box({ x: width * .41, y: belt - .16, z: latch + .45, w: .066, h: .07, d: .51,
-          faces: ['up', 'west', 'north', 'south'] }, '#51595e')
-        box({ x: width * .407, y: belt - .083, z: latch + .52, w: .024, h: .026, d: .14,
-          faces: ['up', 'west', 'north', 'south'] }, '#a6adb0', chrome)
-        onDoor(start)
+        box({ x: side * width * .448, y: (belt + bottom) / 2, z: (latch + hinge) / 2,
+          w: width * .066, h: belt - bottom, d: hinge - latch, faces: [inside, 'north', 'down'] }, '#303b46')
+        box({ x: side * width * .448, y: (sill + bottom) / 2, z: (latch + S.wheelbase / 2 - wr - .07) / 2,
+          w: width * .066, h: bottom - sill, d: S.wheelbase / 2 - wr - .07 - latch, faces: [inside, 'north', 'down'] }, '#303b46')
+        box({ x: side * width * .41, y: belt - .16, z: latch + .45, w: .066, h: .07, d: .51,
+          faces: ['up', inside, 'north', 'south'] }, '#51595e')
+        box({ x: side * width * .407, y: belt - .083, z: latch + .52, w: .024, h: .026, d: .14,
+          faces: ['up', inside, 'north', 'south'] }, '#a6adb0', chrome)
+        onDoor(side, start)
       } else box({ x: side * width * .415, y: (belt + sill) / 2, z: (seatBack + dash) / 2,
         w: width * .01, h: belt - sill, d: dash - seatBack, faces: [side > 0 ? 'west' : 'east'] }, '#303b46')
       box({ x: side * driverSeat.x, y: belt, z: driverSeat.z - .21,
@@ -381,10 +384,10 @@ export function buildStreetVehicle({ archetype, appearance = {}, silhouette: S, 
       }
       const start = b.vertCount
       panel(b, side > 0 ? points.toReversed() : points, color, tile)
-      if (side > 0 && tile === glass && frontZ > roofFront - .1) onDoor(start)
+      if (tile === glass && frontZ > roofFront - .1) onDoor(side, start)
     }
     if (van || truck || pickup) {
-      const split = side > 0 && driverDoor ? latch : cabFront - Math.min(1.32, S.cabin.length - .12)
+      const split = driverDoor ? latch : cabFront - Math.min(1.32, S.cabin.length - .12)
       sidePanel(cabFront - .08, split, roofFront - .045, Math.max(roofRear + .045, split + .02), '#ffffff', glass)
       cabinRanges.push(range(b, () => sidePanel(split, cabRear + .02, Math.max(roofRear + .045, split + .02), roofRear + .01, roofColor, metal), roofColor))
     } else if (bus) {
@@ -394,19 +397,19 @@ export function buildStreetVehicle({ archetype, appearance = {}, silhouette: S, 
         sidePanel(f, r + .06, Math.min(roofFront - .025, f - .025), Math.max(roofRear + .025, r + .06), '#ffffff', glass)
       }
     } else {
-      const split = side > 0 && driverDoor ? latch : THREE.MathUtils.clamp(cabFront - (sport ? 1.15 : .97), roofRear + .15, roofFront - .15)
+      const split = driverDoor ? latch : THREE.MathUtils.clamp(cabFront - (sport ? 1.15 : .97), roofRear + .15, roofFront - .15)
       const post = Math.max(roofRear + .15, split)
       sidePanel(cabFront - .07, split + .035, roofFront - .05, post + .035, '#ffffff', glass)
       sidePanel(split - .035, cabRear + .09, post - .035, roofRear + .04, '#ffffff', glass)
       rod(b, v(side * (cabW + .012), belt + .03, split), v(side * (roofW + .025), roof - .075, post), .067, '#171e22', rubber)
     }
-    if (side > 0 && driverDoor) {
-      const strip = (a, z) => box({ x: cabW + .018, y: belt + .015, z: (a + z) / 2,
+    if (driverDoor) {
+      const strip = (a, z) => box({ x: side * (cabW + .018), y: belt + .015, z: (a + z) / 2,
         w: .026, h: .026, d: z - a, faces: ['up', 'east', 'west'] }, '#a6adb0', chrome)
       strip(cabRear + .02, latch)
       const start = b.vertCount
       strip(latch, hinge)
-      onDoor(start)
+      onDoor(side, start)
     } else rod(b, v(side * (cabW + .018), belt + .015, cabRear + .02), v(side * (cabW + .018), belt + .015, cabFront - .02), .026, '#a6adb0', chrome)
     if (detail) {
       // Door shut lines, recessed handles, mirror stems and housings remain
@@ -414,16 +417,16 @@ export function buildStreetVehicle({ archetype, appearance = {}, silhouette: S, 
       const doors = sport || pickup || truck ? [cabFront - .95] : [cabFront - .82, cabRear + .48]
       for (const [i, centre] of doors.entries()) {
         const start = b.vertCount
-        const z = !i && side > 0 && driverDoor ? latch + .2 : centre
+        const z = !i && driverDoor ? latch + .2 : centre
         box({ x: side * width * .495, y: belt - .08, z, w: .018, h: .026, d: .17 }, '#b3b9bd', chrome)
         box({ x: side * width * .496, y: belt - .3, z: z - .2, w: .007, h: .42, d: .012 }, '#3b4246', rubber)
-        if (!i && side > 0) onDoor(start)
+        if (!i) onDoor(side, start)
       }
       const mirror = b.vertCount
       rod(b, v(side * cabW, belt + .12, cabFront - .16), v(side * (width / 2 + .09), belt + .17, cabFront - .2), .044, '#292e32', rubber)
       hullRanges.push(range(b, () => round({ x: side * (width / 2 + .11), y: belt + .18, z: cabFront - .24, w: .19, h: .13, d: .27, r: .045 }), bodyColor))
       box({ x: side * (width / 2 + .115), y: belt + .18, z: cabFront - .382, w: .135, h: .085, d: .012 }, '#ffffff', glass)
-      if (side > 0) onDoor(mirror)
+      onDoor(side, mirror)
       rod(b, v(side * width * .49, .29, -S.wheelbase / 2 + wr + .09), v(side * width * .49, .29, S.wheelbase / 2 - wr - .09), .05, '#353d42', rubber)
     }
   }
@@ -461,7 +464,7 @@ export function buildStreetVehicle({ archetype, appearance = {}, silhouette: S, 
       if (detail) for (let i = 0; i < 10; i++) {
         const start = b.vertCount, z = cabRear + .22 + i * .1
         box({ x: side * width * .497, y: belt - .07, z, w: .018, h: .045, d: .058 }, '#29302d', rubber)
-        if (side > 0 && z > latch) onDoor(start)
+        if (z > latch) onDoor(side, start)
       }
     }
   }
@@ -555,6 +558,6 @@ export function buildStreetVehicle({ archetype, appearance = {}, silhouette: S, 
   // No alpha blob is embedded in the body: physical tire contact and the
   // renderer's cheap fallback shadow own grounding without translucent faces.
   const geometry = b.build()
-  return { geometry, driverSeat, driverDoor, apron, panes, windshield: front, paintRanges: { hull: hullRanges, cabin: cabinRanges }, wheels, lights: { head: heads, tail: tails }, bumpers, strobe, strobeB, strobeColors, roofHeight: roof,
+  return { geometry, driverSeat, driverDoor, passengerDoor, apron, panes, windshield: front, paintRanges: { hull: hullRanges, cabin: cabinRanges }, wheels, lights: { head: heads, tail: tails }, bumpers, strobe, strobeB, strobeColors, roofHeight: roof,
     basePositions: new Float32Array(geometry.attributes.position.array), baseNormals: new Float32Array(geometry.attributes.normal.array) }
 }

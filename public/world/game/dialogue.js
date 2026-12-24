@@ -116,6 +116,7 @@ function buildLine(source, options) {
   const speakerData = data.dialogue?.speakers?.[speaker] || null
   return {
     text,
+    speaker,
     label: source.label || speakerData?.label || options.label || 'RAFFI WORLD',
     accent: source.accent || speakerData?.accent || options.accent || '#39E6FF',
     delivery: source.delivery || options.delivery || 'caption',
@@ -231,15 +232,17 @@ export function isDialogueActive() {
 /**
  * A drill starts clean: passing street lines, on screen or waiting, give way
  * at once instead of following the player into the room. A line to read
- * stays, and a follow-up a dropped line carries still runs.
+ * stays, and a follow-up a dropped line carries still runs. Pass a speaker
+ * to retire only their lines when they leave.
  */
-export function clearPassingDialogue() {
+export function clearPassingDialogue(speaker) {
+  const drop = item => item && !item.blocking && (!speaker || item.speaker === speaker)
   const followUps = []
   for (const item of [current, ...queue]) {
-    if (item && !item.blocking && item.onComplete) followUps.push(item.onComplete)
+    if (drop(item) && item.onComplete) followUps.push(item.onComplete)
   }
-  queue = queue.filter((item) => item.blocking)
-  if (current && !current.blocking) {
+  queue = queue.filter(item => !drop(item))
+  if (drop(current)) {
     current = null
     showNext()
   }

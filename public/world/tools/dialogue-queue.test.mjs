@@ -103,6 +103,22 @@ test('vehicle tips name the live phone controls and keep keyboard instructions o
   }
 })
 
+test('a Slow Jam drop retires requests without cutting off anyone else or losing the next offer', () => {
+  let offers = 0
+  queueDialogue('m-escort-request', { substitutions: { station: 'FLIP SIDE' } })
+  queueDialogue([{ text: 'Next turn.' }])
+  queueDialogue(['m-escort-played', 'm-escort-request-2'])
+  assert.match(showing(), /FLIP SIDE/)
+  clearPassingDialogue('engineer')
+  queueDialogue('m-escort-win', { onComplete: () => offers++ })
+  assert.equal(showing(), 'Next turn.')
+  advanceDialogue()
+  assert.equal(showing(), data.dialogue.lines['m-escort-win'].text)
+  advanceDialogue()
+  assert.equal(offers, 1)
+  assert.equal(isDialogueActive(), false)
+})
+
 test('a drill starts clean: street lines give way, a line to read stays and follow-ups still run', () => {
   let rewarded = false
   queueDialogue('garage-choice', { duration: 5.5 })

@@ -158,6 +158,36 @@ async function check(browser, touch) {
       }
       await start.tap()
       await start.waitFor({ state: "detached" })
+      // The other round trip from a live World is through the apartment.
+      // Reuse this touch session so the city has already survived a hunt.
+      await page.setViewportSize({ width: 375, height: 629 })
+      await quest.getByRole("button", { name: "Leave hunt", exact: true }).tap()
+      await quest.waitFor({ state: "detached" })
+      await frame.waitForFunction(() => !window.RAFFI_WORLD.getState().paused)
+      const stoop = await frame.evaluate(async () => {
+        const { data } = await import("/world/engine/state.js")
+        const { apartmentEntrance } = await import("/world/gen/apartment.js")
+        const { x, z } = apartmentEntrance(data.world)
+        window.RAFFI_WORLD.teleport(x, z)
+        return { x, z }
+      })
+      await frame.locator("#interaction-label").filter({ hasText: /ENTER RAFFI’S APARTMENT/i }).waitFor()
+      await page.screenshot({ path: out + "/apartment-stoop.png", style: "#debug { display: none !important }" })
+      await frame.locator("#btn-action").tap()
+      const room = page.getByRole("dialog", { name: "Raffi’s room", exact: true })
+      const outside = room.getByRole("button", { name: "Outside", exact: true })
+      await outside.waitFor({ timeout: 60_000 })
+      const clock = () => frame.evaluate(async () => (await import("/world/engine/state.js")).state.time)
+      const stopped = await clock()
+      await page.screenshot({ path: out + "/apartment-inside.png" })
+      assert.equal(await clock(), stopped, "city clock ran inside the apartment")
+      await outside.tap()
+      await room.waitFor({ state: "detached" })
+      await frame.waitForFunction(async before => (await import("/world/engine/state.js")).state.time > before, stopped)
+      const { x, z } = await frame.evaluate(() => window.RAFFI_WORLD.getState().player)
+      assert.ok(Math.hypot(x - stoop.x, z - stoop.z) < .25, "Outside must return to the same steps")
+      assert.deepEqual(await frame.evaluate(() => window.RAFFI_WORLD.missionSnapshot().completed), ["deal-clock"])
+      pass("A tap on Willow Place opens the Zoom Out apartment. Outside resumes the same city and save")
       return
     }
     await start.click()

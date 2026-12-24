@@ -12,28 +12,22 @@ import * as THREE from 'three'
 const v = () => new THREE.Vector3()
 const FOOT_SPREAD = 0.11  // metres either side of the hips, at standing hip height 0.95 m
 
-export function createKnockdownPose(model) {
-  const bone = (name) => model.getObjectByName(name)
-  const spine = ['spine_01', 'spine_02', 'spine_03'].map(bone).filter(Boolean)
-  const head = bone('head')
-  const limb = (a, b, c) => ['l', 'r'].map((side) => ({ side, a: bone(a + side), b: bone(b + side), c: bone(c + side) })).filter((item) => item.a && item.b && item.c)
-  const legs = limb('thigh_', 'calf_', 'foot_')
-  const arms = limb('upperarm_', 'lowerarm_', 'hand_')
-  const touched = [...spine, head, ...legs.flatMap((leg) => [leg.a, leg.b]), ...arms.flatMap((arm) => [arm.a, arm.b])].filter(Boolean)
-  const a = v(), b = v(), c = v(), dir = v(), bend = v(), mid = v(), from = v(), to = v(), goal = v(), clip = v(), pole = v()
-  const delta = new THREE.Quaternion(), parent = new THREE.Quaternion()
-  let saved = null
+/** Shared with the hero's running stance. Keep the scratch space off the hot path. */
+export function createLimbSolver() {
+  const a = v(), b = v(), c = v(), dir = v(), bend = v(), mid = v(), from = v(), to = v(), root = v()
+  const delta = new THREE.Quaternion(), parent = new THREE.Quaternion(), inverse = new THREE.Quaternion()
 
   function aim(joint, child, point) {
     joint.getWorldPosition(a); child.getWorldPosition(b)
     from.copy(b).sub(a).normalize(); to.copy(point).sub(a).normalize(); delta.setFromUnitVectors(from, to)
     joint.parent.getWorldQuaternion(parent)
-    joint.quaternion.premultiply(parent.clone().invert().multiply(delta).multiply(parent))
+    joint.quaternion.premultiply(inverse.copy(parent).invert().multiply(delta).multiply(parent))
     joint.updateWorldMatrix(false, true)
   }
-  function solve(chain, point, bendToward, floor = -Infinity) {
+  return function solve(chain, point, bendToward, floor = -Infinity) {
     chain.a.getWorldPosition(a); chain.b.getWorldPosition(b); chain.c.getWorldPosition(c)
-    const root = a.clone(), l1 = a.distanceTo(b), l2 = b.distanceTo(c)
+    root.copy(a)
+    const l1 = a.distanceTo(b), l2 = b.distanceTo(c)
     const distance = Math.min(l1 + l2 - 0.0001, Math.max(0.05, root.distanceTo(point)))
     dir.copy(point).sub(root).normalize()
     bend.copy(bendToward).addScaledVector(dir, -bendToward.dot(dir))
@@ -45,6 +39,20 @@ export function createKnockdownPose(model) {
     aim(chain.a, chain.b, mid)
     aim(chain.b, chain.c, point)
   }
+}
+
+export function createKnockdownPose(model) {
+  const bone = (name) => model.getObjectByName(name)
+  const spine = ['spine_01', 'spine_02', 'spine_03'].map(bone).filter(Boolean)
+  const head = bone('head')
+  const limb = (a, b, c) => ['l', 'r'].map((side) => ({ side, a: bone(a + side), b: bone(b + side), c: bone(c + side) })).filter((item) => item.a && item.b && item.c)
+  const legs = limb('thigh_', 'calf_', 'foot_')
+  const arms = limb('upperarm_', 'lowerarm_', 'hand_')
+  const touched = [...spine, head, ...legs.flatMap((leg) => [leg.a, leg.b]), ...arms.flatMap((arm) => [arm.a, arm.b])].filter(Boolean)
+  const goal = v(), clip = v(), pole = v()
+  const solve = createLimbSolver()
+  let saved = null
+
   /** A point on the ground frame: `out` to the side, `up`, `forward`, all in hip heights. */
   function onGround(out, frame, sideways, up, forward) {
     return out.copy(frame.origin)
@@ -89,8 +97,11 @@ export function createKnockdownPose(model) {
           onGround(goal, frame, sign * out, up, forward)
           arm.c.getWorldPosition(clip)
           goal.lerpVectors(clip, goal, grip)
-          // Elbows out and back from the body.
-          pole.set(sign * 0.8, -0.5, -0.35).transformDirection(model.matrixWorld)
+          // A jumping hand sweeps past the outward brace direction.
+          // Guide the elbow behind it so the forearm cannot flip sides.
+          if (pose.phase === 'jump') pole.set(sign * .25, -.55, -1)
+          else pole.set(sign * .8, -.5, -.35)
+          pole.transformDirection(model.matrixWorld)
           // Leave room for the sleeve when the elbow braces on the ground.
           solve(arm, goal, pole, frame.origin.y + frame.hip * .05)
         }

@@ -155,7 +155,8 @@ export function settleChassis(v, world, dt) {
   // suspension compression before raising the whole body.
   const y = Math.max((fl + fr + rl + rr) * .25, Math.max(fl + rr, fr + rl) * .5 - .06)
     + radius * (1 - vertical * Math.cos(roll))
-  const response = 1 - Math.exp(-32 * dt)
+  // As with the suspension, a zero step plants a parked car immediately.
+  const response = dt === 0 ? 1 : 1 - Math.exp(-32 * dt)
   const approach = (current, target) => {
     if (current == null || Math.abs(current - target) < .0001) return target
     return current + (target - current) * response

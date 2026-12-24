@@ -1,11 +1,21 @@
-/** Add just the upper body's response to the stride. The skinned clips retain
- * the pelvis, both feet, contact times and the entire ground trajectory. */
+/** Layer a planted stance and arm swing on the skinned locomotion clips. */
 import * as THREE from 'three'
+import { createLimbSolver } from './knockdown-pose.js'
 
 const unit = x => Math.min(1, Math.max(0, x))
 
 export function createGaitPose(model) {
   const inverseRoot = model.getWorldQuaternion(new THREE.Quaternion()).invert()
+  const solve = createLimbSolver()
+  const legs = ['l', 'r'].map(side => {
+    const a = model.getObjectByName('thigh_' + side), b = model.getObjectByName('calf_' + side), c = model.getObjectByName('foot_' + side)
+    if (!a || !b || !c) return null
+    return { a, b, c, thigh: new THREE.Quaternion(), knee: new THREE.Quaternion(), foot: new THREE.Quaternion(),
+      flat: c.getWorldQuaternion(new THREE.Quaternion()).premultiply(inverseRoot) }
+  })
+  const goal = new THREE.Vector3(), pole = new THREE.Vector3(), clip = new THREE.Vector3()
+  const heading = new THREE.Quaternion(), ankle = new THREE.Quaternion(), parent = new THREE.Quaternion()
+  let planted = null
   const joints = []
   // The two arms have different local axes. Cache each parent frame at bind
   // time so the same pitch moves both sleeves in the direction of travel.
@@ -32,12 +42,47 @@ export function createGaitPose(model) {
   let applied = false
   return {
     restore() {
+      if (planted) {
+        planted.a.quaternion.copy(planted.thigh)
+        planted.b.quaternion.copy(planted.knee)
+        planted.c.quaternion.copy(planted.foot)
+        planted = null
+      }
       if (!applied) return
       for (let i = 0; i < joints.length; i++) {
         const slot = joints[i]
         slot.bone.quaternion.copy(slot.clip)
       }
       applied = false
+    },
+    // The two running clips pass over the support shoe at .11 and .61.
+    // Match its backward travel to the ground during contact, then ease
+    // back into the authored toe-off and leave the swing leg entirely free.
+    plant(phase, distance, weight, floor) {
+      const t = (phase + .14) % .5 - .25
+      const fade = unit((Math.abs(t) - .065) / .11)
+      const plant = weight * (1 - fade * fade * (3 - 2 * fade))
+      const left = phase < .36 || phase > .86
+      const leg = legs[left ? 0 : 1]
+      if (!leg || !(plant > 0)) return
+      planted = leg
+      leg.thigh.copy(leg.a.quaternion)
+      leg.knee.copy(leg.b.quaternion)
+      leg.foot.copy(leg.c.quaternion)
+      model.getWorldQuaternion(heading)
+      angles.setFromQuaternion(heading, 'YXZ')
+      heading.setFromEuler(angles.set(0, angles.y, 0))
+      pole.set(0, 0, 1).applyQuaternion(heading)
+      model.getWorldPosition(goal)
+      goal.x += (left ? .1 : -.1) * pole.z
+      goal.z -= (left ? .1 : -.1) * pole.x
+      goal.y = floor + .104
+      goal.addScaledVector(pole, -.025 - t * distance)
+      leg.c.getWorldPosition(clip)
+      goal.lerpVectors(clip, goal, plant)
+      leg.c.getWorldQuaternion(ankle).slerp(heading.multiply(leg.flat), plant)
+      solve(leg, goal, pole)
+      leg.c.quaternion.copy(leg.b.getWorldQuaternion(parent).invert().multiply(ankle))
     },
     update(phase, speed, stride, weight) {
       const amount = unit((speed - .15) / 1.2) * weight
@@ -63,8 +108,8 @@ export function createGaitPose(model) {
       for (let i = 0; i < arms.length; i++) {
         const arm = arms[i], side = i ? -1 : 1
         const arc = amount * side * (1 + side * (.04 + .085 * variation))
-        turn(arm.shoulder, arc * (.335 * walk * swing + .074 * run * transfer), 0, -side * amount * (.046 + .07 * run))
-        turn(arm.elbow, arc * (.078 * lag * walk - .12 * run * transfer) - amount * (.054 + .095 * run), 0, 0)
+        turn(arm.shoulder, arc * (.335 * walk * swing + run * (.074 * transfer + .135 * heel)), 0, -side * amount * (.046 + .32 * run))
+        turn(arm.elbow, arc * (.078 * lag * walk - .12 * run * transfer) - amount * (.054 + .095 * run), -side * amount * .25 * run, 0)
         turn(arm.wrist, -arc * .085 * transfer, arc * .052 * lag, 0)
       }
     },

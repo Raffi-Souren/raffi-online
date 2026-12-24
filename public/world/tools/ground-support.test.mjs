@@ -576,3 +576,100 @@ test('the Willow Place canopy leaves the sidewalk open and the chase camera on t
     }
   }
 })
+
+test('Slow Jam and Blackout loaners sit on the actual curb before entry, on the first tick and after exit', async t => {
+  initPlayer()
+  t.after(() => { delete globalThis.document })
+  globalThis.document = { getElementById: () => null }
+  const { initMissions, startMissionById, restoreMissionProgress } = await import('../game/missions.js')
+  const { spawnVehicle } = await import('../game/player.js')
+  Object.assign(runtime, data)
+  for (const name of ['missions', 'dialogue', 'radio', 'field-notes']) runtime[name] = read(name)
+  const yards = data.world.districts.find(d => d.id === 'yards')
+  const yard = buildDistrict(yards, { data, atlas, graph, materials: new Proxy({}, { get: () => material }) })
+  yard.group.updateMatrixWorld(true)
+  const collision = new CollisionWorld()
+  collision.addAll([...colliders, ...yard.colliders])
+  const rides = []
+  initMissions({ scene: new THREE.Scene(), vehicles: rides, collision, spawnVehicle, atlas, materials: { alpha: material, actor: material } })
+
+  for (const [id, street] of [['escort', yard.group], ['blackout', group]]) {
+    assert.ok(startMissionById(id))
+    const [ride] = rides
+    const { mesh } = ride
+    const checkTires = () => {
+      mesh.updateMatrixWorld()
+      for (const { wheels, geometry } of mesh.userData.vehicleLods) for (const { pivot, start, end } of wheels) {
+        const point = new THREE.Vector3().copy(pivot).applyMatrix4(mesh.matrixWorld)
+        const ray = new THREE.Raycaster(point, new THREE.Vector3(0, -1, 0))
+        const ground = ray.intersectObject(street, true)[0].point.y
+        let bottom = Infinity
+        for (let i = start; i < end; i++) {
+          point.fromBufferAttribute(geometry.attributes.position, i).applyMatrix4(mesh.matrixWorld)
+          bottom = Math.min(bottom, point.y)
+        }
+        assert.ok(Math.abs(bottom - ground) < .01, id + ' tire at ' + bottom + ' m over a surface at ' + ground + ' m')
+      }
+    }
+    checkTires()
+    const { y, groundPitch, groundRoll } = ride
+    assert.ok(enterVehicle(ride))
+    updatePlayer(1 / 60, { ...gas, throttle: 0, move: { x: 0, y: 0 } }, collision, 0)
+    close(ride.y, y)
+    close(ride.groundPitch, groundPitch)
+    close(ride.groundRoll, groundRoll)
+    checkTires()
+    assert.ok(exitVehicle(collision))
+    checkTires()
+    restoreMissionProgress({ completed: [] })
+  }
+})
+
+test('Slow Jam hands the seated engineer to the sidewalk at the actual Heights drop', async t => {
+  initPlayer()
+  globalThis.document = { getElementById: () => null }
+  t.after(() => { delete globalThis.document })
+  const { initMissions, restoreMissionProgress, startMissionById, updateMissions, missionSnapshot } = await import('../game/missions.js')
+  const { advanceDialogue, dismissDialogue, queueDialogue } = await import('../game/dialogue.js')
+  const { spawnVehicle } = await import('../game/player.js')
+  Object.assign(runtime, data)
+  for (const name of ['missions', 'dialogue', 'radio', 'field-notes']) runtime[name] = read(name)
+  const scene = new THREE.Scene(), rides = []
+  initMissions({ scene, vehicles: rides, collision: streets, spawnVehicle, atlas, materials: { alpha: material, actor: material } })
+  t.after(dismissDialogue)
+  restoreMissionProgress({ completed: ['deal-clock', 'crate-dig', 'set-time', 'cold-boot', 'shootout', 'yard-run'] })
+  assert.ok(startMissionById('escort'))
+  advanceDialogue()
+  advanceDialogue()
+  const ride = rides[0], { mesh } = ride
+  const [stop] = runtime.missions.missions.find(m => m.id === 'escort').objectives
+  assert.ok(enterVehicle(ride))
+  function arrive({ x, z }, speed) {
+    Object.assign(state.player, { x, z, speed })
+    Object.assign(ride, { x, z, speed })
+    settleChassis(ride, streets, 0)
+    mesh.position.set(x, ride.y, z)
+    mesh.rotation.set(ride.groundPitch, ride.yaw, ride.groundRoll, 'YXZ')
+    updateMissions(1 / 60)
+  }
+  arrive(stop.from, 0)
+  assert.ok(mesh.getObjectByName('escort-passenger'))
+  queueDialogue('m-escort-request', { substitutions: { station: 'FLIP SIDE' } })
+  arrive(stop.to, 6)
+  assert.ok(missionSnapshot().completed.includes('escort'))
+  advanceDialogue()
+  advanceDialogue()
+  assert.equal(missionSnapshot().offered, 'blackout', 'only the goodbye stands between the drop and the next job')
+  assert.ok(mesh.getObjectByName('escort-passenger'), 'stay seated until stationary')
+  arrive(stop.to, 0)
+  for (let i = 1; i < 36; i++) updateMissions(1 / 60)
+  assert.ok(mesh.userData.passengerDoor.angle > 1)
+  assert.equal(mesh.getObjectByName('escort-passenger'), undefined)
+  const engineer = scene.getObjectByName('leaving-engineer')
+  assert.ok(engineer?.visible)
+  const landed = engineer.position.clone()
+  for (let i = 0; i < 150; i++) updateMissions(1 / 60)
+  assert.equal(mesh.userData.passengerDoor.angle, 0)
+  assert.ok(engineer.position.distanceTo(landed) > 1, 'an open path away from the door')
+  exitVehicle(streets)
+})

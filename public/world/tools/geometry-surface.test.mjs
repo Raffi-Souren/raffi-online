@@ -242,6 +242,43 @@ test('brownstone distance detail preserves every near triangle, surface attribut
   for (const material of Object.values(materials)) material.dispose()
 })
 
+test('one Willow Place nameplate faces the reachable apartment steps, clear of the spawn', async () => {
+  const { buildDistrict } = await import('../gen/world.js')
+  const { CollisionWorld, moveCircle } = await import('../engine/physics.js')
+  const world = load('world')
+  const tiles = { ...atlas, signSources: [], lightSources: [] }
+  const materials = { opaque: new THREE.MeshBasicMaterial(), emissive: new THREE.MeshBasicMaterial(), alpha: new THREE.MeshBasicMaterial() }
+  const { group, colliders } = buildDistrict(world.districts.find(d => d.id === 'heights'), {
+    data: { world, blocks, props }, atlas: tiles, graph: buildRoadGraph(world), materials,
+  })
+  const plates = tiles.signSources.filter(sign => sign.text === 'RAFFI')
+  assert.equal(plates.length, 1)
+  const [plate] = plates
+  const { apartmentEntrance } = await import('../gen/apartment.js')
+  const home = apartmentEntrance(world)
+  assert.equal(home.x, plate.x)
+  const street = new CollisionWorld()
+  street.addAll(colliders)
+  const { x, z } = world.spawn
+  const approach = moveCircle(street, x, z, home.x - x, home.z - z, .45)
+  assert.equal(approach.hit, false)
+  assert.equal(approach.y, .221)
+  const stoop = moveCircle(street, home.x, home.z, 0, -2.25, .45)
+  assert.equal(stoop.hit, false)
+  assert.equal(stoop.y, 1.02)
+  group.updateMatrixWorld(true)
+  // The canvas sign is added after assembly. Its brass backing should be
+  // the first solid surface, just behind the lettering from both views.
+  for (const from of [world.spawn, home]) {
+    const eye = new THREE.Vector3(from.x, 1.85, from.z)
+    const aim = new THREE.Vector3().copy(plate).sub(eye)
+    const distance = aim.length()
+    const [hit] = new THREE.Raycaster(eye, aim.normalize()).intersectObject(group)
+    assert.ok(hit.distance > distance && hit.distance < distance + .02)
+    assert.ok(hit.face.normal.z > .99)
+  }
+})
+
 test('opaque emission partitions without changing its material, triangles or alpha ordering', () => {
   const set = makeBuilderSet({}, atlas)
   for (const x of [-180, 0, 180]) set.emissive.box({ x, y: 3, w: .5, h: .05, d: .2, color: '#ff8844', emissive: true })

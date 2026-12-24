@@ -31,6 +31,14 @@ export const CHANGE_KINDS: Record<ChangeKind, { mark: string; label: string }> =
 
 export const CHANGELOG: readonly ChangeDay[] = [
   {
+    date: "2026-12-24",
+    changes: [
+      { kind: "new", text: "Look for RAFFI on the blue door on Willow Place. Step into the Zoom Out apartment and choose Outside to come back to the same stoop.", open: "world" },
+      { kind: "fix", text: "In Slow Jam, the hatchback sits on all four tires. Pull over at the drop with room on the right and the engineer opens the door and walks away.", open: "world" },
+      { kind: "tweak", text: "Raf plants his feet when a briefing starts, lands each running stride and keeps his wrists steady through a jump.", open: "world" },
+    ],
+  },
+  {
     date: "2026-12-23",
     changes: [
       { kind: "fix", text: "Retry always gives you the race back. Wreck the car or pick up Heat and one tap puts you on the line again, patched up and with nobody after you.", open: "world" },

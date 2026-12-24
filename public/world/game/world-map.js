@@ -7,14 +7,14 @@ import { getWaypoint, setWaypoint, setObjective } from './hud.js'
 let graph, root, canvas, context, notice, places = [], onClose
 const COLORS = { heights: '#a98360', downtown: '#7397aa', strip: '#bb718c', yards: '#ac8860', bowl: '#769c85' }
 
-export function initWorldMap(roadGraph, close) {
+export function initWorldMap(roadGraph, close, apartment = null) {
   graph = roadGraph
   onClose = close
   root = document.getElementById('world-map')
   canvas = document.getElementById('world-map-canvas')
   context = canvas.getContext('2d')
   notice = document.getElementById('world-map-notice')
-  places = mapPlaces(data.world)
+  places = mapPlaces(data.world, apartment)
   places.push({ ...LOFT.starts.stairs, kind: 'loft', label: 'Blue Loft' })
   const list = document.getElementById('world-map-places')
   for (const place of places) {

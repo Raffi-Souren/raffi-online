@@ -12,6 +12,8 @@ const { makeVehicle } = await import('../gen/vehicles.js')
 const { updatePassenger, clearPassenger } = await import('../game/passenger.js')
 const vehicles = JSON.parse(fs.readFileSync(new URL('../data/vehicles.json', import.meta.url)))
 const npcs = JSON.parse(fs.readFileSync(new URL('../data/npcs.json', import.meta.url)))
+const { data } = await import('../engine/state.js')
+data.npcs = npcs
 const atlas = { uv: () => ({ u0: 0, v0: 0, u1: 1, v1: 1 }), uvAt: (_, u, v) => [u, v] }
 const material = new THREE.MeshStandardMaterial({ vertexColors: true })
 
@@ -69,4 +71,79 @@ test('Parking and changing cars leaves one passenger in the original ride until 
   assert.deepEqual(person.position.toArray(), [540, 0, 20])
   clearPassenger(person)
   assert.equal(disposed, 1)
+})
+
+test('a drive-through keeps the engineer in the original ride until a safe stop, then leaves one walker', async () => {
+  const { beginDropOff } = await import('../game/passenger.js')
+  const { CollisionWorld } = await import('../engine/physics.js')
+  const { person, mesh, ride, rider, deps } = pickup('compact')
+  const world = deps.collision = new CollisionWorld()
+  ride.speed = 18
+  mesh.position.set(-450, .22, -190)
+  world.add({ type: 'ramp', x: -450, z: -190, w: 12, h: 0, d: 12, baseHeight: .22 })
+  const exit = beginDropOff(person, ride, deps)
+  const step = n => { for (let i = 0; i < n; i++) assert.ok(exit.update(1 / 60)) }
+  step(60)
+  assert.equal(rider.parent, mesh)
+  assert.equal(mesh.userData.passengerDoor.angle, 0)
+  ride.speed = 0
+  const parked = new THREE.Object3D()
+  parked.position.set(-452, .22, -190)
+  parked.userData = { width: 1.8, length: 4.4 }
+  deps.scene.add(parked)
+  step(60)
+  assert.equal(rider.parent, mesh, 'a car beside the door blocks the exit')
+  parked.removeFromParent()
+  step(23)
+  assert.ok(mesh.userData.passengerDoor.angle > 1.2)
+  step(60)
+  assert.equal(rider.parent, null)
+  assert.equal(mesh.userData.passengerDoor.angle, 0)
+  const walker = deps.scene.getObjectByName('leaving-engineer')
+  assert.ok(walker.position.x < mesh.position.x - mesh.userData.width / 2)
+  assert.ok(Math.abs(walker.position.y - .22) < .01, 'standing on the raised paving')
+  const landed = walker.position.clone()
+  step(90)
+  assert.ok(walker.position.distanceTo(landed) > 1.6, 'walks away from the door')
+  let done = false
+  for (let i = 0; i < 180 && !done; i++) done = !exit.update(1 / 60)
+  assert.ok(done, 'the presentation finishes without another job')
+  exit.dispose()
+  assert.deepEqual(deps.scene.children, [mesh])
+})
+
+test('a reset can release either a passing or departing engineer without leaving an open door', async () => {
+  const { beginDropOff } = await import('../game/passenger.js')
+  const { CollisionWorld } = await import('../engine/physics.js')
+  for (const speed of [0, 13]) {
+    const { person, mesh, ride, deps } = pickup('compact')
+    ride.speed = speed
+    deps.collision = new CollisionWorld()
+    let disposed = 0
+    person.geometry.addEventListener('dispose', () => disposed++)
+    const exit = beginDropOff(person, ride, deps)
+    for (let i = 0; i < 25; i++) exit.update(1 / 60)
+    exit.dispose()
+    assert.equal(disposed, 1)
+    assert.equal(mesh.userData.passengerDoor.angle, 0)
+    assert.equal(mesh.getObjectByName('escort-passenger'), undefined)
+    assert.deepEqual(deps.scene.children, [mesh])
+  }
+})
+
+test('no stop never strands a passenger in the car after the presentation window', async () => {
+  const { beginDropOff } = await import('../game/passenger.js')
+  const { CollisionWorld } = await import('../engine/physics.js')
+  const { person, mesh, ride, deps } = pickup('compact')
+  ride.speed = -8
+  deps.collision = new CollisionWorld()
+  const exit = beginDropOff(person, ride, deps)
+  assert.equal(exit.update(0), true)
+  for (let i = 0; i < 11 * 60; i++) assert.ok(exit.update(1 / 60))
+  for (let i = 0; i < 60; i++) exit.update(1 / 60)
+  assert.equal(exit.update(1 / 60), false)
+  exit.dispose()
+  assert.equal(mesh.userData.passengerDoor.angle, 0)
+  assert.equal(mesh.getObjectByName('escort-passenger'), undefined)
+  assert.equal(deps.scene.getObjectByName('leaving-engineer'), undefined)
 })
