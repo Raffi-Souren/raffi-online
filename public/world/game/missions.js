@@ -761,6 +761,8 @@ function completeMission(line) {
 
 function teardownRun() {
   const mission = run?.mission
+  // Don't let a last-second station request follow the engineer out of the car.
+  if (run?.escort) clearPassingDialogue('engineer')
   clearPickups()
   clearSensors()
   if (isSetTimeOpen()) closeSetTime()

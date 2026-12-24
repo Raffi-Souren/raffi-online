@@ -962,6 +962,7 @@ try {
 
   // Stop this time. The full run above still crosses the finish at speed.
   await driveTo(page, escort.to, 0)
+  assert.doesNotMatch(await page.locator('#subtitle-text').textContent(), /Put on |One more\. Find /, 'station request followed the passenger out')
   await page.evaluate(async () => {
     const { cam, setCameraMode } = await import('/world/engine/camera.js')
     const { player } = await import('/world/game/player.js')
@@ -978,7 +979,9 @@ try {
   await photo('drop')
   await page.waitForFunction(async () => {
     const { player } = await import('/world/game/player.js')
+    const walker = player.group.parent.getObjectByName('leaving-engineer')
     return player.vehicle.mesh.userData.passengerDoor.angle === 0
+      && walker?.position.distanceTo(player.vehicle.mesh.position) > 2.5
   })
   await frames(page, 3)
   await photo('walking')
