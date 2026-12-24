@@ -22,12 +22,13 @@ function streetPrint(activityId, role, item, hash) {
 }
 
 export function residentStyle({ npcId, appearanceSeed, appearanceId, conversationCharacter, activityId, activityRole, carriedItem, outfit }) {
-  // A regular's own clothes: the garment tinted by a linear `dye`, and their build.
-  if (outfit) return { ...ORIGINAL, ...outfit }
-  // Keep the player's custom clothes and recurring hosts exactly as dressed.
-  if (appearanceId || conversationCharacter || !/^npc-\d+$/.test(npcId)) return ORIGINAL
   let hash = 2166136261
   for (const letter of String(appearanceSeed || npcId)) hash = Math.imul(hash ^ letter.charCodeAt(0), 16777619) >>> 0
+  const phase = (hash >>> 10) % 628 * .01
+  // A regular's own clothes: the garment tinted by a linear `dye`, and their build.
+  if (outfit) return { ...ORIGINAL, phase, ...outfit }
+  // Keep the player's custom clothes and recurring hosts exactly as dressed.
+  if (appearanceId || conversationCharacter || !/^npc-\d+$/.test(npcId)) return { ...ORIGINAL, phase }
   const activity = carriedItem ? null
     : ['willow-stroll', 'waterfront-walk'].includes(activityId) ? 'walk-dog'
     : ['willow-neighbor', 'waterfront-friend'].includes(activityId) ? 'phone'
@@ -35,7 +36,7 @@ export function residentStyle({ npcId, appearanceSeed, appearanceId, conversatio
   return {
     print: streetPrint(activityId, activityRole, carriedItem, hash),
     width: .96 + hash % 9 * .01, depth: .97 + hash % 7 * .01,
-    dye: DYES[hash % DYES.length], phase: (hash >>> 10) % 628 * .01, activity,
+    dye: DYES[hash % DYES.length], phase, activity,
   }
 }
 

@@ -88,6 +88,9 @@ export async function prepareUrbanSurfaces(atlas, tier) {
   // read coverage from the existing atlas instead, in both city shaders.
   entries.push({ names: ['crosswalk'], slot: 1, tint: [1, 1, 0] })
   entries.push({ names: ['sidewalk'], slot: 2, tint: [1, 1, 1] })
+  // Same aggregate and normal as the walk. A zero blue tint flags the
+  // lighter cut edge, just as it flags lane paint on the asphalt layer.
+  entries.push({ names: ['curb'], slot: 2, tint: [1, 1, 0] })
   entries.push({ names: ['cobble'], slot: 3, tint: [1, 1, 1] })
   for (const entry of entries) for (const name of entry.names) {
     const rect = atlas.uv(name)
@@ -162,6 +165,45 @@ export function applyUrbanSurfaceShader(shader, surfaces) {
     vec4 urbanMaterial;
     vec3 urbanTangent;
     vec3 urbanBitangent;
+    float stoneSeed(vec2 cell) {
+      vec3 p = fract(cell.xyx * vec3(.1031, .11369, .13787));
+      p += dot(p, p.yzx + 19.19);
+      return fract((p.x + p.y) * p.z);
+    }
+    // The source tile is six bricks wide by sixteen courses. Key the
+    // firing colour to individual bricks, with brighter lime on the base
+    // courses where moisture evaporates. Preserve the photographed mortar.
+    vec3 weatherBrick(vec3 rgb, vec2 uv, float height, float detail) {
+      vec2 bond = uv * vec2(6.0, 16.0);
+      float row = floor(bond.y);
+      float fired = stoneSeed(vec2(floor(bond.x + .5 * mod(row, 2.0)), row)) - .5;
+      float dust = 1.0 - smoothstep(.12, 1.3 + .29 * sin(uv.x * 3.1), height);
+      float salt = smoothstep(.10, .34, rgb.g) * dust;
+      vec3 stain = vec3(1.0) + fired * vec3(.29, .23, .19) - vec3(.19, .13, .10) * dust;
+      return rgb * mix(vec3(1.0), stain, detail) + vec3(.060, .053, .044) * (detail * salt);
+    }
+    // Expansion joints align with every sixth small paving stone in the
+    // scan. Fade their contrast before the line falls below a screen pixel.
+    vec3 streetStone(vec3 rgb, vec2 uv, bool curb, float height, float detail, float footprint) {
+      vec2 slab = uv * (curb ? .6 : 1.0);
+      vec2 edge = abs(fract(slab + .5) - .5);
+      float gap = min(edge.x, edge.y);
+      float grain = stoneSeed(floor(slab));
+      float wear = clamp((rgb.g - .18) * 4.6, -.5, .5);
+      float joint = 1.0 - smoothstep(.002, .011 + footprint * .45, gap);
+      joint *= 1.0 - smoothstep(.006, .045, footprint);
+      float repair = .94 + .14 * grain;
+      if (curb) {
+        // Winter grit stains the gutter. Scuffs break up the polished lip.
+        float lip = smoothstep(.155, .218, height);
+        float chips = stoneSeed(floor(uv * 15.0));
+        repair *= mix(.63, 1.33, lip) + .31 * wear + .26 * (chips - .5);
+        rgb *= vec3(1.06, 1.04, 1.0);
+      } else {
+        repair += .17 * wear;
+      }
+      return rgb * (1.0 + (repair - 1.0 - .43 * joint) * detail);
+    }
     vec4 urbanSample(highp sampler2DArray channel) {
       return texture(channel, vec3(urbanUV, urbanSlot));
     }
@@ -183,9 +225,16 @@ export function applyUrbanSurfaceShader(shader, surfaces) {
       urbanBitangent = vec3(0.0, 1.0, 0.0);
     }
     urbanUV = vec2(dot(vSurfaceWorld, urbanTangent), dot(vSurfaceWorld, urbanBitangent)) / urbanScale;
+    vec2 texel = fwidth(urbanUV);
     if (urbanMaterial.r > 0.1) {
       vec3 albedo = diffuse * urbanSample(uSurfaceAlbedo).rgb;
-      if (urbanSlot == 1.0 && urbanMaterial.a == 0.0) {
+      float footprint = max(texel.x, texel.y);
+      float detail = 1.0 - smoothstep(.035, .15, footprint);
+      if (urbanSlot == 2.0) {
+        diffuseColor.rgb = streetStone(albedo, urbanUV, urbanMaterial.a == 0.0, vSurfaceWorld.y, detail, footprint);
+      } else if (urbanSlot == 0.0) {
+        diffuseColor.rgb = weatherBrick(albedo, urbanUV, vSurfaceWorld.y, detail) * urbanMaterial.gba;
+      } else if (urbanSlot == 1.0 && urbanMaterial.a == 0.0) {
         // The city map already contains the baked mask here. Keep the road's
         // world-space aggregate, wetness and normals underneath the paint.
         diffuseColor.rgb = mix(albedo, vec3(.74, .72, .65), diffuseColor.r);

@@ -25,6 +25,14 @@ const tuning = {
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v))
 
+// Stop the road impulse after 5 cm of travel without clamping away the
+// driver's existing brake dive, cornering loads or bumper clearance.
+function overLip(angle, previous, road, halfSpan) {
+  if (previous === undefined || previous === road) return angle
+  const stop = .05 / halfSpan
+  return clamp(angle + .5 * (previous - road), Math.min(angle, -stop), Math.max(angle, stop))
+}
+
 export function createSuspension(id, silhouette, length = silhouette.length, apron = .23) {
   const [hz, damping, dive, lean] = tuning[id] || tuning.sedan
   return {
@@ -32,7 +40,8 @@ export function createSuspension(id, silhouette, length = silhouette.length, apr
     halfTrack: silhouette.trackWidth / 2, halfBase: silhouette.wheelbase / 2, radius: silhouette.wheelRadius,
     halfLength: length / 2, apron,
     pitch: 0, roll: 0, heave: 0, pitchRate: 0, rollRate: 0, heaveRate: 0,
-    lastY: undefined, lastSpeed: undefined, travel: [0, 0, 0, 0], steer: 0, split: 0,
+    lastY: undefined, lastSpeed: undefined, lastPitch: undefined, lastRoll: undefined,
+    travel: [0, 0, 0, 0], steer: 0, split: 0,
   }
 }
 
@@ -40,6 +49,7 @@ export function createSuspension(id, silhouette, length = silhouette.length, apr
 export function stepSuspension(s, dt, speed, steer, ride) {
   const { halfTrack, halfBase, radius, halfLength } = s
   const y = ride?.y ?? 0
+  const pitch = ride?.groundPitch ?? 0, roll = ride?.groundRoll ?? 0
   const rack = dt > 0 ? ride?.steeringAngle ?? steer * .5 : 0
   // Separate inner and outer road wheels aim at a common turning centre.
   // Positive steer points toward local +X, the left seat.
@@ -61,6 +71,10 @@ export function stepSuspension(s, dt, speed, steer, ride) {
       s[angle] = goal + x * cos + (v + decay * x) * sin
       s[rate] = v * cos - (decay * v + s.omega ** 2 * x) * sin
     }
+    // When just one axle or one side climbs the curb, the hubs follow the
+    // road first. Let the driver feel the chassis catch up on its own springs.
+    s.pitch = overLip(s.pitch, s.lastPitch, pitch, halfBase)
+    s.roll = overLip(s.roll, s.lastRoll, roll, halfTrack)
     // +Z is forward. Positive pitch lowers the nose, positive roll lifts
     // the left sill. The body lags the upward motion of a rising road.
     // Taking torque off the driveline briefly loads the front springs.
@@ -74,10 +88,11 @@ export function stepSuspension(s, dt, speed, steer, ride) {
   }
   s.lastY = y
   s.lastSpeed = speed
+  s.lastPitch = pitch
+  s.lastRoll = roll
 
   // Solve hub height along the chassis up vector in YXZ order. A tire
   // drops out at full extension if a lip or the opposite axle holds it up.
-  const pitch = ride?.groundPitch ?? 0, roll = ride?.groundRoll ?? 0
   const vertical = Math.cos(pitch) * Math.cos(roll)
   const side = halfTrack * Math.sin(roll) * Math.cos(pitch), end = halfBase * Math.sin(pitch)
   const rest = y + radius * (vertical - 1)

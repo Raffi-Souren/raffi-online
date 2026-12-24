@@ -15,7 +15,7 @@ const traffic = JSON.parse(await fs.readFile(new URL('data/traffic.json', root))
 const atlas = { uv: () => ({ u0: 0, v0: 0, u1: 1, v1: 1 }), uvAt: (_, u, v) => [u, v] }
 const sha = bytes => crypto.createHash('sha256').update(bytes).digest('hex')
 const sources = []
-for (const path of ['gen/vehicle-kit.js', 'gen/traffic-cabins.js', 'gen/vehicles.js', 'gen/atlas.js', 'engine/actor-batching.js', 'engine/driver-handoff.js', 'engine/audio-core.js', 'data/vehicles.json', 'data/traffic.json']) {
+for (const path of ['gen/vehicle-kit.js', 'gen/traffic-cabins.js', 'gen/vehicles.js', 'gen/atlas.js', 'engine/actor-batching.js', 'engine/vehicle-finish.js', 'engine/suspension-core.js', 'engine/driver-handoff.js', 'engine/audio-core.js', 'data/vehicles.json', 'data/traffic.json']) {
   const file = await fs.readFile(new URL(path, root))
   sources.push({ path, bytes: file.length, sha256: sha(file) })
 }
@@ -39,7 +39,8 @@ const manifest = {
   fleet: { traffic: traffic.archetypes, parkedFirstPass: data.parked.curated, rareTrackWeight: data.archetypes['track-coupe'].weight },
   presentation: ['Instanced seated residents with individual palettes, grips fitted to the wheel and heads that follow turns',
     'Hinged driver and passenger doors with attached glazing, trim and mirrors in the near mesh',
-    'Curved body panels with open wheel arches', 'Separate sloped glazing, pillars and roof', 'Recessed grille, lights, door handles and mirrors',
+    'Flared wheel arches with inner returns and suspension travel over curbs',
+    'Curved window highlights and damage-aware paint finish', 'Recessed grille, lights, door handles and mirrors',
     '24-segment tires with bevelled rims and five, six or seven spokes in the near mesh',
     'Paired brake lenses, clear inserts, amber corners and breakaway bumper trim',
     'Longer fastback roof and rear glazing on both generated coupes', '10-segment wheels and omitted small fittings in the far mesh',

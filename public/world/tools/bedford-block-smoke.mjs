@@ -13,6 +13,13 @@ const base = process.env.RAFFI_WORLD_URL || 'http://127.0.0.1:3000/world/index.h
 const out = process.env.RAFFI_SMOKE_OUT || '/tmp/raffi-bedford-block'
 const BUDGET = { calls: 250, triangles: 150_000 }
 const VIEWS = {
+  // Read the new edges at eye level and on a grazing angle down the curb.
+  stoops: { eye: [-455, 1.82, -148.05], look: [-443, 2.65, -156], fov: 65 },
+  raf: { eye: [-448.75, 1.51, -148.35], look: [-450, 1.29, -151], fov: 40 },
+  willow: { eye: [-454.5, 1.7, -148.3], look: [-444, 3.75, -138.5], fov: 64 },
+  coupe: { eye: [-455.15, 1.03, -143.3], look: [-460, .82, -146.4], fov: 39 },
+  hardware: { eye: [-77.5, 1.9, 107.65], look: [-83.3, 3.72, 118], fov: 61 },
+  records: { eye: [-66.7, 1.8, 105.6], look: [-60, 2.45, 116], fov: 57 },
   across: { eye: [-68, 1.7, 107.4], look: [-60, 2.7, 88], fov: 66 },
   high: { eye: [-46, 6.5, 116], look: [-62, 3, 86], fov: 62 },
   yard: { eye: [-44, 2.2, 98.5], look: [-49, 1.9, 82], fov: 62 },
@@ -92,6 +99,10 @@ async function talk() {
 
 try {
   await open({ tier: 'low', hour: '12' })
+  await stand(-450, -151, 0)
+  await daylight()
+  for (const name of ['willow', 'stoops', 'raf', 'coupe']) await shoot(name + '-noon')
+  pass('Willow Place, the apartment steps, Raf and the parked coupe fit the street budget')
   await stand(-57.0, 92.2)
   await wait(4)
   assert.deepEqual(await block(), { when: 'day', repainted: false, truck: true, meshes: ['bedford-paint', 'bedford-day'] })
@@ -100,8 +111,8 @@ try {
   assert.ok(report.heard.before.includes('hello') && !report.heard.before.includes('after-dig'))
   await stand(-62, 100)
   await daylight()
-  for (const name of ['across', 'high', 'yard', 'works', 'shops', 'window', 'counter', 'crossword']) await shoot(`${name}-noon`)
-  pass('noon: open for the day, inside the Performance budget from eight places')
+  for (const name of ['across', 'high', 'yard', 'works', 'shops', 'window', 'counter', 'crossword', 'hardware', 'records']) await shoot(`${name}-noon`)
+  pass('noon: open for the day, inside the Performance budget from ten places')
 
   await stand(-49, 95.4)
   await page.waitForFunction(() => {
@@ -145,7 +156,7 @@ try {
   await wait(1)
   assert.deepEqual(await block(), { when: 'night', repainted: true, truck: false, meshes: ['bedford-paint', 'bedford-night'] })
   assert.ok((await regular('odette')).shown && !(await regular('pearl')).shown && !(await regular('dez')).shown)
-  for (const name of ['across', 'high', 'yard', 'works', 'shops', 'window', 'counter']) await shoot(`${name}-night`)
+  for (const name of ['across', 'high', 'yard', 'works', 'shops', 'window', 'counter', 'hardware', 'records']) await shoot(`${name}-night`)
   pass('night: gates down while nobody was looking, her window lit, same budget')
 
   // A new visit, one quality step up, from the autosave alone.

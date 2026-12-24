@@ -4,6 +4,18 @@ import { createLimbSolver } from './knockdown-pose.js'
 
 const unit = x => Math.min(1, Math.max(0, x))
 
+// Idle clips scarcely move above the belt. Let the shoulders settle over
+// one foot for a few breaths. Counter-rotate the neck to keep the eyes level.
+export function settleShoulders(chest, neck, time, phase, weight) {
+  if (!chest || !neck || !weight) return
+  const breath = weight * .016 * Math.sin(1.74 * time + phase)
+  const shift = weight * .032 * Math.tanh(1.35 * Math.sin(.91 * time + phase))
+  chest.rotation.x -= breath
+  chest.rotation.z += shift
+  neck.rotation.x += .68 * breath
+  neck.rotation.z -= .76 * shift
+}
+
 export function createGaitPose(model) {
   const inverseRoot = model.getWorldQuaternion(new THREE.Quaternion()).invert()
   const solve = createLimbSolver()
@@ -84,9 +96,10 @@ export function createGaitPose(model) {
       solve(leg, goal, pole)
       leg.c.quaternion.copy(leg.b.getWorldQuaternion(parent).invert().multiply(ankle))
     },
-    update(phase, speed, stride, weight) {
+    update(phase, speed, stride, weight, idleTime) {
       const amount = unit((speed - .15) / 1.2) * weight
-      if (!(amount > 0)) return
+      const rest = idleTime == null ? 0 : unit(1 - speed / 1.2) * weight
+      if (!(amount > 0 || rest > 0)) return
       applied = true
       const t = phase * Math.PI * 2
       // Left heel forward at phase zero. Transfer weight over the supporting
@@ -99,6 +112,7 @@ export function createGaitPose(model) {
       const dip = amount * .014 * Math.cos(2 * t)
       turn(chest, dip, twist, roll)
       turn(neck, -dip * .6, -twist * .84, -roll * .74)
+      if (rest) settleShoulders(chest?.bone, neck?.bone, idleTime, 0, rest)
 
       // The run and sprint already drive the arms hard. At a walk add a
       // pendulum opposite the leading leg. Elbows trail, then flex on the

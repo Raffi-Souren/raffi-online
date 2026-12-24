@@ -150,3 +150,79 @@ test('sport and track roofs reach the rear axle with the same seating and hood c
     mesh.geometry.dispose()
   }
 })
+
+test('the inner arch follows the actual tyre from tread to shoulder, leaving bump clearance', () => {
+  for (const [id, arch] of Object.entries(vehicles.archetypes)) {
+    if (arch.kind || id === 'grand-tourer') continue
+    const mesh = car(id)
+    const { wheelWidth } = arch.silhouette
+    for (const { pivot } of mesh.userData.wheels) {
+      const inward = new THREE.Vector3(-Math.sign(pivot.x), 0, 0)
+      const gap = new THREE.Vector3(pivot.x, pivot.y * 2 + .064, pivot.z)
+      const [liner] = new THREE.Raycaster(gap, inward, 0, wheelWidth / 2 + .025).intersectObject(mesh)
+      assert.ok(liner, id + ' daylight above tyre')
+      for (const angle of [-.68, 0, .68]) for (const offset of [-.35, .53]) {
+        const up = new THREE.Vector3(0, Math.cos(angle), Math.sin(angle))
+        const origin = new THREE.Vector3().copy(pivot).addScaledVector(up, pivot.y + .001)
+        origin.x += Math.sign(pivot.x) * offset * wheelWidth
+        const [hit] = new THREE.Raycaster(origin, up, 0, .072).intersectObject(mesh)
+        assert.ok(hit && hit.distance > .06, id + ' arch open or clipping at ' + [pivot.x, pivot.z, angle, offset])
+        assert.ok(hit.face.normal.dot(up) < -.9, id + ' liner faces tyre')
+      }
+    }
+    mesh.geometry.dispose()
+  }
+})
+
+test('both sides of every windscreen use a continuous sky gradient and curved reflection normals', () => {
+  for (const [id, arch] of Object.entries(vehicles.archetypes)) {
+    if (arch.kind || id === 'grand-tourer') continue
+    const mesh = car(id)
+    const { uv, normal } = mesh.geometry.attributes
+    const n = i => new THREE.Vector3().fromBufferAttribute(normal, i)
+    for (const { start, corners } of mesh.userData.panes) {
+      assert.ok(corners[0].y < corners[3].y && uv.getY(start) < uv.getY(start + 3), id + ' inverted glass')
+      const bow = n(start).angleTo(n(start + 1))
+      assert.ok(bow > .04 && bow < .3, id + ' reflected horizon should turn gently across the pane')
+    }
+    mesh.geometry.dispose()
+  }
+})
+
+test('paint and every pane catch the light in one draw, without tinting trim or the depth pass', async () => {
+  const { createActorBatcher } = await import('../engine/actor-batching.js')
+  for (const low of [true, false]) {
+    const scene = new THREE.Scene(), batcher = createActorBatcher(scene)
+    const shell = car('compact')
+    shell.material = low ? new THREE.MeshBasicMaterial({ transparent: true }) : new THREE.MeshStandardMaterial({ transparent: true })
+    scene.add(shell)
+    assert.equal(batcher.update().batches, 1)
+    const batch = scene.children.find(m => m.isInstancedMesh && m.visible)
+    const { actorRegion } = batch.geometry.attributes
+    const { panes, paintRanges, wheels, lights } = shell.userData
+    for (const { start } of panes) assert.equal(actorRegion.getY(start), -1, 'glazing has a separate finish')
+    for (const { start } of [...paintRanges.hull, ...paintRanges.cabin, ...lights.tail, ...wheels]) {
+      assert.ok(actorRegion.getY(start) > 0)
+    }
+    const program = low ? THREE.ShaderLib.basic : THREE.ShaderLib.standard
+    const shader = { vertexShader: program.vertexShader, fragmentShader: program.fragmentShader, uniforms: {} }
+    if (low) {
+      shader.uniforms.uLowFill = { value: new THREE.Color() }
+      shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvec3 lowNormal = normal;')
+    }
+    batch.material.onBeforeCompile(shader, {})
+    if (low) {
+      assert.match(shader.vertexShader, /reflect\(eyeRay, lowNormal\)/)
+      assert.match(shader.fragmentShader, /outgoingLight \+= vCarReflection/)
+    } else {
+      assert.match(shader.fragmentShader, /diffuseColor\.a = mix\(diffuseColor\.a/)
+      assert.match(shader.fragmentShader, /metalnessFactor = mix\(/)
+    }
+    const depth = { vertexShader: THREE.ShaderLib.depth.vertexShader, uniforms: {} }
+    batch.customDepthMaterial.onBeforeCompile(depth, {})
+    assert.doesNotMatch(depth.vertexShader, /vCarReflection|vCarFinish/)
+    batcher.dispose()
+    shell.material.dispose()
+    shell.geometry.dispose()
+  }
+})

@@ -110,3 +110,17 @@ test('sleeves finish with a straight knit cuff on each wrist, independent of bon
     assert.equal(tailoredRegion(sign*.675,1.46,z), REGION.other)
   }
 })
+
+test('a work coat frames its tee above the buttons and leaves the wrist below the cuff bare', () => {
+  const coat = resolveLook({ top: 'chore-navy' }, catalog)
+  const skin = [182, 136, 100], polo = [44, 68, 59]
+  for (const sign of [-1, 1]) {
+    assert.equal(tailoredRegion(sign * .064, 1.46, .105, false), REGION.tee)
+    assert.equal(tailoredRegion(sign * .064, 1.09, .105, false), REGION.torso)
+    const mask = [.638, .656, .682].map(w => tailoredRegion(sign * w, 1.46, .02, false))
+    const rgba = new Uint8ClampedArray(mask.flatMap(() => [...skin, 255]))
+    restylePixels(rgba, mask, 3, coat, { polo, skin })
+    assert.ok(rgba[6] < rgba[2] && rgba[4] < 40)
+    assert.deepEqual([...rgba.slice(8, 11)], skin)
+  }
+})

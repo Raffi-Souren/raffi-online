@@ -464,7 +464,8 @@ export async function createPlayerCharacter(player, { tier = 'medium', surfaceRo
       if (boarding) player.handoff.reach(state.time, model, visual)
       if (walking && !reducedMotion && (!move || move.phase === 'ground' || move.phase === 'air')) {
         const blend = gaitIn * (1 - (pose?.plant ?? 0))
-        locomotion.gaitPose.update(gaitPhase, jump.speed, p.stride || 0, blend)
+        const idleTime = pose || move?.stair || dance != null ? null : state.time
+        locomotion.gaitPose.update(gaitPhase, jump.speed, p.stride || 0, blend, idleTime)
       }
       // Aim the shoes with the rendered heading, which trails the controller
       // briefly through turns. Keep the stair contact during a landing bend.

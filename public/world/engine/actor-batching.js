@@ -5,6 +5,7 @@
 import * as THREE from 'three'
 import { hexToRgb } from './state.js'
 import { glazeCabin } from '../gen/vehicle-kit.js'
+import { applyFleetFinish } from './vehicle-finish.js'
 import { CRUMPLE_FRAGMENT, CRUMPLE_VERTEX } from './crumple-shader.js'
 import { bumperState, CRUMPLE } from '../game/crumple-core.js'
 
@@ -93,6 +94,9 @@ function bindPalette(geometry, source) {
     for (const range of ud.lights?.head || []) if (ud.bumpers) setRegion(range, HEADLAMP)
     setRegion(ud.bumpers?.front, FRONT_BUMPER)
     setRegion(ud.bumpers?.rear, REAR_BUMPER)
+    for (const start of ud.glazing || []) {
+      for (let i = start; i < start + 4; i++) regions[i * 2 + 1] = -1
+    }
   }
   geometry.setAttribute('actorRegion', new THREE.Float32BufferAttribute(regions, 2))
 }
@@ -211,9 +215,10 @@ function patchMaterial(material, texture, capacity, depth = false, wreck = null)
       shader.vertexShader = shader.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\nif (actorRegion.x > -0.5) vColor.rgb = readActor(actorRegion.x).rgb * actorRegion.y;' + (wreck ? WRECK_COLOR : ''))
       if (wreck) shader.fragmentShader = shader.fragmentShader?.replace('#include <common>', '#include <common>\nvarying vec4 vCrumple;')
         .replace('#include <color_fragment>', '#include <color_fragment>\n' + CRUMPLE_FRAGMENT)
+      if (wreck) applyFleetFinish(shader)
     }
   }
-  material.customProgramCacheKey = () => `${cacheKey}:raffi-instanced-pose-v3:${depth ? 'depth' : 'colour'}${wreck ? ':bent' : ''}`
+  material.customProgramCacheKey = () => `${cacheKey}:raffi-instanced-pose-v3:${depth ? 'depth' : 'colour'}${wreck ? ':bent-coat' : ''}`
   material.needsUpdate = true
 }
 

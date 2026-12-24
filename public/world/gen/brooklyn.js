@@ -75,11 +75,48 @@ function displayBay({box, panel, cylinder, glass, atlas}, opening, front, identi
     } else {
       for (let shelf=0;shelf<2;shelf++) {
         box({x:o.x,y:bottom+1.1+shelf*0.48,z:back+0.16,w:o.w-0.23,h:0.055,d:0.28,color:'#8b7c5f'})
-        for (let i=0;i<7;i++) box({x:o.x+(i-3)*0.36,y:bottom+1.26+shelf*0.48,z:back+0.16,w:0.17,h:0.26,d:0.15,color:['#a39c70','#967f5e','#5d7767'][i%3]})
+        // The packages sit flush on the shelf with their backs to the wall.
+        for (let i=0;i<7;i++) box({x:o.x+(i-3)*0.36,y:bottom+1.26+shelf*0.48,z:back+0.16,w:0.17,h:0.26,d:0.15,
+          color:['#a39c70','#967f5e','#5d7767'][i%3],faces:['south','east','west','up']})
       }
     }
   }
   glass({x:o.x,y:o.y,z:front-0.175,w:o.w-0.14,h:o.h-0.14,color:'#ffffff',rect:atlas.uv('shop-glass')})
+}
+
+// Wall brackets carry two working decks. The shop sign and the whole
+// sidewalk under the structure stay open, with no ghost posts to walk through.
+function scaffold(set, atlas, { point, width, f, yaw, overhangs }) {
+  const white = atlas.uv('white')
+  const detail = set.detail || set.opaque
+  const pipe = (a, b, t = .062) => beam(set.opaque, point(...a), point(...b), t, '#798283', white)
+  const plank = (y, z, h, d, color, faces) =>
+    set.opaque.box({ ...point(0, y, z), w: width - .2, h, d, ry: yaw, rect: white, color, faces })
+  const end = width / 2 - .24, front = f + 1.36, low = 4.34
+  for (const x of [-end, 0, end]) {
+    pipe([x, low - .93, f], [x, low, front], .115)
+    pipe([x, low, f], [x, low, front + .11], .12)
+    pipe([x, low - .08, front], [x, low + 4.45, front], .087)
+    for (const y of [low, low + 3.05]) {
+      pipe([x, y + 1, f], [x, y + 1, front])
+      detail.box({ ...point(x, y + .97, front), w: .13, h: .14, d: .14, ry: yaw,
+        color: '#c49b49', rect: white, faces: ['south', 'east', 'west'] })
+    }
+  }
+  for (const y of [low, low + 3.05]) {
+    plank(y, f + .72, .13, 1.44, '#8b765b', ['up', 'down', 'east', 'west', 'south'])
+    plank(y + .25, front + .06, .44, .044, '#235449', ['north', 'south', 'up', 'east', 'west'])
+    plank(y + .45, front + .088, .04, .035, '#b7b896', ['south'])
+    for (const h of [.84, 1.29]) pipe([-end, y + h, front], [end, y + h, front])
+    for (const x of [-end, end]) {
+      pipe([x, y + .42, front - .042], [0, y + 1.29, front - .042], .045)
+      pipe([0, y + .42, front - .102], [x, y + 1.29, front - .102], .045)
+    }
+  }
+  // Diagonal sway braces tie the standards to the upper platform.
+  for (const x of [-end, end]) pipe([x, low + 1.29, front], [0, low + 3.03, front])
+  overhangs.push({ type: 'box', tag: 'scaffold', ...point(0, low - .99, f + .74),
+    hx: width / 2 - .1, hz: .74, height: 5.5, ry: yaw })
 }
 
 /** Every opening is a hole in the wall, with 32cm deep glass and real reveals. */
@@ -172,6 +209,18 @@ export function buildBrownstoneRow(set, atlas, row, tag = 'brownstone') {
       }
       for (const side of [-1, 1]) box({ x: o.x + side * (o.w / 2 - 0.04), y: o.y, z: glassZ + 0.03, w: 0.08, h: o.h, d: 0.1, color: frame })
       for (const side of [-1, 1]) box({ x: o.x, y: o.y + side * (o.h / 2 - 0.04), z: glassZ + 0.03, w: o.w, h: 0.08, d: 0.1, color: frame })
+      if (o.shop && !front) {
+        // A sill and two rebated returns leave the glass and stock clearly
+        // behind the street face. Brass edging catches the late afternoon sun.
+        const foot = o.y - o.h / 2
+        for (const side of [-1, 1]) {
+          box({ x: o.x + side * (o.w / 2 + .055), y: o.y, z: f + .035,
+            w: .16, h: o.h, d: .22, color: stone, faces: ['south', 'west', 'east'] })
+          panel({ x: o.x + side * (o.w / 2 + .055), y: o.y, z: f + .147, w: .048, h: o.h, color: trim }, detail)
+        }
+        panel({ x: o.x, y: foot + .055, z: glassZ + .082, w: o.w - .12, h: .027, color: '#c6a068' }, detail)
+        panel({ x: o.x, y: foot - .205, z: f + .029, w: o.w, h: .063, color: '#292d2a' }, detail)
+      }
       if (o.glazed) {
         box({ x: o.x, y: o.y - o.h / 2 + 0.24, z: glassZ + 0.04, w: o.w - 0.12, h: 0.34, d: 0.06, color: frame })
         box({ x: o.x - 0.36, y: o.y - 0.12, z: glassZ + 0.1, w: 0.035, h: 0.34, d: 0.05, color: '#c9a75c' })
@@ -233,7 +282,14 @@ export function buildBrownstoneRow(set, atlas, row, tag = 'brownstone') {
       const rise = top - SIDEWALK_Y
       for (let step = 0; step < stepCount; step++) {
         const stepH = SIDEWALK_Y + rise*(1-step/stepCount)
-        box({ x: doorX, y: stepH/2, z: f+(step+0.5)*run/stepCount, w: stairWidth, h: stepH, d: run/stepCount+0.015, color: stone })
+        const lip = f + (step + 1) * run / stepCount
+        box({ x: doorX, y: stepH/2, z: lip - run/(2*stepCount), w: stairWidth, h: stepH, d: run/stepCount + .015,
+          color: stone, topColor: trim, faces: ['south', 'east', 'west', 'up'] })
+        // Lighter worn nosing with an undercut. The tread height and the
+        // middle of the landing are unchanged, including by the apartment.
+        box({ x: doorX, y: stepH - .018, z: lip + .017, w: stairWidth + .044, h: .036, d: .028,
+          color: trim, faces: ['up', 'south', 'down'] })
+        panel({ x: doorX, y: stepH - .055, z: lip + .009, w: stairWidth, h: .038, color: '#624d40' }, detail)
       }
       const center = point(doorX,0,f+run/2)
       colliders.push({ type: 'ramp', tag: 'stoop', x: center.x, z: center.z, w: stairWidth, d: run, ry: yaw, h: rise, baseHeight: SIDEWALK_Y, steps: stepCount })
@@ -242,7 +298,17 @@ export function buildBrownstoneRow(set, atlas, row, tag = 'brownstone') {
       for (const side of [-1,1]) {
         const x = doorX+side*0.82
         rail([x,top+0.94,railTop],[x,1.13,railFoot],thickness)
-        for (let i=0;i<6;i++) { const t=i/5; const z=railTop+t*(railFoot-railTop); const y=top+(0.25-top)*t; rail([x,y,z],[x,y+0.92,z],0.035) }
+        rail([x,top+.22,railTop],[x,.41,railFoot],.035)
+        for (let i = 0; i < 8; i++) {
+          const t = i / 7, z = railTop + t * (railFoot - railTop)
+          const y = top + .94 + (1.13 - top - .94) * t
+          rail([x, y - .99, z], [x, y, z], i === 7 ? .09 : .035)
+        }
+        // Cast-iron newel with a bronze collar and beveled cap.
+        box({ x, y: .54, z: railFoot, w: .16, h: .34, d: .16, color: iron })
+        box({ x, y: 1.155, z: railFoot, w: .138, h: .08, d: .138, color: '#b18b54' })
+        detail.cylinder({ ...point(x, 1.246, railFoot), r: .107, rTop: .024, h: .11,
+          seg: 6, color: iron, rect: white, smooth: false })
         const post = point(x,0,(railTop+railFoot)/2)
         colliders.push({ type: 'box', tag: 'stoop-rail', x: post.x, z: post.z, hx: thickness/2, hz: (railFoot-railTop)/2, ry: yaw, height: top+0.94 })
       }
@@ -288,6 +354,9 @@ export function buildBrownstoneRow(set, atlas, row, tag = 'brownstone') {
         overhangs.push({ type: 'box', tag: 'shop-light', ...point(0, 2.61, f + .9), hx: (width - 1) / 2, hz: .035, ry: yaw, height: .04 })
         set.emissive.box({ ...lightPoint, w: width-1, h: 0.035, d: 0.07, ry: yaw, color: identity === 'records' ? '#d2ae71' : '#9f629f', rect: white, emissive: true })
         atlas.lightSources?.push({ ...lightPoint, color: identity === 'records' ? '#edbe78' : '#b565af', power: 38, distance: 9, type: 'shop' })
+      }
+      if ((tag === 'brooklyn-row' && house === 4) || shop === 'hardware') {
+        scaffold(set, atlas, { point, width, f, yaw, overhangs })
       }
       if (house%2===1) {
         // Stacked fire-escape landings use narrow steel deck bars rather than

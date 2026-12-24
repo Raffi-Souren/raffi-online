@@ -2,6 +2,7 @@
 import * as THREE from 'three'
 import { createCharacterAccessory } from './character-accessories.js'
 import { residentGesture } from './resident-core.js'
+import { settleShoulders } from './gait-pose.js'
 
 // One instanced draw, including the lead. +z follows the resident along the sidewalk.
 function createTerrier() {
@@ -70,7 +71,8 @@ export function createResidentPose(model, style) {
     prop.visible = false
     model.add(prop)
   }
-  const bones = phone ? [head, upper, elbow] : [head]
+  const chest = model.getObjectByName('spine_01'), neck = model.getObjectByName('neck_01')
+  const bones = phone ? [head, upper, elbow] : [head, chest, neck].filter(Boolean)
   const rest = bones.map(() => new THREE.Quaternion())
   const direction = new THREE.Vector3(), target = new THREE.Vector3(), palm = new THREE.Vector3()
   const parent = new THREE.Quaternion(), turn = new THREE.Quaternion()
@@ -91,12 +93,16 @@ export function createResidentPose(model, style) {
     },
     update(animation, speed, time, dt, reducedMotion, interrupted) {
       if (prop) prop.visible = false
-      if (interrupted || (!prop && animation !== 'talk')) return 0
+      if (interrupted) return 0
+      const still = !prop && !reducedMotion && (animation === 'idle' || animation === 'walk')
+        ? Math.max(0, 1 - speed / 1.2) : 0
+      if (!still && !prop && animation !== 'talk') return 0
       pose = residentGesture(style, animation, speed, time, reducedMotion, dt, pose)
       bones.forEach((bone, i) => rest[i].copy(bone.quaternion))
       saved = true
       head.rotation.x += pose.nod
       head.rotation.y += pose.turn
+      if (still) settleShoulders(chest, neck, time, style.phase, still)
       if (!prop || (phone && pose.raise < .04)) return 0
       prop.visible = true
       if (phone) {

@@ -26,6 +26,7 @@ import { ROAD_Y } from '../gen/roads.js'
 import { harborTug, hicksTurnaround } from '../gen/shoreline.js'
 import { CSM_FAR, cascadeBoxVisible, cityFrustum, createChunkVisibility, staticChunkBox } from './city-visibility-core.js'
 import { feelState } from '../game/feel.js'
+import { createStreetLight, applyStreetLight } from './street-light.js'
 import { PUDDLES } from './puddles.js'
 
 export const gfx = {
@@ -56,12 +57,13 @@ const originalCacheKeys = new Map()
 const originalMaterialHooks = new Map()
 const lowLightUniforms = { uLowSun: { value: sunDirection }, uLowKey: { value: new THREE.Color(1, 1, 1) }, uLowFill: { value: new THREE.Color(0.65, 0.72, 0.85) } }
 const wetness = { value: 0 }
+const streetLight = createStreetLight()
 let localLightSources = []
 let windowLights = []
 let localLightPool = []
 let headlight = null
 let lightSelection = createLightSelector()
-let localLightMix = 0.45
+let localLightMix = 0.45, noonMix = 0
 /** The street's fill light as the grade set it, before any power cut. */
 let streetLevel = null
 const MOONLESS = new THREE.Color('#0a1222')
@@ -353,9 +355,10 @@ function createVertexLitMaterial(base, role, surfaces = null) {
       shader.fragmentShader = surface + shader.fragmentShader
       applyUrbanSurfaceShader(shader, surfaces)
       applyVehicleContact(shader)
+      applyStreetLight(shader, streetLight, true)
     }
   }
-  material.customProgramCacheKey = () => 'world-vertex-fallback-v2:' + role + ':' + !!surfaces
+  material.customProgramCacheKey = () => 'world-vertex-fallback-v3:' + role + ':' + !!surfaces
   return material
 }
 
@@ -528,11 +531,17 @@ export function initMaterials(atlasTexture, channels = {}) {
       #include <roughnessmap_fragment>
       ${hicks ? ASPHALT : ''}
       float surfaceWet = uWetness * vSurfaceUp * (1.0 - smoothstep(0.45, 1.6, vSurfaceWorld.y));
+      // Water collects in worn asphalt first. Keep most of the raised,
+      // more porous paving rough between puddles, including wet nights.
+      if (surfaceWet > .01 && vSurfaceWorld.y > .09) {
+        float dry = basinNoise(vSurfaceWorld.xz * .78);
+        surfaceWet *= .26 + .55 * dry;
+      }
       roughnessFactor = mix(roughnessFactor, 0.14, surfaceWet);
       diffuseColor.rgb *= 1.0 - surfaceWet * 0.18;
       if (uRainFilm > 0.01 && vSurfaceUp > 0.9 && abs(vSurfaceWorld.y) < 0.09) {
         float pool = uRainFilm * puddleMask(vSurfaceWorld.xz);
-        roughnessFactor = mix(roughnessFactor, 0.068, pool);
+        roughnessFactor = mix(max(roughnessFactor, .31 * uRainFilm), 0.068, pool);
         diffuseColor.rgb *= 1.0 - 0.16 * uRainFilm - 0.26 * pool;
       }
     `)
@@ -546,8 +555,9 @@ export function initMaterials(atlasTexture, channels = {}) {
     }
     applyUrbanSurfaceShader(shader, channels.urbanSurfaces)
     applyVehicleContact(shader)
+    applyStreetLight(shader, streetLight, false)
   }
-  city.customProgramCacheKey = () => 'world-wet-ground-v4:' + !!channels.urbanSurfaces + ':' + !!hicks
+  city.customProgramCacheKey = () => 'world-wet-ground-v5:' + !!channels.urbanSurfaces + ':' + !!hicks
   gfx.materials.actor.onBeforeCompile = (shader) => {
     shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>', `
       #include <emissivemap_fragment>
@@ -746,6 +756,7 @@ export function applyGrade(id, blend = 1, fromId = null) {
   lowLightUniforms.uLowKey.value.copy(sun.color)
   lowLightUniforms.uLowFill.value.copy(hemi.color)
   localLightMix = daylight.lamps
+  noonMix = lerp(Number((fromId || id) === 'haze'), Number(id === 'haze'), t)
   river.uEvening.value = localLightMix
   river.uRiverHaze.value.copy(fog.color)
   rainFilm.value = daylight.rain
@@ -904,6 +915,11 @@ function updateLighting(camera) {
     trackedMeshes.add(object)
   })
   updateLocalLights()
+  // Only noon uses the high sun projection. Fade it away with the grade,
+  // including the split-second reversals when switching stations.
+  streetLight.update(gfx.city?.collision, localLightSources, data.world?.grades?.haze?.keyDir,
+    state.player, !options.interior, gfx.quality.tier === 'performance', noonMix,
+    localLightMix * (1 - (streetLevel?.dim || 0)), state.mode === 'foot')
   const usingCSM = updateCascades(camera)
   const extent = gfx.quality.shadowExtent
   const texel = 2 * extent / Math.max(1, gfx.quality.shadowSize)
@@ -1128,7 +1144,7 @@ export function feedQualityGovernor(frameMs, frames) {
 // before the fade. The low tier retains its original depth range.
 export function streetFogNear(near, far, tier) {
   if (!cinematicQuality(tier).atmosphere) return Math.min(near, far * .5)
-  return Math.min(near * (tier === 'balanced' ? .45 : .35), far * .5)
+  return Math.min(near * (tier === 'balanced' ? .38 : .30), far * .5)
 }
 
 export function renderFrame(camera, frameTime) {
