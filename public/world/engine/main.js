@@ -21,6 +21,7 @@ import {
   state, data, query, device, bus, loadData, initState,
   districtAt, gradeForHour, currentHour, clamp,
 } from './state.js'
+import { askForLight, fadeLight } from './atmosphere-core.js'
 import { initRenderer, initMaterials, applyGrade, refreshDusk, resize, renderFrame, gfx, getQuality, cycleQuality, setQuality, feedQualityGovernor } from './render.js'
 import {
   initCamera, updateCamera, rotateView, setPinch, cam,
@@ -85,7 +86,7 @@ import { initTraffic, updateTraffic, updateTrafficCabins, trafficSnapshot } from
 import { prepareDriver, beginDriverHandoff } from './driver-handoff.js'
 import { CRATE_QUEST_MESSAGE, crateQuestContext, isCrateQuestReturn } from '../game/crate-quest-core.js'
 import {
-  initInteriors, enterInterior, exitInterior, interiorDoorContext, interiorSnapshot, activeInterior, interiorById,
+  initInteriors, enterInterior, exitInterior, interiorDoorContext, interiorSnapshot, activeInterior, interiorById, streetGrade,
 } from '../game/interiors.js'
 import {
   initCompliance, updateCompliance, setComplianceTier, complianceSnapshot, addHeat,
@@ -511,20 +512,9 @@ function syncHostedMix() {
 
 // ----------------------------------------------------------------- grade ---
 
-function requestGrade(id) {
-  if (state.grade.target === id) return
-  state.grade.current = state.grade.target
-  state.grade.target = id
-  state.grade.blend = 0
-}
-
-function updateGrade(dt) {
-  if (state.grade.blend >= 1) return
-  const seconds = data.world.timeOfDay.transitionSeconds || 3
-  state.grade.blend = clamp(state.grade.blend + dt / seconds, 0, 1)
-  applyGrade(state.grade.target, state.grade.blend, state.grade.current)
-  if (state.grade.blend >= 1) state.grade.current = state.grade.target
-}
+// Stations, jobs and the clock light the street. A room keeps its own lamps.
+const requestGrade = (id) => askForLight(streetGrade(), id)
+const updateGrade = (dt) => fadeLight(state.grade, dt / (data.world.timeOfDay.transitionSeconds || 3), applyGrade)
 
 const PAUSE_GRADES = [null, 'dusk', 'haze', 'night']
 
@@ -543,7 +533,7 @@ function cyclePauseGrade() {
   const current = PAUSE_GRADES.indexOf(state.grade.forced)
   const next = PAUSE_GRADES[(current + 1) % PAUSE_GRADES.length]
   state.grade.forced = next
-  requestGrade(next || automaticGrade())
+  askForLight(state.grade, next || state.interior?.grade || automaticGrade())
   syncPauseGradeLabel()
 }
 
@@ -2054,7 +2044,6 @@ function loop(now) {
       if (d && d.id !== state.district) {
         state.district = d.id
         bus.emit('district', d)
-        if (!state.grade.forced && !state.radio.on) requestGrade(d.defaultGrade)
       }
 
       // System clock drives time of day when nothing else has forced a grade.
@@ -2062,7 +2051,7 @@ function loop(now) {
       if (hourCheck > 10) {
         hourCheck = 0
         refreshDusk()
-        if (!state.interior && !state.grade.forced && !state.radio.on) requestGrade(gradeForHour(currentHour()))
+        if (!state.grade.forced && !state.radio.on) requestGrade(gradeForHour(currentHour()))
       }
 
       updateSaves(dt)

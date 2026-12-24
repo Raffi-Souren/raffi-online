@@ -7,7 +7,7 @@ const { chromium } = require("playwright")
 const base = process.env.RAFFI_APP_URL || "http://127.0.0.1:3100"
 const out = process.env.RAFFI_QA_OUTPUT_DIR || "/tmp/raffi-window-qa"
 await fs.mkdir(out, { recursive: true })
-const report = { checks: [], failures: [], errors: [], frameRecoveries: [], interceptedScorePosts: 0 }
+const report = { checks: [], failures: [], errors: [], frameRecoveries: [], worldSeconds: {}, interceptedScorePosts: 0 }
 const browser = await chromium.launch({
   headless: true,
   args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
@@ -15,6 +15,9 @@ const browser = await chromium.launch({
 const shell = (page, app) => page.locator(`[role="dialog"][data-window-id="${app}"]`)
 const task = (page, app) => page.locator(`[data-window-task="${app}"]`)
 const actionTimeout = 15000
+// CI draws the World without a graphics card. Its first start holds the whole
+// page for 12 to 17 seconds, and one full-screen picture takes 12 to 16.
+const worldTimeout = 60000
 const pause = (page) => page.waitForTimeout(120)
 async function check(name, page, run) {
   if (process.env.RAFFI_QA_FILTER && !new RegExp(process.env.RAFFI_QA_FILTER).test(name)) return
@@ -664,11 +667,13 @@ try {
         console.info("PASS phone city return", alreadyPainted ? "warm" : "deferred first frame")
       }
     })
+    page.setDefaultTimeout(worldTimeout)
     if (name === "desktop" || name === "phone") await check(`${name}-world-frame-preservation`, page, async () => {
       const dialog = await open(page, "world", "&debug=1&auto=1&seed=FIXED&lowfi=1")
       const iframe = dialog.locator('iframe[title="RAFFI WORLD"]'), handle = await iframe.elementHandle()
       const frame = await handle.contentFrame()
       await frame.waitForFunction(() => window.RAFFI_WORLD?.ready, undefined, { timeout: 120000 })
+      const seconds = await page.evaluate(() => ({ ready: performance.now() / 1000, longestFreeze: window.__windowQaFrames.maxGapMs / 1000 }))
       const token = await frame.evaluate(() => {
         window.__windowQaToken = `session-${Math.random()}`
         window.RAFFI_WORLD.dismissDialogue()
@@ -690,7 +695,11 @@ try {
       assert.equal(await dialog.getByRole("group", { name: "Window controls" }).count(), 0)
       assert.equal(await frame.evaluate(() => window.__windowQaToken), token)
       await requireLiveFrames(page, `${name}-world-fullscreen`)
+      const pictureStart = performance.now()
       await page.screenshot({ path: `${out}/${name}-world-fullscreen.png` })
+      seconds.fullscreenPicture = (performance.now() - pictureStart) / 1000
+      report.worldSeconds[name] = seconds
+      console.info(`TIME ${name}-world`, Object.entries(seconds).map(([what, time]) => `${what} ${time.toFixed(1)}s`).join(", "))
       if (phone) await phoneWorldSizes(page, frame, true)
       if (phone) await frame.locator("#btn-pause").tap()
       else await frame.locator("#desktop-pause").click()
@@ -750,6 +759,7 @@ try {
         await page.screenshot({ path: `${out}/phone-tv-to-hicks.png` })
       }
     })
+    page.setDefaultTimeout(actionTimeout)
     if (name === "phone") await check("phone-arcade-before-city-start", page, async () => {
       // A fast runner can paint the whole city before the first Arcade tap.
       // Hold only the real map request until the player has covered the city.
