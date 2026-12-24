@@ -424,6 +424,354 @@
       }
     },
     {
+      "id": "odettes",
+      "district": "strip",
+      "type": "shop-row",
+      "name": "Odette's",
+      "$comment": "Across Bedford from B-Side: five shops, the yard the Union Street Regulars played in, and the piano works behind it. It takes over lot strip-24 and the empty land beside it. It has no keepout on purpose: one would reshuffle the streets and every lot around it.",
+      "at": {
+        "x": -58,
+        "z": 84
+      },
+      "replaces": [
+        "strip-24"
+      ],
+      "frontage": {
+        "rows": [
+          {
+            "x": -86,
+            "z": 84,
+            "yaw": 0,
+            "bayWidth": 7,
+            "count": 1,
+            "first": 2,
+            "depth": 14,
+            "floors": 4,
+            "retail": true,
+            "shops": [
+              "keys"
+            ],
+            "facades": [
+              "brick-grey"
+            ]
+          },
+          {
+            "x": -79,
+            "z": 84,
+            "yaw": 0,
+            "bayWidth": 7,
+            "count": 1,
+            "first": 3,
+            "depth": 14,
+            "floors": 3,
+            "retail": true,
+            "shops": [
+              "tailor"
+            ],
+            "facades": [
+              "brick-red"
+            ]
+          },
+          {
+            "x": -72,
+            "z": 84,
+            "yaw": 0,
+            "bayWidth": 7,
+            "count": 1,
+            "first": 4,
+            "depth": 14,
+            "floors": 4,
+            "retail": true,
+            "shops": [
+              "cobbler"
+            ],
+            "facades": [
+              "brick-brown"
+            ]
+          },
+          {
+            "x": -65,
+            "z": 84,
+            "yaw": 0,
+            "bayWidth": 7,
+            "count": 1,
+            "first": 1,
+            "depth": 14,
+            "floors": 3,
+            "retail": true,
+            "shops": [
+              "florist"
+            ],
+            "facades": [
+              "brownstone-tan"
+            ]
+          },
+          {
+            "x": -58,
+            "z": 84,
+            "yaw": 0,
+            "bayWidth": 7,
+            "count": 1,
+            "first": 8,
+            "depth": 14,
+            "floors": 2,
+            "retail": true,
+            "shops": [
+              "luncheonette"
+            ],
+            "facades": [
+              "stone-cream"
+            ]
+          }
+        ],
+        "paving": [
+          {
+            "x": -72.65,
+            "z": 92.9,
+            "w": 36.3,
+            "d": 3.8
+          }
+        ],
+        "trees": [
+          {
+            "x": -82.5,
+            "z": 93.9
+          },
+          {
+            "x": -75.5,
+            "z": 93.9
+          },
+          {
+            "x": -40.2,
+            "z": 92.2
+          },
+          {
+            "x": -41.5,
+            "z": 82.4
+          }
+        ],
+        "lamps": [
+          {
+            "x": -68.5,
+            "z": 94.2
+          }
+        ],
+        "works": {
+          "x": -38.1,
+          "z": 67.8,
+          "w": 28.8,
+          "d": 23.9,
+          "h": 9.4
+        },
+        "yard": {
+          "ground": {
+            "x": -46,
+            "z": 87.3,
+            "w": 17,
+            "d": 15
+          },
+          "apron": {
+            "x": -30.5,
+            "z": 88.8,
+            "w": 14,
+            "d": 18
+          },
+          "tables": [
+            {
+              "x": -50.2,
+              "z": 91.6,
+              "hx": 0.95,
+              "hz": 0.5,
+              "umbrella": "#b5402f",
+              "color": "#35564a",
+              "seats": [
+                [
+                  -0.64,
+                  0,
+                  -1.5708
+                ],
+                [
+                  0.64,
+                  0,
+                  1.5708
+                ]
+              ],
+              "things": [
+                [
+                  -0.16,
+                  0.05,
+                  "crossword"
+                ],
+                [
+                  0.2,
+                  -0.1,
+                  "cup"
+                ],
+                [
+                  -0.1,
+                  -0.2,
+                  "cup"
+                ]
+              ]
+            },
+            {
+              "x": -45.6,
+              "z": 90.4,
+              "hx": 0.95,
+              "hz": 0.95,
+              "umbrella": "#5f8465",
+              "color": "#8d3f31",
+              "seats": [
+                [
+                  -0.64,
+                  0,
+                  -1.5708
+                ],
+                [
+                  0.64,
+                  0,
+                  1.5708
+                ],
+                [
+                  0,
+                  -0.64,
+                  0
+                ]
+              ],
+              "things": [
+                [
+                  0,
+                  0,
+                  "jar"
+                ],
+                [
+                  0.18,
+                  -0.12,
+                  "pie"
+                ]
+              ]
+            },
+            {
+              "x": -49.4,
+              "z": 87.2,
+              "hx": 0.95,
+              "hz": 0.5,
+              "color": "#35564a",
+              "seats": [
+                [
+                  -0.64,
+                  0,
+                  -1.5708
+                ],
+                [
+                  0.64,
+                  0,
+                  1.5708
+                ]
+              ],
+              "things": [
+                [
+                  0.05,
+                  0.08,
+                  "cup"
+                ]
+              ]
+            }
+          ],
+          "stand": {
+            "x": -66.2,
+            "z": 91.62,
+            "hx": 1.35,
+            "hz": 0.55
+          },
+          "piano": {
+            "x": -54.02,
+            "z": 87.4
+          },
+          "hatch": {
+            "x": -53.95,
+            "z": 84.3,
+            "hx": 0.5,
+            "hz": 0.6
+          },
+          "door": {
+            "x": -54.5,
+            "z": 82.2
+          },
+          "bins": [
+            {
+              "x": -89.4,
+              "z": 94.2
+            },
+            {
+              "x": -38.7,
+              "z": 94.2
+            }
+          ],
+          "pallet": {
+            "x": -35.35,
+            "z": 88.6,
+            "hx": 0.55,
+            "hz": 0.6
+          },
+          "board": {
+            "x": -61.1,
+            "y": 0.73,
+            "z": 92.3
+          },
+          "gate": {
+            "x": -53.5,
+            "z": 79.56,
+            "hx": 1,
+            "hz": 0.12
+          },
+          "lights": [
+            [
+              [
+                -54.4,
+                6.3,
+                90.4
+              ],
+              [
+                -40.2,
+                4.6,
+                92.2
+              ]
+            ],
+            [
+              [
+                -54.4,
+                6.3,
+                85.6
+              ],
+              [
+                -38,
+                5.6,
+                79.5
+              ]
+            ],
+            [
+              [
+                -40.2,
+                4.6,
+                92.2
+              ],
+              [
+                -38,
+                5.6,
+                79.5
+              ]
+            ]
+          ],
+          "truck": {
+            "x": -31.2,
+            "z": 88.6,
+            "yaw": 1.5708
+          }
+        }
+      }
+    },
+    {
       "id": "club",
       "district": "strip",
       "type": "club",
@@ -1272,7 +1620,14 @@
           "z": 102
         },
         "width": 8.4,
-        "sidewalkWidth": 3
+        "sidewalkWidth": 3,
+        "curbCuts": [
+          {
+            "side": -1,
+            "from": -36.5,
+            "to": -26
+          }
+        ]
       }
     ]
   },

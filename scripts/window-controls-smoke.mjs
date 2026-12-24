@@ -86,18 +86,25 @@ async function open(page, app, query = "") {
 
 async function requireLiveFrames(page, label) {
   await page.bringToFront()
-  const initial = await page.evaluate(() => ({
+  const { fullscreen, ...initial } = await page.evaluate(() => ({
     count: window.__windowQaFrames.count,
     ageMs: performance.now() - window.__windowQaFrames.last,
+    fullscreen: Boolean(document.fullscreenElement),
   }))
-  const freshFrames = (count) => window.__windowQaFrames.count >= count + 2
-    && performance.now() - window.__windowQaFrames.last < 250
+  // Without a graphics card one World frame takes 280 to 450 ms, so how recent
+  // a frame must be follows the page's own pace. A page that stopped still fails.
+  const freshFrames = (count) => {
+    const frames = window.__windowQaFrames
+    return frames.count >= count + 2 && performance.now() - frames.last < Math.max(250, 3 * frames.gapMs)
+  }
   try {
     // Wall-clock polling can observe a stalled compositor; RAF polling cannot.
-    await page.waitForFunction(freshFrames, initial.count, { polling: 100, timeout: 2000 })
+    // Chromium refuses to resize a window in native full screen, so the rescue
+    // below cannot help there. Give those frames the page's own limit.
+    await page.waitForFunction(freshFrames, initial.count, { polling: 100, timeout: fullscreen ? undefined : 2000 })
     return
   } catch (error) {
-    if (error.name !== "TimeoutError") throw error
+    if (fullscreen || error.name !== "TimeoutError") throw error
   }
   // Some headless CI pages remain visible but stop producing frames. One
   // real resize invalidates that surface, then restores the tested viewport.
@@ -108,7 +115,7 @@ async function requireLiveFrames(page, label) {
   await page.setViewportSize(viewport)
   await page.bringToFront()
   const count = await page.evaluate(() => window.__windowQaFrames.count)
-  await page.waitForFunction(freshFrames, count, { polling: 100, timeout: 5000 })
+  await page.waitForFunction(freshFrames, count, { polling: 100 })
   report.frameRecoveries.push({ label, viewport, initial })
   console.info(`RECOVER ${label}: foreground frames resumed at the original viewport`)
 }
@@ -252,11 +259,12 @@ try {
     })
     // Observe real render output; no production hooks or game-state changes.
     await page.addInitScript(() => {
-      window.__windowQaFrames = { count: 0, last: performance.now(), maxGapMs: 0 }
+      window.__windowQaFrames = { count: 0, last: performance.now(), gapMs: 0, maxGapMs: 0 }
       const observeFrame = (now) => {
         const frames = window.__windowQaFrames
         frames.count++
-        frames.maxGapMs = Math.max(frames.maxGapMs, now - frames.last)
+        frames.gapMs = now - frames.last
+        frames.maxGapMs = Math.max(frames.maxGapMs, frames.gapMs)
         frames.last = now
         requestAnimationFrame(observeFrame)
       }
@@ -673,7 +681,7 @@ try {
       const iframe = dialog.locator('iframe[title="RAFFI WORLD"]'), handle = await iframe.elementHandle()
       const frame = await handle.contentFrame()
       await frame.waitForFunction(() => window.RAFFI_WORLD?.ready, undefined, { timeout: 120000 })
-      const seconds = await page.evaluate(() => ({ ready: performance.now() / 1000, longestFreeze: window.__windowQaFrames.maxGapMs / 1000 }))
+      const seconds = report.worldSeconds[name] = await page.evaluate(() => ({ ready: performance.now() / 1000, longestFreeze: window.__windowQaFrames.maxGapMs / 1000 }))
       const token = await frame.evaluate(() => {
         window.__windowQaToken = `session-${Math.random()}`
         window.RAFFI_WORLD.dismissDialogue()
@@ -694,11 +702,12 @@ try {
       assert.equal(await dialog.getByRole("navigation", { name: "Game navigation" }).count(), 0)
       assert.equal(await dialog.getByRole("group", { name: "Window controls" }).count(), 0)
       assert.equal(await frame.evaluate(() => window.__windowQaToken), token)
+      const framesStart = performance.now()
       await requireLiveFrames(page, `${name}-world-fullscreen`)
       const pictureStart = performance.now()
+      seconds.fullscreenFrames = (pictureStart - framesStart) / 1000
       await page.screenshot({ path: `${out}/${name}-world-fullscreen.png` })
       seconds.fullscreenPicture = (performance.now() - pictureStart) / 1000
-      report.worldSeconds[name] = seconds
       console.info(`TIME ${name}-world`, Object.entries(seconds).map(([what, time]) => `${what} ${time.toFixed(1)}s`).join(", "))
       if (phone) await phoneWorldSizes(page, frame, true)
       if (phone) await frame.locator("#btn-pause").tap()

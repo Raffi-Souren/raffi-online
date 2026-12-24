@@ -16,6 +16,7 @@ import { emitProp, placeStreetFurniture, placeRoofProps } from './props.js'
 import { buildBrownstoneRow, buildBrooklynBlock, buildMusicVenue } from './brooklyn.js'
 import { buildPromenadeBridge } from './promenade-bridge.js'
 import { buildLanding } from './landing.js'
+import { buildShopRow } from './odettes.js'
 import { buildFulton, buildShopWindow } from './fulton.js'
 import { buildShoreline, buildWaterfront, promenadeInlet } from './shoreline.js'
 import { buildLookout } from './lookout.js'
@@ -272,6 +273,10 @@ export function buildLandmarks(set, atlas, propsData, world, districtId) {
         break
       }
 
+      case 'shop-row':
+        colliders.push(...buildShopRow(set, atlas, propsData, lm))
+        break
+
       case 'brownstone-hero': {
         colliders.push(...buildBrownstoneRow(set, atlas, lm.row || {
           x: lm.at.x, z: lm.at.z, count: 4, depth: 22,
@@ -368,8 +373,10 @@ export function buildDistrict(district, ctx) {
   colliders.push(...buildRoadGeometry(set, atlas, ctx.graph, data.world, district))
 
   const lots = layoutLots(district, data.blocks, ctx.graph, data.world)
+  // A landmark can put its own building on a lot. The lot keeps its number, so nothing else moves.
+  const authored = new Set((data.world.landmarks || []).flatMap(({ replaces }) => replaces || []))
   const residential = lots.filter(lot => RESIDENTIAL_LOTS[lot.id]).map(lot => buildResidentialLot(lot, atlas, materials, data.blocks.vertexLighting))
-  const built = buildDistrictBuildings(set, atlas, lots.filter(lot => !RESIDENTIAL_LOTS[lot.id]), data.blocks, {
+  const built = buildDistrictBuildings(set, atlas, lots.filter(lot => !RESIDENTIAL_LOTS[lot.id] && !authored.has(lot.id)), data.blocks, {
     grade: ctx.grade,
     shopCount: atlas.shopCount,
   })

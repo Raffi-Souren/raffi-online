@@ -335,6 +335,8 @@ export function animatePed(ped, npcData, stateName, dt, speed, beatPhase = null,
     rightArm = s * armSwing * mult
     bob = Math.abs(c) * anim.bobAmplitude
   }
+  // Both arms are under the crate; only the legs keep walking.
+  if (ud.carriedItem === 'crate') leftArm = rightArm = -1.2
 
   ud.instancePose = [leftLeg, rightLeg, leftArm, rightArm]
   ud.instanceBody = [bob, nod, 0, 0]

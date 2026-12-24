@@ -27,8 +27,8 @@
     {
       "path": "gen/roads.js",
       "art": "Avenue lane paint",
-      "bytes": 15260,
-      "sha256": "9943938bc5da1b2a9fdc8732e2e7a45a814753a01ff8fbc13151d6d6b6d903bb"
+      "bytes": 15812,
+      "sha256": "c813dfb1c0390a71079751396535820da567249a71ce3f12fbe83ddf574f495b"
     },
     {
       "path": "engine/render.js",
