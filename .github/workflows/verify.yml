@@ -16,10 +16,9 @@ concurrency:
 jobs:
   release-gate:
     runs-on: ubuntu-latest
-    # The browser gate grew past 25 minutes on the hosted runner with the
-    # street-life, graphics and desktop-extras smokes. On main it now runs
-    # 26-40 minutes. A slow runner has passed in 44, and another was stopped
-    # at the old 45-minute limit during the last gate.
+    # The suites here run one after another. With the desktop and graphics
+    # suites it took 38-50 minutes, and a slow runner was stopped at 60 during
+    # the last suite, so those two groups now run beside it, just below.
     timeout-minutes: 60
 
     steps:
@@ -71,21 +70,13 @@ jobs:
           done
 
           curl --fail --silent http://127.0.0.1:3100/world/index.html > /dev/null
-          mkdir -p /tmp/raffi-world-smoke /tmp/raffi-world-collisions /tmp/raffi-world-feel /tmp/raffi-world-city-life /tmp/raffi-world-street-life /tmp/raffi-world-minimap /tmp/raffi-signal-smoke /tmp/raffi-dead-wax-smoke /tmp/raffi-camera-budget /tmp/raffi-replay-smoke /tmp/raffi-world-graphics
+          mkdir -p /tmp/raffi-world-smoke /tmp/raffi-world-collisions /tmp/raffi-world-feel /tmp/raffi-world-city-life /tmp/raffi-world-street-life /tmp/raffi-world-minimap /tmp/raffi-signal-smoke /tmp/raffi-dead-wax-smoke /tmp/raffi-camera-budget /tmp/raffi-replay-smoke
           export RAFFI_WORLD_URL=http://127.0.0.1:3100/world/index.html
           export RAFFI_APP_URL=http://127.0.0.1:3100
           # GitHub's CPU-only SwiftShader runs gameplay in Low. The independent
           # camera-budget script explicitly retains Medium and its hard limits.
           export RAFFI_FUNCTIONAL_TIER=low
           export RAFFI_BUILD_SHA=${{ github.sha }}
-          export RAFFI_QA_OUTPUT_DIR=/tmp/raffi-window-qa
-          pnpm run test:windows:browser
-          export RAFFI_QA_OUTPUT_DIR=/tmp/raffi-raf-os-flow
-          pnpm run test:raf-os:browser
-          export RAFFI_QA_OUTPUT_DIR=/tmp/raffi-lab-qa
-          pnpm run test:lab:browser
-          export RAFFI_QA_OUTPUT_DIR=/tmp/raffi-desktop-extras
-          pnpm run test:desktop:extras
           export RAFFI_SMOKE_OUT=/tmp/raffi-world-smoke
           pnpm run test:world:browser
           export RAFFI_SMOKE_OUT=/tmp/raffi-world-collisions
@@ -96,8 +87,6 @@ jobs:
           pnpm run test:world:city
           export RAFFI_SMOKE_OUT=/tmp/raffi-world-street-life
           pnpm run test:world:life
-          export RAFFI_SMOKE_OUT=/tmp/raffi-world-graphics
-          pnpm run test:world:graphics
           export RAFFI_SMOKE_OUT=/tmp/raffi-world-minimap
           pnpm run test:world:minimap
           export RAFFI_SMOKE_OUT=/tmp/raffi-signal-smoke
@@ -121,17 +110,88 @@ jobs:
             /tmp/raffi-world-feel
             /tmp/raffi-world-city-life
             /tmp/raffi-world-street-life
-            /tmp/raffi-world-graphics
             /tmp/raffi-world-minimap
             /tmp/raffi-signal-smoke
             /tmp/raffi-dead-wax-smoke
             /tmp/raffi-camera-budget
             /tmp/raffi-replay-smoke
+          if-no-files-found: ignore
+          retention-days: 14
+
+  # Part of the release gate, on its own machine: the same production build.
+  desktop-windows:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm run build
+      - name: Check the windows, RAF OS, the Lab and the desktop extras
+        shell: bash
+        run: |
+          pnpm start --hostname 127.0.0.1 --port 3100 > /tmp/raffi-next.log 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          export RAFFI_APP_URL=http://127.0.0.1:3100
+          curl --retry 60 --retry-delay 1 --retry-connrefused --fail --silent "$RAFFI_APP_URL/world/index.html" > /dev/null
+          failed=0
+          RAFFI_QA_OUTPUT_DIR=/tmp/raffi-window-qa pnpm run test:windows:browser || failed=1
+          RAFFI_QA_OUTPUT_DIR=/tmp/raffi-raf-os-flow pnpm run test:raf-os:browser || failed=1
+          RAFFI_QA_OUTPUT_DIR=/tmp/raffi-lab-qa pnpm run test:lab:browser || failed=1
+          RAFFI_QA_OUTPUT_DIR=/tmp/raffi-desktop-extras pnpm run test:desktop:extras || failed=1
+          exit "$failed"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: desktop-windows-evidence
+          path: |
             /tmp/raffi-window-qa
             /tmp/raffi-raf-os-flow
             /tmp/raffi-lab-qa
             /tmp/raffi-desktop-extras
-          if-no-files-found: ignore
+            /tmp/raffi-next.log
+          retention-days: 14
+
+  # Also part of the release gate, on its own machine: the longest suite.
+  world-graphics:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm run build
+      - name: Check every graphics tier, the lighting and the light fades
+        shell: bash
+        run: |
+          pnpm start --hostname 127.0.0.1 --port 3100 > /tmp/raffi-next.log 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          export RAFFI_WORLD_URL=http://127.0.0.1:3100/world/index.html
+          curl --retry 60 --retry-delay 1 --retry-connrefused --fail --silent "$RAFFI_WORLD_URL" > /dev/null
+          RAFFI_SMOKE_OUT=/tmp/raffi-world-graphics pnpm run test:world:graphics
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: world-graphics-evidence
+          path: |
+            /tmp/raffi-world-graphics
+            /tmp/raffi-next.log
           retention-days: 14
 
   # Exercise loaner cars, passenger handoff, collisions and damage outside

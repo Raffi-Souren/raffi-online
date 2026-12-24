@@ -522,7 +522,7 @@ glass and wet streets reflect a city. Night ambient is lower (moon 0.7,
 sky 0.82) so lamp pools, windows and neon carry the street. Texture
 filtering is 16× anisotropic on desktop.
 
-Evidence: `pnpm run test:world:graphics` (in the release gate) loads every
+Evidence: `pnpm run test:world:graphics` (beside the release gate) loads every
 tier and checks it raises no WebGL or three.js complaint and draws the
 passes it promises: FXAA where there is no MSAA, bloom levels, AO,
 shadow maps and penumbra. It also checks that Medium stays under 250 draw
