@@ -4,10 +4,12 @@ export const CRATE_QUEST_SPEED = 3.25
 export const CRATE_QUEST_RADIUS = 0.24
 export type QuestTile = "paving" | "wood" | "wall" | "shelf" | "table" | "water" | "tree"
 export type QuestRecord = "warmup" | "peak" | "closer"
-export const QUEST_RECORDS: { id: QuestRecord; title: string; artist: string; role: string; color: string }[] = [
-  { id: "warmup", title: "Subway Warmth", artist: "Etta Flux", role: "Warm-up", color: "#f3b35a" },
-  { id: "peak", title: "Docks After Dark", artist: "Canal Service", role: "Peak-time", color: "#8db6e0" },
-  { id: "closer", title: "Last Train Home", artist: "June Static", role: "Closer", color: "#d5a0c9" },
+// Tracks 3, 12 and 15 from Raffi's The Long Way Home. Covers use B-Side's
+// owned pressing IDs. The bag keeps the original role IDs across saves.
+export const QUEST_RECORDS: { id: QuestRecord; title: string; artist: string; cover: string; role: string; color: string }[] = [
+  { id: "warmup", title: "Loran’s Dance", artist: "Idris Muhammad", cover: "soul", role: "Warm-up", color: "#f3b35a" },
+  { id: "peak", title: "Al Elnim", artist: "Hamlet Minassian", cover: "hamlet", role: "Peak-time", color: "#8db6e0" },
+  { id: "closer", title: "Dolphin Dream", artist: "Larry Heard", cover: "heard", role: "Closer", color: "#d5a0c9" },
 ]
 export type QuestEntity = {
   id: string
@@ -19,7 +21,7 @@ export type QuestEntity = {
 }
 export const QUEST_ENTITIES: QuestEntity[] = [
   { id: "mara", x: 14.5, y: 13.5, kind: "collector", label: "Mara · set curator" },
-  { id: "bea", x: 6.5, y: 4.5, kind: "clerk", label: "Bea · Needle & Thread" },
+  { id: "bea", x: 6.5, y: 4.5, kind: "clerk", label: "Zola · Needle & Thread" },
   { id: "milo", x: 20.5, y: 4.5, kind: "selector", label: "Milo · Listening Room" },
   { id: "warmup-bin", x: 4.5, y: 7.5, kind: "crate", label: "Soul & warm-up crate", record: "warmup" },
   { id: "dusty-bin", x: 8.5, y: 7.5, kind: "crate", label: "Sleeves & oddities" },
@@ -137,13 +139,21 @@ export function interactCrateQuest(state: CrateQuestState) {
       "The courtyard set needs three records: a warm-up, a peak-time cut, and a closer. Dig both shops, ask the selectors, then bring the set back to me. You have " +
       state.records.length +
       " of 3."
-  } else if (entity.kind === "clerk") {
-    text =
-      "Good sets start with space to breathe. Try the soul crate on the left. The right-hand bin is mostly empty sleeves today."
-  } else if (entity.kind === "selector") {
-    state.courtyardTip = true
-    text =
-      "There's a peak-time cut in the after-hours bin. For your closer, check my marked crate outside, southeast in the courtyard. Tell it Milo sent you."
+  } else if (entity.kind === "clerk" || entity.kind === "selector") {
+    const milo = entity.kind === "selector"
+    if (milo) state.courtyardTip = true
+    const hints: string[] = []
+    if (!state.records.includes("warmup")) {
+      hints.push(milo ? "Zola’s got your warm-up at Needle & Thread." : "Give the room some air. Try the soul crate on the left.")
+    }
+    if (!state.records.includes("peak")) {
+      hints.push(milo ? "Pull your peak-time cut from the after-hours bin." : "Milo’s got a peak-time cut in the Listening Room.")
+    }
+    if (!state.records.includes("closer")) {
+      if (!state.courtyardTip) hints.push("Ask Milo about the closer.")
+      else hints.push(`Your closer’s in ${milo ? "my" : "Milo’s"} crate in the southeast corner of the courtyard.`)
+    }
+    text = hints.join(" ") || "That’s the set. Bring all three back to Mara in the courtyard."
   } else if (!entity.record) {
     text = "Old flyers, blank sleeves, and a receipt from 1998. Nothing for this set. Keep digging."
   } else if (state.records.includes(entity.record)) {
@@ -171,4 +181,58 @@ export function interactCrateQuest(state: CrateQuestState) {
     ...(record ? { record } : {}),
   }
   state.phase = "dialogue"
+}
+
+function questObject(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value)
+}
+
+function questCounter(value: unknown): value is number {
+  return typeof value === "number" && value >= 0 && value <= Number.MAX_SAFE_INTEGER
+}
+
+/** Copy only durable progress. Use the same collision and interaction rules as live play. */
+function questProgress(value: unknown): Omit<CrateQuestState, "dialogue"> | null {
+  if (!questObject(value)) return null
+  const { phase, player, records, courtyardTip, elapsed } = value
+  if ((phase !== "playing" && phase !== "complete") || !questObject(player)) return null
+  const { x, y, facing, stride } = player
+  if (typeof x !== "number" || typeof y !== "number" || !canWalkCrateQuest(x, y)) return null
+  if (facing !== "up" && facing !== "down" && facing !== "left" && facing !== "right") return null
+  if (!questCounter(elapsed) || !questCounter(stride) || typeof courtyardTip !== "boolean") return null
+  if (!Array.isArray(records) || records.length > QUEST_RECORDS.length) return null
+  const bag: QuestRecord[] = []
+  for (const id of records) {
+    if (!QUEST_RECORDS.some(record => record.id === id) || bag.includes(id)) return null
+    if (id === "closer" && !courtyardTip) return null
+    bag.push(id)
+  }
+  const progress: Omit<CrateQuestState, "dialogue"> = {
+    phase, player: { x, y, facing, stride }, records: bag, courtyardTip, elapsed,
+  }
+  if (phase === "complete") {
+    if (bag.length !== QUEST_RECORDS.length) return null
+    const contact = nearbyQuestEntity({ ...progress, phase: "playing", dialogue: null })
+    if (contact?.kind !== "collector") return null
+  }
+  return progress
+}
+
+export function encodeQuestCheckpoint(game: CrateQuestState): string | null {
+  // Interactions award the record or clue before the message opens.
+  const progress = questProgress(game.phase === "dialogue" ? { ...game, phase: "playing" } : game)
+  return progress ? JSON.stringify({ version: 1, ...progress }) : null
+}
+
+export function restoreQuestCheckpoint(raw: string | null): CrateQuestState | null {
+  if (!raw || raw.length > 1024) return null
+  let saved: unknown
+  try {
+    saved = JSON.parse(raw)
+  } catch {
+    return null
+  }
+  if (!questObject(saved) || saved.version !== 1) return null
+  const progress = questProgress(saved)
+  return progress ? { ...progress, dialogue: null } : null
 }

@@ -12,18 +12,18 @@
     },
     {
       "path": "gen/brooklyn.js",
-      "bytes": 24874,
-      "sha256": "77ec47e0b7bc5fb9f8771be59659e7ca09ab5414149eda7f7e68cff729d1a36a"
+      "bytes": 25121,
+      "sha256": "43e8ebce7e786486d775ea3d28c01ef8d66ea6e7ff0b6677004d6462a677d31c"
     },
     {
       "path": "gen/bedford.js",
-      "bytes": 8116,
-      "sha256": "e842cdd2f9fe3e45fe16a2b7cc35afa95633c6c31e181056368cd36d428e07d4"
+      "bytes": 9544,
+      "sha256": "dcc9b107bdf54e0f3274e5b02e07a3fbc4d3cb8ad9a7cd1ee41366f398d58acd"
     },
     {
       "path": "gen/atlas.js",
-      "bytes": 28181,
-      "sha256": "5273658ccc82e8ffa7dfe385290fab0d2310e78583a9d8d4e0f87082f4c2878b"
+      "bytes": 28293,
+      "sha256": "c707202ad54512d1dc92a74ebf08e9782a308f7a724eca103d66531aa70d220a"
     },
     {
       "path": "data/world.json",

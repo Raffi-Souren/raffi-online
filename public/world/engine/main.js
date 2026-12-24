@@ -25,7 +25,7 @@ import { askForLight, fadeLight } from './atmosphere-core.js'
 import { initRenderer, initMaterials, applyGrade, refreshDusk, resize, renderFrame, gfx, getQuality, cycleQuality, setQuality, feedQualityGovernor } from './render.js'
 import {
   initCamera, updateCamera, rotateView, setPinch, cam,
-  cycleCameraMode, getCameraMode, setCameraMode, orbitView, getDrivingView, setDrivingView, setReducedMotion,
+  cycleCameraMode, getCameraMode, setCameraMode, alignShopView, orbitView, getDrivingView, setDrivingView, setReducedMotion,
 } from './camera.js'
 import { initInput, updateInput, updateBoardInput, updateTraversalInput, endInputFrame, input, consume, resetInput, setActionLabel, setSecondLabel, setCamLabel } from './input.js'
 import { CollisionWorld, resolveCircle, moveCircle, clampToBounds, slideStats } from './physics.js'
@@ -269,8 +269,14 @@ function recordShopQuest() {
   return crateQuestContext(state, point, world.crateQuestActive, completed.includes('crate-quest'), available)
 }
 
-function openCrateQuest() {
-  if (!recordShopQuest() || state.paused) return false
+// The job clock starts after Mara hands the set back. An ordinary DIG
+// outside the shop or a replay on the phone does not start another job.
+let afterHunt = null
+function openCrateQuest(mission = null) {
+  if (!embedded || world.crateQuestActive || world.transitBusy || state.paused ||
+      state.mode !== 'foot' || state.mission.active || state.interior) return false
+  afterHunt = mission
+  if (mission) saveGame('auto', { quiet: true }) // Continue returns to the same street marker.
   world.crateQuestActive = true
   setAudioActive(false)
   state.paused = true
@@ -286,7 +292,10 @@ window.addEventListener('message', (event) => {
   setAudioActive(host.active && !document.hidden)
   resetInput()
   state.paused = false
-  if (event.data.action === 'complete') completeCrateQuest()
+  const mission = afterHunt
+  afterHunt = null
+  if (event.data.action !== 'complete') return
+  completeCrateQuest(mission)
 })
 
 function grab() {
@@ -1169,6 +1178,7 @@ async function boot() {
     },
     openLab: openLabRoom,
     openArcade: embedded ? openArcade : null,
+    openHunt: embedded ? openCrateQuest : null,
     openMap: openWorldMap,
     courses: () => world.school.courses(),
     openCamera: openPhotoMode,
@@ -1215,11 +1225,9 @@ async function boot() {
     onEnter: (room, shopAisle) => {
       bus.emit('district', { id: 'interior:' + room.spec.id, name: room.spec.name })
       const vault = room.spec.id === 'mainframe'
-      if (shopAisle) {
+      if (shopAisle || (room.spec.id === 'b-side' && getCameraMode().kind === 'persp')) {
         streetView = [cam.desiredYaw, cam.currentYaw, cam.manualFootLook, cam.desiredPitch, cam.pitch]
-        setCameraMode(cam.modeId)
-        cam.orbitHold = 0
-        cam.target.set(state.player.x, data.world.camera.footFocusHeight ?? 1.45, state.player.z)
+        alignShopView()
       } else if (vault || room.spec.id === 'pitch') {
         // Cut to the far end rather than swinging round from the street.
         streetView = [cam.desiredYaw, cam.currentYaw, cam.manualFootLook, cam.desiredPitch, cam.pitch]
@@ -1235,11 +1243,7 @@ async function boot() {
         // Replace any advice from the last venue with the room's own cue.
         if (vault) toast('MNFR · Follow the gold path to the reels', 2.4)
       }
-      if (room.spec.id === 'b-side') {
-        void enterShop()
-        // Eyes up: the shop is worth seeing from the door.
-        cam.desiredPitch = cam.pitch = 0.2
-      }
+      if (room.spec.id === 'b-side') void enterShop()
       if (room.spec.id === 'club-floor') enterClub(room, materials, atlas, missionSnapshot().completed.includes('set-time'))
     },
     onExit: (room) => {
@@ -1364,6 +1368,7 @@ async function boot() {
     streetCombat?.reset()
     world.transitBusy = false
     world.crateQuestActive = false
+    afterHunt = null
     resetAudioTransport()
     transport.time = 0
     transport.beat = 0
@@ -1835,7 +1840,7 @@ function loop(now) {
     const door = interiorDoorContext()
     // Whoever has work for you is not also here to chat.
     const work = workContext()
-    const offer = missionContext(door)
+    const offer = missionContext(door, embedded)
     // At the decks, B-Side’s door also covers the last metre of the party.
     const atDecks = work && nightOn()
     let ctx = aboveStreet
@@ -1931,6 +1936,7 @@ function loop(now) {
         else if (ctx.kind === 'mural') world.school.open(ctx.target)
         else if (ctx.kind === 'print-studio') openPrintStudio()
         else if (ctx.kind === 'mission') startMission(ctx.target)
+        else if (ctx.kind === 'crate-intro') openCrateQuest(ctx.target)
         else if (ctx.kind === 'crate-quest') openCrateQuest()
         else if (ctx.kind === 'garage') hicks.openGarage()
         else if (ctx.kind === 'interior-enter') enterInterior(ctx.target, { door: ctx.door })

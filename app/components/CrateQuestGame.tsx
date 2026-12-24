@@ -8,6 +8,8 @@ import { useTouchControls } from "../../components/ui/useTouchControls"
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Pause, Play, RotateCcw, X } from "lucide-react"
 import {
   createCrateQuest,
+  encodeQuestCheckpoint,
+  restoreQuestCheckpoint,
   interactCrateQuest,
   nearbyQuestEntity,
   QUEST_ENTITIES,
@@ -194,10 +196,27 @@ function drawQuest(ctx: CanvasRenderingContext2D, state: CrateQuestState) {
   ctx.restore()
 }
 
-export default function CrateQuestGame({ onComplete, onExit, active = true }: Props) {
+// A bag in this tab survives a page refresh. Only the World can grant
+// mission credit, on explicit return from a finished hunt.
+const BAG = "raffi-world:crate-quest:session:v1"
+function resumeBag() {
+  try { return restoreQuestCheckpoint(sessionStorage.getItem(BAG)) } catch { return null }
+}
+function saveBag(game?: CrateQuestState) {
+  try {
+    const value = game && encodeQuestCheckpoint(game)
+    if (value) sessionStorage.setItem(BAG, value)
+    else sessionStorage.removeItem(BAG)
+  } catch { /* Storage can be unavailable. The current hunt still works. */ }
+}
+
+export default function CrateQuestGame({ onComplete: finish, onExit: leave, active = true }: Props) {
+  const onComplete = () => { saveBag(); finish() }
   const root = useRef<HTMLDivElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
-  const game = useRef(createCrateQuest())
+  const [initial] = useState(() => resumeBag() ?? createCrateQuest())
+  const game = useRef(initial)
+  const onExit = () => { saveBag(game.current); leave() }
   const keys = useRef(new Set<string>())
   const touchKeys = useRef(new Map<number, string>())
   const stick = useRef({ x: 0, y: 0 })
@@ -209,19 +228,22 @@ export default function CrateQuestGame({ onComplete, onExit, active = true }: Pr
   const [compact, setCompact] = useState(false)
   // Desktop walks with the keyboard, so the pad, stick and action button only show on touch.
   const touch = useTouchControls()
-  const sidePanel = compact && touch
+  const overlay = paused || snapshot.phase !== "playing"
+  const sidePanel = compact && touch && !overlay
   const clearControls = () => { keys.current.clear(); touchKeys.current.clear(); stick.current = { x: 0, y: 0 } }
   const publish = () =>
     setSnapshot({ ...game.current, player: { ...game.current.player }, records: [...game.current.records] })
   const interact = () => {
     if (active && !paused && !ghostOpen) {
       interactCrateQuest(game.current)
+      saveBag(game.current)
       clearControls()
       publish()
     }
   }
   const restart = () => {
     game.current = createCrateQuest()
+    saveBag()
     completed.current = false
     clearControls()
     setPaused(false)
@@ -231,7 +253,7 @@ export default function CrateQuestGame({ onComplete, onExit, active = true }: Pr
     const element = root.current
     if (!element) return
     const resize = () => {
-      setCompact(element.clientWidth >= 600 && element.clientHeight <= 520)
+      setCompact(element.clientWidth >= 500 && element.clientHeight <= 520)
       clearControls()
     }
     const observer = new ResizeObserver(resize)
@@ -263,6 +285,7 @@ export default function CrateQuestGame({ onComplete, onExit, active = true }: Pr
         event.preventDefault()
         if (!event.repeat && !paused) {
           interactCrateQuest(game.current)
+          saveBag(game.current)
           clearControls()
           publish()
         }
@@ -271,11 +294,15 @@ export default function CrateQuestGame({ onComplete, onExit, active = true }: Pr
     const up = (event: KeyboardEvent) => {
       keys.current.delete(event.code)
     }
-    const blur = () => {
+    const suspend = () => {
       clearControls()
       if (game.current.phase === "playing") setPaused(true)
     }
-    const hidden = () => { if (document.hidden) blur() }
+    // Focusing the DJ iframe inside the quest also blurs the parent window.
+    const blur = () => { if (!ghostOpen) suspend() }
+    const hidden = () => { if (document.hidden) suspend() }
+    const checkpoint = () => { if (!completed.current) saveBag(game.current) }
+    window.addEventListener("pagehide", checkpoint)
     window.addEventListener("keydown", down)
     window.addEventListener("keyup", up)
     window.addEventListener("blur", blur)
@@ -284,6 +311,7 @@ export default function CrateQuestGame({ onComplete, onExit, active = true }: Pr
       window.removeEventListener("keydown", down)
       window.removeEventListener("keyup", up)
       window.removeEventListener("blur", blur)
+      window.removeEventListener("pagehide", checkpoint)
       document.removeEventListener("visibilitychange", hidden)
       heldKeys.clear()
       heldTouches.clear()
@@ -328,11 +356,14 @@ export default function CrateQuestGame({ onComplete, onExit, active = true }: Pr
     color: ink,
     border: "3px solid #665d4e",
     boxShadow: "5px 5px 0 #172d2c80",
-    padding: "18px 20px",
-    maxWidth: 420,
+    display: "flex",
+    flexDirection: "column",
+    gap: 10,
+    padding: touch ? "10px 12px" : "18px 20px",
+    maxWidth: compact ? 540 : 420,
     width: "calc(100% - 28px)",
     maxHeight: "calc(100% - 24px)",
-    overflowY: "auto",
+    overflow: "hidden",
   }
   return (
     <div
@@ -357,8 +388,8 @@ export default function CrateQuestGame({ onComplete, onExit, active = true }: Pr
           background: cream,
           display: "flex",
           alignItems: "center",
-          gap: 10,
-          padding: compact ? "4px 8px" : "8px 12px",
+          gap: touch ? 5 : 10,
+          padding: compact || touch ? "4px 8px" : "8px 12px",
           borderBottom: "3px solid #665d4e",
           gridColumn: sidePanel ? "1 / -1" : undefined,
           gridRow: sidePanel ? 1 : undefined,
@@ -367,9 +398,9 @@ export default function CrateQuestGame({ onComplete, onExit, active = true }: Pr
       >
         <div style={{ flex: 1 }}>
           <strong style={{ fontSize: 15, color: plum }}>Crate Quest</strong>
-          <div style={{ fontSize: 10, display: compact ? "none" : undefined }}>A courtyard set, one record at a time.</div>
+          <div style={{ fontSize: 11, display: compact || touch ? "none" : undefined }}>A courtyard set, one record at a time.</div>
         </div>
-        {snapshot.records.length > 0 && <button style={{ ...button, background: plum, color: cream }} onClick={() => { keys.current.clear(); setGhostOpen(true) }}>DJ booth</button>}
+        {snapshot.records.length > 0 && !overlay && <button style={{ ...button, background: plum, color: cream }} onClick={() => { keys.current.clear(); setGhostOpen(true) }}>DJ booth</button>}
         <button
           aria-label={paused ? "Resume hunt" : "Pause hunt"}
           style={{ ...button, padding: 8, minWidth: 44 }}
@@ -384,11 +415,11 @@ export default function CrateQuestGame({ onComplete, onExit, active = true }: Pr
           <X size={16} />
         </button>
       </header>
-      <div aria-label="Collected set" style={{ display: "flex", gap: 6, padding: "7px 10px", background: "#d9caab", flexShrink: 0, gridColumn: sidePanel ? 1 : undefined, gridRow: sidePanel ? 2 : undefined }}>
+      <div aria-label="Collected set" style={{ display: touch && overlay ? "none" : "flex", gap: 6, padding: touch ? "4px 8px" : "7px 10px", background: "#d9caab", flexShrink: 0, gridColumn: sidePanel ? 1 : undefined, gridRow: sidePanel ? 2 : undefined }}>
         {QUEST_RECORDS.map((record) => (
           <div
             key={record.id}
-            style={{ flex: 1, minWidth: 0, display: "flex", gap: 5, alignItems: "center", fontSize: 10 }}
+            style={{ flex: 1, minWidth: 0, display: "flex", gap: 4, alignItems: "center", fontSize: 11 }}
           >
             <span
               aria-hidden="true"
@@ -436,7 +467,7 @@ export default function CrateQuestGame({ onComplete, onExit, active = true }: Pr
             touchAction: "none",
           }}
         />
-        {(snapshot.phase !== "playing" || paused) && (
+        {overlay && (
           <div
             style={{
               position: "absolute",
@@ -461,37 +492,39 @@ export default function CrateQuestGame({ onComplete, onExit, active = true }: Pr
             >
               {paused ? (
                 <>
-                  <h2 style={{ fontSize: 18, marginTop: 0 }}>Need a breather?</h2>
-                  <p style={{ fontSize: 12, lineHeight: 1.7 }}>
-                    Your records and place in the hunt are saved while this window stays open.
-                  </p>
-                  <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                    <button style={button} onClick={() => setPaused(false)}>
-                      Resume hunt
-                    </button>
-                    <button style={button} onClick={restart}>
-                      <RotateCcw size={12} /> Start over
-                    </button>
-                    <button style={button} onClick={onExit}>
-                      Leave hunt
-                    </button>
+                  <div className="quest-scroll">
+                    <h2 style={{ fontSize: 18, marginTop: 0 }}>Need a breather?</h2>
+                    <p style={{ fontSize: 12, lineHeight: 1.7 }}>
+                      Come back in this tab to pick up where you left off. Choose Start over to empty your bag.
+                    </p>
+                    <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                      <button style={button} onClick={() => setPaused(false)}>
+                        Resume hunt
+                      </button>
+                      <button style={button} onClick={restart}>
+                        <RotateCcw size={12} /> Start over
+                      </button>
+                      <button style={button} onClick={onExit}>
+                        Leave hunt
+                      </button>
+                    </div>
                   </div>
                 </>
               ) : snapshot.phase === "intro" ? (
                 <>
-                  <h2 style={{ color: plum, fontSize: 21, margin: "0 0 10px" }}>One good set.</h2>
-                  <p style={{ fontSize: 13, lineHeight: 1.7 }}>
-                    Mara needs a warm-up, a peak-time cut, and a closer for tonight's courtyard session.
-                  </p>
-                  <p style={{ fontSize: 12, lineHeight: 1.7 }}>
-                    Explore the two shops. Talk to the selectors. Dig the crates, then bring all three records back to
-                    Mara.
-                  </p>
-                  <p style={{ fontSize: 11 }}>
-                    Arrows / WASD to walk · E / Space to interact
-                    <br />
-                    {touch ? "Touch: use the pad and Dig / talk button." : "P pauses the hunt."}
-                  </p>
+                  <div className="quest-scroll">
+                    <h2 style={{ color: plum, fontSize: 21, margin: "0 0 10px" }}>One good set.</h2>
+                    <p style={{ fontSize: 13, lineHeight: 1.7 }}>
+                      Mara needs a warm-up, a peak-time cut, and a closer for tonight's courtyard session.
+                    </p>
+                    <p style={{ fontSize: 12, lineHeight: 1.7 }}>
+                      Explore the two shops. Talk to the selectors. Dig the crates, then bring all three records back to
+                      Mara.
+                    </p>
+                    <p style={{ fontSize: 11 }}>
+                      {touch ? "Move with the stick or arrows. Tap Talk or Dig crate up close." : "Arrows / WASD to walk · E / Space to interact · P to pause"}
+                    </p>
+                  </div>
                   <button
                     style={{ ...button, background: plum, color: cream }}
                     onClick={() => {
@@ -505,22 +538,27 @@ export default function CrateQuestGame({ onComplete, onExit, active = true }: Pr
                 </>
               ) : snapshot.phase === "complete" ? (
                 <>
-                  <h2 style={{ color: plum, fontSize: 21, margin: "0 0 10px" }}>The set is ready.</h2>
-                  <p style={{ fontSize: 12, lineHeight: 1.7 }}>
-                    Mara: “Warmth, momentum, and a way home. That's a set with a story.”
-                  </p>
-                  <ol style={{ paddingLeft: 20, fontSize: 12, lineHeight: 1.8 }}>
-                    {QUEST_RECORDS.map((record) => (
-                      <li key={record.id}>
-                        {record.title}
-                        <br />
-                        <span style={{ color: "#71604e", fontSize: 10 }}>
-                          {record.artist} / {record.role}
-                        </span>
-                      </li>
-                    ))}
-                  </ol>
-                  <button style={{ ...button, background: gold, marginBottom: 10, marginRight: 8 }} onClick={() => { keys.current.clear(); setGhostOpen(true) }}>Play a set on Ghost Deck</button>
+                  <div className="quest-scroll">
+                    <h2 style={{ color: plum, fontSize: 21, margin: 0 }}>The Long Way Home</h2>
+                    <p style={{ fontSize: 12, lineHeight: 1.5, margin: "4px 0 10px" }}>
+                      Mara: “Idris to open, Hamlet for the floor, Larry to take us home.”
+                    </p>
+                    <ol aria-label="Courtyard set" style={{ listStyle: "none", margin: 0, padding: 0 }}>
+                      {QUEST_RECORDS.map((record) => (
+                        <li key={record.id} className="set-cut">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img src={`/world/assets/records/${record.cover}.webp`} width={42} height={42} alt="" />
+                          <div>
+                            <strong style={{ fontSize: 13 }}>{record.title}</strong>
+                            <div style={{ fontSize: 11 }}>{record.artist}</div>
+                          </div>
+                          <span style={{ fontSize: 11, color: plum }}>{record.role}</span>
+                        </li>
+                      ))}
+                    </ol>
+                    <p style={{ fontSize: 12, lineHeight: 1.5, margin: "10px 0" }}>“Bea at B-Side could use those ears. She’s looking for her dad’s bass line on an old pressing.”</p>
+                    <button style={{ ...button, background: gold, marginBottom: 10, marginRight: 8 }} onClick={() => { keys.current.clear(); setGhostOpen(true) }}>Play a set on Ghost Deck</button>
+                  </div>
                   <button
                     style={{ ...button, background: plum, color: cream }}
                     onClick={() => {
@@ -535,22 +573,23 @@ export default function CrateQuestGame({ onComplete, onExit, active = true }: Pr
                 </>
               ) : (
                 <>
-                  <div style={{ color: plum, fontSize: 11, marginBottom: 10 }}>{snapshot.dialogue?.speaker}</div>
-                  {collected && (
-                    <figure style={{ margin: "0 auto 18px", width: "min(240px, 100%)", transform: "rotate(-2deg)", boxShadow: "4px 6px 0 #75645455" }}>
-                      {/* Native SVG preserves the original sleeve typography at any device size. */}
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={`/world/assets/artwork/${collected.id}-sleeve.svg`} alt={`${collected.title} by ${collected.artist} — record sleeve`} width={600} height={600} style={{ display: "block", width: "100%", height: "auto" }} />
-                    </figure>
-                  )}
-                  {snapshot.dialogue?.speaker === "In the crate" && !collected && snapshot.dialogue?.text.startsWith("Old flyers") && (
-                    <aside style={{ marginBottom: 16, padding: 14, background: "#dec479", border: "1px solid #665d4e" }}>
-                      <strong style={{ display: "block", fontSize: 22, letterSpacing: -1 }}>THE CITY LEFT A PAPER TRAIL.</strong>
-                      <p style={{ fontSize: 12, lineHeight: 1.6 }}>For the real flyers and the nights behind them: No Sleep, by DJ Stretch Armstrong and Evan Auerbach.</p>
-                      <a href="https://powerhousebooks.com/books/no-sleep-nyc-nightlife-flyers-1988-1999/" target="_blank" rel="noopener noreferrer" style={{ color: "#4c3450", fontSize: 12 }}>Open the publisher’s flyer archive ↗</a>
-                    </aside>
-                  )}
-                  <p style={{ fontSize: 13, lineHeight: 1.75, margin: "0 0 14px" }}>{snapshot.dialogue?.text}</p>
+                  <div className="quest-scroll">
+                    <div style={{ color: plum, fontSize: 11, marginBottom: 10 }}>{snapshot.dialogue?.speaker}</div>
+                    {collected && (
+                      <figure style={{ margin: "0 auto 14px", width: "min(210px, 46vh, 100%)", transform: "rotate(-2deg)", boxShadow: "4px 6px 0 #75645455" }}>
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={`/world/assets/records/${collected.cover}.webp`} alt={`${collected.title} by ${collected.artist} — record sleeve`} width={400} height={400} style={{ display: "block", width: "100%", height: "auto" }} />
+                      </figure>
+                    )}
+                    {snapshot.dialogue?.speaker === "In the crate" && !collected && snapshot.dialogue?.text.startsWith("Old flyers") && (
+                      <aside style={{ marginBottom: 16, padding: 14, background: "#dec479", border: "1px solid #665d4e" }}>
+                        <strong style={{ display: "block", fontSize: 22, letterSpacing: -1 }}>THE CITY LEFT A PAPER TRAIL.</strong>
+                        <p style={{ fontSize: 12, lineHeight: 1.6 }}>For the real flyers and the nights behind them: No Sleep, by DJ Stretch Armstrong and Evan Auerbach.</p>
+                        <a href="https://powerhousebooks.com/books/no-sleep-nyc-nightlife-flyers-1988-1999/" target="_blank" rel="noopener noreferrer" style={{ color: "#4c3450", fontSize: 12 }}>Open the publisher’s flyer archive ↗</a>
+                      </aside>
+                    )}
+                    <p style={{ fontSize: 13, lineHeight: 1.75, margin: "0 0 14px" }}>{snapshot.dialogue?.text}</p>
+                  </div>
                   <button style={button} onClick={interact}>
                     Continue
                   </button>
@@ -560,12 +599,12 @@ export default function CrateQuestGame({ onComplete, onExit, active = true }: Pr
           </div>
         )}
       </div>
-      <footer style={{ background: cream, borderTop: sidePanel ? undefined : "3px solid #665d4e", borderLeft: sidePanel ? "3px solid #665d4e" : undefined, padding: sidePanel ? "8px" : "8px 12px", flexShrink: 0, minHeight: 0, overflowY: sidePanel ? "auto" : undefined, gridColumn: sidePanel ? 2 : undefined, gridRow: sidePanel ? "2 / 4" : undefined }}>
+      <footer style={{ display: overlay ? "none" : undefined, background: cream, borderTop: sidePanel ? undefined : "3px solid #665d4e", borderLeft: sidePanel ? "3px solid #665d4e" : undefined, padding: sidePanel ? "8px" : "8px 12px", flexShrink: 0, minHeight: 0, overflowY: sidePanel ? "auto" : undefined, gridColumn: sidePanel ? 2 : undefined, gridRow: sidePanel ? "2 / 4" : undefined }}>
         <div role="status" aria-live="polite" style={{ fontSize: 11, minHeight: 28, marginBottom: 5 }}>
           {snapshot.phase === "complete"
             ? "3 / 3 records · Set assembled"
             : target
-              ? target.label + " · E to interact"
+              ? target.label + (touch ? "" : " · E to interact")
               : snapshot.records.length === 3
                 ? "3 / 3 records · Return to Mara in the courtyard"
                 : snapshot.records.length + " / 3 records · Explore both shops and the courtyard"}
@@ -630,7 +669,6 @@ export default function CrateQuestGame({ onComplete, onExit, active = true }: Pr
             >
               {snapshot.phase === "dialogue" ? "Continue" : target?.kind === "crate" ? "Dig crate" : "Talk"}
             </button>
-            <div style={{ fontSize: 9, marginTop: 5 }}>WASD / arrows · E to interact · P to pause</div>
           </div>
         </div>}
         {touch && <GameControlChoice value={controlMode} onChange={(mode) => { clearControls(); setControlMode(mode) }} />}
@@ -641,6 +679,27 @@ export default function CrateQuestGame({ onComplete, onExit, active = true }: Pr
         )}
       </footer>
       <style jsx>{`
+        .set-cut {
+          display: grid;
+          grid-template-columns: 42px minmax(0, 1fr) auto;
+          align-items: center;
+          gap: 8px;
+          padding: 6px 0;
+          line-height: 1.4;
+          border-top: 1px dashed #a89675;
+        }
+        .set-cut:last-child { border-bottom: 1px dashed #a89675; }
+        .quest-scroll {
+          min-height: 0;
+          overflow-y: auto;
+          touch-action: pan-y;
+          overscroll-behavior: contain;
+          scrollbar-width: thin;
+        }
+        .crate-quest section > button {
+          flex: none;
+          align-self: center;
+        }
         .crate-quest button:hover:not(:disabled) {
           filter: brightness(1.07);
         }

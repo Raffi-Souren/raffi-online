@@ -12,6 +12,7 @@ import { cam } from '../engine/camera.js'
 import { mapPlaces, drawMapDetails, drawRelayMarkers } from './minimap-details.js'
 import { planRoute, openGround } from './route.js'
 import { frontDoor } from './room-core.js'
+import { crateShopGuide } from './crate-quest-core.js'
 import { deferNotice, streetObjective } from './touch-controls-core.js'
 import { nearestRoad } from '../gen/roads.js'
 
@@ -510,7 +511,18 @@ function drawRoom(ctx, room, cx, cy, radius) {
   for (const spot of room.spots || []) dot(spot.x, spot.z, '#ffc068')
 
   // A job held in this room has its own stop, in the same coordinates.
-  const stop = waypoint && state.mission.data?.interior === room.id ? waypoint : null
+  const yard = room.id === 'b-side' && room.doors?.find(d => d.id === 'yard')?.in
+  const guide = yard && state.mission.active === 'crate-dig' && state.mission.data
+    ? crateShopGuide(state.mission.data, state.mission.collectedIndexes) : null
+  const spot = guide?.door === 'yard' ? yard : guide?.spot
+  const stop = spot ? { ...spot, label: guide.label }
+    : waypoint && state.mission.data?.interior === room.id ? waypoint : null
+  if (yard) {
+    const [x, z] = at(yard.x, minZ)
+    ctx.fillStyle = spot === yard ? '#ffbd55' : '#63efd9'
+    ctx.fillRect(x - radius * .28, z - radius * .16, radius * .56, radius * .2)
+    write('YARD', x, z - radius * .005, '#0b1725', .16)
+  }
   if (stop) dot(stop.x, stop.z, '#ff5e8a')
   const [doorX, wall] = at(door.x, maxZ)
   ctx.fillStyle = '#63efd9'

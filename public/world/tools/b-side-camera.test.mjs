@@ -10,7 +10,7 @@ globalThis.matchMedia = () => ({ matches: false })
 const { state, data } = await import('../engine/state.js')
 const { buildInterior } = await import('../gen/interiors.js')
 const { sheet } = await import('../gen/b-side-print.js')
-const { cam, initCamera, setCameraMode, updateCamera } = await import('../engine/camera.js')
+const { cam, initCamera, setCameraMode, updateCamera, alignShopView, movementBasis } = await import('../engine/camera.js')
 const { resolveCircle, slideCircle } = await import('../engine/physics.js')
 for (const key of ['world', 'blocks', 'crate', 'missions']) {
   data[key] = JSON.parse(readFileSync(new URL('../data/' + key + '.json', import.meta.url)))
@@ -90,3 +90,81 @@ test('both aisles are reachable but the bins, counter and store walls stay solid
   }
   assert.ok(walk(counter.room.x, counter.room.z, 0, -3).z > -5)
 })
+
+test('B-Side keeps the touch exit all the way to the front glass during Crate Dig', async () => {
+  const { frontDoor } = await import('../game/room-core.js')
+  const { contextAction } = await import('../game/player.js')
+  const { touchActions } = await import('../game/touch-controls-core.js')
+  const door = { ...frontDoor(shop, data.missions.missions.find(m => m.id === 'crate-dig')), kind: 'interior-exit' }
+  state.mode = 'foot'
+  state.interior = shop
+  for (const x of [0, -.7, .7]) {
+    const wall = slideCircle(collision, x, shop.spawn.z, 0, 4, radius)
+    assert.ok(wall.hit && Math.round(shop.bounds.maxZ - wall.z) === 1)
+    for (const z of [shop.spawn.z, wall.z - .3, wall.z]) {
+      Object.assign(state.player, { x, z })
+      const action = contextAction([], [door])
+      assert.equal(action.kind, 'interior-exit', `front door at x=${x}, z=${z}`)
+      assert.ok(touchActions({ foot: true, interaction: action.kind !== 'none' }).action)
+    }
+  }
+  Object.assign(state.player, { x: 0, z: 1 })
+  assert.equal(contextAction([], [door]).kind, 'none', 'no exit in the middle of the aisle')
+})
+
+test('a forward press at either B-Side entrance follows the aisle immediately, even mid-orbit', () => {
+  for (const entrance of [shop.spawn, shop.doors[0].in]) {
+    for (const aspect of [375 / 507, 1280 / 720]) {
+      state.interior = null
+      state.mode = 'foot'
+      const p = Object.assign(state.player, { x: -60, z: 112, y: 0, yaw: 0, speed: 0 })
+      initCamera(aspect)
+      setCameraMode('chase')
+      cam.currentYaw = 0
+      cam.desiredYaw = Math.PI / 2
+      cam.orbitHold = 1
+      cam.target.set(p.x, 1.45, p.z)
+      state.interior = shop
+      Object.assign(p, entrance)
+      alignShopView()
+      assert.equal(cam.target.x, p.x)
+      assert.equal(cam.target.z, p.z)
+      for (let i = 0; i < 10; i++) {
+        updateCamera(0.1, p, { x: 0, z: 0 }, aspect, collision)
+        const { fx, fz } = movementBasis()
+        assert.ok(Math.abs(fx) < .01 && fz * Math.cos(entrance.yaw) > .99, JSON.stringify({ i, fx, fz }))
+        assert.ok(Math.abs(cam.target.x - p.x) < .01, 'the follow spring stays in the aisle')
+        p.speed = 2
+        p.z += .2 * fz
+      }
+    }
+  }
+})
+
+for (const [width, height] of [[375, 507], [1280, 720]]) {
+  test(`the yard entrance frames Raf and looks down the aisle at ${width}×${height}`, () => {
+    const aspect = width / height
+    const yard = shop.doors.find(door => door.id === 'yard').in
+    state.mode = 'foot'
+    state.interior = shop
+    const p = Object.assign(state.player, { x: yard.x, z: yard.z, y: 0, yaw: yard.yaw, speed: 0 })
+    initCamera(aspect)
+    setCameraMode('chase')
+    alignShopView()
+    const angles = []
+    for (let tick = 0; tick < 120; tick++) {
+      if (tick >= 60) {
+        p.speed = 2
+        p.z += p.speed / 60
+      }
+      updateCamera(1 / 60, p, { x: 0, z: p.speed }, aspect, collision)
+      const direction = cam.camera.getWorldDirection(new THREE.Vector3())
+      angles.push(THREE.MathUtils.radToDeg(Math.asin(-direction.y)))
+      assert.ok(cam.camera.position.z > shop.bounds.minZ + .31, 'the lens stays inside the back wall')
+      const head = new THREE.Vector3(p.x, 1.76, p.z).project(cam.camera)
+      assert.ok(Math.max(Math.abs(head.x), Math.abs(head.y), Math.abs(head.z)) < 1, 'Raf stays in frame')
+    }
+    assert.ok(angles.every(angle => angle >= 0 && angle < 30),
+      `downward pitch at entry ${angles[0]}°, settled ${angles[59]}°, worst ${Math.max(...angles)}°`)
+  })
+}

@@ -1,6 +1,7 @@
 /** Pure mission-state helpers. Browser wiring lives in missions.js. */
 
 import { makeSeededRng } from './replay-core.js'
+import { crateShopGuide } from './crate-quest-core.js'
 
 export const CONSTRAINT_KINDS = new Set(['timer', 'avoid'])
 export const EFFECT_KINDS = new Set(['blackoutCity'])
@@ -648,6 +649,14 @@ export function formatObjective(run, templates = {}) {
   const remaining = missionSecondsRemaining(run)
   const clock = remaining === null ? '' : formatMissionClock(remaining)
   const withClock = (text) => (clock ? text + ' · ' + clock : text)
+  if (run.mission.id === 'crate-dig' && run.collect) {
+    const action = run.roomSeen === 'b-side' ? crateShopGuide(run.mission, run.collectedIndexes).action
+      : run.roomSeen ? 'EXIT TO STREET'
+      : run.aimedAt?.station === 'takes' ? 'ENTER B-SIDE'
+      : run.aimedAt?.station === 'mix' ? 'MIX AT B-SIDE'
+      : run.aimedAt?.prompt?.replace(' · ', ' ')
+    if (action) return withClock(action + ' · ' + run.collectedIndexes.length + '/' + run.collect.count)
+  }
   if (run.collect && !kindDone(run, 'collect')) {
     const done = run.collectedIndexes.length
     const total = run.collect.count || run.collect.points.length

@@ -13,8 +13,8 @@
     },
     {
       "path": "game/club.js",
-      "bytes": 9895,
-      "sha256": "df69eadaa465f93ffe3ccfdaffaa215578d976a4fd426971a78a472b5f67c290"
+      "bytes": 9958,
+      "sha256": "bf83ecdbdf3a382b1529634710b1465a6dab59281b8a4b58134753d1ec649433"
     },
     {
       "path": "game/club-core.js",
