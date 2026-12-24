@@ -15,7 +15,8 @@ import { data, state, device, query, currentHour, lerp, clamp, makeRng } from '.
 import { TIERS, cinematicQuality, canShadowCascade, classifyGpu, startPlan, applyLearnedCeiling, readLearnedCeiling, createGovernor, stepGovernor } from './quality-core.js'
 
 import { cam } from './camera.js'
-import { cityGrade, blueHour, outdoorLight, districtLook } from './atmosphere-core.js'
+import { cityGrade, blueHour, heldBlue, outdoorLight, districtLook } from './atmosphere-core.js'
+import { createReflections } from './reflections.js'
 import { createRiverSky, riverTexture, RIVER, STARS } from './river-sky.js'
 import { addStreetPower, nightSky, powerAt } from './city-power.js'
 import { createRain } from './rain.js'
@@ -30,7 +31,7 @@ import { PUDDLES } from './puddles.js'
 export const gfx = {
   renderer: null, scene: null, rt: null, post: null,
   materials: {}, atlas: null, internal: { w: 1, h: 1 }, canvas: null,
-  lighting: null, quality: null, environment: null, materialSets: null, backend: 'webgl2',
+  lighting: null, quality: null, reflections: null, materialSets: null, backend: 'webgl2',
 }
 
 const gradeColorA = new THREE.Color()
@@ -39,7 +40,6 @@ export const sunDirection = new THREE.Vector3(-0.45, 0.78, -0.44).normalize()
 const cameraPosition = new THREE.Vector3()
 const trackedMeshes = new WeakSet()
 let lastShadowTime = -Infinity
-let environmentGrade = null
 let pmrem = null
 let waterTime = null
 let sky = null
@@ -310,8 +310,8 @@ export function initRenderer(canvas) {
   if (hdr) {
     pmrem = new THREE.PMREMGenerator(renderer)
     pmrem.compileEquirectangularShader()
+    gfx.reflections = createReflections(renderer, scene)
   }
-  environmentGrade = null
   lastShadowTime = -Infinity
   localLightPool = Array.from({ length: 6 }, (_, index) => {
     const light = new THREE.PointLight(0xffd6a6, 0, 28, 2)
@@ -596,13 +596,13 @@ function blendGrade(from, to, amount) {
   return blended
 }
 
-/** Small generated environment, prefiltered once per completed grade change.
+/** A small generated sky for one grade, filtered for reflections.
  * Colour textures enter as sRGB; PMREM's output remains linear HDR. Besides
  * the sky it carries the sun's glow and a ring of city skyline, lit windows
  * after dark, so car paint, glass and wet streets reflect a city. */
-function updateEnvironment(grade, id, key) {
-  if (!pmrem || environmentGrade === key) return
+function filterSky(grade, id) {
   const W = 512, H = 256, horizon = H / 2
+  const sun = sunFrom(grade)
   const canvas = document.createElement('canvas')
   canvas.width = W
   canvas.height = H
@@ -616,9 +616,9 @@ function updateEnvironment(grade, id, key) {
   ctx.fillRect(0, 0, W, H)
   const night = id === 'night' || id === 'mainframe' ? 1 : id === 'dusk' ? 0.45 : 0
   // The sun's glow, where the equirectangular map puts its direction.
-  if (sunDirection.y > -0.05 && night < 1) {
-    const u = Math.atan2(sunDirection.z, sunDirection.x) / (Math.PI * 2) + 0.5
-    const v = Math.asin(clamp(sunDirection.y, -1, 1)) / Math.PI + 0.5
+  if (sun.y > -0.05 && night < 1) {
+    const u = Math.atan2(sun.z, sun.x) / (Math.PI * 2) + 0.5
+    const v = Math.asin(clamp(sun.y, -1, 1)) / Math.PI + 0.5
     const glow = ctx.createRadialGradient(u * W, (1 - v) * H, 0, u * W, (1 - v) * H, 48)
     glow.addColorStop(0, gradeColorA.set(grade.key).getStyle())
     glow.addColorStop(1, 'rgba(0,0,0,0)')
@@ -655,12 +655,9 @@ function updateEnvironment(grade, id, key) {
   const source = new THREE.CanvasTexture(canvas)
   source.colorSpace = THREE.SRGBColorSpace
   source.mapping = THREE.EquirectangularReflectionMapping
-  const environment = pmrem.fromEquirectangular(source)
+  const filtered = pmrem.fromEquirectangular(source)
   source.dispose()
-  gfx.scene.environment = environment.texture
-  gfx.environment?.dispose()
-  gfx.environment = environment
-  environmentGrade = key
+  return filtered
 }
 
 const LIGHT_LEVELS = {
@@ -671,6 +668,9 @@ const LIGHT_LEVELS = {
   night: { sun: 0.7, sky: 0.82, env: 0.66, disk: 0.5 },
   mainframe: { sun: 0.65, sky: 1.7, env: 0.55, disk: 0 },
 }
+
+const sunFrom = ({ keyDir }, target = new THREE.Vector3()) => target.set(-keyDir.x, -keyDir.y, -keyDir.z).normalize()
+const cloudCover = (id) => id === 'night' || id === 'mainframe' ? 0.08 : 0.22
 
 function duskMix(leavingDusk = false) {
   const now = new Date()
@@ -696,7 +696,7 @@ function outdoorGrade(id, enabled, blue) {
 export function applyGrade(id, blend = 1, fromId = null) {
   const t = clamp(blend, 0, 1)
   const enabled = cinematicQuality(gfx.quality.tier).atmosphere && !state.interior && id !== 'mainframe'
-  const blue = enabled && (id === 'dusk' || fromId === 'dusk') ? duskMix(id !== 'dusk') : 0
+  const blue = enabled && (id === 'dusk' || fromId === 'dusk') ? heldBlue(gradeState, t) ?? duskMix(id !== 'dusk') : 0
   gradeState = { id, t, fromId, blue, enabled }
   daylight = outdoorLight(id, fromId, t, blue, enabled)
   const g = outdoorGrade(id, enabled, blue)
@@ -716,7 +716,7 @@ export function applyGrade(id, blend = 1, fromId = null) {
   hemi.groundColor.set(blended.ambient).lerp(gradeColorA.set('#6d625b'), 0.6)
   hemi.intensity = lerp(previous.sky, level.sky, t)
   gfx.scene.environmentIntensity = lerp(previous.env, level.env, t)
-  sunDirection.set(-blended.keyDir.x, -blended.keyDir.y, -blended.keyDir.z).normalize()
+  sunFrom(blended, sunDirection)
   // Reuse the street key and fill as the booth wash. Glowing skin
   // flattens faces, especially on the small resident textures.
   if (state.interior?.id === 'club-floor') {
@@ -733,7 +733,7 @@ export function applyGrade(id, blend = 1, fromId = null) {
   u.uGround.value.set(blended.fogColor)
   u.uSun.value.set(blended.key)
   u.uSunStrength.value = lerp(previous.disk, level.disk, t)
-  u.uCloud.value = id === 'night' || id === 'mainframe' ? 0.08 : 0.22
+  u.uCloud.value = lerp(cloudCover(fromId || id), cloudCover(id), t)
   gfx.scene.background = fog.color
   // The glow over the roofs is the city's own light on the haze.
   streetLevel = { sky: hemi.intensity, env: gfx.scene.environmentIntensity, fog: fog.color.clone(), glow: u.uHorizon.value.clone(), dim: 0, stars: 0 }
@@ -756,8 +756,11 @@ export function applyGrade(id, blend = 1, fromId = null) {
   if (gfx.materialSets?.physical.actor) gfx.materialSets.physical.actor.emissiveIntensity = lerp(0.12, 2.7, localLightMix)
   gradeState.wetness = blended.post?.wetness
   refreshWetness()
-  // Avoid allocating/regenerating PMREM on every frame of a transition.
-  if (!gfx.environment || t >= 1) updateEnvironment(blended, id, id + ':' + enabled + ':' + Math.floor(blue * 4))
+  const reflected = (id, grade) => ({
+    key: id + ':' + enabled + ':' + (id === 'dusk' ? Math.floor(blue * 4) : 0),
+    filter: () => filterSky(grade, id),
+  })
+  gfx.reflections?.fade(reflected(fromId || id, from), reflected(id, g), t)
   lastShadowTime = -Infinity
 }
 
@@ -1136,6 +1139,7 @@ export function renderFrame(camera, frameTime) {
     if (camera.far !== far) { camera.far = far; camera.updateProjectionMatrix() }
   }
   updateLighting(camera)
+  gfx.reflections?.draw()
   renderer.info.reset()
   currentRenderCamera = camera
   shadowSubmission = null

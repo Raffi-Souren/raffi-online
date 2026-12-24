@@ -92,8 +92,15 @@
 /* Otis: his bar, then yours, over the same sixteen steps. */
 .lane { position: absolute; left: 0; right: 0; top: 0; height: 40%; display: grid; grid-template-rows: auto 1fr 1fr; gap: 8px; }
 .lane-turn { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; text-align: center; font: 800 14px/1.4 Tahoma, Verdana, sans-serif; }
-.lane-turn b { border-radius: 6px; padding: 5px; background: #ffffff12; color: #aab7c6; }
-.lane:not(.mine) .lane-turn b:first-child, .lane.mine .lane-turn b:last-child { color: var(--ink); background: var(--amber); }
+.lane-turn b { display: flex; align-items: center; justify-content: center; gap: 8px; height: 32px; border-radius: 6px; background: #ffffff12; color: #aab7c6; }
+.lane:not([data-cue=play]) .lane-turn b:first-child, .lane[data-cue=play] .lane-turn b:last-child { color: var(--ink); background: var(--amber); }
+.lane-turn strong { width: 28px; border-radius: 50%; color: var(--ink); background: var(--amber); font: 900 22px/28px Tahoma, sans-serif; }
+.lane-turn b:has(strong) { color: var(--amber); box-shadow: inset 0 0 0 1px var(--amber); }
+@media (prefers-reduced-motion: no-preference) {
+  .lane-turn strong { animation: drum-tick 180ms ease-out; }
+}
+@keyframes drum-tick { from { transform: scale(.8); } to { transform: scale(1); } }
+@media (pointer: coarse) { .drum-pads small { display: none; } }
 .lane-row { display: grid; grid-template-columns: 52px minmax(0, 1fr); align-items: stretch; }
 .lane-row span { align-self: center; font: 700 12px/1 Tahoma, Verdana, sans-serif; color: #c6cfda; }
 .lane-row div { display: grid; grid-template-columns: repeat(16, minmax(0, 1fr)); gap: 3px; }

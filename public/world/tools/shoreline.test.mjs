@@ -443,3 +443,13 @@ test('all 16 extended desktop walks clear the generated sidewalks, including the
     }
   }
 })
+
+test('a walk with more than two stops is clear all the way round, wherever in the city it is', () => {
+  const { streetWalks } = JSON.parse(fs.readFileSync(new URL('../data/npcs.json', import.meta.url)))
+  const rounds = streetWalks.filter(({ points }) => points.length > 2)
+  assert.ok(rounds.length >= 2)
+  for (const { id, points } of rounds) points.forEach((from, i) => {
+    const to = points[(i + 1) % points.length]
+    assert.equal(moveCircle(collision, from.x, from.z, to.x - from.x, to.z - from.z, .4).hit, false, `${id}: ${from.x},${from.z} to ${to.x},${to.z}`)
+  })
+})

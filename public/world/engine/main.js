@@ -21,10 +21,11 @@ import {
   state, data, query, device, bus, loadData, initState,
   districtAt, gradeForHour, currentHour, clamp,
 } from './state.js'
+import { askForLight, fadeLight } from './atmosphere-core.js'
 import { initRenderer, initMaterials, applyGrade, refreshDusk, resize, renderFrame, gfx, getQuality, cycleQuality, setQuality, feedQualityGovernor } from './render.js'
 import {
   initCamera, updateCamera, rotateView, setPinch, cam,
-  cycleCameraMode, getCameraMode, setCameraMode, orbitView, getDrivingView, setDrivingView, setReducedMotion,
+  cycleCameraMode, getCameraMode, setCameraMode, alignShopView, orbitView, getDrivingView, setDrivingView, setReducedMotion,
 } from './camera.js'
 import { initInput, updateInput, updateBoardInput, updateTraversalInput, endInputFrame, input, consume, resetInput, setActionLabel, setSecondLabel, setCamLabel } from './input.js'
 import { CollisionWorld, resolveCircle, moveCircle, clampToBounds, slideStats } from './physics.js'
@@ -85,7 +86,7 @@ import { initTraffic, updateTraffic, updateTrafficCabins, trafficSnapshot } from
 import { prepareDriver, beginDriverHandoff } from './driver-handoff.js'
 import { CRATE_QUEST_MESSAGE, crateQuestContext, isCrateQuestReturn } from '../game/crate-quest-core.js'
 import {
-  initInteriors, enterInterior, exitInterior, interiorDoorContext, interiorSnapshot, activeInterior, interiorById,
+  initInteriors, enterInterior, exitInterior, interiorDoorContext, interiorSnapshot, activeInterior, interiorById, streetGrade,
 } from '../game/interiors.js'
 import {
   initCompliance, updateCompliance, setComplianceTier, complianceSnapshot, addHeat,
@@ -109,6 +110,7 @@ import { ARCADE, arcadeContext, arcadeStop } from '../game/arcade-core.js'
 import { initLastRecord, raceCabinetContext, lastRecordContext, openFlyerTag, isFlyerTagOpen, requestRace } from '../game/last-record.js'
 import { initArcade } from '../game/arcade.js'
 import { initNewsstand, newsstandContext, updateNewsstand } from '../game/newsstand.js'
+import { initOdettes, odettesSnapshot, stepOdettes } from '../game/odettes.js'
 import { initStorefronts, updateStorefronts, storefrontContext, storefrontsSnapshot } from '../game/storefronts.js'
 import { initShops, shopContext, openShop, hideShop, isShopOpen, updateShops, shopsSnapshot } from '../game/shops.js'
 import { initUpstate, rideTrain, digContext, dig, upstateSnapshot } from '../game/upstate.js'
@@ -268,8 +270,14 @@ function recordShopQuest() {
   return crateQuestContext(state, point, world.crateQuestActive, completed.includes('crate-quest'), available)
 }
 
-function openCrateQuest() {
-  if (!recordShopQuest() || state.paused) return false
+// The job clock starts after Mara hands the set back. An ordinary DIG
+// outside the shop or a replay on the phone does not start another job.
+let afterHunt = null
+function openCrateQuest(mission = null) {
+  if (!embedded || world.crateQuestActive || world.transitBusy || state.paused ||
+      state.mode !== 'foot' || state.mission.active || state.interior) return false
+  afterHunt = mission
+  if (mission) saveGame('auto', { quiet: true }) // Continue returns to the same street marker.
   world.crateQuestActive = true
   setAudioActive(false)
   state.paused = true
@@ -285,7 +293,10 @@ window.addEventListener('message', (event) => {
   setAudioActive(host.active && !document.hidden)
   resetInput()
   state.paused = false
-  if (event.data.action === 'complete') completeCrateQuest()
+  const mission = afterHunt
+  afterHunt = null
+  if (event.data.action !== 'complete') return
+  completeCrateQuest(mission)
 })
 
 function grab() {
@@ -502,20 +513,9 @@ function syncHostedMix() {
 
 // ----------------------------------------------------------------- grade ---
 
-function requestGrade(id) {
-  if (state.grade.target === id) return
-  state.grade.current = state.grade.target
-  state.grade.target = id
-  state.grade.blend = 0
-}
-
-function updateGrade(dt) {
-  if (state.grade.blend >= 1) return
-  const seconds = data.world.timeOfDay.transitionSeconds || 3
-  state.grade.blend = clamp(state.grade.blend + dt / seconds, 0, 1)
-  applyGrade(state.grade.target, state.grade.blend, state.grade.current)
-  if (state.grade.blend >= 1) state.grade.current = state.grade.target
-}
+// Stations, jobs and the clock light the street. A room keeps its own lamps.
+const requestGrade = (id) => askForLight(streetGrade(), id)
+const updateGrade = (dt) => fadeLight(state.grade, dt / (data.world.timeOfDay.transitionSeconds || 3), applyGrade)
 
 const PAUSE_GRADES = [null, 'dusk', 'haze', 'night']
 
@@ -534,7 +534,7 @@ function cyclePauseGrade() {
   const current = PAUSE_GRADES.indexOf(state.grade.forced)
   const next = PAUSE_GRADES[(current + 1) % PAUSE_GRADES.length]
   state.grade.forced = next
-  requestGrade(next || automaticGrade())
+  askForLight(state.grade, next || state.interior?.grade || automaticGrade())
   syncPauseGradeLabel()
 }
 
@@ -1179,6 +1179,7 @@ async function boot() {
     },
     openLab: openLabRoom,
     openArcade: embedded ? openArcade : null,
+    openHunt: embedded ? openCrateQuest : null,
     openMap: openWorldMap,
     courses: () => world.school.courses(),
     openCamera: openPhotoMode,
@@ -1225,12 +1226,10 @@ async function boot() {
     onEnter: (room, steppedIn) => {
       bus.emit('district', { id: 'interior:' + room.spec.id, name: room.spec.name })
       const vault = room.spec.id === 'mainframe'
-      if (steppedIn) {
-        // B-Side sends you out facing the street, and the view with you. Anywhere else you are back as you were.
-        if (!room.spec.doors) streetView = [cam.desiredYaw, cam.currentYaw, cam.manualFootLook, cam.desiredPitch, cam.pitch]
-        setCameraMode(cam.modeId)
-        cam.orbitHold = 0
-        cam.target.set(state.player.x, data.world.camera.footFocusHeight ?? 1.45, state.player.z)
+      if (steppedIn || (room.spec.id === 'b-side' && getCameraMode().kind === 'persp')) {
+        // Leave most rooms and you are back as you were. B-Side's two doors each face their own way out.
+        streetView = room.spec.doors ? null : [cam.desiredYaw, cam.currentYaw, cam.manualFootLook, cam.desiredPitch, cam.pitch]
+        alignShopView()
       } else if (vault || room.spec.id === 'pitch') {
         // Cut to the far end rather than swinging round from the street.
         streetView = [cam.desiredYaw, cam.currentYaw, cam.manualFootLook, cam.desiredPitch, cam.pitch]
@@ -1246,11 +1245,7 @@ async function boot() {
         // Replace any advice from the last venue with the room's own cue.
         if (vault) toast('MNFR · Follow the gold path to the reels', 2.4)
       }
-      if (room.spec.id === 'b-side') {
-        void enterShop()
-        // Eyes up: the shop is worth seeing from the door.
-        cam.desiredPitch = cam.pitch = 0.2
-      }
+      if (room.spec.id === 'b-side') void enterShop()
       if (room.spec.id === 'club-floor') enterClub(room, materials, atlas, missionSnapshot().completed.includes('set-time'))
     },
     onExit: (room) => {
@@ -1258,7 +1253,7 @@ async function boot() {
         [cam.desiredYaw, cam.currentYaw, cam.manualFootLook, cam.desiredPitch, cam.pitch] = streetView
         cam.target.set(state.player.x, state.player.y, state.player.z)
         streetView = null
-      }
+      } else if (room.spec.doors && getCameraMode().kind === 'persp') alignShopView()
       // Cut to the street rather than swinging out to it from the room.
       cam.target.set(state.player.x, state.player.y + (data.world.camera.footFocusHeight ?? 1.45), state.player.z)
       if (room.spec.id === 'club-floor') leaveClub()
@@ -1290,6 +1285,7 @@ async function boot() {
     cityRoot: built.root,
     onStart: startMissionPresentation,
   })
+  initOdettes({ scene: gfx.scene, root: world.cityRoot, materials, atlas, small: device.mobile, completed: () => missionSnapshot().completed })
   initPursuit({
     scene: gfx.scene,
     materials,
@@ -1375,6 +1371,7 @@ async function boot() {
     streetCombat?.reset()
     world.transitBusy = false
     world.crateQuestActive = false
+    afterHunt = null
     resetAudioTransport()
     transport.time = 0
     transport.beat = 0
@@ -1461,6 +1458,7 @@ async function boot() {
     startMissionById,
     confirmMissionBriefing,
     missionSnapshot,
+    odettesSnapshot,
     enterInterior,
     exitInterior,
     interiorSnapshot,
@@ -1846,7 +1844,7 @@ function loop(now) {
     const door = interiorDoorContext()
     // Whoever has work for you is not also here to chat.
     const work = workContext()
-    const offer = missionContext(door)
+    const offer = missionContext(door, embedded)
     // At the decks, B-Side’s door also covers the last metre of the party.
     const atDecks = work && nightOn()
     let ctx = aboveStreet
@@ -1942,6 +1940,7 @@ function loop(now) {
         else if (ctx.kind === 'mural') world.school.open(ctx.target)
         else if (ctx.kind === 'print-studio') openPrintStudio()
         else if (ctx.kind === 'mission') startMission(ctx.target)
+        else if (ctx.kind === 'crate-intro') openCrateQuest(ctx.target)
         else if (ctx.kind === 'crate-quest') openCrateQuest()
         else if (ctx.kind === 'garage') hicks.openGarage()
         else if (ctx.kind === 'interior-enter') enterInterior(ctx.target, { door: ctx.door })
@@ -1996,6 +1995,7 @@ function loop(now) {
       updateFeel(dt)
       updateTransport(dt)
       stepParty(dt)
+      stepOdettes()
       if (nightOn()) updateCityPower(dt, state.player, cam.reducedMotion ? 0 : songPulse())
       if (!world.transitBusy && !state.interior) {
         updateTraffic(dt)
@@ -2049,7 +2049,6 @@ function loop(now) {
       if (d && d.id !== state.district) {
         state.district = d.id
         bus.emit('district', d)
-        if (!state.grade.forced && !state.radio.on) requestGrade(d.defaultGrade)
       }
 
       // System clock drives time of day when nothing else has forced a grade.
@@ -2057,7 +2056,7 @@ function loop(now) {
       if (hourCheck > 10) {
         hourCheck = 0
         refreshDusk()
-        if (!state.interior && !state.grade.forced && !state.radio.on) requestGrade(gradeForHour(currentHour()))
+        if (!state.grade.forced && !state.radio.on) requestGrade(gradeForHour(currentHour()))
       }
 
       updateSaves(dt)

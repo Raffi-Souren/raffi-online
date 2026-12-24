@@ -275,3 +275,38 @@ jobs:
             /tmp/raffi-phone-layout
             /tmp/world-server.log
           retention-days: 14
+
+  # Photograph the far side of Bedford by day and by night, away from the
+  # release gate: that job stops at its first failure, and these are the
+  # pictures the block is judged by.
+  bedford-block:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      - name: Visit the block at noon, after Crate Dig and at night
+        shell: bash
+        run: |
+          python3 -m http.server 3100 --bind 127.0.0.1 --directory public > /tmp/world-server.log 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          export RAFFI_WORLD_URL=http://127.0.0.1:3100/world/index.html
+          curl --retry 6 --retry-connrefused --fail --silent "$RAFFI_WORLD_URL" > /dev/null
+          RAFFI_SMOKE_OUT=/tmp/raffi-bedford-block node public/world/tools/bedford-block-smoke.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bedford-block-evidence
+          path: |
+            /tmp/raffi-bedford-block
+            /tmp/world-server.log
+          retention-days: 14

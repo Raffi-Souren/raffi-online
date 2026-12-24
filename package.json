@@ -19,7 +19,7 @@
     "test:windows:browser": "node scripts/window-controls-smoke.mjs",
     "test:play:browser": "node scripts/qa/play-readiness.mjs",
     "test:lab:browser": "node scripts/lab-smoke.mjs",
-    "test:desktop:extras": "node scripts/desktop-extras-smoke.mjs",
+    "test:desktop:extras": "node scripts/desktop-extras-smoke.mjs && node scripts/crate-handoff-smoke.mjs",
     "test:raf-os:browser": "tsc -p tsconfig.test.json && node scripts/raf-os-flow-smoke.mjs",
     "test:world:missions": "node public/world/tools/mission-campaign-smoke.mjs",
     "test:world:crime": "node public/world/tools/street-crime-browser-smoke.mjs",

@@ -31,6 +31,31 @@ export function cityGrade(base, id, blue = false) {
 }
 
 const unit = value => Math.min(1, Math.max(0, value))
+
+// Every radio station brings its own light, so a new one can be asked for at
+// any moment. Nothing on screen may jump: turning back retraces the fade, and
+// any other light waits for the one that is arriving.
+export function askForLight(grade, id) {
+  grade.next = null
+  if (grade.target === id) return
+  const fading = grade.blend < 1
+  if (fading && grade.current !== id) {
+    grade.next = id
+    return
+  }
+  grade.current = grade.target
+  grade.target = id
+  grade.blend = fading ? 1 - grade.blend : 0
+}
+
+export function fadeLight(grade, amount, apply) {
+  if (grade.blend >= 1) return
+  grade.blend = unit(grade.blend + amount)
+  apply(grade.target, grade.blend, grade.current)
+  if (grade.blend < 1) return
+  grade.current = grade.target
+  if (grade.next) askForLight(grade, grade.next)
+}
 export function blueHour(hour, minute = 0, leavingDusk = false) {
   // The 20:00 fade starts from the last blue sky. Avoid a flash of the
   // earlier orange grade on the very first frame of the night transition.
@@ -38,6 +63,12 @@ export function blueHour(hour, minute = 0, leavingDusk = false) {
   if (hour < 18 || hour >= 20) return 0
   const t = unit((hour - 18 + minute / 60 - 0.4) / 0.6)
   return t * t * (3 - 2 * t)
+}
+
+/** The blue a dusk already on screen keeps until its fade is over, or null when the clock decides. */
+export function heldBlue(shown, t) {
+  const dusk = shown?.enabled && (shown.id === 'dusk' || (shown.fromId === 'dusk' && shown.t < 1))
+  return dusk && t < 1 ? shown.blue : null
 }
 
 // Strengths cross-fade alongside the same authored grade transition used by

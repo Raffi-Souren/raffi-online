@@ -137,6 +137,48 @@
         { "id": "easy", "again": true, "say": ["Lonnie plays one note out back and I know to put his coffee on."] },
         { "id": "easy-2", "again": true, "say": ["There’s half a block in my lost and found. Anybody missing a left skate?"] }
       ]
+    },
+    {
+      "id": "odette", "name": "ODETTE", "accent": "#F2866B", "archetype": "commuter", "look": "june",
+      "outfit": { "dye": [1.18, 0.7, 0.58] },
+      "posts": [{ "from": 6, "to": 24, "x": -57.25, "y": 0.222, "z": 89.9, "yaw": 0 }],
+      "lines": [
+        { "id": "after-blackout", "when": { "done": "blackout" }, "say": ["Lights go out, and the whole street starts humming. Every one of them flat.", "Best night this window ever had."] },
+        { "id": "after-dig", "when": { "done": "crate-dig" }, "say": ["You found Walt’s record. Bea put it on and I had to sit down.", "He’d get stuck on one line, across the street. I’d hum it back with my hands in the sink. He never did find out who.", "Now it’s on the wall. “Hummed by.” Small letters. I like it small."] },
+        { "id": "on-the-job", "again": true, "when": { "during": "crate-dig" }, "say": ["Looking for one of Walt’s? Check the wrong sleeve. They were all in the wrong sleeve."] },
+        { "id": "hello", "when": { "met": 0 }, "say": ["Odette. Coffee’s fifty cents. It was fifty cents in ’77 and I’m not repainting the menu.", "Sit in the yard as long as you like. That’s what it’s for."] },
+        { "id": "wall", "when": { "notDone": "crate-dig" }, "say": ["That sign around the side? Five of them played out there on Saturdays. “Bring a chair,” it says. People brought sofas.", "Sun’s had most of it. I keep meaning to call somebody."] },
+        { "id": "piano", "say": ["The piano’s for anybody. One rule. You finish the song you start."] },
+        { "id": "morning", "again": true, "when": { "hours": [6, 11] }, "say": ["Pie’s a breakfast if you say it with confidence."] },
+        { "id": "late", "again": true, "when": { "night": true }, "say": ["Everybody else pulls the gate at seven. Somebody’s got to leave a light on."] },
+        { "id": "hum", "again": true, "when": { "done": "crate-dig" }, "say": ["Was I doing it again? I’ve had that tune since ’77. It pays no rent."] },
+        { "id": "easy", "again": true, "say": ["You read the board? Go on then, ask me about the soup. See? Have the pie."] },
+        { "id": "easy-2", "again": true, "say": ["Advice is free. The good advice is free too. You just can’t tell which is which."] }
+      ]
+    },
+    {
+      "id": "pearl", "name": "PEARL", "accent": "#E9C46A", "archetype": "commuter", "look": "tess",
+      "outfit": { "dye": [1.05, 0.9, 0.62] },
+      "posts": [{ "from": 7, "to": 18, "x": -49.8, "y": 0.222, "z": 91.6, "yaw": -1.5708, "pose": "sit", "fixed": true }],
+      "lines": [
+        { "id": "after-dig", "when": { "done": "crate-dig" }, "say": ["Eight letters. “They play on Saturdays.” I had nothing for an hour.", "Then somebody painted the wall. REGULARS."] },
+        { "id": "hello", "when": { "met": 0 }, "say": ["Pearl. That’s Dez, from the third floor. Same crossword since Tuesday.", "Eight letters, “neighborhood.” He wrote BROOKLYN. It fits. It’s wrong."] },
+        { "id": "pen", "say": ["He does it in pen. I’ve met surgeons with less confidence."] },
+        { "id": "easy", "again": true, "say": ["Don’t tell me. Just stand there and look like you know it."] },
+        { "id": "easy-2", "again": true, "say": ["The corner’s always the last one you get. Same with apartments."] }
+      ]
+    },
+    {
+      "id": "dez", "name": "DEZ", "accent": "#7FC8A9", "archetype": "commuter", "look": "malik",
+      "outfit": { "dye": [1.1, 0.88, 0.6] },
+      "posts": [{ "from": 7, "to": 18, "x": -50.6, "y": 0.222, "z": 91.6, "yaw": 1.5708, "pose": "sit", "fixed": true }],
+      "lines": [
+        { "id": "after-dig", "when": { "done": "crate-dig" }, "say": ["Odette hums that tune every time she brings a coffee out. Now her name’s on the wall for it.", "I’ve been sitting under the answer since March."] },
+        { "id": "hello", "when": { "met": 0 }, "say": ["Dez. I moved here for the quiet. Then I met Pearl.", "She reads the clues out loud, to the street. People answer."] },
+        { "id": "vicinity", "say": ["It was VICINITY. Nobody has ever said they love their vicinity."] },
+        { "id": "easy", "again": true, "say": ["If she asks, seventeen across was my idea."] },
+        { "id": "easy-2", "again": true, "say": ["Best table on Bedford. Sun till four, gossip till five."] }
+      ]
     }
   ]
 }

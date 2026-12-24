@@ -143,7 +143,8 @@ actors and spatially chunk static geometry. Near skinned characters are allowed.
 | `night` | `#1B2340` | `#8FA8FF` | `#0C1024` | Wet asphalt, neon reflections |
 
 Time of day cycles these. The pause menu can force one. A radio station can
-override the world grade while it plays.
+override the world grade while it plays. The light always fades, reflections
+included, and a room keeps its own.
 
 ## 6. Heat and recovery
 

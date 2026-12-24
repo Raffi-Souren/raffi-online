@@ -43,3 +43,24 @@ test('crossing entry reserves enough approach time for the complete walking dist
   const farCar={x:-45,z:1.8,yaw:Math.PI/2,speed:8}
   assert.equal(planActivity(crossing,state,{x:0,z:-5},1/60,[farCar]).waiting,true)
 })
+
+test('a stop with hours is only made between them, and a load goes one way', () => {
+  const shift = { id: 'shift', points: [
+    { x: 0, z: 0, pause: 1, carries: null, hours: [6, 19] }, { x: 5, z: 0, pause: 1, verb: 'enter', inside: true, carries: 'crate', hours: [6, 19] }, { x: 9, z: 9, pause: 1, carries: null, hours: [19, 6] }, { x: 12, z: 9, pause: 1, carries: null },
+  ] }
+  const walk = (hour, legs, run = createActivityState()) => {
+    const seen = []
+    const at = { x: shift.points[(run.index + 3) % 4].x, z: shift.points[(run.index + 3) % 4].z }
+    for (let i = 0; i < 60 * 40 && seen.length < legs; i++) {
+      const plan = planActivity(shift, run, at, 1 / 60, [], hour)
+      if (plan.verb === 'walk') { if (seen.at(-1)?.[0] !== run.index) seen.push([run.index, plan.carries]); Object.assign(at, { x: plan.x, z: plan.z }) }
+      else assert.equal(plan.carries, shift.points[run.index].carries)
+    }
+    return seen
+  }
+  assert.deepEqual(walk(12, 4), [[1, 'crate'], [3, null], [0, null], [1, 'crate']])
+  // Evening finds a crate already in his hands. He finishes that one first.
+  assert.deepEqual(walk(20, 4), [[1, 'crate'], [2, null], [3, null], [2, null]])
+  const plain = planActivity(activity, createActivityState(), { x: 0, z: 0 }, 1 / 60)
+  assert.equal('carries' in plain, false, 'everyone else keeps what they came with')
+})

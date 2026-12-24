@@ -6,6 +6,7 @@ import { createCharacterAccessory } from './character-accessories.js'
 import { detailResident } from './resident-material.js'
 import { createResidentPose } from './resident-pose.js'
 import { coversPlayer, residentDetails, residentStyle } from './resident-core.js'
+import { createCarryPose } from './carry-pose.js'
 import { createClubPose } from './club-pose.js'
 import { createFightPose } from './fight-pose.js'
 import { createKnockdownPose } from './knockdown-pose.js'
@@ -152,6 +153,7 @@ export async function createNearCharacters(scene, { tier = 'medium', surfaceRoot
     if (entry.rig === rig) return
     const old = entry.rig, action = old.actions.get(old.current)
     old.club?.restore()
+    old.carry?.restore()
     old.resident?.restore()
     const phase = action ? action.time / action.getClip().duration % 1 : 0
     selectAction(rig, old.current || 'idle', phase)
@@ -287,6 +289,7 @@ export async function createNearCharacters(scene, { tier = 'medium', surfaceRoot
         }
         if(rig.flinchBone && rig.flinchRest)rig.flinchBone.quaternion.copy(rig.flinchRest)
         rig.club?.restore()
+        rig.carry?.restore()
         rig.resident?.restore()
         rig.knockPose?.restore()
         rig.fightPose?.restore()
@@ -308,6 +311,11 @@ export async function createNearCharacters(scene, { tier = 'medium', surfaceRoot
         const scrap=source.userData.scrap
         if(floored){rig.knockPose ||= createKnockdownPose(rig.model);rig.knockPose.update(knock,groundFrame)}
         else if(scrap){rig.fightPose ||= createFightPose(rig.model);rig.fightPose.update(scrapPose(scrap,state.time))}
+        const bothHands = entry.accessory?.userData.bothHands
+        if (bothHands) {
+          entry.accessory.visible = !floored && !scrap
+          if (entry.accessory.visible) { rig.carry ||= createCarryPose(rig.model); rig.carry.update() }
+        }
         if (ud.clubPose) {
           rig.club ||= createClubPose(rig.model)
           rig.club.update(ud.clubPose)
@@ -338,6 +346,8 @@ export async function createNearCharacters(scene, { tier = 'medium', surfaceRoot
           rig.model.updateMatrixWorld(true)
           const hand = rig.model.getObjectByName('hand_l')
           if (hand) hand.getWorldPosition(entry.accessory.position)
+          const other = bothHands && rig.model.getObjectByName('hand_r')
+          if (other) entry.accessory.position.lerp(other.getWorldPosition(skull), .5)
           entry.accessory.quaternion.copy(source.quaternion)
           entry.accessory.traverse(object => { if (object.isMesh) object.castShadow = rig.lod === 'near' })
           stats.triangles += entry.accessory.userData.triangles; stats.draws++

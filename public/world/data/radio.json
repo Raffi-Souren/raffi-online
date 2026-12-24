@@ -270,6 +270,7 @@
     "deck-ok": { "type": "noise", "hpf": 3600, "decay": 0.035, "gain": 0.18 },
     "deck-miss": { "type": "sawtooth", "hz": 240, "slideTo": 90, "decay": 0.13, "lpf": 1500, "gain": 0.12 },
     "crowd-cheer": { "layers": [{ "type": "noise", "bpf": 1250, "q": 0.5, "decay": 1.1, "gain": 0.34 }, { "type": "noise", "bpf": 2600, "q": 0.7, "decay": 0.8, "gain": 0.16, "delay": 0.08 }] },
+    "hum": { "layers": [{ "type": "triangle", "hz": 164.81, "lpf": 760, "attack": 0.07, "hold": 0.2, "decay": 0.62, "gain": 0.42 }, { "type": "sine", "hz": 329.63, "attack": 0.09, "hold": 0.16, "decay": 0.5, "gain": 0.09 }] },
     "$policeComment": "The police: a siren whoop when a car lights up, a megaphone yelp before a shout, the cuffs on an arrest. A wrecked engine coughs.",
     "car-horn": { "layers": [
       { "type": "sawtooth", "hz": 392, "decay": 0.265, "lpf": 1380, "gain": 0.105 },

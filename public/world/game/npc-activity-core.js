@@ -1,4 +1,6 @@
 /** Existing-pool sidewalk errands, deliberate pauses and safe crossing entry. */
+import { withinHours } from './regulars-core.js'
+
 const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
 export function createActivityState() { return { index: 1, arrived: false, remaining: 0, crossing: false } }
 
@@ -18,15 +20,33 @@ export function crossingClear(from, to, vehicles, horizon = 3.5) {
   return true
 }
 
-/** Mutates only the small activity cursor, never position or the world clock. */
-export function planActivity(activity, run, position, dt, vehicles = []) {
+/** The stop after this one. A stop with `hours` is only made between them: no window is open at four in the morning. */
+function nextStop(points, index, hour) {
+  for (let step = 1; step < points.length; step++) {
+    const { hours } = points[(index + step) % points.length]
+    if (!hours || withinHours(hour, ...hours)) return (index + step) % points.length
+  }
+  return index
+}
+
+/**
+ * Mutates only the small activity cursor, never position or the world clock.
+ * A point that says what it `carries` means on the way there: full going in, empty coming back.
+ */
+export function planActivity(activity, run, position, dt, vehicles = [], hour = 12) {
   if (!activity?.points?.length) return null
+  const plan = planStop(activity, run, position, dt, vehicles, hour), { carries } = activity.points[run.index % activity.points.length]
+  if (carries !== undefined) plan.carries = carries
+  return plan
+}
+
+function planStop(activity, run, position, dt, vehicles, hour) {
   let target = activity.points[run.index % activity.points.length]
   if (distance(position, target) <= 0.45) {
     if (!run.arrived) { run.arrived = true; run.remaining = target.pause || 0; run.crossing = false }
     run.remaining = Math.max(0, run.remaining - Math.max(0, Math.min(dt || 0, 0.25)))
     if (run.remaining > 0) return { verb: target.verb || 'idle', target: `${activity.id}:${run.index}`, x: target.x, z: target.z, yaw: target.yaw, waiting: false, present: !(target.inside && run.remaining < (target.pause || 0) - 0.6) }
-    run.index = (run.index + 1) % activity.points.length; run.arrived = false
+    run.index = nextStop(activity.points, run.index, hour); run.arrived = false
     target = activity.points[run.index]
   }
   if (target.crossing && !run.crossing) {

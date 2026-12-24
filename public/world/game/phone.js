@@ -369,11 +369,21 @@ function contacts() {
   }
   for (const mission of active ? [] : open) {
     const district = data.world.districts.find((entry) => entry.id === mission.district)?.name || mission.district
-    row(mission.name, district + ' · ' + jobTips[mission.id], () => {
+    const tip = mission.id === 'crate-dig' && deps.openHunt && !snapshot.completed.includes('crate-quest')
+      ? 'Mara’s three pixel records first, then Bea’s six parts in 3D' : jobTips[mission.id]
+    row(mission.name, district + ' · ' + tip, () => {
       if (pointToMission(mission.id)) deps.close()
     }, { disabled: !!busy })
   }
   if (!active && !state.interior && !busy) {
+    const played = snapshot.completed.includes('crate-quest')
+    if (deps.openHunt && !state.compliance.tier && state.mode === 'foot' &&
+        (played || !open.some(m => m.id === 'crate-dig'))) {
+      row(played ? 'Replay Crate Quest' : 'Crate Quest', 'Pixel hunt · Find three records for Mara', () => {
+        deps.close()
+        deps.openHunt()
+      })
+    }
     heading('Bedford & Union', state.compliance.tier ? 'Lose the Heat before you join in.' : 'Walk up and say hello, then talk again to play.')
     for (const [id, title, detail] of [
       ['amina', 'Cook with Amina', 'Sunrise Deli · Open all night'],

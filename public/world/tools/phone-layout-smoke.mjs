@@ -522,6 +522,14 @@ try {
     if (framing.id !== id || framing.mode !== 'chase' || !(framing.distance > framing.least)) failures.push(id + ' camera at the door: ' + JSON.stringify(framing))
     if (![...framing.head, ...framing.feet].every(n => Math.abs(n) < 1) || framing.head[1] <= framing.feet[1]) failures.push(id + ' player outside frame')
     if (id === 'thrift') await buyNightTransfer()
+    // Leave the way people do, facing the door.
+    await page.evaluate(async () => {
+      const { teleportPlayer } = await import('/world/game/player.js')
+      const { alignShopView } = await import('/world/engine/camera.js')
+      const { x, z } = window.layout.state.player
+      teleportPlayer(x, z, 0)
+      alignShopView()
+    })
     await exit.tap()
     await page.waitForFunction(() => window.RAFFI_WORLD.interiorSnapshot().active === null)
     // Out on the pavement the camera is already behind you, not swinging round to find you.

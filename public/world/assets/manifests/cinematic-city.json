@@ -9,8 +9,8 @@
     {
       "path": "engine/atmosphere-core.js",
       "art": "Day, sunset, twilight and rain palettes with five district tints",
-      "bytes": 3448,
-      "sha256": "bb685ab90848bf72ff106111d236449deb12d1d15d5a0155d904c8b2a2465207"
+      "bytes": 4534,
+      "sha256": "2fb209e9d6ba7e32102b28d210ed6c31ec2c2764edfe63548cf728fab816d8e9"
     },
     {
       "path": "engine/atmosphere-post.js",
@@ -27,8 +27,8 @@
     {
       "path": "engine/render.js",
       "art": "Rippled reflection and darkened asphalt shaders",
-      "bytes": 57754,
-      "sha256": "6bd99b1f6f184e2957e26364177a097f838ebf480ff41a23fd2b24ef4ee67703"
+      "bytes": 57869,
+      "sha256": "e8e45cb871adfd7d80302c41e21fd3751f2bc88b554ee45dfeeaac8f7840e397"
     },
     {
       "path": "engine/puddles.js",
@@ -63,8 +63,8 @@
     {
       "path": "gen/street-details.js",
       "art": "Stoops, stores, bins, life rings and distant parked cars",
-      "bytes": 11264,
-      "sha256": "8f25417e065d13072074cc42b8be0262cc9252ea70e857ac92bb29e8dac9b10f"
+      "bytes": 11472,
+      "sha256": "9757622041f6a692fcb2ad0ea6a5685b9f068dff90c6b389b48554ed3b58b530"
     },
     {
       "path": "gen/street-details-atlas.js",
@@ -93,8 +93,8 @@
     {
       "path": "engine/character-accessories.js",
       "art": "Handheld phone geometry",
-      "bytes": 2674,
-      "sha256": "a2ad7a0726dbd6a8c4aa4f19f1faa9bc77c844fa62d8860ed80cada0afadae06"
+      "bytes": 3304,
+      "sha256": "0a7b5d37b6bacd93518795acb0afff0c6cd61bf7f500973307aac4d6a93c8324"
     }
   ]
 }
