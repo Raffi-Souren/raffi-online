@@ -1254,7 +1254,7 @@ async function boot() {
         [cam.desiredYaw, cam.currentYaw, cam.manualFootLook, cam.desiredPitch, cam.pitch] = streetView
         cam.target.set(state.player.x, state.player.y, state.player.z)
         streetView = null
-      } else if (room.spec.doors && getCameraMode().kind === 'persp') alignShopView()
+      } else if (getCameraMode().kind === 'persp') alignShopView()
       // Cut to the street rather than swinging out to it from the room.
       cam.target.set(state.player.x, state.player.y + (data.world.camera.footFocusHeight ?? 1.45), state.player.z)
       if (room.spec.id === 'club-floor') leaveClub()
