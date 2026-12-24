@@ -96,7 +96,6 @@
         "minZ": -440,
         "maxZ": -80
       },
-      "defaultGrade": "dusk",
       "ambient": "heights",
       "streamPriority": 0,
       "spawnPoints": [
@@ -132,7 +131,6 @@
         "minZ": -440,
         "maxZ": -80
       },
-      "defaultGrade": "haze",
       "ambient": "downtown",
       "streamPriority": 1,
       "spawnPoints": [
@@ -168,7 +166,6 @@
         "minZ": -60,
         "maxZ": 400
       },
-      "defaultGrade": "night",
       "ambient": "strip",
       "streamPriority": 1,
       "spawnPoints": [
@@ -204,7 +201,6 @@
         "minZ": -80,
         "maxZ": 400
       },
-      "defaultGrade": "haze",
       "ambient": "yards",
       "streamPriority": 2,
       "spawnPoints": [
@@ -233,7 +229,6 @@
         "minZ": -60,
         "maxZ": 400
       },
-      "defaultGrade": "dusk",
       "ambient": "bowl",
       "streamPriority": 2,
       "spawnPoints": [

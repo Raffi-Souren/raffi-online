@@ -22,13 +22,13 @@
     },
     {
       "path": "gen/atlas.js",
-      "bytes": 28181,
-      "sha256": "5273658ccc82e8ffa7dfe385290fab0d2310e78583a9d8d4e0f87082f4c2878b"
+      "bytes": 28293,
+      "sha256": "c707202ad54512d1dc92a74ebf08e9782a308f7a724eca103d66531aa70d220a"
     },
     {
       "path": "data/world.json",
-      "bytes": 49570,
-      "sha256": "e23fccfa385a283c8df4743fec8450c9407cf28d93660a92117da1745b1764a7"
+      "bytes": 49419,
+      "sha256": "fdd80d0c8c1ccaf51d8ddfda57603670948b5e61f9f338bd4c4e83914990195c"
     },
     {
       "path": "data/blocks.json",

@@ -61,6 +61,7 @@ export function captureGradeState(grade) {
     current: grade.current,
     target: grade.target,
     blend: grade.blend,
+    next: grade.next ?? null,
     forced: grade.forced ?? null,
   }
 }
@@ -70,9 +71,13 @@ export function restoreGradeState(grade, saved) {
   grade.current = saved.current
   grade.target = saved.target
   grade.blend = saved.blend
+  grade.next = saved.next
   grade.forced = saved.forced
   return grade
 }
+
+/** The street's light, also while you stand in a room with its own. */
+export const streetGrade = () => returnGrade || state.grade
 
 export function initInteriors(options) {
   deps = options

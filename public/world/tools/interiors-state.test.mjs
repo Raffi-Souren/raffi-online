@@ -66,6 +66,7 @@ test('interior grade round-trip preserves an in-flight automatic transition', ()
     current: 'haze',
     target: 'night',
     blend: 0.37,
+    next: 'dusk',
     forced: null,
   }
   const saved = captureGradeState(grade)
@@ -74,6 +75,7 @@ test('interior grade round-trip preserves an in-flight automatic transition', ()
     current: 'mainframe',
     target: 'mainframe',
     blend: 1,
+    next: null,
     forced: 'night',
   })
   restoreGradeState(grade, saved)
@@ -82,6 +84,7 @@ test('interior grade round-trip preserves an in-flight automatic transition', ()
     current: 'haze',
     target: 'night',
     blend: 0.37,
+    next: 'dusk',
     forced: null,
   })
 })

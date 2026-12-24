@@ -194,6 +194,56 @@ try {
     report.lenses = { sizes, complaints: tiered.complaints.slice(seen) }
     if (new Set(sizes).size !== 3 || report.lenses.complaints.length) problems.push('photo lens render · ' + JSON.stringify(report.lenses))
   }
+  // Changing station moves the city to that station's light. Hold one street
+  // still at High and take the real fade a step at a time: no single step may
+  // carry much more than its share, least of all the last one.
+  {
+    const { page } = tiered
+    const seen = tiered.complaints.length
+    const fades = await page.evaluate(async () => {
+      const { PerspectiveCamera } = await import('three')
+      const { data, state } = await import('/world/engine/state.js')
+      const { applyGrade, renderFrame, gfx } = await import('/world/engine/render.js')
+      const canvas = gfx.renderer.domElement
+      const small = Object.assign(document.createElement('canvas'), { width: 64, height: 36 })
+      const paper = small.getContext('2d', { willReadFrequently: true })
+      const view = new PerspectiveCamera(58, canvas.width / canvas.height, .1, 500)
+      const { x, z } = data.world.spawn
+      view.position.set(x, 3.2, z)
+      view.lookAt(x + 30, 2, z)
+      const look = () => {
+        renderFrame(view)
+        paper.drawImage(canvas, 0, 0, 64, 36)
+        return paper.getImageData(0, 0, 64, 36).data.filter((_, i) => i % 4 < 3)
+      }
+      const apart = (a, b) => a.reduce((sum, value, i) => sum + Math.abs(value - b[i]), 0) / a.length
+      const texture = gfx.scene.environment
+      const results = []
+      for (const [from, to] of [['haze', 'night'], ['night', 'dusk'], ['dusk', 'haze']]) {
+        applyGrade(from, 1)
+        const start = look()
+        let last = start
+        const steps = []
+        for (const t of [.02, .2, .4, .6, .8, .98, 1]) {
+          applyGrade(to, t, from)
+          const now = look()
+          steps.push(+apart(now, last).toFixed(2))
+          last = now
+        }
+        results.push({ from, to, total: +apart(last, start).toFixed(2), steps })
+      }
+      applyGrade(state.grade.target, 1)
+      return { results, sameTexture: gfx.scene.environment === texture }
+    })
+    report.fades = fades
+    for (const { from, to, total, steps } of fades.results) {
+      const [first, last] = [steps[0], steps.at(-1)]
+      if (!(total > 4)) problems.push(`${from} → ${to} made no visible change · ` + JSON.stringify(steps))
+      if (Math.max(first, last) > total * .15) problems.push(`${from} → ${to} jumps at one end · ` + JSON.stringify({ total, steps }))
+    }
+    if (!fades.sameTexture) problems.push('a light change swapped the reflection texture on every material')
+    problems.push(...tiered.complaints.slice(seen))
+  }
   // Hold simulation, lens, lighting and waves on one frame for each pair.
   // Render through the production graph, including fog, bloom and tone mapping.
   for (const [width, height] of [[1280, 720], [390, 844]]) {
@@ -253,6 +303,41 @@ try {
     }
     report['waterfront' + width] = Object.fromEntries(Object.entries(shots).map(([key, frame]) =>
       [key, { size: frame.size, calls: frame.calls, triangles: frame.triangles }]))
+    problems.push(...tiered.complaints.slice(seen))
+  }
+  // The sky follows the clock wherever you walk. A room keeps its own lamps,
+  // and the station you pick in there lights the street you step out to.
+  {
+    const { page } = tiered
+    const seen = tiered.complaints.length
+    await page.evaluate(() => window.RAFFI_WORLD.setQuality('low'))
+    // Put the camera away, or the game stays held.
+    await page.locator('#photo-done').click()
+    const light = async (act) => {
+      await page.evaluate(act)
+      const until = await page.evaluate(() => window.__GFX__.state.time + 0.3)
+      await page.waitForFunction((until) => window.__GFX__.state.time >= until, until, { timeout: 60_000 })
+      return page.evaluate(() => {
+        const { grade, interior, district } = window.__GFX__.state
+        return `${interior?.id || district} ${grade.target}`
+      })
+    }
+    const walk = [
+      await light(() => window.RAFFI_WORLD.teleport(-405, 170)),
+      await light(() => window.RAFFI_WORLD.enterInterior('barber')),
+    ]
+    await page.keyboard.down('r')
+    await page.waitForFunction(() => window.__GFX__.state.radio.on, null, { timeout: 60_000 })
+    await page.keyboard.up('r')
+    walk.push(await light(() => {}), await light(() => window.RAFFI_WORLD.exitInterior()))
+    report.walk = walk
+    const station = await page.evaluate(async () => {
+      const { data } = await import('/world/engine/state.js')
+      return data.radio.stations[window.__GFX__.state.radio.stationIndex].grade
+    })
+    if (['night', 'dusk'].includes(station)) problems.push('the first station no longer brings a light of its own: ' + station)
+    const expected = ['bowl night', 'barber dusk', 'barber dusk', 'bowl ' + station]
+    if (String(walk) !== String(expected)) problems.push('the light on a walk was ' + JSON.stringify({ walk, expected }))
     problems.push(...tiered.complaints.slice(seen))
   }
   await tiered.context.close()

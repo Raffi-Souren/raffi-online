@@ -9,14 +9,14 @@
     {
       "path": "game/hicks.js",
       "art": "Hicks Hook timing stripes, approach grooves, braking references, painted island, gold record stencil and ghost taillights",
-      "bytes": 16669,
-      "sha256": "bf1d3f801a087a8f9f531731026cc37b9af398a102165152ededbe9acb6e285f"
+      "bytes": 17320,
+      "sha256": "1717fe18e398e6591eba29f96a47e81ed630d34e0793fe4d49a9a4124416e38b"
     },
     {
       "path": "game/hicks-core.js",
       "art": "Approach groove layout and spacing",
-      "bytes": 9283,
-      "sha256": "dffabc794f6d1692a3f26e701b58c606b72e94bba28418e414dfad0e65c3d6ba"
+      "bytes": 9859,
+      "sha256": "05f16a5a02dc1eb01b959cd5ce8055f2fd56026fceb2b0bd25df091449f60d7a"
     },
     {
       "path": "gen/shoreline.js",
@@ -33,14 +33,14 @@
     {
       "path": "engine/render.js",
       "art": "Road aggregate, wheel tracks, worn asphalt and rippled tug reflections",
-      "bytes": 57754,
-      "sha256": "6bd99b1f6f184e2957e26364177a097f838ebf480ff41a23fd2b24ef4ee67703"
+      "bytes": 57869,
+      "sha256": "e8e45cb871adfd7d80302c41e21fd3751f2bc88b554ee45dfeeaac8f7840e397"
     },
     {
       "path": "game/street-race.js",
       "art": "Gold lane surface lights and approach chevrons",
-      "bytes": 15386,
-      "sha256": "1aa3e2aa782a9c554b527917e136931c5c1c9c625a3d4935af3156b373b5c447"
+      "bytes": 15413,
+      "sha256": "36ac39007480f87b56ff6c6ca76176c2063565b624d297762a53dfb9c707354e"
     }
   ],
   "crosswalk": {

@@ -9,8 +9,8 @@
     {
       "path": "engine/atmosphere-core.js",
       "art": "Day, sunset, twilight and rain palettes with five district tints",
-      "bytes": 3448,
-      "sha256": "bb685ab90848bf72ff106111d236449deb12d1d15d5a0155d904c8b2a2465207"
+      "bytes": 4534,
+      "sha256": "2fb209e9d6ba7e32102b28d210ed6c31ec2c2764edfe63548cf728fab816d8e9"
     },
     {
       "path": "engine/atmosphere-post.js",
@@ -27,8 +27,8 @@
     {
       "path": "engine/render.js",
       "art": "Rippled reflection and darkened asphalt shaders",
-      "bytes": 57754,
-      "sha256": "6bd99b1f6f184e2957e26364177a097f838ebf480ff41a23fd2b24ef4ee67703"
+      "bytes": 57869,
+      "sha256": "e8e45cb871adfd7d80302c41e21fd3751f2bc88b554ee45dfeeaac8f7840e397"
     },
     {
       "path": "engine/puddles.js",

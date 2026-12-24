@@ -47,7 +47,7 @@ async function open(params) {
     window.RAFFI_WORLD.dismissDialogue()
   })
 }
-/** Coming into a district can change the light before the clock has its say. Wait for the hour's own. */
+/** The light follows the clock and takes a few seconds to change. Wait until it has. */
 async function daylight() {
   await wait(1)
   await page.waitForFunction(() => window.__BEDFORD__.settled())
