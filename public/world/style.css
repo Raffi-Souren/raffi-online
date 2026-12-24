@@ -98,6 +98,8 @@ button:focus-visible { outline: 3px solid var(--paper); outline-offset: 4px; }
 }
 
 #district-name[hidden] + #objective { margin-top: 0; }
+/* Nothing left to say, so no empty box either. */
+.hud-top-left:not(:has(#courier, #district-name:not([hidden]), #street-name:not([hidden]), #objective:not([hidden], :empty))) { display: none; }
 
 /* The street you are on, shown for a moment when it changes (GTA-style). */
 #street-name {

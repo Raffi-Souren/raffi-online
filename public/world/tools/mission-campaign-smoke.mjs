@@ -188,7 +188,9 @@ async function playRequest(page, touch) {
     const { player } = await import('/world/game/player.js')
     const { data, state } = await import('/world/engine/state.js')
     const { updateMissions } = await import('/world/game/missions.js')
-    player.vehicle.speed = 0
+    // Parked means no cornering left over either, or the passenger keeps
+    // saying "Ease turn" over the request.
+    Object.assign(player.vehicle, { speed: 0, lateralAccel: 0, longitudinalAccel: 0 })
     const cue = () => document.querySelector('#courier[data-request] span')?.textContent
     for (let i = 0; i < 9 * 60 && !cue(); i++) updateMissions(1 / 60)
     const wanted = cue()?.match(/^Play (\w+) · \d+s$/)?.[1]

@@ -187,7 +187,7 @@ export function enterInterior(id, options = {}) {
   if (deps.world) deps.world.collision = room.collision
 
   const entrance = options.spawn || sideDoor(room, options.door)?.in || room.spec.spawn
-  const spawn = roomArrival(room.spec, entrance, deps.touchPerspective?.() && !options.spawn && !options.door)
+  const spawn = roomArrival(room.spec, entrance, deps.perspective?.() && !options.spawn && !options.door)
   teleportPlayer(spawn.x, spawn.z, spawn.yaw || 0)
 
   if (room.spec.grade) {

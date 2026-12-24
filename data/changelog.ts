@@ -33,6 +33,11 @@ export const CHANGELOG: readonly ChangeDay[] = [
   {
     date: "2026-12-23",
     changes: [
+      { kind: "fix", text: "Retry always gives you the race back. Wreck the car or pick up Heat and one tap puts you on the line again, patched up and with nobody after you.", open: "world" },
+      { kind: "tweak", text: "Walk into Casa Estrella, the barn or any of the small shops and you see the room, not the back of your head.", open: "world" },
+      { kind: "fix", text: "On phones, race results stay clear of your Heat, cash and messages, and button labels keep to one line when you turn the phone sideways.", open: "world" },
+      { kind: "fix", text: "Change station inside a shop during Blackout and it switches right away, not when you walk back out.", open: "world" },
+      { kind: "tweak", text: "Race rivals wear their own crashes now. If Gus ploughs into a parked truck, his nose folds and he slows down a little.", open: "world" },
       { kind: "fix", text: "Dig three cuts from The Long Way Home, then follow the B-Side map to Otis’s drum count-in. Find the lit yard door, a working front exit and the scooter on both wheels.", open: "world" },
       { kind: "fix", text: "Leave Crate Quest and come back in the same tab with your records and your spot. Zola and Milo point out what’s missing, and Bea remembers the set you brought Mara.", open: "world" },
       { kind: "fix", text: "Start Crate Dig with Mara’s pixel record hunt, then meet Bea in 3D. Keep your bag through a refresh, walk straight down the aisle and replay Crate Quest from Phone → Missions.", open: "world" },

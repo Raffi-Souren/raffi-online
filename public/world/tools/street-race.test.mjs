@@ -180,7 +180,8 @@ test('a rival stops for walkers without sending them through the car damage syst
   assert.equal(run.hit, null)
 })
 
-test('Gus leaning on the player earns the same rub once even when both report it', async t => {
+/** A live race on the real streets, with nobody else about unless a test parks them there. */
+async function liveRace(t) {
   const { initStreetRaces } = await import('../game/street-race.js')
   const { spawnVehicle, player } = await import('../game/player.js')
   const { initCrashes } = await import('../game/crashes.js')
@@ -204,6 +205,11 @@ test('Gus leaning on the player earns the same rub once even when both report it
     if (doc) globalThis.document = doc
     else delete globalThis.document
   })
+  return { race, car, park: (type, pose) => spawnVehicle(scene, materials, atlas, type, pose.x, pose.z, pose.yaw, 'parked') }
+}
+
+test('Gus leaning on the player earns the same rub once even when both report it', async t => {
+  const { race, car } = await liveRace(t)
   race.list()[2].start(false, car)
   const course = courses[2]
   for (let i = 0; i < 240 && !race.snapshot().rubs; i++) {
@@ -221,6 +227,38 @@ test('Gus leaning on the player earns the same rub once even when both report it
   for (let i = 0; i < 24; i++) race.update(dt)
   bump()
   assert.equal(race.snapshot().rubs, 2, 'a later contact still counts')
+})
+
+test('a rival who ploughs into a parked truck wears it, but never knocks himself out', async t => {
+  const { race, car, park } = await liveRace(t)
+  const { state } = await import('../engine/state.js')
+  race.list()[2].start(false, car)
+  car.pedal = 1
+  // Puts a truck across his bows at speed and runs until he has hit it.
+  const plough = () => {
+    let truck = null
+    for (let i = 0; i < 600 && !truck?.mesh.userData.crumple; i++) {
+      const { rival } = race.snapshot()
+      truck?.mesh.removeFromParent()
+      if (rival.speed > 16) truck = park('pickup', streetPose(courses[2], rival.distance + 4.9, rival.offset))
+      state.time += dt
+      race.update(dt)
+    }
+    assert.ok(truck.mesh.userData.crumple, 'the truck was hit')
+    truck.mesh.removeFromParent()
+    return race.snapshot()
+  }
+  const first = plough()
+  const { zones } = race.rivalCar().mesh.userData.crumple
+  assert.ok(zones[0] + zones[1] > 0, 'his nose took it')
+  assert.equal(zones[2] + zones[3], 0)
+  assert.ok(first.rivalDamage > .05 && first.rivalDamage < .3, 'one crash: ' + first.rivalDamage)
+  assert.ok(first.rival.pace < 1, 'and he is slower for it')
+  race.rivalCar().damage = .84
+  assert.equal(plough().rivalDamage, .85)
+  race.rivalCar().damage = .95
+  assert.equal(plough().rivalDamage, .95, 'what you did to him stays done')
+  assert.equal(race.snapshot().rubs, 0, 'none of that was you')
 })
 
 test('a shoved rival loses the line, gathers it up and goes back to a lane', () => {
@@ -303,18 +341,11 @@ test('second place pays less, duplicate finishes pay nothing and the fastest tim
   }
 })
 
-test('the live race controller restores navigation, pays once, and unlocks one reusable Nightline without touching Hicks', async t => {
-  const { device } = await import('../engine/state.js')
-  const touch = device.touch
-  device.touch = true
-  t.after(() => { device.touch = touch })
+/** Both trials with their real controller, your own car and nobody else about. The HUD and storage are stand-ins. */
+async function trials(t, available = () => true) {
   const { initHicks } = await import('../game/hicks.js')
   const { spawnVehicle, player } = await import('../game/player.js')
-  const { walletCash } = await import('../game/life.js')
   const { initCamera } = await import('../engine/camera.js')
-  const { getWaypoint, setWaypoint } = await import('../game/hud.js')
-  const { actorCollisionBodies } = await import('../engine/actor-collisions.js')
-  const { createActorBatcher } = await import('../engine/actor-batching.js')
   class Element extends EventTarget {
     dataset = {}
     setAttribute() {}
@@ -334,10 +365,16 @@ test('the live race controller restores navigation, pays once, and unlocks one r
     configurable: true, value: { getItem: k => records.get(k), setItem: (k, value) => records.set(k, value) },
   })
   globalThis.document = { createElement: () => new Element(), getElementById: () => null }
+  globalThis.ResizeObserver = class { observe() {} }
+  const previous = player.vehicle
+  let hicks
   t.after(() => {
+    hicks?.clear()
+    player.vehicle = previous
     if (original) Object.defineProperty(globalThis, 'localStorage', original)
     else delete globalThis.localStorage
     delete globalThis.document
+    delete globalThis.ResizeObserver
   })
   initCamera(1)
   player.group = new THREE.Group()
@@ -346,8 +383,71 @@ test('the live race controller restores navigation, pays once, and unlocks one r
   const car = spawnVehicle(scene, materials, atlas, 'grand-tourer', -460, -146.4, 1.57, 'crib')
   car.id = 'crib-car'
   const panel = new Element()
-  const args = { scene, graph: city.graph, vehicles: [car], materials, atlas, panel, available: () => true, resetClock() {}, collision }
-  const hicks = initHicks(args)
+  const args = { scene, graph: city.graph, vehicles: [car], materials, atlas, panel, available, resetClock() {}, collision }
+  hicks = initHicks(args)
+  return { hicks, initHicks, args, car, panel, player, records, key, before }
+}
+
+test('Retry puts you back on the line after a wreck or a bump that brought Heat, but not out of an arrest', async t => {
+  const { state } = await import('../engine/state.js')
+  const { setComplianceTier } = await import('../game/compliance.js')
+  let arrested = false
+  const { hicks, car, panel } = await trials(t, racing => !arrested && (racing || !state.compliance.tier))
+  t.after(() => setComplianceTier(0, 0))
+  const stage = () => panel.hud.dataset.stage
+  const crash = () => {
+    car.damage = 1
+    car.mesh.userData.crumple = { zones: [1, 1, 0, 0] }
+  }
+  const fresh = message => {
+    assert.equal(stage(), 'ready', message)
+    assert.equal(car.damage, 0, message)
+    assert.equal(car.mesh.userData.crumple, null, message)
+    assert.equal(state.compliance.tier, 0, message)
+    assert.equal(state.compliance.heat, 0, message)
+  }
+  hicks.streets.list()[2].start()
+  car.pedal = 1
+  hicks.update(dt)
+  assert.equal(stage(), 'racing')
+  setComplianceTier(1, 6)
+  hicks.update(dt)
+  assert.equal(stage(), 'racing', 'Heat never ends a street race')
+  hicks.retry()
+  fresh('one bump in traffic')
+  crash()
+  setComplianceTier(2, 30)
+  hicks.update(dt)
+  assert.equal(stage(), 'miss')
+  arrested = true
+  hicks.retry()
+  assert.equal(stage(), 'miss', 'an arrest still sticks')
+  assert.deepEqual([car.damage, state.compliance.tier], [1, 2])
+  arrested = false
+  hicks.retry()
+  fresh('a wreck')
+  hicks.clear()
+  hicks.start(car)
+  crash()
+  setComplianceTier(1, 6)
+  hicks.update(dt)
+  assert.ok(hicks.active(), 'Heat does not end a run on the Hook either')
+  hicks.retry()
+  fresh('a wreck on the Hook')
+  hicks.clear()
+})
+
+test('the live race controller restores navigation, pays once, and unlocks one reusable Nightline without touching Hicks', async t => {
+  const { device } = await import('../engine/state.js')
+  const touch = device.touch
+  device.touch = true
+  t.after(() => { device.touch = touch })
+  const { walletCash } = await import('../game/life.js')
+  const { getWaypoint, setWaypoint } = await import('../game/hud.js')
+  const { actorCollisionBodies } = await import('../engine/actor-collisions.js')
+  const { createActorBatcher } = await import('../engine/actor-batching.js')
+  const { hicks, initHicks, args, car, panel, player, records, key, before } = await trials(t)
+  const { scene } = args
   const batcher = createActorBatcher(scene)
   t.after(() => batcher.dispose())
   setWaypoint({ x: 40, z: 30 }, 'Collect a tape', 'map')
@@ -357,7 +457,7 @@ test('the live race controller restores navigation, pays once, and unlocks one r
     assert.equal(hicks.streets.unlocked(), false)
     hicks.streets.list()[i].start()
     batcher.update()
-    assert.equal(player.vehicle, car)
+    assert.ok(player.vehicle === car, 'raced in your own car')
     assert.equal(panel.hud.dataset.stage, 'ready')
     assert.equal(panel.hud.line.textContent, 'vs ' + course.rival + ' · ' +
       (course.goldTotal ? 'Gas to go · Gold = NOS' : 'Gas starts the race'), 'refresh the phone line before the first tick')

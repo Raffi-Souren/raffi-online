@@ -319,6 +319,7 @@ function grab() {
     catchLabel: $('catch-label'),
     minimap: $('minimap'),
     minimapCanvas: $('minimap-canvas'),
+    minimapNorth: $('minimap-north'),
     minimapDistance: $('minimap-distance'),
     minimapLabel: $('minimap-label'),
     radio: $('radio'),
@@ -1192,7 +1193,7 @@ async function boot() {
     interactionKey: els.interactionKey,
     interactionLabel: els.interactionLabel,
     minimap: els.minimap, minimapCanvas: els.minimapCanvas,
-    minimapDistance: els.minimapDistance, minimapLabel: els.minimapLabel,
+    minimapNorth: els.minimapNorth, minimapDistance: els.minimapDistance, minimapLabel: els.minimapLabel,
     radio: els.radio, radioId: els.radioId, radioName: els.radioName, radioBpm: els.radioBpm, btnRadio: els.btnRadio,
     toast: els.toast, subtitle: els.subtitle,
   }, navigation, collision)
@@ -1222,12 +1223,13 @@ async function boot() {
     exteriorRoot: gfx.scene,
     playerRoot: player.group,
     // The HUD names the room you walked into, and the district again on the way out.
-    touchPerspective: () => device.touch && getCameraMode().kind === 'persp',
-    onEnter: (room, shopAisle) => {
+    perspective: () => getCameraMode().kind === 'persp',
+    onEnter: (room, steppedIn) => {
       bus.emit('district', { id: 'interior:' + room.spec.id, name: room.spec.name })
       const vault = room.spec.id === 'mainframe'
-      if (shopAisle || (room.spec.id === 'b-side' && getCameraMode().kind === 'persp')) {
-        streetView = [cam.desiredYaw, cam.currentYaw, cam.manualFootLook, cam.desiredPitch, cam.pitch]
+      if (steppedIn || (room.spec.id === 'b-side' && getCameraMode().kind === 'persp')) {
+        // Leave most rooms and you are back as you were. B-Side's two doors each face their own way out.
+        streetView = room.spec.doors ? null : [cam.desiredYaw, cam.currentYaw, cam.manualFootLook, cam.desiredPitch, cam.pitch]
         alignShopView()
       } else if (vault || room.spec.id === 'pitch') {
         // Cut to the far end rather than swinging round from the street.
@@ -1252,7 +1254,7 @@ async function boot() {
         [cam.desiredYaw, cam.currentYaw, cam.manualFootLook, cam.desiredPitch, cam.pitch] = streetView
         cam.target.set(state.player.x, state.player.y, state.player.z)
         streetView = null
-      }
+      } else if (getCameraMode().kind === 'persp') alignShopView()
       // Cut to the street rather than swinging out to it from the room.
       cam.target.set(state.player.x, state.player.y + (data.world.camera.footFocusHeight ?? 1.45), state.player.z)
       if (room.spec.id === 'club-floor') leaveClub()

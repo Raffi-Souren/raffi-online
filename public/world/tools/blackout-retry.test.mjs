@@ -136,3 +136,47 @@ test('skipping the second wave before the downbeat joins the bass on a night tic
     state.compliance.tier = 0
   }
 })
+
+test('the dial answers in a shop too, while the street outside waits', async () => {
+  data['field-notes'] = JSON.parse(readFileSync(new URL('../data/field-notes.json', import.meta.url), 'utf8'))
+  const missions = await import('../game/missions.js')
+  const scene = new THREE.Scene()
+  const plain = () => new THREE.MeshBasicMaterial()
+  const options = {
+    scene, vehicles: [], spawnVehicle: () => null,
+    atlas: { uv: () => [0, 0, 1, 1], uvAt: (_, u, v) => [u, v] },
+    materials: { opaque: plain(), emissive: plain(), actor: plain() },
+  }
+  // The night sky needs a renderer. Everything else runs as it does in the game.
+  const job = data.missions.missions.find(m => m.id === 'blackout')
+  job.forceNight = false
+  forgetNight()
+  initRegulars(options)
+  missions.initMissions(options)
+  missions.startMissionById('blackout')
+  assert.equal(missions.confirmMissionBriefing(), true)
+  relayDone(fresh(), 3)
+  closePanel()
+  state.district = 'bowl'
+  missions.updateMissions(1 / 60)
+  state.compliance.tier = 0
+  state.district = 'strip'
+  state.interior = { id: 'b-side' }
+  try {
+    missions.updateMissions(1 / 60)
+    assert.deepEqual(loopParts(), ['night:drums'], 'stepping inside changes nothing')
+    state.radio.stationIndex = (state.radio.stationIndex + 1) % data.radio.stations.length
+    missions.updateMissions(1 / 60)
+    assert.equal(state.radio.blackout, false, 'the station you picked is the one you hear')
+    assert.equal(loopParts(), null)
+    assert.equal(state.compliance.tier, 0, 'nobody looks for you in a shop')
+    state.interior = null
+    missions.updateMissions(1 / 60)
+    assert.equal(state.compliance.tier, 1, 'they do on the dark street outside')
+  } finally {
+    state.interior = null
+    job.forceNight = true
+    endNight(fresh(), true)
+    state.compliance.tier = 0
+  }
+})

@@ -191,11 +191,13 @@ function cover() {
 
 // ------------------------------------------------------------ minute by minute ---
 
-export function stepNight(dt, run, { x, z, speed, mode }) {
+export function stepNight(dt, run, { x, z, speed, mode, room }) {
   if (!night) return
   // A skipped light wave may close before the next downbeat. Keep
   // listening for that bar even when the camera owns player input.
   playSong()
+  // In a shop the song and the dial carry on. The street waits outside.
+  if (room) return
   const here = { x, z, speed, onFoot: mode !== 'vehicle' }
   stepApproach(night, here)
   paintCue(approachCue(night, here), tailedAt({ x, z }))
