@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 
 export async function checkVinylTouch(page, out, inspect) {
-  const { bea, lorna, whites, guide, spawn } = await page.evaluate(async () => {
+  const { bea, lorna, otis, scooter, whites, guide, spawn } = await page.evaluate(async () => {
     const { data } = await import('/world/engine/state.js')
     const { toggleMute } = await import('/world/engine/audio.js')
     const world = window.RAFFI_WORLD
@@ -11,9 +11,9 @@ export async function checkVinylTouch(page, out, inspect) {
     if (!world.startMissionById('crate-dig') || !world.confirmMissionBriefing()) throw new Error('Could not start Crate Dig')
     world.dismissDialogue()
     const job = data.missions.missions.find(m => m.id === 'crate-dig')
-    const [bea, lorna] = job.objectives.find(o => o.kind === 'collect').points
+    const [bea, lorna, otis] = job.objectives.find(o => o.kind === 'collect').points
     const { spawn } = data.world.interiors.find(r => r.id === bea.room.id)
-    return { bea, lorna, whites: data.crate.whites, guide: data.crate.lines.takes.guide, spawn }
+    return { bea, lorna, otis, scooter: job.startVehicle.at, whites: data.crate.whites, guide: data.crate.lines.takes.guide, spawn }
   })
   const tap = selector => page.locator(selector).tap()
   const action = async (at, label) => {
@@ -110,8 +110,45 @@ export async function checkVinylTouch(page, out, inspect) {
   assert.deepEqual(board, { visible: true, indices: 6 }, 'first jacket missing before leaving B-Side')
   const settled = await page.evaluate(() => window.layout.state.time + 1)
   await page.waitForFunction(t => window.layout.state.time >= t, settled)
+  assert.match(await page.textContent('#objective'), /BACK DOOR TO OTIS · 1\/6 · \d\d:\d\d/)
+  assert.equal(await page.textContent('#minimap-label'), 'YARD')
   await page.screenshot({ path: out + '/vinyl-board.png' })
 
+  // At the front glass the minimap reads 1 m. The button must still work
+  // here, not just on the entry mat. Return through the yard with the bass.
+  const { glass, yard } = await page.evaluate(async () => {
+    const { activeInterior } = await import('/world/game/interiors.js')
+    const { slideCircle } = await import('/world/engine/physics.js')
+    const { spec, collision } = activeInterior()
+    const { x, z } = slideCircle(collision, spec.spawn.x + .5, spec.spawn.z, 0, 4, .45)
+    return { glass: { x, z }, yard: spec.doors.find(door => door.id === 'yard').out }
+  })
+  await page.setViewportSize({ width: 375, height: 507 })
+  async function approach(x, z, yaw, label, shot) {
+    const ready = await page.evaluate(async ({ x, z, yaw }) => {
+      const { teleportPlayer } = await import('/world/game/player.js')
+      const { alignShopView } = await import('/world/engine/camera.js')
+      teleportPlayer(x, z, yaw)
+      alignShopView()
+      return window.layout.state.time + .75
+    }, { x, z, yaw })
+    await page.waitForFunction(t => window.layout.state.time >= t, ready)
+    const button = page.locator('#btn-action', { hasText: label })
+    await button.waitFor()
+    await page.screenshot({ path: out + '/' + shot + '.png' })
+    return button
+  }
+  const exit = await approach(glass.x, glass.z, 0, /^EXIT$/, 'vinyl-front-glass')
+  await exit.tap()
+  await page.waitForFunction(() => !window.RAFFI_WORLD.interiorSnapshot().active)
+  // Inspect the unmounted scooter before riding can settle its wheels.
+  await approach(scooter.x + 1.25, scooter.z, 0, /^RIDE$/, 'vinyl-scooter')
+  // Stand just to one side so the player doesn't hide the yard door.
+  const enter = await approach(yard.x - 1.2, yard.z, yard.yaw + Math.PI, /^ENTER$/, 'vinyl-yard-door')
+  await enter.tap()
+  await page.waitForFunction(() => window.RAFFI_WORLD.interiorSnapshot().active === 'b-side')
+  assert.deepEqual(await collected(), [0])
+  await page.setViewportSize({ width: 357, height: 390 })
   await action(spawn, 'EXIT')
   await page.waitForFunction(() => !window.RAFFI_WORLD.interiorSnapshot().active)
   await action(lorna, 'DIG')
@@ -142,5 +179,15 @@ export async function checkVinylTouch(page, out, inspect) {
   await tap('#dig-take')
   await page.locator('#dig-chain').waitFor({ state: 'detached' })
   assert.deepEqual(await collected(), [0, 1])
+  // Listen without sound. The campaign test plays the responses, here we
+  // check the visible count and the first downbeat in the phone window.
+  await page.setViewportSize({ width: 375, height: 507 })
+  await action(otis, 'PLAY')
+  await page.locator('#dig-echo .lane-turn strong').filter({ hasText: /^[321]$/ }).waitFor()
+  await page.screenshot({ path: out + '/vinyl-count-in.png' })
+  await page.locator('#dig-echo .lane-turn b', { hasText: 'PLAY NOW' }).waitFor()
+  await tap('#dig-echo-exit')
+  await page.locator('#dig-echo').waitFor({ state: 'detached' })
+  assert.deepEqual(await collected(), [0, 1], 'hearing the count grants no credit')
   assert.equal(await page.evaluate(() => window.RAFFI_WORLD.audioSnapshot().muted), true)
 }

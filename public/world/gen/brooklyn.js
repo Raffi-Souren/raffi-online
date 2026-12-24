@@ -3,7 +3,7 @@ import { makeRng } from '../engine/state.js'
 import { emitSurfaceTiles, emitPavement, SIDEWALK_Y } from './roads.js'
 import { emitProp } from './props.js'
 import { emitBranch, emitLeafCluster } from './foliage.js'
-import { buildBedford, deliWindow } from './bedford.js'
+import { buildBedford, deliWindow, yardDoor } from './bedford.js'
 import { SHOP_FRONTS, buildShopRoom } from './shop-rooms.js'
 
 const SHOP_TILE = { deli: 0, laundry: 1, nightOwl: 2, coffee: 3, pizza: 4, hardware: 5, bottles: 7, pharmacy: 8 }
@@ -311,7 +311,10 @@ export function buildBrownstoneRow(set, atlas, row, tag = 'brownstone') {
     }
     // Back windows remain visible from the surrounding road, with sills and
     // darker glass. There is no open rear or invisible missing roof.
-    for (let floor=0;floor<floors;floor++) for (const x of [-1.65,1.65]) {
+    if (identity === 'records') yardDoor(set, atlas, point, f, yaw)
+    // Keep the ground-floor sills clear of the door and its lightbox.
+    const groundWindows = identity === 'records' ? [0, 3] : [-1.65, 1.65]
+    for (let floor=0;floor<floors;floor++) for (const x of floor ? [-1.65,1.65] : groundWindows) {
       set.opaque.billboard({ ...point(x,2.4+floor*floorHeight,-f-0.025), ry: yaw+Math.PI, w: 1.15, h: 1.75, color: '#84918a', rect: atlas.uv('window-reflection') })
       box({ x, y: 1.47+floor*floorHeight, z: -f-0.12, w: 1.36, h: 0.16, d: 0.32, color: trim })
     }

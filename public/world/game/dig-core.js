@@ -192,6 +192,14 @@ export function createEcho(rounds, beat) {
 }
 const at = ([step]) => stepBeat(step)
 
+/** Count over Otis's last three beats. The input window opens slightly before PLAY. */
+export function echoCue(echo, beat) {
+  const tick = Math.floor(beat - echo.start)
+  if (echo.done || tick < 0 || tick >= 8) return 'wait'
+  if (tick === 0) return 'listen'
+  return tick < 4 ? 4 - tick : 'play'
+}
+
 /** Moves the exchange on to `beat`. Returns events: call { pad }, yours, pass, again, done. */
 export function stepEcho(echo, beat) {
   const events = []

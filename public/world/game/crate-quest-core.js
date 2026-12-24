@@ -1,5 +1,17 @@
 export const CRATE_QUEST_MESSAGE = 'raffi-world:crate-quest'
 
+/** Inside B-Side, the street marker is in a different coordinate system.
+ * Guide the player to the counter or the right door, even on a different stop order. */
+export function crateShopGuide(mission, collected = []) {
+  const parts = mission.objectives.find(o => o.kind === 'collect')
+  const missing = station => parts.points.find((p, i) => p.station === station && !collected.includes(i))
+  const bass = missing('takes')
+  if (bass) return { action: 'DIG AT COUNTER', label: 'BEA', spot: bass.room }
+  if (missing('echo')) return { action: 'BACK DOOR TO OTIS', label: 'YARD', door: 'yard' }
+  if (collected.length < parts.count) return { action: 'EXIT TO STREET', label: 'EXIT' }
+  return { action: 'MIX AT COUNTER', label: 'MIX', spot: mission.objectives.find(o => o.kind === 'goto').points[0].room }
+}
+
 /** Only the first street acceptance hands off to the host's pixel game.
  * Loaded jobs have already started, and earlier 3D clears stay replayable. */
 export function firstCrateDig(id, completed, embedded) {

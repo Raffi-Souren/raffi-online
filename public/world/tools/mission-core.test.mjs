@@ -541,3 +541,24 @@ test('objective copy uses authored templates', () => {
   const line = formatObjective(run, missionData.templates)
   assert.match(line, /RECOVER RECORDS \(0\/6\)/)
 })
+
+test('Crate Dig names the next action at B-Side and keeps the count and deadline', () => {
+  const run = of(crateDig)
+  const read = () => formatObjective(run, missionData.templates)
+  run.aimedAt = run.collect.points[0]
+  assert.equal(read(), 'ENTER B-SIDE · 0/6 · 06:00')
+  run.roomSeen = 'b-side'
+  assert.equal(read(), 'DIG AT COUNTER · 0/6 · 06:00')
+  run.collectedIndexes.push(0)
+  run.elapsed = 180
+  assert.equal(read(), 'BACK DOOR TO OTIS · 1/6 · 03:00')
+  run.roomSeen = null
+  run.aimedAt = run.collect.points[2]
+  assert.equal(read(), 'PLAY OTIS’S DRUMS · 1/6 · 03:00')
+  run.roomSeen = 'b-side'
+  run.collectedIndexes.push(2)
+  assert.equal(read(), 'EXIT TO STREET · 2/6 · 03:00')
+  run.collectedIndexes.push(3, 1, 5, 4)
+  run.completedKinds.push('collect')
+  assert.equal(read(), 'MIX AT COUNTER · 6/6 · 03:00')
+})

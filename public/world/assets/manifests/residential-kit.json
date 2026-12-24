@@ -12,13 +12,13 @@
     },
     {
       "path": "gen/brooklyn.js",
-      "bytes": 26507,
-      "sha256": "fad42dcb1073d3c985629545cd7c8a7a498f3f9dceb1681e9fdf1eef12bfd729"
+      "bytes": 26754,
+      "sha256": "95fd105507bc29c2adc77b539c459de6b3e81cbbd6758fffc07f7c4408150053"
     },
     {
       "path": "gen/bedford.js",
-      "bytes": 8116,
-      "sha256": "e842cdd2f9fe3e45fe16a2b7cc35afa95633c6c31e181056368cd36d428e07d4"
+      "bytes": 9544,
+      "sha256": "dcc9b107bdf54e0f3274e5b02e07a3fbc4d3cb8ad9a7cd1ee41366f398d58acd"
     },
     {
       "path": "gen/atlas.js",

@@ -7,7 +7,10 @@
 export function frontDoor(room, job = null) {
   const { spawn, bounds, doorRadius } = room
   const radius = doorRadius ? Math.min(6, doorRadius + 1) : job?.interior === room.id ? 4 : 6
-  return { x: spawn.x, z: bounds.maxZ - 4, radius, sign: room.train ? 'TRAIN' : 'EXIT' }
+  // B-Side's smaller reach ends short of the glass with the usual 4 m inset.
+  // Centre it on the entry mat so it covers both the approach and the threshold.
+  const z = room.id === 'b-side' ? spawn.z : bounds.maxZ - 4
+  return { x: spawn.x, z, radius, sign: room.train ? 'TRAIN' : 'EXIT' }
 }
 
 // Both small shops open onto a clear centre aisle. A phone camera behind

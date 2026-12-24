@@ -5,7 +5,7 @@
  * The rules are in dig-core.js; time is the loop's own beat, sound or not.
  */
 import { hitLoop, loopBeat, playSfx, setLoopPart } from '../engine/audio.js'
-import { BEATS, createEcho, createReply, createTrace, cutAt, FEEL, HOME, horn, PADS, partLoop, playReply, QUESTIONS, stepEcho, stepReply, stepTrace, tapEcho, TRACE, WINDOWS } from './dig-core.js'
+import { BEATS, createEcho, createReply, createTrace, cutAt, echoCue, FEEL, HOME, horn, PADS, partLoop, playReply, QUESTIONS, stepEcho, stepReply, stepTrace, tapEcho, TRACE, WINDOWS } from './dig-core.js'
 import { panelButton, panelStick } from './panel.js'
 import { digPanel, el, lines, pick } from './dig-kit.js'
 
@@ -44,7 +44,11 @@ export function openEcho(stop, done) {
     },
     update, onClose: () => { shown = null },
   })
-  const lane = el('div', 'lane', `<div class="lane-turn"><b>OTIS</b><b>YOU</b></div>${[1, 0].map((pad) => `<div class="lane-row"><span>${PADS[pad]}</span><div data-pad="${pad}">${'<i></i>'.repeat(16)}</div></div>`).join('')}<div class="lane-head"><i></i></div>`)
+  const lane = el('div', 'lane', `<div class="lane-turn"><b>OTIS</b><b>YOU</b></div>
+    ${[1, 0].map((pad) => `<div class="lane-row"><span>${PADS[pad]}</span><div data-pad="${pad}">${'<i></i>'.repeat(16)}</div></div>`).join('')}
+    <div class="lane-head" hidden><i></i></div>`)
+  const turn = lane.querySelector('.lane-turn b:last-child')
+  let cue = 'wait'
   const pads = el('div', 'drum-pads')
   const buttons = PADS.map((name, pad) => panelButton({ html: `<b>${name}</b><small>${pad ? 'J' : 'F'}</small>`, label: name, onPress: () => hit(pad) }))
   pads.append(...buttons)
@@ -76,11 +80,9 @@ export function openEcho(stop, done) {
     if (!going && into >= -0.5) { going = true; write(); panel.say(say.rounds[0]) }
     head.style.transform = `translateX(${into < 0 || into >= 8 ? -100 : (into % 4) * 25}%)`
     head.parentNode.hidden = into < 0 || into >= 8
-    lane.classList.toggle('mine', !!echo.yours)
     const taps = echo.taps.map(([when, pad]) => offBy(when, pad))
     for (const event of stepEcho(echo, beat)) {
       if (event.type === 'call') { hitLoop({ part: event.pad ? 'snare' : 'kick', gain: 1 }); flash(cells[event.pad][event.step], 'called', 200) }
-      else if (event.type === 'yours') panel.say(say.yours)
       else if (event.type === 'pass') { playSfx('ui-confirm'); if (!echo.done) { panel.say(pick(say.pass, echo.round - 1) + ' ' + say.rounds[echo.round]); going = true; panel.wait(0.9, write) } }
       else if (event.type === 'again') {
         const lean = taps.filter((off) => off !== null)
@@ -97,6 +99,14 @@ export function openEcho(stop, done) {
         take(panel, 'Take the drums', { part: 2, clean, tries: echo.retries + 1 })
       }
     }
+    lane.classList.toggle('mine', echo.yours)
+    const next = echoCue(echo, beat)
+    if (next === cue) return
+    cue = next
+    lane.dataset.cue = cue
+    if (typeof cue === 'number') turn.replaceChildren('YOU IN ', el('strong', '', String(cue)))
+    else turn.textContent = cue === 'play' ? 'PLAY NOW' : 'YOU'
+    if (cue === 'play') panel.say(say.yours)
   }
   /** Seconds from the nearest thing he asked for, for telling a rusher from somebody late. */
   function offBy(when, pad) {

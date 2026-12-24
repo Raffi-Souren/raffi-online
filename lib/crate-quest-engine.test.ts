@@ -1,4 +1,5 @@
 import assert from "node:assert/strict"
+import { readFileSync } from "node:fs"
 import test from "node:test"
 import {
   canWalkCrateQuest,
@@ -62,6 +63,30 @@ function visit(state: CrateQuestState, id: string) {
 const closeDialogue = (state: CrateQuestState) => {
   if (state.phase === "dialogue") interactCrateQuest(state)
 }
+
+test("The Long Way Home uses three real cuts from Raffi’s shelf, in set order even when dug out of order", () => {
+  const { records } = JSON.parse(readFileSync("public/world/data/crate.json", "utf8"))
+  const set = [
+    ["warmup", "soul", "Idris Muhammad", "Loran’s Dance"],
+    ["peak", "hamlet", "Hamlet Minassian", "Al Elnim"],
+    ["closer", "heard", "Larry Heard", "Dolphin Dream"],
+  ]
+  assert.deepEqual(QUEST_RECORDS.map(r => [r.id, r.cover, r.artist, r.title]), set)
+  const state = createCrateQuest()
+  startCrateQuest(state)
+  visit(state, "milo")
+  closeDialogue(state)
+  for (const [id, cover, artist, track] of [...set].reverse()) {
+    const pressing = records.find((r: { id: string }) => r.id === cover)
+    assert.ok(pressing?.own && pressing.front && pressing.by === artist)
+    assert.equal(readFileSync(`public/world/assets/records/${cover}.webp`).toString("ascii", 8, 12), "WEBP")
+    visit(state, QUEST_ENTITIES.find(e => e.record === id)!.id)
+    assert.ok(state.dialogue?.text.includes(track + " by " + artist))
+    closeDialogue(state)
+  }
+  visit(state, "mara")
+  assert.equal(state.phase, "complete")
+})
 
 test("the complete three-record set is winnable through ordinary movement, NPC dialogue and store doors", () => {
   const state = createCrateQuest()
@@ -202,3 +227,30 @@ test("a checkpoint rejects bad storage, blocked positions and invented progress"
   assert.equal(encodeQuestCheckpoint({ ...game, elapsed: NaN }), null)
   assert.equal(encodeQuestCheckpoint({ ...game, records: ["peak", "peak"] }), null)
 })
+
+test("Needle & Thread’s clerk is distinct from Bea at B-Side and keeps the original ID", () => {
+  const game = createCrateQuest()
+  startCrateQuest(game)
+  visit(game, "bea")
+  assert.equal(game.dialogue?.speaker, "Zola · Needle & Thread")
+})
+
+for (const id of ["bea", "milo"]) {
+  test(id + " points to a missing record for every bag and to Mara for a full set", () => {
+    const hints = { warmup: /warm-up|soul crate/i, peak: /peak-time|after-hours/i, closer: /closer/i }
+    for (let mask = 0; mask < 8; mask++) {
+      const game = createCrateQuest()
+      startCrateQuest(game)
+      const packed = QUEST_RECORDS.filter((_, i) => mask & (1 << i)).map(r => r.id)
+      game.records = [...packed]
+      game.courtyardTip = packed.includes("closer")
+      visit(game, id)
+      assert.deepEqual(game.records, packed)
+      assert.equal(game.courtyardTip, id === "milo" || packed.includes("closer"))
+      const hint = game.dialogue!.text
+      if (packed.length === 3) assert.match(hint, /Mara/)
+      else assert.ok(QUEST_RECORDS.some(r => !packed.includes(r.id) && hints[r.id].test(hint)), hint)
+      for (const record of packed) assert.doesNotMatch(hint, hints[record])
+    }
+  })
+}
