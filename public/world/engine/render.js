@@ -919,7 +919,7 @@ function updateLighting(camera) {
   // including the split-second reversals when switching stations.
   streetLight.update(gfx.city?.collision, localLightSources, data.world?.grades?.haze?.keyDir,
     state.player, !options.interior, gfx.quality.tier === 'performance', noonMix,
-    localLightMix * (1 - (streetLevel?.dim || 0)), state.mode === 'foot')
+    localLightMix * (1 - (streetLevel?.dim || 0)), state.mode === 'foot', options.vehicles)
   const usingCSM = updateCascades(camera)
   const extent = gfx.quality.shadowExtent
   const texel = 2 * extent / Math.max(1, gfx.quality.shadowSize)

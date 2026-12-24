@@ -70,3 +70,44 @@ test('the crown shadows the sidewalk away from its tree without putting shade on
   assert.ok(shade > 50 && shade < 255)
   assert.equal(read(field.uniforms, 3, -2)[0], 0)
 })
+
+test('parked and traffic tire shadows follow the drawn wheels, never double the driver or linger in rooms', () => {
+  const field = createStreetLight()
+  const vehicle = (x, z) => {
+    const mesh = new THREE.Object3D()
+    mesh.position.set(x, .22, z)
+    mesh.rotation.set(.12, Math.PI / 2, 0, 'YXZ')
+    mesh.userData = { width: 1.9, length: 4.5, wheels: [{ pivot: { x: -.8, z: -1.3 } }] }
+    return { mesh, x: 120, z: 20, kind: 'car', occupied: false }
+  }
+  const coupe = vehicle(2, 4), cab = vehicle(-5, 2), driver = vehicle(0, 2), hidden = vehicle(0, 1)
+  driver.occupied = true
+  hidden.mesh.visible = false
+  const rides = [driver, hidden, { ...vehicle(1, 1), kind: 'skateboard' }, vehicle(50, 50), cab, coupe]
+  const step = (outside = true, low = true) =>
+    field.update(null, [], day, { x: 0, y: .22, z: 0 }, outside, low, 1, 0, true, rides)
+  for (const low of [true, false]) {
+    const shader = { ...THREE.ShaderLib[low ? 'basic' : 'standard'], uniforms: {} }
+    applyStreetLight(shader, field, low)
+    step(true, low)
+    const { uCarCount, uCarPosition, uCarShape, uCarAxle } = shader.uniforms
+    assert.equal(uCarCount.value, 2)
+    assert.deepEqual(uCarPosition.value[0].toArray().slice(0, 3), [2, .22, 4])
+    assert.ok(uCarPosition.value[0].w > 0)
+    assert.ok(Math.abs(uCarShape.value[0].x) < .001 && uCarShape.value[0].y > .99)
+    assert.deepEqual(uCarShape.value[0].toArray().slice(2), [.95, 2.25])
+    assert.deepEqual(uCarAxle.value[0].toArray().slice(0, 2), [.8, 1.3])
+    assert.ok(uCarAxle.value[0].w < -.11, 'follows pitch up a curb')
+    assert.match(shader.fragmentShader, /uCarPosition\[i\]/)
+    cab.mesh.position.x = -1
+    step(true, low)
+    assert.equal(uCarPosition.value[0].x, -1)
+    cab.mesh.position.x = -5
+    step(false, low)
+    assert.equal(uCarCount.value, 0)
+  }
+  rides.push(...[15, 11, 6, 8].map(x => vehicle(x, 0)))
+  step()
+  assert.equal(field.uniforms.uCarCount.value, 4)
+  assert.deepEqual(field.uniforms.uCarPosition.value.map(v => v.x), [2, -5, 6, 8])
+})

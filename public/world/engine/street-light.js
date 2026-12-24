@@ -79,17 +79,63 @@ function paintPatch(pixels, left, back, objects, lights, key) {
   }
 }
 
+// The driver already has a suspension-aware shadow. Give the nearest four
+// other cars soft contact in that same street pass. Rank by interpolated
+// mesh position so the tires and shade never straddle a simulation tick.
+const LIMIT = 4
+const vectors = () => Array.from({ length: LIMIT }, () => new THREE.Vector4())
+function carContacts() {
+  const xAxis = new THREE.Vector3(), zAxis = new THREE.Vector3()
+  const selected = new Array(LIMIT), d2 = new Float32Array(LIMIT)
+  const position = vectors(), shape = vectors(), axle = vectors(), count = { value: 0 }
+  function update(player, fleet, low) {
+    count.value = 0
+    if (!fleet) return
+    for (const { mesh, kind, occupied } of fleet) {
+      if (occupied || kind !== 'car' || !mesh?.visible || !mesh.userData.wheels?.length) continue
+      const d = (mesh.position.x - player.x) ** 2 + (mesh.position.z - player.z) ** 2
+      if (d >= 24 ** 2) continue
+      let i = count.value
+      while (i > 0 && d < d2[i - 1]) {
+        if (i < LIMIT) { selected[i] = selected[i - 1]; d2[i] = d2[i - 1] }
+        i--
+      }
+      if (i === LIMIT) continue
+      selected[i] = mesh
+      d2[i] = d
+      if (count.value < LIMIT) count.value++
+    }
+    for (let i = 0; i < count.value; i++) {
+      const { position: p, quaternion, userData: { width, length, wheels } } = selected[i]
+      const { pivot } = wheels[0]
+      xAxis.set(1, 0, 0).applyQuaternion(quaternion)
+      zAxis.set(0, 0, 1).applyQuaternion(quaternion)
+      const fade = 1 - THREE.MathUtils.smoothstep(d2[i], 14 ** 2, 24 ** 2)
+      position[i].set(p.x, p.y, p.z, fade * (low ? 1 : .65))
+      shape[i].set(xAxis.x, -xAxis.z, width * .5, length * .5)
+      axle[i].set(Math.abs(pivot.x), Math.abs(pivot.z), xAxis.y, zAxis.y)
+      selected[i] = null
+    }
+  }
+  return { update, uniforms: {
+    uCarCount: count, uCarPosition: { value: position }, uCarShape: { value: shape }, uCarAxle: { value: axle },
+  } }
+}
+
 export function createStreetLight() {
+  const cars = carContacts()
   const pixels = new Uint8Array(RES * RES * 4)
   const map = new THREE.DataTexture(pixels, RES, RES)
   map.minFilter = map.magFilter = THREE.LinearFilter
   const uv = new THREE.Vector4(0, 0, 1 / SPAN, 0), foot = new THREE.Vector4(), amounts = new THREE.Vector2()
   const uniforms = {
+    ...cars.uniforms,
     uBlockLight: { value: map }, uBlockUV: { value: uv },
     uStreetMix: { value: amounts }, uFootContact: { value: foot },
   }
   let lastWorld = null
-  function update(world, lights, key, player, outside, low, sun, lamps, onFoot) {
+  function update(world, lights, key, player, outside, low, sun, lamps, onFoot, vehicles) {
+    cars.update(player, outside && vehicles, low)
     foot.set(player.x, player.y, player.z, outside && onFoot ? 1 : 0)
     amounts.set(sun, lamps)
     uv.w = outside && low && world?.all && key ? 1 : 0
@@ -124,15 +170,36 @@ const POOLS = /* glsl */ `
 
 export function applyStreetLight(shader, field, low) {
   const u = field.uniforms
-  shader.uniforms.uFootContact = u.uFootContact
+  for (const name of ['uFootContact', 'uCarCount', 'uCarPosition', 'uCarShape', 'uCarAxle']) shader.uniforms[name] = u[name]
   if (low) Object.assign(shader.uniforms, u)
-  shader.fragmentShader = 'uniform vec4 uFootContact;\n' + (low ? `
+  shader.fragmentShader = `
+    uniform vec4 uFootContact;
+    uniform int uCarCount;
+    uniform vec4 uCarPosition[${LIMIT}], uCarShape[${LIMIT}], uCarAxle[${LIMIT}];
+  ` + (low ? `
     uniform sampler2D uBlockLight;
     uniform vec3 uLowSun;
     uniform vec4 uBlockUV;
     uniform vec2 uStreetMix;
   ` : '') + shader.fragmentShader.replace('#include <opaque_fragment>', /* glsl */ `
     ${low ? POOLS : ''}
+    if (uCarCount > 0 && vSurfaceUp > .75) {
+      float carShade = 0.;
+      for (int i = 0; i < uCarCount; i++) {
+        vec3 offset = vSurfaceWorld - uCarPosition[i].xyz;
+        if (dot(offset, offset) > 64.) continue;
+        vec4 box = uCarShape[i], axle = uCarAxle[i];
+        vec2 local = vec2(dot(offset.xz, vec2(box.x, -box.y)), dot(offset.xz, box.yx));
+        float clearance = abs(offset.y - dot(local, axle.zw));
+        vec2 gap = max(abs(local) - box.zw + vec2(.31, .45), 0.);
+        vec2 tire = (abs(local) - axle.xy) * vec2(1., .72);
+        float body = .59 * (1. - smoothstep(0., .82, dot(gap, gap)));
+        float rubber = .34 * (1. - smoothstep(.005, .15, dot(tire, tire)));
+        float shade = (body + rubber) * (1. - smoothstep(.10, .42, clearance));
+        carShade = max(carShade, shade * uCarPosition[i].w);
+      }
+      outgoingLight *= 1. - carShade;
+    }
     if (uFootContact.w > 0.0 && vSurfaceUp > 0.75) {
       vec3 offset = uFootContact.xyz - vSurfaceWorld;
       float reach = dot(offset.xz, offset.xz);
