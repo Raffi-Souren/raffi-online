@@ -408,3 +408,57 @@ test('a rolling car still in reach offers immediate re-entry and clears the prom
   assert.equal(interactionKey.textContent, '')
   assert.equal(interactionLabel.textContent, '')
 })
+
+test('at Lonnie’s stop the horn comes first, then a reachable ride, then a chat', async t => {
+  const { scene } = street(t)
+  const { contextAction } = await import('../game/player.js')
+  const { activateMissionRun, createMissionRun, stepMissionRun, workInReach } = await import('../game/mission-core.js')
+  const { initRegulars, postRegular, regularContext } = await import('../game/regulars.js')
+  for (const name of ['missions', 'regulars', 'life']) {
+    data[name] = JSON.parse(readFileSync(new URL('../data/' + name + '.json', import.meta.url)))
+  }
+  const mission = data.missions.missions.find(m => m.id === 'crate-dig')
+  const run = activateMissionRun(createMissionRun(mission))
+  const horn = run.collect.points.find(p => p.who?.id === 'lonnie')
+  const previous = state.mission
+  t.after(() => { state.mission = previous; player.nearbyVehicle = null })
+  state.mission = { active: mission.id, data: mission, collectedIndexes: run.collectedIndexes }
+  initRegulars({ scene, materials, atlas })
+  postRegular('lonnie', horn.who)
+  const actor = { x: horn.x, z: horn.z - 1, mode: 'foot' }
+  Object.assign(state.player, { x: actor.x, z: actor.z })
+  const scooter = spawnVehicle(scene, materials, atlas, 'scooter', actor.x + .5, actor.z, 0, 'ride')
+  const work = workInReach(run, actor)
+  const play = { ...horn, kind: 'work', target: work.key }
+  const talk = regularContext()
+  assert.equal(talk.target, 'lonnie')
+  const prompt = () => contextAction([scooter], [workInReach(run, actor) ? play : talk])
+  const before = prompt().kind
+  const nearBefore = player.nearbyVehicle
+  // Just outside the work circle, the conversation is still available.
+  state.player.z = horn.who.z - 1
+  scooter.z = state.player.z
+  scooter.x = actor.x + 2
+  assert.equal(contextAction([scooter], [talk]), talk)
+  state.player.z = scooter.z = actor.z
+  stepMissionRun(run, { ...actor, ask: work.key }, dt)
+  assert.equal(run.station.type, 'reply')
+  Object.assign(run.station, { open: false, cleared: true })
+  stepMissionRun(run, actor, dt)
+  assert.deepEqual(run.collectedIndexes, [work.index])
+  scooter.x = actor.x + 2
+  const after = prompt().kind
+  assert.deepEqual([before, after], ['work', 'enter'])
+  assert.equal(nearBefore, null)
+  assert.equal(player.nearbyVehicle, scooter)
+  scooter.occupied = true
+  assert.equal(prompt(), talk)
+  assert.equal(player.nearbyVehicle, null)
+  scooter.occupied = false
+  scooter.x = actor.x + scooter.enterRadius + .1
+  assert.equal(prompt(), talk)
+  scooter.x = actor.x + 2
+  assert.equal(contextAction([scooter], [{ ...talk, target: 'otis' }]).target, 'otis')
+  state.mission.active = null
+  assert.equal(prompt(), talk)
+})

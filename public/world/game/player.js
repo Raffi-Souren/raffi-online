@@ -14,6 +14,7 @@ import { actorCollisionBodies } from '../engine/actor-collisions.js'
 import { makePed, animatePed } from '../gen/peds.js'
 import { quickFlip, resetBoard, stepSkating } from './skating.js'
 import { makeVehicle, animateVehicle } from '../gen/vehicles.js'
+import { stopKey } from './mission-core.js'
 import { createLocomotion, movementTuning, stepLocomotion } from './locomotion-core.js'
 import { LOFT } from './loft-layout-core.js'
 import { coastControls, exitMomentum } from './ride-exit-core.js'
@@ -845,11 +846,26 @@ export function contextAction(vehicles, extraActions = []) {
     }
   }
 
+  const ride = best
+  const { active, data: job, collectedIndexes } = state.mission
+  const horn = active === 'crate-dig' && extraActions.length
+    ? job?.objectives.find(o => o.kind === 'collect')?.points.findIndex(p => p.who?.id === 'lonnie')
+    : -1
   for (const action of extraActions.filter(Boolean)) {
     const dx = action.x - px
     const dz = action.z - pz
     const d = dx * dx + dz * dz
-    if (d <= action.radius * action.radius && d < bestD) {
+    if (!(d <= action.radius * action.radius)) continue
+    // Lonnie stands behind the horn marker. Finish the reply before riding
+    // off, then let a ride outrank his chat for the rest of this run.
+    if (horn >= 0) {
+      if (action.kind === 'work' && action.target === stopKey('collect', horn)) {
+        best = action
+        break
+      }
+      if (ride && action.kind === 'regular' && action.target === 'lonnie' && collectedIndexes?.includes(horn)) continue
+    }
+    if (d < bestD) {
       bestD = d
       best = action
     }

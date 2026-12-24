@@ -202,3 +202,30 @@ test("a checkpoint rejects bad storage, blocked positions and invented progress"
   assert.equal(encodeQuestCheckpoint({ ...game, elapsed: NaN }), null)
   assert.equal(encodeQuestCheckpoint({ ...game, records: ["peak", "peak"] }), null)
 })
+
+test("Needle & Thread’s clerk is distinct from Bea at B-Side and keeps the original ID", () => {
+  const game = createCrateQuest()
+  startCrateQuest(game)
+  visit(game, "bea")
+  assert.equal(game.dialogue?.speaker, "Zola · Needle & Thread")
+})
+
+for (const id of ["bea", "milo"]) {
+  test(id + " points to a missing record for every bag and to Mara for a full set", () => {
+    const hints = { warmup: /warm-up|soul crate/i, peak: /peak-time|after-hours/i, closer: /closer/i }
+    for (let mask = 0; mask < 8; mask++) {
+      const game = createCrateQuest()
+      startCrateQuest(game)
+      const packed = QUEST_RECORDS.filter((_, i) => mask & (1 << i)).map(r => r.id)
+      game.records = [...packed]
+      game.courtyardTip = packed.includes("closer")
+      visit(game, id)
+      assert.deepEqual(game.records, packed)
+      assert.equal(game.courtyardTip, id === "milo" || packed.includes("closer"))
+      const hint = game.dialogue!.text
+      if (packed.length === 3) assert.match(hint, /Mara/)
+      else assert.ok(QUEST_RECORDS.some(r => !packed.includes(r.id) && hints[r.id].test(hint)), hint)
+      for (const record of packed) assert.doesNotMatch(hint, hints[record])
+    }
+  })
+}

@@ -523,6 +523,10 @@ function updatePerspRig(dt, sx, sy, focus, focusY, collisionWorld) {
     fraction = Math.min(fraction, limit)
   }
   let reach = easedBoomFraction(cam.boomDistance / distance, fraction, span, dt)
+  // At the yard door the wall leaves less than a metre. Use that safe space
+  // instead of easing another 35 cm into Raf's head, and aim down the aisle.
+  const shopChase = state.interior?.id === 'b-side' && cam.modeId === 'chase' && !mounted && !cam.manualFootLook
+  if (shopChase) reach = Math.max(reach, Math.min(fraction, 1 / distance))
   cam.boomDistance = distance * reach
   cam.persp.position.copy(boomOrigin).lerp(boomEnd, reach)
   // When backed against a wall, rise above the driver's roof or the
@@ -546,7 +550,8 @@ function updatePerspRig(dt, sx, sy, focus, focusY, collisionWorld) {
   const room = Math.min(1, reach * distance / close)
   cam.persp.position.x += sx * 0.06 * room
   cam.persp.position.y += sy * 0.06 * room
-  const look = boomLookPoint(cam.persp.position, cam.currentYaw, horizontal, reach)
+  const aim = shopChase ? Math.max(reach, 1.6 / distance) : reach
+  const look = boomLookPoint(cam.persp.position, cam.currentYaw, horizontal, aim)
   cam.persp.lookAt(look.x, lerp(boomOrigin.y, cam.target.y + 0.2 + 1.43 * cam.bridgeView, room), look.z)
   cam.camera = cam.persp
 }

@@ -294,10 +294,7 @@ window.addEventListener('message', (event) => {
   const mission = afterHunt
   afterHunt = null
   if (event.data.action !== 'complete') return
-  // The checkpoint emitted by completeCrateQuest must include the 3D
-  // briefing, even when the player refreshes immediately after winning.
-  if (mission) startMission(mission)
-  completeCrateQuest()
+  completeCrateQuest(mission)
 })
 
 function grab() {

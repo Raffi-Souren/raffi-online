@@ -310,6 +310,7 @@ export function startMission(mission = offered, practice = null) {
   state.mission.objectiveIndex = 0
   state.mission.elapsed = 0
   state.mission.data = mission
+  state.mission.collectedIndexes = run.collectedIndexes
   setObjective(mission.name + ' · BRIEFING')
   if (practice) {
     confirmMissionBriefing()
@@ -317,7 +318,8 @@ export function startMission(mission = offered, practice = null) {
   }
   deps?.onStart?.(mission)
 
-  queueDialogue(mission.startLine, {
+  const heardSet = mission.id === 'crate-dig' && window.parent !== window && completed.has('crate-quest')
+  queueDialogue(heardSet ? 'm-crate-dig-after-mara' : mission.startLine, {
     blocking: true,
     onComplete: () => {
       if (!run || run.mission.id !== mission.id) return
@@ -759,6 +761,7 @@ function teardownRun() {
   run = null
   state.mission.active = null
   state.mission.data = null
+  state.mission.collectedIndexes = null
   kickQueued = false
 }
 
@@ -1020,10 +1023,12 @@ export function missionSnapshot() {
   }
 }
 
-/** A local optional discovery, separate from the six-record campaign objective. */
-export function completeCrateQuest() {
+/** Complete the pixel set, optionally handing off to the six-part campaign job. */
+export function completeCrateQuest(mission = null) {
   if (completed.has('crate-quest')) return false
   completed.add('crate-quest')
+  // Bea hears about the set before she speaks. One checkpoint saves both the set and her briefing.
+  if (mission) startMission(mission)
   toast('CRATE QUEST COMPLETE · VINYL SET ASSEMBLED', 5)
   if (!run) setObjective('CRATE QUEST COMPLETE · KEEP EXPLORING')
   bus.emit('mission-checkpoint', { id: 'crate-quest' })

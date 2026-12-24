@@ -212,11 +212,11 @@ function saveBag(game?: CrateQuestState) {
 
 export default function CrateQuestGame({ onComplete: finish, onExit: leave, active = true }: Props) {
   const onComplete = () => { saveBag(); finish() }
-  const onExit = () => { saveBag(); leave() }
   const root = useRef<HTMLDivElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
   const [initial] = useState(() => resumeBag() ?? createCrateQuest())
   const game = useRef(initial)
+  const onExit = () => { saveBag(game.current); leave() }
   const keys = useRef(new Set<string>())
   const touchKeys = useRef(new Map<number, string>())
   const stick = useRef({ x: 0, y: 0 })
@@ -495,7 +495,7 @@ export default function CrateQuestGame({ onComplete: finish, onExit: leave, acti
                   <div className="quest-scroll">
                     <h2 style={{ fontSize: 18, marginTop: 0 }}>Need a breather?</h2>
                     <p style={{ fontSize: 12, lineHeight: 1.7 }}>
-                      Resume here or refresh this tab and reopen the hunt. Leaving the hunt clears your bag.
+                      Come back in this tab to pick up where you left off. Choose Start over to empty your bag.
                     </p>
                     <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                       <button style={button} onClick={() => setPaused(false)}>

@@ -19,7 +19,7 @@ export type QuestEntity = {
 }
 export const QUEST_ENTITIES: QuestEntity[] = [
   { id: "mara", x: 14.5, y: 13.5, kind: "collector", label: "Mara · set curator" },
-  { id: "bea", x: 6.5, y: 4.5, kind: "clerk", label: "Bea · Needle & Thread" },
+  { id: "bea", x: 6.5, y: 4.5, kind: "clerk", label: "Zola · Needle & Thread" },
   { id: "milo", x: 20.5, y: 4.5, kind: "selector", label: "Milo · Listening Room" },
   { id: "warmup-bin", x: 4.5, y: 7.5, kind: "crate", label: "Soul & warm-up crate", record: "warmup" },
   { id: "dusty-bin", x: 8.5, y: 7.5, kind: "crate", label: "Sleeves & oddities" },
@@ -137,13 +137,21 @@ export function interactCrateQuest(state: CrateQuestState) {
       "The courtyard set needs three records: a warm-up, a peak-time cut, and a closer. Dig both shops, ask the selectors, then bring the set back to me. You have " +
       state.records.length +
       " of 3."
-  } else if (entity.kind === "clerk") {
-    text =
-      "Good sets start with space to breathe. Try the soul crate on the left. The right-hand bin is mostly empty sleeves today."
-  } else if (entity.kind === "selector") {
-    state.courtyardTip = true
-    text =
-      "There's a peak-time cut in the after-hours bin. For your closer, check my marked crate outside, southeast in the courtyard. Tell it Milo sent you."
+  } else if (entity.kind === "clerk" || entity.kind === "selector") {
+    const milo = entity.kind === "selector"
+    if (milo) state.courtyardTip = true
+    const hints: string[] = []
+    if (!state.records.includes("warmup")) {
+      hints.push(milo ? "Zola’s got your warm-up at Needle & Thread." : "Give the room some air. Try the soul crate on the left.")
+    }
+    if (!state.records.includes("peak")) {
+      hints.push(milo ? "Pull your peak-time cut from the after-hours bin." : "Milo’s got a peak-time cut in the Listening Room.")
+    }
+    if (!state.records.includes("closer")) {
+      if (!state.courtyardTip) hints.push("Ask Milo about the closer.")
+      else hints.push(`Your closer’s in ${milo ? "my" : "Milo’s"} crate in the southeast corner of the courtyard.`)
+    }
+    text = hints.join(" ") || "That’s the set. Bring all three back to Mara in the courtyard."
   } else if (!entity.record) {
     text = "Old flyers, blank sleeves, and a receipt from 1998. Nothing for this set. Keep digging."
   } else if (state.records.includes(entity.record)) {

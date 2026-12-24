@@ -119,3 +119,31 @@ test('a forward press at either B-Side entrance follows the aisle immediately, e
     }
   }
 })
+
+for (const [width, height] of [[375, 507], [1280, 720]]) {
+  test(`the yard entrance frames Raf and looks down the aisle at ${width}×${height}`, () => {
+    const aspect = width / height
+    const yard = shop.doors.find(door => door.id === 'yard').in
+    state.mode = 'foot'
+    state.interior = shop
+    const p = Object.assign(state.player, { x: yard.x, z: yard.z, y: 0, yaw: yard.yaw, speed: 0 })
+    initCamera(aspect)
+    setCameraMode('chase')
+    alignShopView()
+    const angles = []
+    for (let tick = 0; tick < 120; tick++) {
+      if (tick >= 60) {
+        p.speed = 2
+        p.z += p.speed / 60
+      }
+      updateCamera(1 / 60, p, { x: 0, z: p.speed }, aspect, collision)
+      const direction = cam.camera.getWorldDirection(new THREE.Vector3())
+      angles.push(THREE.MathUtils.radToDeg(Math.asin(-direction.y)))
+      assert.ok(cam.camera.position.z > shop.bounds.minZ + .31, 'the lens stays inside the back wall')
+      const head = new THREE.Vector3(p.x, 1.76, p.z).project(cam.camera)
+      assert.ok(Math.max(Math.abs(head.x), Math.abs(head.y), Math.abs(head.z)) < 1, 'Raf stays in frame')
+    }
+    assert.ok(angles.every(angle => angle >= 0 && angle < 30),
+      `downward pitch at entry ${angles[0]}°, settled ${angles[59]}°, worst ${Math.max(...angles)}°`)
+  })
+}
