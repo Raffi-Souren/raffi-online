@@ -31,11 +31,14 @@ export const partySnapshot = () => ({
 })
 
 function invite(ped, index) {
-  const spot = floorSpot(index)
+  const spot = floorSpot(index, !party.full)
   ped.position.set(spot.x, spot.y, spot.z)
   ped.rotation.y = spot.yaw
+  ped.userData.animationState = 'idle'
+  ped.userData.carriedItem = null
   ped.userData.clubPose = { index, role: 'dance', step: 0, energy: 0, cheer: false }
-  party.guests.push({ ped, yaw: spot.yaw })
+  // Some guests only nod along. Others move on every beat.
+  party.guests.push({ ped, yaw: spot.yaw, strength: [.6, .95, .76, .88, .65, 1][index % 6] })
 }
 
 // The bus and truck are street actors. The traffic and player collision systems
@@ -137,21 +140,21 @@ export function resetParty(completed) {
 function dance(beat, energy, cheer) {
   if (cam.reducedMotion) { beat = 0; energy = .24; cheer = false }
   party.scene.pulse(energy * (.65 + .35 * Math.cos(beat * Math.PI * 2)))
-  for (const { ped, yaw } of party.guests) {
+  for (const { ped, yaw, strength } of party.guests) {
     const { clubPose, instancePose, instanceBody } = ped.userData
     const i = clubPose.index
     const step = beat * Math.PI * (i % 5 ? 1 : .5) + (i % 2) * Math.PI + .45 * Math.sin(i * 7)
-    const sway = Math.sin(step) * energy
+    const sway = Math.sin(step) * energy * strength
     clubPose.step = step
-    clubPose.energy = energy
+    clubPose.energy = energy * strength
     clubPose.cheer = cheer
-    ped.rotation.y = yaw + .18 * sway
+    ped.rotation.y = yaw + .1 * sway
     // The merged actor proxy also dances while a resident rig is loading.
     instancePose[0] = sway * .2
     instancePose[1] = -instancePose[0]
     instancePose[2] = cheer ? -2 : -.42 + .45 * sway
     instancePose[3] = cheer && i % 3 ? -2.1 : -.55 - .49 * sway
-    instanceBody[0] = .028 * Math.cos(2 * step) * energy
+    instanceBody[0] = .028 * Math.cos(2 * step) * clubPose.energy
     instanceBody[1] = .13 * sway
   }
 }
@@ -164,8 +167,10 @@ export function stepParty() {
     if (!here && party) dismiss()
   }
   if (!party || !afterPartyNear(state.player, true)) return
+  // Half-time gestures last longer than one bar. Don't snap the hands
+  // back to their starting pose when the radio counts around to beat one.
   const beat = party.full && state.radio.blackout ? loopBeat()
-    : state.radio.on ? state.radio.beat + state.radio.beatPhase : state.time * SONG.bpm / 60
+    : state.radio.on ? state.radio.bar * 4 + state.radio.beat + state.radio.beatPhase : state.time * SONG.bpm / 60
   dance(beat, .52, false)
 }
 

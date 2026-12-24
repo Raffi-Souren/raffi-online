@@ -7,7 +7,7 @@ import { BOOTH } from './block-party-core.js'
 
 const COLORS = ['#ffae52', '#fff7cb', '#fa6278', '#54e0cd']
 
-export function partyScene({ scene, atlas, materials }, lighting, full) {
+export function partyScene({ scene, atlas, materials, collision }, lighting, full) {
   const body = new MeshBuilder(lighting, atlas)
   const bulbs = new MeshBuilder(lighting, atlas)
   const lines = [], pool = [], colors = []
@@ -50,8 +50,15 @@ export function partyScene({ scene, atlas, materials }, lighting, full) {
 
   // Match the labels on the vinyl to the two outer lanes.
   const box = (dx, y, dz, w, h, d, color) => body.box({ x: x + dx, y, z: z + dz, w, h, d, color })
+  // The 6.5 cm seams between the stacks and decks are too narrow for feet.
+  // One continuous edge lets a saved player inside a seam slide straight out.
+  const stackOffset = 1.96, stackWidth = .85, depth = .88, deckZ = -.8
+  const booth = {
+    type: 'box', tag: 'dj-booth', x, z: z + deckZ, hx: stackOffset + stackWidth / 2, hz: depth / 2,
+    height: 1.32, vaultHeight: 0, overhangs: [],
+  }
   box(0, .56, -.8, 2.8, 1.08, .8, '#734832')
-  box(0, 1.13, -.8, 2.94, .08, .88, '#e6bb7a')
+  box(0, 1.13, deckZ, 2.94, .08, depth, '#e6bb7a')
   box(0, 1.21, -.8, .48, .09, .6, '#191824')
   for (const side of [-1, 1]) {
     const color = side < 0 ? '#45ebed' : '#ff5185'
@@ -60,12 +67,15 @@ export function partyScene({ scene, atlas, materials }, lighting, full) {
       body.cylinder({ x: x + side * .8, y, z: z - .8, r, h: .022, seg: 16, color: tint })
     }
     box(1.1 * side, 1.306, -.83, .023, .026, .35, '#eeebd6')
-    box(1.96 * side, .99, -.79, .85, 1.93, .85, '#1d1f26')
+    const stackX = x + stackOffset * side
+    box(stackOffset * side, .99, -.79, stackWidth, 1.93, stackWidth, '#1d1f26')
+    // The camera clears the tabletop but cannot pass through a tall cabinet.
+    booth.overhangs.push({ type: 'box', x: stackX, z: z - .79, hx: stackWidth / 2, hz: stackWidth / 2, height: 1.955 })
     for (const y of [.54, 1.36]) {
-      body.sphere({ x: x + 1.96 * side, y, z: z - 1.2, r: .32, sz: .21, seg: 10, rings: 4, color: '#4c474f' })
+      body.sphere({ x: stackX, y, z: z - 1.2, r: .32, sz: .21, seg: 10, rings: 4, color: '#4c474f' })
     }
     for (const dz of [-1.23, -.35]) {
-      bulbs.box({ x: x + side * 1.96, y: 1.83, z: z + dz, w: .7, h: .055, d: .032, color, emissive: true })
+      bulbs.box({ x: stackX, y: 1.83, z: z + dz, w: .7, h: .055, d: .032, color, emissive: true })
     }
     light(x + 1.9 * side, .044, z - .87, 1.7, 1.85, color)
   }
@@ -87,12 +97,14 @@ export function partyScene({ scene, atlas, materials }, lighting, full) {
     new THREE.LineSegments(wire, new THREE.LineBasicMaterial({ color: '#251d22' })),
   )
   scene.add(root)
+  collision?.add(booth)
   return {
     pulse(value) {
       glow.opacity = .7 + value * .6
       lamps.color.setScalar(1 + value * .5)
     },
     dispose() {
+      collision?.remove(booth)
       root.removeFromParent()
       for (const item of root.children) {
         item.geometry.dispose()

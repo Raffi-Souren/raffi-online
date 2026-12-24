@@ -33,6 +33,8 @@ export const CHANGELOG: readonly ChangeDay[] = [
   {
     date: "2026-12-24",
     changes: [
+      { kind: "fix", text: "On Bedford, dancers find the beat again after a bump. Walk around the decks and speakers, or step up from the street to DJ an encore.", open: "world" },
+      { kind: "tweak", text: "The East River button on Raf’s phone now points you to the street races and the boat.", open: "world" },
       { kind: "new", text: "Look for RAFFI on the blue door on Willow Place. Step into the Zoom Out apartment and choose Outside to come back to the same stoop.", open: "world" },
       { kind: "fix", text: "In Slow Jam, the hatchback sits on all four tires. Pull over at the drop with room on the right and the engineer opens the door and walks away.", open: "world" },
       { kind: "tweak", text: "Raf plants his feet when a briefing starts, lands each running stride and keeps his wrists steady through a jump.", open: "world" },

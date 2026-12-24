@@ -3,11 +3,14 @@
 export const BOOTH = { x: -60, z: 113.2 }
 export const PARTY_BARS = 16
 
-export function floorSpot(i) {
+// Two small groups stand at different depths on return visits. Keep the
+// larger finale's sight lines above the lanes and both sides of the aisle.
+const ENCORE_DEPTHS = [108.1, 109.45, 108.75, 108.35, 107.7, 109.1]
+export function floorSpot(i, encore = false) {
   const row = Math.floor(i / 6), col = i % 6
   const offset = col < 3 ? 2 - col : col - 3
   const x = BOOTH.x + (col < 3 ? -1 : 1) * (1.13 + offset * 1.33 + (row % 2) * .59)
-  const z = 108.5 - row * 1.23 - .18 * Math.sin(i * 4)
+  const z = encore ? ENCORE_DEPTHS[i] : 108.5 - row * 1.23 - .18 * Math.sin(i * 4)
   return { x, z, y: z > 106.2 ? .22 : .02, yaw: Math.atan2(BOOTH.x - x, BOOTH.z - z) }
 }
 
