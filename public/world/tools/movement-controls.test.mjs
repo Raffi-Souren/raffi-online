@@ -214,6 +214,19 @@ test('arriving at a briefing mid-sprint plants the feet until NEXT and resumes f
   }
 })
 
+test('the desktop release notice still appears while the failed job call holds the player', async t => {
+  setup(t)
+  const { initHud, toast } = await import('../game/hud.js')
+  const notice = { textContent: '', classList: { add() {}, remove() {} } }
+  initHud({ toast: notice })
+  t.after(dismissDialogue)
+  toast('WASD move')
+  queueDialogue([{ text: 'Job called off', delivery: 'call' }], { blocking: true })
+  assert.equal(isDialogueBlocking(), true)
+  toast('RELEASED · WATCH YOURSELF', 3)
+  assert.match(notice.textContent, /RELEASED/)
+})
+
 test('stepping out at drop-off leaves the passenger door clear', t => {
   const { scene, world } = setup(t)
   for (const yaw of [0, 1.1, Math.PI]) {

@@ -15,6 +15,7 @@ import { makePed, animatePed } from '../gen/peds.js'
 import { quickFlip, resetBoard, stepSkating } from './skating.js'
 import { makeVehicle, animateVehicle } from '../gen/vehicles.js'
 import { stopKey } from './mission-core.js'
+import { isDialogueBlocking } from './dialogue.js'
 import { createLocomotion, movementTuning, stepLocomotion } from './locomotion-core.js'
 import { LOFT } from './loft-layout-core.js'
 import { coastControls, exitMomentum } from './ride-exit-core.js'
@@ -97,8 +98,8 @@ export function plantFeet() {
   animatePed(player.ped, data.npcs, 'idle', 0, 0)
 }
 
-function stopForDialogue(open, blocking) {
-  if (open && blocking) plantFeet()
+function stopForDialogue(open) {
+  if (open && isDialogueBlocking()) plantFeet()
 }
 
 export function initPlayer(scene, materials, atlas) {

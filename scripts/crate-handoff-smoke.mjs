@@ -172,7 +172,7 @@ async function check(browser, touch) {
         return { x, z }
       })
       await frame.locator("#interaction-label").filter({ hasText: /ENTER RAFFI’S APARTMENT/i }).waitFor()
-      await page.screenshot({ path: out + "/apartment-stoop.png" })
+      await page.screenshot({ path: out + "/apartment-stoop.png", style: "#debug { display: none !important }" })
       await frame.locator("#btn-action").tap()
       const room = page.getByRole("dialog", { name: "Raffi’s room", exact: true })
       const outside = room.getByRole("button", { name: "Outside", exact: true })

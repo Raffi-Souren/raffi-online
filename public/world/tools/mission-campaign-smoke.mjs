@@ -136,7 +136,7 @@ async function startOfferedAndAccept(page, id, approach = null) {
   // Environmental captions can already be active when the briefing is queued.
   // Drain the queue through the real dialogue callbacks so mission activation
   // remains deterministic while still starting via the visible marker action.
-  if (id === 'shootout') await page.screenshot({ path: `${OUT}/shootout-briefing.png` })
+  if (id === 'shootout') await page.screenshot({ path: `${OUT}/shootout-briefing.png`, style: '#debug { display: none !important }' })
   await finishDialogue(page)
   await page.waitForFunction(
     (missionId) => {
@@ -946,9 +946,15 @@ try {
   assert.ok(await page.evaluate(() => window.RAFFI_WORLD.startMissionById('escort')))
   await finishDialogue(page)
   const loaner = missions.missions.find(m => m.id === 'escort').startVehicle.at
-  await page.evaluate(({ x, z }) => window.RAFFI_WORLD.teleport(x - 2.2, z), loaner)
+  await page.evaluate(async ({ x, z }) => {
+    const { cam, setCameraMode } = await import('/world/engine/camera.js')
+    window.RAFFI_WORLD.teleport(x - 2.2, z)
+    setCameraMode('free')
+    cam.desiredYaw = cam.currentYaw = -Math.PI / 2
+  }, loaner)
   await frames(page)
-  await page.screenshot({ path: `${OUT}/phone-slow-jam-parked.png` })
+  const photo = name => page.screenshot({ path: `${OUT}/phone-slow-jam-${name}.png`, style: '#debug { display: none !important }' })
+  await photo('parked')
   await button.tap()
   await frames(page)
   await driveTo(page, escort.from)
@@ -969,7 +975,13 @@ try {
     return player.group.parent.getObjectByName('leaving-engineer')?.visible
       && !player.vehicle.mesh.getObjectByName('escort-passenger')
   })
-  await page.screenshot({ path: `${OUT}/phone-slow-jam-drop.png` })
+  await photo('drop')
+  await page.waitForFunction(async () => {
+    const { player } = await import('/world/game/player.js')
+    return player.vehicle.mesh.userData.passengerDoor.angle === 0
+  })
+  await frames(page, 3)
+  await photo('walking')
   report.checks.push('Slow Jam engineer leaves the passenger seat at the Heights drop')
 
   await page.context().close()
