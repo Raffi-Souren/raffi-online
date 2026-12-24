@@ -14,7 +14,9 @@ const { cam, initCamera, setCameraMode, updateCamera, movementBasis, setDrivingV
 const { initPlayer, player, updatePlayer, spawnVehicle, enterVehicle, exitVehicle, movementPrompt, teleportPlayer } =
   await import('../game/player.js')
 
-for (const name of ['world', 'blocks', 'npcs', 'vehicles']) {
+const { queueDialogue, advanceDialogue, dismissDialogue, isDialogueBlocking } = await import('../game/dialogue.js')
+
+for (const name of ['world', 'blocks', 'npcs', 'vehicles', 'dialogue', 'missions']) {
   data[name] = JSON.parse(fs.readFileSync(new URL(`../data/${name}.json`, import.meta.url), 'utf8'))
 }
 const atlas = { uv: () => [0, 0, 1, 1], uvAt: (_rect, u, v) => [u, v] }
@@ -178,6 +180,66 @@ test('a light thumb on the stick steers a car a little, and more as it pushes fu
   const light = yawAfter(0.05), firm = yawAfter(0.3)
   assert.ok(light < -0.002, 'a light right thumb did not steer at all: ' + light)
   assert.ok(firm < light * 2, `steering did not grow with the thumb (${light.toFixed(3)} then ${firm.toFixed(3)})`)
+})
+
+test('arriving at a briefing mid-sprint plants the feet until NEXT and resumes from rest', (t) => {
+  const { world } = setup(t)
+  t.after(dismissDialogue)
+  const p = state.player
+  for (const mission of data.missions.missions) {
+    teleportPlayer(mission.marker.x, mission.marker.z, 0)
+    for (let i = 0; i < 60; i++) frame(world, input(0, 1, { run: true }))
+    const { x, y, z, yaw, stride } = p
+    assert.ok(p.speed > 5)
+    assert.equal(player.animState, 'run')
+    queueDialogue('garage-choice')
+    assert.ok(p.speed > 5, 'a passing caption must leave the run alone')
+    queueDialogue(mission.startLine, { blocking: true })
+    assert.ok(isDialogueBlocking(), mission.id)
+    // The normal simulation skips updatePlayer for the entire briefing.
+    // Both the renderer and the fallback mesh must already have stopped.
+    assert.equal(p.speed, 0, mission.id + ' left the sprint running')
+    assert.deepEqual([p.vx, p.vz, p.lean, p.pitch, p.runBlend], [0, 0, 0, 0, 0])
+    assert.equal(player.animState, 'idle')
+    assert.equal(player.ped.userData.animationState, 'idle')
+    assert.equal(player.ped.userData.animationSpeed, 0)
+    advanceDialogue()
+    assert.ok(isDialogueBlocking())
+    advanceDialogue()
+    assert.equal(isDialogueBlocking(), false)
+    frame(world, input(0, 0))
+    assert.deepEqual([p.x, p.y, p.z, p.yaw, p.stride], [x, y, z, yaw, stride])
+    frame(world, input(0, 1, { run: true }))
+    assert.ok(p.speed > 0 && p.speed < .25, 'fresh input accelerates from rest')
+  }
+})
+
+test('stepping out at drop-off leaves the passenger door clear', t => {
+  const { scene, world } = setup(t)
+  for (const yaw of [0, 1.1, Math.PI]) {
+    const car = spawnVehicle(scene, materials, atlas, 'compact', 0, 0, yaw, 'drop-off')
+    const rider = new THREE.Group()
+    rider.name = 'escort-passenger'
+    car.mesh.add(rider)
+    enterVehicle(car)
+    exitVehicle(world)
+    const side = state.player.x * Math.cos(yaw) - state.player.z * Math.sin(yaw)
+    assert.ok(side > 1, 'driver stepped into the passenger’s path')
+    car.mesh.removeFromParent()
+    car.mesh.geometry.dispose()
+  }
+})
+
+test('a briefing never changes the speed of a moving ride', (t) => {
+  const { scene, world } = setup(t)
+  t.after(dismissDialogue)
+  const car = spawnVehicle(scene, materials, atlas, 'compact', 0, 0, 0, 'briefing')
+  enterVehicle(car)
+  for (let i = 0; i < 60; i++) frame(world, input(0, 1, { throttle: 1 }))
+  const before = [car.speed, state.player.speed, state.player.vx, state.player.vz]
+  assert.ok(car.speed > 2)
+  queueDialogue('m-escort-start', { blocking: true })
+  assert.deepEqual([car.speed, state.player.speed, state.player.vx, state.player.vz], before)
 })
 
 test('a jab plants the feet and squares up: no gliding on at a run in the jab pose', (t) => {

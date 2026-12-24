@@ -175,6 +175,54 @@ for (const tier of ['medium', 'performance']) {
     }
   })
 
+  test(tier + ' a running shoe bears weight in one spot before pushing off on each side', async t => {
+    t.mock.method(globalThis, 'fetch', localAsset)
+    const { state, hero, step, joint } = await actor(t, tier)
+    const measure = soleClearance(hero)
+    for (const speed of [4, 5, 6]) {
+      state.player.speed = speed
+      // Follow the moving actor, so the measurement catches shoes sliding
+      // over the pavement even if they reach the right height.
+      const contacts = { l: 0, r: 0 }
+      let planted, spot, frames = 0, air = 0
+      for (let i = 0; i < 120; i++) {
+        state.player.z += speed / 60
+        step()
+        const height = measure()
+        assert.ok(height > -.02, `sole under the pavement at ${speed} m/s`)
+        if (height > .05) air++
+        if (height > .015) { planted = null; continue }
+        const side = joint('foot_l').y < joint('foot_r').y ? 'l' : 'r'
+        const toe = joint('ball_' + side)
+        if (planted !== side || spot.distanceTo(toe) > .025) {
+          planted = side
+          spot = toe
+          frames = 0
+        }
+        if (++frames === 4) contacts[side]++
+      }
+      assert.ok(contacts.l >= 2 && contacts.r >= 2, `${speed} m/s sustained contacts ${JSON.stringify(contacts)}`)
+      assert.ok(air > 8, 'the flight phase stays in the stride')
+    }
+  })
+
+  test(tier + ' running arms pump fore and aft without swinging wide of the shoulders', async t => {
+    t.mock.method(globalThis, 'fetch', localAsset)
+    const { state, step, joint } = await actor(t, tier)
+    for (const speed of [4, 6]) {
+      state.player.speed = speed
+      let width = 0, reach = 0
+      for (let i = 0; i < 60; i++) {
+        step()
+        const left = joint('hand_l'), right = joint('hand_r')
+        width = Math.max(width, left.x, -right.x)
+        reach = Math.max(reach, Math.abs(left.z - right.z))
+      }
+      assert.ok(width < .38, `wrist ${width} m off centre at ${speed} m/s`)
+      assert.ok(reach > .45, 'the arms still drive the stride')
+    }
+  })
+
   test(tier + ' planted soles stay on the treads through turns, landings and diagonal travel', async t => {
     t.mock.method(globalThis, 'fetch', localAsset)
     const { state, hero, step, joint } = await actor(t, tier)
@@ -289,6 +337,40 @@ for (const tier of ['medium', 'performance']) {
     full.step(10)
     base.step(10, true)
     assert.ok(full.joint('hand_l').distanceTo(base.joint('hand_l')) < 1e-5)
+  })
+
+  test(tier + ' a jump keeps the elbows soft and the palms follow the forearms through takeoff and landing', async t => {
+    t.mock.method(globalThis, 'fetch', localAsset)
+    for (const [speed, approach, reduced] of [[0, 39], [4, 20, true], [4, 28], [6, 20], [6, 39]]) {
+      const { state, step, joint, hero } = await actor(t, tier)
+      const p = state.player
+      p.speed = speed
+      step(approach, reduced)
+      p.traversal = createFootJump()
+      const previous = {}
+      for (let i = 0; i < 54; i++) {
+        p.y = stepFootJump(p.traversal, p.y, { jump: true, jumpPressed: !i, floor: 0 }, 1 / 60)
+        step(1, reduced)
+        for (const side of ['l', 'r']) {
+          const [shoulder, elbow, wrist, knuckle] = ['upperarm', 'lowerarm', 'hand', 'middle_01']
+            .map(name => joint(name + '_' + side).sub(hero.model.position))
+          const forearm = wrist.clone().sub(elbow)
+          const palm = knuckle.sub(wrist)
+          const label = `${side} at frame ${i}, speed ${speed}`
+          assert.ok(palm.angleTo(forearm) < .65, `bent wrist ${label}`)
+          if (i >= 9 && i <= 35) {
+            const bend = forearm.angleTo(elbow.clone().sub(shoulder))
+            assert.ok(bend > .4 && bend < 2.25, `elbow bend ${bend} ${label}`)
+          }
+          if (previous[side]) {
+            assert.ok(elbow.distanceTo(previous[side].elbow) < .16, `elbow snapped ${label}`)
+            assert.ok(wrist.distanceTo(previous[side].wrist) < .16, `hand snapped ${label}`)
+            assert.ok(palm.angleTo(previous[side].palm) < .85, `palm flipped ${label}`)
+          }
+          previous[side] = { elbow, palm, wrist }
+        }
+      }
+    }
   })
 
   test(tier + ' jump keeps both ankles clear of the pavement through the whole landing crouch', async t => {
@@ -611,4 +693,77 @@ test('club guests lift their hands on the beat without stretching, sliding or ac
       assert.ok(idle.distanceTo(joint('hand_l')) < 1e-5)
     }
   }
+})
+
+async function parkedPassenger(t) {
+  t.mock.method(globalThis, 'fetch', localAsset)
+  const { beginDropOff, preparePassenger, updatePassenger } = await import('../game/passenger.js')
+  const { makePed } = await import('../gen/peds.js')
+  const { CollisionWorld } = await import('../engine/physics.js')
+  const atlas = { uv: () => ({ u0: 0, u1: 1, v0: 0, v1: 1 }), uvAt: (_, u, v) => [u, v] }
+  const scene = new THREE.Scene(), collision = new CollisionWorld()
+  const material = new THREE.MeshStandardMaterial()
+  const mesh = makeVehicle(json('vehicles'), 'compact', 'escort', material, atlas, {})
+  const person = makePed(json('npcs'), 'suit', 'escort-passenger', material, atlas, {})
+  const ride = { mesh, speed: 0 }, deps = { scene, vehicles: [ride], collision }
+  mesh.position.set(-450, 0, -190)
+  mesh.rotation.y = 2.9
+  scene.add(mesh, person)
+  await preparePassenger(person)
+  updatePassenger(person, { escortBoarded: true, escortCar: { id: mesh.id } }, ride, deps)
+  const exit = beginDropOff(person, ride, deps)
+  t.after(() => { exit.dispose(); material.dispose(); mesh.geometry.dispose() })
+  return { scene, mesh, person, ride, exit }
+}
+
+test('the Slow Jam engineer steps over the sill, stands up and walks away in the same outfit', async t => {
+  const { scene, mesh, person, exit } = await parkedPassenger(t)
+  const engineer = json('missions').missions.find(m => m.id === 'blackout').objectives
+    .flatMap(o => o.points || []).find(p => p.who?.id === 'engineer').who
+  assert.equal(person.userData.appearanceId, engineer.look)
+  assert.deepEqual(person.userData.outfit, engineer.outfit)
+  let crossing = 0, stood = false, draws = 0
+  const { width, driverSeat } = mesh.userData
+  for (let i = 0; i < 180; i++) {
+    assert.ok(exit.update(1 / 60))
+    const model = scene.getObjectByName('leaving-engineer')
+    if (!model) continue
+    const local = name => mesh.worldToLocal(model.getObjectByName(name).getWorldPosition(new THREE.Vector3()))
+    const head = local('head')
+    if (i >= 48 && i < 70) {
+      const { pivot, angle, span } = mesh.userData.passengerDoor
+      const x = head.x - pivot.x, z = head.z - pivot.z
+      const d = THREE.MathUtils.clamp(-x * Math.sin(angle) - z * Math.cos(angle), 0, span)
+      const room = Math.hypot(x + d * Math.sin(angle), z + d * Math.cos(angle))
+      assert.ok(room > .32, 'the door swings clear of the engineer')
+    }
+    if (head.x > -width * .45) assert.ok(head.y < driverSeat.roof - .075, 'head stays under roof')
+    for (const side of ['l', 'r']) {
+      const foot = local('foot_' + side)
+      if (Math.abs(foot.x + width / 2) < .075) {
+        crossing++
+        assert.ok(foot.y > .32, 'shoe clears the sill')
+      }
+    }
+    if (head.x < -width / 2 - .3 && head.y > 1.35) stood = true
+    if (i === 179) {
+      assert.ok(Math.hypot(head.x, head.z) > 3)
+      model.traverse(o => { if (o.isMesh) draws++ })
+    }
+  }
+  assert.ok(crossing >= 2 && stood && draws > 0 && draws <= 4)
+})
+
+test('accelerating while the engineer is still inside defers the step to the next stop', async t => {
+  const { scene, mesh, ride, exit } = await parkedPassenger(t)
+  for (let i = 0; i < 16; i++) exit.update(1 / 60)
+  ride.speed = 3
+  for (let i = 0; i < 10; i++) exit.update(1 / 60)
+  assert.ok(mesh.getObjectByName('escort-passenger'))
+  assert.equal(mesh.userData.passengerDoor.angle, 0)
+  assert.equal(scene.getObjectByName('leaving-engineer'), undefined)
+  ride.speed = 0
+  for (let i = 0; i < 80; i++) exit.update(1 / 60)
+  assert.ok(scene.getObjectByName('leaving-engineer'))
+  assert.equal(mesh.getObjectByName('escort-passenger'), undefined)
 })

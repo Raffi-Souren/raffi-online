@@ -84,6 +84,23 @@ function resetTraversal(disarm = false) {
   state.player.traversal = player.traversal = traversal
 }
 
+// A line that waits for NEXT suspends walking, but the rig, footsteps and
+// camera still read the last step. Plant once, before the next render.
+export function plantFeet() {
+  if (state.mode !== 'foot') return
+  const p = state.player
+  player.loco = { ...createLocomotion(p.yaw), stride: player.loco.stride }
+  p.vx = p.vz = p.speed = p.lean = p.pitch = p.runBlend = 0
+  player.blockedTime = 0
+  player.wallContact = false
+  player.animState = 'idle'
+  animatePed(player.ped, data.npcs, 'idle', 0, 0)
+}
+
+function stopForDialogue(open, blocking) {
+  if (open && blocking) plantFeet()
+}
+
 export function initPlayer(scene, materials, atlas) {
   resetTraversal()
   for (const ride of coasting) parkRide(ride)
@@ -141,6 +158,7 @@ export function initPlayer(scene, materials, atlas) {
   player.group = group
   player.ped = ped
   player.marker = marker
+  bus.on('dialogue-state', stopForDialogue)
   syncPlayerVisual()
   return player
 }
@@ -281,6 +299,8 @@ export function exitVehicle(collisionWorld = null, deliberate = true) {
     { x: v.x - sideX * off, z: v.z - sideZ * off },
     { x: v.x + sideX * off, z: v.z + sideZ * off },
   ]
+  // The driver sits on local +X. Leave the other side for the engineer.
+  if (v.mesh?.userData?.passengerDoor?.angle || v.mesh?.getObjectByName?.('escort-passenger')) candidates.reverse()
   let exit = { ...candidates[0], y: v.y || 0 }
 
   // Prefer the authored side, but use the opposite door when a wall or

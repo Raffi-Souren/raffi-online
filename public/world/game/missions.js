@@ -7,7 +7,7 @@
 
 import * as THREE from 'three'
 import { state, data, bus, clamp } from '../engine/state.js'
-import { settleScooter, surfaceHeight } from '../engine/ground-support.js'
+import { settleChassis, settleScooter, surfaceHeight } from '../engine/ground-support.js'
 import { firstCrateDig } from './crate-quest-core.js'
 import { powerSnapshot } from '../engine/city-power.js'
 import { endNight, forgetNight, initBlackout, nightOn, nightSnapshot, relayDone, startNight, stepNight, tailedAt } from './blackout.js'
@@ -41,7 +41,7 @@ import { openShootoutView, updateShootoutView, closeShootoutView } from './shoot
 import { stepCourier, courierStop, closeCourier, finishCourier } from './courier.js'
 import { foundPressing, closePressing } from './pressing.js'
 import { digCrate, digWorkDone, earnedSides, flippedSides } from './dig.js'
-import { updatePassenger, clearPassenger as releasePassenger } from './passenger.js'
+import { beginDropOff, preparePassenger, updatePassenger, clearPassenger as releasePassenger } from './passenger.js'
 import { openSetTime, closeSetTime, isSetTimeOpen } from './set-time.js'
 import { creditJobs, finishJob, showSlip, tellNotes } from './field-notes.js'
 
@@ -64,6 +64,7 @@ const completed = new Set()
 const pickups = []
 let sensorTiles = null
 let passenger = null
+let departure = null
 let practiceStation = null
 let askedStop = null
 let kickQueued = false
@@ -72,6 +73,7 @@ let aimLane = 0
 let setOutcome = null
 
 export function initMissions(options) {
+  clearDeparture()
   deps = options
   initBlackout(options)
   initParty(options)
@@ -300,6 +302,7 @@ function finishPractice(won) {
 
 export function startMission(mission = offered, practice = null) {
   if (!mission || run || !isSupported(mission)) return false
+  clearDeparture()
   offered = mission
   if (mission !== encore) encore = null
   ensureLoaner(mission)
@@ -393,11 +396,12 @@ function ensureLoaner(mission) {
   )
   if (!vehicle) return
   vehicle.missionId = mission.id
-  // Park both tires on B-Side's raised paving before the first riding tick.
-  if (vehicle.kind === 'scooter' && deps.collision) {
-    settleScooter(vehicle, deps.collision)
+  // Arrive already parked. At Slow Jam only the rear axle is on the curb.
+  if (deps.collision && (vehicle.kind === 'scooter' || vehicle.kind === 'car')) {
+    if (vehicle.kind === 'scooter') settleScooter(vehicle, deps.collision)
+    else settleChassis(vehicle, deps.collision, 0)
     vehicle.mesh.position.y = vehicle.y
-    vehicle.mesh.rotation.set(vehicle.groundPitch, vehicle.yaw, 0, 'YXZ')
+    vehicle.mesh.rotation.set(vehicle.groundPitch, vehicle.yaw, vehicle.groundRoll || 0, 'YXZ')
   }
   // A job's own car stays where the job left it.
   vehicle.mesh.userData.gives = false
@@ -500,6 +504,7 @@ function workStation(station) {
 }
 
 export function updateMissions(dt) {
+  if (departure && (state.interior || !departure.update(dt))) clearDeparture()
   showMarker()
   if (!run || run.status !== 'active' || stationOpen()) {
     kickQueued = false
@@ -600,6 +605,13 @@ function handleEvent(event) {
     case 'escort-resume':
     case 'escort-pickup':
       pointToNextStop()
+      break
+    case 'escort-complete':
+      // The car and the engineer outlive the job's receipt.
+      if (passenger && player.vehicle) {
+        departure = beginDropOff(passenger, player.vehicle, deps)
+        passenger = null
+      }
       break
     case 'escort-speed':
       if (event.line) queueDialogue(event.line, { duration: 2.0 })
@@ -739,6 +751,7 @@ function completeMission(line) {
       offered = nextSupportedMission()
       if (offered) focusFirstMission()
       else setObjective('FREE ROAM · NEW YORK IS YOURS')
+      if (departure?.waiting) toast('PULL OVER · LEAVE ROOM ON THE RIGHT', 3)
       showSlip()
     },
   })
@@ -851,11 +864,19 @@ function spawnEscortPassenger(current) {
     deps.materials.actor,
     deps.atlas,
     data.blocks.vertexLighting,
+    // Match the engineer's dyed sweater, even in the low-detail seat.
+    { colors: { skin: '#986548', hair: '#422b23', shirt: '#8a924c', pants: '#66735b' } },
   )
   mesh.userData.npcId = 'mission:' + current.mission.id + ':escort-passenger'
+  preparePassenger(mesh)
   mesh.position.set(current.escort.from.x, 0, current.escort.from.z)
   deps.scene.add(mesh)
   passenger = mesh
+}
+
+function clearDeparture() {
+  departure?.dispose()
+  departure = null
 }
 
 function clearPassenger() {
@@ -1047,6 +1068,7 @@ export function completeCrateQuest(mission = null) {
  */
 export function restoreMissionProgress(saved, { restart = true } = {}) {
   dismissDialogue()
+  clearDeparture()
   teardownRun()
   forgetNight()
   for (const vehicle of loaners.values()) {

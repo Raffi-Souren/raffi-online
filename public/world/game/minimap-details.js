@@ -9,7 +9,7 @@ function landmarkArrival(world, landmark) {
   return district?.spawnPoints?.find((point) => point.id === landmark.id || point.id === landmark.id + "-door") || landmark.at
 }
 
-export function mapPlaces(world) {
+export function mapPlaces(world, apartment = null) {
   const kinds = {
     "mobility-hub": ["garage", "GARAGE"],
     storefront: ["record", "RECORDS"],
@@ -23,7 +23,8 @@ export function mapPlaces(world) {
   }
   for (const landmark of world?.landmarks || []) {
     const kind = kinds[landmark.type]
-    if (kind) add(landmarkArrival(world, landmark), kind[0], landmark.name || kind[1])
+    if (apartment && landmark.id === "apartment") add(apartment, "home", "RAFFI’S APARTMENT")
+    else if (kind) add(landmarkArrival(world, landmark), kind[0], landmark.name || kind[1])
     if (landmark.transit?.at) {
       add(landmark.transit.at, "transit", landmark.transit.name || "SUBWAY")
     }

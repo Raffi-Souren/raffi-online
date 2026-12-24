@@ -38,7 +38,7 @@ const manifest = {
   units: 'metres', axes: '+Y up, +Z forward', sources,
   fleet: { traffic: traffic.archetypes, parkedFirstPass: data.parked.curated, rareTrackWeight: data.archetypes['track-coupe'].weight },
   presentation: ['Instanced seated residents with individual palettes, grips fitted to the wheel and heads that follow turns',
-    'Hinged driver doors with attached glazing, trim and mirrors in the near mesh',
+    'Hinged driver and passenger doors with attached glazing, trim and mirrors in the near mesh',
     'Curved body panels with open wheel arches', 'Separate sloped glazing, pillars and roof', 'Recessed grille, lights, door handles and mirrors',
     '24-segment tires with bevelled rims and five, six or seven spokes in the near mesh',
     'Paired brake lenses, clear inserts, amber corners and breakaway bumper trim',

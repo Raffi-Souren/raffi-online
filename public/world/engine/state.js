@@ -110,11 +110,11 @@ export const bus = {
     return () => bus.off(evt, fn)
   },
   off(evt, fn) { listeners.get(evt)?.delete(fn) },
-  emit(evt, payload) {
+  emit(evt, ...args) {
     const set = listeners.get(evt)
     if (!set) return
     for (const fn of set) {
-      try { fn(payload) } catch (err) { console.error('[bus]', evt, err) }
+      try { fn(...args) } catch (err) { console.error('[bus]', evt, err) }
     }
   },
 }

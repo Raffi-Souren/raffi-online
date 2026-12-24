@@ -5,6 +5,7 @@ import { emitProp } from './props.js'
 import { emitBranch, emitLeafCluster } from './foliage.js'
 import { buildBedford, deliWindow, yardDoor } from './bedford.js'
 import { SHOP_FRONTS, buildShopRoom } from './shop-rooms.js'
+import { brownstoneLayout, dressApartmentDoor, HOME_BAY, STOOP_RUN } from './apartment.js'
 
 const SHOP_TILE = { deli: 0, laundry: 1, nightOwl: 2, coffee: 3, pizza: 4, hardware: 5, bottles: 7, pharmacy: 8 }
 
@@ -87,17 +88,13 @@ export function buildBrownstoneRow(set, atlas, row, tag = 'brownstone') {
   const white = atlas.uv('white')
   const iron = '#293735'
   const detail = set.detail || set.opaque
-  const yaw = row.yaw || 0, c = Math.cos(yaw), s = Math.sin(yaw)
-  const width = row.bayWidth || 6.8
-  const depth = row.depth || 18
-  const count = row.count || 4
+  const { yaw, width, depth, count, doorX, bay } = brownstoneLayout(row)
   const colors = row.facades || ['brick-brown', 'brick-red', 'brick-brown', 'brick-grey']
   for (let i = 0; i < count; i++) {
     // `first` lets a row of one be a different house from the row beside it.
     const house = i + (row.first || 0)
-    const along = (i - (count - 1) / 2) * width
-    const origin = { x: row.x + along * c, z: row.z + along * s }
-    const point = (x, y, z) => ({ x: origin.x + x * c - z * s, y, z: origin.z + x * s + z * c })
+    const { origin, point } = bay(i)
+    const home = tag === 'apartment' && i === HOME_BAY
     // Narrow frames, cornice brackets and display hardware are retained
     // verbatim nearby; structural walls/stoops/massing stay in the base mesh.
     const box = (o) => (o.w * o.h * o.d < 0.025 ? detail : set.opaque).box({ ...o, ...point(o.x || 0, o.y || 0, o.z || 0), ry: yaw, rect: o.rect || white })
@@ -117,7 +114,6 @@ export function buildBrownstoneRow(set, atlas, row, tag = 'brownstone') {
     const trim = house % 2 ? '#c0b097' : '#ae9a7e'
     const retail = !!row.retail
     const overhangs = []
-    const doorX = identity ? 0 : width * 0.29
     const openings = []
     if (identity === 'records') {
       for (const side of [-1, 1]) openings.push({ x: side * 4.02, y: 1.62, w: 4.18, h: 2.28, shop: true, records: true })
@@ -156,7 +152,7 @@ export function buildBrownstoneRow(set, atlas, row, tag = 'brownstone') {
     for (const [index, o] of openings.entries()) {
       const glassZ = f - (o.shop ? 0.18 : 0.38)
       const frame = front && !o.floor ? front.frame : o.door ? iron : '#c5c0af'
-      const doorColor = ['#29443a','#493c35','#39464c','#533e3c'][house%4]
+      const doorColor = home ? '#153f50' : ['#29443a','#493c35','#39464c','#533e3c'][house%4]
       if (front && (o.shop || o.door)) {
         if (!o.hatch) panel({ x: o.x, y: o.y, z: glassZ, w: o.w - 0.14, h: o.h - 0.14, color: '#ffffff', rect: atlas.uv('shop-glass') }, set.alpha)
       } else if (o.shop) {
@@ -182,7 +178,8 @@ export function buildBrownstoneRow(set, atlas, row, tag = 'brownstone') {
       } else if (o.door) {
         for (const panelY of [o.y - 0.58, o.y + 0.12]) box({ x: o.x, y: panelY, z: glassZ + 0.05, w: o.w * 0.7, h: 0.5, d: 0.06, color: doorColor })
         box({ x: o.x - 0.3, y: o.y - 0.18, z: glassZ + 0.13, w: 0.035, h: 0.26, d: 0.06, color: '#b6a577' })
-        panel({ x: o.x, y: o.y + o.h / 2 - 0.28, z: glassZ + 0.02, w: o.w - 0.19, h: 0.37, color: '#718782', rect: atlas.uv('glasspane') })
+        if (home) dressApartmentDoor(set, atlas, point, yaw, o.x, glassZ)
+        else panel({ x: o.x, y: o.y + o.h / 2 - 0.28, z: glassZ + 0.02, w: o.w - 0.19, h: 0.37, color: '#718782', rect: atlas.uv('glasspane') })
         box({x:o.x+o.w/2+0.13,y:o.y-0.47,z:f+0.015,w:0.085,h:0.18,d:0.035,color:'#928c72'})
         if (!retail) box({x:o.x,y:o.y-0.84,z:glassZ+0.105,w:0.35,h:0.065,d:0.055,color:'#9c8b64'})
       } else if (!o.hatch) {
@@ -232,7 +229,7 @@ export function buildBrownstoneRow(set, atlas, row, tag = 'brownstone') {
     box({ x: -width*0.26, y: h+1.22, z: -f+2, w: 0.9, h: 0.12, d: 1.1, color: trim })
 
     if (!retail) {
-      const top = 1.18, run = 2.4, stepCount = 6, stairWidth = 1.78
+      const top = 1.18, run = STOOP_RUN, stepCount = 6, stairWidth = 1.78
       const rise = top - SIDEWALK_Y
       for (let step = 0; step < stepCount; step++) {
         const stepH = SIDEWALK_Y + rise*(1-step/stepCount)

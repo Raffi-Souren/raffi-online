@@ -52,6 +52,7 @@ export type RoomDestination =
   | "desktop" | "world" | "radio" | "ipod" | "studio" | "startup" | "about" | "projects" | "scores" | "research" | "articles"
 interface Props {
   desktop: RefObject<HTMLDivElement>
+  fromWorld?: boolean
   onLeave: (to: RoomDestination, fromWindow?: boolean) => void
 }
 
@@ -74,7 +75,7 @@ function RoomStill({ place }: { place: Place }) {
   )
 }
 
-export default function RaffiRoom({ desktop, onLeave }: Props) {
+export default function RaffiRoom({ desktop, onLeave, fromWorld = false }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const scene = useRef<ReturnType<typeof createScene>>()
   const [ready, setReady] = useState(false)
@@ -411,7 +412,7 @@ export default function RaffiRoom({ desktop, onLeave }: Props) {
       event.preventDefault()
       event.stopPropagation()
       if (place === "tv" && tv.vhs) return tv.tune("scores")
-      if (place === "overview") leave("desktop")
+      if (place === "overview") leave(fromWorld ? "world" : "desktop")
       else visit(back)
       return
     }
@@ -805,9 +806,9 @@ export default function RaffiRoom({ desktop, onLeave }: Props) {
       {(ready || failed) && !leaving && !painting && (
         <>
           <header className={styles.top}>
-            <button onClick={() => (home ? leave("desktop") : visit(back))}>
-              {home ? <Monitor size={17} /> : <ArrowLeft size={18} />}
-              {home ? "Desktop" : back === "couch" ? "Sofa" : back !== "overview" ? "Wall" : "Room"}
+            <button onClick={() => (home ? leave(fromWorld ? "world" : "desktop") : visit(back))}>
+              {home ? (fromWorld ? <DoorOpen size={17} /> : <Monitor size={17} />) : <ArrowLeft size={18} />}
+              {home ? (fromWorld ? "Outside" : "Desktop") : back === "couch" ? "Sofa" : back !== "overview" ? "Wall" : "Room"}
             </button>
             <RoomExplore places={[...tour, "computer"]} place={place} onSelect={visit} reducedMotion={reducedMotion} />
             <div style={{ flex: 1 }} />

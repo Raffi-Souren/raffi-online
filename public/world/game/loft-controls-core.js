@@ -21,6 +21,14 @@ export function onUpperLevel({ mode, interior, player }) {
     (motion.roll > 0 || !motion.grounded || (!!motion.surface && player.y > 0.45))
 }
 
+/** Only a hosted World has the desktop's Zoom Out room behind the stoop. */
+export function apartmentContext(state, door) {
+  if (!door || state.mode !== 'foot' || state.interior || onUpperLevel(state)) return null
+  const radius = 2.4
+  if (Math.hypot(state.player.x - door.x, state.player.z - door.z) > radius) return null
+  return { ...door, radius, kind: 'apartment', key: 'E', label: 'ENTER', prompt: 'ENTER RAFFI’S APARTMENT' }
+}
+
 /** A nearby action always takes priority over these contextual hints. */
 export function loftHint({ x, z, traversal: motion }, touch, pad) {
   if (!motion || Math.abs(x - LOFT.center.x) > 16 || Math.abs(z - LOFT.center.z) > 19) return null

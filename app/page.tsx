@@ -82,11 +82,12 @@ function clearStudioView(url: URL) {
 
 export default function Home() {
   const desktop = useRef<HTMLDivElement>(null)
-  const [inRoom, setInRoom] = useState(false)
-  const zoomOut = () => {
+  const [roomEntry, setRoomEntry] = useState<"desktop" | "world" | null>(null)
+  const inRoom = roomEntry !== null
+  const zoomOut = (from: "desktop" | "world" = "desktop") => {
     setShowStartMenu(false)
     setRadioOpen(false)
-    setInRoom(true)
+    setRoomEntry(from)
   }
   const [showStartMenu, setShowStartMenu] = useState(false)
   const [radioOpen, setRadioOpen] = useState(false)
@@ -147,7 +148,7 @@ export default function Home() {
     if (initialLabSlug) setLabSlug(initialLabSlug)
     if (askedForProjects) window.history.replaceState(window.history.state, "", "/lab/projects")
     const requestedApp = askedForProjects ? "lab" : new URLSearchParams(window.location.search).get("app")
-    if (requestedApp === "room") setInRoom(true)
+    if (requestedApp === "room") setRoomEntry("desktop")
     const app = requestedApp && WINDOW_SLOTS.some((name) => name === requestedApp) ? requestedApp : initialLabSlug ? "lab" : null
     if (app && WINDOW_SLOTS.some((name) => name === app)) {
       setOpenWindows((previous) => ({ ...previous, ...(initialLabSlug ? { lab: true } : {}), [app]: true }))
@@ -159,7 +160,7 @@ export default function Home() {
     // Deep-linked apps participate in Back/Forward without disturbing other
     // open windows or reloading their sessions.
     const syncDesktopLocation = () => {
-      setInRoom(new URLSearchParams(window.location.search).get("app") === "room")
+      setRoomEntry(new URLSearchParams(window.location.search).get("app") === "room" ? "desktop" : null)
       const terminalOpen = new URLSearchParams(window.location.search).get("app") === "startup"
       const locationSlug = labSlugFromPath(window.location.pathname)
       const labOpen = Boolean(locationSlug) || new URLSearchParams(window.location.search).get("app") === "lab"
@@ -405,6 +406,7 @@ export default function Home() {
             fromWindow={worldFromWindow}
             hicksRequest={hicksRequest}
             inRoom={inRoom}
+            onOpenApartment={() => zoomOut("world")}
             isOpen={openWindows.world}
             cheatRequest={worldCheatRequest}
             onClose={() => closeWindow("world")}
@@ -511,7 +513,7 @@ export default function Home() {
   }
 
   const leaveRoom = (to: RoomDestination, fromWindow = false) => {
-    setInRoom(false)
+    setRoomEntry(null)
     if (to === "world" && !worldLaunched) setWorldFromWindow(fromWindow)
     const url = new URL(window.location.href)
     if (url.searchParams.get("app") === "room") {
@@ -595,7 +597,7 @@ export default function Home() {
 
       {/* Taskbar - z-50 */}
       <Taskbar
-        onZoomOut={zoomOut}
+        onZoomOut={() => zoomOut()}
         showQuestionBlock={(welcomeDismissed || welcomeCollapsed || blockPeek) && activeWindow === null && !showStartMenu && !radioOpen}
         onStartClick={handleStartMenuToggle}
         onWindowClick={openWindow}
@@ -616,7 +618,7 @@ export default function Home() {
             style={{ position: "fixed", inset: 0, zIndex: 9000, backgroundColor: "transparent" }}
             onClick={() => setShowStartMenu(false)}
           />
-          <StartMenu isOpen={showStartMenu} onClose={() => setShowStartMenu(false)} onOpenWindow={openWindow} onShowWelcome={showWelcome} onZoomOut={zoomOut}
+          <StartMenu isOpen={showStartMenu} onClose={() => setShowStartMenu(false)} onOpenWindow={openWindow} onShowWelcome={showWelcome} onZoomOut={() => zoomOut()}
             marniHidden={marniHidden}
             onToggleMarni={() => {
               setMarniHidden(!marniHidden)
@@ -652,7 +654,7 @@ export default function Home() {
         )
       })}
     </div>
-    {inRoom && <RaffiRoom desktop={desktop} onLeave={leaveRoom} />}
+    {inRoom && <RaffiRoom desktop={desktop} onLeave={leaveRoom} fromWorld={roomEntry === "world"} />}
     </>
   )
 }

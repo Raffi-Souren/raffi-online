@@ -26,6 +26,7 @@ const CrateQuestGame = dynamic(() => import("./CrateQuestGame"), {
 
 interface RaffiWorldWindowProps {
   inRoom: boolean
+  onOpenApartment: () => void
   fromWindow?: boolean
   hicksRequest: number
   /** A study card earned in the World: where a first visit starts, or a trip in an open one. */
@@ -150,10 +151,16 @@ function useWorldFullscreen(iframe: RefObject<HTMLIFrameElement>, load: number, 
       frame?.removeEventListener("keydown", escape, true)
     }
   }, [expanded, exit, iframe, load])
-  return { surface, expanded, needsExit, toggle, exit }
+  // Leaving the apartment via the animated door is outside the gesture
+  // needed for native fullscreen. Restore the same edge-to-edge layout.
+  const restoreLayout = useCallback(() => {
+    requested.current = true
+    setExpanded(true)
+  }, [])
+  return { surface, expanded, needsExit, toggle, exit, restoreLayout }
 }
 
-export default function RaffiWorldWindow({ isOpen, onClose, onOpenShelf, cheatRequest, onOpenLab, onOpenLectures, inRoom, fromWindow = false, firstCard, cardRequest, hicksRequest }: RaffiWorldWindowProps) {
+export default function RaffiWorldWindow({ isOpen, onClose, onOpenShelf, cheatRequest, onOpenLab, onOpenLectures, inRoom, onOpenApartment, fromWindow = false, firstCard, cardRequest, hicksRequest }: RaffiWorldWindowProps) {
   // Resolve once: changing iframe src would restart the game.
   const [src] = useState(() => resolveWorldSrc(fromWindow, firstCard))
   const [compact, setCompact] = useState(false)
@@ -225,6 +232,17 @@ export default function RaffiWorldWindow({ isOpen, onClose, onOpenShelf, cheatRe
   // Never replay the request on focus, iframe reload or exiting another game.
   const [frameLoaded, setFrameLoaded] = useState(0)
   const screen = useWorldFullscreen(iframeRef, frameLoaded, isOpen && active && !arcade && !questOpen)
+  const { restoreLayout } = screen
+  const apartmentVisit = useRef<{ expanded: boolean } | null>(null)
+  useEffect(() => {
+    if (inRoom || !apartmentVisit.current) return
+    const { expanded } = apartmentVisit.current
+    apartmentVisit.current = null
+    if (!active || !isOpen || arcade || questOpen) return
+    if (expanded) restoreLayout()
+    const frame = requestAnimationFrame(() => iframeRef.current?.focus({ preventScroll: true }))
+    return () => cancelAnimationFrame(frame)
+  }, [active, arcade, inRoom, isOpen, questOpen, restoreLayout])
   // A new object represents a new map request, including a repeat trip.
   // Keep a paused arcade game or crate hunt intact until the player returns.
   const handledCard = useRef<typeof cardRequest>()
@@ -363,6 +381,10 @@ export default function RaffiWorldWindow({ isOpen, onClose, onOpenShelf, cheatRe
         }
       }
       if (isOpen && active && !questOpen && !arcade) {
+        if (event.data.type === "raffi-world:apartment" && event.data.action === "enter" && !inRoom) {
+          apartmentVisit.current = { expanded: screen.expanded }
+          onOpenApartment()
+        }
         if (event.data.type === "raffi-world:lecture") {
           if (event.data.note) receiveFieldNote(event.data.note)
           else receiveWallEdition(event.data.wall?.id, event.data.wall?.edition)
@@ -384,7 +406,7 @@ export default function RaffiWorldWindow({ isOpen, onClose, onOpenShelf, cheatRe
     }
     window.addEventListener("message", receive)
     return () => window.removeEventListener("message", receive)
-  }, [isOpen, active, questOpen, arcade, enterBar, inRoom, pauseTrack, playWorldMix, setVolume, onOpenLectures])
+  }, [isOpen, active, questOpen, arcade, enterBar, inRoom, pauseTrack, playWorldMix, setVolume, onOpenLectures, onOpenApartment, screen.expanded])
 
   // A different desktop track takes ownership back, with its original volume.
   useEffect(() => {

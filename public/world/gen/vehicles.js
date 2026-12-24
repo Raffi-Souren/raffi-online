@@ -261,19 +261,23 @@ function deformShell(ud, position, normal) {
     }
   }
   transform(0, ud.wheels[0].start, ud.bodyMatrix)
-  if (ud.driverDoor?.angle) {
-    const { pivot, angle, ranges } = ud.driverDoor
-    hinge.makeRotationY(-angle)
+  function swing({ pivot, ranges }, angle) {
+    hinge.makeRotationY(angle)
     point.copy(pivot).applyMatrix4(hinge).negate().add(pivot)
     hinge.setPosition(point).premultiply(ud.bodyMatrix)
     for (const range of ranges) transform(range.start, range.end, hinge)
   }
+  if (ud.driverDoor?.angle) swing(ud.driverDoor, -ud.driverDoor.angle)
+  if (ud.passengerDoor?.angle) swing(ud.passengerDoor, ud.passengerDoor.angle)
 }
 
-export function swingDriverDoor(mesh, angle) {
+export function swingDriverDoor(mesh, angle) { swingDoor(mesh, mesh.userData.driverDoor, angle) }
+export function swingPassengerDoor(mesh, angle) { swingDoor(mesh, mesh.userData.passengerDoor, angle) }
+
+function swingDoor(mesh, door, angle) {
   const ud = mesh.userData
-  if (!ud.driverDoor || ud.driverDoor.angle === angle) return
-  ud.driverDoor.angle = angle
+  if (!door || door.angle === angle) return
+  door.angle = angle
   if (ud.actorBatched) return
   const { position, normal } = mesh.geometry.attributes
   deformShell(ud, position, normal)

@@ -164,6 +164,30 @@ test("map destinations follow authored garage, subway and repaint locations", ()
   assert.equal(mapPlaces({ landmarks: [{ type: "club", at: { x: NaN, z: 0 } }] }).length, 0)
 })
 
+test("the desktop World routes HOME to the apartment stoop, with one contextual action", async () => {
+  const { apartmentEntrance } = await import("../gen/apartment.js")
+  const { apartmentContext } = await import("../game/loft-controls-core.js")
+  const { contextAction } = await import("../game/player.js")
+  const { state } = await import("../engine/state.js")
+  const door = apartmentEntrance(world)
+  const pin = mapPlaces(world, door).filter(p => p.kind === "home")
+  assert.deepEqual(pin, [{ x: door.x, z: door.z, kind: "home", label: "RAFFI’S APARTMENT" }])
+  const action = () => contextAction([], [apartmentContext(state, door)])
+  state.mode = "foot"
+  state.interior = null
+  Object.assign(state.player, world.spawn)
+  assert.equal(action().kind, "none", "the start of the game stays clear")
+  state.player.x = door.x
+  state.player.z = door.z
+  assert.equal(action().label, "ENTER")
+  assert.equal(action().kind, "apartment")
+  assert.equal(apartmentContext(state, null), null, "standalone World has no host room")
+  assert.equal(apartmentContext({ ...state, interior: { id: "b-side" } }, door), null)
+  assert.equal(apartmentContext({ ...state, mode: "vehicle" }, door), null)
+  state.player.z -= 2.3
+  assert.equal(action().kind, "apartment", "the top of the steps reaches the same door")
+})
+
 test("the map ends at the record quest, home spawn and actual entrance prompts", async () => {
   const { data, state } = await import("../engine/state.js")
   const { interiorDoorContext } = await import("../game/interiors.js")
