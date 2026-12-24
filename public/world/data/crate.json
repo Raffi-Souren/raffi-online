@@ -85,9 +85,9 @@
     },
     "echo": {
       "who": "otis",
-      "open": "I play a bar, you play it back. Same thing we did with my cousins, only my cousins cried.",
+      "open": "I play a bar, you tap it back. Come in on the kick after 3, 2, 1.",
       "rounds": ["Just my foot. One, then two quick ones.", "Now the snare. Two and four.", "Now the little ghosts in between. You feel those more than you hear them."],
-      "yours": "You.",
+      "yours": "Your turn. Same beat.",
       "pass": ["Mm-hm.", "That’s the yard.", "There it is."],
       "again": "Nope. Listen with your feet. Again.",
       "rush": "You’re rushing. Everybody rushes. Again.",

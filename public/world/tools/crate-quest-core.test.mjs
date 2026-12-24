@@ -62,16 +62,39 @@ test('Bea remembers Mara’s set at the handoff and on Continue, only in the hos
   const { data, bus } = await import('../engine/state.js')
   const { initDialogue, updateDialogue } = await import('../game/dialogue.js')
   const { initMissions, completeCrateQuest, missionSnapshot, restoreMissionProgress } = await import('../game/missions.js')
-  for (const key of ['missions', 'blocks', 'props', 'world', 'dialogue', 'radio', 'field-notes', 'life', 'npcs']) {
+  const { spawnVehicle } = await import('../game/player.js')
+  const { CollisionWorld, stepVehicle } = await import('../engine/physics.js')
+  const { makeBuilderSet } = await import('../gen/builder.js')
+  const { buildMusicVenue } = await import('../gen/brooklyn.js')
+  for (const key of ['missions', 'blocks', 'props', 'world', 'dialogue', 'radio', 'field-notes', 'life', 'npcs', 'vehicles']) {
     data[key] = JSON.parse(readFileSync(new URL('../data/' + key + '.json', import.meta.url)))
   }
   const text = { textContent: '' }
   initDialogue({ text })
+  const atlas = { uv: () => ({ u0: 0, v0: 0, u1: 1, v1: 1 }), uvAt: (_, u, v) => [u, v] }
+  const vehicles = [], collision = new CollisionWorld()
+  const shop = data.world.landmarks.find(l => l.id === 'record-store')
+  const builders = makeBuilderSet({}, atlas)
+  collision.addAll(buildMusicVenue(builders, atlas, data.props, shop))
+  const paving = new THREE.Mesh(builders.opaque.build(), new THREE.MeshBasicMaterial())
   initMissions({
-    scene: new THREE.Scene(), vehicles: [], spawnVehicle: () => null,
-    materials: { alpha: new THREE.MeshBasicMaterial() },
-    atlas: { uv: () => ({}), uvAt: (_, u, v) => [u, v] },
+    scene: new THREE.Scene(), vehicles, collision, spawnVehicle, atlas,
+    materials: { alpha: new THREE.MeshBasicMaterial(), actor: new THREE.MeshBasicMaterial() },
   })
+  function checkLoaner() {
+    assert.equal(vehicles.length, 1)
+    const [ride] = vehicles
+    assert.equal(ride.kind, 'scooter')
+    const { mesh } = ride
+    for (const { pivot } of mesh.userData.wheels) {
+      const hub = mesh.localToWorld(new THREE.Vector3().copy(pivot))
+      const bottom = hub.y - mesh.userData.wheelRadius
+      const ground = new THREE.Raycaster(hub, new THREE.Vector3(0, -1, 0)).intersectObject(paving)[0].point.y
+      assert.ok(Math.abs(bottom - ground) < 1e-6, `Arc 22 tire at ${bottom} m before mounting on B-Side's ${ground} m paving`)
+    }
+    stepVehicle(ride, ride.handling, { throttle: 0, brake: 0, steer: 0 }, 1 / 60, collision)
+    assert.equal(mesh.position.y, ride.y, 'the first physics step must not lift the scooter')
+  }
   const line = () => { updateDialogue(10); return text.textContent }
   const mission = data.missions.missions.find(m => m.id === 'crate-dig')
   const saved = { completed: ['deal-clock'], activeMission: mission.id }
@@ -83,6 +106,7 @@ test('Bea remembers Mara’s set at the handoff and on Continue, only in the hos
   let checkpoint
   bus.on('mission-checkpoint', () => { checkpoint = missionSnapshot() })
   completeCrateQuest(mission)
+  checkLoaner()
   const fresh = line()
   for (const title of ['Subway Warmth', 'Docks After Dark', 'Last Train Home', 'Six pressings']) {
     assert.ok(fresh.includes(title), fresh)
@@ -92,6 +116,7 @@ test('Bea remembers Mara’s set at the handoff and on Continue, only in the hos
   assert.deepEqual(checkpoint.completed, ['deal-clock', 'crate-quest'])
   const reload = { completed: checkpoint.completed, activeMission: checkpoint.active }
   restoreMissionProgress(reload)
+  checkLoaner()
   assert.equal(line(), fresh)
   window.parent = window
   restoreMissionProgress(reload)

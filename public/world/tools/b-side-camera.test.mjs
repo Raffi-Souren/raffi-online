@@ -91,6 +91,27 @@ test('both aisles are reachable but the bins, counter and store walls stay solid
   assert.ok(walk(counter.room.x, counter.room.z, 0, -3).z > -5)
 })
 
+test('B-Side keeps the touch exit all the way to the front glass during Crate Dig', async () => {
+  const { frontDoor } = await import('../game/room-core.js')
+  const { contextAction } = await import('../game/player.js')
+  const { touchActions } = await import('../game/touch-controls-core.js')
+  const door = { ...frontDoor(shop, data.missions.missions.find(m => m.id === 'crate-dig')), kind: 'interior-exit' }
+  state.mode = 'foot'
+  state.interior = shop
+  for (const x of [0, -.7, .7]) {
+    const wall = slideCircle(collision, x, shop.spawn.z, 0, 4, radius)
+    assert.ok(wall.hit && Math.round(shop.bounds.maxZ - wall.z) === 1)
+    for (const z of [shop.spawn.z, wall.z - .3, wall.z]) {
+      Object.assign(state.player, { x, z })
+      const action = contextAction([], [door])
+      assert.equal(action.kind, 'interior-exit', `front door at x=${x}, z=${z}`)
+      assert.ok(touchActions({ foot: true, interaction: action.kind !== 'none' }).action)
+    }
+  }
+  Object.assign(state.player, { x: 0, z: 1 })
+  assert.equal(contextAction([], [door]).kind, 'none', 'no exit in the middle of the aisle')
+})
+
 test('a forward press at either B-Side entrance follows the aisle immediately, even mid-orbit', () => {
   for (const entrance of [shop.spawn, shop.doors[0].in]) {
     for (const aspect of [375 / 507, 1280 / 720]) {

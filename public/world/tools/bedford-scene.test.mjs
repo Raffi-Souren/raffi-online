@@ -8,6 +8,7 @@ globalThis.matchMedia = () => ({ matches: false })
 globalThis.window = { devicePixelRatio: 1 }
 
 const { makeBuilderSet, meshesFrom } = await import('../gen/builder.js')
+const { uvAt } = await import('../gen/atlas.js')
 const { buildMusicVenue } = await import('../gen/brooklyn.js')
 const { CollisionWorld, moveCircle, resolveCircle } = await import('../engine/physics.js')
 const { cutPower, feedDistrict, powerAt, restorePower } = await import('../engine/city-power.js')
@@ -15,12 +16,15 @@ const load = key => JSON.parse(readFileSync(new URL(`../data/${key}.json`, impor
 const world = load('world')
 const venue = world.landmarks.find(({ id }) => id === 'record-store')
 const { sale, dominoes } = venue.frontage.bedford
+const shop = world.interiors.find(room => room.id === 'b-side')
+const yard = shop.doors.find(door => door.id === 'yard').out
 const { people } = load('regulars')
 const post = id => people.find(person => person.id === id).posts[0]
 
 function build(landmark) {
   const atlas = {
-    uv: () => [0, 0, 1, 1], uvAt: (_, x, y) => [x, y],
+    // Reserve the right half of the test atlas for the B-Side sign.
+    uv: name => ({ u0: name === 'sign-records' ? .5 : 0, u1: name === 'sign-records' ? 1 : .5, v0: 0, v1: 1 }), uvAt,
     lightSources: [], signSources: [], signLabels: { 'shop-0': 'SUNRISE DELI' },
   }
   const set = makeBuilderSet(load('blocks').vertexLighting, atlas)
@@ -33,6 +37,28 @@ function build(landmark) {
 const { atlas, props, group, materials, triangles } = build(venue)
 const collision = new CollisionWorld()
 collision.addAll(props)
+
+test('the back door and lit B-Side sign face the yard at the actual ENTER prompt', () => {
+  const row = venue.frontage.rows.find(row => row.identity === 'records')
+  const wall = row.z + row.depth / 2
+  function see(from, dx, y) {
+    const eye = new THREE.Vector3(from.x, 1.6, from.z)
+    const aim = new THREE.Vector3(yard.x + dx, y, wall)
+    const [hit] = new THREE.Raycaster(eye, aim.sub(eye).normalize()).intersectObject(group)
+    assert.ok(hit?.point.z > wall + .02 && hit.point.z < wall + .3, 'doorway should stand clear of the brick')
+    assert.ok(hit.face.normal.z > .99, 'faces the yard')
+    return hit
+  }
+  for (const dx of [-.5, .5]) {
+    for (const y of [.3, 1.15, 2.06]) assert.equal(see(yard, dx, y).object.material, materials.opaque)
+  }
+  assert.equal(see(yard, .16, 1.76).object.material, materials.emissive, 'window in the door')
+  for (const from of [yard, post('otis')]) {
+    const sign = see(from, 0, 2.65)
+    assert.equal(sign.object.material, materials.emissive)
+    assert.ok(sign.uv.x > .5, 'B-Side lettering')
+  }
+})
 
 test('the east bay is the only Sunrise on Bedford, with room on the sidewalk to order after midnight', () => {
   const club = build(world.landmarks.find(({ id }) => id === 'club'))
@@ -62,8 +88,6 @@ test('both solid tables leave the shop entrances, neighbours and block party ais
     const p = post(who)
     assert.equal(resolveCircle(collision, p.x, p.z, .45).hit, false, who)
   }
-  const shop = world.interiors.find(room => room.id === 'b-side')
-  const yard = shop.doors.find(({ id }) => id === 'yard').out
   const routes = [
     [-60, 103, shop.exit.x, shop.exit.z], [yard.x, yard.z, -59.6, 143],
     [-59.6, 143, -94, 143], [-94, 110.9, -79, 110.9], [-37, 109, -37, 116],
@@ -74,17 +98,18 @@ test('both solid tables leave the shop entrances, neighbours and block party ais
   }
 })
 
-test('the sale lamp, domino table and 24-hour window all answer to the district grid', t => {
+test('the sale lamp, domino table, yard door and 24-hour window all answer to the district grid', t => {
   t.after(restorePower)
   const district = world.districts.find(({ id }) => id === venue.district)
   cutPower(group, materials.emissive, [{ ...district, x: 220, z: 300 }])
-  for (const p of [sale, dominoes, post('amina')]) {
+  const spots = [sale, dominoes, yard, post('amina')]
+  for (const p of spots) {
     const source = atlas.lightSources.find(light => light.type === 'shop' && Math.hypot(light.x - p.x, light.z - p.z) < 2.5)
     assert.ok(source?.power > 0)
     assert.equal(powerAt(source.x, source.z), 0)
   }
   assert.ok(feedDistrict(district.id, true))
-  for (const p of [sale, dominoes, post('amina')]) assert.equal(powerAt(p.x, p.z), 1)
+  for (const p of spots) assert.equal(powerAt(p.x, p.z), 1)
 })
 
 test('small goods share nearby detail batches and add no texture or sign nodes', () => {

@@ -33,6 +33,7 @@ export const CHANGELOG: readonly ChangeDay[] = [
   {
     date: "2026-12-23",
     changes: [
+      { kind: "fix", text: "Follow the B-Side map to the lit yard door. Otis counts you in on drums. The front exit works right up to the glass, and the scooter rests on both wheels.", open: "world" },
       { kind: "fix", text: "Leave Crate Quest and come back in the same tab with your records and your spot. Zola and Milo point out what’s missing, and Bea remembers the set you brought Mara.", open: "world" },
       { kind: "fix", text: "Start Crate Dig with Mara’s pixel record hunt, then meet Bea in 3D. Keep your bag through a refresh, walk straight down the aisle and replay Crate Quest from Phone → Missions.", open: "world" },
       { kind: "fix", text: "Find Bea across the bins at B-Side. Read the groove on each white label, follow Lorna’s jacket clues and see your first record go up on the wall.", open: "world" },

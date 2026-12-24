@@ -1,13 +1,40 @@
 /**
  * The two sides of B-Side. The tables go in the district's existing meshes.
  * Small things like domino pips share the distance cull for facade trim.
- * The three lights use the same grid and nearest-light pool as the shops.
+ * The lights use the same grid and nearest-light pool as the shops.
  */
 const PAVING = 0.222
 const YARD = 0.005
 
 function fixture(atlas, point, power, distance, color) {
   atlas.lightSources?.push({ ...point, color, power, distance, type: 'shop' })
+}
+
+/** The other side of the green door in b-side.js. Offsets face the yard. */
+export function yardDoor(set, atlas, point, front, yaw) {
+  const ry = yaw + Math.PI
+  const at = (x, y, z) => point(-3 - x, YARD + y, -front - z)
+  const rect = atlas.uv('white')
+  const box = (x, y, z, w, h, d, color) => set.opaque.box({ ...at(x, y, z), w, h, d, ry, rect, color })
+  const green = '#305647'
+  box(0, 1.1, .04, 1.2, 2.2, .08, green)
+  for (const side of [-1, 1]) box(side * .65, 1.1, .08, .1, 2.2, .16, '#baa27a')
+  box(0, .034, .12, 1.5, .068, .26, '#a59681')
+  box(0, .59, .086, .87, .76, .026, '#284439')
+  box(-.46, 1, .108, .09, .3, .056, '#d8a84e')
+  box(-.35, 1, .16, .27, .045, .055, '#f2cf82')
+  set.emissive.billboard({ ...at(0, 1.62, .092), w: .72, h: .62, ry, rect, color: '#edbb73', emissive: true })
+  box(0, 1.62, .102, .76, .036, .035, green)
+  box(0, 1.62, .102, .036, .66, .035, green)
+
+  // A two-line lightbox cut from the shop's atlas tile. Its lip lights the handle.
+  const sign = atlas.uv('sign-records')
+  const inset = (sign.v1 - sign.v0) * .27
+  box(0, 2.62, .11, 1.74, .84, .22, '#253931')
+  set.emissive.billboard({ ...at(0, 2.62, .225), w: 1.62, h: .74, ry, emissive: true,
+    rect: { ...sign, v0: sign.v0 + inset, v1: sign.v1 - inset } })
+  set.emissive.box({ ...at(0, 2.2, .15), w: 1.2, h: .038, d: .17, ry, rect, color: '#ffda88', emissive: true })
+  fixture(atlas, at(0, 2.14, .48), 12, 5, '#ffca84')
 }
 
 /** A warm night window behind the glass. Use short neon tubes for the 24H
