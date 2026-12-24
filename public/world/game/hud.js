@@ -403,6 +403,7 @@ function drawMinimap() {
     roomMap = true
     // "Go to" means the street. In here it only reads once a job is running.
     if (els.objective) els.objective.hidden = !state.mission.active
+    if (els.minimapNorth) els.minimapNorth.hidden = true
     drawRoom(ctx, state.interior, cx, cy, radius)
     ctx.restore()
     return
@@ -410,6 +411,7 @@ function drawMinimap() {
   if (roomMap) {
     roomMap = false
     if (els.objective) els.objective.hidden = false
+    if (els.minimapNorth) els.minimapNorth.hidden = false
     mapLabel(waypoint?.label || 'FREE ROAM')
     if (!waypoint && els.minimapDistance) els.minimapDistance.textContent = '-- M'
   }

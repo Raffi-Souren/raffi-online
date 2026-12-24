@@ -319,6 +319,7 @@ function grab() {
     catchLabel: $('catch-label'),
     minimap: $('minimap'),
     minimapCanvas: $('minimap-canvas'),
+    minimapNorth: $('minimap-north'),
     minimapDistance: $('minimap-distance'),
     minimapLabel: $('minimap-label'),
     radio: $('radio'),
@@ -1192,7 +1193,7 @@ async function boot() {
     interactionKey: els.interactionKey,
     interactionLabel: els.interactionLabel,
     minimap: els.minimap, minimapCanvas: els.minimapCanvas,
-    minimapDistance: els.minimapDistance, minimapLabel: els.minimapLabel,
+    minimapNorth: els.minimapNorth, minimapDistance: els.minimapDistance, minimapLabel: els.minimapLabel,
     radio: els.radio, radioId: els.radioId, radioName: els.radioName, radioBpm: els.radioBpm, btnRadio: els.btnRadio,
     toast: els.toast, subtitle: els.subtitle,
   }, navigation, collision)

@@ -304,7 +304,7 @@ test("indoors the map shows the room and its way out, never a street route throu
   }, { get: (target, key) => target[key] ?? (() => {}) })
   const els = {
     minimapCanvas: { width: 256, height: 256, getContext: () => ctx },
-    minimapLabel: {}, minimapDistance: {}, objective: { hidden: false },
+    minimapLabel: {}, minimapDistance: {}, minimapNorth: { hidden: false }, objective: { hidden: false },
     minimap: { setAttribute: (_name, text) => { els.spoken = text } },
   }
   initHud(els)
@@ -319,14 +319,18 @@ test("indoors the map shows the room and its way out, never a street route throu
   // Shootout is done and Slow Jam waits across town.
   setWaypoint({ x: 540, z: 20 }, "SLOW JAM")
   assert.equal(look(null, -420, 120)[1], "SLOW JAM")
+  assert.equal(els.minimapNorth.hidden, false)
   assert.deepEqual(look("pitch", 0, 26), ["12 M", "EXIT", true])
   assert.ok(words.includes("EXIT"))
   assert.match(els.spoken, /THE BOWL.*Exit 12 metres/)
   for (const room of world.interiors) {
     assert.equal(look(room.id, room.spawn.x, room.spawn.z)[2], true, room.id)
     assert.ok(words.includes(room.train ? "TRAIN" : "EXIT"), room.id)
+    // A floor plan has no north, and B-Side's yard door is drawn right where the letter goes.
+    assert.equal(els.minimapNorth.hidden, true, room.id)
   }
   assert.deepEqual(look(null, -420, 120).slice(1), ["SLOW JAM", false])
+  assert.equal(els.minimapNorth.hidden, false)
   // A job held in the room keeps its own stop and its objective.
   Object.assign(state.mission, { active: "cold-boot", data: { interior: "mainframe" } })
   setWaypoint({ x: 0, z: -4 }, "TAPE ROOM")
