@@ -4,10 +4,12 @@ export const CRATE_QUEST_SPEED = 3.25
 export const CRATE_QUEST_RADIUS = 0.24
 export type QuestTile = "paving" | "wood" | "wall" | "shelf" | "table" | "water" | "tree"
 export type QuestRecord = "warmup" | "peak" | "closer"
-export const QUEST_RECORDS: { id: QuestRecord; title: string; artist: string; role: string; color: string }[] = [
-  { id: "warmup", title: "Subway Warmth", artist: "Etta Flux", role: "Warm-up", color: "#f3b35a" },
-  { id: "peak", title: "Docks After Dark", artist: "Canal Service", role: "Peak-time", color: "#8db6e0" },
-  { id: "closer", title: "Last Train Home", artist: "June Static", role: "Closer", color: "#d5a0c9" },
+// Tracks 3, 12 and 15 from Raffi's The Long Way Home. Covers use B-Side's
+// owned pressing IDs. The bag keeps the original role IDs across saves.
+export const QUEST_RECORDS: { id: QuestRecord; title: string; artist: string; cover: string; role: string; color: string }[] = [
+  { id: "warmup", title: "Loran’s Dance", artist: "Idris Muhammad", cover: "soul", role: "Warm-up", color: "#f3b35a" },
+  { id: "peak", title: "Al Elnim", artist: "Hamlet Minassian", cover: "hamlet", role: "Peak-time", color: "#8db6e0" },
+  { id: "closer", title: "Dolphin Dream", artist: "Larry Heard", cover: "heard", role: "Closer", color: "#d5a0c9" },
 ]
 export type QuestEntity = {
   id: string

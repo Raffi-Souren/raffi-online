@@ -113,9 +113,12 @@ async function check(browser, touch) {
     if (id === "mara") return
     await dialogue.waitFor()
     if (target.record) {
-      const { role } = QUEST_RECORDS.find((record) => record.id === target.record)
+      const { role, artist, title, cover } = QUEST_RECORDS.find((record) => record.id === target.record)
       await quest.getByText(role + " ✓", { exact: true }).waitFor()
-      await dialogue.getByRole("img", { name: /record sleeve/ }).evaluate((img) => img.decode())
+      const sleeve = dialogue.getByRole("img", { name: /record sleeve/ })
+      await sleeve.evaluate((img) => img.decode())
+      assert.equal(await sleeve.getAttribute("src"), `/world/assets/records/${cover}.webp`)
+      assert.ok((await dialogue.textContent()).includes(title + " by " + artist))
     }
     await canvas.focus()
     await page.keyboard.press("e")
@@ -132,7 +135,7 @@ async function check(browser, touch) {
     assert.deepEqual(saved.completed, ["deal-clock", "crate-quest"])
     assert.equal(saved.activeMission, "crate-dig")
     await frame.locator("#subtitle-next.ready:not([hidden])").waitFor({ timeout: 45_000 })
-    assert.match(await frame.locator("#subtitle-text").textContent(), /Subway Warmth.*Docks After Dark.*Last Train Home.*Six pressings/)
+    assert.match(await frame.locator("#subtitle-text").textContent(), /Loran’s Dance.*Al Elnim.*Dolphin Dream.*Six pressings/)
   }
   try {
     await resume()
@@ -180,9 +183,33 @@ async function check(browser, touch) {
     pass("Leaving by X preserves the sleeve and position without awarding mission credit")
     for (const id of ["peak-bin", "milo", "yard-bin", "mara"]) await visit(id)
     await quest.getByRole("region", { name: "Set complete", exact: true }).waitFor()
+    await quest.getByRole("heading", { name: "The Long Way Home" }).waitFor()
+    const tracks = quest.getByRole("list", { name: "Courtyard set" }).locator("li")
+    assert.equal(await tracks.count(), 3)
+    for (const [i, { artist, title, cover }] of QUEST_RECORDS.entries()) {
+      const track = tracks.nth(i)
+      await track.getByText(title, { exact: true }).waitFor()
+      await track.getByText(artist, { exact: true }).waitFor()
+      assert.equal(await track.locator("img").getAttribute("src"), `/world/assets/records/${cover}.webp`)
+      await track.locator("img").evaluate((img) => img.decode())
+    }
     assert.deepEqual(await frame.evaluate(() => window.RAFFI_WORLD.missionSnapshot().completed), ["deal-clock"])
     await page.screenshot({ path: out + "/crate-handoff-mara.png" })
-    await quest.getByRole("button", { name: "Return to Raffi World", exact: true }).click()
+    // Reflow the earned set in the phone layout. Even when the liner notes
+    // need scrolling, returning to Bea must stay within reach.
+    const back = quest.getByRole("button", { name: "Return to Raffi World", exact: true })
+    const desktop = page.viewportSize()
+    await page.setViewportSize({ width: 375, height: 629 })
+    await page.waitForFunction(button => {
+      const rect = button.getBoundingClientRect()
+      return rect.left >= 0 && rect.right <= innerWidth && rect.top >= 0 && rect.bottom <= innerHeight &&
+        button.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2))
+    }, await back.elementHandle())
+    assert.ok(await tracks.evaluateAll(rows => rows.every(row => row.scrollWidth <= row.clientWidth + 1)))
+    await page.screenshot({ path: out + "/crate-handoff-mara-375.png" })
+    pass("The Long Way Home has three matching covers in order and a reachable Return button at 375×629")
+    await page.setViewportSize(desktop)
+    await back.click()
     await quest.waitFor({ state: "detached" })
     await briefing()
     pass("Explicit return starts the 3D briefing and checkpoints it without another keypress")
@@ -220,6 +247,7 @@ async function check(browser, touch) {
     assert.match(await fronts.textContent(), /White label/i)
     await page.keyboard.press("e")
     await frame.locator("#dig-takes .groove").waitFor()
+    await frame.locator("#dig-takes .pulled").evaluate(node => Promise.all(node.getAnimations().map(a => a.finished)))
     await page.screenshot({ path: out + "/crate-handoff-bea.png" })
     pass("Second Continue skips the pixel hunt. Walk through the door and pull a white label at Bea’s counter")
   } catch (error) {

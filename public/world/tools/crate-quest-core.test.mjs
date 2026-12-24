@@ -101,14 +101,14 @@ test('Bea remembers Mara’s set at the handoff and on Continue, only in the hos
   restoreMissionProgress(saved)
   const original = line()
   assert.match(original, /^Six pressings, one song/)
-  assert.doesNotMatch(original, /Subway Warmth/)
+  assert.doesNotMatch(original, /Loran’s Dance|Al Elnim|Dolphin Dream|Subway Warmth/)
   restoreMissionProgress(saved, { restart: false })
   let checkpoint
   bus.on('mission-checkpoint', () => { checkpoint = missionSnapshot() })
   completeCrateQuest(mission)
   checkLoaner()
   const fresh = line()
-  for (const title of ['Subway Warmth', 'Docks After Dark', 'Last Train Home', 'Six pressings']) {
+  for (const title of ['Loran’s Dance', 'Al Elnim', 'Dolphin Dream', 'Six pressings']) {
     assert.ok(fresh.includes(title), fresh)
   }
   assert.equal(checkpoint.active, mission.id)

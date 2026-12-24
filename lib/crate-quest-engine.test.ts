@@ -1,4 +1,5 @@
 import assert from "node:assert/strict"
+import { readFileSync } from "node:fs"
 import test from "node:test"
 import {
   canWalkCrateQuest,
@@ -62,6 +63,30 @@ function visit(state: CrateQuestState, id: string) {
 const closeDialogue = (state: CrateQuestState) => {
   if (state.phase === "dialogue") interactCrateQuest(state)
 }
+
+test("The Long Way Home uses three real cuts from Raffi’s shelf, in set order even when dug out of order", () => {
+  const { records } = JSON.parse(readFileSync("public/world/data/crate.json", "utf8"))
+  const set = [
+    ["warmup", "soul", "Idris Muhammad", "Loran’s Dance"],
+    ["peak", "hamlet", "Hamlet Minassian", "Al Elnim"],
+    ["closer", "heard", "Larry Heard", "Dolphin Dream"],
+  ]
+  assert.deepEqual(QUEST_RECORDS.map(r => [r.id, r.cover, r.artist, r.title]), set)
+  const state = createCrateQuest()
+  startCrateQuest(state)
+  visit(state, "milo")
+  closeDialogue(state)
+  for (const [id, cover, artist, track] of [...set].reverse()) {
+    const pressing = records.find((r: { id: string }) => r.id === cover)
+    assert.ok(pressing?.own && pressing.front && pressing.by === artist)
+    assert.equal(readFileSync(`public/world/assets/records/${cover}.webp`).toString("ascii", 8, 12), "WEBP")
+    visit(state, QUEST_ENTITIES.find(e => e.record === id)!.id)
+    assert.ok(state.dialogue?.text.includes(track + " by " + artist))
+    closeDialogue(state)
+  }
+  visit(state, "mara")
+  assert.equal(state.phase, "complete")
+})
 
 test("the complete three-record set is winnable through ordinary movement, NPC dialogue and store doors", () => {
   const state = createCrateQuest()
