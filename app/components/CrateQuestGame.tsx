@@ -539,22 +539,24 @@ export default function CrateQuestGame({ onComplete: finish, onExit: leave, acti
               ) : snapshot.phase === "complete" ? (
                 <>
                   <div className="quest-scroll">
-                    <h2 style={{ color: plum, fontSize: 21, margin: "0 0 10px" }}>The set is ready.</h2>
-                    <p style={{ fontSize: 12, lineHeight: 1.7 }}>
-                      Mara: “Warmth, momentum, and a way home. That's a set with a story.”
+                    <h2 style={{ color: plum, fontSize: 21, margin: 0 }}>The Long Way Home</h2>
+                    <p style={{ fontSize: 12, lineHeight: 1.5, margin: "4px 0 10px" }}>
+                      Mara: “Idris to open, Hamlet for the floor, Larry to take us home.”
                     </p>
-                    <p style={{ fontSize: 12 }}>“Bea at B-Side could use those ears. She’s looking for her dad’s bass line on an old pressing.”</p>
-                    <ol style={{ paddingLeft: 20, fontSize: 12, lineHeight: 1.8 }}>
+                    <ol aria-label="Courtyard set" style={{ listStyle: "none", margin: 0, padding: 0 }}>
                       {QUEST_RECORDS.map((record) => (
-                        <li key={record.id}>
-                          {record.title}
-                          <br />
-                          <span style={{ color: "#71604e", fontSize: 10 }}>
-                            {record.artist} / {record.role}
-                          </span>
+                        <li key={record.id} className="set-cut">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img src={`/world/assets/records/${record.cover}.webp`} width={42} height={42} alt="" />
+                          <div>
+                            <strong style={{ fontSize: 13 }}>{record.title}</strong>
+                            <div style={{ fontSize: 11 }}>{record.artist}</div>
+                          </div>
+                          <span style={{ fontSize: 11, color: plum }}>{record.role}</span>
                         </li>
                       ))}
                     </ol>
+                    <p style={{ fontSize: 12, lineHeight: 1.5, margin: "10px 0" }}>“Bea at B-Side could use those ears. She’s looking for her dad’s bass line on an old pressing.”</p>
                     <button style={{ ...button, background: gold, marginBottom: 10, marginRight: 8 }} onClick={() => { keys.current.clear(); setGhostOpen(true) }}>Play a set on Ghost Deck</button>
                   </div>
                   <button
@@ -574,10 +576,9 @@ export default function CrateQuestGame({ onComplete: finish, onExit: leave, acti
                   <div className="quest-scroll">
                     <div style={{ color: plum, fontSize: 11, marginBottom: 10 }}>{snapshot.dialogue?.speaker}</div>
                     {collected && (
-                      <figure style={{ margin: "0 auto 18px", width: "min(240px, 100%)", transform: "rotate(-2deg)", boxShadow: "4px 6px 0 #75645455" }}>
-                        {/* Native SVG preserves the original sleeve typography at any device size. */}
+                      <figure style={{ margin: "0 auto 14px", width: "min(210px, 46vh, 100%)", transform: "rotate(-2deg)", boxShadow: "4px 6px 0 #75645455" }}>
                         {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img src={`/world/assets/artwork/${collected.id}-sleeve.svg`} alt={`${collected.title} by ${collected.artist} — record sleeve`} width={600} height={600} style={{ display: "block", width: "100%", height: "auto" }} />
+                        <img src={`/world/assets/records/${collected.cover}.webp`} alt={`${collected.title} by ${collected.artist} — record sleeve`} width={400} height={400} style={{ display: "block", width: "100%", height: "auto" }} />
                       </figure>
                     )}
                     {snapshot.dialogue?.speaker === "In the crate" && !collected && snapshot.dialogue?.text.startsWith("Old flyers") && (
@@ -678,6 +679,16 @@ export default function CrateQuestGame({ onComplete: finish, onExit: leave, acti
         )}
       </footer>
       <style jsx>{`
+        .set-cut {
+          display: grid;
+          grid-template-columns: 42px minmax(0, 1fr) auto;
+          align-items: center;
+          gap: 8px;
+          padding: 6px 0;
+          line-height: 1.4;
+          border-top: 1px dashed #a89675;
+        }
+        .set-cut:last-child { border-bottom: 1px dashed #a89675; }
         .quest-scroll {
           min-height: 0;
           overflow-y: auto;

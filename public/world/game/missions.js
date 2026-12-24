@@ -7,7 +7,7 @@
 
 import * as THREE from 'three'
 import { state, data, bus, clamp } from '../engine/state.js'
-import { surfaceHeight } from '../engine/ground-support.js'
+import { settleScooter, surfaceHeight } from '../engine/ground-support.js'
 import { firstCrateDig } from './crate-quest-core.js'
 import { powerSnapshot } from '../engine/city-power.js'
 import { endNight, forgetNight, initBlackout, nightOn, nightSnapshot, relayDone, startNight, stepNight, tailedAt } from './blackout.js'
@@ -393,6 +393,12 @@ function ensureLoaner(mission) {
   )
   if (!vehicle) return
   vehicle.missionId = mission.id
+  // Park both tires on B-Side's raised paving before the first riding tick.
+  if (vehicle.kind === 'scooter' && deps.collision) {
+    settleScooter(vehicle, deps.collision)
+    vehicle.mesh.position.y = vehicle.y
+    vehicle.mesh.rotation.set(vehicle.groundPitch, vehicle.yaw, 0, 'YXZ')
+  }
   // A job's own car stays where the job left it.
   vehicle.mesh.userData.gives = false
   deps.vehicles.push(vehicle)

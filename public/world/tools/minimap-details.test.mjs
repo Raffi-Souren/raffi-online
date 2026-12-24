@@ -332,6 +332,18 @@ test("indoors the map shows the room and its way out, never a street route throu
   setWaypoint({ x: 0, z: -4 }, "TAPE ROOM")
   assert.deepEqual(look("mainframe", 0, 45), ["49 M", "TAPE ROOM", false])
   assert.ok(words.includes("EXIT"))
+  const { missions } = JSON.parse(fs.readFileSync(new URL("../data/missions.json", import.meta.url), "utf8"))
+  const job = missions.find(m => m.id === "crate-dig")
+  Object.assign(state.mission, { active: job.id, data: job, collectedIndexes: [] })
+  assert.deepEqual(look("b-side", -3.7, -4.3), ["0 M", "BEA", false])
+  state.mission.collectedIndexes.push(0)
+  assert.deepEqual(look("b-side", 1.7, -6.9), ["0 M", "YARD", false])
+  assert.ok(words.includes("YARD") && words.includes("EXIT"))
+  state.mission.collectedIndexes.push(2)
+  assert.deepEqual(look("b-side", 0, 7.45), ["1 M", "EXIT", false])
+  state.mission.collectedIndexes.push(3, 1, 5, 4)
+  assert.deepEqual(look("b-side", -3.7, -4.3), ["0 M", "MIX", false])
+  state.mission.collectedIndexes = null
   Object.assign(state.mission, { active: null, data: null })
   state.interior = null
   setWaypoint(null)

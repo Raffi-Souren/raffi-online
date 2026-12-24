@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import test from 'node:test'
 import {
   B_SIDES, BEATS, CUT, HOLD, HOME, LOOP, MIX, PARTS, PART_NAMES, QUESTIONS, REEDS, TAKES, TRACE, cleanChain, createEcho, createMix, createReply,
-  createTrace, createTuner, cutAt, dropMix, emptyCrate, hearAnswer, instrumentsFor, isBreak, makeChain, makeCustomers, makeTakes, openJacket,
+  createTrace, createTuner, cutAt, dropMix, echoCue, emptyCrate, hearAnswer, instrumentsFor, isBreak, makeChain, makeCustomers, makeTakes, openJacket,
   partLoop, playReply, readCrate, stepEcho, stepMix, stepReply, stepTrace, stepTuner, takeFit, tapEcho, tipFor, toggleMix,
 } from '../game/dig-core.js'
 import { INSTRUMENTS, stepBeat } from '../game/set-time-song.js'
@@ -71,6 +71,39 @@ function exchange(play) {
   return { echo, events }
 }
 const played = (echo, late = 0) => echo.rounds[echo.round].map(([step, pad]) => [stepBeat(step) + late, pad])
+
+test('Otis counts down the last three beats of every call and cues play on the first kick', () => {
+  const echo = createEcho(BEATS, 3.7)
+  for (let round = 0; round < BEATS.length; round++) {
+    const start = echo.start
+    for (const [offset, cue] of [[-0.1, 'wait'], [0, 'listen'], [0.99, 'listen'], [1, 3], [2, 2], [3, 1], [3.81, 1], [4, 'play'], [7.99, 'play'], [8, 'wait']]) {
+      const beat = start + offset
+      stepEcho(echo, beat)
+      assert.equal(echoCue(echo, beat), cue, `round ${round}, beat ${offset}`)
+      if (offset === 3.81) assert.equal(tapEcho(echo, 0, beat)?.index, 0, 'early kick is still playable during 1')
+      if (offset === 4) for (const [step, pad] of BEATS[round].slice(1)) {
+        const at = beat + stepBeat(step)
+        stepEcho(echo, at)
+        assert.ok(tapEcho(echo, pad, at)?.tight)
+      }
+    }
+    stepEcho(echo, start + 8.25)
+  }
+  assert.ok(echo.done)
+  assert.equal(echoCue(echo, echo.start + 2), 'wait', 'no countdown after taking the drums')
+})
+
+test('Otis counts in retries from the loop clock even when a frame misses a beat', () => {
+  const echo = createEcho(BEATS, 0)
+  const start = echo.start
+  stepEcho(echo, start + 8.25)
+  assert.equal(echo.retries, 1)
+  assert.equal(echoCue(echo, start + 9), 'wait')
+  for (const [offset, cue] of [[13.2, 3], [15.4, 1], [16.05, 'play']]) {
+    stepEcho(echo, start + offset)
+    assert.equal(echoCue(echo, start + offset), cue)
+  }
+})
 
 test('Otis passes a bar played back in time, a little early or late, and asks again for a wrong one', () => {
   for (const late of [-0.15, 0, 0.2]) {
