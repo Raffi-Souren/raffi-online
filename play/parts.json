@@ -1,4 +1,0 @@
-[
- {"name": "doors", "run": "play/scenery.mjs looks 14 low doors\nplay/scenery.mjs looks 14 medium doors\nplay/scenery.mjs looks 21 medium doors\nplay/scenery.mjs looks 21 low doors"},
- {"name": "shootout", "run": "play/job.mjs shootout"}
-]
