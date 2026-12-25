@@ -12,7 +12,8 @@
 //   5. the "?" block level actually responds to touch (the view scrolls while running)
 //   6. Raffi World: start button fits, HUD controls do not overlap, no keyboard-only hints
 //      on touch, and nothing in the world draws above an open modal
-//   7. no first-party console errors or page errors
+//   7. on touch screens the Arcade start cards open at their title and never name keyboard keys
+//   8. no first-party console errors or page errors
 //
 // Usage (from the repo root, with a production server running):
 //   pnpm build && pnpm start --hostname 127.0.0.1 --port 3100 &
@@ -63,7 +64,7 @@ const TARGETS = [
   { id: "snake", card: "Snake", start: /^Start or pause game$/ },
   { id: "brickbreaker", card: "Brick Breaker", start: /^Start campaign$/, action: /^Launch/ },
   { id: "minesweeper", card: "Minesweeper", start: /^Row 1, column 1/, mustSee: /^Row 10, column 10/ },
-  { id: "borough-gp", arcade: true, card: "Borough Grand Prix", start: /^Start race$/, action: /^Gas$/ },
+  { id: "borough-gp", arcade: true, card: "Borough Grand Prix", start: /^(Start|Start race|Race Tess)$/, action: /^Gas$/ },
   { id: "overtime", arcade: true, card: "Overtime", start: /^Kick off$/, action: /^Jump$/ },
   { id: "block-party-brawl", arcade: true, card: "Block Party Brawl", start: /^Hit the street$/, action: /^Punch$/ },
   { id: "dockyard", arcade: true, card: "Super Mash Bros", start: /^Open the dock$/ },
@@ -196,6 +197,32 @@ async function runGame(page, cdp, profileName, target, touch, result) {
     : false
   const startVisible = !!startBox && rectOk({ ...startBox, left: startBox.x, top: startBox.y, right: startBox.x + startBox.width, bottom: startBox.y + startBox.height }, vw, vh) && startHit
   result.checks.push({ check: "start control visible without scrolling", pass: startVisible, detail: startBox ? `${Math.round(startBox.x)},${Math.round(startBox.y)} ${Math.round(startBox.width)}x${Math.round(startBox.height)} hit=${startHit}` : "not found" })
+
+  if (target.arcade && touch && startBox) {
+    const card = await start.evaluate((el) => {
+      const root = el.closest(".intro-card") ?? el.closest("[data-game]") ?? el.closest('[role="dialog"]')
+      // Read what is folded behind "How to play" as well. Each run of text stands alone.
+      const words = []
+      for (const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); walk.nextNode();) {
+        const parent = walk.currentNode.parentElement
+        if (parent.closest("button, script, style") || getComputedStyle(parent).display === "none") continue
+        words.push(walk.currentNode.textContent.trim())
+      }
+      const heading = [...root.querySelectorAll("h1, h2, h3")].find((h) => h.getClientRects().length)
+      const r = heading?.getBoundingClientRect()
+      let clear = !!r && r.top >= 0 && r.bottom <= innerHeight
+      for (let a = heading?.parentElement; a && clear; a = a.parentElement) {
+        if (!/(hidden|auto|scroll|clip)/.test(getComputedStyle(a).overflowY)) continue
+        const box = a.getBoundingClientRect()
+        clear = r.top >= box.top - 1 && r.bottom <= box.bottom + 1
+      }
+      // Dead Wax draws its title on the screen itself.
+      return { text: words.filter(Boolean).join(" · "), heading: heading?.textContent.trim() ?? "", clear: clear || (!heading && !el.closest(".intro-card")) }
+    })
+    const keys = card.text.match(/\b(WASD|Esc|Shift|Space|Enter)\b|(?:^|· )[A-Z](?: \/ [↑↓←→A-Z]+| [A-Z] \/ [↑↓←→ ]+)? · (?=punch|dodge|jump|steer|accelerate|brake|fire|pause|restart)/g) ?? []
+    result.checks.push({ check: "start card names no keyboard keys on touch", pass: keys.length === 0, detail: keys.join(" | ") })
+    result.checks.push({ check: "start card opens at its title", pass: card.clear, detail: card.heading || "no heading found" })
+  }
 
   if (target.mustSee) {
     const must = page.getByRole("button", { name: target.mustSee }).first()

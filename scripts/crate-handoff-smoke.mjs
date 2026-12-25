@@ -97,14 +97,19 @@ async function check(browser, touch) {
     const el = await canvas.elementHandle()
     await canvas.focus()
     for (const { axis, to } of route(await position(), target)) {
-      for (let attempt = 0; attempt < 4; attempt++) {
+      for (let attempt = 0; attempt < 10; attempt++) {
         const distance = to - (await position())[axis]
         if (Math.abs(distance) <= 0.18) break
         const key = axis === "x" ? (distance > 0 ? "ArrowRight" : "ArrowLeft") : distance > 0 ? "ArrowDown" : "ArrowUp"
-        await hold(page, key, () => page.waitForFunction(
-          ({ el, axis, to, sign }) => sign * (to - Number(el.dataset[axis])) < 0.11,
-          { el, axis, to, sign: Math.sign(distance) }, { timeout: 15_000 },
-        ))
+        // A slow machine walks the shop in slow motion, so a long aisle can outlast any fixed wait.
+        // Keep going while Raf is still getting closer. Fifteen seconds without a quarter tile is stuck.
+        const sign = Math.sign(distance)
+        await hold(page, key, async () => {
+          for (let left = sign * distance; left >= 0.11; left = sign * (to - (await position())[axis])) await page.waitForFunction(
+            ({ el, axis, to, sign, enough }) => sign * (to - Number(el.dataset[axis])) < enough,
+            { el, axis, to, sign, enough: Math.max(0.11, left - 0.25) }, { timeout: 15_000 },
+          )
+        })
       }
       assert.ok(Math.abs(to - (await position())[axis]) <= 0.18, "Missed turn on the way to " + id)
     }

@@ -30,7 +30,9 @@ import { startDrive, openNitro, stepDriveBonus } from './drive-bonus-core.js'
 
 // crashes.js listens in here once the city is up.
 let onContact = () => {}
-export function setCarContact(listener) { onContact = listener }
+let holds = () => true
+/** `solid` says whether a body stops a car at all (light-rides.js). */
+export function setCarContact(listener, solid = () => true) { onContact = listener; holds = solid }
 
 const WALK_SPEED = 2.8
 const PLAYER_RADIUS = 0.45
@@ -637,6 +639,8 @@ function updateDriving(dt, input, world, beatPhase = 0, traffic) {
   }
   // The gas pedal, for anything that listens to the car (a wrecked engine coughing).
   v.pedal = ctl.throttle
+  // And which way it is being pressed, for a car leaning on another (crashes).
+  v.push = ctl.throttle - ctl.brake
   const { car, people, bodies, incoming } = vehicleContacts(v)
   const handling = car ? damagedHandling(v) : v.handling
   const pedals = car ? damagedControls(ctl, handling) : ctl
@@ -715,7 +719,7 @@ function vehicleContacts(v) {
   const car = v.kind !== 'skateboard' && v.kind !== 'scooter'
   const people = []
   const bodies = car ? nearby.filter(body => {
-    if (body.tag !== 'pedestrian') return true
+    if (body.tag !== 'pedestrian') return holds(body)
     const actor = body.source.userData
     // Only live human actors react. Leave animals and inert rig colliders
     // (no resident, mission or patrol controller) in the solid pass.

@@ -3,6 +3,7 @@ import assert from "node:assert/strict"
 import fs from "node:fs/promises"
 import { chromium } from "playwright"
 import { ARCADE } from "../public/world/game/arcade-core.js"
+import { DRINKS, HOUSE_LIMIT, SIPS } from "../public/arcade/drinks.js"
 
 const base = process.env.RAFFI_APP_URL || "http://127.0.0.1:3100"
 const out = process.env.RAFFI_SMOKE_OUT || "/tmp/willow-arcade"
@@ -34,10 +35,22 @@ try {
     const action = label => world.getByRole("button", { name: label, exact: true })
     const press = label => phone ? action(label).tap() : action(label).click()
     const capture = tag => world.screenshot({ path: out + "/" + name + "-" + tag + ".png" })
-    const open = async () => {
-      await press("Arcade")
+    // From the street, or back from a game that was started in here.
+    const open = async (from = "Arcade") => {
+      await press(from)
       await action("Next cabinet").waitFor()
       assert.equal(await world.getByRole("button", { name: /^Play / }).count(), 6)
+    }
+    const card = world.locator('[data-bar-card="drink"]')
+    const full = card.locator('[data-left="true"]')
+    const order = async id => {
+      const drink = DRINKS.find(d => d.id === id)
+      await press(`Order ${drink.name}, ${drink.style}`)
+      return drink
+    }
+    const served = async words => {
+      await card.getByRole("status").filter({ hasText: words }).waitFor()
+      await full.nth(SIPS - 1).waitFor()
     }
     try {
       await page.goto(base + "/?app=blogroll", { waitUntil: "domcontentloaded" })
@@ -64,6 +77,35 @@ try {
       await press("Bar")
       await action("Show me").waitFor()
       await capture("bar")
+      // Three beers and three wines, each with its own machine. A sip is a quarter of the glass.
+      for (const kind of ["beer", "wine"]) assert.equal(await world.locator(`[data-drink-kind="${kind}"]`).count(), 3, kind)
+      const lager = await order("last-lap-lager")
+      await served(lager.note)
+      await capture("beer")
+      for (let left = SIPS - 1; left >= 0; left--) {
+        await press("Take a sip")
+        await card.locator(`[data-left="false"]`).nth(SIPS - 1 - left).waitFor()
+        assert.equal(await full.count(), left)
+      }
+      await card.getByText("All gone. Same again?").waitFor()
+      await order("extra-time")
+      await served("Orange wine")
+      const red = await order("test-pressing")
+      await served(red.note)
+      await capture("wine")
+      // The next strong one after the house limit is water.
+      assert.equal(HOUSE_LIMIT, 3)
+      await order("scrapheap-amber")
+      await served("On the house")
+      await order("test-pressing")
+      await served(red.note)
+      // The glass goes with you, and is still there after a game.
+      await press("Take it to Dead Wax")
+      await action("Start · Dead Wax").waitFor()
+      await action("Take a sip of Test Pressing").waitFor()
+      await capture("glass")
+      await press("Bar")
+      await action("Show me").waitFor()
       await press("Another pick")
       await press("Show me")
       await action("Start · Overtime").waitFor()
@@ -77,9 +119,15 @@ try {
       }
       await world.locator('[data-game="overtime"]').waitFor()
       await room.waitFor({ state: "detached" })
-      await open()
+      // The arrow leads back to the floor, beside the same machine.
+      await open("Back to the arcade")
       await action("Start · Overtime").waitFor()
       await press("Previous cabinet")
+      await action("Start · Borough Grand Prix").waitFor()
+      await press("Previous cabinet")
+      await action("Start · Dead Wax").waitFor()
+      await action("Take a sip of Test Pressing").waitFor()
+      await press("Next cabinet")
       await action("Start · Borough Grand Prix").waitFor()
       await press("Games")
       await press("Play Borough Grand Prix")
@@ -99,7 +147,7 @@ try {
       await press("Back to city")
       assert.ok(await city.evaluate((node, old) => node === old, original))
       assert.deepEqual(errors, [])
-      console.log(name, "passed cabinet controls, two game launches, return, context loss and retry")
+      console.log(name, "passed drinks, cabinet controls, two game launches, return, context loss and retry")
     } catch (err) {
       await page.screenshot({ path: out + "/" + name + "-failure.png" }).catch(() => {})
       console.error(errors)
@@ -107,6 +155,27 @@ try {
     } finally {
       await context.close()
     }
+  }
+  // The runs above ask for reduced motion, which serves at once. Watch one real pour too.
+  const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, reducedMotion: "no-preference" })
+  const page = await context.newPage()
+  page.setDefaultTimeout(90_000)
+  try {
+    await page.goto(base + "/?app=world&arcade=1&tier=performance", { waitUntil: "domcontentloaded" })
+    const world = page.locator('[data-window-id="world"][role="dialog"]')
+    await world.getByRole("button", { name: "Bar", exact: true }).click()
+    await world.getByRole("button", { name: /^Order Low Signal Haze/ }).click()
+    await world.getByText("Coming right up.").waitFor()
+    await page.screenshot({ path: out + "/pour.png" })
+    await world.getByRole("button", { name: "Take a sip", exact: true }).click()
+    await world.locator('[data-bar-card="drink"] [data-left="false"]').first().waitFor()
+    await page.screenshot({ path: out + "/sip.png" })
+    console.log("passed a pour and a sip in real time")
+  } catch (err) {
+    await page.screenshot({ path: out + "/pour-failure.png" }).catch(() => {})
+    throw err
+  } finally {
+    await context.close()
   }
 } finally {
   await browser.close()

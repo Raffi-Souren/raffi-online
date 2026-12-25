@@ -2047,6 +2047,11 @@ html {
 .news-sections::-webkit-scrollbar { display: none; }
 .news-story { border-radius: 3px; transition: background-color 1.2s ease; }
 .news-story[data-focused="true"] { background: #fff1c7; }
+/* On a touch screen the whole story opens it, not only the line in bold. */
+@media (pointer: coarse) {
+  .news-story { position: relative; }
+  .news-headline::after { content: ""; position: absolute; inset: 0; }
+}
 .welcome-headline:hover .welcome-headline-title { text-decoration: underline; }
 @media (prefers-reduced-motion: reduce) {
   .news-skeleton span { animation: none; }
@@ -2315,4 +2320,15 @@ button.raf-shell-chip:hover, a.raf-shell-chip:hover { border-color: var(--ibm-tu
 }
 @media (prefers-reduced-motion: reduce) {
   .raf-shell-runs span { animation: none; }
+}
+
+/* A study card is often found just as a game starts. On a touch screen the
+   lower corner is where the game keeps its buttons, so the note goes up top. */
+.lecture-notice { right: 10px; bottom: calc(54px + env(safe-area-inset-bottom)); }
+@media (pointer: coarse) {
+  .lecture-notice {
+    inset: calc(8px + env(safe-area-inset-top)) auto auto 50%;
+    width: max-content;
+    transform: translateX(-50%);
+  }
 }

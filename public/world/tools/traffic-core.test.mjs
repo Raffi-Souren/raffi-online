@@ -314,3 +314,22 @@ test('a beaten car limps along, and a wrecked one stays where it stopped', () =>
   for (let i = 0; i < 80; i++) stepTraffic(fleet, cfg, 0.05)
   assert.deepEqual([car.active, car.abandoned, car.speed], [false, true, 0])
 })
+
+test('a stopped car leaned on at walking pace rolls while you push, then carries on', () => {
+  const fleet = longStraight('lean'), car = fleet.cars[0]
+  const ahead = { id: 'walker', x: car.x + Math.sin(car.yaw) * 9, z: car.z + Math.cos(car.yaw) * 9, radius: 0.45, type: 'pedestrian' }
+  for (let i = 0; i < 200; i++) stepTraffic(fleet, cfg, 0.05, [ahead])
+  assert.equal(car.speed, 0, 'waiting for somebody to cross')
+  const from = { x: car.x, z: car.z }, side = { x: Math.cos(car.yaw), z: -Math.sin(car.yaw) }
+  // What crashes.js asks for on each tick of a long push (leanOnCar).
+  for (let i = 0; i < 180; i++) {
+    const going = car.shove ? car.shove.vx * side.x + car.shove.vz * side.z : 0
+    if (going < 1.18) shoveTrafficCar(fleet, car.id, side.x * (1.2 - going), side.z * (1.2 - going), 0, 'you')
+    stepTraffic(fleet, cfg, 1 / 60, [ahead])
+  }
+  const moved = Math.hypot(car.x - from.x, car.z - from.z)
+  assert.ok(moved > 2.5 && moved < 4, `it moved ${moved.toFixed(2)} m`)
+  assert.ok(!fleet.knocks?.length, 'a push damages nothing')
+  for (let i = 0; i < 40; i++) stepTraffic(fleet, cfg, 0.05, [ahead])
+  assert.ok(!car.shove, 'and it settles')
+})

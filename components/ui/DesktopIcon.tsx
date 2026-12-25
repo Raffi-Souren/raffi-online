@@ -71,6 +71,7 @@ export default function DesktopIcon({ icon, label, description, onClick }: Deskt
             alt=""
             width={48}
             height={48}
+            priority
             draggable={false}
             style={{
               width: '48px',

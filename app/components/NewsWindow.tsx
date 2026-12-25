@@ -200,7 +200,7 @@ export default function NewsWindow({ isOpen, onClose, focusStory, scoresRequest,
                 type="button"
                 aria-pressed={on}
                 onClick={() => setLane(entry.id)}
-                className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
+                className="tap-target focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
                 style={{ display: "inline-flex", alignItems: "center", gap: 6, flexShrink: 0, minHeight: 36, padding: "0 12px", borderRadius: 18, border: `1px solid ${on ? "#14181e" : "#d6d0c2"}`, background: on ? "#14181e" : "#ffffff", color: on ? "#ffffff" : "#2a2f36", fontSize: 12, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" }}
               >
                 {entry.id !== "all" && <span aria-hidden="true" style={{ width: 7, height: 7, borderRadius: "50%", background: entry.color }} />}
@@ -215,7 +215,7 @@ export default function NewsWindow({ isOpen, onClose, focusStory, scoresRequest,
             aria-label={gameOn ? "Scores, a game is on" : "Scores"}
             data-news-scores-tab="true"
             onClick={() => setLane("scores")}
-            className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
+            className="tap-target focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
             style={{ display: "inline-flex", alignItems: "center", gap: 6, flexShrink: 0, minHeight: 36, padding: "0 12px", borderRadius: 18, border: `1px solid ${lane === "scores" ? "#14181e" : "#d6d0c2"}`, background: lane === "scores" ? "#14181e" : "#ffffff", color: lane === "scores" ? "#ffffff" : "#2a2f36", fontSize: 12, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" }}
           >
             {gameOn ? <span className="scores-live-dot" aria-hidden="true" /> : <span aria-hidden="true" style={{ width: 7, height: 7, borderRadius: "50%", background: "#e09a00" }} />}

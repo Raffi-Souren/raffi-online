@@ -126,7 +126,7 @@ export default function MinesweeperGame() {
       const bottom = Math.min(window.innerHeight, scroller ? scroller.getBoundingClientRect().bottom : window.innerHeight)
       const top = root.getBoundingClientRect().top + (scroller?.scrollTop ?? 0)
       const width = scroller ? scroller.clientWidth : window.innerWidth
-      const room = bottom - top - 12 - 1 // the side layout's 6px padding and a pixel of slack
+      const room = bottom - top - 2 // the side layout's padding: on a small phone every pixel is a bigger cell
       // Stacked, the board (as wide as the window allows, at most 460px) sits under
       // about 170px of padding and controls.
       const stacked = Math.min(460, width - 24) + 170
@@ -437,7 +437,7 @@ export default function MinesweeperGame() {
           maxWidth: largeCells ? undefined : 460,
           margin: "0 auto",
           minWidth: sideFit ? 0 : 260,
-          border: "3px solid #475569",
+          border: `${sideFit ? 2 : 3}px solid #475569`,
           background: "#94a3b8",
           gap: 1,
         }}
@@ -539,7 +539,7 @@ export default function MinesweeperGame() {
   )
 
   return (
-    <div ref={rootRef} className="max-w-full" style={{ padding: sideFit ? "6px 12px" : 12, maxHeight: "100%", overflow: "auto", color: "#1e293b", background: "#e5e7eb" }}>
+    <div ref={rootRef} className="max-w-full" style={{ padding: sideFit ? "2px 12px 0" : 12, maxHeight: "100%", overflow: "auto", color: "#1e293b", background: "#e5e7eb" }}>
       {sideFit ? (
         <div style={{ display: "flex", gap: 14, alignItems: "flex-start" }}>
           <div style={{ flex: "0 1 260px", minWidth: 200 }}>

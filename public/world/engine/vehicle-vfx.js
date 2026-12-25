@@ -79,11 +79,11 @@ export function createVehicleVfx(scene) {
       if (enhanced && v.slip > .5) {
         smoke -= dt
         if (smoke <= 0) {
-          smoke += .05
+          smoke += THREE.MathUtils.clamp(.8 / Math.abs(v.speed), .03, .05) // as thick at speed
           for (let side = -1; side <= 1; side += 2) {
             const vx = next.cos * side, vz = -next.sin * side
             emitParticle(next.x + vx * next.track, (v.y || 0) + .16, next.z + vz * next.track,
-              vx, .8, vz, 0xb7b6b8, .45 + v.slip * .65, .63, 0)
+              vx, .7, vz, 0xb7b6b8, .55 + v.slip * .5, .8, 0, v.y || 0)
           }
         }
       }

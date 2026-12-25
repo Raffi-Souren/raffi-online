@@ -4,7 +4,8 @@
  * Graphics smoke: every tier renders with no WebGL or three.js complaint,
  * with the passes it promises (FXAA where there is no MSAA, wide bloom, AO
  * on High and Ultra, soft cascaded shadows), and a picture that is not
- * blank, switching between them live as the pause menu does. Auto mode
+ * blank, switching between them live as the pause menu does. One broken
+ * pixel never spreads through the glow. Auto mode
  * recognises a software GPU and stays light, and its
  * governor lowers the render resolution under slow frames (with sharpening
  * to match) and restores it when frames recover. Each World runs in its own
@@ -339,6 +340,39 @@ try {
     const expected = ['bowl night', 'barber dusk', 'barber dusk', 'bowl ' + station]
     if (String(walk) !== String(expected)) problems.push('the light on a walk was ' + JSON.stringify({ walk, expected }))
     problems.push(...tiered.complaints.slice(seen))
+  }
+  // A pixel that shaded to NaN or infinity must stay one pixel. The glow used
+  // to carry it down its levels and back up as a black octagon in the street.
+  {
+    report.broken = await tiered.page.evaluate(async () => {
+      const [THREE, { createPostPass }] = await Promise.all([import('three'), import('/world/engine/post.js')])
+      const { renderer } = window.__GFX__.gfx, gl = renderer.getContext()
+      const w = 320, h = 180, { drawingBufferWidth: W, drawingBufferHeight: H } = gl
+      const post = createPostPass({ hdr: true, bloom: true }), changed = {}
+      let whole = null
+      post.setInternalSize(w, h)
+      // Half floats: a grey field, with one pixel of it swapped in the middle.
+      for (const [name, bits] of [['none', 0x3800], ['nan', 0x7e00], ['infinity', 0x7c00]]) {
+        const pixels = new Uint16Array(w * h * 4).fill(0x3800), middle = (h / 2 * w + w / 2) * 4
+        pixels.fill(bits, middle, middle + 3)
+        const texture = new THREE.DataTexture(pixels, w, h, THREE.RGBAFormat, THREE.HalfFloatType)
+        texture.minFilter = texture.magFilter = THREE.LinearFilter
+        texture.needsUpdate = true
+        post.render(renderer, { texture, width: w, height: h })
+        renderer.setRenderTarget(null)
+        const seen = new Uint8Array(W * H * 4)
+        gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, seen)
+        whole ||= seen
+        let n = 0
+        for (let i = 0; i < seen.length; i += 4) if (Math.abs(seen[i] + seen[i + 1] + seen[i + 2] - whole[i] - whole[i + 1] - whole[i + 2]) > 36) n++
+        changed[name] = n / (W * H)
+        texture.dispose()
+      }
+      post.dispose()
+      return { ...changed, grey: whole.slice((H / 2 * W + W / 4 | 0) * 4, (H / 2 * W + W / 4 | 0) * 4 + 3).join() }
+    })
+    const { nan, infinity, grey } = report.broken
+    if (nan > 0.002 || infinity > 0.002 || !(parseInt(grey) > 40)) problems.push('a broken pixel spread through the glow · ' + JSON.stringify(report.broken))
   }
   await tiered.context.close()
 

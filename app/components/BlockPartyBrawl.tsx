@@ -500,7 +500,7 @@ export default function BlockPartyBrawl() {
                   <div>Grab health drops. Follow the arrows between blocks.</div>
                   <div>
                     {touch
-                      ? "Hold Punch for combos. Pause to switch between stick and arrows."
+                      ? "Hold Punch for combos. Choose stick or arrows below. Pause to switch."
                       : "Hold J for punch combos. Esc pauses; R restarts."}
                   </div>
                 </HowToPlay>

@@ -7,8 +7,10 @@ data.dialogue = JSON.parse(fs.readFileSync(new URL('../data/dialogue.json', impo
 const { initDialogue, queueDialogue, updateDialogue, advanceDialogue, dismissDialogue, clearPassingDialogue, isDialogueBlocking, isDialogueActive } = await import('../game/dialogue.js')
 
 const classes = new Set()
+/** The browser reporting that the box has faded, in or out. */
+let faded = null
 const els = {
-  root: { classList: { add: (...c) => c.forEach((x) => classes.add(x)), remove: (...c) => c.forEach((x) => classes.delete(x)), toggle: (c, on) => (on ? classes.add(c) : classes.delete(c)) }, style: { setProperty() {} } },
+  root: { addEventListener: (type, fn) => { if (type === 'transitionend') faded = (propertyName = 'opacity') => fn({ target: els.root, propertyName }) }, classList: { add: (...c) => c.forEach((x) => classes.add(x)), remove: (...c) => c.forEach((x) => classes.delete(x)), toggle: (c, on) => (on ? classes.add(c) : classes.delete(c)) }, style: { setProperty() {} } },
   kicker: { textContent: '' }, speaker: { textContent: '' }, text: { textContent: '' },
   next: { classList: { add() {}, remove() {} }, hidden: true, addEventListener() {} },
 }
@@ -72,6 +74,45 @@ test('a passing line is a subtitle that leaves within a few seconds', () => {
   queueDialogue([{ text: 'Read me' }], { blocking: true })
   showing()
   assert.equal(classes.has('caption'), false, 'a line to read lost its box')
+})
+
+test('a line keeps its look and its words while it fades, then clears', () => {
+  queueDialogue([{ text: 'Too hot. Half the tip.', delivery: 'call' }])
+  assert.equal(showing(), 'Too hot. Half the tip.')
+  for (let t = 0; t < 10 && isDialogueActive(); t += 0.02) updateDialogue(0.02)
+  assert.equal(classes.has('show'), false)
+  // Stripped at once, the subtitle flashed as the big empty briefing card.
+  assert.ok(classes.has('caption') && classes.has('call'), 'the box changed shape on its way out')
+  assert.equal(els.text.textContent, 'Too hot. Half the tip.')
+  // A slow machine paints the fade long after the game's clock says it is over.
+  runFor(0.4)
+  faded('transform')
+  assert.ok(classes.has('caption'), 'the box changed shape halfway out')
+  faded()
+  assert.equal(els.text.textContent, '', 'hidden words were left for a screen reader')
+  assert.equal(classes.has('caption') || classes.has('call'), false)
+  // The next line never waits for a fade to finish.
+  queueDialogue([{ text: 'Go' }]); for (let t = 0; t < 10 && isDialogueActive(); t += 0.02) updateDialogue(0.02)
+  queueDialogue([{ text: 'Read me' }], { blocking: true })
+  assert.equal(showing(), 'Read me')
+  faded() // the end of the fade in
+  runFor(2)
+  assert.equal(els.text.textContent, 'Read me')
+  // A browser that never says so still ends up with a clean box.
+  advanceDialogue()
+  runFor(1.2)
+  assert.equal(els.text.textContent, '')
+})
+
+test('a drill opens on a clean screen: no words stay behind while the street stands still', () => {
+  queueDialogue([{ text: 'Raf. Follow the blue arrows.' }])
+  showing()
+  clearPassingDialogue()
+  // The drill's own screen stops the street clock, so no fade will finish.
+  assert.equal(els.text.textContent, '')
+  assert.equal(classes.has('show'), false)
+  assert.ok(classes.has('caption'), 'the strip turned into the big card on its way out')
+  runFor(0.4)
 })
 
 test('a line to read takes over from a passing call at once, and the call still does its job', () => {

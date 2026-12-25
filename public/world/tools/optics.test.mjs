@@ -77,3 +77,19 @@ test('the existing output pass follows the active camera, available depth and li
     assert.deepEqual(draw(new THREE.OrthographicCamera()), [0, 0, 0, 0])
   } finally { post.dispose(); scene.dispose(); noDepth.dispose() }
 })
+
+test('no blur ever reads the raw scene, so one broken pixel cannot spread into a black hole', async () => {
+  const { readFileSync } = await import('node:fs')
+  const source = file => readFileSync(new URL('../engine/' + file, import.meta.url), 'utf8')
+  const post = source('post.js')
+  const passes = {
+    output: post.match(/const FRAG = [\s\S]*?\n`\n/)[0], glow: post.match(/const BLOOM_DOWN = [\s\S]*?\n`\n/)[0], lens: source('optics.js'),
+  }
+  for (const [name, glsl] of Object.entries(passes)) {
+    const reads = glsl.match(/\w*\(?texture2D\(tDiffuse/g)
+    assert.ok(reads?.length, name)
+    for (const read of reads) assert.equal(read, 'finite(texture2D(tDiffuse', name)
+  }
+  assert.match(passes.glow, /\$\{FINITE\}/)
+  assert.match(passes.output, /\$\{FINITE\}/)
+})

@@ -5,7 +5,7 @@ import * as THREE from 'three'
 import { driveFov, driveFrame } from '../engine/drive-camera-core.js'
 import { createFixedClock } from '../engine/fixed-step.js'
 import { integrateCar } from '../engine/handling-core.js'
-import { drawParticles } from '../engine/impact-particles.js'
+import { drawParticles, emitParticle, smokeLight } from '../engine/impact-particles.js'
 import { createVehicleVfx } from '../engine/vehicle-vfx.js'
 import { startDrive, openNitro, stepDriveBonus } from '../game/drive-bonus-core.js'
 
@@ -163,4 +163,21 @@ test('a boosted slide uses one fading rubber ribbon and one shared particle batc
   assert.equal(rubber.visible, false)
   drawParticles(scene, dt, 'performance', true)
   assert.equal(dust.visible, false)
+})
+
+test('tyre smoke takes the light of the street, and knows the ground it leaves', () => {
+  const scene = new THREE.Scene(), white = { color: new THREE.Color('white'), groundColor: new THREE.Color('white') }
+  const under = (sun, sky) => smokeLight({ sun: { ...white, intensity: sun }, hemi: { ...white, intensity: sky } }).clone()
+  const noon = under(3.8, 1.05), night = under(.7, .82)
+  assert.ok(night.r > .1 && night.r < noon.r * .5, 'white smoke on a dark street')
+  drawParticles(scene, dt, 'performance', true)
+  emitParticle(0, 3.2, 0, 0, .7, 0, 0xb7b6b8, 1, .8, 0, 3)
+  emitParticle(1, 3.2, 0, 0, .7, 0, 0xb7b6b8, 1, .8, 0, 3)
+  emitParticle(2, 3.2, 0, 0, .7, 0, 0xffedac, 1, .8, 12)
+  const inks = (light) => { drawParticles(scene, dt, 'high', true, light); const { ink, puff } = scene.getObjectByName('vehicle:road-dust').geometry.attributes; return [0, 1, 2].map((i) => ({ r: ink.getX(i), floor: puff.getX(i), shape: puff.getY(i) })) }
+  const [day, dark] = [inks(noon), inks(night)]
+  for (const i of [0, 1]) { assert.ok(dark[i].r < day[i].r * .5); assert.equal(dark[i].floor, 3) }
+  assert.notEqual(dark[0].shape, dark[1].shape, 'every puff the same ball')
+  assert.equal(dark[2].r, day[2].r, 'a spark makes its own light')
+  assert.equal(dark[2].shape, 0)
 })

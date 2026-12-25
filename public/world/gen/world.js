@@ -17,6 +17,7 @@ import { buildBrownstoneRow, buildBrooklynBlock, buildMusicVenue } from './brook
 import { buildPromenadeBridge } from './promenade-bridge.js'
 import { buildLanding } from './landing.js'
 import { buildShopRow } from './odettes.js'
+import { buildLobbyRow } from './lobbies.js'
 import { buildFulton, buildShopWindow } from './fulton.js'
 import { buildShoreline, buildWaterfront, promenadeInlet } from './shoreline.js'
 import { buildLookout } from './lookout.js'
@@ -277,6 +278,7 @@ export function buildLandmarks(set, atlas, propsData, world, districtId) {
         colliders.push(...buildShopRow(set, atlas, propsData, lm))
         break
 
+
       case 'brownstone-hero': {
         colliders.push(...buildBrownstoneRow(set, atlas, lm.row || {
           x: lm.at.x, z: lm.at.z, count: 4, depth: 22,
@@ -386,6 +388,11 @@ export function buildDistrict(district, ctx) {
 
   colliders.push(...placeStreetFurniture(set, atlas, data.props, district, ctx.graph, data.blocks, data.world))
   colliders.push(...buildLandmarks(set, atlas, data.props, data.world, district.id))
+  // Rows of houses with an address in them. They are street rather than landmark, so
+  // they answer to a triangle cap of their own (tools/lobbies.test.mjs).
+  for (const row of data.world.landmarks) {
+    if (row.type === 'lobby-row' && row.district === district.id) colliders.push(...buildLobbyRow(set, atlas, data.props, row))
+  }
 
   // Reply All Repaint shops.
   const rngShop = makeRng('repaint:' + district.id)

@@ -35,7 +35,7 @@ import { PROP_REACTIONS, feelSnapshot, feelState, setFeelIntensity, updateFeel, 
 import { bumpReaction, landJab, scrapLine, startScrap, temperament } from '../game/scrap-core.js'
 import { KNOCKDOWN, knockdownLine, shouldKnockDown, startKnockdown, knockdownEnds } from '../game/knockdown-core.js'
 import { updatePropWobble } from './prop-wobble.js'
-import { impactDust, drawParticles } from './impact-particles.js'
+import { impactDust, drawParticles, smokeLight } from './impact-particles.js'
 import { initWreckBits, updateWreckBits, wreckBitCount } from './wreck-bits.js'
 import { foundTapes, initTapes, tapesSnapshot, updateTapes } from '../game/tapes.js'
 import { dialStops, nextStop } from '../game/tapes-core.js'
@@ -64,7 +64,7 @@ import {
 } from '../game/dialogue.js'
 import {
   initMissions, updateMissions, finaleOpen, dismissFinale, missionContext, patchContext, practicePatch, penaltyContext, rehearse, startMission,
-  focusFirstMission, pointToMission, missionSnapshot, startMissionById, confirmMissionBriefing,
+  focusFirstMission, nextReceiver, pointToMission, missionSnapshot, startMissionById, confirmMissionBriefing,
   missionWantsAction, missionActionLabel, noteMissionKick, noteAimLane,
   completeCrateQuest, failMissionForArrest, leaveMissionRoom, stationOpen, workContext, askForWork,
 } from '../game/missions.js'
@@ -82,7 +82,8 @@ import { initRegulars, regularContext, regularsSnapshot, takeOffer, talkToRegula
 import { initSideActivities, updateSideActivities, sideActivityOpen } from '../game/side-activities.js'
 import { startConversation } from '../game/neighbor-chat.js'
 import { soundHorn, neighborContext, bumpAside } from '../game/npc-sim.js'
-import { beatenCars, carContact, corneringLoad, crashSnapshot, initCrashes, settleContact, updateCrashes } from '../game/crashes.js'
+import { beatenCars, carContact, corneringLoad, crashSnapshot, initCrashes, leanOnCar, settleContact, updateCrashes } from '../game/crashes.js'
+import { holdsCar, initLightRides, pushLight, updateLightRides } from '../game/light-rides.js'
 import { initTraffic, updateTraffic, updateTrafficCabins, trafficSnapshot } from '../game/traffic.js'
 import { prepareDriver, beginDriverHandoff } from './driver-handoff.js'
 import { CRATE_QUEST_MESSAGE, crateQuestContext, isCrateQuestReturn } from '../game/crate-quest-core.js'
@@ -112,6 +113,7 @@ import { initLastRecord, raceCabinetContext, lastRecordContext, openFlyerTag, is
 import { initArcade } from '../game/arcade.js'
 import { initNewsstand, newsstandContext, updateNewsstand } from '../game/newsstand.js'
 import { initOdettes, odettesSnapshot, stepOdettes } from '../game/odettes.js'
+import { handoffsSnapshot, initHandoffs, stepHandoffs } from '../game/handoffs.js'
 import { initStorefronts, updateStorefronts, storefrontContext, storefrontsSnapshot } from '../game/storefronts.js'
 import { initShops, shopContext, openShop, hideShop, isShopOpen, updateShops, shopsSnapshot } from '../game/shops.js'
 import { initUpstate, rideTrain, digContext, dig, upstateSnapshot } from '../game/upstate.js'
@@ -1159,11 +1161,14 @@ async function boot() {
     resetClock: () => { endArrivalFlight(); resetFrameClock() },
   })
   initCrashes({ scene: gfx.scene, collision, vehicles: world.vehicles })
+  initLightRides({ scene: gfx.scene, collision, vehicles: world.vehicles })
   setCarContact((v, dt) => {
     carContact(v, v === player.vehicle ? 'player' : 'loose')
     settleContact(v)
     corneringLoad(v, dt)
-  })
+    pushLight(v, dt)
+    leanOnCar(v, dt)
+  }, holdsCar)
   initTraffic({ scene: gfx.scene, materials, atlas, graph: world.graph, collision, vehicles: world.vehicles })
 
   setBoot(0.94, 'setting up the menus…')
@@ -1291,6 +1296,7 @@ async function boot() {
     onStart: startMissionPresentation,
   })
   initOdettes({ scene: gfx.scene, root: world.cityRoot, materials, atlas, small: device.mobile, completed: () => missionSnapshot().completed })
+  initHandoffs({ scene: gfx.scene, root: world.cityRoot, small: device.mobile, next: nextReceiver })
   initPursuit({
     scene: gfx.scene,
     materials,
@@ -1464,6 +1470,7 @@ async function boot() {
     confirmMissionBriefing,
     missionSnapshot,
     odettesSnapshot,
+    handoffsSnapshot,
     enterInterior,
     exitInterior,
     interiorSnapshot,
@@ -1888,7 +1895,8 @@ function loop(now) {
     els.exit?.classList.toggle('hidden', state.mode !== 'vehicle' || (device.touch && rideSpeed > 0.8))
     els.handbrake?.classList.toggle('hidden',state.mode !== 'vehicle' || player.vehicle?.riderVisible || dialogueBlocking)
     els.touchRoot?.classList.toggle('mounted', state.mode === 'vehicle')
-    els.touchRoot?.classList.toggle('dialogue', dialogueBlocking)
+    // The phone's call card. A computer keeps the full box and its Continue button.
+    els.touchRoot?.classList.toggle('dialogue', device.touch && dialogueBlocking)
     // Touch offers EXIT only at a stop. On a keyboard the exit
     // key shows when you get in and whenever you stop, so a ride is never a
     // trap, but it does not ride along on screen for the whole drive. It goes
@@ -2038,7 +2046,7 @@ function loop(now) {
       if (stationOpen()) return false
       if (!world.transitBusy) updateCompliance(dt)
       if (!world.transitBusy) updateCarDamage(dt)
-      if (!world.transitBusy && !state.interior) { updatePursuit(dt); updateCrashes(dt) }
+      if (!world.transitBusy && !state.interior) { updatePursuit(dt); updateCrashes(dt); updateLightRides(dt); stepHandoffs(dt) }
 
       // Ambient NPCs + replay buffers / ghosts (signature mechanic).
       updateReplay(dt, {
@@ -2110,7 +2118,7 @@ function loop(now) {
     const tier = getQuality().tier
     updateLoftScene(tier)
     if (!state.paused && !state.interior) updateWreckBits(dt)
-    if (!state.paused) drawParticles(gfx.scene, dt, tier, !cam.reducedMotion && feelState.intensity > 0 && !state.interior)
+    if (!state.paused) drawParticles(gfx.scene, dt, tier, !cam.reducedMotion && feelState.intensity > 0 && !state.interior, smokeLight(gfx.lighting))
     if (tier !== presentationTier) {
       presentationTier = tier
       void nearCharacters?.setQuality(tier).catch(() => toast('Nearby character detail could not load. Street activity continues.', 4))

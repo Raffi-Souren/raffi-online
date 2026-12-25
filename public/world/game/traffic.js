@@ -86,12 +86,14 @@ function obstacles() {
  * shoved out of its lane, limps on if it still can, and leans on the horn.
  */
 function hire(car, ride) {
-  ride.mesh.userData.struck = (blow, hitter) => {
+  ride.mesh.userData.struck = (blow, hitter, by) => {
+    // A long push is one complaint, not one per tick.
+    const nagged = by === 'push' && car.shove
     car.limp = limp(ride.damage)
     shoveTrafficCar(fleet, car.id, blow.push.x, blow.push.z, blow.spin, rideId(hitter))
     ride.mesh.userData.vx = car.shove?.vx || 0
     ride.mesh.userData.vz = car.shove?.vz || 0
-    if (car.limp && !car.automatic) soon(.45 + car.index % 5 * .12, { id: 'car-horn', x: car.x, z: car.z, reach: 80 })
+    if (car.limp && !car.automatic && !nagged) soon(.45 + car.index % 5 * .12, { id: 'car-horn', x: car.x, z: car.z, reach: 80 })
   }
 }
 function letGo(ride) {

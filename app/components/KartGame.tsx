@@ -41,6 +41,7 @@ import { TESS_CRATE } from "@/public/world/game/last-record-core"
 import { FEATURED_RAFS_CRATE } from "@/data/audio-library"
 import { useAudio } from "../context/AudioContext"
 import ScoreEntry from "./ScoreEntry"
+import HowToPlay from "../../components/ui/HowToPlay"
 import GameJoystick from "../../components/ui/GameJoystick"
 import GameControlChoice, { useGameControlMode } from "../../components/ui/GameControlChoice"
 import { useTouchControls } from "../../components/ui/useTouchControls"
@@ -216,9 +217,11 @@ export interface KartGameProps {
   onResult?: (result: SprintResult) => void
   /** Back to the exact spot in the city. */
   onExit?: () => void
+  /** Names the place `onExit` goes to. */
+  exitLabel?: string
 }
 
-export default function KartGame({ challenge = null, onResult, onExit }: KartGameProps) {
+export default function KartGame({ challenge = null, onResult, onExit, exitLabel = "Back to the block" }: KartGameProps) {
   const { active } = useWindowActivity()
   const { playTrack, currentTrack } = useAudio()
   const [landscape, setLandscape] = useState(false)
@@ -1109,7 +1112,7 @@ export default function KartGame({ challenge = null, onResult, onExit }: KartGam
 
         {sprint && overlay && !error && (
           <div style={{ position: "absolute", inset: 0, overflowY: "auto", overscrollBehavior: "contain", padding: 12, background: "#0d0a08a8", display: "flex" }}>
-            <div style={{ width: "min(100%, 420px)", margin: "auto", background: PANEL, border: `2px solid ${status === "finished" && finish?.won ? ORANGE : LINE}`, borderRadius: 12, boxShadow: "0 10px 0 #0006", textAlign: "center", padding: "clamp(14px, 3vh, 24px) clamp(14px, 3vw, 24px)" }}>
+            <div className="intro-card" style={{ width: "min(100%, 420px)", margin: "auto", background: PANEL, border: `2px solid ${status === "finished" && finish?.won ? ORANGE : LINE}`, borderRadius: 12, boxShadow: "0 10px 0 #0006", textAlign: "center", padding: "clamp(14px, 3vh, 24px) clamp(14px, 3vw, 24px)" }}>
               {status === "paused" ? (
                 <>
                   <h2 style={{ fontWeight: 900, fontSize: "clamp(24px, 4vw, 32px)", margin: "0 0 8px" }}>Pit stop.</h2>
@@ -1178,7 +1181,7 @@ export default function KartGame({ challenge = null, onResult, onExit }: KartGam
                   )}
                   {stakeChooser(stake ? "Next race for" : "")}
                   {challenge && !crate.length && finish.won && <p style={{ fontSize: 12, color: MUTED, margin: "0 0 10px" }}>Tess is out of records. Race her for the time.</p>}
-                  <div style={{ display: "flex", gap: 8, justifyContent: "center", flexWrap: "wrap" }}>
+                  <div className="intro-card-action" style={{ display: "flex", gap: 8, justifyContent: "center", flexWrap: "wrap", background: PANEL, paddingBlock: 4 }}>
                     <button type="button" autoFocus onClick={start} style={primaryButton} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-orange-400">
                       <RotateCcw size={17} /> {finish.won ? "Race again" : "Rematch"}
                     </button>
@@ -1187,18 +1190,18 @@ export default function KartGame({ challenge = null, onResult, onExit }: KartGam
                     </button>
                     {onExit && (
                       <button type="button" onClick={onExit} style={{ ...darkButton, minHeight: 48 }} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-400">
-                        <MapPin size={16} /> Back to the block
+                        <MapPin size={16} /> {exitLabel}
                       </button>
                     )}
                   </div>
                   <p style={{ fontSize: 11, color: MUTED, margin: "10px 0 0" }}>
-                    {touch ? "" : `R races again${onExit ? " · Esc back to the block" : ""} · `}
+                    {touch ? "" : `R races again${onExit ? ` · Esc ${exitLabel.toLowerCase()}` : ""} · `}
                     <button type="button" onClick={() => switchMode("circuit")} style={{ ...linkButton, padding: "0 2px", minHeight: 0, fontSize: 11 }}>Three-lap circuit</button>
                   </p>
                 </>
               ) : (
                 <>
-                  <Flag size={24} style={{ margin: "0 auto 6px", color: ORANGE }} aria-hidden />
+                  <Flag size={24} className="intro-card-decor" style={{ margin: "0 auto 6px", color: ORANGE }} aria-hidden />
                   <h2 style={{ fontWeight: 900, fontSize: "clamp(24px, 4.5vw, 32px)", lineHeight: 1.05, letterSpacing: "-.02em", margin: "0 0 8px" }}>
                     {challenge ? (stakeRecord ? "Race Tess for the last copy." : "Race Tess for the time.") : "Waterfront sprint."}
                   </h2>
@@ -1209,14 +1212,14 @@ export default function KartGame({ challenge = null, onResult, onExit }: KartGam
                         : "Practice against Tess. She races for records at the Crib Garage cabinet on Willow Place."}
                   </p>
                   {stakeChooser("Race her for")}
-                  <div style={{ textAlign: "left", fontSize: 12, padding: "9px 12px", background: "#1b2027", borderRadius: 6, lineHeight: 1.7, margin: "0 0 14px" }}>
+                  <HowToPlay style={{ textAlign: "left", fontSize: 12, padding: "9px 12px", background: "#1b2027", borderRadius: 6, lineHeight: 1.7, margin: "0 0 10px" }}>
                     <div><strong>The pier:</strong> drift the inside, or swing wide over the vinyl.</div>
                     <div><strong>The bridge:</strong> sit in Tess’s wake until it glows white, then swing out.</div>
                     <div style={{ color: MUTED }}>
                       {touch ? "Hold Gas, steer, and hold Drift through corners." : "↑ gas · ↓ brake · ← → steer · Shift drift · P pause"}
                     </div>
-                  </div>
-                  <div style={{ display: "flex", gap: 8, justifyContent: "center", flexWrap: "wrap" }}>
+                  </HowToPlay>
+                  <div className="intro-card-action" style={{ display: "flex", gap: 8, justifyContent: "center", flexWrap: "wrap", background: PANEL, paddingBlock: 4 }}>
                     <button type="button" autoFocus onClick={start} style={primaryButton} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-orange-400">
                       <Play size={17} fill="currentColor" /> {challenge ? "Race Tess" : "Start"}
                     </button>
@@ -1225,7 +1228,7 @@ export default function KartGame({ challenge = null, onResult, onExit }: KartGam
                     </button>
                     {onExit && (
                       <button type="button" onClick={onExit} style={{ ...darkButton, minHeight: 48 }} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-400">
-                        <MapPin size={16} /> Back to the block
+                        <MapPin size={16} /> {exitLabel}
                       </button>
                     )}
                   </div>
@@ -1429,7 +1432,7 @@ export default function KartGame({ challenge = null, onResult, onExit }: KartGam
             </p>
             {onExit && (
               <button type="button" onClick={onExit} style={{ ...(sprint ? darkButton : shellButton), margin: "8px auto 0" }}>
-                <MapPin size={16} /> Back to the block
+                <MapPin size={16} /> {exitLabel}
               </button>
             )}
           </div>

@@ -86,6 +86,59 @@ test('the Grove GT shares one steering wheel in the near trim batch across reloa
   }
 })
 
+// Which 4 cm squares, one texel of the Balanced map, a set of meshes covers seen from the sun.
+function shadowOf(parts, sun) {
+  const across = new THREE.Vector3(0, 1, 0).cross(sun).normalize(), up = sun.clone().cross(across), texels = new Set()
+  const p = [0, 1, 2].map(() => new THREE.Vector3()), size = .04
+  for (const part of parts) {
+    const { index, attributes: { position } } = part.geometry
+    for (let i = 0; i < index.count; i += 3) {
+      const [a, b, c] = p.map((v, k) => {
+        v.fromBufferAttribute(position, index.getX(i + k)).applyMatrix4(part.matrixWorld)
+        return [v.dot(across) / size, v.dot(up) / size]
+      })
+      const area = (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])
+      if (Math.abs(area) < 1e-9) continue
+      for (let x = Math.floor(Math.min(a[0], b[0], c[0])); x <= Math.max(a[0], b[0], c[0]); x++) {
+        for (let y = Math.floor(Math.min(a[1], b[1], c[1])); y <= Math.max(a[1], b[1], c[1]); y++) {
+          const u = ((x + .5 - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (y + .5 - a[1])) / area
+          const v = ((b[0] - a[0]) * (y + .5 - a[1]) - (x + .5 - a[0]) * (b[1] - a[1])) / area
+          if (u >= 0 && v >= 0 && u + v <= 1) texels.add(x + ',' + y)
+        }
+      }
+    }
+  }
+  return texels
+}
+
+test('the Grove GT casts its whole outline from its shell, tyres and discs', async t => {
+  t.mock.method(globalThis, 'fetch', async request => {
+    const bytes = readFileSync(new URL(request.url ?? request))
+    return { status: 200, arrayBuffer: async () => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length) }
+  })
+  const tiles = { ...atlas }
+  await prepareHeroVehicle(tiles)
+  const vehicle = car('grand-tourer', tiles)
+  for (const { object: model } of vehicle.userData.heroVehicle.lod.levels) {
+    model.updateMatrixWorld(true)
+    const solid = []
+    model.traverse(part => { if (part.isMesh && part.material.name !== 'grove-glass') solid.push(part) })
+    const casting = solid.filter(part => part.castShadow)
+    assert.ok(casting.length <= 10, casting.length + ' draws for one shadow')
+    for (const sun of [[-.84, .27, -.47], [.84, .27, .1], [0, .3, 1], [0, .3, -1], [.3, .9, -.31], [-.35, .85, .39]]) {
+      const light = new THREE.Vector3(...sun).normalize(), whole = shadowOf(solid, light), cast = shadowOf(casting, light)
+      const lost = [...whole].filter(at => {
+        const [x, y] = at.split(',').map(Number)
+        for (const dx of [-1, 0, 1]) for (const dy of [-1, 0, 1]) if (cast.has(x + dx + ',' + (y + dy))) return false
+        return true
+      })
+      // Slivers only: an exhaust tip from straight behind, a badge from the side.
+      assert.ok(lost.length <= whole.size * .005, `${lost.length} of ${whole.size} texels lost with the sun at ${sun}`)
+    }
+  }
+  vehicle.geometry.dispose()
+})
+
 test('both wheel faces meet the tyre at a bevelled alloy rim and turn with the hub', () => {
   for (const [id, arch] of Object.entries(vehicles.archetypes)) {
     if (arch.kind || id === 'grand-tourer') continue

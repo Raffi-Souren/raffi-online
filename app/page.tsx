@@ -128,6 +128,7 @@ export default function Home() {
   const [worldLaunched, setWorldLaunched] = useState(false)
   const [worldFromWindow, setWorldFromWindow] = useState(false)
   const [hicksRequest, setHicksRequest] = useState(0)
+  const [arcadeRequest, setArcadeRequest] = useState(0)
   const [firstCard, setFirstCard] = useState<LectureId>()
   const [cardRequest, setCardRequest] = useState<{ id: LectureId }>()
   const [worldCheatRequest, setWorldCheatRequest] = useState<{ id: number; code: string | null } | null>(null)
@@ -405,6 +406,7 @@ export default function Home() {
             cardRequest={cardRequest}
             fromWindow={worldFromWindow}
             hicksRequest={hicksRequest}
+            arcadeRequest={arcadeRequest}
             inRoom={inRoom}
             onOpenApartment={() => zoomOut("world")}
             isOpen={openWindows.world}
@@ -523,6 +525,10 @@ export default function Home() {
     if (to === "desktop") return
     if (to === "hicks") {
       setHicksRequest(id => id + 1)
+      return openWindow("world")
+    }
+    if (to === "arcade") {
+      setArcadeRequest(id => id + 1)
       return openWindow("world")
     }
     if (to === "scores") return openScores()
@@ -676,7 +682,7 @@ function LectureNotice() {
       window.clearTimeout(timer)
     }
   }, [])
-  return title ? <div role="status" style={{ position: "fixed", right: 10, bottom: "calc(54px + env(safe-area-inset-bottom))", maxWidth: "calc(100vw - 20px)", zIndex: 10100, pointerEvents: "none", border: "1px solid #896e21", borderRadius: 5, padding: "8px 12px", background: "#fff2b8", color: "#10285a", fontSize: 13 }}>
+  return title ? <div role="status" className="lecture-notice" style={{ position: "fixed", maxWidth: "calc(100vw - 20px)", zIndex: 10100, pointerEvents: "none", border: "1px solid #896e21", borderRadius: 5, padding: "8px 12px", background: "#fff2b8", color: "#10285a", fontSize: 13 }}>
     <strong>{title}</strong><br /><span>Study card collected</span> · NOTES → Night School
   </div> : null
 }

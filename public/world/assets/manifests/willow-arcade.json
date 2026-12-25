@@ -11,6 +11,14 @@
   "provenance": "Original art created for Raffi World is offered under MIT. The room uses the MIT renderer and lighting with CC0 material scans. No external game assets, clips, audio, sample projects or poster archives are included.",
   "sources": [
     {
+      "path": "arcade/drinks.js",
+      "author": "Original Willow Place artwork",
+      "license": "MIT",
+      "notes": "Original drinks, names and tasting notes for the Willow Place counter.",
+      "bytes": 3987,
+      "sha256": "ee32ea67a53bac19e7ad83d71d34eac43bb7cff5d165c9cb410008e51ae412a3"
+    },
+    {
       "path": "arcade/kit/RoundedBoxGeometry.js",
       "author": "Three.js authors",
       "license": "MIT",
@@ -23,8 +31,8 @@
       "author": "Playable Portfolio at 3b870e0e798f6abee550a0c4e09019917151d820",
       "license": "MIT",
       "notes": "Room construction and materials adapted for Willow Place. See arcade/kit/LICENSE.txt",
-      "bytes": 29299,
-      "sha256": "a175072f0e2a0a8536942ef5f4ee0d068cecb79bdbb443e01f96f7769a81b0da"
+      "bytes": 32057,
+      "sha256": "d56b5cc1b781101dac199e5dc2f2194c15b8a86beb93bab47388392493dcac19"
     },
     {
       "path": "arcade/kit/design.js",
@@ -71,24 +79,32 @@
       "author": "Playable Portfolio at 3b870e0e798f6abee550a0c4e09019917151d820",
       "license": "MIT",
       "notes": "Room construction and materials adapted for Willow Place. See arcade/kit/LICENSE.txt",
-      "bytes": 51316,
-      "sha256": "26c176ab644e5f6993b8e6e52cc730543e2b6c3bee56ed9b36a3e630049c2f70"
+      "bytes": 51123,
+      "sha256": "a88b204dd379a7de53029b90f4053d0078b16202279983eacfc3077d703b7024"
     },
     {
       "path": "arcade/kit/shop.js",
       "author": "Playable Portfolio at 3b870e0e798f6abee550a0c4e09019917151d820",
       "license": "MIT",
       "notes": "Room construction and materials adapted for Willow Place. See arcade/kit/LICENSE.txt",
-      "bytes": 37164,
-      "sha256": "1c824dc237ef1a05d0c097f1612ab97718daacf3dc505adae38b1d7cd3344902"
+      "bytes": 37237,
+      "sha256": "86061530f3f0a0b077956c86896b779d75abe5fc85f781eb34123a828f64edd9"
     },
     {
       "path": "arcade/kit/stage.js",
       "author": "Playable Portfolio at 3b870e0e798f6abee550a0c4e09019917151d820",
       "license": "MIT",
       "notes": "Room construction and materials adapted for Willow Place. See arcade/kit/LICENSE.txt",
-      "bytes": 29339,
-      "sha256": "dca23fc060724140020bd8675647448b4a28eaeb1cf0078a9bdcf6983ae11cef"
+      "bytes": 32840,
+      "sha256": "9c53e3d03a18ae0b4819820680794ffd2d9c625b7f4a7a3286b9a40383a0e0d1"
+    },
+    {
+      "path": "arcade/kit/taps.js",
+      "author": "Original Willow Place artwork",
+      "license": "MIT",
+      "notes": "Original glasses, taps, bottles and pours for the Willow Place counter.",
+      "bytes": 30613,
+      "sha256": "30211a838df017c9c9c389c74fefb2f9cc1a6f4ceb3dab789ac4cbfc25a9f777"
     },
     {
       "path": "arcade/screens/block-party-brawl.mp4",
@@ -363,20 +379,20 @@
       "sha256": "8cbdab8dc5b64f02a43e49368ba8f2090ecae60ef9b73baadb7c467c85e0befa"
     },
     {
-      "path": "world/game/arcade.js",
-      "author": "Original Willow Place artwork",
-      "license": "MIT",
-      "notes": "Original Spin Cycle door, signage and street cabinet icons including the Super Mash Bros turntables. License applies to the new artwork only.",
-      "bytes": 5264,
-      "sha256": "7ef5538263a152653b4cc0a8006289a4070995d145f319521f1a8df0e27fed88"
-    },
-    {
       "path": "world/game/arcade-front.js",
       "author": "Original Willow Place artwork",
       "license": "MIT",
       "notes": "Original Spin Cycle door and signage. License applies to the new artwork only.",
       "bytes": 3716,
       "sha256": "ce8a2ad36fee86210b430224fcce40cca365786a16a39f3a78580c863659d36f"
+    },
+    {
+      "path": "world/game/arcade.js",
+      "author": "Original Willow Place artwork",
+      "license": "MIT",
+      "notes": "Original Spin Cycle door, signage and street cabinet icons including the Super Mash Bros turntables. License applies to the new artwork only.",
+      "bytes": 5264,
+      "sha256": "7ef5538263a152653b4cc0a8006289a4070995d145f319521f1a8df0e27fed88"
     }
   ]
 }

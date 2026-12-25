@@ -26,6 +26,13 @@ const IGN = /* glsl */ `
 float ign(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
 `
 
+// A sliver of wall seen edge-on can shade to NaN or to infinity. One such pixel
+// would spread through every blur into a black hole in the middle of the street,
+// so it counts for nothing. No lamp or sun in the city is anywhere near 4096.
+const FINITE = /* glsl */ `
+vec3 finite(vec3 c) { return mix(vec3(0.0), c, bvec3(c.r > 0.0 && c.r < 4096.0, c.g > 0.0 && c.g < 4096.0, c.b > 0.0 && c.b < 4096.0)); }
+`
+
 const FRAG = /* glsl */ `
 precision highp float;
 uniform sampler2D tDiffuse;
@@ -44,6 +51,7 @@ uniform float uVignette;
 uniform float uDither;
 varying vec2 vUv;
 ${IGN}
+${FINITE}
 // AgX, exactly as three.js r183 ships it (tonemapping_pars_fragment), exposure 1.
 const mat3 WORLD_REC2020_TO_SRGB = mat3(vec3(1.6605, -0.1246, -0.0182), vec3(-0.5876, 1.1329, -0.1006), vec3(-0.0728, -0.0083, 1.1187));
 const mat3 WORLD_SRGB_TO_REC2020 = mat3(vec3(0.6274, 0.0691, 0.0164), vec3(0.3293, 0.9195, 0.0880), vec3(0.0433, 0.0113, 0.8956));
@@ -106,7 +114,7 @@ ${AERIAL}
 ${OPTICS}
 #endif
 void main() {
-  vec3 c = texture2D(tDiffuse, vUv).rgb;
+  vec3 c = finite(texture2D(tDiffuse, vUv).rgb);
 #if WORLD_CINEMA > 1
   if (uLens > 0) c = throughLens(c);
   if (uRainMirror > 0.0) c = streetMirror(c);
@@ -184,8 +192,9 @@ uniform vec2 uTexel;
 uniform float uThreshold;
 uniform bool uPrefilter;
 varying vec2 vUv;
+${FINITE}
 vec3 tap(vec2 uv) {
-  vec3 c = texture2D(tDiffuse, uv).rgb;
+  vec3 c = finite(texture2D(tDiffuse, uv).rgb);
   if (!uPrefilter) return c;
   float b = max(c.r, max(c.g, c.b));
   float knee = max(0.08, uThreshold * 0.4);

@@ -462,17 +462,18 @@ export default function CrateRunGame({ onCleared, onUsePass, onRetry }: CrateRun
               flexDirection: "column",
               alignItems: "center",
               justifyContent: "safe center",
-              gap: 8,
-              padding: 12,
+              // A small phone held sideways leaves 200px here: Start has to fit in it.
+              gap: compact ? 4 : 8,
+              padding: compact ? "4px 8px" : 12,
               background: "rgba(18, 24, 38, 0.72)",
               color: PALETTE.cream,
               textAlign: "center",
               overflowY: "auto",
             }}
           >
-            <p style={{ margin: 0, fontFamily: "ui-monospace, Menlo, monospace", fontSize: 11, letterSpacing: "0.2em", color: PALETTE.amber }}>
+            {!compact && <p style={{ margin: 0, fontFamily: "ui-monospace, Menlo, monospace", fontSize: 11, letterSpacing: "0.2em", color: PALETTE.amber }}>
               {gameOver ? "DOWNTOWN DIG" : paused ? "TAKE A BREATHER" : "SECRET LEVEL UNLOCKED"}
-            </p>
+            </p>}
             <h2 className="text-balance" style={{ margin: 0, fontSize: 22, lineHeight: 1.1, fontWeight: 800 }}>
               {gameOver ? "Game over" : "Downtown Dig"}
             </h2>

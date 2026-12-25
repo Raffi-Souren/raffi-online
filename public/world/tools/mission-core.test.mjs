@@ -155,7 +155,7 @@ test('unordered routes choose the nearest incomplete stop', () => {
   const stops = unordered.objectives.find((objective) => objective.kind === 'goto-vehicle')
   delete stops.ordered
   const run = activateMissionRun(createMissionRun(unordered))
-  const west = stops.points.findIndex((point) => point.x === -100 && point.z === -250)
+  const west = stops.points.findIndex((point) => point.label === 'COURT ST')
   assert.equal(nextMissionPoint(run, { x: -80, z: -250 }).index, west)
   stepMissionRun(run, { mode: 'vehicle', x: -100, z: -250 }, 1)
   assert.notEqual(nextMissionPoint(run, { x: -80, z: -250 }).index, west)

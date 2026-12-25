@@ -6,6 +6,7 @@ import { animateVehicle, paintVehicle } from '../gen/vehicles.js'
 import { ROAD_Y } from '../gen/roads.js'
 import { player, spawnVehicle } from './player.js'
 import { bendCar, crash, repairBody, touchPoint } from './crashes.js'
+import { holdsCar, pushLight } from './light-rides.js'
 import { beaten } from './crumple-core.js'
 import { earn } from './life.js'
 import { getWaypoint, setWaypoint, toast } from './hud.js'
@@ -91,7 +92,7 @@ export function streetBeacon({ x, z, fx, fz, halfWidth, turn, gold }) {
 /** A rival is a physical actor. It sees the player, walkers and traffic
  * before accepting its next step, and is a solid to all three in return. */
 function rivalBlocker(scene, ride) {
-  const bodies = actorCollisionBodies(scene.children, ride.x, ride.z, ride.mesh, 26)
+  const bodies = actorCollisionBodies(scene.children, ride.x, ride.z, ride.mesh, 26).filter(holdsCar)
   const cars = bodies.map(o => ({ body: o, racer: !!o.source && o.source === player.vehicle?.mesh, speed: Math.hypot(o.vx || 0, o.vz || 0), x: o.x, z: o.z, yaw: -(o.ry || 0), width: 2 * (o.hx || o.r), length: 2 * (o.hz || o.r) }))
   return pose => cars.find(c => Math.abs(c.x - pose.x) < 10 && Math.abs(c.z - pose.z) < 10 &&
     trafficBodiesOverlap({ ...pose, mesh: ride.mesh }, c, .1))
@@ -295,6 +296,7 @@ export function initStreetRaces({ scene, graph, vehicles, materials, atlas, coll
     if (run.hit) rivalHits(run.hit)
     if (place === 1 && run.place === 2 && run.stage === 'racing' && run.elapsed > 3) say('pass')
     moveRival(dt)
+    pushLight(rival, dt)
     if (run.stage === 'finish' || run.stage === 'miss') {
       linger = 18
       retire()
