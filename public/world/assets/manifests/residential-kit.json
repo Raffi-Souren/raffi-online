@@ -32,13 +32,13 @@
     },
     {
       "path": "data/world.json",
-      "bytes": 55294,
-      "sha256": "15dd94d56aec50de0ab4994750dfbe001966eabf1305ffe1443d7046092097b2"
+      "bytes": 56438,
+      "sha256": "27e84c7db08c2de137f6e4cd5ef0e8c8fa11d6e47e836d5dad221d24ab67ecdc"
     },
     {
       "path": "data/blocks.json",
-      "bytes": 14233,
-      "sha256": "56feca424526ae113ab12fa60254f22dbc717ec2fc1c097742cbce88d1bbdb85"
+      "bytes": 14239,
+      "sha256": "24f83968b6902361380211838dee5ca7fb3e23d112bdafff6fa279ec80fcb42f"
     }
   ],
   "buildings": [

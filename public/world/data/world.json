@@ -1016,6 +1016,65 @@
       }
     },
     {
+      "id": "match-day",
+      "district": "bowl",
+      "type": "match-day",
+      "at": {
+        "x": -420,
+        "z": 80
+      },
+      "replaces": ["bowl-5", "bowl-6"]
+    },
+    {
+      "id": "red-hook",
+      "district": "yards",
+      "type": "harbor-yard",
+      "at": {
+        "x": 500,
+        "z": 160
+      },
+      "replaces": ["yards-0", "yards-5", "yards-7", "yards-8"]
+    },
+    {
+      "id": "downtown-streets",
+      "district": "downtown",
+      "type": "downtown-streets",
+      "at": {
+        "x": 20,
+        "z": -260
+      }
+    },
+    {
+      "id": "shops-atlantic",
+      "district": "downtown",
+      "type": "shop-houses",
+      "at": {
+        "x": 0,
+        "z": -130
+      },
+      "fronts": ["thrift", "atlantic-terminal"]
+    },
+    {
+      "id": "shops-henry",
+      "district": "heights",
+      "type": "shop-houses",
+      "at": {
+        "x": -330,
+        "z": -131.4
+      },
+      "fronts": ["barber"]
+    },
+    {
+      "id": "shops-bergen",
+      "district": "strip",
+      "type": "shop-houses",
+      "at": {
+        "x": -20,
+        "z": 32.2
+      },
+      "fronts": ["venue"]
+    },
+    {
       "id": "mainframe-entry",
       "district": "downtown",
       "type": "stair-down",

@@ -37,6 +37,15 @@ function assertUnitNormals(builder) {
   }
 }
 
+test('a triangle drawn as a quad faces the same way whichever corner is doubled', () => {
+  const [a, b, c] = [{ x: 0, y: 0, z: 0 }, { x: 2, y: 0, z: 0 }, { x: 0, y: 1, z: 0 }]
+  for (const corners of [[a, a, b, c], [a, b, b, c], [a, b, c, c], [a, b, c, a]]) {
+    const builder = new MeshBuilder(blocks.vertexLighting, atlas)
+    builder.quad(corners, '#ffffff', atlas.uv('white'))
+    for (let i = 0; i < 4; i++) assert.deepEqual(normalAt(builder, i).map(v => Math.round(v) + 0), [0, 0, 1])
+  }
+})
+
 test('closed primitives have outward triangle winding and unit physical normals', () => {
   for (const shape of ['box', 'sphere', 'cylinder', 'cone']) {
     for (const flipY of shape === 'cone' ? [false, true] : [false]) {
@@ -331,4 +340,15 @@ test('local street repairs stay flush and preserve the drivable road graph', () 
   assert.equal(JSON.stringify(graph.segments),before)
   assertUnitNormals(set.opaque)
   for (let i=1;i<set.opaque.pos.length;i+=3) assert.ok(set.opaque.pos[i] <= world.roadGraph.curbHeight+0.0031)
+})
+
+test('a wall with no slope to measure keeps its own direction', async () => {
+  const { steadyBump } = await import('../engine/render.js')
+  const line = 'return normalize( abs( fDet ) * surf_norm - vGrad );'
+  assert.ok(THREE.ShaderChunk.bumpmap_pars_fragment.includes(line), 'three changed the bump sum: look again at steadyBump')
+  for (const shader of [THREE.ShaderLib.standard, { fragmentShader: '#include <bumpmap_pars_fragment>' }].map(({ fragmentShader }) => ({ fragmentShader }))) {
+    steadyBump(shader)
+    assert.ok(!shader.fragmentShader.includes('#include <bumpmap_pars_fragment>') && !shader.fragmentShader.includes(line))
+    assert.match(shader.fragmentShader, /return size > 1e-12 && size < 1e12 \? bent \* inversesqrt\( size \) : surf_norm;/)
+  }
 })

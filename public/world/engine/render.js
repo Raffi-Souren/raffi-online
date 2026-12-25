@@ -474,6 +474,17 @@ const ASPHALT = /* glsl */ `
   }
 `
 
+/**
+ * On the edge of a sliver the slope of a wall can come out as zero, and three's
+ * bump sum then divides by it: one pixel that is not a number. Where there is
+ * no answer, the wall keeps the direction it was built with.
+ */
+export function steadyBump(shader) {
+  shader.fragmentShader = shader.fragmentShader.replace('#include <bumpmap_pars_fragment>', THREE.ShaderChunk.bumpmap_pars_fragment.replace(
+    'return normalize( abs( fDet ) * surf_norm - vGrad );',
+    'vec3 bent = abs( fDet ) * surf_norm - vGrad; float size = dot( bent, bent ); return size > 1e-12 && size < 1e12 ? bent * inversesqrt( size ) : surf_norm;'))
+}
+
 /** Shared physical materials retain original geometry, vertex AO and atlas. */
 export function initMaterials(atlasTexture, channels = {}) {
   gfx.atlas = atlasTexture
@@ -518,6 +529,7 @@ export function initMaterials(atlasTexture, channels = {}) {
   const city = gfx.materials.opaque
   const hicks = channels.urbanSurfaces && data.world?.roadGraph && hicksTurnaround(data.world)
   city.onBeforeCompile = (shader) => {
+    steadyBump(shader)
     shader.uniforms.uWetness = wetness
     shader.uniforms.uRainFilm = rainFilm
     if (hicks) {
@@ -563,6 +575,7 @@ export function initMaterials(atlasTexture, channels = {}) {
   }
   city.customProgramCacheKey = () => 'world-wet-ground-v5:' + !!channels.urbanSurfaces + ':' + !!hicks
   gfx.materials.actor.onBeforeCompile = (shader) => {
+    steadyBump(shader)
     shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>', `
       #include <emissivemap_fragment>
       #ifdef USE_COLOR

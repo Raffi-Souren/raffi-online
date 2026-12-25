@@ -116,7 +116,9 @@ export function toast(msg, seconds = 2.6) {
   // The same news again just stays up a little longer.
   if (toastTimer > 0 && els.toast.textContent === msg) { toastTimer = Math.max(toastTimer, seconds); return }
   if (dialogueOpen) {
-    if (pendingToasts.some((item) => item.msg === msg)) return
+    // Said again while it waits: it is new news, not old (see the six seconds above).
+    const waiting = pendingToasts.find((item) => item.msg === msg)
+    if (waiting) { waiting.at = state.time; waiting.seconds = Math.max(waiting.seconds, seconds); return }
     pendingToasts.push({ msg, seconds, at: state.time })
     while (pendingToasts.length > (device.touch ? 1 : 2)) pendingToasts.shift()
     return
@@ -660,6 +662,7 @@ function rebuildRoute(px, pz) {
   routePoints = planRoute(roadGraph, { x: px, z: pz }, waypoint, {
     collision: routeWorld,
     clear: (a, b) => openGround(routeWorld, a, b),
+    keep: routePoints,
   })
 }
 

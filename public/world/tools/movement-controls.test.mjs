@@ -227,6 +227,32 @@ test('the desktop release notice still appears while the failed job call holds t
   assert.match(notice.textContent, /RELEASED/)
 })
 
+test('news that comes round again while it waits behind a caption is shown, and old news still is not', async t => {
+  setup(t)
+  const { initHud, toast } = await import('../game/hud.js')
+  const { device } = await import('../engine/state.js')
+  const showing = new Set()
+  const notice = { textContent: '', classList: { add: name => showing.add(name), remove: name => showing.delete(name) } }
+  const { touch } = device, { time } = state
+  t.after(() => { dismissDialogue(); device.touch = touch; state.time = time })
+  initHud({ toast: notice })
+  dismissDialogue()
+  const waitsBehindCaption = (...said) => {
+    showing.clear()
+    notice.textContent = ''
+    device.touch = true
+    state.time = 100
+    queueDialogue([{ text: 'Pull over.' }])
+    for (const at of said) { state.time = 100 + at; toast('ENGINE’S DONE', 5) }
+    state.time = 107
+    dismissDialogue()
+    return showing.has('show') && notice.textContent === 'ENGINE’S DONE'
+  }
+  assert.equal(waitsBehindCaption(5), true, 'two seconds old')
+  assert.equal(waitsBehindCaption(0), false, 'seven seconds old')
+  assert.equal(waitsBehindCaption(0, 5), true, 'said again two seconds ago')
+})
+
 test('stepping out at drop-off leaves the passenger door clear', t => {
   const { scene, world } = setup(t)
   for (const yaw of [0, 1.1, Math.PI]) {

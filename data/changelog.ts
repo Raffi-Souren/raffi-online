@@ -33,6 +33,12 @@ export const CHANGELOG: readonly ChangeDay[] = [
   {
     date: "2026-12-25",
     changes: [
+      { kind: "new", text: "Downtown has a street life: a greenmarket on Montague, shops along the bottoms of the towers, a dog run, a square with a record for a fountain, and a garage dressed as a cassette. Its spools turn while your radio plays.", open: "world" },
+      { kind: "new", text: "Sundown Pictures shows a film on the wall on Smith after dark. It stars Marni. Bring a chair or borrow one.", open: "world" },
+      { kind: "new", text: "Red Hook is a working waterfront again: a freighter at the dock, brick stores, food trucks, a farm, a ball field, and ten silos that light up to whatever you have on the radio. There are benches.", open: "world" },
+      { kind: "new", text: "The old dock railroad shows through the stones in Red Hook. On Yard Run, trust the rails: they lead from one stop to the next.", open: "world" },
+      { kind: "new", text: "It’s match day every day in the Stadium District: a beer garden, a gate you can see the pitch through, scarves on the fence and murals round the ground.", open: "world" },
+      { kind: "new", text: "The shops look like themselves now. The barber’s has a face and a flat top, the thrift store hangs a coat the size of a van, Casa Estrella has its patio and a wall of cards with Marni on one, and Atlantic Terminal’s clock is right.", open: "world" },
       { kind: "tweak", text: "Stoop Fighter has a four-match Arcade ladder. Pick a fighter, size up the next rival and work up to the final. Stripes and Roar have new faces and all twelve have new fight gear.", open: "world" },
       { kind: "new", text: "At Willow Place Arcade, pick one of 12 Stoop Fighters, shuffle in and land a knockout. Try Super Mash Bros, Pocket Prizes, the Five Borough Cup, new Block Party rivals, coffee in Dead Wax and survival in Alien vs Predator.", open: "world" },
       { kind: "new", text: "The arcade bar pours. Three beers, three wines and an egg cream, each beer and wine named for a machine. Take a sip, or carry the glass over and set it by the screen.", open: "world" },
@@ -47,6 +53,8 @@ export const CHANGELOG: readonly ChangeDay[] = [
       { kind: "new", text: "Follow the red smoke to race three or five cars through Brooklyn. Run two laps on the Waterfront, hit Nitro on the straight and spend your winnings on a new ride or upgrades at the Crib Garage.", open: "world" },
       { kind: "tweak", text: "Tire smoke is smoke now: soft, ragged, and as dark as the street it hangs over.", open: "world" },
       { kind: "tweak", text: "When traffic boxes in a patrol car, an officer gets out and walks over to your window.", open: "world" },
+      { kind: "fix", text: "A notice that comes round again while someone’s talking no longer gets lost, so you’ll hear when your engine’s done, even mid-chase.", open: "world" },
+      { kind: "fix", text: "The gold line on the map goes round a lawn full of chairs now, not through it. It also stops changing its mind when you take a turn wide.", open: "world" },
       { kind: "fix", text: "On a computer, job briefings are back in the full box at the foot of the screen, with a Continue button you can read.", open: "world" },
       { kind: "fix", text: "No more black shape that could bloom over a street on the higher graphics settings.", open: "world" },
       { kind: "fix", text: "The camera ducks under the lights outside Sunrise Deli and its neighbors, so nothing crosses your view at the door.", open: "world" },
