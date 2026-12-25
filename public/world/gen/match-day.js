@@ -185,9 +185,22 @@ function tailgate(k, props, rng) {
   for (const z of [44, 76, 108]) { k.bays({ x: x0 + 6, z, count: 10, side: 1 }); k.bays({ x: x0 + 6, z: z + 10.6, count: 10, side: -1 }) }
   k.lay('grass', { x0: x0, x1, z0: 130, z1 }, { span: 9 })
   for (const [x, z] of [[-243, 138], [-229, 136], [-214, 139], [-200, 137], [-196, 40], [-196, 60], [-196, 120]]) k.tree(x, z)
-  // Three crews, three tents, three opinions about charcoal.
-  for (const [x, z, color] of [[-236.8, 47, CLUB.teal], [-222.2, 79.4, CLUB.gold], [-233.9, 112, '#c4453a']]) crew(k, x, z, color, rng)
+  // Five crews, five tents, five opinions about charcoal.
+  for (const [x, z, color] of [[-236.8, 47, CLUB.teal], [-222.2, 79.4, CLUB.gold], [-233.9, 112, '#c4453a'], [-216.6, 51.6, '#c4453a'], [-219.4, 114.6, CLUB.teal]]) crew(k, x, z, color, rng)
+  crest(k)
   coach(k)
+}
+
+/** The club's badge, as big as a coach, done with a line marker one Friday night. */
+export const CREST = { x: -231, z: 65.2, r: 7.4 }
+function crest(k) {
+  const { x, z, r } = CREST, { teal, gold, cream } = CLUB, up = 0.037
+  k.arc(x, z, r / 2, r, teal, { seg: 26 }); k.arc(x, z, r, 0.5, gold, { seg: 26, y: up }); k.arc(x, z, r - 0.9, 0.16, cream, { seg: 26, y: up })
+  // A drum, two sticks and a star for the one cup.
+  for (const s of [-1, 1]) k.stripe(x - s * 4, z - 3.6, x + s * 2.6, z + 1.2, 0.42, cream, up)
+  k.patch([[x - 3.2, z], [x + 3.2, z], [x + 2.9, z + 3.4], [x - 2.9, z + 3.4]], cream, 0.038); k.patch([[x - 3.4, z - 0.5], [x + 3.4, z - 0.5], [x + 3.3, z + 0.4], [x - 3.3, z + 0.4]], gold, 0.039)
+  for (let i = 0; i < 5; i++) k.stripe(x - 2.6 + i * 1.3, i % 2 ? z + 0.5 : z + 3.2, x - 1.3 + i * 1.3 - (i === 4 ? 0.1 : 0), i % 2 ? z + 3.2 : z + 0.5, 0.16, teal, 0.039)
+  for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2 - Math.PI / 2, at = (q, w) => [x + Math.cos(q) * w, z - 4.6 + Math.sin(q) * w]; k.patch([at(a, 1.5), at(a + 0.63, 0.58), [x, z - 4.6], at(a - 0.63, 0.58)], gold, up) }
 }
 
 function crew(k, x, z, color, rng) {

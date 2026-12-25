@@ -42,6 +42,11 @@ export const FARM = { x0: 441, x1: 484, z0: 208, z1: 283, gate: [456, 463], hous
 /** Tied up on the far side of the sea wall. */
 export const SHIP = { x: 692, z: 74, long: 118, wide: 17, deck: 7.6 }
 
+/** The music the silos play, painted on the stones in front of them, and the seats for it. */
+export const WAVES = { x: SILOS.x, z: SILOS.z + 45, half: 0.74, rings: [['#58a893', 36], ['#5fae88', 44], ['#86b27a', 52], ['#b9b768', 60.5], ['#d9ad55', 69.5], ['#d98d4f', 79], ['#cf6c4b', 89]], row: 30, seats: [-0.6, -0.36, -0.12, 0.12, 0.36, 0.6] }
+/** Boxes on the quay with nowhere to be until the ship is. Lanes stay open between them. */
+const WAITING = [[628, -2, 2, 2], [628, 30, 1, 3], [628, 62, 2, 1], [628, 96, 2, 3], [628, 140, 1, 2], [628, 172, 2, 2], [646, 158, 1, 2], [646, 186, 1, 3], [641, 62, 1, 1], [571, -26, 1, 2], [568, 30, 2, 1], [583, 118, 1, 1]]
+
 const LINE = '#ece5d3', SAFETY = '#e5ae2f'
 
 function field(k) {
@@ -248,10 +253,29 @@ function silos(k) {
   k.solid('silo', x, z, r + 0.1, long + r, height + h); k.solid('silo', x, top, 4.9, 5, height + 16)
 }
 
+/** Rings going out across the yard, one color hotter each time, and driftwood benches in the good spot. */
+function waves(k) {
+  const { x, z, half, rings, row, seats } = WAVES
+  for (const [i, [color, r]] of rings.entries()) k.arc(x, z, r, 2.6 - i * 0.24, color, { from: Math.PI - half, to: Math.PI + half, seg: 16 + i })
+  for (const [i, a] of seats.entries()) {
+    const at = { x: x - Math.cos(a) * row, z: z + Math.sin(a) * row }, ry = Math.PI / 2 - a, c = Math.cos(ry), s = Math.sin(ry)
+    k.set.opaque.box({ ...at, y: 0.47, w: 4.4, h: 0.16, d: 0.62, ry, color: i % 2 ? '#a5794f' : '#8f6643', rect: k.white })
+    for (const u of [-1.5, 1.5]) k.set.opaque.box({ x: at.x + u * c, y: 0.2, z: at.z + u * s, w: 0.34, h: 0.4, d: 0.5, ry, color: '#4a4f50', rect: k.white, faces: ['east', 'west', 'south', 'north'] })
+    k.solid('bench', at.x, at.z, 2.2, 0.32, 0.55, ry)
+  }
+  const ends = [-0.8, 0.8].map(a => ({ x: x - Math.cos(a) * 33, z: z + Math.sin(a) * 33 })), mid = { x: x - 33.5, z }
+  for (const p of [...ends, mid]) { k.tube({ x: p.x, y: 2.5, z: p.z, r: 0.07, h: 5, seg: 6, color: '#4c5557' }); k.post('light-pole', p.x, p.z, 0.1, 5) }
+  for (const p of ends) k.bulbs({ ...p, y: 4.8 }, { ...mid, y: 4.8 }, { count: 9, sag: 0.9, colors: ['#ffe2a6', '#8fd6c6', '#ffe2a6', '#ffb469'] })
+}
+
 /** Belgian block, crane rails and things waiting for a boat that is late. */
 function piers(k, props, rng) {
   for (const x of [594.4, 605.6]) for (let z = -36; z < 200; z += 40) k.slab({ x, y: 0.045, z: z + 20, w: 0.12, h: 0.05, d: 40, color: '#5d5148', faces: ['up', 'east', 'west'] })
   for (const [x, z, long, high, along] of [[641, -24, 1, 2, 'z'], [641, 34, 2, 3, 'z'], [646, 34, 2, 2, 'z'], [641, 92, 2, 2, 'z'], [646, 98, 1, 3, 'z'], [641, 156, 2, 3, 'z'], [578, 8, 1, 2, 'z'], [578, 100, 2, 2, 'z']]) stack(k, { x, z, long, high, along, seed: 7 })
+  for (const [i, [x, z, long, high]] of WAITING.entries()) stack(k, { x, z, long, high, along: 'z', seed: 11 + i, far: true })
+  // Slots painted for the ones that have not come, and the lane the stackers keep to.
+  for (let z = -40; z <= 198; z += 14) k.stripe(612, z, 624.6, z, 0.16, SAFETY)
+  k.stripe(612, -40, 612, 198, 0.16, SAFETY)
   for (let z = -30; z <= 196; z += 15) { const x = 664; k.tube({ x, y: 0.36, z, r: 0.24, h: 0.72, seg: 8, color: '#2f3638' }); k.tube({ x, y: 0.74, z, r: 0.34, h: 0.12, seg: 8, color: '#2f3638' }); k.post('bollard', x, z, 0.32, 0.8) }
   for (const [x, z] of [[631, 14], [632.6, 15.4], [630, 60], [631.4, 124], [586, 60], [585, 152]]) { const c = emitProp(k.set, k.atlas, props, 'pallet', x, 0, z, rng.range(0, 3), rng); if (c) k.solids.push(c) }
 }
@@ -308,7 +332,7 @@ function greens(k, props, rng) {
 
 export function buildHarborYard(set, atlas, props) {
   const k = groundKit(set, atlas), rng = makeRng('red-hook')
-  field(k); stands(k, props, rng); market(k); terminal(k, props, rng); farm(k, props, rng); silos(k); piers(k, props, rng); ship(k); greens(k, props, rng)
+  field(k); stands(k, props, rng); market(k); terminal(k, props, rng); farm(k, props, rng); silos(k); waves(k); piers(k, props, rng); ship(k); greens(k, props, rng)
   // Yard around the stores: stone up to their doors.
   k.lay('cobble', { x0: 440, x1: 530.4, z0: 169.6, z1: 206 }, { color: '#cfc6b8', span: 12 })
   for (const store of STORES) buildStore(k, store)

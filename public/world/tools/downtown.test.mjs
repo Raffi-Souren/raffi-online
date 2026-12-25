@@ -17,10 +17,12 @@ const { AVENUES, CINEMA, DECKS, GARAGE, MARKET, MINI, ROW, ROWS, RUN, TENTS, bay
 const { CLOCK, HOUSES, frameOf } = await import('../gen/shop-houses.js')
 const { MURALS, SHEET_SIZE, buildDowntownPaint, cells, paintSheet, shopPaint, streetPaint } = await import('../gen/downtown-paint.js')
 const { MOVES, RUNS, SHOTS, filmAt, leapAt, roofAt } = await import('../game/cinema-core.js')
-const { drawCard, drawFilm } = await import('../game/cinema.js')
+const { cinemaSnapshot, drawCard, drawFilm, initCinema, stepCinema } = await import('../game/cinema.js')
+const { cutPower, feedDistrict, restorePower } = await import('../engine/city-power.js')
 const { handsAt, spoolGeometry, initDowntown, downtownSnapshot, stepDowntown } = await import('../game/downtown.js')
 const { POLE, initStorefronts } = await import('../game/storefronts.js')
 const { CollisionWorld, moveCircle } = await import('../engine/physics.js')
+const { openGround, planRoute } = await import('../game/route.js')
 
 for (const file of readdirSync(new URL('../data/', import.meta.url))) if (file.endsWith('.json')) data[file.slice(0, -5)] = JSON.parse(readFileSync(new URL('../data/' + file, import.meta.url)))
 const { world, blocks, props } = data
@@ -104,6 +106,18 @@ test('the loaner leaves the plaza for Smith the way it always did', () => {
   }
 })
 
+test('the gold line goes round the lawn, not through the people on it', () => {
+  // Smith at Fulton to Atlantic at Vantage: the straight line runs over thirty deckchairs.
+  const standing = new CollisionWorld(); standing.addAll(places.flatMap(({ after }) => after.colliders))
+  const nav = { collision: standing, clear: (a, b) => openGround(standing, a, b) }
+  for (const [from, to] of [[[220, -246], [120, -120]], [[120, -120], [220, -246]], [[222, -200], [130, -190]]]) {
+    const line = planRoute(graph, { x: from[0], z: from[1] }, { x: to[0], z: to[1] }, nav)
+    let met = 0
+    for (let i = 1; i < line.length; i++) { const [a, b] = [line[i - 1], line[i]], n = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z)); for (let j = 0; j <= n; j++) for (const c of town.solids) if (c.tag === 'deckchair' && inside(c, a.x + (b.x - a.x) * j / n, a.z + (b.z - a.z) * j / n) > -0.6) met++ }
+    assert.equal(met, 0, `${from} to ${to} runs into ${met} chairs`)
+  }
+})
+
 test('street trees keep a tree’s distance from each other', () => {
   const trees = town.after.colliders.filter(c => /^(street|planter)-tree$/.test(c.tag || ''))
   for (const [x, z] of AVENUES) for (const c of trees) { const d = Math.hypot(c.x - x, c.z - z); assert.ok(d < 0.01 || d > 4.5, `${x}, ${z} is ${d.toFixed(1)} from the ${c.tag} at ${c.x.toFixed(1)}, ${c.z.toFixed(1)}`) }
@@ -150,9 +164,12 @@ test('paving is flush: you can drive onto all of it', () => {
   }
 })
 
+/** Every corner has to say which way it faces: a zero there reaches the screen as a pixel that is not a number. */
+const faceless = ({ normals }) => { let n = 0; for (let i = 0; i < normals.length; i += 3) if (!(Math.abs(Math.hypot(normals[i], normals[i + 1], normals[i + 2]) - 1) < 1e-6)) n++; return n }
+
 test('every number is a number, and each side of town keeps to its share', () => {
   for (const [{ id, set, atlas }, cap, lamps] of [[places[0], 52000, 60], [places[1], 7000, 3], [places[2], 8000, 5]]) {
-    for (const key of ['opaque', 'detail', 'emissive', 'alpha']) assert.ok(set[key].pos.every(Number.isFinite), `${id} ${key}`)
+    for (const key of ['opaque', 'detail', 'emissive', 'alpha']) { assert.ok(set[key].pos.every(Number.isFinite), `${id} ${key}`); assert.equal(faceless(set[key]), 0, `${id} ${key} faces nowhere`) }
     const total = ['opaque', 'detail', 'emissive', 'alpha'].reduce((sum, key) => sum + set[key].triangleCount, 0)
     assert.ok(total > 1500 && total < cap, `${id}: ${total}`)
     assert.ok(atlas.lightSources.length <= lamps && atlas.signSources.length === 0, `${id}: ${atlas.lightSources.length} lamps`)
@@ -224,6 +241,19 @@ test('the film paints without her sheet, and with it draws only her', () => {
   const shots = draw({ sheet: true }).filter(([name]) => name === 'drawImage')
   assert.equal(shots.length, 4)
   for (const [, , x, y, w, h] of shots) assert.ok(x % 128 === 0 && x < 4096 && y === 0 && w === 128 && h === 96)
+})
+
+test('no power, no picture: the projector waits for the grid', t => {
+  globalThis.document = { createElement: () => ({ getContext: () => new Proxy({}, { get: () => () => ({ addColorStop() {} }), set: () => true }) }) }
+  t.after(() => { delete globalThis.document; restorePower() })
+  const root = new THREE.Group(), { x, z } = CINEMA.screen, { bounds, id } = town.district
+  initCinema({ root, small: true, glow: { color: { r: 2.7 } } })
+  Object.assign(state.player, { x: x + 20, z }); state.interior = null
+  stepCinema(1000); assert.equal(cinemaSnapshot().dark, true); assert.notEqual(cinemaSnapshot().shot, 'card')
+  cutPower(root, new THREE.MeshBasicMaterial(), [{ id, bounds, x, z }])
+  stepCinema(1001); assert.deepEqual([cinemaSnapshot().dark, cinemaSnapshot().shot], [false, 'card'])
+  feedDistrict(id, true)
+  stepCinema(1002); assert.equal(cinemaSnapshot().dark, true)
 })
 
 test('the station tells the time and the tape turns with the radio', t => {

@@ -5,7 +5,7 @@
  */
 import * as THREE from 'three'
 import { audioBeat } from '../engine/audio.js'
-import { addStreetPower } from '../engine/city-power.js'
+import { addStreetPower, powerAt } from '../engine/city-power.js'
 import { state } from '../engine/state.js'
 import { brush } from '../gen/brush.js'
 import { CINEMA } from '../gen/downtown.js'
@@ -106,7 +106,7 @@ function send(view) {
 }
 export function stepCinema(now = Date.now() / 1000) {
   if (!show || state.interior) return
-  const { screen } = CINEMA, view = show, dark = (view.glow?.color.r ?? 0) > 0.9
+  const { screen } = CINEMA, view = show, dark = (view.glow?.color.r ?? 0) > 0.9 && powerAt(screen.x, screen.z) > 0 // no picture in a power cut
   view.mesh.material.color.setScalar(dark ? 1.12 : 0.86)
   if (Math.hypot(state.player.x - screen.x, state.player.z - screen.z) > FAR && view.dark === dark) return
   if (!dark) { if (view.dark !== false) { drawCard(view.ctx); view.map.needsUpdate = true; view.shot = 'card' } view.dark = false; return }

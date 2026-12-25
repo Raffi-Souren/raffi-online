@@ -9,7 +9,7 @@ globalThis.matchMedia = () => ({ matches: false })
 globalThis.window = { devicePixelRatio: 1 }
 globalThis.screen = { width: 1280, height: 720 }
 
-const { data } = await import('../engine/state.js')
+const { data, state } = await import('../engine/state.js')
 const { makeBuilderSet } = await import('../gen/builder.js')
 const { buildRoadGraph } = await import('../gen/roads.js')
 const { layoutAllLots } = await import('../gen/blocks.js')
@@ -21,6 +21,7 @@ const { SHEET_SIZE, buildGroundsPaint, cells, matchDayPaint, paintSheet, redHook
 const { CollisionWorld, moveCircle } = await import('../engine/physics.js')
 const { BARS, harborLevels } = await import('../game/harbor-meter-core.js')
 const { initHarborMeter, harborMeterSnapshot, meterGeometry, stepHarborMeter } = await import('../game/harbor-meter.js')
+const { cutPower, feedDistrict, restorePower, updateCityPower } = await import('../engine/city-power.js')
 
 for (const file of readdirSync(new URL('../data/', import.meta.url))) if (file.endsWith('.json')) data[file.slice(0, -5)] = JSON.parse(readFileSync(new URL('../data/' + file, import.meta.url)))
 const { world, blocks, props } = data
@@ -150,8 +151,13 @@ test('paving is flush: you can drive onto all of it', () => {
 })
 
 test('triangles face out, every number is a number, and each neighborhood keeps to its share', () => {
-  for (const [{ set, atlas, landmark }, cap] of [[hook, 38000], [bowl, 24000]]) {
-    for (const key of ['opaque', 'detail', 'emissive', 'alpha']) assert.ok(set[key].pos.every(Number.isFinite), `${landmark} ${key}`)
+  for (const [{ set, atlas, landmark }, cap] of [[hook, 39000], [bowl, 24000]]) {
+    for (const key of ['opaque', 'detail', 'emissive', 'alpha']) {
+      const { pos, normals } = set[key]
+      assert.ok(pos.every(Number.isFinite), `${landmark} ${key}`)
+      // A corner that faces nowhere reaches the screen as a pixel that is not a number.
+      for (let i = 0; i < normals.length; i += 3) assert.ok(Math.abs(Math.hypot(normals[i], normals[i + 1], normals[i + 2]) - 1) < 1e-6, `${landmark} ${key} faces nowhere at ${pos.slice(i, i + 3).map(v => v.toFixed(1))}`)
+    }
     const total = ['opaque', 'detail', 'emissive', 'alpha'].reduce((sum, key) => sum + set[key].triangleCount, 0)
     assert.ok(total > 5000 && total < cap, `${landmark}: ${total}`)
     assert.ok(atlas.lightSources.length < 12 && atlas.signSources.length === 0)
@@ -243,6 +249,22 @@ test('the meter is one mesh on the silos and goes out with the power', () => {
   data.state = undefined
   stepHarborMeter()
   assert.equal(harborMeterSnapshot().levels.length, BARS)
+})
+
+test('in a power cut the silos go out, and come back as the lights reach them', () => {
+  const root = new THREE.Group(), here = { x: 560, z: 240 }, { bounds, id } = hook.district
+  initHarborMeter({ root, glow: { color: { r: 1.9 } } })
+  Object.assign(state.player, here); state.interior = null
+  const lit = () => { stepHarborMeter(); return harborMeterSnapshot().levels.filter(v => v > 0).length }
+  assert.equal(lit(), BARS)
+  cutPower(root, new THREE.MeshBasicMaterial(), [{ id, bounds, x: 556.5, z: 135.4 }])
+  assert.equal(lit(), 0)
+  feedDistrict(id)
+  const seen = new Set([0])
+  for (let i = 0; i < 60 * 40 && lit() < BARS; i++) { updateCityPower(1 / 60, here); seen.add(lit()) }
+  assert.ok(seen.has(BARS) && seen.size > 4, [...seen].join())
+  restorePower()
+  assert.equal(lit(), BARS)
 })
 
 test('the paint is one canvas and one material for both neighborhoods', t => {

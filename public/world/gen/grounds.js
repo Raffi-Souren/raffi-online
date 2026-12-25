@@ -188,7 +188,8 @@ export function buildStore(k, store) {
 /** Steel boxes, 12.2 by 2.44 by 2.6, stacked the way a crane leaves them. */
 export const BOX = { long: 12.2, wide: 2.44, high: 2.6 }
 const LINES = ['#a8482f', '#2f5d7c', '#c99a35', '#3f6f5a', '#d7cfbd', '#7a3b46', '#34434c', '#5b8f8a']
-export function stack(k, { x, z, along = 'x', long = 1, high = 2, seed = 0, colors = LINES, plain = false }) {
+/** `far` is for boxes nobody walks up to: no door bars, no rails. */
+export function stack(k, { x, z, along = 'x', long = 1, high = 2, seed = 0, colors = LINES, plain = false, far = false }) {
   const ry = along === 'x' ? 0 : Math.PI / 2, b = k.set.opaque, dark = '#23292b', rect = k.atlas.uv('flat/corrugated-grey')
   const rng = makeRng(`stack:${x}:${z}:${seed}`)
   const place = (u, v) => along === 'x' ? { x: x + u, z: z + v } : { x: x - v, z: z + u }
@@ -200,9 +201,9 @@ export function stack(k, { x, z, along = 'x', long = 1, high = 2, seed = 0, colo
       const end = place(u + e * (BOX.long / 2 - 0.13), sideways)
       b.box({ ...end, y: y + BOX.high / 2, w: 0.2, h: BOX.high, d: BOX.wide + 0.05, ry, color, rect: k.white, faces: [e > 0 ? 'east' : 'west', 'south', 'north'] })
       // Door gear: four bars.
-      if (e === 1) for (const v of [-0.8, -0.3, 0.3, 0.8]) k.fine.box({ ...place(u + BOX.long / 2 - 0.01, v), y: y + BOX.high / 2, w: 0.05, h: BOX.high - 0.4, d: 0.05, ry, color: dark, rect: k.white, faces: ['east', 'south', 'north'] })
+      if (e === 1 && !far) for (const v of [-0.8, -0.3, 0.3, 0.8]) k.fine.box({ ...place(u + BOX.long / 2 - 0.01, v), y: y + BOX.high / 2, w: 0.05, h: BOX.high - 0.4, d: 0.05, ry, color: dark, rect: k.white, faces: ['east', 'south', 'north'] })
     }
-    for (const v of [-1, 1]) for (const dy of [0.06, BOX.high - 0.06]) b.box({ ...place(u, sideways + v * BOX.wide / 2), y: y + dy, w: BOX.long - 0.1, h: 0.12, d: 0.07, ry, color, rect: k.white, faces: [v > 0 ? 'south' : 'north', 'up'] })
+    if (!far) for (const v of [-1, 1]) for (const dy of [0.06, BOX.high - 0.06]) b.box({ ...place(u, sideways + v * BOX.wide / 2), y: y + dy, w: BOX.long - 0.1, h: 0.12, d: 0.07, ry, color, rect: k.white, faces: [v > 0 ? 'south' : 'north', 'up'] })
   }
   const w = long * BOX.long
   k.solid('container', x, z, w / 2, BOX.wide / 2, high * BOX.high, ry)

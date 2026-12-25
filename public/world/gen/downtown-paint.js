@@ -19,7 +19,7 @@ export const cells = {
   face: [0, 0, 640, 460], jacket: [640, 0, 440, 440], cassette: [1080, 0, 968, 236], patio: [1080, 236, 520, 224], clock: [1600, 236, 224, 224], chalk: [1824, 236, 160, 200],
   pigeon: [0, 460, 576, 304], dig: [576, 460, 576, 304], poster: [1152, 460, 200, 280], hours: [1352, 460, 200, 120],
   ...Object.fromEntries(Array.from({ length: 8 }, (_, i) => ['front-' + i, [(i % 6) * 336, 764 + Math.floor(i / 6) * 240, 336, 240]])),
-  barber: [672, 1004, 760, 68], thrift: [672, 1072, 860, 68], terminal: [672, 1140, 1200, 60], casa: [0, 1244, 640, 92], market: [640, 1244, 760, 92], sundown: [0, 1336, 800, 64], papel: [0, 1400, 960, 60], arch: [0, 1460, 352, 480], wall: [352, 1460, 640, 262],
+  barber: [672, 1004, 760, 68], thrift: [672, 1072, 860, 68], terminal: [672, 1140, 1200, 60], casa: [0, 1244, 640, 92], market: [640, 1244, 760, 92], sundown: [0, 1336, 800, 64], papel: [0, 1400, 960, 60], arch: [0, 1460, 352, 480], wall: [352, 1460, 640, 262], cards: [992, 1460, 1040, 480],
 }
 const CREAM = '#f4ecd8', GOLD = '#e6a63a', INK = '#1b2226', CORAL = '#d9583f', TEAL = '#2f8f92', NAVY = '#1c3346', PLUM = '#7b4f86'
 const cell = (ctx, name, paint) => { const t = paintTools(ctx, cells[name], 'downtown-paint:' + name); paint(t); t.done() }
@@ -161,6 +161,56 @@ function dig(ctx) {
   })
 }
 
+/** Four cards from the game they play on the patio, on the wall the street sees. */
+function cards(ctx) {
+  cell(ctx, 'cards', (t) => {
+    const { w, h, fill, disc, ring, line, poly, curve, say, wear } = t, S = '#8d3a1c'
+    fill('#c4693f', 0, 0, w, h); for (let i = 0; i < 26; i++) for (const y of [7, h - 7]) disc(i % 2 ? GOLD : TEAL, 20 + i * 40, y, 5)
+    const card = (i, n, name, back, paint) => {
+      const x = 16 + i * 256, y = 20, cw = 240, ch = h - 40
+      ctx.save(); ctx.translate(x + cw / 2, y + ch / 2); ctx.rotate([-0.012, 0.01, -0.008, 0.014][i]); ctx.translate(-cw / 2, -ch / 2)
+      fill('#00000044', 6, 8, cw, ch); fill(CREAM, 0, 0, cw, ch); fill(back, 12, 12, cw - 24, ch - 76); ctx.save(); ctx.beginPath(); ctx.rect(12, 12, cw - 24, ch - 76); ctx.clip(); paint(cw / 2, 190); ctx.restore()
+      for (const [a, b, c, d] of [[12, 12, cw - 24, 4], [12, ch - 68, cw - 24, 4], [12, 12, 4, ch - 76], [cw - 16, 12, 4, ch - 76]]) fill(INK, a, b, c, d)
+      say(n, 36, 46, 24, i === 1 || i === 2 ? CREAM : INK, { weight: 0.24 }); say(name, cw / 2, ch - 24, 28, INK, { weight: 0.24, nib: 0.5, fit: cw - 34 }); ctx.restore()
+    }
+    card(0, '45', 'EL DISCO', '#7fc0c0', (x, y) => {
+      disc(INK, x, y, 92); for (const r of [82, 72, 62, 52]) ring('#3b4144', 2, x, y, r); disc(CORAL, x, y, 40); ring(CREAM, 3, x, y, 33); disc('#7fc0c0', x, y, 14)
+      ctx.globalAlpha = 0.22; poly('#ffffff', [[x, y], [x + 78, y - 50], [x + 92, y - 14]]); poly('#ffffff', [[x, y], [x - 78, y + 50], [x - 92, y + 14]]); ctx.globalAlpha = 1
+      line('#d8dcd8', 9, [[x + 92, y + 150], [x + 80, y + 60], [x + 44, y + 38]]); fill(INK, x + 30, y + 28, 26, 18)
+    })
+    card(1, '16', 'LA ESTRELLA', '#22335a', (x, y) => {
+      for (let i = 0; i < 34; i++) disc('#dfe6f5', 20 + (i * 61) % 200, 22 + (i * 97) % 340, i % 5 ? 1.8 : 3)
+      const star = (r, q, c, turn) => poly(c, Array.from({ length: 16 }, (_, i) => { const a = i / 16 * Math.PI * 2 + turn, d = i % 2 ? q : r; return [x + Math.cos(a) * d, y + Math.sin(a) * d] }))
+      star(98, 40, CORAL, Math.PI / 8); star(100, 36, GOLD, 0); disc('#ffe9a8', x, y, 27); poly('#101b33', [[0, 384], [0, 330], [50, 330], [50, 306], [96, 306], [96, 338], [140, 338], [140, 296], [190, 296], [190, 326], [240, 326], [240, 384]])
+    })
+    card(2, '9', 'LA GATA', '#a3344a', (x, y) => {
+      // Marni: white, a great deal of fur, green eyes, no apologies.
+      const fur = '#f6f4f0', shade = '#cdd2df', ear = '#e3a0a8'
+      const tuft = (c, cx, cy, rx, ry, n, deep) => poly(c, Array.from({ length: n * 2 }, (_, i) => { const a = i / n * Math.PI, d = i % 2 ? 1 - deep : 1; return [cx + Math.cos(a) * rx * d, cy + Math.sin(a) * ry * d] }))
+      disc(GOLD, x, y + 6, 104); poly(S, [[0, 384], [0, 326], [240, 326], [240, 384]])
+      tuft(shade, x + 76, y + 82, 36, 54, 13, 0.2); tuft(fur, x + 74, y + 78, 33, 50, 13, 0.2)
+      tuft(shade, x, y + 96, 74, 62, 21, 0.13); tuft(fur, x - 3, y + 92, 69, 60, 21, 0.13)
+      for (const s of [-1, 1]) { poly(fur, [[x + s * 14, y - 38], [x + s * 56, y - 74], [x + s * 64, y - 6]]); poly(ear, [[x + s * 30, y - 42], [x + s * 51, y - 60], [x + s * 54, y - 26]]); disc(fur, x + s * 23, y + 146, 26, 13); line(shade, 3, [[x + s * 17, y + 148], [x + s * 17, y + 155]]); line(shade, 3, [[x + s * 28, y + 148], [x + s * 28, y + 155]]) }
+      tuft(shade, x, y + 8, 72, 54, 19, 0.12); tuft(fur, x, y + 4, 70, 53, 19, 0.12)
+      for (let i = 0; i < 5; i++) line(shade, 4, [[x - 26 + i * 13, y + 72 + (i % 2) * 9], [x - 26 + i * 13, y + 92 + (i % 2) * 12]])
+      for (const s of [-1, 1]) { disc(INK, x + s * 26, y + 1, 18, 15); disc('#79b79a', x + s * 26, y + 1, 15, 12.5); disc(INK, x + s * 26, y + 1, 5, 11); disc('#ffffff', x + s * 26 - 5, y - 4, 3.4); for (const d of [-6, 3, 12]) line('#ffffff', 2, [[x + s * 30, y + 24], [x + s * 94, y + 12 + d * 1.6]]) }
+      poly(ear, [[x - 8, y + 15], [x + 8, y + 15], [x, y + 24]]); curve(INK, 3, [[x - 13, y + 31], [x - 8, y + 38], [x, y + 36], [x, y + 25]]); curve(INK, 3, [[x, y + 25], [x, y + 36], [x + 8, y + 38], [x + 13, y + 31]])
+      curve(INK, 11, [[x - 70, y - 4], [x - 72, y - 104], [x + 72, y - 104], [x + 70, y - 4]]); for (const s of [-1, 1]) { disc(INK, x + s * 71, y + 4, 15, 25); disc(CORAL, x + s * 73, y + 4, 9, 17) }
+    })
+    card(3, '1', 'EL PUENTE', '#efb866', (x, y) => {
+      disc(CORAL, x + 62, y - 88, 30); fill('#2f6f73', 0, 318, 240, 70); for (let i = 0; i < 6; i++) curve('#8fd6c6', 4, [[i * 44 - 8, 344 + (i % 2) * 16], [i * 44 + 2, 334 + (i % 2) * 16], [i * 44 + 12, 334 + (i % 2) * 16], [i * 44 + 22, 344 + (i % 2) * 16]])
+      // One stone tower, two pointed arches, and the wires everybody photographs.
+      const stone = '#8a5a3c', shade = '#6b4229'
+      for (const s of [-1, 1]) { curve(INK, 5, [[x + s * 50, y - 96], [x + s * 74, y - 20], [x + s * 104, y + 52], [x + s * 130, y + 66]]); for (let i = 0; i < 5; i++) line(INK, 2, [[x + s * (62 + i * 13), y - 66 + i * 28], [x + s * (62 + i * 13), y + 84]]); for (let i = 0; i < 4; i++) line(INK, 2, [[x + s * 50, y - 92], [x + s * (74 + i * 16), y + 84]]) }
+      fill(stone, x - 54, y - 92, 108, 236); fill(shade, x - 62, y - 104, 124, 14); fill(shade, x - 60, y + 78, 120, 9); fill(shade, x + 42, y - 90, 12, 232)
+      for (const s of [-1, 1]) poly('#efb866', [[x + s * 23 - 14, y + 78], [x + s * 23 - 14, y - 30], [x + s * 23, y - 58], [x + s * 23 + 14, y - 30], [x + s * 23 + 14, y + 78]])
+      fill(INK, 0, y + 84, 240, 12); for (let i = 0; i < 9; i++) line(shade, 1.5, [[x - 54, y - 76 + i * 26], [x + 54, y - 76 + i * 26]])
+      for (const s of [-1, 1]) poly('#efb866', [[x + s * 23 - 13, y + 77], [x + s * 23 - 13, y - 29], [x + s * 23, y - 56], [x + s * 23 + 13, y - 29], [x + s * 23 + 13, y + 77]])
+    })
+    ctx.globalAlpha = 0.4; wear('#a85a34', 520, 1.8); ctx.globalAlpha = 1
+  })
+}
+
 function wallBall(ctx) {
   cell(ctx, 'wall', (t) => {
     const { w, h, fill, disc, line, poly, raised, wear } = t
@@ -219,7 +269,7 @@ function signs(ctx) {
 
 export function paintSheet(ctx) {
   ctx.clearRect(0, 0, SHEET_SIZE, SHEET_SIZE)
-  for (const paint of [face, jacket, cassette, patio, arch, clock, pigeon, dig, wallBall, fronts, signs]) paint(ctx)
+  for (const paint of [face, jacket, cassette, patio, arch, clock, pigeon, dig, cards, wallBall, fronts, signs]) paint(ctx)
 }
 const { rect, sheet } = paintSheetOf(cells, SHEET_SIZE)
 const NORTH = Math.PI, SOUTH = 0, WEST = Math.PI / 2, EAST = -Math.PI / 2
@@ -234,7 +284,7 @@ export function shopPaint(lighting, fronts, only) {
     if (front.id === 'barber') { on('face', 0, 8.15, 0.05, H.w, 7.2); on('barber', 0, 3.95, 0.06, 9.6, 0.86) }
     if (front.id === 'thrift') { on('thrift', 0, 3.9, 0.06, 11.4, 0.9); on('jacket', JACKET.u - 0.04, JACKET.y, JACKET.v, JACKET.w, JACKET.h, WEST); on('jacket', JACKET.u + 0.04, JACKET.y, JACKET.v, JACKET.w, JACKET.h, EAST) }
     if (front.id === 'atlantic-terminal') { for (const v of [0.05, -H.d - 0.05]) for (const i of [-1, 0, 1]) on('arch', i * ARCH.step, ARCH.y, v, ARCH.w, ARCH.h, v < 0 ? NORTH : 0); for (const s of [-1, 1]) for (const v of [-3.3, -8.7]) on('arch', s * (H.w / 2 + 0.05), ARCH.y, v, 3.9, ARCH.h, s < 0 ? WEST : EAST); on('terminal', 0, 7.72, 0.29, 20, 1); on('clock', 0, CLOCK.y, 0.32, CLOCK.r * 2.25, CLOCK.r * 2.25); for (const s of [-1, 1]) on('hours', s * 3.65, 2.2, 0.29, 1.3, 0.78) }
-    if (front.id === 'venue') { on('casa', 0, 5.35, 0.02, 7.6, 1.09); on('patio', -H.w / 2 - 0.05, 2.62, -5.4, 9.8, 4.22, WEST); for (const [v, turn] of [[1.26, 0], [1.24, Math.PI]]) on('papel', 0, 3.42, v, 14.6, 0.91, turn) }
+    if (front.id === 'venue') { on('casa', 0, 5.35, 0.02, 7.6, 1.09); on('patio', -H.w / 2 - 0.05, 2.62, -5.4, 9.8, 4.22, WEST); on('cards', H.w / 2 + 0.05, 2.66, -5.7, 9.6, 4.43, EAST); for (const [v, turn] of [[1.26, 0], [1.24, Math.PI]]) on('papel', 0, 3.42, v, 14.6, 0.91, turn) }
   }
   return b.build()
 }
