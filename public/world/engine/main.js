@@ -1888,7 +1888,8 @@ function loop(now) {
     els.exit?.classList.toggle('hidden', state.mode !== 'vehicle' || (device.touch && rideSpeed > 0.8))
     els.handbrake?.classList.toggle('hidden',state.mode !== 'vehicle' || player.vehicle?.riderVisible || dialogueBlocking)
     els.touchRoot?.classList.toggle('mounted', state.mode === 'vehicle')
-    els.touchRoot?.classList.toggle('dialogue', dialogueBlocking)
+    // The phone's call card. A computer keeps the full box and its Continue button.
+    els.touchRoot?.classList.toggle('dialogue', device.touch && dialogueBlocking)
     // Touch offers EXIT only at a stop. On a keyboard the exit
     // key shows when you get in and whenever you stop, so a ride is never a
     // trap, but it does not ride along on screen for the whole drive. It goes

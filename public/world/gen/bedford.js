@@ -39,12 +39,14 @@ export function yardDoor(set, atlas, point, front, yaw) {
 
 /** A warm night window behind the glass. Use short neon tubes for the 24H
  * so the hours stay readable with the phone's small material atlas. */
-export function deliWindow(set, atlas, point, front, yaw, doorX) {
+export function deliWindow(set, atlas, point, front, yaw, doorX, overhangs) {
   const white = atlas.uv('white')
   const small = set.detail || set.opaque
   const light = point(0, 2.54, front + .88)
   set.emissive.box({ ...light, w: 5.7, h: .038, d: .08, ry: yaw, rect: white, color: '#ffe2a1', emissive: true })
   fixture(atlas, light, 44, 9, '#ffca84')
+  // The walking camera stops below it, as it does at the record store.
+  overhangs.push({ type: 'box', tag: 'shop-light', ...light, y: 2.52, hx: 2.85, hz: .04, ry: yaw, height: .04 })
 
   // Right half of the display, clear of its centre mullion and transom.
   // Each straight run in the five-high lettering is a single quad.

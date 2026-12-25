@@ -59,3 +59,17 @@ test('a call starts at its phone inset without sliding in from the desktop ancho
   assert.match(call, /transform:\s*none;/)
   assert.match(call, /transition:\s*none;/)
 })
+
+test('a computer keeps its full briefing box: only a touch screen turns on the phone call card', () => {
+  // Every #touch.dialogue rule above reaches the shared #subtitle box, and #touch is only hidden on a computer.
+  const main = readFileSync(new URL('../engine/main.js', import.meta.url), 'utf8')
+  const on = main.match(/touchRoot\??\.classList\.toggle\('dialogue',([^)]*)\)/)?.[1] || ''
+  assert.match(on, /device\.touch/)
+})
+
+test('a street conversation keeps its place while the replies come and go', () => {
+  const card = css.match(/#hud:has\(#touch\.hidden\)([^{]*)#subtitle\.chatting\.show\s*\{([^}]*)\}/)
+  assert.ok(card)
+  assert.doesNotMatch(card[1], /neighbor-replies/)
+  assert.match(card[2], /bottom:\s*calc\(100px/)
+})

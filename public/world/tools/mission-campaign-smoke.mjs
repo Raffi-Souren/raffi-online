@@ -115,6 +115,20 @@ async function readMissionReward(page, id, touch = MOBILE) {
   await finishRewardDialogue(page, touch)
 }
 
+/** On a computer a briefing is the full box low on the screen, its Continue button under the words. */
+async function checkBriefingBox(page) {
+  await page.locator('#subtitle-next.ready:not([hidden])').waitFor()
+  const box = await page.evaluate(() => {
+    const rect = id => document.getElementById(id).getBoundingClientRect()
+    const card = rect('subtitle'), words = rect('subtitle-text'), next = rect('subtitle-next')
+    return { middle: (card.top + card.bottom) / 2 / innerHeight, gap: next.top - words.bottom,
+      height: next.height, ink: getComputedStyle(document.getElementById('subtitle-next')).color }
+  })
+  assert.ok(box.middle > 0.6, 'the briefing sits at ' + box.middle.toFixed(2) + ' of the screen height')
+  assert.ok(box.gap >= 0 && box.height >= 40, 'Continue covers the briefing: ' + JSON.stringify(box))
+  assert.notEqual(box.ink, 'rgba(0, 0, 0, 0)', 'Continue has no visible label')
+}
+
 async function startOfferedAndAccept(page, id, approach = null) {
   const spec = missions.missions.find((mission) => mission.id === id)
   if (await page.evaluate(() => Boolean(window.RAFFI_WORLD.getState().player.vehicle))) await pressKey(page, 'e')
@@ -136,6 +150,7 @@ async function startOfferedAndAccept(page, id, approach = null) {
   // Environmental captions can already be active when the briefing is queued.
   // Drain the queue through the real dialogue callbacks so mission activation
   // remains deterministic while still starting via the visible marker action.
+  if (id === 'deal-clock' && !MOBILE) await checkBriefingBox(page)
   if (id === 'shootout') await page.screenshot({ path: `${OUT}/shootout-briefing.png`, style: '#debug { display: none !important }' })
   await finishDialogue(page)
   await page.waitForFunction(

@@ -194,7 +194,7 @@ export function buildBrownstoneRow(set, atlas, row, tag = 'brownstone') {
         if (!o.hatch) panel({ x: o.x, y: o.y, z: glassZ, w: o.w - 0.14, h: o.h - 0.14, color: '#ffffff', rect: atlas.uv('shop-glass') }, set.alpha)
       } else if (o.shop) {
         displayBay({box,panel,cylinder,glass:(p)=>panel(p,set.alpha),atlas},o,f,identity || shop,house)
-        if (shop === 'deli') deliWindow(set, atlas, point, f, yaw, doorX)
+        if (shop === 'deli') deliWindow(set, atlas, point, f, yaw, doorX, overhangs)
       }
       else panel({ x: o.x, y: o.y, z: glassZ, w: o.w, h: o.h, color: o.door ? doorColor : '#788d8e', rect: o.door ? white : atlas.uv('window-reflection') })
       const inhabited = (house*7+index*3)%11
