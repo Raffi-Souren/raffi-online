@@ -18,7 +18,7 @@
 import { makeRng } from '../engine/state.js'
 import { FACADE_BAYS, FACADE_FLOORS } from './atlas.js'
 import { lotHalfExtents } from './blocks.js'
-import { emitSurfaceTiles } from './roads.js'
+import { emitSurfaceTiles, SIDEWALK_Y } from './roads.js'
 
 const SIDES = ['south', 'north', 'east', 'west']
 const SIDES_TOP = [...SIDES, 'up']
@@ -172,6 +172,7 @@ export function buildBuilding(set, atlas, lot, cfg, opts = {}) {
 
   const bays = Math.max(1, Math.min(FACADE_BAYS, Math.round(lot.w / (arch.windows?.colsPer || 3.5))))
   const su = bays / FACADE_BAYS
+  const retail = arch.ground?.type === 'retail'
 
   // ----------------------------------------------------------- shells ---
   for (const s of shells) {
@@ -183,7 +184,8 @@ export function buildBuilding(set, atlas, lot, cfg, opts = {}) {
       rect: isBase ? flatRect : wallRect,
       su: isBase ? 1 : su,
       sv: shellSv,
-      faces: SIDES,
+      // The street wall at a shop is built around its display recesses.
+      faces: isBase && retail ? ['north', 'east', 'west'] : SIDES,
       topRect: flatRect,
     })
 
@@ -194,7 +196,7 @@ export function buildBuilding(set, atlas, lot, cfg, opts = {}) {
 
     // Corner pilasters on brownstone-like stock.
     if (m.pilasters && s.role !== 'crown') {
-      addPilasters(b, lot, s, frameColor, flatRect, bays)
+      addPilasters(b, lot, s, frameColor, flatRect, isBase ? 0 : bays)
     }
   }
 
@@ -215,7 +217,7 @@ export function buildBuilding(set, atlas, lot, cfg, opts = {}) {
     addWindowGrid(b, atlas, lot, {
       shells, floors, fh, bays, totalH, rng, frameColor,
       style: winStyle,
-      skipGround: !!(arch.ground && arch.ground.type === 'retail'),
+      skipGround: retail, raisedEntry: !!arch.stoop,
     })
   }
 
@@ -232,6 +234,8 @@ export function buildBuilding(set, atlas, lot, cfg, opts = {}) {
     ? addStoop(b, lot, arch.stoop, atlas)
     : null
 
+  if (arch.stoop) addEntry(b, lot, atlas, stoop?.h ?? SIDEWALK_Y, frameColor)
+
   // Match elevated camera blockers to the geometry selected by this lot's
   // seeds. Keep the playable footprint unchanged below them.
   const overhangs = []
@@ -242,9 +246,9 @@ export function buildBuilding(set, atlas, lot, cfg, opts = {}) {
 
   // ------------------------------------------------- ground floor retail ---
   const ground = arch.ground
-  if (ground && ground.type === 'retail') {
+  if (retail) {
     addStorefront(b, set, atlas, lot, {
-      fh: shells[0]?.role === 'base' ? shells[0].h : fh,
+      fh: shells[0].h, faceZ: shells[0].d / 2,
       ground, rng, overhangs, shopCount: opts.shopCount || 10, frameColor,
     })
   } else if (ground && ground.type === 'roll-door') {
@@ -268,7 +272,7 @@ export function buildBuilding(set, atlas, lot, cfg, opts = {}) {
   const litChance = arch.windows?.litChance
   if (litChance && winStyle !== 'none') {
     addLitWindows(set, atlas, lot, {
-      floors, fh, bays, totalH, litChance, rng, shells,
+      floors, fh, bays, totalH, litChance, rng, shells, retail, raisedEntry: !!arch.stoop,
     })
   }
 
@@ -432,6 +436,11 @@ function addWindowGrid(b, atlas, lot, ctx) {
             localX = face.sign * (s.w / 2 + depth)
             ry = lot.ry - Math.PI / 2 + (face.sign < 0 ? Math.PI : 0)
           }
+          // Count the original window even when a door takes its place. The
+          // placement cap and random stream also determine the stairs and roof.
+          placed++
+          if (ctx.raisedEntry && s.role === 'base' && face.axis === 'z' && face.sign === 1 &&
+              Math.abs(t) < winW / 2 + 1.2) continue
           const p = lotPoint(lot, localX, localZ)
 
           // Single vertical plane (2 tris) instead of a 4-face box (8 tris).
@@ -453,7 +462,10 @@ function addWindowGrid(b, atlas, lot, ctx) {
               y: y + vertical,
               z: p.z + axis.z * along + outward.z * 0.035,
               w: width, h: height, d: depth, ry, color: tint, rect: white,
-              faces: SIDES_TOP,
+              // Only the exposed faces. The remaining ends run into the
+              // surround and the backs sit in the window glass.
+              faces: width < height ? ['south', 'east', 'west']
+                : vertical < 0 ? ['south', 'up', 'down', 'east', 'west'] : ['south', 'up', 'down'],
             })
             edge(0, -winH * 0.5 - 0.055, winW + 0.24, 0.11, 0.24, frameColor)
             edge(-winW * 0.5 - 0.045, 0, 0.09, winH + 0.14, 0.14, frameColor)
@@ -468,11 +480,9 @@ function addWindowGrid(b, atlas, lot, ctx) {
             b.box({
               x: fp.x, y: y + winH * 0.5 + lip * 0.5, z: fp.z,
               w: winW + lip * 2, h: lip, d: 0.1,
-              ry: lot.ry, color: frameColor, rect: white, faces: ['up', 'south', 'north'],
+              ry, color: frameColor, rect: white, faces: ['up', 'south', 'down'],
             })
           }
-
-          placed++
         }
       }
     }
@@ -591,6 +601,28 @@ function addCap(b, lot, top, roofY, cap, rect, rng) {
   }
 }
 
+// Henry Street and the other raised stoops need an entrance at landing
+// height. A stone hood and two narrow jambs sit proud of the painted panel.
+function addEntry(b, lot, atlas, threshold, trim) {
+  const rect = atlas.uv('white'), ry = lot.ry
+  const at = (x, y, z) => ({ ...lotPoint(lot, x, lot.d / 2 + z), ry, y: y + threshold })
+  const paint = makeRng('entry:' + lot.id).pick(['#21423e', '#263448', '#633f38'])
+  const panel = (x, y, z, w, h, color, tile = rect) => b.billboard({ ...at(x, y, z), w, h, color, rect: tile })
+  panel(0, 1.29, .12, 1.52, 2.58, paint)
+  panel(0, 2.32, .13, 1.32, .36, '#b8c7cd', atlas.uv('window-reflection'))
+  for (const side of [-1, 1]) {
+    b.box({ ...at(side * .86, 1.29, .215), w: .24, h: 2.58, d: .24, rect,
+      color: trim, faces: ['south', 'east', 'west'] })
+    for (const height of [.58, 1.55]) {
+      panel(.33 * side, height, .13, .57, .86, '#1a2630')
+      panel(.33 * side, height, .14, .505, .79, paint)
+    }
+    panel(.071 * side, 1.02, .15, .045, .27, '#d9ad6e')
+  }
+  b.box({ ...at(0, 2.69, .26), w: 2.18, h: .22, d: .35, rect,
+    color: trim, faces: ['up', 'south', 'east', 'west', 'down'] })
+}
+
 function addStoop(b, lot, stoop, atlas) {
   const sd = stoop.depth
   const sw = stoop.width
@@ -604,7 +636,7 @@ function addStoop(b, lot, stoop, atlas) {
     b.box({
       x: p.x, y: h / 2, z: p.z,
       w: sw, h, d: sd / steps, ry: lot.ry,
-      color: '#9a958c', rect: atlas.uv('white'), faces: SIDES_TOP,
+      color: '#816958', topColor: '#ac9781', rect: atlas.uv('white'), faces: ['up', 'south', 'east', 'west'],
     })
   }
   // Keep the original lot rotation. The tallest tread abuts the facade (-Z).
@@ -636,45 +668,70 @@ function addFireEscape(b, atlas, lot, floors, fh, overhangs) {
 }
 
 function addStorefront(b, set, atlas, lot, ctx) {
-  const { fh, ground, rng, shopCount, frameColor } = ctx
+  const { fh, faceZ, ground, rng, shopCount, frameColor } = ctx
   const white = atlas.uv('white')
-  const faceZ = lot.d / 2 + 0.05
-
-  // Large glass bays on the street face.
+  const shop = rng.chance(ground.signChance ?? .8) ? rng.int(0, shopCount - 1) : null
+  const trim = makeRng('shop:' + lot.id).pick(['#314539', '#633d39', '#32424b', '#433833'])
   const bays = Math.max(2, Math.min(4, Math.round(lot.w / 5)))
   const bayW = lot.w / bays
-  const glassH = fh * 0.55
-  const glassY = glassH * 0.55 + 0.25
+  const half = lot.w / 2, wing = faceZ - lot.d / 2
+  const head = fh * .68 - .1, depth = .94
+  const at = (x, y, v) => ({ ...lotPoint(lot, x, faceZ + v), y, ry: lot.ry })
+  const strip = (x, y, v, w, h, color, rect = white) =>
+    b.billboard({ ...at(x, y, v), w, h, color, rect })
+  const recess = (x, y, w, h, color, faces) =>
+    b.box({ ...at(x, y, -depth / 2), w, h, d: depth, color, rect: white, faces })
+
+  // A deep shadow box between full-height piers. Keep the outer bays and
+  // the 55 cm plant shelf aligned with the flower boxes in street-details.
+  recess(0, (head + fh) / 2, lot.w + 2 * wing, fh - head, trim, ['south', 'down', 'up'])
+  strip(0, head + .06, .023, lot.w, .115, frameColor)
+  for (let i = 0; i <= bays; i++) {
+    const x = -half + i * bayW
+    // The two outside piers meet the shell exactly, without a duplicate end face.
+    const start = i === 0 ? x - wing : x - .17
+    const end = i === bays ? x + wing : x + .17
+    const faces = i === 0 ? ['south', 'east'] : i === bays ? ['south', 'west'] : ['south', 'east', 'west']
+    recess((start + end) / 2, head / 2, end - start, head, trim, faces)
+  }
   for (let i = 0; i < bays; i++) {
-    const lx = (-0.5 + (i + 0.5) / bays) * lot.w
-    const p = lotPoint(lot, lx, faceZ + 0.03)
-    b.box({
-      x: p.x, y: glassY, z: p.z,
-      w: bayW * 0.72, h: glassH, d: 0.16,
-      ry: lot.ry, color: '#c1ccd0', rect: atlas.uv('window-reflection'), faces: SIDES,
-    })
-    // Frame lintel
-    const fl = lotPoint(lot, lx, faceZ + 0.02)
-    b.box({
-      x: fl.x, y: glassY + glassH * 0.5 + 0.08, z: fl.z,
-      w: bayW * 0.78, h: 0.14, d: 0.12,
-      ry: lot.ry, color: frameColor, rect: white, faces: SIDES_TOP,
-    })
+    const left = -half + i * bayW
+    const entry = i === Math.floor(bays / 2) ? 1.48 : 0
+    const span = bayW - .34 - entry, center = left + (bayW + entry) / 2
+    strip(left + bayW / 2, head / 2, -depth, bayW, head, '#b0bdba', atlas.uv('window-reflection'))
+    recess(center, .275, span, .55, '#564733', ['south', 'up'])
+    b.box({ ...at(center, .51, .12), w: span, h: .08, d: .24, color: frameColor,
+      rect: white, faces: ['south', 'up', 'east', 'west', 'down'] })
+    // The transom, displays and divider each occupy a different depth.
+    const cord = head - .53
+    strip(center, cord, -.2, span, .082, trim)
+    strip(center, (head + .55) / 2, -.19, .081, head - .55, trim)
+    if (i % 2 === 0) {
+      strip(center - span * .24, 1.48, -.57, .67, .93, '#e5d2ae', atlas.uv(shop === 3 || shop === 4 ? 'cafe-menu' : 'music-flyer'))
+    } else {
+      b.box({ ...at(center, 1.12, -.73), w: span, h: .1, d: .42, color: '#be9667',
+        rect: white, faces: ['south', 'up', 'down'] })
+      for (let j = -1; j <= 1; j++) {
+        const h = j === 0 ? .56 : .38
+        b.box({ ...at(center + j * .41, 1.17 + h / 2, -.77), w: .31, h, d: .3,
+          color: ['#8d6442', '#c29f6b', '#697b61'][j + 1], rect: white, faces: ['south', 'up', 'east', 'west'] })
+      }
+    }
+    if (entry) {
+      const door = left + .17 + entry / 2
+      recess(door, .115, entry, .23, frameColor, ['south', 'up'])
+      recess(door + entry / 2 - .065, head / 2, .13, head, trim, ['south', 'east', 'west'])
+      strip(door, (head + .23) / 2, -.49, entry, head - .23, trim)
+      strip(door - .065, 1.5, -.48, 1.15, 1.83, '#c8bfb3', atlas.uv('window-reflection'))
+      strip(door + .45, 1.35, -.46, .046, .42, '#ebc16c')
+    }
   }
 
-  const bulkhead = lotPoint(lot, 0, faceZ)
-  b.box({
-    x: bulkhead.x, y: 0.28, z: bulkhead.z,
-    w: lot.w * 0.96, h: 0.55, d: 0.2,
-    ry: lot.ry, color: '#5a5550', rect: white, faces: SIDES_TOP,
-  })
-
-  if (rng.chance(ground.signChance ?? 0.8)) {
-    const shopIdx = rng.int(0, shopCount - 1)
-    const face = lotPoint(lot, 0, faceZ + 0.02)
+  if (shop !== null) {
+    // The old sign sat behind the projecting plinth on every retail lot.
     set.emissive.billboard({
-      x: face.x, y: fh * 0.9, z: face.z, w: lot.w * 0.7, h: 1.15,
-      ry: lot.ry, color: '#ffffff', rect: atlas.uv('shop-' + shopIdx), emissive: true,
+      ...at(0, fh * .87, .033), w: Math.min(lot.w * .72, 10), h: 1.08,
+      color: '#ffffff', rect: atlas.uv('shop-' + shop), emissive: true,
     })
   }
   if (rng.chance(ground.awningChance ?? 0.5)) {
@@ -730,13 +787,15 @@ function addLitWindows(set, atlas, lot, ctx) {
     const shell = shells.find((s) => wy >= s.y - s.h / 2 && wy <= s.y + s.h / 2) || main
     const paneAlong = along * (shell.w / (main?.w || lot.w))
     const p = lotPoint(lot, paneAlong, side * (shell.d / 2 + 0.091))
+    const color = rng.pick(['#ffe9b8', '#ffd98a', '#d8e4ff', '#ffcf9a', '#fff0c8'])
+    const lightAt = i < day ? 0 : i < dusk ? timing.range(.04, .36) : timing.range(.52, .86)
+    // A lit room behind an entrance should never float in front of its sign.
+    if (side === 1 && shell.role === 'base' && (ctx.retail || (ctx.raisedEntry && Math.abs(along) < 1.6))) continue
     set.emissive.billboard({
       x: p.x, y: wy, z: p.z,
       w: 1.05, h: 0.9,
       ry: lot.ry + (side < 0 ? Math.PI : 0),
-      color: rng.pick(['#ffe9b8', '#ffd98a', '#d8e4ff', '#ffcf9a', '#fff0c8']),
-      rect: litRect, emissive: true,
-      lightAt: i < day ? 0 : i < dusk ? timing.range(0.04, 0.36) : timing.range(0.52, 0.86),
+      color, rect: litRect, emissive: true, lightAt,
     })
   }
 }

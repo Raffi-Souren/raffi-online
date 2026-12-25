@@ -38,6 +38,8 @@ export const CHANGELOG: readonly ChangeDay[] = [
       { kind: "new", text: "Look for RAFFI on the blue door on Willow Place. Step into the Zoom Out apartment and choose Outside to come back to the same stoop.", open: "world" },
       { kind: "fix", text: "In Slow Jam, the hatchback sits on all four tires. Pull over at the drop with room on the right and the engineer opens the door and walks away.", open: "world" },
       { kind: "tweak", text: "Raf plants his feet when a briefing starts, lands each running stride and keeps his wrists steady through a jump.", open: "world" },
+      { kind: "tweak", text: "On Willow Place and Bedford, look into the shop windows, walk under the scaffolds and catch the afternoon light on weathered brick and worn curbs.", open: "world" },
+      { kind: "tweak", text: "Raf and the neighbors wear soft folds and layered sleeves. Watch the light move across a passing car’s windows and flared wheel arches.", open: "world" },
     ],
   },
   {

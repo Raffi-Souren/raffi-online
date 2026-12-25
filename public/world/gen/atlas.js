@@ -390,12 +390,12 @@ export function buildAtlas(blocks, dialogue, seed = 'atlas') {
   }
 
   {
-    const { cx, cy } = nextCell('lane')
-    ctx.fillStyle = '#53585b'
+    // Lane paint now uses solid quads. Keep its old address for curb
+    // granite so no existing wall, shop sign or vehicle UV moves.
+    const { cx, cy } = nextCell('curb')
+    ctx.fillStyle = '#bbb7ac'
     ctx.fillRect(cx, cy, CELL, CELL)
-    ctx.fillStyle = '#d8d2be'
-    // One dash centred in the cell; road segments map a strip of this.
-    ctx.fillRect(cx + CELL * 0.44, cy + CELL * 0.15, CELL * 0.12, CELL * 0.7)
+    noise(ctx, cx, cy, .095, makeRng('curb-granite'))
   }
 
   {

@@ -6,6 +6,7 @@ import { MeshBuilder } from '../gen/builder.js'
 import { bodyEnds, CRUMPLE_FRAGMENT, CRUMPLE_VERTEX } from './crumple-shader.js'
 import { CRUMPLE } from '../game/crumple-core.js'
 import { appendSteeringWheel, appendWheelLiners } from '../gen/vehicle-kit.js'
+import { PAINT_FINISH, GLASS_FINISH } from './vehicle-finish.js'
 
 // The original Grove mesh batches the four panes, mirror faces and lamp
 // lenses together. Tint just the panes in the existing draw at both LODs.
@@ -18,9 +19,9 @@ function tintCabin(model) {
       const y = positions.getY(i)
       if (y > .85 && Math.abs(positions.getX(i)) < .9) {
         const sky = THREE.MathUtils.smoothstep(y, .85, 1.36)
-        colors[i * 4 + 1] = 1 + .32 * sky
-        colors[i * 4 + 2] = 1.34 + .84 * sky
-        colors[i * 4 + 3] = .42 + .17 * sky
+        colors[i * 4 + 1] = 1 + .12 * sky
+        colors[i * 4 + 2] = 1.08 + .18 * sky
+        colors[i * 4 + 3] = .32 + .24 * sky
       }
     }
     part.geometry.setAttribute('color', new THREE.BufferAttribute(colors, 4))
@@ -35,6 +36,7 @@ function bendable(materials, { width, length }) {
   for (const [name, material] of materials) {
     const lamp = name === 'grove-headlight' || name === 'grove-taillight'
     const painted = name === 'grove-paint'
+    const glass = name === 'grove-glass'
     material.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, { bendEnds: bend.ends, bendRest: bend.rest, bendHalf: bend.half })
       const varying = 'varying vec4 vCrumple;'
@@ -52,12 +54,14 @@ transformed = crumpleBody(transformed, bendEnds, bendRest, bendHalf);`)
       if (painted) shader.fragmentShader = shader.fragmentShader
         .replace('#include <common>', '#include <common>\n' + varying)
         .replace('#include <color_fragment>', '#include <color_fragment>\n' + CRUMPLE_FRAGMENT)
-        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, .72, vCrumple.w);')
+        .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + PAINT_FINISH)
+      else if (glass) shader.fragmentShader = shader.fragmentShader
+        .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif (diffuseColor.a < 1.) {' + GLASS_FINISH + '}')
       else if (lamp) shader.fragmentShader = shader.fragmentShader
         .replace('#include <common>', '#include <common>\n' + varying)
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\nif (vCrumple.w >= ${CRUMPLE.lamp}) totalEmissiveRadiance *= .04;`)
     }
-    material.customProgramCacheKey = () => 'grove:bent:' + (painted ? 'paint' : lamp ? 'lamp' : 'trim')
+    material.customProgramCacheKey = () => 'grove:bent-coat:' + (painted ? 'paint' : glass ? 'glass' : lamp ? 'lamp' : 'trim')
   }
   return bend
 }
@@ -80,7 +84,8 @@ export function attachHeroVehicle(proxy, atlas, silhouette) {
   if (!trim.userData.hasSteeringWheel) {
     const builder = new MeshBuilder({}, atlas)
     appendSteeringWheel(builder, proxy.userData.driverSeat)
-    appendWheelLiners(builder, silhouette)
+    // The GT's sculpted arches have a 47 cm opening over 35 cm tyres.
+    appendWheelLiners(builder, silhouette, .12)
     const wheel = builder.build()
     wheel.deleteAttribute('uv')
     wheel.deleteAttribute('color')

@@ -27,14 +27,14 @@
     {
       "path": "gen/roads.js",
       "art": "Avenue lane paint",
-      "bytes": 15812,
-      "sha256": "c813dfb1c0390a71079751396535820da567249a71ce3f12fbe83ddf574f495b"
+      "bytes": 15965,
+      "sha256": "e59e95e30418d68367385f7f0853bfb67e26055114f9d2d2718aa2f7b2790b4f"
     },
     {
       "path": "engine/render.js",
       "art": "Road aggregate, wheel tracks, worn asphalt and rippled tug reflections",
-      "bytes": 57869,
-      "sha256": "e8e45cb871adfd7d80302c41e21fd3751f2bc88b554ee45dfeeaac8f7840e397"
+      "bytes": 58906,
+      "sha256": "05c9ee7b96c2a1cec19babf378270a6aa143ac1b62eea442a6150ac7ea43ecbf"
     },
     {
       "path": "game/street-race.js",

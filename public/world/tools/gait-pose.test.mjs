@@ -767,3 +767,57 @@ test('accelerating while the engineer is still inside defers the step to the nex
   assert.ok(scene.getObjectByName('leaving-engineer'))
   assert.equal(mesh.getObjectByName('escort-passenger'), undefined)
 })
+
+for (const tier of ['performance', 'medium']) {
+  test(tier + ' changing from tee to open work coat adds sleeve and back volume on the same skin', async t => {
+    t.mock.method(globalThis, 'fetch', localAsset)
+    const { hero, step } = await actor(t, tier)
+    const mesh = hero.model.getObjectByName('player_body_clothing')
+    const tee = mesh.geometry
+    step(10)
+    hero.setLook({ top: 'chore-navy' })
+    const coat = mesh.geometry
+    hero.setLook({ top: 'polo' })
+    const polo = mesh.geometry
+    assert.equal(coat.index.count, tee.index.count)
+    assert.ok(coat.index.count < polo.index.count, 'polo collar still poking out')
+    assert.equal(coat.attributes.skinWeight, tee.attributes.skinWeight)
+    assert.equal(coat.attributes.uv, tee.attributes.uv)
+    const { position, color } = tee.attributes
+    let sleeve = 0, back = 0, shadow = 0
+    for (let i = 0; i < position.count; i++) {
+      const x = Math.abs(position.getX(i)), y = position.getY(i), z = position.getZ(i)
+      const offset = coat.attributes.position.getZ(i) - z
+      if (x > .53 && x < .7 && Math.abs(offset) > .003) sleeve++
+      if (x < .18 && y > .12 && y < .56 && z < -.06) {
+        if (offset < -.004) back++
+        if (color.getX(i) < .93) shadow++
+      }
+      if (x > .82 || y > .78 || y < -.76) {
+        assert.ok(Math.abs(offset) < 1e-6)
+        assert.equal(color.getX(i), 1)
+      }
+    }
+    assert.ok(sleeve > 12, 'jacket painted directly onto bare arms')
+    assert.ok(back > 12 && shadow > 5, 'no outer layer or folds on the back')
+    hero.setLook({ top: 'tee' })
+    assert.equal(mesh.geometry, tee, 'mirror reused the wrong silhouette')
+  })
+
+  test(tier + ' resting stance shifts a little above the hips and respects reduced motion', async t => {
+    t.mock.method(globalThis, 'fetch', localAsset)
+    const { step, joint } = await actor(t, tier)
+    step(15)
+    const range = reduced => {
+      const values = []
+      for (let i = 0; i < 60; i++) {
+        step(6, reduced)
+        values.push(joint('head').x)
+      }
+      return Math.max(...values) - Math.min(...values)
+    }
+    const sway = range(false)
+    assert.ok(sway > .012 && sway < .04, 'head travelled ' + sway)
+    assert.ok(range(true) < .002)
+  })
+}

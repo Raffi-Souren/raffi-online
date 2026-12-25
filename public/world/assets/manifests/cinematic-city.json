@@ -10,7 +10,7 @@
       "path": "engine/atmosphere-core.js",
       "art": "Day, sunset, twilight and rain palettes with five district tints",
       "bytes": 4534,
-      "sha256": "2fb209e9d6ba7e32102b28d210ed6c31ec2c2764edfe63548cf728fab816d8e9"
+      "sha256": "534fa8ce1b860500c2cb7e36cb3e5528277ca4b8c0a564566cb20d55c1b0e169"
     },
     {
       "path": "engine/atmosphere-post.js",
@@ -27,8 +27,8 @@
     {
       "path": "engine/render.js",
       "art": "Rippled reflection and darkened asphalt shaders",
-      "bytes": 57869,
-      "sha256": "e8e45cb871adfd7d80302c41e21fd3751f2bc88b554ee45dfeeaac8f7840e397"
+      "bytes": 58906,
+      "sha256": "05c9ee7b96c2a1cec19babf378270a6aa143ac1b62eea442a6150ac7ea43ecbf"
     },
     {
       "path": "engine/puddles.js",
@@ -81,14 +81,14 @@
     {
       "path": "engine/resident-core.js",
       "art": "Resident clothing and silhouettes",
-      "bytes": 4237,
-      "sha256": "3703a8f95b81c2d76383be0462811bfb168bcf39d8b5713c72367ddae36520e6"
+      "bytes": 4273,
+      "sha256": "2bce9ffaa3b9a75a661de3558ff634e3c00cb4d5599435e849b1514f399c9ad1"
     },
     {
       "path": "engine/resident-pose.js",
       "art": "Phone checks, gestures, walking terrier and lead",
-      "bytes": 5364,
-      "sha256": "7a8dc54baa8ea2606fa994c588cb953015c584dd44e58b4073f76f0bbbf70117"
+      "bytes": 5767,
+      "sha256": "7afa2fb5f7f18e83d456032e61558b265615a32f14f07b067548f6326660d3a1"
     },
     {
       "path": "engine/character-accessories.js",

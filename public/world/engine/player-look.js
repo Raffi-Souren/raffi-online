@@ -4,6 +4,7 @@
  * itself is untouched; everything here is derived from it at load.
  */
 import * as THREE from 'three'
+import { drapeTop, garmentSections } from './population.js'
 import { portraitDetail } from './portrait-detail.js'
 import { beardDensity, fitRoundLens, shapeRaf, waveOffset, shirtParts } from './portrait-core.js'
 import { REGION, tailoredRegion, vertexRegion, rasterizeRegions, regionMedian, restylePixels, resolveLook, hexRgb } from './player-look-core.js'
@@ -72,10 +73,11 @@ function bindScale(mesh) {
 
 // Reuse the skin, joints, UVs and normals. Cache just the fitted positions
 // per template and never mutate the geometry shared by other actors.
-function fittedGeometry(mesh, analysis, key, rest, scale, fit, indices, crew = false) {
+function fittedGeometry(mesh, analysis, key, rest, scale, fit, indices, top) {
   if (analysis.shapes.has(key)) return analysis.shapes.get(key)
   const geometry = new THREE.BufferGeometry(), source = mesh.geometry
   const p = source.attributes.position
+  const crew = top?.kind === 'tee' || top?.longSleeves
   if (crew && source.index) analysis.shirt ??= shirtParts(rest, source.index.array)
   const out = new Float32Array(p.count * 3)
   for (let i = 0; i < p.count; i++) {
@@ -87,6 +89,10 @@ function fittedGeometry(mesh, analysis, key, rest, scale, fit, indices, crew = f
   }
   for (const [name, attribute] of Object.entries(source.attributes)) geometry.setAttribute(name, attribute)
   geometry.setAttribute('position', new THREE.BufferAttribute(out, 3))
+  if (top && source.index) {
+    analysis.outer ??= garmentSections(source).mask
+    drapeTop(geometry, analysis.outer, top)
+  }
   const index = indices || source.index
   geometry.setIndex(crew && source.index ? Array.from(indices || source.index.array).filter(i => analysis.shirt[i] <= 1) : index)
   geometry.computeBoundingSphere()
@@ -130,8 +136,8 @@ function analyse(model) {
     refine: {
       positions,
       regions: new Set([REGION.torso, REGION.tee, REGION.head, REGION.leg, REGION.foot, REGION.forearm]),
-      classify: (region, x, y, z, tailored) => {
-        if (tailored && Math.abs(x) > .6) return tailoredRegion(x, y, z) ?? region
+      classify: (region, x, y, z, cut) => {
+        if (cut && Math.abs(x) > .6) return tailoredRegion(x, y, z) ?? region
         if (region === REGION.foot) return y > .094 ? REGION.cuff : region
         if (region === REGION.head) {
           if (y < jaw.y && z < jaw.front) return REGION.shaveHead
@@ -141,10 +147,11 @@ function analyse(model) {
         // The shirt's hem moves with the thighs, but anything above the waist line is shirt.
         if (region === REGION.leg) return y > waist ? vertexRegion('spine_03', x, y, z, strip) : region
         if (region !== REGION.torso && region !== REGION.tee) return region
-        if (tailored && y > jaw.collar) return tailoredRegion(x, y, z) ?? REGION.shave
+        const open = cut === 'tailored' || cut === 'open'
+        if (open && y > jaw.collar) return tailoredRegion(x, y, z, cut === 'tailored') ?? REGION.shave
         if (y > jaw.collar && y < jaw.y + 0.02) return REGION.shave
         if (y < waist) return REGION.waist
-        if (tailored) return tailoredRegion(x, y, z) ?? region
+        if (open) return tailoredRegion(x, y, z, cut === 'tailored') ?? region
         return vertexRegion('spine_03', x, y, z, strip)
       },
     },
@@ -257,10 +264,16 @@ function hairTopRegions(hair, positions, box) {
   return { regions, uv: plainUv(hair.geometry), index: hair.geometry.index?.array || null, masks: new Map() }
 }
 
-function maskFor(entry, w, h, tailored = false) {
-  const key = `${w}x${h}:${tailored}`
+function cutOf(top) {
+  if (top.id === 'bedford-check') return 'tailored'
+  if (top.longSleeves) return top.open ? 'open' : 'closed'
+  return null
+}
+
+function maskFor(entry, w, h, cut = null) {
+  const key = `${w}x${h}:${cut}`
   if (!entry.masks.has(key)) {
-    const refine = tailored ? { ...entry.refine, classify: (r, x, y, z) => entry.refine.classify(r, x, y, z, true) } : entry.refine
+    const refine = cut ? { ...entry.refine, classify: (r, x, y, z) => entry.refine.classify(r, x, y, z, cut) } : entry.refine
     entry.masks.set(key, rasterizeRegions(entry.uv, entry.index, entry.regions, w, h, 3, refine))
   }
   return entry.masks.get(key)
@@ -290,7 +303,7 @@ function paintBody(base, analysis, pieces) {
   if (!original?.image) return null
   base.material.userData.lookOriginalMap = original
   const { width: w, height: h } = original.image
-  const mask = maskFor(analysis, w, h, pieces.top.id === 'bedford-check')
+  const mask = maskFor(analysis, w, h, cutOf(pieces.top))
   const { canvas, context, pixels } = canvasOf(original.image)
   if (!garmentCache.has(original.image)) {
     garmentCache.set(original.image, {
@@ -531,11 +544,12 @@ export function applyPlayerLook(model, look, catalog) {
   const cap = fitCap(model, pieces.cap, analysis)
   const glasses = fitGlasses(model, pieces.glasses, analysis)
   const bodySource = base.geometry, hairSource = hair?.geometry
-  const jacket = pieces.top.id === 'bedford-check'
-  const crew = jacket || pieces.top.kind === 'tee'
+  const { top } = pieces
+  const jacket = top.id === 'bedford-check'
+  const cut = cutOf(top) || top.kind || 'polo'
   const removeFrames = !pieces.glasses.keep && analysis.glasses
-  base.geometry = fittedGeometry(base, analysis, 'body:' + jacket + ':' + crew + ':' + !!removeFrames, analysis.refine.positions,
-    analysis.baseScale, (x, y, z, arm) => shapeRaf(x, y, z, jacket, arm), removeFrames?.index, crew)
+  base.geometry = fittedGeometry(base, analysis, 'body:' + cut + ':' + !!removeFrames, analysis.refine.positions,
+    analysis.baseScale, (x, y, z, arm) => shapeRaf(x, y, z, jacket, arm, top.longSleeves), removeFrames?.index, top)
   const waves = hair && pieces.hair.id === 'natural' && !cap
   const details = facialDetail(model, analysis, waves)
   if (waves) {

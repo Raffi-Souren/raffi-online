@@ -11,8 +11,7 @@ const sharedTextures = new Map()
  * LODs combine skin, trousers and shirt in one indexed mesh. Follow joined
  * faces across UV seams to keep the sleeves separate from the arms inside.
  */
-export function prepareClothing({ geometry, name }) {
-  if (geometry.hasAttribute('residentTop')) return
+export function garmentSections(geometry) {
   const { attributes: { position }, index } = geometry
   const parts = new Int32Array(position.count)
   const seams = new Map()
@@ -48,15 +47,64 @@ export function prepareClothing({ geometry, name }) {
   for (let i = 0; i < parts.length; i++) {
     if (section.get(root(i)) === 'shirt') mask[i] = 1
   }
+  return { mask, pieceAt: i => section.get(root(i)) }
+}
+
+// Broad ridges survive the low-detail mesh. Place a softer shadow in the
+// valley below each fold instead of darkening a stripe around the waist.
+const unit = value => Math.max(0, Math.min(1, value))
+const ridge = d => unit(1 - d * d) ** 2
+
+/** Shape the outer cloth once, in normalized bind coordinates. Vertices
+ * duplicated at UV seams receive the same offset and the same shading. */
+export function drapeTop(geometry, mask, top) {
+  const { position, color } = geometry.attributes
+  const shade = color ? color.clone() : new Uint8BufferAttribute(new Uint8Array(position.count * 3).fill(255), 3, true)
+  // The tailored coat already has its own extra width above the waist.
+  const coat = top?.longSleeves && top.id !== 'bedford-check'
+  for (let i = 0; i < position.count; i++) {
+    if (!mask[i]) continue
+    const x = position.getX(i), y = position.getY(i), z = position.getZ(i)
+    const w = Math.abs(x)
+    const body = unit((.26 - w) / .07) * unit((.63 - y) / .11)
+    if (!body) continue
+    // Tension runs diagonally from the armpit, then gathers on one hip.
+    // Offset the front and back so the creases don't mirror each other.
+    const side = z < 0 ? x : -x
+    const pull = y - .35 - w * .83
+    const gather = y - .146 + .37 * side - 1.3 * x * x
+    const bias = unit(.6 + side * 2)
+    const lip = ridge(pull / .067) + bias * ridge(gather / .05)
+    const trough = ridge((pull + .064) / .053) + bias * ridge((gather + .05) / .046)
+    const seam = ridge((w - .179) / .046)
+    const ease = body * ((coat ? .082 : .025) + .044 * lip + .022 * ridge((y - .07) / .1))
+    // The fronts of an open coat sit proud of the inset tee.
+    const lining = top?.open && z > .025 ? unit((.087 - w) / .04) : 0
+    const edge = lining * (1 - lining) * 4
+    position.setXYZ(i, x * (1 + ease), y, z * (1 + ease * (1 - lining)) + .006 * body * edge)
+    const light = 1 - body * (.225 * trough + .107 * seam + .12 * lining + .1 * edge)
+    shade.setXYZ(i, shade.getX(i) * light, shade.getY(i) * light, shade.getZ(i) * light)
+  }
+  geometry.setAttribute('color', shade)
+}
+
+export function prepareClothing({ geometry, name, material }) {
+  if (geometry.hasAttribute('residentTop')) return
+  const { position } = geometry.attributes
+  const { mask, pieceAt } = garmentSections(geometry)
   geometry.setAttribute('residentTop', new Uint8BufferAttribute(mask, 1))
+  if (mask.includes(1)) {
+    drapeTop(geometry, mask)
+    material.vertexColors = true
+  }
 
   if (name === 'ari_body_clothing' || name === 'inez_body_clothing') {
-    for (let i = 0; i < parts.length; i++) {
+    for (let i = 0; i < position.count; i++) {
       const x = position.getX(i), y = position.getY(i)
       if (name === 'ari_body_clothing') {
         // Ease both cuffs out over the coat, keep the palms inside the
         // hand grip and taper the hem instead of hiding the fingers.
-        if (mask[i] || section.get(root(i)) === 'arm') {
+        if (mask[i] || pieceAt(i) === 'arm') {
           const reach = Math.min(1, Math.max(0, (Math.abs(x) - .31) / .38))
           const tuck = Math.min(1, Math.max(0, (.38 - y) / .2))
           const cuff = mask[i] ? Math.sign(x) * Math.max(0, Math.abs(x) - .49) * .22 : 0
@@ -71,8 +119,8 @@ export function prepareClothing({ geometry, name }) {
   }
   if (name !== 'malik_body_clothing') return
   const fade = x => Math.max(0, Math.min(1, x))
-  for (let i = 0; i < parts.length; i++) {
-    const piece = section.get(root(i))
+  for (let i = 0; i < position.count; i++) {
+    const piece = pieceAt(i)
     const x = position.getX(i), y = position.getY(i), z = position.getZ(i)
     if (piece === 'arm' && Math.abs(x) < .43) {
       // Taper under the sleeve. Fade by the cuff, well before the elbow.

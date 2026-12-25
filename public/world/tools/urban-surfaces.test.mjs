@@ -85,3 +85,23 @@ test('physical tiers retain their complete surface palette before first render',
     assert.equal(shader.uSurfaceRoughness.value.image.width, 2)
   }
 })
+
+test('curbs carry their wear mask independently of sidewalk joints, even on Performance', async t => {
+  const { requests, atlas } = fixture(t)
+  const white = atlas.uv('white')
+  atlas.canvas.width = 512
+  atlas.uv = name => name === 'curb' ? { px: 0, py: 0 } : name === 'sidewalk' ? { px: 256, py: 0 } : white
+  const surfaces = await prepareUrbanSurfaces(atlas, 'performance')
+  const mask = surfaces.mask.image.data
+  assert.deepEqual([...mask.slice((256 * 512) * 4, (256 * 512) * 4 + 4)], [191, 255, 255, 0])
+  assert.deepEqual([...mask.slice((256 * 512 + 256) * 4, (256 * 512 + 256) * 4 + 4)], [191, 255, 255, 255])
+  assert.deepEqual(requests, ['albedo.webp'])
+  for (const material of [THREE.ShaderLib.basic, THREE.ShaderLib.standard]) {
+    const shader = { ...material, uniforms: {} }
+    applyUrbanSurfaceShader(shader, surfaces)
+    const source = shader.fragmentShader
+    assert.match(source, /streetStone\(albedo,/)
+    assert.match(source, /weatherBrick\(albedo,/)
+    assert.ok(source.indexOf('streetStone(albedo,') < source.indexOf('#include <color_fragment>'))
+  }
+})

@@ -47,25 +47,25 @@ export function deliWindow(set, atlas, point, front, yaw, doorX) {
   fixture(atlas, light, 44, 9, '#ffca84')
 
   // Right half of the display, clear of its centre mullion and transom.
+  // Each straight run in the five-high lettering is a single quad.
   const letters = [
-    ['111', '001', '111', '100', '111'],
-    ['101', '101', '111', '001', '001'],
-    ['101', '101', '111', '101', '101'],
+    [[0,0,3,1], [2,1,1,1], [0,2,3,1], [0,3,1,1], [0,4,3,1]],
+    [[0,0,1,3], [1,2,1,1], [2,0,1,5]],
+    [[0,0,1,5], [1,2,1,1], [2,0,1,5]],
   ]
   const center = -.01
   const glass = front - .21
   small.billboard({ ...point(center, 2.04, glass - .012), ry: yaw, w: 1.05, h: .58, rect: white, color: '#163437' })
-  letters.forEach((letter, i) => letter.forEach((row, j) => {
-    for (let k = 0; k < row.length; k++) {
-      if (row[k] === '0') continue
-      const cell = point(center + (i - 1) * .324 + (k - 1) * .081, 2.04 + (2 - j) * .081, glass)
-      set.emissive.billboard({ ...cell, ry: yaw, w: .081, h: .081, rect: white, color: i === 2 ? '#6de3ca' : '#ff8f53', emissive: true })
+  letters.forEach((letter, i) => {
+    for (const [x, y, w, h] of letter) {
+      const cell = point(center + (i - 1) * .324 + (x + w / 2 - 1.5) * .081, 2.04 + (2.5 - y - h / 2) * .081, glass)
+      set.emissive.billboard({ ...cell, ry: yaw, w: w * .081, h: h * .081, rect: white, color: i === 2 ? '#6de3ca' : '#ff8f53', emissive: true })
     }
-  }))
+  })
   // The paper cups are on the counter, on the customer's side of the shelves.
   for (const x of [-2, -1.79]) {
-    small.cylinder({ ...point(x, 1.27, front - .49), h: .14, r: .048, rTop: .066, seg: 8, color: '#336f99', rect: white })
-    small.cylinder({ ...point(x, 1.35, front - .49), h: .025, r: .069, seg: 8, color: '#f8e7c3', rect: white })
+    small.cylinder({ ...point(x, 1.27, front - .49), h: .14, r: .048, rTop: .066, seg: 6, caps: false, color: '#336f99', rect: white })
+    small.cylinder({ ...point(x, 1.35, front - .49), h: .025, r: .069, seg: 6, color: '#f8e7c3', rect: white })
   }
   const mat = { ...point(doorX, PAVING + .007, front + .57), w: 1.5, d: .84, ry: yaw, color: '#2e3931', rect: white }
   small.plane(mat)
@@ -79,14 +79,17 @@ function table(set, atlas, at, ground, width, depth, color) {
   const { x, z } = at
   const top = ground + .78
   const point = (u, y, v) => ({ x: x + u, y: top + y, z: z + v })
-  const box = (u, y, v, w, h, d, tint) => small.box({ ...point(u, y, v), w, h, d, color: tint, rect })
+  const sides = ['south', 'north', 'east', 'west']
+  const standing = [...sides, 'up']
+  const box = (u, y, v, w, h, d, tint) => small.box({ ...point(u, y, v), w, h, d, color: tint, rect,
+    faces: Math.abs(y - h / 2) < .001 ? standing : undefined })
   const print = (u, y, v, w, d, tint, ry = 0) => small.plane({ ...point(u, y, v), w, d, color: tint, ry, rect })
-  const round = (u, y, v, r, h, tint, seg = 8) => small.cylinder({ ...point(u, y, v), r, h, seg, color: tint, rect })
+  const round = (u, y, v, r, h, tint, seg = 8, caps = true) => small.cylinder({ ...point(u, y, v), r, h, seg, caps, color: tint, rect })
   set.opaque.box({ ...point(0, -.04, 0), w: width, h: .08, d: depth, color: '#674636', topColor: color, rect })
   set.alpha.plane({ x, y: ground + .023, z, w: width + .66, d: depth + .56, rect: atlas.uv('blob'), color: '#000000' })
   for (const side of [-1, 1]) {
     const u = side * (width / 2 - .09)
-    for (const end of [-1, 1]) set.opaque.box({ ...point(u, -.43, end * (depth / 2 - .09)), w: .057, h: .7, d: .057, color: '#51443a', rect })
+    for (const end of [-1, 1]) set.opaque.box({ ...point(u, -.43, end * (depth / 2 - .09)), w: .057, h: .7, d: .057, color: '#51443a', rect, faces: sides })
     box(u, -.55, 0, .06, .05, depth - .17, '#725139')
   }
   return { point, box, print, round }
@@ -116,12 +119,12 @@ function dominoTable(set, atlas, at) {
   box(0, .021, .327, .55, .042, .043, '#ac7041')
   // Otis's stool is tucked back from his feet, clear of the back-door route.
   round(-.89, -.34, -1.33, .245, .064, '#885438')
-  round(-.89, -.575, -1.33, .048, .408, '#293a3c')
+  round(-.89, -.575, -1.33, .048, .408, '#293a3c', 8, false)
   round(-.89, -.754, -1.33, .196, .04, '#293a3c')
 
   // A small enamel work lamp at the back of the table.
   round(.421, .024, -.286, .095, .048, '#313535')
-  round(.421, .227, -.286, .016, .39, '#b58a4e')
+  round(.421, .227, -.286, .016, .39, '#b58a4e', 6, false)
   round(.421, .494, -.286, .101, .04, '#23413f')
   set.emissive.cylinder({ ...point(.421, .418, -.286), r: .084, h: .12, seg: 8, color: '#fbc675', rect, emissive: true })
   fixture(atlas, point(.421, .414, -.286), 5, 4.5, '#ffc77d')
@@ -165,7 +168,7 @@ function stoopSale(set, atlas, at) {
   for (const u of [.28, .398]) round(u, .232, -.138, .048, .034, '#aa8348', 6)
   // The two-dollar lamp really lights its surroundings. A brass pull hangs below the shade.
   round(.658, .028, .024, .151, .056, '#92673a')
-  round(.658, .214, .024, .032, .39, '#c09349')
+  round(.658, .214, .024, .032, .39, '#c09349', 6, false)
   box(.55, .312, .015, .009, .2, .009, '#c19d59')
   round(.55, .21, .015, .016, .037, '#dbb764', 6)
   set.emissive.cylinder({ ...point(.658, .508, .024), r: .215, rTop: .129, h: .264, seg: 12, color: '#eab061', rect, emissive: true, smooth: false })

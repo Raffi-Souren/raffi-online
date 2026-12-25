@@ -298,7 +298,10 @@ export function buildRoadGeometry(set, atlas, graph, world, district = null) {
     for (const sign of [-1, 1]) {
       for (const [a, end] of spansFor(sign)) {
         const center = (a + end) / 2
-        const walk = strip(center, sign * (hw + sw / 2), end - a, sw)
+        // Only the visible edge changes. The continuous riding surface
+        // still includes the whole lip, and the grind line stays centred.
+        const inset = curbH === SIDEWALK_Y ? CURB_WIDTH / 2 : 0
+        const walk = strip(center, sign * (hw + (sw + inset) / 2), end - a, sw - inset)
         const curb = strip(center, sign * hw, end - a, CURB_WIDTH)
         const support = emitPavement(b, colliders, { ...walk, y: SIDEWALK_Y, color: '#ffffff', rect: walkTile }, 12)
         // The spans already stop at intersections, driveway cuts and gates.
@@ -309,10 +312,9 @@ export function buildRoadGeometry(set, atlas, graph, world, district = null) {
           support.curb = { id: 'curb:' + start.x + ':' + start.z + ':' + end,
             x1: start.x, z1: start.z, x2: finish.x, z2: finish.z, height: curbH }
         }
-        b.box({ ...curb, y: curbH / 2, h: curbH, color: '#b4b0a4', rect: atlas.uv('white'),
+        b.box({ ...curb, y: curbH / 2, h: curbH, color: '#ffffff', rect: atlas.uv('curb'),
           faces: s.horizontal ? ['up', 'south', 'north'] : ['up', 'east', 'west'] })
         if (curbH === SIDEWALK_Y) {
-          // Half the curb overlaps the walk. Extend only its street edge.
           const lip = CURB_WIDTH / 2
           Object.assign(support, strip(center, sign * (hw + (sw - lip) / 2), end - a, sw + lip))
         } else {

@@ -35,9 +35,9 @@ export function vertexRegion(boneName, x, y, z, strip) {
   return region
 }
 
-/** Bedford only. Cut the fronts in metres on the bind pose, so the
+/** Cut the fronts in metres on the bind pose, so the
  * lapel edges on either side of a UV seam still meet when Raf moves. */
-export function tailoredRegion(x, y, z) {
+export function tailoredRegion(x, y, z, blazer = true) {
   const side = Math.abs(x)
   // A perpendicular cuff across the wrist instead of a jagged boundary
   // between the hand and forearm skin weights.
@@ -45,6 +45,7 @@ export function tailoredRegion(x, y, z) {
   if (z <= 0.042 || y < 0.913 || y > 1.526 || side > 0.18) return null
   // The jacket hangs open, narrowing at the first button.
   const opening = 0.036 + Math.abs(y - 1.09) * 0.12
+  if (!blazer) return side < opening ? REGION.tee : side < opening + .006 ? REGION.welt : REGION.torso
   if (side < opening) {
     // Cotton follows the garment all the way to its real cut edge.
     // Its height increases around the sides as the chest recedes.
@@ -241,8 +242,12 @@ export function restylePixels(rgba, mask, w, pieces, garments) {
       }
       region = region === REGION.shave ? REGION.torso : REGION.head
     }
-    if (tailored && region === REGION.wrist) {
-      paint(at, sweaterRgb, .91)
+    if (sleeves && region === REGION.wrist) {
+      paint(at, tailored ? sweaterRgb : topRgb, tailored ? .91 : .74)
+      continue
+    }
+    if (open && region === REGION.welt && !skinish) {
+      paint(at, topRgb, .68)
       continue
     }
     if (tailored && region === REGION.neckband) {

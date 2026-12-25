@@ -34,7 +34,7 @@ export function waveOffset(x, y, z) {
 }
 
 /** Working on the original skin keeps the hands on controls and feet on the street. */
-export function shapeRaf(x, y, z, jacket, arm = false) {
+export function shapeRaf(x, y, z, jacket, arm = false, sleeves = jacket) {
   const w = Math.abs(x)
   if (y > 1.64 && y < 1.676 && w < .05 && z > .13) {
     const eye = ramp(Math.abs(w - .03), .018, .009) * ramp(Math.abs(y - 1.658), .014, .005)
@@ -46,7 +46,7 @@ export function shapeRaf(x, y, z, jacket, arm = false) {
     const smile = ramp(Math.abs(y - 1.585), .019, 0) * ramp(w, .003, .024) * ramp(w, .046, .024) * ramp(z, .11, .14)
     return [x * (1 + .065 * lower), y + .008 * smile, z - .004 * ramp(z, .145, .167)]
   }
-  if (!jacket || y < .9 || y > 1.53 || w > .74) return [x, y, z]
+  if (!(w > .25 ? sleeves : jacket) || y < .9 || y > 1.53 || w > .74) return [x, y, z]
   const body = ramp(w, .25, .17) * ramp(y, .9, .93) * ramp(y, 1.5, 1.4)
   // Carry the width of the upper sleeve down the narrower forearm, then
   // pinch it in just before the wrist. The baked short sleeve ends at 34 cm.
@@ -57,7 +57,10 @@ export function shapeRaf(x, y, z, jacket, arm = false) {
     const blend = ramp(w, .255, .319) * ramp(w, .707, .651)
     const dy = y - 1.452 - .009 * ramp(w, .45, .65)
     const dz = z - .009 - .014 * ramp(w, .35, .63)
-    const radius = .063 - .017 * ramp(w, .37, .661) - .004 * tuck
+    // A little slack gathers at the inside elbow and above the wrist.
+    const elbow = ramp(Math.abs(w - .473 + .51 * dz), .052, 0)
+    const cuff = ramp(Math.abs(w - .608 - .28 * dy), .037, 0)
+    const radius = .063 - .017 * ramp(w, .37, .661) - .004 * tuck + .006 * elbow + .005 * cuff
     const lift = blend * (radius / Math.max(.016, Math.hypot(dy, dz)) - 1)
     return [x - Math.sign(x) * .037 * tuck, y + lift * dy, z + lift * dz]
   }

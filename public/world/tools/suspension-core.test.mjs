@@ -203,3 +203,31 @@ test('an old cab heaves over and rocks back once, a track car stays flat', () =>
   assert.ok(cab.back > .5 && track.back < .1, 'only one of them rocks')
   assert.ok(cab.wobble < .25, 'and it is over in a second and a half')
 })
+
+test('a changing road angle loads the suspension before the roof catches up, but never moves the hubs', () => {
+  for (const [id, arch] of Object.entries(data.archetypes)) {
+    if (arch.riderVisible) continue
+    const s = create(id)
+    stepSuspension(s, 0, 9, 0, { groundPitch: 0, groundRoll: 0 })
+    const slope = { groundPitch: -.04, groundRoll: .04 }
+    stepSuspension(s, 1 / 60, 9, 0, slope)
+    assert.ok(s.pitch > .005 && s.pitch < .04, id + ' nose should follow a rising road with some lag')
+    assert.ok(s.roll < -.005 && s.roll > -.04, id + ' weight lags the rising sill')
+    assert.deepEqual(s.travel, [0, 0, 0, 0])
+    for (let i = 0; i < 180; i++) stepSuspension(s, 1 / 60, 9, 0, slope)
+    near(s.pitch, 0); near(s.roll, 0)
+    stepSuspension(s, 0, 9, 0, { groundPitch: .07, groundRoll: -.08 })
+    stepSuspension(s, 1 / 60, 9, 0, { groundPitch: .07, groundRoll: -.08 })
+    near(s.pitch, 0); near(s.roll, 0)
+  }
+})
+
+test('climbing a sharp step over several ticks cannot keep winding up the springs', () => {
+  const s = create('wagon')
+  for (let i = 0; i < 36; i++) {
+    const grade = 1 - Math.exp(-32 * i / 60)
+    stepSuspension(s, 1 / 60, 8, 0, { groundPitch: -.4 * grade, groundRoll: .3 * grade })
+    assert.ok(Math.abs(s.pitch) * s.halfBase <= .05001)
+    assert.ok(Math.abs(s.roll) * s.halfTrack <= .05001)
+  }
+})

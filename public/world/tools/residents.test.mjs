@@ -339,3 +339,52 @@ test('street clothing reads the activity, never the face, and stays put across t
     }
   }
 })
+
+test('folds shade only the outer shirt on each population tier', async () => {
+  const { prepareClothing } = await import('../engine/population.js')
+  for (const lod of ['near', 'far']) {
+    const { scene } = await loadRig('noah-' + lod + '.glb')
+    const body = scene.getObjectByName('noah_body_clothing')
+    const { position } = body.geometry.attributes
+    const before = Array.from({ length: position.count }, (_, i) => position.getZ(i))
+    prepareClothing(body)
+    const { residentTop, color } = body.geometry.attributes
+    assert.ok(color && body.material.vertexColors)
+    let changed = 0
+    for (let i = 0; i < position.count; i++) {
+      const delta = Math.abs(position.getZ(i) - before[i])
+      assert.ok(delta < .02)
+      if (residentTop.getX(i)) {
+        if (color.getX(i) < .93 && delta > .001) changed++
+      } else {
+        assert.equal(delta, 0)
+        assert.equal(color.getX(i), 1)
+      }
+    }
+    assert.ok(changed > 5)
+  }
+})
+
+test('idle residents breathe out of sync without accumulating an offset or moving their shoes', async () => {
+  const model = await idleRig()
+  const head = () => model.getObjectByName('head').getWorldPosition(new THREE.Vector3())
+  const foot = () => model.getObjectByName('foot_r').getWorldPosition(new THREE.Vector3())
+  const base = head(), shoe = foot()
+  const sample = phase => {
+    const pose = createResidentPose(model, { phase })
+    for (let i = 0; i < 20; i++) {
+      pose.update('idle', 0, 1, 1 / 60, false, false)
+      assert.ok(foot().distanceTo(shoe) < 1e-6)
+      pose.restore()
+      assert.ok(head().distanceTo(base) < 1e-6)
+    }
+    pose.update('idle', 0, 1, 1 / 60, false, false)
+    const moved = head()
+    pose.restore()
+    pose.update('idle', 0, 1, 1 / 60, true, false)
+    assert.ok(head().distanceTo(base) < 1e-6)
+    pose.dispose()
+    return moved
+  }
+  assert.ok(sample(0).distanceTo(sample(3)) > .008)
+})

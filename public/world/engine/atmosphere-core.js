@@ -3,7 +3,7 @@
 const DAY = {
   skyTop: '#347cb7', skyBottom: '#d2e6ef', fogColor: '#b1cbdc', waterColor: '#286882',
   post: { exposure: 1.04, saturation: 1.055, bloomStrength: 0.075 },
-  lighting: { sun: 4.15, sky: 1.18, env: 0.78, disk: 4.0 },
+  lighting: { sun: 4.56, sky: 1.02, env: 0.71, disk: 4.0 },
 }
 const GOLD = {
   skyTop: '#4771ac', skyBottom: '#ffc181', fogColor: '#e3a68a', ambient: '#847ea1',

@@ -53,3 +53,24 @@ test('roof tiling respects rotated lots and preserves exact surface area', () =>
     assert.equal(tile.y, surface.y)
   }
 })
+
+test('a granite curb meets the paving without a doubled top or a change to board and foot support', async () => {
+  const { buildRoadGeometry, SIDEWALK_Y } = await import('../gen/roads.js')
+  for (const horizontal of [true, false]) {
+    const segment = { a: 'a', b: 'b', ax: 0, az: 0, bx: horizontal ? 22 : 0, bz: horizontal ? 0 : 22,
+      horizontal, halfWidth: 4, length: 22, lanes: 2 }
+    const nodes = new Map(['a', 'b'].map(id => [id, { id, x: 0, z: 0, edges: [segment] }]))
+    const boxes = [], tiles = []
+    const opaque = { plane: o => tiles.push(o), box: o => boxes.push(o) }
+    const supports = buildRoadGeometry({ opaque }, { uv: id => id },
+      { nodes, segments: [segment], halfWidthAt: () => 4 }, { roadGraph: { sidewalkWidth: 3, curbHeight: SIDEWALK_Y } })
+    assert.equal(boxes.filter(b => b.rect === 'curb').length, 2)
+    const inner = o => Math.abs(horizontal ? o.z : o.x) - (horizontal ? o.d : o.w) / 2
+    for (const tile of tiles.filter(o => o.rect === 'sidewalk')) assert.ok(Math.abs(inner(tile) - 4.12) < 1e-6)
+    assert.equal(supports.length, 2)
+    for (const slab of supports) {
+      assert.ok(Math.abs(inner(slab) - 3.88) < 1e-6)
+      assert.equal(Math.abs(horizontal ? slab.curb.z1 : slab.curb.x1), 4)
+    }
+  }
+})

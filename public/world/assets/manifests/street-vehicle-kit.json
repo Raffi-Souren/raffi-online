@@ -9,8 +9,8 @@
   "sources": [
     {
       "path": "gen/vehicle-kit.js",
-      "bytes": 34953,
-      "sha256": "4a87e567941328090d9a8cc52fc359a2bb6d290f43147c8ea073839fde46e140"
+      "bytes": 37263,
+      "sha256": "c2c0b483617ad0039aca85e8dad2122e509689df411a1d26c24c1ffb5b83909e"
     },
     {
       "path": "gen/traffic-cabins.js",
@@ -24,13 +24,23 @@
     },
     {
       "path": "gen/atlas.js",
-      "bytes": 28293,
-      "sha256": "c707202ad54512d1dc92a74ebf08e9782a308f7a724eca103d66531aa70d220a"
+      "bytes": 28304,
+      "sha256": "fe83ef3c693b2117035fca6ed4f2ff4268599f51a298bc51a60122d05162d08f"
     },
     {
       "path": "engine/actor-batching.js",
-      "bytes": 22885,
-      "sha256": "4c11ef32d22361e12bca7233f2acf4f61a2e108924f6ee1b29edbd4a705934da"
+      "bytes": 23107,
+      "sha256": "cd86ab3fed0678b9f9b1b2d1f532631c98a59e724455ead257c28ee98f3b6573"
+    },
+    {
+      "path": "engine/vehicle-finish.js",
+      "bytes": 2608,
+      "sha256": "3e60cc007c52c82287ef4c0d4defaf816ea2381564426c4617d257df96705492"
+    },
+    {
+      "path": "engine/suspension-core.js",
+      "bytes": 6241,
+      "sha256": "105fa6b45da3625fdf445f6948b6d98d2fad715bc3750a7e9b2a66de497381fb"
     },
     {
       "path": "engine/driver-handoff.js",
@@ -102,8 +112,8 @@
   "presentation": [
     "Instanced seated residents with individual palettes, grips fitted to the wheel and heads that follow turns",
     "Hinged driver and passenger doors with attached glazing, trim and mirrors in the near mesh",
-    "Curved body panels with open wheel arches",
-    "Separate sloped glazing, pillars and roof",
+    "Flared wheel arches with inner returns and suspension travel over curbs",
+    "Curved window highlights and damage-aware paint finish",
     "Recessed grille, lights, door handles and mirrors",
     "24-segment tires with bevelled rims and five, six or seven spokes in the near mesh",
     "Paired brake lenses, clear inserts, amber corners and breakaway bumper trim",
@@ -160,10 +170,10 @@
       "lods": [
         {
           "level": 0,
-          "triangles": 4092,
-          "vertices": 5823,
-          "geometryBytes": 280764,
-          "geometrySha256": "07d7c5cd72143ffc15266d2e3d93a26c8a8e2edf020afaa430330a1fb8ce6288",
+          "triangles": 4056,
+          "vertices": 6006,
+          "geometryBytes": 288600,
+          "geometrySha256": "0054ac78de0b8020e41b461db94f34dcf04d7e5eee45d2aefd1722ec662c115d",
           "materialSlots": 1,
           "wheelPivots": [
             {
@@ -191,10 +201,10 @@
         },
         {
           "level": 1,
-          "triangles": 1148,
-          "vertices": 1837,
-          "geometryBytes": 87716,
-          "geometrySha256": "0e5b56aab39e8c0bfab6f912ba5a83344191ec9919846d0f3538e3cdcd12ec15",
+          "triangles": 1124,
+          "vertices": 1835,
+          "geometryBytes": 87484,
+          "geometrySha256": "d2df2c77f42222b2641a0faee0f12bef62735b6294f939fa6fb55ee29d2a99b8",
           "materialSlots": 1,
           "wheelPivots": [
             {
@@ -261,10 +271,10 @@
       "lods": [
         {
           "level": 0,
-          "triangles": 4080,
-          "vertices": 5822,
-          "geometryBytes": 280648,
-          "geometrySha256": "b49583a478509a4e32b1e08fff0393c491e7da2362842394de466a2a4ae52318",
+          "triangles": 4048,
+          "vertices": 6006,
+          "geometryBytes": 288552,
+          "geometrySha256": "71ced8b1041b08597955e4e49498e0794ff5f3138ea4c1afd92ca9894f6a78a5",
           "materialSlots": 1,
           "wheelPivots": [
             {
@@ -292,10 +302,10 @@
         },
         {
           "level": 1,
-          "triangles": 1148,
-          "vertices": 1837,
-          "geometryBytes": 87716,
-          "geometrySha256": "4adf08e44b7fbb32371ee8efb2b6a85d20bebc86c1134e3ddaf0ed337f3034cf",
+          "triangles": 1124,
+          "vertices": 1835,
+          "geometryBytes": 87484,
+          "geometrySha256": "6c2080b39f5e541108f903dcbdeffaf10483bee13675fe2308ef2918d242ef4d",
           "materialSlots": 1,
           "wheelPivots": [
             {
@@ -360,10 +370,10 @@
       "lods": [
         {
           "level": 0,
-          "triangles": 4080,
-          "vertices": 5773,
-          "geometryBytes": 278492,
-          "geometrySha256": "39049a3e8721471ff4a5423f858fec71595eccf806443375ffb7f4aebef17399",
+          "triangles": 4028,
+          "vertices": 5922,
+          "geometryBytes": 284736,
+          "geometrySha256": "bc26d1b2860efca49fe9e8a279d85babeb2e12d8cf169b51561939b62abbc602",
           "materialSlots": 1,
           "wheelPivots": [
             {
@@ -391,10 +401,10 @@
         },
         {
           "level": 1,
-          "triangles": 1148,
-          "vertices": 1837,
-          "geometryBytes": 87716,
-          "geometrySha256": "dd8a28f400cc6e569fbb8f3e360ed78771017cae4dd393f452311fedc2bd1b1b",
+          "triangles": 1124,
+          "vertices": 1835,
+          "geometryBytes": 87484,
+          "geometrySha256": "df28f2b4453eaaf082bc1c2315c4ca0d151a5f8159a3481e867598e3a80d4b3d",
           "materialSlots": 1,
           "wheelPivots": [
             {
@@ -456,10 +466,10 @@
       "lods": [
         {
           "level": 0,
-          "triangles": 4144,
-          "vertices": 5946,
-          "geometryBytes": 286488,
-          "geometrySha256": "de43073224b09ceb48e6561ab80367ce592b0d502551c2ddfe2045af1f2fb21c",
+          "triangles": 4108,
+          "vertices": 6129,
+          "geometryBytes": 294324,
+          "geometrySha256": "0fea43f20ae7d8a773d2966b23bf95ef36ffc57a3f7b57960d551e8a6bf0d5a4",
           "materialSlots": 1,
           "wheelPivots": [
             {
@@ -487,10 +497,10 @@
         },
         {
           "level": 1,
-          "triangles": 1148,
-          "vertices": 1837,
-          "geometryBytes": 87716,
-          "geometrySha256": "2394f31f04e49e115056d12f15572cf5a6ba747378507c1b30c83f8e3ade96c7",
+          "triangles": 1124,
+          "vertices": 1835,
+          "geometryBytes": 87484,
+          "geometrySha256": "f2c9f00d900d9c82b78daabd1d7869d154229a3ea04dda12c5d761cce2d89084",
           "materialSlots": 1,
           "wheelPivots": [
             {
@@ -552,10 +562,10 @@
       "lods": [
         {
           "level": 0,
-          "triangles": 4046,
-          "vertices": 5751,
-          "geometryBytes": 277320,
-          "geometrySha256": "aad207d83fb1b497262826b0c470a6e210898c961cb1c1dd1ab74591fd2cb957",
+          "triangles": 4006,
+          "vertices": 5933,
+          "geometryBytes": 285088,
+          "geometrySha256": "d2ca195955434d10c4e99b46662d5dd6dc599aacf87b295f01d50c03ba85761e",
           "materialSlots": 1,
           "wheelPivots": [
             {
@@ -583,10 +593,10 @@
         },
         {
           "level": 1,
-          "triangles": 1098,
-          "vertices": 1713,
-          "geometryBytes": 81960,
-          "geometrySha256": "2f74ef6b4f43fce046783f75459de9a8d042b349048e9b1679f7aeaa1d90d59e",
+          "triangles": 1074,
+          "vertices": 1711,
+          "geometryBytes": 81728,
+          "geometrySha256": "2147e3f75936eb0ba93da815e5a54ae23f8b104bfe768cbc62a91e1740974ca0",
           "materialSlots": 1,
           "wheelPivots": [
             {
@@ -648,10 +658,10 @@
       "lods": [
         {
           "level": 0,
-          "triangles": 4254,
-          "vertices": 5929,
-          "geometryBytes": 286400,
-          "geometrySha256": "cfef4a066641255a25aa15f1369d22c415755a0a47fa23314db026681b47ba27",
+          "triangles": 4242,
+          "vertices": 6118,
+          "geometryBytes": 294644,
+          "geometrySha256": "9739340aaf03b8e0fce5b20cc272f30cfada54bdb61d1fa42a505069d46bf028",
           "materialSlots": 1,
           "wheelPivots": [
             {
@@ -679,10 +689,10 @@
         },
         {
           "level": 1,
-          "triangles": 1118,
-          "vertices": 1828,
-          "geometryBytes": 87140,
-          "geometrySha256": "e74019ab03b643fef753ddbd274739cb8e990b2a07578deccd29ab22c2203271",
+          "triangles": 1098,
+          "vertices": 1827,
+          "geometryBytes": 86976,
+          "geometrySha256": "d7c573ae5c59fc27e91290cfac4dad43c6117b0a38fa302fd2c19c09f3bf8c75",
           "materialSlots": 1,
           "wheelPivots": [
             {
@@ -744,10 +754,10 @@
       "lods": [
         {
           "level": 0,
-          "triangles": 4222,
-          "vertices": 5967,
-          "geometryBytes": 287880,
-          "geometrySha256": "6519dfa1491ede2d61a3a93d5e60aea605f8ec92f2731cbac146d1ba3320b304",
+          "triangles": 4174,
+          "vertices": 6133,
+          "geometryBytes": 294896,
+          "geometrySha256": "4835aa2ef3d50715c5e9478d235708c00eec59b6aaf897547fd1ef1d64d8a740",
           "materialSlots": 1,
           "wheelPivots": [
             {
@@ -775,10 +785,10 @@
         },
         {
           "level": 1,
-          "triangles": 1134,
-          "vertices": 1785,
-          "geometryBytes": 85344,
-          "geometrySha256": "744232c1a08b22251a082056cc8bcf2a1690239dfb02ef439dccf93a6098936d",
+          "triangles": 1110,
+          "vertices": 1783,
+          "geometryBytes": 85112,
+          "geometrySha256": "730810b781c958d8ab4cdfcc3087206e1232aff4f9bb9a46a0a7fac182af60a4",
           "materialSlots": 1,
           "wheelPivots": [
             {
@@ -842,10 +852,10 @@
       "lods": [
         {
           "level": 0,
-          "triangles": 4088,
-          "vertices": 5797,
-          "geometryBytes": 279596,
-          "geometrySha256": "181ff283d9560154c4aa97bef0519de4123497c59908e1eb58f866a5123785c5",
+          "triangles": 4028,
+          "vertices": 5946,
+          "geometryBytes": 285792,
+          "geometrySha256": "7d30682d21a0d0c65d24a46b7f7bf22e3e140b5d0cb435c357c9c9ff4e73dc4c",
           "materialSlots": 1,
           "wheelPivots": [
             {
@@ -873,10 +883,10 @@
         },
         {
           "level": 1,
-          "triangles": 1120,
-          "vertices": 1757,
-          "geometryBytes": 84028,
-          "geometrySha256": "f9db7be3313b097ed3ff2c48434558dc8ae77db582c9ec2b265ccffda5df4f76",
+          "triangles": 1096,
+          "vertices": 1755,
+          "geometryBytes": 83796,
+          "geometrySha256": "e9b49e75982416b1ead7d80be57468df9255ed46ab8939fff11356af4b70d585",
           "materialSlots": 1,
           "wheelPivots": [
             {
@@ -938,10 +948,10 @@
       "lods": [
         {
           "level": 0,
-          "triangles": 4312,
-          "vertices": 6016,
-          "geometryBytes": 290576,
-          "geometrySha256": "a5d538c762eb5fc8c01eb9d99e51c20ec1429bee95dfc110aff2e9f639d13b95",
+          "triangles": 4276,
+          "vertices": 6199,
+          "geometryBytes": 298412,
+          "geometrySha256": "2729b3e56981adfcaa4fb6e53ea6bfd97fb8d3335239eb36d9773ab8d41db0df",
           "materialSlots": 1,
           "wheelPivots": [
             {
@@ -969,10 +979,10 @@
         },
         {
           "level": 1,
-          "triangles": 1172,
-          "vertices": 1885,
-          "geometryBytes": 89972,
-          "geometrySha256": "7ec7f4e8c912ab819d57a3cdb48f6d5552901e8f27d5915ada88c629d43ff328",
+          "triangles": 1148,
+          "vertices": 1883,
+          "geometryBytes": 89740,
+          "geometrySha256": "cc545e10b4ebce631c31778126f5acdd5355f070096c88805356f75fb90fd06c",
           "materialSlots": 1,
           "wheelPivots": [
             {
@@ -1038,10 +1048,10 @@
       "lods": [
         {
           "level": 0,
-          "triangles": 4360,
-          "vertices": 6368,
-          "geometryBytes": 306352,
-          "geometrySha256": "83423a617ab7a0ca583272a3526dd275a7c7dc808f7b787a9e98c5d70d49d417",
+          "triangles": 4328,
+          "vertices": 6552,
+          "geometryBytes": 314256,
+          "geometrySha256": "13c2e977ab1f5b80a6e769c06bd3cfbbb3234cc38775a30563b7cee5ced4ba0e",
           "materialSlots": 1,
           "wheelPivots": [
             {
@@ -1069,10 +1079,10 @@
         },
         {
           "level": 1,
-          "triangles": 1180,
-          "vertices": 1901,
-          "geometryBytes": 90724,
-          "geometrySha256": "82cc89fa040a92a0555c57423ca9b8913237362bbd0a752f3164ae44c71ea947",
+          "triangles": 1156,
+          "vertices": 1899,
+          "geometryBytes": 90492,
+          "geometrySha256": "50f840a32cf64b013447569e0928c53fc416a82ed92ea20ecf010d45ea6220ec",
           "materialSlots": 1,
           "wheelPivots": [
             {
@@ -1138,10 +1148,10 @@
       "lods": [
         {
           "level": 0,
-          "triangles": 4118,
-          "vertices": 5877,
-          "geometryBytes": 283296,
-          "geometrySha256": "aaa927f9aec99210520d96a0de0c3da9fbb897713ad0a9f48fe919f56bea702a",
+          "triangles": 4074,
+          "vertices": 6044,
+          "geometryBytes": 290380,
+          "geometrySha256": "467a0d7802bb5b52c88611a0e53960005a57a5d59cd679dee8ee65b74c9913a3",
           "materialSlots": 1,
           "wheelPivots": [
             {
@@ -1169,10 +1179,10 @@
         },
         {
           "level": 1,
-          "triangles": 1148,
-          "vertices": 1837,
-          "geometryBytes": 87716,
-          "geometrySha256": "e0cb280e3722f663a6a96cf1a0cccc9265e65dbda4d0f8ee259b5e4dc4b5cf72",
+          "triangles": 1124,
+          "vertices": 1835,
+          "geometryBytes": 87484,
+          "geometrySha256": "3b334b5bd9ab734477861c26237fd2343002dd3599eafa888b8fcf59c2e985c6",
           "materialSlots": 1,
           "wheelPivots": [
             {
@@ -1238,10 +1248,10 @@
       "lods": [
         {
           "level": 0,
-          "triangles": 4170,
-          "vertices": 6000,
-          "geometryBytes": 289020,
-          "geometrySha256": "073e5fc358035994949c3142fa3cb8bd3728b2200fafe5c6fa821f5c48de2b65",
+          "triangles": 4134,
+          "vertices": 6183,
+          "geometryBytes": 296856,
+          "geometrySha256": "aa12f54c299ac5664916ad73ed536b354277932288185c42ec24db17fd47e0ed",
           "materialSlots": 1,
           "wheelPivots": [
             {
@@ -1269,10 +1279,10 @@
         },
         {
           "level": 1,
-          "triangles": 1148,
-          "vertices": 1837,
-          "geometryBytes": 87716,
-          "geometrySha256": "3795fc1c22f70d841d6250ac5ad7c8c6c05e3e8b3d8d8562a4d96ddaba5c8484",
+          "triangles": 1124,
+          "vertices": 1835,
+          "geometryBytes": 87484,
+          "geometrySha256": "00c762e1088b440c1b49c64091d48403a0ccdc0b20f329f02dff21fc7195fddb",
           "materialSlots": 1,
           "wheelPivots": [
             {
@@ -1339,10 +1349,10 @@
       "lods": [
         {
           "level": 0,
-          "triangles": 4204,
-          "vertices": 6026,
-          "geometryBytes": 290368,
-          "geometrySha256": "38cda66485cbd5495dd8dd0524f99495aa2f507459fe78debb1e9edc78c0c560",
+          "triangles": 4164,
+          "vertices": 6194,
+          "geometryBytes": 297520,
+          "geometrySha256": "0e264cf3e18e6a7f88eae9032c3fbefbfa089a17c5da2ebb957c80200c83f72f",
           "materialSlots": 1,
           "wheelPivots": [
             {
@@ -1370,10 +1380,10 @@
         },
         {
           "level": 1,
-          "triangles": 1204,
-          "vertices": 1949,
-          "geometryBytes": 92980,
-          "geometrySha256": "f3dea0cb3d465870374821b59b46fa330bf54ea7658556c4ecc174c05fe40602",
+          "triangles": 1180,
+          "vertices": 1947,
+          "geometryBytes": 92748,
+          "geometrySha256": "6289815ff6e586d0fe777f1a5c2c987fbb1d5c28c928701f2f3c7f6b5525d8a0",
           "materialSlots": 1,
           "wheelPivots": [
             {
@@ -1439,10 +1449,10 @@
       "lods": [
         {
           "level": 0,
-          "triangles": 4254,
-          "vertices": 6024,
-          "geometryBytes": 290580,
-          "geometrySha256": "03a1f2f2d34b3b9e36fc0ed3c079543e2b2300515aa860711a7c7e2df7556d39",
+          "triangles": 4218,
+          "vertices": 6207,
+          "geometryBytes": 298416,
+          "geometrySha256": "93887a2a5eb5a1f45f2d69375459986add23dc57af5f2d7494b29ba7a36f6e2e",
           "materialSlots": 1,
           "wheelPivots": [
             {
@@ -1470,10 +1480,10 @@
         },
         {
           "level": 1,
-          "triangles": 1162,
-          "vertices": 1841,
-          "geometryBytes": 87976,
-          "geometrySha256": "9f8a6269a7907577ae7ca4e7eda38cebd22dcb2befaef8ea453e8e2cfa87e25e",
+          "triangles": 1138,
+          "vertices": 1839,
+          "geometryBytes": 87744,
+          "geometrySha256": "f92fe9fb47e7b991e283c953fccf6100718d45d47e26bd01d97f44aa58db9fa5",
           "materialSlots": 1,
           "wheelPivots": [
             {
