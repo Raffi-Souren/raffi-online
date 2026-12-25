@@ -12,7 +12,8 @@ import { CINEMA } from '../gen/downtown.js'
 import { ROOFS, filmAt } from './cinema-core.js'
 
 const W = 320, H = 180, CREAM = '#f4ecd8', GOLD = '#ffd27a', INK = '#0e141c'
-const FAR = 130, RATE = 8
+/** Pictures a second. Anyone who asked for less motion gets a slide show: a new one every six seconds. */
+const FAR = 130, RATE = 8, SLIDES = 1 / 6
 /** Fixed windows and stars: the same city every night. */
 const speck = (i, n) => { const v = Math.sin(i * 127.1 + n * 311.7) * 43758.5453; return v - Math.floor(v) }
 
@@ -85,7 +86,7 @@ export function drawFilm(ctx, seconds, sheet, beat = seconds * 1.6) {
 }
 
 let show = null
-export function initCinema({ root, small, glow }) {
+export function initCinema({ root, small, glow, reducedMotion = () => false }) {
   const canvas = document.createElement('canvas'), scale = small ? 1 : 2
   canvas.width = W * scale; canvas.height = H * scale
   const ctx = canvas.getContext('2d'); ctx.scale(scale, scale)
@@ -94,7 +95,7 @@ export function initCinema({ root, small, glow }) {
   const { screen } = CINEMA, mesh = new THREE.Mesh(new THREE.PlaneGeometry(screen.w, screen.h), material)
   mesh.position.set(screen.x + 0.04, screen.y, screen.z); mesh.rotation.y = Math.PI / 2; mesh.name = 'cinema'; mesh.matrixAutoUpdate = false; mesh.updateMatrix()
   root.add(mesh)
-  show = { mesh, map, ctx, glow, sheet: null, asked: false, frame: null, dark: null, shot: null }
+  show = { mesh, map, ctx, glow, reducedMotion, sheet: null, asked: false, frame: null, dark: null, shot: null, drawn: 0 }
   drawCard(ctx); map.needsUpdate = true
   return mesh
 }
@@ -111,10 +112,10 @@ export function stepCinema(now = Date.now() / 1000) {
   if (Math.hypot(state.player.x - screen.x, state.player.z - screen.z) > FAR && view.dark === dark) return
   if (!dark) { if (view.dark !== false) { drawCard(view.ctx); view.map.needsUpdate = true; view.shot = 'card' } view.dark = false; return }
   if (!view.asked) send(view)
-  const frame = Math.floor(now * RATE)
+  const calm = view.reducedMotion(), rate = calm ? SLIDES : RATE, frame = Math.floor(now * rate)
   if (frame === view.frame && view.dark) return
-  view.frame = frame; view.dark = true
-  view.shot = drawFilm(view.ctx, frame / RATE, view.sheet, audioBeat() ?? undefined).id
+  view.frame = frame; view.dark = true; view.drawn++
+  view.shot = drawFilm(view.ctx, frame / rate, view.sheet, calm ? 0 : audioBeat() ?? undefined).id
   view.map.needsUpdate = true
 }
-export const cinemaSnapshot = () => show && { dark: show.dark, shot: show.shot, cat: !!show.sheet }
+export const cinemaSnapshot = () => show && { dark: show.dark, shot: show.shot, cat: !!show.sheet, drawn: show.drawn }

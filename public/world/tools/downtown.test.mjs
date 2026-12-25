@@ -243,6 +243,19 @@ test('the film paints without her sheet, and with it draws only her', () => {
   for (const [, , x, y, w, h] of shots) assert.ok(x % 128 === 0 && x < 4096 && y === 0 && w === 128 && h === 96)
 })
 
+test('with less motion asked for, the film is a slide every six seconds', t => {
+  const fake = () => ({ getContext: () => new Proxy({}, { get: () => () => ({ addColorStop() {} }), set: () => true }) })
+  globalThis.document = { createElement: fake }; t.after(() => { delete globalThis.document })
+  const pictures = calm => {
+    initCinema({ root: new THREE.Group(), small: true, glow: { color: { r: 2.7 } }, reducedMotion: () => calm })
+    const { screen } = CINEMA; Object.assign(state.player, { x: screen.x + 20, z: screen.z }); state.interior = null
+    let drawn = 0
+    for (let i = 0; i < 60 * 30; i++) { const was = cinemaSnapshot().drawn; stepCinema(1200 + i / 60); drawn += cinemaSnapshot().drawn - was }
+    return drawn
+  }
+  assert.deepEqual([pictures(false), pictures(true)], [240, 5])
+})
+
 test('no power, no picture: the projector waits for the grid', t => {
   globalThis.document = { createElement: () => ({ getContext: () => new Proxy({}, { get: () => () => ({ addColorStop() {} }), set: () => true }) }) }
   t.after(() => { delete globalThis.document; restorePower() })

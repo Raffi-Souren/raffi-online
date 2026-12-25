@@ -33,7 +33,7 @@ export function spoolGeometry() {
 }
 
 let street = null
-export function initDowntown({ root, small, materials }) {
+export function initDowntown({ root, small, materials, reducedMotion = () => false }) {
   const paint = buildDowntownPaint(data.blocks.vertexLighting, data.world.storefronts || [], { small })
   root.add(paint.group)
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, name: 'world:downtown-moving' })
@@ -45,8 +45,8 @@ export function initDowntown({ root, small, materials }) {
   const hands = new THREE.InstancedMesh(painted(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.42, 0), '#1b2226'), material, 2)
   hands.name = 'station-hands'; hands.visible = !!station
   root.add(hands)
-  street = { spools, hands, centre, turn: 0, told: null, pin: station && { ...frameOf(station)(0, CLOCK.y, CLOCK.v), ry: -(station.ry || 0) } }
-  initCinema({ root, small, glow: materials.emissive })
+  street = { spools, hands, centre, reducedMotion, turn: 0, told: null, pin: station && { ...frameOf(station)(0, CLOCK.y, CLOCK.v), ry: -(station.ry || 0) } }
+  initCinema({ root, small, glow: materials.emissive, reducedMotion })
   wind(0); tell(clockText())
   // Neither goes anywhere, so one look at where they are is enough to cull them by.
   for (const mesh of [spools, hands]) { mesh.matrixAutoUpdate = false; mesh.computeBoundingSphere() }
@@ -66,11 +66,11 @@ function tell(text) {
   street.hands.instanceMatrix.needsUpdate = true
 }
 
-/** Drawing only. The tape runs while your radio does, and stops when you turn it off. */
+/** Drawing only. The tape runs while your radio does, and stops when you turn it off or ask for less motion. */
 export function stepDowntown(dt) {
   if (!street || state.interior) return
   tell(clockText()); stepCinema()
-  if (Math.hypot(state.player.x - GARAGE.x, state.player.z - GARAGE.z) > FAR || audioBeat() == null) return
+  if (Math.hypot(state.player.x - GARAGE.x, state.player.z - GARAGE.z) > FAR || audioBeat() == null || street.reducedMotion()) return
   street.turn = (street.turn + dt) % (Math.PI * 200)
   wind(street.turn)
 }

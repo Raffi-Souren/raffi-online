@@ -1300,7 +1300,7 @@ async function boot() {
   initOdettes({ scene: gfx.scene, root: world.cityRoot, materials, atlas, small: device.mobile, completed: () => missionSnapshot().completed })
   initHandoffs({ scene: gfx.scene, root: world.cityRoot, small: device.mobile, next: nextReceiver })
   initGrounds({ root: world.cityRoot, small: device.mobile, materials, reducedMotion: () => cam.reducedMotion })
-  initDowntown({ root: world.cityRoot, small: device.mobile, materials })
+  initDowntown({ root: world.cityRoot, small: device.mobile, materials, reducedMotion: () => cam.reducedMotion })
   initPursuit({
     scene: gfx.scene,
     materials,
