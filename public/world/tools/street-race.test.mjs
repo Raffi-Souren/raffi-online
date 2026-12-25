@@ -354,7 +354,13 @@ async function trials(t, available = () => true) {
       if (node.id === 'hicks') this.hud = node
       if (node.className === 'race-line') this.line = node
     }
-    querySelector() { return {} }
+    controls = new Map()
+    querySelector(selector) {
+      if (!selector.startsWith('#')) return {}
+      if (!this.innerHTML?.includes('id="' + selector.slice(1) + '"')) return null
+      if (!this.controls.has(selector)) this.controls.set(selector, new Element())
+      return this.controls.get(selector)
+    }
     querySelectorAll() { return [new Element(), new Element()] }
   }
   const key = 'raffi-world:hicks:v1:grand-tourer'
@@ -387,6 +393,21 @@ async function trials(t, available = () => true) {
   hicks = initHicks(args)
   return { hicks, initHicks, args, car, panel, player, records, key, before }
 }
+
+test('result buttons retry the wreck and leave the race independently of the garage shortcut', async t => {
+  const { hicks, car, panel } = await trials(t)
+  hicks.streets.list()[2].start()
+  car.pedal = 1
+  hicks.update(dt)
+  car.damage = 1
+  hicks.update(dt)
+  assert.equal(panel.hud.dataset.stage, 'miss')
+  panel.hud.querySelector('#race-retry').onclick()
+  assert.equal(panel.hud.dataset.stage, 'ready')
+  assert.equal(car.damage, 0)
+  panel.hud.querySelector('#race-free').onclick()
+  assert.equal(hicks.streets.active(), false)
+})
 
 test('Retry puts you back on the line after a wreck or a bump that brought Heat, but not out of an arrest', async t => {
   const { state } = await import('../engine/state.js')

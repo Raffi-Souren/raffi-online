@@ -9,8 +9,8 @@
     {
       "path": "game/hicks.js",
       "art": "Hicks Hook timing stripes, approach grooves, braking references, painted island, gold record stencil and ghost taillights",
-      "bytes": 19278,
-      "sha256": "86f60ce7e71a8676e7fa02fc16e2557321bb3dda352bf06345d850fdfab2456c"
+      "bytes": 19272,
+      "sha256": "d6e2ab248ce308a7bd2046551d1a2e431fb03af6571baa9f4488513befed7fc6"
     },
     {
       "path": "game/hicks-core.js",

@@ -163,10 +163,9 @@ export function initHicks({ scene, graph, vehicles, panel, available, resetClock
   hud.setAttribute('aria-label', 'Hicks Hook time trial')
   hud.innerHTML = '<header><span>Hicks Hook</span> <b></b></header><span role="status"></span><small></small>' +
     '<button type="button" id="race-to-garage">Route to Crib Garage</button>' +
-    '<div><button type="button" aria-keyshortcuts="T">Retry<span class="kbd-hint"> · T</span></button>' +
-    '<button type="button">Free drive</button></div>'
+    '<div><button type="button" id="race-retry" aria-keyshortcuts="T">Retry<span class="kbd-hint"> · T</span></button>' +
+    '<button type="button" id="race-free">Free drive</button></div>'
   panel.append(hud)
-  const [retry, end] = hud.querySelectorAll('div button')
   const clock = hud.querySelector('b'), hint = hud.querySelector('[role=status]'), split = hud.querySelector('small')
   const title = hud.querySelector('header span')
   const line = device.touch && document.createElement('span')
@@ -376,12 +375,12 @@ export function initHicks({ scene, graph, vehicles, panel, available, resetClock
     setObjective('CRIB GARAGE · PARK TO SHOP')
     document.getElementById('view')?.focus({ preventScroll: true })
   }
-  retry.addEventListener('click', again)
+  hud.querySelector('#race-retry').onclick = again
   offer.addEventListener('click', () => { if (!state.paused) start() })
-  end.addEventListener('click', () => {
+  hud.querySelector('#race-free').onclick = () => {
     clear()
     document.getElementById('view')?.focus({ preventScroll: true })
-  })
+  }
   window.addEventListener('keydown', e => {
     if (e.code === 'KeyT' && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey &&
         !e.target?.closest?.('input, textarea, [contenteditable], dialog')) again()
