@@ -1,6 +1,7 @@
 /** Downtown, once the city is up: the paint, the film, the tape-deck spools and the station's hands. */
 import * as THREE from 'three'
-import { audioBeat } from '../engine/audio.js'
+import { powerAt } from '../engine/city-power.js'
+import { sceneryBeat } from './scenery-beat.js'
 import { clockText, data, state } from '../engine/state.js'
 import { DECKS, GARAGE, REELS } from '../gen/downtown.js'
 import { buildDowntownPaint } from '../gen/downtown-paint.js'
@@ -70,7 +71,7 @@ function tell(text) {
 export function stepDowntown(dt) {
   if (!street || state.interior) return
   tell(clockText()); stepCinema()
-  if (Math.hypot(state.player.x - GARAGE.x, state.player.z - GARAGE.z) > FAR || audioBeat() == null || street.reducedMotion()) return
+  if (Math.hypot(state.player.x - GARAGE.x, state.player.z - GARAGE.z) > FAR || street.reducedMotion() || !powerAt(GARAGE.x, GARAGE.z) || sceneryBeat() == null) return
   street.turn = (street.turn + dt) % (Math.PI * 200)
   wind(street.turn)
 }

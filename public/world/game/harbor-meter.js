@@ -4,7 +4,7 @@
  * is lit. Nothing is rebuilt; ten numbers change.
  */
 import * as THREE from 'three'
-import { audioBeat } from '../engine/audio.js'
+import { sceneryBeat } from './scenery-beat.js'
 import { addStreetPower, powerAt } from '../engine/city-power.js'
 import { state } from '../engine/state.js'
 import { SILOS, siloAt } from '../gen/red-hook.js'
@@ -65,7 +65,7 @@ export function stepHarborMeter() {
   if (!meter) return
   const near = Math.hypot(state.player.x - SILOS.x, state.player.z - (SILOS.z + 45)) < FAR
   if (!near || state.interior) return
-  const levels = harborLevels(audioBeat(), state.time, meter.levels.value, { calm: meter.reducedMotion() })
+  const levels = harborLevels(sceneryBeat(), state.time, meter.levels.value, { calm: meter.reducedMotion() })
   // In a power cut they go out, and come back one at a time as the lights reach them.
   for (let i = 0; i < BARS; i++) if (!powerAt(SILOS.x - SILOS.r, siloAt(i).z)) levels[i] = 0
   // As bright as the street's own signs after dark, never washed out at noon.

@@ -101,7 +101,7 @@ import { chaseNoise,
 } from '../game/pursuit.js'
 import { initDebug, updateDebugCamera, updateDebugReadout, debugState, exposeAuditApi } from './debug.js'
 import { updateOpaqueFogCull } from './cull-opaque.js'
-import { setFootstepRoads, unlockAudio, updateAudio, setAudioActive, audioBeat, audioSnapshot, toggleMute, playSfx, setHostMusicPlaying, requestMusicFocus, resetAudioTransport, getVolume, getOutputVolume, setVolume } from './audio.js'
+import { setFootstepRoads, unlockAudio, updateAudio, setAudioActive, audioBeat, audioSnapshot, toggleMute, playSfx, requestMusicFocus, resetAudioTransport, getVolume, getOutputVolume, setVolume } from './audio.js'
 import { hostPlaysStation } from './audio-core.js'
 import { initWorldMap, showWorldMap, hideWorldMap, isWorldMapOpen } from '../game/world-map.js'
 import { initCheats, showCheats, hideCheats, cheatsOpen } from '../game/cheats.js'
@@ -114,6 +114,7 @@ import { initArcade } from '../game/arcade.js'
 import { initNewsstand, newsstandContext, updateNewsstand } from '../game/newsstand.js'
 import { initOdettes, odettesSnapshot, stepOdettes } from '../game/odettes.js'
 import { handoffsSnapshot, initHandoffs, stepHandoffs } from '../game/handoffs.js'
+import { receiveHostAudio } from '../game/scenery-beat.js'
 import { harborMeterSnapshot, initGrounds, stepHarborMeter } from '../game/grounds.js'
 import { cinemaSnapshot, downtownSnapshot, initDowntown, stepDowntown } from '../game/downtown.js'
 import { initStorefronts, updateStorefronts, storefrontContext, storefrontsSnapshot } from '../game/storefronts.js'
@@ -199,7 +200,7 @@ window.addEventListener('message', (event) => {
     if (gameStarted) routeToCard()
     return
   }
-  if (value && typeof value === 'object' && !Array.isArray(value) && Object.keys(value).length === 2 && value.type === 'raffi-world:host-audio' && typeof value.playing === 'boolean') { setHostMusicPlaying(value.playing); return }
+  if (receiveHostAudio(value)) return
   if (value && typeof value === 'object' && !Array.isArray(value) && Object.keys(value).length === 2 && value.type === 'raffi-world:radio-now' && typeof value.title === 'string' && value.title.length <= 140) {
     const station = data.radio?.stations?.[state.radio.stationIndex]
     if (state.radio.on && station?.hostMixes) {
