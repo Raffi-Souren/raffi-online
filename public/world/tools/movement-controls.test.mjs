@@ -600,3 +600,23 @@ test('car and rider visuals retain ramp height and ignore street actors below', 
   assert.ok(Math.abs(player.group.position.y - driver.y - driver.riderHeight) < 0.001)
   assert.ok(Math.abs(driver.mesh.rotation.x - Math.atan(12 / 30)) < .001, 'both scooter tires should follow the slope')
 })
+
+test('Raf and the deck bank into the same bend in either stance, with analog control over the arc', (t) => {
+  const { scene, world } = setup(t)
+  const board = spawnVehicle(scene, materials, atlas, 'skateboard', 0, 0, 0, 'edge-board')
+  enterVehicle(board)
+  for (const switched of [false, true]) for (const edge of [-1, 1]) {
+    Object.assign(board, { x: 0, z: 0, speed: 8, yaw: 0, angularVel: 0, lean: 0, lateral: 0 })
+    player.skate.switch = switched
+    for (let i = 0; i < 30; i++) frame(world, input(edge, 0, { board: { carve: edge * .5 } }))
+    const local = switched ? -edge : edge
+    assert.ok(board.yaw * -edge > .35 && board.yaw * -edge < .65, 'ground turn used the full trick axis')
+    assert.ok(player.group.rotation.z * local > .1, 'rider leans out')
+    assert.ok(board.mesh.rotation.z * local > .025, 'trucks stayed flat')
+    assert.ok(Math.abs(board.mesh.rotation.z) < Math.abs(player.group.rotation.z))
+    for (let i = 0; i < 10; i++) frame(world, input(edge, 0, { board: { pop: i === 0, hold: true, carve: edge * .5 } }))
+    assert.ok(player.group.rotation.z * local > .1, 'lean flipped while bending to ollie')
+    assert.ok(Math.abs(board.angularVel) < 1.4, 'charging an ollie tightened a steady turn')
+    player.skate.charge = null
+  }
+})

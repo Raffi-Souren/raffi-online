@@ -107,6 +107,7 @@ export async function createPlayerCharacter(player, { tier = 'medium', surfaceRo
   const spineRest = new THREE.Quaternion()
   let spineApplied = false
   let previousYaw = player.group.rotation.y
+  const stance = { deck: null, facing: 0, switched: false, reduced: false }
   // Footfalls come from the animated feet themselves (see detectFootfalls).
   let feet = null
   const footAt = new THREE.Vector3()
@@ -284,6 +285,7 @@ export async function createPlayerCharacter(player, { tier = 'medium', surfaceRo
       if (!stats.boardMounted || board?.kind !== 'skateboard' || player.skateLanding) return
       visual.position.x = board.mesh.position.x
       visual.position.z = board.mesh.position.z
+      if (player.skatePose?.carve != null) visual.quaternion.copy(player.group.quaternion)
     },
     async setQuality(nextTier) {
       const version = ++qualityVersion, nextLow = !residentDetails(nextTier)
@@ -428,7 +430,10 @@ export async function createPlayerCharacter(player, { tier = 'medium', surfaceRo
         if (fraction === 1) transition = null
       } else visual.position.copy(target)
       stats.boardMounted = skating && !transition
-      if (seat || bar) visual.quaternion.copy(rotation)
+      // The deck and group already share the same interpolated heading.
+      // A second turn lag here would slide both shoes across the trucks.
+      const riding = stats.boardMounted && player.skatePose?.carve != null
+      if (seat || bar || riding) visual.quaternion.copy(rotation)
       else visual.quaternion.slerp(rotation, 1 - Math.exp(-18 * dt))
       interactionTime = Math.max(0, interactionTime - dt)
       const dance = reducedMotion ? null : state.danceBeat
@@ -491,12 +496,24 @@ export async function createPlayerCharacter(player, { tier = 'medium', surfaceRo
         loftPose.update(pose, move.phase === 'drift')
         stats.animation = roll ? 'roll' : move.phase === 'ground' ? 'land' : move.phase
       }
-      if (skating) boardPose.update(player.skatePose || {}, Math.abs(p.speed || 0), state.time || 0)
+      if (skating) {
+        // Ease the look over the leading shoulder in and out. A crouch
+        // should never snap the head sideways in a single frame.
+        stance.deck = riding ? vehicle.mesh : null
+        stance.switched = player.skate?.switch
+        stance.reduced = reducedMotion
+        const facing = riding ? THREE.MathUtils.smoothstep(jump.speed, 0, 3.5) * (stance.switched ? -1 : 1) : 0
+        stance.facing += THREE.MathUtils.clamp(facing - stance.facing, -7 * dt, 7 * dt)
+        boardPose.update(player.skatePose || {}, jump.speed, stance)
+      } else {
+        stance.facing = 0
+        stance.deck = null
+      }
       if (bar) loftPose.update(scooterPose(vehicle), false)
       // Small upper-body anticipation makes stationary turns legible while
       // respecting the authored lower-body locomotion and collision heading.
       const yawDelta = Math.atan2(Math.sin(p.yaw - previousYaw), Math.cos(p.yaw - previousYaw))
-      if (spine && !car && !bar) {
+      if (spine && !car && !bar && !riding) {
         spineRest.copy(spine.quaternion)
         spineApplied = true
         if (dance != null) {

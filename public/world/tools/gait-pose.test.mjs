@@ -821,3 +821,68 @@ for (const tier of ['performance', 'medium']) {
     assert.ok(range(true) < .002)
   })
 }
+
+for (const tier of ['medium', 'performance']) {
+  test(tier + ' carving keeps both shoes planted as the hips bank and the eyes follow the line', async t => {
+    t.mock.method(globalThis, 'fetch', localAsset)
+    const { player, state, hero, step, joint } = await actor(t, tier)
+    const mesh = new THREE.Group()
+    player.vehicle = { kind: 'skateboard', riderVisible: true, mesh }
+    player.group.position.y = .105
+    state.mode = 'vehicle'
+    state.player.speed = 9
+    const local = name => mesh.worldToLocal(joint(name))
+    const orientation = name => mesh.quaternion.clone().invert().multiply(hero.model.getObjectByName(name).getWorldQuaternion(new THREE.Quaternion()))
+    step(36)
+    for (const lead of [1, -1]) {
+      player.skate = { switch: lead < 0 }
+      function frame(yaw, carve, pitch = 0, push = 0) {
+        state.player.yaw = yaw
+        const heading = yaw + (lead < 0 ? Math.PI : 0)
+        mesh.rotation.set(pitch, heading, .32 * carve, 'YXZ')
+        player.group.rotation.set(0, heading, carve, 'YXZ')
+        player.skatePose = { carve, pitch, push }
+        step()
+      }
+      frame(0, 0)
+      step(15)
+      const straight = ['foot_l', 'foot_r'].map(name => ({ name, at: local(name), rotation: orientation(name) }))
+      // A shoe extends farther in front of the ankle than behind it.
+      assert.ok(straight.every(foot => foot.at.x < -.03 && foot.at.x > -.08))
+      const look = () => new THREE.Vector3(0, 0, 1).applyQuaternion(orientation('head'))
+      assert.ok(look().z * lead > .85, 'look over the leading shoulder')
+      const eyes = []
+      let yaw = 1.7
+      for (const carve of [-.26, .26]) {
+        for (let i = 0; i < 45; i++) {
+          yaw += .05 * Math.sign(-carve) * lead
+          frame(yaw, carve, -.10)
+          for (const { name, at, rotation } of straight) {
+            assert.ok(at.distanceTo(local(name)) < .006, name + ' drifted off its truck')
+            assert.ok(rotation.angleTo(orientation(name)) < .01, name + ' rolled through the grip')
+          }
+        }
+        assert.ok(local('pelvis').x * Math.sign(-carve) > .10, 'weight moves inside the turn')
+        const flex = ['l', 'r'].map(side => {
+          const elbow = local('lowerarm_' + side)
+          return local('hand_' + side).sub(elbow).angleTo(elbow.sub(local('upperarm_' + side)))
+        })
+        assert.ok(flex.every(angle => angle > .34 && angle < 1.2), 'arms should stay loose')
+        assert.ok(Math.abs(flex[0] - flex[1]) > .20, 'one forearm reaches, the other tucks')
+        eyes.push(look().x)
+      }
+      assert.ok(eyes[0] > .10 && eyes[1] < -.10, 'eyes lead the carve in either stance')
+      frame(yaw, .16, 0, 1)
+      const planted = straight[lead > 0 ? 1 : 0]
+      assert.ok(local(planted.name).distanceTo(planted.at) < .006, 'leading foot moves during push')
+      assert.ok(Math.abs(local(straight[lead > 0 ? 0 : 1].name).x) > .17, 'trailing foot clears deck during push')
+      frame(yaw, 0)
+      const heading = look()
+      player.skatePose = { crouch: .12 }
+      step()
+      assert.ok(look().angleTo(heading) < .3, 'head snapped on crouch')
+      step(12)
+      assert.ok(look().x > .98, 'turning overlay did not release for trick')
+    }
+  })
+}

@@ -33,6 +33,7 @@ export const CHANGELOG: readonly ChangeDay[] = [
   {
     date: "2026-12-24",
     changes: [
+      { kind: "tweak", text: "On a skateboard, tap to adjust your line or hold to carve. Raf leans into the turn and the camera follows the bend, even when you ride switch.", open: "world" },
       { kind: "fix", text: "On Bedford, dancers find the beat again after a bump. Walk around the decks and speakers, or step up from the street to DJ an encore.", open: "world" },
       { kind: "tweak", text: "The East River button on Raf’s phone now points you to the street races and the boat.", open: "world" },
       { kind: "new", text: "Look for RAFFI on the blue door on Willow Place. Step into the Zoom Out apartment and choose Outside to come back to the same stoop.", open: "world" },
