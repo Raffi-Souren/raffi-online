@@ -215,6 +215,10 @@ export async function play(c, id, { arrive = 'pin' } = {}) {
   if (arrive === 'pin') await toMarker(c, s)
   await shot(c, id + '-marker'); say(c, 'marker', id, await where(c)); await E(c)
   if (id === 'crate-dig' && await c.v.page.getByRole('region', { name: 'Crate Quest — record shop mission' }).count()) { await release_and_hunt(c) }
+  for (let k = 0; k < 6 && !(await snap(c)).active; k++) {
+    const said = await run(c, () => { __bot.frame(30); const t = document.getElementById('subtitle-text')?.textContent; __bot.read(); __bot.frame(20); return t })
+    const { prompt } = await where(c); say(c, 'not started yet', prompt, said); if (prompt) await E(c)
+  }
   const briefing = await run(c, () => ({ status: __bot.snap().status, active: __bot.snap().active, words: document.getElementById('subtitle-text')?.textContent }))
   await shot(c, id + '-briefing'); await run(c, () => { __bot.read(); __bot.frame(10) })
   const started = await run(c, () => ({ t: __M.state.time, active: __bot.snap().active, status: __bot.snap().status }))

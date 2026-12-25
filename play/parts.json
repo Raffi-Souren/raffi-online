@@ -1,11 +1,71 @@
 [
  {
-  "name": "willow",
-  "run": "play/willow.mjs 15\nplay/willow.mjs 21"
+  "name": "arcade-desktop",
+  "run": "play/arcade.mjs"
+ },
+ {
+  "name": "arcade-phone",
+  "run": "play/arcade.mjs phone\nplay/arcade.mjs wide"
+ },
+ {
+  "name": "door-desktop",
+  "run": "play/door.mjs"
+ },
+ {
+  "name": "door-phone",
+  "run": "play/door.mjs phone"
+ },
+ {
+  "name": "repo-arcade",
+  "run": "scripts/willow-arcade-smoke.mjs\nscripts/overtime-smoke.cjs"
+ },
+ {
+  "name": "repo-graphics",
+  "run": "play/glow.mjs\npublic/world/tools/graphics-browser-smoke.mjs"
+ },
+ {
+  "name": "readiness",
+  "run": "scripts/qa/play-readiness.mjs --only=borough-gp,overtime,block-party-brawl,dockyard,signal-lost,dead-wax --profiles=phone-portrait,phone-landscape,small-landscape"
+ },
+ {
+  "name": "repo-campaign",
+  "run": "public/world/tools/mission-campaign-smoke.mjs"
+ },
+ {
+  "name": "repo-phone",
+  "run": "public/world/tools/phone-layout-smoke.mjs"
+ },
+ {
+  "name": "site-phone",
+  "run": "play/site.mjs phone"
  },
  {
   "name": "campaign",
   "run": "play/campaign.mjs"
+ },
+ {
+  "name": "side-town",
+  "run": "play/sides.mjs town"
+ },
+ {
+  "name": "side-gigs-north",
+  "run": "play/sides.mjs gigs-north"
+ },
+ {
+  "name": "side-gigs-south",
+  "run": "play/sides.mjs gigs-south"
+ },
+ {
+  "name": "side-neighbors",
+  "run": "play/sides.mjs neighbors"
+ },
+ {
+  "name": "side-races",
+  "run": "play/sides.mjs races"
+ },
+ {
+  "name": "side-park",
+  "run": "play/sides.mjs park"
  },
  {
   "name": "job-deal-clock",
@@ -32,35 +92,11 @@
   "run": "play/job.mjs yard-run"
  },
  {
-  "name": "job-escort",
-  "run": "play/job.mjs escort"
- },
- {
   "name": "job-blackout",
   "run": "play/job.mjs blackout"
  },
  {
-  "name": "side-gigs-north",
-  "run": "play/sides.mjs gigs-north"
- },
- {
-  "name": "side-gigs-south",
-  "run": "play/sides.mjs gigs-south"
- },
- {
-  "name": "side-neighbors",
-  "run": "play/sides.mjs neighbors"
- },
- {
-  "name": "side-races",
-  "run": "play/sides.mjs races"
- },
- {
-  "name": "side-town",
-  "run": "play/sides.mjs town"
- },
- {
-  "name": "side-park",
-  "run": "play/sides.mjs park"
+  "name": "site-desktop",
+  "run": "play/site.mjs"
  }
 ]

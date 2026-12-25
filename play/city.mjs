@@ -65,11 +65,39 @@ export async function hold(c) { await run(c, () => { window.__pilot.hold(); wind
 export const release = (c) => run(c, () => { window.__pilot.drawing = true; window.__pilot.release() })
 export const where = (c) => run(c, () => __bot.where())
 export const say = (c, ...a) => console.log(((Date.now() - c.started) / 1000).toFixed(0).padStart(5) + 's', c.v.report.name, ...a.map((x) => typeof x === 'string' ? x : JSON.stringify(x)))
+/** Any pixel of the raw scene that is not a number: where it is, what it is on, and whether it lasts. */
+async function broken(c, tag, path) {
+  const look = () => run(c, async () => {
+    const [{ gfx }, { cam }, THREE] = await Promise.all([import('/world/engine/render.js'), import('/world/engine/camera.js'), import('three')])
+    const { rt, renderer, scene } = gfx, w = rt.width, h = rt.height
+    if (rt.texture.type !== THREE.HalfFloatType) return null
+    const px = new Uint16Array(w * h * 4); renderer.readRenderTargetPixels(rt, 0, 0, w, h, px)
+    const spots = []; let n = 0, below = 0
+    for (let i = 0; i < px.length; i++) { if ((i & 3) === 3) continue; const v = px[i]; if ((v & 0x7c00) === 0x7c00) { n++; const p = i >> 2; if (spots.at(-1)?.p !== p && spots.length < 12) spots.push({ p, x: p % w, y: (p / w) | 0, kind: v & 0x3ff ? 'nan' : v & 0x8000 ? '-inf' : 'inf' }) } else if (v & 0x8000 && v !== 0x8000) below++ }
+    if (!n) return { n, below, w, h }
+    const ray = new THREE.Raycaster(); ray.camera = cam.camera; for (const layer of [0, 1, 2, 3]) ray.layers.enable(layer)
+    for (const s of spots.slice(0, 5)) {
+      ray.setFromCamera(new THREE.Vector2((s.x + 0.5) / w * 2 - 1, (s.y + 0.5) / h * 2 - 1), cam.camera)
+      let hits = []; try { hits = ray.intersectObject(scene, true) } catch (e) { s.ray = e.message.slice(0, 80) }
+      s.on = hits.slice(0, 3).map((hit) => { const names = []; for (let o = hit.object; o && names.length < 4; o = o.parent) if (o.name) names.push(o.name); const m = [hit.object.material].flat()[hit.face?.materialIndex || 0] || hit.object.material; const N = hit.face && hit.face.normal.clone().transformDirection(hit.object.matrixWorld); return { d: +hit.distance.toFixed(2), at: hit.point.toArray().map((v) => +v.toFixed(2)), of: names.join(' < ') || hit.object.type, material: m?.name || m?.type, bump: !!m?.bumpMap, normal: N?.toArray().map((v) => +v.toFixed(3)), facing: N ? +N.dot(ray.ray.direction).toFixed(4) : null } })
+      delete s.p
+    }
+    return { n, below, w, h, spots, drew: rt.samples }
+  }).catch((e) => ({ error: e.message.slice(0, 160) }))
+  const first = await look(); if (!first) return
+  const tally = (c.v.report.pixels ||= { pictures: 0, negative: 0, broken: [] }); tally.pictures++; if (first.below) tally.negative++
+  if (first.error) { tally.error = first.error; return }
+  if (!first.n) return
+  await run(c, () => __bot.frame(3)); const later = await look()
+  tally.broken.push({ picture: path.split('/').pop(), ...first, later: { n: later?.n, spots: later?.spots?.slice(0, 2) } })
+  say(c, 'BROKEN PIXELS', tag, first.n, first.spots?.slice(0, 2), 'three frames on', later?.n)
+}
 /** A picture of this moment, with what it cost to draw. */
 export async function shot(c, tag, { frames = 4 } = {}) {
   await run(c, (n) => { window.__pilot.drawing = true; __bot.frame(n) }, frames)
   const path = `${out}/${c.v.report.name}-${String(c.n++).padStart(3, '0')}-${tag}.jpg`
   await c.page.screenshot({ path, type: 'jpeg', quality: 80, timeout: 180_000 })
+  await broken(c, tag, path)
   const cost = await run(c, () => { window.__pilot.drawing = false; const s = __M.state.stats; return { ...__bot.where(), draws: s.visibleDrawCalls ?? s.drawCalls, tris: s.visibleTriangles ?? s.triangles } })
   c.film.push({ file: path.split('/').pop(), ...cost })
   return cost

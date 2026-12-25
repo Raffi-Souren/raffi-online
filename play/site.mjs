@@ -42,11 +42,13 @@ for (const [id] of apps) {
 }
 await step('radio', async () => { await press(taskbar.getByRole('button', { name: 'Radio', exact: true })); await settle(1800); await shot('radio'); const found = await layout(page); await page.keyboard.press('Escape'); await settle(500); return { layout: found } })
 for (const item of ['My Computer', 'Projects', 'REPLAY.EXE', 'CHANGELOG.txt', 'welcome.txt']) await step('Start → ' + item, async () => {
-  await press(taskbar.getByRole('button', { name: 'Start menu', exact: true })); await settle(500)
+  const start = taskbar.getByRole('button', { name: 'Start menu', exact: true }), row = page.getByRole('button', { name: new RegExp('^' + item.replace('.', '\\.')) }).first()
+  if (!(await row.isVisible())) { await press(start); await settle(500) }
   if (item === 'My Computer') await shot('start-menu')
-  await press(page.getByRole('button', { name: item, exact: true }).first()); await settle(2600); await shot('start-' + item.toLowerCase().replace(/\W+/g, '-'))
-  const id = { 'My Computer': 'system', Projects: 'lab', 'REPLAY.EXE': 'replay', 'CHANGELOG.txt': 'changelog' }[item]
-  if (id) await close(id)
+  await press(row); await settle(2600); await shot('start-' + item.toLowerCase().replace(/\W+/g, '-'))
+  const id = { 'My Computer': 'system', Projects: 'lab', 'REPLAY.EXE': 'replay', 'CHANGELOG.txt': 'changelog' }[item], found = await layout(page)
+  if (id && await win(id).isVisible()) await close(id)
+  return { layout: found, open: await page.locator('[data-window-id][role="dialog"]:visible').evaluateAll((all) => all.map((d) => d.dataset.windowId)) }
 })
 await step('Digging in the Crates', async () => {
   await page.goto(base + '/?app=crates', { waitUntil: 'domcontentloaded' }); await hydrated(page); await win('crates').waitFor(); await settle(2500); await shot('crates')
