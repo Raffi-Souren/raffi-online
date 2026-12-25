@@ -80,7 +80,7 @@ function cassette(ctx) {
     fill(CREAM, 54, 16, w - 108, 178); for (const [i, c] of ['#d9583f', '#e6863a', GOLD, TEAL].entries()) fill(c, 54, 126 + i * 17, w - 108, 17)
     raised('TAPE DECK PARKING', w / 2, 53, 29, INK, '#cdbf9f', { weight: 0.25, nib: 0.4, wide: 1.2, fit: w - 190 }, 3)
     // The window and the two hubs.
-    fill('#1a1d22', X(-9.2), Y(DECK.y + 1.95), 18.4 * m, 3.9 * m); fill('#39424b', X(-2.9), Y(DECK.y + 1.1), 5.8 * m, 2.2 * m); 
+    fill('#1a1d22', X(-9.2), Y(DECK.y + 1.95), 18.4 * m, 3.9 * m); fill('#39424b', X(-2.9), Y(DECK.y + 1.1), 5.8 * m, 2.2 * m);
     fill('#1a1d22', X(-REELS.u) - 1.9 * m, Y(DECK.y + 1.9), 3.8 * m, 3.8 * m); fill('#1a1d22', X(REELS.u) - 1.9 * m, Y(DECK.y + 1.9), 3.8 * m, 3.8 * m)
     for (const s of [-1, 1]) { disc('#5b3a28', X(s * REELS.u), Y(REELS.y), (s < 0 ? 1.86 : 1.7) * m); ring('#7a5038', 2, X(s * REELS.u), Y(REELS.y), 1.72 * m) }
     disc(CORAL, 116, 90, 25); say('A', 116, 102, 28, CREAM, { weight: 0.26 })
