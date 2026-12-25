@@ -121,7 +121,8 @@ const parts = {
   },
 }
 try {
-  c = await openCity(v, { every: 12, tier: 'medium', hour })
+  // The train costs $6 and a haircut costs more. A new player has $0, so this visitor starts with $60 (a shortcut).
+  c = await openCity(v, { every: 12, tier: 'medium', hour, storage: part === 'town' ? { 'raffi-world:life:v1': JSON.stringify({ version: 1, cash: 60, earned: 60 }) } : null })
   await run(c, () => { __bot.frame(120); __bot.read() })
   if (part !== 'park') { await walk(c, [[-460, -151], [-460, -148.3]], { near: 0.5, max: 1500 }); say(c, 'took', await run(c, () => __bot.board())) }
   else { await walk(c, [[-460, -151], [-460, -148.3]], { near: 0.5, max: 1500 }); await run(c, () => __bot.board()) }

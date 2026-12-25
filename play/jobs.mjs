@@ -13,7 +13,7 @@ async function mount(c, s) {
   const got = await run(c, () => __bot.board()); say(c, 'boarded', got); return got
 }
 const TURNS = {
-  'deal-clock': [[98, -256], [218, -286], [220, -300], [220, -306], [220, -380], [60, -380], [-100, -380], [-100, -250], [-100, -120], [-40, -120]],
+  'deal-clock': [[98, -256], [218, -286], [220, -300], [220, -306], [220, -380], [60, -380], [-100, -380], [-100, -244], [-100, -120], [-40, -120]],
   'yard-run': [[380, 68], [380, 120], [442, 116], [548, 146], [558, 142], [560, 140], [610, 260], [540, 300], [470, 330], [444, 300], [380, 300], [380, 220], [450, 138], [484, 88], [520, 40]],
   escort: [[543, 17], [525, 20], [-400, 20], [-400, -190], [-450, -190]],
   blackout: [[-355, -380], [220, -380], [220, -300], [220, 20], [540, 20], [540, 110], [560, 140], [569, 170], [540, 244], [540, 300], [220, 300], [-260, 300], [-260, 268], [-260, -380], [-410, -380], [-420, -396], [-410, -380], [-106, -380], [-100, -374], [-100, 96], [-94, 102], [-60, 104]],
@@ -31,8 +31,15 @@ export const jobs = {
     let from = 0
     for (const [i, p] of s.objectives.find((o) => o.kind === 'goto-vehicle').points.entries()) {
       const leg = legTo(TURNS['deal-clock'], from, [p.x, p.z]); from = leg.next
-      const r = await drive(c, [...leg.turns, [p.x, p.z]], { near: 5, limit: 21, soft: 5, until: [['stop', i], ['over']] }, 'deal')
-      say(c, 'lobby', p.label, r, await where(c)); await shot(c, 'lobby-' + p.label.toLowerCase().replace(/\W+/g, '-'))
+      const name = p.label.toLowerCase().replace(/\W+/g, '-'), soft = c.rushed ? 11 : 5, route = [...leg.turns, [p.x, p.z]]
+      const seen = await drive(c, route, { near: 5, limit: 21, soft, until: [['wave'], ['stop', i], ['over']] }, 'deal')
+      const saw = await where(c); if (seen === 'met') await shot(c, name + '-wave', { frames: 1 })
+      const r = await drive(c, seen === 'met' ? [[p.x, p.z]] : route, { near: 5, limit: 21, soft, until: [['stop', i], ['over']] }, 'deal')
+      say(c, 'lobby', p.label, r, await where(c), 'hand up from', saw.x + ',' + saw.z)
+      await run(c, () => { for (let k = 0; k < 90 && !__bot.when.air(); k++) __bot.frame(); __bot.frame(5) }); await shot(c, name + '-air', { frames: 1 })
+      await run(c, () => { for (let k = 0; k < 120 && !__bot.when.landed(); k++) __bot.frame(); __bot.frame(8) }); await shot(c, name + '-landed', { frames: 1 })
+      ;(c.v.report.handoffs ||= []).push({ at: p.label, handUp: [saw.x, saw.z, saw.t], ...(await run(c, () => ({ ...RAFFI_WORLD.handoffsSnapshot(), mph: __bot.where().mph, said: __bot.text('subtitle-text') }))) })
+      if (!(await snap(c)).active && i < 3) break
     }
     await settle(c)
   },
@@ -54,12 +61,13 @@ export const jobs = {
     await walk(c, [[0, -4], [1.7, -6.8]], { near: 0.7 }); say(c, 'back door', await where(c)); await E(c); await run(c, () => __bot.frame(40)); await shot(c, 'yard')
     await walk(c, [[-59.6, 143]], { near: 0.8 }); await stop('echo', 'otis')
     await walk(c, [[-100, 143], [-100, 111], [-79, 110.9]], { near: 0.8 }); await stop('chain', 'lorna')
-    await walk(c, [[-55.9, 111]], { near: 0.9 }); say(c, 'scooter', await run(c, () => __bot.board()))
+    await walk(c, [[-55.9, 111]], { near: 0.9 }); say(c, 'scooter', (await where(c)).prompt, await run(c, () => __bot.board()))
     for (const [type, name, park, stand, via] of [
       ['reply', 'lonnie', [146, 206.5], [144, 204], [[-40, 112], [-34, 110], [-24, 103], [54, 102], [60, 108], [60, 150], [68, 164], [114, 206]]],
       ['tuner', 'winston', [172, -121], [170, -125.8], [[197, 209], [214, 206], [220, 196], [220, -112], [212, -120]]],
       ['trace', 'tasha', [-244, 184], [-248, 190.2], [[66, -120], [60, -114], [60, 96], [54, 102], [-94, 102], [-100, 108], [-100, 154], [-106, 160], [-240, 160], [-248, 168]]]]) {
       say(c, 'ride to', name, await drive(c, [...via, park], { near: 4, limit: 19, stop: true, until: [['over']] }, 'ride'), await where(c))
+      if (!(await snap(c)).active) throw new Error('the job ended on the way to ' + name)
       const parked = await run(c, () => { const v = __M.player.vehicle, p = v && [v.x, v.z]; __bot.leave(); return p })
       await walk(c, [stand], { near: 0.9 }); await stop(type, name)
       if (parked) { await walk(c, [parked], { near: 0.9 }); await run(c, () => __bot.board()) }

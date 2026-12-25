@@ -6,6 +6,7 @@ window.__bot = (() => {
   const W = window.RAFFI_WORLD, P = window.__pilot
   const down = new Set(), log = []
   const m = { drive: 0, walk: 0, presses: 0, clicks: 0, stuck: 0, heat: 0, busted: 0, hits: 0, lines: [], toasts: [] }
+  const cost = { frames: 0, tris: [0], draws: [0] }
   let last = null, lastLine = '', lastToast = '', dents = 0, job = null
   const send = (code, type) => window.dispatchEvent(new KeyboardEvent(type, { code, key: code === 'KeyE' ? 'e' : code.startsWith('Key') ? code.slice(3).toLowerCase() : code, bubbles: true, cancelable: true }))
   const set = (codes) => {
@@ -17,7 +18,8 @@ window.__bot = (() => {
   const frame = (n = 1) => {
     for (let i = 0; i < n; i++) {
       P.advance(1)
-      const p = state.player
+      const p = state.player, s = state.stats, tris = s.visibleTriangles ?? 0, draws = s.drawCalls ?? 0
+      if (!state.interior) { cost.frames++; if (tris > cost.tris[0]) cost.tris = [tris, +p.x.toFixed(0), +p.z.toFixed(0)]; if (draws > cost.draws[0]) cost.draws = [draws, +p.x.toFixed(0), +p.z.toFixed(0)] }
       if (last) { const d = Math.hypot(p.x - last.x, p.z - last.z); if (d < 3) m[state.mode === 'vehicle' ? 'drive' : 'walk'] += d }
       last = { x: p.x, z: p.z }
       m.heat = Math.max(m.heat, state.compliance.tier)
@@ -49,6 +51,9 @@ window.__bot = (() => {
     talk: () => dialogue.isDialogueBlocking(),
     gig: () => !W.gig(),
     prompt: (re) => new RegExp(re, 'i').test(prompt()),
+    wave: () => !!W.handoffsSnapshot?.()?.waving,
+    air: () => { const h = W.handoffsSnapshot?.(); return !!h?.thrown && !h.landed },
+    landed: () => { const h = W.handoffsSnapshot?.(); return !!h?.landed || !!h?.onTheGround },
     indoors: () => !!state.interior,
   }
   const met = (list) => !!list?.some(([name, arg]) => when[name](arg))
@@ -75,7 +80,7 @@ window.__bot = (() => {
       if (i++ > max) return 'timeout'
       const p = state.player, line = list || [...points(W.route().slice(1)), W.getWaypoint()].filter(Boolean)
       if (!line.length) return 'no pin'
-      if (!list) k = 0
+      if (!list) { k = 0; while (k < line.length - 1 && (dist(line[k], p) < 2.2 || dist(line.at(-1), p) < 6)) k++ }
       const end = k >= line.length - 1, to = line[Math.min(k, line.length - 1)]
       const dx = to.x - p.x, dz = to.z - p.z, d = Math.hypot(dx, dz)
       if (d < (end ? near : Math.max(near, 1.6))) { if (end) return 'there'; k++; if (list) return }
@@ -90,7 +95,7 @@ window.__bot = (() => {
   function drive(path, { near = 6, limit = 21, until = null, stop = false, soft = 0, max = 24000 } = {}) {
     const fixed = path !== 'pin', from0 = player.vehicle || state.player
     let route = fixed ? densify([{ x: from0.x, z: from0.z }, ...points(path)]) : null, to = fixed ? route.at(-1) : null
-    let from = { ...state.player }, still = 0, back = 0, side = 1, d = 0, age = 0, shift = 0, brake = 99, i = 0
+    let from = { ...state.player }, still = 0, back = 0, side = 1, d = 0, age = 0, shift = 0, brake = 99, i = 0, jams = 0, jam = null
     return () => {
       if (met(until)) return 'met'
       if (i++ > max) return 'timeout'
@@ -114,7 +119,12 @@ window.__bot = (() => {
       pace = Math.min(pace, brake)
       if (stop) pace = Math.min(pace, Math.sqrt(Math.max(0, dist(v, to) - near * 0.6) * 9))
       if (soft) pace = Math.min(pace, Math.sqrt(soft * soft + Math.max(0, dist(v, to) - near) * 9))
-      if (i % 30 === 29) { still = dist(v, from) < 0.7 ? still + 1 : 0; from = { x: v.x, z: v.z }; if (still >= 3) { back = 80; side = steer > 0 ? 1 : -1; m.stuck++; still = 0 } }
+      // Stuck means two seconds of trying and going nowhere, not the first moments of a three-point turn.
+      if (back > 0) { from = { x: v.x, z: v.z }; still = 0 }
+      else if (i % 40 === 39) {
+        still = dist(v, from) < 0.9 ? still + 1 : 0; from = { x: v.x, z: v.z }
+        if (still >= (brake < 3 ? 9 : 4)) { jams = jam && dist(jam, v) < 12 ? jams + 1 : 0; jam = from; back = 70 + 45 * Math.min(4, jams); side = (steer > 0 ? 1 : -1) * (jams % 3 === 2 ? -1 : 1); m.stuck++; still = 0 }
+      }
       const keys = []
       if (back-- > 0) keys.push('KeyS', side > 0 ? 'KeyD' : 'KeyA')
       else {
@@ -130,6 +140,6 @@ window.__bot = (() => {
   const board = () => { set([]); for (let i = 0; i < 4 && !player.vehicle; i++) { tap('KeyE', 3); frame(20) } return player.vehicle?.archetypeId || null }
   const leave = () => { for (let i = 0; i < 6 && player.vehicle; i++) { if (Math.abs(player.vehicle.speed) > 0.6) { set(['KeyS']); for (let k = 0; k < 120 && player.vehicle.speed > 0.5; k++) frame(); set([]) } tap('KeyE', 3); frame(20) } return !player.vehicle }
   const where = () => ({ x: +state.player.x.toFixed(1), z: +state.player.z.toFixed(1), t: +state.time.toFixed(1), room: state.interior?.id || null, ride: player.vehicle?.archetypeId || null, mph: player.vehicle ? Math.round(player.vehicle.speed * 2.237) : undefined, dents: player.vehicle ? +(player.vehicle.damage || 0).toFixed(2) : undefined, heat: state.compliance.tier, prompt: prompt(), job: snap().active, offered: snap().offered, say: text('subtitle-text').slice(0, 90), pin: W.getWaypoint()?.label })
-  const stats = () => ({ time: +state.time.toFixed(1), ...m, log })
-  return { set, tap, click, read, frame, begin, go, board, leave, snap, note, stats, where, dist, prompt, text, m, state, data, player, watch: (f) => { each = f } }
+  const stats = () => ({ time: +state.time.toFixed(1), ...m, cost, log })
+  return { when, cost, set, tap, click, read, frame, begin, go, board, leave, snap, note, stats, where, dist, prompt, text, m, state, data, player, watch: (f) => { each = f } }
 })()

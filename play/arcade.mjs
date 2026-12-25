@@ -30,12 +30,12 @@ for (const drink of ['beer', 'wine', 'soft']) if (await world.locator(`[data-dri
   await press(order); for (const [i, ms] of [700, 900, 1200, 1500].entries()) { await rest(ms); await shot(`${drink}-pour-${i}`) }
   const card = world.locator('[data-bar-card]'); const said = (await card.innerText().catch(() => '')).replace(/\s+/g, ' ')
   const sip = world.getByRole('button', { name: /^(Take a sip|Sip)/ }); let sips = 0
-  for (; sips < 6 && await sip.count() && await sip.isEnabled(); sips++) { await press(sip); await rest(900); if (sips % 2 === 0) await shot(`${drink}-sip-${sips}`) }
+  for (; sips < 6 && await sip.count(); sips++) { if (!(await sip.first().isEnabled())) break; await press(sip.first()); await rest(700); await shot(`${drink}-sip-${sips}`); await rest(1500) }
   await shot(drink + '-done')
   return { label, said, sips, after: (await card.innerText().catch(() => '')).replace(/\s+/g, ' ') }
 })
-await step('house pick', async () => { await press(button('Another pick')); await rest(400); await shot('pick'); await press(button('Show me')); await world.getByRole('button', { name: /^Start · / }).waitFor(); await rest(1300); await shot('picked') })
-await step('back to the bar and the entrance', async () => { await press(button('Bar')); await rest(1400); await press(button('Entrance')); await rest(1400); await shot('entrance-again') })
+await step('house pick', async () => { if (await button('Entrance').count()) { await press(button('Entrance')); await rest(1500); await press(button('Bar')); await rest(1500) } await press(button('Another pick')); await rest(400); await shot('pick'); await press(button('Show me')); await world.getByRole('button', { name: /^Start · / }).waitFor(); await rest(1300); await shot('picked') })
+await step('back to the bar and the entrance', async () => { if (!(await button('Bar').count())) { await press(button('Entrance')); await rest(1400) } await press(button('Bar')); await rest(1400); await press(button('Entrance')); await rest(1400); await shot('entrance-again') })
 await step('the list of games', async () => { await press(button('Games')); await rest(500); await shot('games-list'); const l = await layout(page, '[data-window-id="world"]'); await press(button('Close')); await rest(500); return l })
 if (!v.touch) await step('walk with the keys', async () => {
   const canvas = room.contentFrame().locator('canvas'); await canvas.focus()
@@ -44,6 +44,7 @@ if (!v.touch) await step('walk with the keys', async () => {
 })
 for (const [id, name] of games) await step('play ' + name, async () => {
   if (await place() !== 'arcade floor') { await press(button('Arcade')); await ready() }
+  if (!(await button('Play ' + name).count()) && await button('Entrance').count()) { await press(button('Entrance')); await rest(1400) }
   await press(button('Play ' + name)); await room.waitFor({ state: 'detached', timeout: 60_000 }); await rest(1500); await shot(id + '-start')
   // Whatever it asks for first: its own start button.
   const surface = world.locator('.game-surface'), start = surface.getByRole('button', { name: /^(start|play|race|begin|drop in|kick off|hit the street|enter|open the yard|practice|drop the needle|new game|go)\b/i }).first()

@@ -17,6 +17,7 @@ const lockstep = () => {
   window.requestAnimationFrame = (cb) => { if (P.live) return raf((t) => cb(t + ahead)); queue.push(cb); return id++ }
   P.hold = () => { clock = now() + ahead; P.live = false }
   P.release = () => { ahead = Math.max(ahead, clock - now()); P.live = true; const waiting = queue; queue = []; for (const cb of waiting) raf((t) => cb(t + ahead)) }
+  P.waiting = () => queue.length
   P.advance = (n) => { for (let i = 0; i < n; i++) { clock += 1000 / 60; const due = queue; queue = []; for (const cb of due) cb(clock); P.frames++ } }
   for (const name of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'clear', 'blitFramebuffer']) {
     const real = WebGL2RenderingContext.prototype[name]
@@ -61,7 +62,10 @@ export async function attach(c) {
   await hold(c)
 }
 export const run = (c, fn, arg) => c.frame.evaluate(fn, arg)
-export async function hold(c) { await run(c, () => { window.__pilot.hold(); window.__pilot.drawing = false }); await c.page.waitForTimeout(100) }
+export async function hold(c) {
+  await run(c, () => { window.__pilot.hold(); window.__pilot.drawing = false })
+  for (let i = 0; i < 900 && !(await run(c, () => window.__pilot.waiting())); i++) await c.page.waitForTimeout(100)
+}
 export const release = (c) => run(c, () => { window.__pilot.drawing = true; window.__pilot.release() })
 export const where = (c) => run(c, () => __bot.where())
 export const say = (c, ...a) => console.log(((Date.now() - c.started) / 1000).toFixed(0).padStart(5) + 's', c.v.report.name, ...a.map((x) => typeof x === 'string' ? x : JSON.stringify(x)))
@@ -89,16 +93,40 @@ async function broken(c, tag, path) {
   if (first.error) { tally.error = first.error; return }
   if (!first.n) return
   await run(c, () => __bot.frame(3)); const later = await look()
-  tally.broken.push({ picture: path.split('/').pop(), ...first, later: { n: later?.n, spots: later?.spots?.slice(0, 2) } })
-  say(c, 'BROKEN PIXELS', tag, first.n, first.spots?.slice(0, 2), 'three frames on', later?.n)
+  const why = later?.n && (c.hunted = (c.hunted || 0) + 1) <= 3 ? await suspects(c) : null
+  tally.broken.push({ picture: path.split('/').pop(), ...first, later: { n: later?.n, spots: later?.spots?.slice(0, 2) }, why })
+  say(c, 'BROKEN PIXELS', tag, first.n, first.spots?.slice(0, 2), 'three frames on', later?.n, 'WHY', why)
 }
+/** Draws the same frozen moment again and again with one thing taken away each time. */
+const suspects = (c) => run(c, async () => {
+  const [{ gfx, renderFrame }, { cam }, THREE] = await Promise.all([import('/world/engine/render.js'), import('/world/engine/camera.js'), import('three')])
+  const { renderer, scene } = gfx
+  const count = () => { renderFrame(cam.camera); const { rt } = gfx, w = rt.width, h = rt.height, px = new Uint16Array(w * h * 4); renderer.readRenderTargetPixels(rt, 0, 0, w, h, px); let n = 0; for (let i = 0; i < px.length; i++) if ((i & 3) !== 3 && (px[i] & 0x7c00) === 0x7c00) n++; return n }
+  const mats = new Set(); scene.traverse((o) => { if (o.isMesh) for (const m of [o.material].flat()) if (m) mats.add(m) })
+  const each = (key, value) => { const had = []; for (const m of mats) if (m[key]) { had.push([m, m[key]]); m[key] = value; m.needsUpdate = true } return () => { for (const [m, v] of had) { m[key] = v; m.needsUpdate = true } } }
+  const set = (o, key, value) => { const was = o[key]; o[key] = value; return () => { o[key] = was } }
+  const lights = []; scene.traverse((o) => { if (o.isLight) lights.push(o) })
+  const out = { again: count() }
+  if (!out.again) return out
+  const tests = {
+    'no bump': () => each('bumpMap', null), 'no normal map': () => each('normalMap', null), 'no roughness map': () => each('roughnessMap', null), 'no metal map': () => each('metalnessMap', null), 'no sky reflection': () => set(scene, 'environment', null),
+    'no fog': () => set(scene, 'fog', null), 'no shadows': () => { const back = lights.map((l) => set(l, 'castShadow', false)); return () => back.forEach((f) => f()) },
+  }
+  for (const [name, off] of Object.entries(tests)) { try { const back = off(); out[name] = count(); back() } catch (e) { out[name] = e.message.slice(0, 80) } }
+  for (const type of new Set(lights.map((l) => l.type))) { const back = lights.filter((l) => l.type === type).map((l) => set(l, 'intensity', 0)); out['no ' + type] = count(); back.forEach((f) => f()) }
+  // Which mesh: halve the ones on screen until one is left.
+  let group = []; scene.traverseVisible((o) => { if (o.isMesh || o.isInstancedMesh) group.push(o) })
+  for (let n = 0; n < 11 && group.length > 1; n++) { const half = group.slice(0, group.length >> 1), back = half.map((o) => set(o, 'visible', false)), left = count(); back.forEach((f) => f()); group = left < out.again ? half : group.slice(group.length >> 1) }
+  const it = group[0], m = [it?.material].flat()[0]; out.mesh = it && { name: it.name || it.parent?.name, triangles: (it.geometry.index?.count || it.geometry.attributes.position.count) / 3, material: m?.name || m?.type, bump: !!m?.bumpMap }
+  count(); return out
+}).catch((e) => ({ error: e.message.slice(0, 200) }))
 /** A picture of this moment, with what it cost to draw. */
 export async function shot(c, tag, { frames = 4 } = {}) {
   await run(c, (n) => { window.__pilot.drawing = true; __bot.frame(n) }, frames)
   const path = `${out}/${c.v.report.name}-${String(c.n++).padStart(3, '0')}-${tag}.jpg`
   await c.page.screenshot({ path, type: 'jpeg', quality: 80, timeout: 180_000 })
   await broken(c, tag, path)
-  const cost = await run(c, () => { window.__pilot.drawing = false; const s = __M.state.stats; return { ...__bot.where(), draws: s.visibleDrawCalls ?? s.drawCalls, tris: s.visibleTriangles ?? s.triangles } })
+  const cost = await run(c, () => { window.__pilot.drawing = false; const s = __M.state.stats; return { ...__bot.where(), draws: s.drawCalls, tris: s.visibleTriangles ?? s.triangles } })
   c.film.push({ file: path.split('/').pop(), ...cost })
   return cost
 }

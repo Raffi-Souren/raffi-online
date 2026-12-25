@@ -1,47 +1,27 @@
 [
  {
-  "name": "arcade-desktop",
-  "run": "play/arcade.mjs"
+  "name": "stops-day",
+  "run": "play/stops.mjs 14 medium\nplay/stops.mjs 14 low drive"
  },
  {
-  "name": "arcade-phone",
-  "run": "play/arcade.mjs phone\nplay/arcade.mjs wide"
+  "name": "stops-night",
+  "run": "play/stops.mjs 21 medium rushed\nplay/stops.mjs 21 low drive"
  },
  {
-  "name": "door-desktop",
-  "run": "play/door.mjs"
+  "name": "stops-high",
+  "run": "play/stops.mjs 14 high"
  },
  {
-  "name": "door-phone",
-  "run": "play/door.mjs phone"
- },
- {
-  "name": "repo-arcade",
-  "run": "scripts/willow-arcade-smoke.mjs\nscripts/overtime-smoke.cjs"
- },
- {
-  "name": "repo-graphics",
-  "run": "play/glow.mjs\npublic/world/tools/graphics-browser-smoke.mjs"
- },
- {
-  "name": "readiness",
-  "run": "scripts/qa/play-readiness.mjs --only=borough-gp,overtime,block-party-brawl,dockyard,signal-lost,dead-wax --profiles=phone-portrait,phone-landscape,small-landscape"
- },
- {
-  "name": "repo-campaign",
-  "run": "public/world/tools/mission-campaign-smoke.mjs"
- },
- {
-  "name": "repo-phone",
-  "run": "public/world/tools/phone-layout-smoke.mjs"
- },
- {
-  "name": "site-phone",
-  "run": "play/site.mjs phone"
+  "name": "stops-high-night",
+  "run": "play/stops.mjs 21 high"
  },
  {
   "name": "campaign",
   "run": "play/campaign.mjs"
+ },
+ {
+  "name": "job-blackout",
+  "run": "play/job.mjs blackout"
  },
  {
   "name": "side-town",
@@ -56,47 +36,63 @@
   "run": "play/sides.mjs gigs-south"
  },
  {
-  "name": "side-neighbors",
-  "run": "play/sides.mjs neighbors"
- },
- {
   "name": "side-races",
   "run": "play/sides.mjs races"
  },
  {
-  "name": "side-park",
-  "run": "play/sides.mjs park"
+  "name": "side-neighbors",
+  "run": "play/sides.mjs neighbors"
  },
  {
-  "name": "job-deal-clock",
-  "run": "play/job.mjs deal-clock"
+  "name": "arcade-desktop",
+  "run": "play/arcade.mjs"
  },
  {
-  "name": "job-crate-dig",
-  "run": "play/job.mjs crate-dig"
- },
- {
-  "name": "job-set-time",
-  "run": "play/job.mjs set-time"
- },
- {
-  "name": "job-cold-boot",
-  "run": "play/job.mjs cold-boot"
- },
- {
-  "name": "job-shootout",
-  "run": "play/job.mjs shootout"
- },
- {
-  "name": "job-yard-run",
-  "run": "play/job.mjs yard-run"
- },
- {
-  "name": "job-blackout",
-  "run": "play/job.mjs blackout"
+  "name": "arcade-phone",
+  "run": "play/arcade.mjs phone\nplay/arcade.mjs wide"
  },
  {
   "name": "site-desktop",
   "run": "play/site.mjs"
+ },
+ {
+  "name": "site-phone",
+  "run": "play/site.mjs phone\nplay/door.mjs phone"
+ },
+ {
+  "name": "willow",
+  "run": "play/willow.mjs 15\nplay/willow.mjs 21"
+ },
+ {
+  "name": "repo-budget",
+  "run": "public/world/tools/camera-budget-smoke.mjs"
+ },
+ {
+  "name": "repo-arcade",
+  "run": "scripts/willow-arcade-smoke.mjs\nscripts/overtime-smoke.cjs"
+ },
+ {
+  "name": "readiness",
+  "run": "scripts/qa/play-readiness.mjs"
+ },
+ {
+  "name": "repo-campaign",
+  "run": "public/world/tools/mission-campaign-smoke.mjs"
+ },
+ {
+  "name": "repo-crime",
+  "run": "public/world/tools/street-crime-browser-smoke.mjs\npublic/world/tools/playable-journey-smoke.mjs"
+ },
+ {
+  "name": "repo-gate",
+  "run": "public/world/tools/onboarding-smoke.mjs\npublic/world/tools/collision-browser-smoke.mjs\npublic/world/tools/feel-browser-smoke.mjs"
+ },
+ {
+  "name": "repo-streets",
+  "run": "public/world/tools/city-life-browser-smoke.mjs\npublic/world/tools/street-life-browser-smoke.mjs\npublic/world/tools/minimap-browser-smoke.mjs\npublic/world/tools/replay-browser-smoke.mjs"
+ },
+ {
+  "name": "repo-looks",
+  "run": "public/world/tools/bedford-block-smoke.mjs\npublic/world/tools/phone-layout-smoke.mjs\npublic/world/tools/graphics-browser-smoke.mjs"
  }
 ]

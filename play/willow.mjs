@@ -19,7 +19,7 @@ try {
   await release(c)
   await v.step('through the blue door', async () => { const t = Date.now(); await c.iframe.focus(); await c.page.keyboard.press('e'); await c.page.getByRole('dialog', { name: 'Raffi’s room' }).waitFor({ timeout: 60_000 }); const opened = Date.now() - t; await c.page.waitForTimeout(4500); await v.shot('room'); return { opened } })
   await v.step('look around the room', async () => { for (let i = 0; i < 3; i++) { await c.page.waitForTimeout(1500) } await v.shot('room-settled'); return await c.page.getByRole('dialog', { name: 'Raffi’s room' }).getByRole('button').allTextContents() })
-  await v.step('leave by Outside', async () => { const b = c.page.getByRole('button', { name: /^Outside/ }).first(); await b.click(); await c.page.getByRole('dialog', { name: 'Raffi’s room' }).waitFor({ state: 'detached', timeout: 30_000 }); await c.page.waitForTimeout(2500); await v.shot('outside-again') })
+  await v.step('leave by Outside', async () => { const b = c.page.getByRole('button', { name: /^Outside/ }).first(); await b.click(); await c.page.getByRole('dialog', { name: 'Raffi’s room' }).waitFor({ state: 'hidden', timeout: 30_000 }); await c.page.waitForTimeout(2500); await v.shot('outside-again') })
   await hold(c); say(c, 'outside again', await where(c))
   // The arcade's street door, across the road.
   await walk(c, [[-450, -152], [-446, -146], [-442.8, -141.2]], { near: 0.7, run: false, until: [['prompt', 'arcade bar']] }, 'to-arcade'); say(c, 'arcade door', await where(c)); await shot(c, 'arcade-door')
