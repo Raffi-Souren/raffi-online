@@ -39,8 +39,8 @@
     {
       "path": "engine/optics.js",
       "art": "Wet reflections and photographic lens shaders",
-      "bytes": 3979,
-      "sha256": "e141441ba9a23d93978ccb47adafb5b7497dc9fd0232c90700776757bf07171b"
+      "bytes": 3995,
+      "sha256": "bf293d0702bfc55b1259d357edfbf5686f760176ca33e44187173c2855780ff7"
     },
     {
       "path": "engine/rain-core.js",

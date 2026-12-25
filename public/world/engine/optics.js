@@ -34,7 +34,7 @@ vec3 throughLens(vec3 scene) {
       : vec2(cos(angle), sin(angle)) * sqrt(f / 12.0) * uPixel * radius;
     vec2 uv = clamp(vUv + offset, uPixel, 1.0 - uPixel);
     float outsideFocus = smoothstep(uFocus + 0.35, uFocus + 0.95, viewDepth(uv));
-    light += texture2D(tDiffuse, uv).rgb * outsideFocus;
+    light += finite(texture2D(tDiffuse, uv).rgb) * outsideFocus;
     weight += outsideFocus;
   }
   return light / weight;
@@ -82,7 +82,7 @@ vec3 streetMirror(vec3 scene) {
       float fade = smoothstep(0.0, 0.045, min(edge.x, edge.y));
       fade *= (1.0 - smoothstep(24.0, 48.0, -eye.z)) * (1.0 - smoothstep(15.0, 27.0, crossing));
       float sheen = 0.18 + 0.42 * pow(1.0 - clamp(-dot(incoming, up), 0.0, 1.0), 2.0);
-      vec3 source = texture2D(tDiffuse, sampleUV).rgb + texture2D(tBloom, sampleUV).rgb * uBloomStrength;
+      vec3 source = finite(texture2D(tDiffuse, sampleUV).rgb) + texture2D(tBloom, sampleUV).rgb * uBloomStrength;
       return mix(scene, source, uRainMirror * pool * sheen * fade);
     }
     previous = t;
