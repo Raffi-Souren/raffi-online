@@ -86,6 +86,26 @@ export function planRoute(graph, from, to, { clear = () => true, near = 45, coll
   return tidy(points)
 }
 
+/** How far off its own line the route still expects you back, and how much longer a new one must be to look like a change of mind. */
+const ASTRAY = 45, LONGER = 25
+const lengthOf = (points) => points.slice(1).reduce((sum, p, i) => sum + Math.hypot(p.x - points[i].x, p.z - points[i].z), 0)
+/**
+ * Redone every few metres, a route across a plaza can go from "straight over"
+ * to "round the block" because of one wide turn. While the old line is still
+ * in reach, and the new one is far longer, keep the old one from here.
+ */
+export function stayOn(old, next, at, clear = () => true) {
+  if (old.length < 2 || Math.hypot(old.at(-1).x - next.at(-1).x, old.at(-1).z - next.at(-1).z) > 0.5) return next
+  let best = null
+  for (let i = 1; i < old.length; i++) {
+    const a = old[i - 1], b = old[i], { x, z, d } = meet({ ax: a.x, az: a.z, bx: b.x, bz: b.z }, at)
+    if (!best || d < best.d) best = { x, z, d, i }
+  }
+  if (best.d > ASTRAY) return next
+  const join = { x: best.x, z: best.z }, kept = tidy([{ x: at.x, z: at.z }, join, ...old.slice(best.i)])
+  return lengthOf(next) > lengthOf(kept) + LONGER && clear(at, join) ? kept : next
+}
+
 /** The street search intentionally ignores small objects. Check the actual
  * route at walking width when the map recalculates, including short trips. */
 function walkAround(world, a, b) {

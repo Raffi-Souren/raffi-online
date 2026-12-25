@@ -10,7 +10,7 @@ import { state, bus, data, device, clockText } from '../engine/state.js'
 import { nextHeatFill } from './police-core.js'
 import { cam } from '../engine/camera.js'
 import { mapPlaces, drawMapDetails, drawRelayMarkers } from './minimap-details.js'
-import { planRoute, openGround } from './route.js'
+import { planRoute, openGround, stayOn } from './route.js'
 import { frontDoor } from './room-core.js'
 import { crateShopGuide } from './crate-quest-core.js'
 import { deferNotice, streetObjective } from './touch-controls-core.js'
@@ -606,10 +606,8 @@ function rebuildRoute(px, pz) {
     routePoints = []
     return
   }
-  routePoints = planRoute(roadGraph, { x: px, z: pz }, waypoint, {
-    collision: routeWorld,
-    clear: (a, b) => openGround(routeWorld, a, b),
-  })
+  const here = { x: px, z: pz }, clear = (a, b) => openGround(routeWorld, a, b)
+  routePoints = stayOn(routePoints, planRoute(roadGraph, here, waypoint, { collision: routeWorld, clear }), here, clear)
 }
 
 /** The route the minimap is drawing, from the player to the waypoint. */
