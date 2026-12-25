@@ -83,6 +83,7 @@ import { initSideActivities, updateSideActivities, sideActivityOpen } from '../g
 import { startConversation } from '../game/neighbor-chat.js'
 import { soundHorn, neighborContext, bumpAside } from '../game/npc-sim.js'
 import { beatenCars, carContact, corneringLoad, crashSnapshot, initCrashes, settleContact, updateCrashes } from '../game/crashes.js'
+import { holdsCar, initLightRides, pushLight, updateLightRides } from '../game/light-rides.js'
 import { initTraffic, updateTraffic, updateTrafficCabins, trafficSnapshot } from '../game/traffic.js'
 import { prepareDriver, beginDriverHandoff } from './driver-handoff.js'
 import { CRATE_QUEST_MESSAGE, crateQuestContext, isCrateQuestReturn } from '../game/crate-quest-core.js'
@@ -1159,11 +1160,13 @@ async function boot() {
     resetClock: () => { endArrivalFlight(); resetFrameClock() },
   })
   initCrashes({ scene: gfx.scene, collision, vehicles: world.vehicles })
+  initLightRides({ scene: gfx.scene, collision, vehicles: world.vehicles })
   setCarContact((v, dt) => {
     carContact(v, v === player.vehicle ? 'player' : 'loose')
     settleContact(v)
     corneringLoad(v, dt)
-  })
+    pushLight(v, dt)
+  }, holdsCar)
   initTraffic({ scene: gfx.scene, materials, atlas, graph: world.graph, collision, vehicles: world.vehicles })
 
   setBoot(0.94, 'setting up the menus…')
@@ -2039,7 +2042,7 @@ function loop(now) {
       if (stationOpen()) return false
       if (!world.transitBusy) updateCompliance(dt)
       if (!world.transitBusy) updateCarDamage(dt)
-      if (!world.transitBusy && !state.interior) { updatePursuit(dt); updateCrashes(dt) }
+      if (!world.transitBusy && !state.interior) { updatePursuit(dt); updateCrashes(dt); updateLightRides(dt) }
 
       // Ambient NPCs + replay buffers / ghosts (signature mechanic).
       updateReplay(dt, {
