@@ -70,6 +70,9 @@ async function run() {
     await p.keyboard.down("Shift")
     await wait(650)
     await p.keyboard.up("Shift")
+    // Read the tank before the turn: on a slow machine the turn can carry the car
+    // over a pad that fills it up again.
+    const boosted = await state(game)
     await p.keyboard.down("d")
     await wait(400)
     await p.keyboard.up("d")
@@ -77,7 +80,7 @@ async function run() {
     let moved = await state(game)
     assert.ok(moved.x > beginning.x + 3)
     assert.ok(moved.z > beginning.z + 0.2)
-    assert.ok(moved.fuel < beginning.fuel)
+    assert.ok(boosted.fuel < beginning.fuel)
     await p.keyboard.down("Space")
     await wait(220)
     assert.ok((await state(game)).height > 0.3)
