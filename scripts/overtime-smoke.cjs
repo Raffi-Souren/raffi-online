@@ -272,7 +272,8 @@ async function run() {
       await p.evaluate(() => window.dispatchEvent(new Event("blur")))
       await p.getByRole("button", { name: "Resume match" }).waitFor()
       await p.getByRole("button", { name: "Resume match" }).click()
-      assert.equal(await game.getAttribute("data-phase"), "playing")
+      // Nobody is driving by now. If the rival scored meanwhile, the goal and the kickoff come first.
+      await game.locator(':scope[data-phase="playing"]').waitFor()
       await p.getByRole("button", { name: "Pause Overtime" }).click()
       await p.getByRole("button", { name: "Restart", exact: true }).click()
       await game.locator(':scope[data-phase="kickoff"]').waitFor()
