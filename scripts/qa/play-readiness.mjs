@@ -302,13 +302,14 @@ async function runGame(page, cdp, profileName, target, touch, result) {
         ;(window.__qaFrames ??= []).push(ctx.getImageData(0, 0, c.width, c.height).data)
         return true
       })
-    const changed = () =>
-      page.evaluate(() => {
-        const [a, b] = window.__qaFrames.slice(-2)
+    const changed = (from) =>
+      page.evaluate((from) => {
+        const a = window.__qaFrames[from]
+        const b = window.__qaFrames.pop()
         let n = 0
         for (let i = 0; i < a.length; i += 16) if (a[i] !== b[i] || a[i + 1] !== b[i + 1] || a[i + 2] !== b[i + 2]) n++
         return n / (a.length / 16)
-      })
+      }, from)
     const stick = page.locator("[data-game-joystick]").first()
     const right = page.getByRole("button", { name: /^Move right$/ }).first()
     const control = (await stick.count()) ? stick : right
@@ -316,16 +317,24 @@ async function runGame(page, cdp, profileName, target, touch, result) {
     if (b && (await snap())) {
       await sleep(1600)
       await snap()
-      const idle = await changed()
+      const idle = await changed(0)
+      await snap()
       const p = { x: Math.round(b.x + b.width / 2), y: Math.round(b.y + b.height / 2), id: 11, radiusX: 6, radiusY: 6, force: 1 }
       const held = { ...p, x: p.x + Math.round(b.width * 0.4) }
       await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [p] })
       await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [held] })
-      await sleep(1600)
-      await snap()
+      // The street starts to scroll 0.7s in, and a runner who never jumps is sent back to the
+      // start by the first tape at 1.7s. One look at a set moment can land on either side of that
+      // on a busy machine, so keep looking for as long as the thumb is down.
+      let moving = 0
+      let ok = false
+      for (const until = Date.now() + 10_000; !ok && Date.now() < until; ) {
+        await sleep(150)
+        await snap()
+        moving = Math.max(moving, await changed(1))
+        ok = moving > 0.2 && moving > idle * 2
+      }
       await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [held] })
-      const moving = await changed()
-      const ok = moving > 0.2 && moving > idle * 2
       result.checks.push({ check: "touch movement scrolls the level", pass: ok, detail: `changed ${Math.round(moving * 100)}% of the frame while holding right vs ${Math.round(idle * 100)}% idle` })
     } else {
       result.checks.push({ check: "touch movement scrolls the level", pass: false, detail: "no movement control or 2D canvas found" })
