@@ -7,14 +7,15 @@ export const MASH_DECKS = [
 ]
 
 export type MashInput = Partial<Record<"left" | "right" | "down" | "jump" | "mash" | "mix", boolean>>
-type Move = "mash" | "mix"
+type Move = "mash" | "mix" | "kick" | "drop"
 
 function dj(id: number) {
   return {
     id, name: ["Raf", "Pip", "Rue"][id], x: [360, 163, 557][id], y: MASH_DECKS[0].y,
     vx: 0, vy: 0, facing: id === 2 ? -1 : 1, deck: 0, airJump: true, jumping: false,
     stocks: 3, damage: 0, charge: 35, hits: 0, stun: 0, respawn: 0, shield: 0,
-    move: null as Move | null, frame: 0,
+    jumpBuffer: 0, mixBuffer: 0, edgeTicks: 0,
+    move: null as Move | null, frame: 0, landed: false,
   }
 }
 export type MashDJ = ReturnType<typeof dj>
@@ -24,10 +25,13 @@ function pressing(deck: number) {
   return { deck, x: (pad.x + pad.right) / 2, y: pad.y - 28, wait: 0 }
 }
 
-export function createMash() {
+export function createMash(duel = false) {
+  const players = [dj(0), dj(1), dj(2)]
+  if (duel) players[2].stocks = 0
   return {
     tick: 0, remaining: 90 * 60, winner: null as number | null, // -1 is a draw
-    players: [dj(0), dj(1), dj(2)], disc: pressing(1),
+    duel, players, disc: pressing(1),
+    cues: [] as ("jump" | "hit" | "pickup" | "out" | "drop" | "mix" | "launch")[],
     sparks: [] as { x: number; y: number; age: number; id: number; label: string }[],
   }
 }
@@ -54,7 +58,7 @@ function nearest(s: MashState, p: MashDJ) {
 function cpu(s: MashState, p: MashDJ): MashInput {
   const main = MASH_DECKS[0]
   // Steer in and save the second jump for the descent.
-  if (p.x < main.x + 9 || p.x > main.right - 9) {
+  if (p.x < main.x + 9 || p.x > main.right - 9 || p.y > main.y) {
     return { right: p.x < 360, left: p.x > 360, jump: p.vy > 0 && p.y > main.y - 8 }
   }
   if (s.tick < 48) return {}
@@ -63,14 +67,16 @@ function cpu(s: MashState, p: MashDJ): MashInput {
   const dig = !s.disc.wait && p.charge < 90 && (!pip || Math.abs(s.disc.x - p.x) < 120)
   const target = dig ? s.disc : rival
   const dx = (target?.x ?? 360) - p.x
-  const dy = (target?.y ?? main.y) - p.y
+  // Aim for the deck under a pressing. The record floats at chest height.
+  const dy = (dig ? MASH_DECKS[s.disc.deck].y : rival?.y ?? main.y) - p.y
   const near = rival && Math.abs(rival.y - p.y) < 44 ? Math.abs(rival.x - p.x) : Infinity
   // Pip chases on foot. Rue goes up for pressings and attacks on the descent.
   const beat = (s.tick + p.id * 12) % (pip ? 38 : 48)
   const stop = dig ? 5 : pip ? 31 : 44
   return {
     left: dx < -stop, right: dx > stop, down: dy > 60 && p.deck > 0,
-    jump: (dy < -58 && p.deck >= 0) || (!pip && near < 110 && s.tick % 193 === 0),
+    jump: (dy < -58 && p.deck >= 0) || (!pip && near < 110 && s.tick % 193 === 0)
+      || (p.deck < 0 && p.airJump && Math.abs(dx) < 95 && dy < -40 && p.vy >= -2 && p.vy < 1),
     mash: near < 68 && beat < 15, mix: near < 105 && beat < 18,
   }
 }
@@ -83,9 +89,13 @@ function move(s: MashState, p: MashDJ, input: MashInput) {
   if (p.shield) p.shield--
   if (p.move) {
     p.frame++
-    if (p.frame >= (p.move === "mix" ? 32 : 23)) p.move = null
+    if (p.move === "drop" ? p.landed && p.frame >= 18 : p.frame >= (p.move === "mix" ? 32 : 23)) p.move = null
   }
   const dir = Number(!!input.right) - Number(!!input.left)
+  // Keep a tap made just before control returns. Holding jump must never
+  // consume a second jump, even during a long fall or a stun.
+  if (input.jump && !p.jumping) p.jumpBuffer = 7
+  if (input.mix && p.charge === 100) p.mixBuffer = 8
   if (p.stun) {
     p.stun--
     p.vx *= 0.98
@@ -93,25 +103,35 @@ function move(s: MashState, p: MashDJ, input: MashInput) {
     const speed = p.id === 0 ? 4.6 : p.id === 1 ? 3.25 : 2.95
     const steering = p.deck >= 0 ? 0.34 : p.id === 0 ? 0.2 : 0.12
     p.vx += (dir * speed - p.vx) * steering
-    if (input.down && p.deck > 0) {
+    if (input.down && p.deck > 0 && p.move !== "drop") {
       p.deck = -1
       p.y += 2
+      p.edgeTicks = 0
     }
-    if (input.jump && !p.jumping && (p.deck >= 0 || p.airJump)) {
-      if (p.deck < 0) p.airJump = false
+    if (p.jumpBuffer && p.move !== "drop" && (p.deck >= 0 || p.edgeTicks || p.airJump)) {
+      if (p.deck < 0 && !p.edgeTicks) p.airJump = false
+      p.jumpBuffer = p.edgeTicks = 0
       p.vy = -10.7
       p.deck = -1
+      if (!p.id) s.cues.push("jump")
     }
     if (!p.move) {
-      const rival = nearest(s, p)
       if (dir) p.facing = dir
-      if (input.mix && p.charge >= 100) {
+      if (p.mixBuffer && p.charge >= 100) {
         p.move = "mix"
+        p.mixBuffer = 0
         p.charge = 0
         if (p.deck < 0) p.vy = -8
       } else if (input.mash) {
-        p.move = "mash"
-        if (rival && Math.abs(rival.x - p.x) <= 88) p.facing = Math.sign(rival.x - p.x) || p.facing
+        p.move = p.deck >= 0 || p.id ? "mash" : input.down ? "drop" : "kick"
+        if (p.move === "drop") {
+          p.vy = 10
+          p.landed = false
+        }
+        const rival = !dir && nearest(s, p)
+        if (rival && Math.abs(rival.x - p.x) <= 88 && Math.abs(rival.y - p.y) <= 46) {
+          p.facing = Math.sign(rival.x - p.x) || p.facing
+        }
       }
       if (p.move) {
         p.shield = 0
@@ -120,6 +140,10 @@ function move(s: MashState, p: MashDJ, input: MashInput) {
     }
   }
   p.jumping = !!input.jump
+  if (p.jumpBuffer) p.jumpBuffer--
+  if (p.mixBuffer) p.mixBuffer--
+  if (p.edgeTicks) p.edgeTicks--
+  const onDeck = p.deck >= 0
   p.x += p.vx
   const before = p.y
   p.vy += !p.stun && input.down && p.vy >= 0 ? 1.1 : 0.45
@@ -128,29 +152,43 @@ function move(s: MashState, p: MashDJ, input: MashInput) {
   for (let i = 0; i < MASH_DECKS.length; i++) {
     const pad = MASH_DECKS[i]
     if (p.x < pad.x || p.x > pad.right || before > pad.y || p.y < pad.y) continue
-    if (i > 0 && input.down && !p.stun) continue
+    if (i > 0 && (input.down || p.move === "drop") && !p.stun) continue
     p.y = pad.y
     p.vy = 0
     p.deck = i
     p.airJump = true
+    if (p.move === "drop" && !p.landed) {
+      p.landed = true
+      p.frame = 0
+    }
     break
   }
+  if (onDeck && p.deck < 0) p.edgeTicks = 5
 }
 
 function strike(s: MashState, p: MashDJ, rival: MashDJ, move: Move) {
   const wave = move === "mix"
   const dx = rival.x - p.x
   const dy = rival.y - p.y
-  if (wave ? Math.hypot(dx, dy) > 135 : dx * p.facing < -10 || Math.abs(dx) > 69 || Math.abs(dy) > 46) return
-  const damage = wave ? 22 : 12
+  if (wave) {
+    if (Math.hypot(dx, dy) > 135) return
+  } else if (move === "drop") {
+    if (Math.abs(dx) > 96 || Math.abs(dy) > 45) return
+  } else {
+    const kick = move === "kick"
+    if (dx * p.facing < -10 || Math.abs(dx) > (kick ? 81 : 69) || Math.abs(dy) > (kick ? 56 : 46)) return
+  }
+  const damage = wave ? 22 : move === "drop" ? 16 : move === "kick" ? 14 : 12
   p.hits++
   rival.damage += damage
   rival.shield = 0
-  rival.stun = Math.min(38, Math.round(10 + rival.damage * 0.23))
+  rival.stun = Math.min(36, Math.round(8 + rival.damage * 0.22))
   rival.move = null
+  rival.edgeTicks = 0
   rival.deck = -1
   rival.vx = (Math.sign(dx) || p.facing) * ((wave ? 8.4 : 3.2) + rival.damage * 0.102)
-  rival.vy = -4.5 - rival.damage * 0.06
+  rival.vy = (move === "drop" ? -9 : -4.5) - rival.damage * 0.06
+  s.cues.push(rival.damage >= 70 || wave ? "launch" : "hit")
   if (!wave) p.charge = Math.min(100, p.charge + 24)
   rival.charge = Math.min(100, rival.charge + 13)
   spark(s, rival, p.id, "+" + damage + "%")
@@ -159,6 +197,7 @@ function strike(s: MashState, p: MashDJ, rival: MashDJ, move: Move) {
 export function stepMash(s: MashState, input: MashInput) {
   if (s.winner !== null) return
   s.tick++
+  s.cues.length = 0
   s.remaining--
   s.sparks = s.sparks.filter(fx => ++fx.age < 24)
   if (s.disc.wait && --s.disc.wait === 0) s.disc = pressing(s.disc.deck % 3 + 1)
@@ -175,17 +214,21 @@ export function stepMash(s: MashState, input: MashInput) {
     if (p.x < -30 || p.x > 750 || p.y < -90 || p.y > 445) {
       p.stocks--
       p.respawn = 55
+      s.cues.push("out")
       spark(s, p, p.id, "OUT!")
     } else if (!s.disc.wait && p.charge < 100 && Math.hypot(p.x - s.disc.x, p.y - 28 - s.disc.y) < 34) {
       p.charge = 100
       s.disc.wait = 330
+      s.cues.push("pickup")
       spark(s, p, p.id, "MIX!")
     }
   }
   // Snapshot active swings so a simultaneous trade never depends on array order.
-  const active = s.players.filter(p => live(p) && p.move && p.frame === (p.move === "mix" ? 5 : 4))
+  const active = s.players.filter(p => live(p) && p.move && (p.move === "drop"
+    ? p.landed && p.frame === 0 : p.frame === (p.move === "mix" ? 5 : 4)))
     .map(p => ({ p, move: p.move! }))
   for (const { p, move } of active) {
+    if (move === "mix" || move === "drop") s.cues.push(move)
     for (const rival of s.players) {
       if (rival !== p && live(rival) && !rival.shield) strike(s, p, rival, move)
     }

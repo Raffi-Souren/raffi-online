@@ -1,13 +1,15 @@
 "use client"
 
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react"
-import { ArrowDown, ArrowLeft, ArrowRight, Pause, Play } from "lucide-react"
+import { ArrowDown, ArrowLeft, ArrowRight, Pause, Play, Volume2, VolumeX } from "lucide-react"
 import { useTouchControls } from "../../components/ui/useTouchControls"
 import { useWindowActivity } from "../../components/ui/WindowShell"
-import { createMash, stepMash, type MashInput, type MashState } from "@/lib/mash-engine"
-import { drawMash } from "@/lib/mash-scene"
+import { createMash, MASH_DECKS, stepMash, type MashInput, type MashState } from "@/lib/mash-engine"
+import { drawMash, drawMashLineup } from "@/lib/mash-scene"
+import { createMashSound } from "@/lib/mash-sound"
+import styles from "./SuperMashBros.module.css"
 
-type Phase = "ready" | "playing" | "paused" | "result"
+type Phase = "ready" | "playing" | "paused" | "finish" | "result"
 type Action = keyof MashInput
 type Props = { extras?: ReactNode; onPlayingChange?: (playing: boolean) => void }
 
@@ -32,22 +34,51 @@ const button: CSSProperties = {
 
 function guide(game: MashState) {
   const you = game.players[0]
+  const roof = MASH_DECKS[0]
   if (you.respawn) return "Back on the roof in 1…"
-  if (you.charge === 100) return "Mix ready • Blast both sides!"
-  if (you.deck === -1 && you.y > 315) return "Jump back to the roof!"
-  return game.disc.wait ? "Land hits to charge Mix" : "Grab the gold vinyl to fill Mix"
+  if (you.deck === -1 && (you.x < roof.x || you.x > roof.right || you.y > roof.y)) {
+    const dir = you.x < 360 ? "right" : "left"
+    if (you.airJump) return `Jump and steer ${dir}!`
+    return you.charge === 100 ? "Mix to lift yourself back up!" : `Steer ${dir} to recover!`
+  }
+  if (you.charge === 100) return "Mix ready · Blast both sides!"
+  if (you.shield) return "Shield up until you attack"
+  if (you.deck > 0) return "↓ + Mash to slam the roof"
+  if (game.tick < 180) return "You’re red · Hold Mash up close"
+  return game.disc.wait ? "Jump + Mash for a flying kick" : "Grab the gold record to fill Mix"
+}
+
+function readout(s: MashState) {
+  return {
+    hint: guide(s), seconds: Math.ceil(s.remaining / 60),
+    players: s.players.slice(0, s.duel ? 2 : 3).map(({ name, damage, charge, stocks }) => ({ name, damage, charge, stocks })),
+  }
+}
+
+function Lineup() {
+  const banner = useRef<HTMLCanvasElement>(null)
+  useEffect(() => {
+    const ctx = banner.current?.getContext("2d")
+    if (ctx) drawMashLineup(ctx)
+  }, [])
+  return <canvas className={styles.banner} width={720} height={200} ref={banner} aria-hidden="true" />
 }
 
 export default function SuperMashBros({ extras, onPlayingChange }: Props = {}) {
   const { active, minimized } = useWindowActivity()
   const touch = useTouchControls()
   const canvas = useRef<HTMLCanvasElement>(null)
-  const game = useRef(createMash())
+  const root = useRef<HTMLDivElement>(null)
+  const [initial] = useState(createMash)
+  const game = useRef(initial)
+  const sound = useRef<ReturnType<typeof createMashSound> | null>(null)
+  const [effects, setEffects] = useState(true)
+  const [portrait, setPortrait] = useState(false)
   const [phase, setPhase] = useState<Phase>("ready")
   const current = useRef<Phase>("ready")
-  const [message, setMessage] = useState("")
+  const [hud, setHud] = useState(() => readout(initial))
   const [result, setResult] = useState("")
-  const [charged, setCharged] = useState(false)
+  const charge = hud.players[0].charge
   const held = useRef(new Map<string, Action>())
   const taps = useRef<MashInput>({})
   const notify = useRef(onPlayingChange)
@@ -58,6 +89,7 @@ export default function SuperMashBros({ extras, onPlayingChange }: Props = {}) {
     setPhase(next)
     held.current.clear()
     taps.current = {}
+    if (next !== "playing" && next !== "finish") sound.current?.pause()
     notify.current?.(next === "playing")
   }, [])
 
@@ -65,11 +97,37 @@ export default function SuperMashBros({ extras, onPlayingChange }: Props = {}) {
     if (current.current === "playing") transition("paused")
   }, [transition])
 
-  const play = useCallback(() => {
-    if (current.current !== "paused") game.current = createMash()
+  const play = useCallback((duel = game.current.duel) => {
+    if (current.current !== "paused") game.current = createMash(duel)
+    setHud(readout(game.current))
+    if (effects) {
+      sound.current ??= createMashSound()
+      sound.current.unlock()
+    }
     transition("playing")
     canvas.current?.focus({ preventScroll: true })
-  }, [transition])
+  }, [transition, effects])
+
+  useEffect(() => {
+    // Let the last hit land before putting menu actions under busy thumbs.
+    if (phase !== "finish") return
+    const reveal = window.setTimeout(() => transition("result"), 700)
+    return () => window.clearTimeout(reveal)
+  }, [phase, transition])
+
+  useEffect(() => {
+    try { setEffects(localStorage.getItem("raffi-world-muted") !== "1") } catch {}
+    const size = new ResizeObserver(([entry]) => {
+      const { width, height } = entry.contentRect
+      setPortrait(height >= 350 && height >= width * .9)
+    })
+    if (root.current) size.observe(root.current)
+    return () => {
+      size.disconnect()
+      sound.current?.dispose()
+      sound.current = null
+    }
+  }, [])
 
   useEffect(() => {
     if (!active || minimized) pause()
@@ -92,40 +150,44 @@ export default function SuperMashBros({ extras, onPlayingChange }: Props = {}) {
     if (!screen || !ctx) return
     ctx.setTransform(screen.width / 720, 0, 0, screen.height / 405, 0, 0)
     const s = game.current
-    drawMash(ctx, s)
+    drawMash(ctx, s, !portrait || !touch)
     if (phase !== "playing") return
     let frame: number
     let last = performance.now()
     let elapsed = 0
-    let hint = ""
+    let hint = "", seconds = -1
     function loop(now: number) {
       if (current.current !== "playing" || !ctx) return
       elapsed += Math.min(100, now - last) * 60 / 1000
       last = now
+      let changed = false
       while (elapsed >= 1 && s.winner === null) {
         const input = taps.current
         held.current.forEach(action => { input[action] = true })
         stepMash(s, input)
+        if (s.cues.length) changed = true
+        for (const cue of s.cues) sound.current?.play(cue)
         taps.current = {}
         elapsed--
       }
-      drawMash(ctx, s)
+      drawMash(ctx, s, !portrait || !touch)
       if (s.winner !== null) {
         setResult(!s.players[0].stocks && s.players.some(p => p.stocks) ? "Off the roof!" :
           s.winner === -1 ? "Draw!" : !s.winner ? "You own the roof!" : s.players[s.winner].name + " wins!")
-        transition("result")
+        setHud(readout(s))
+        transition("finish")
         return
       }
-      if (hint !== guide(s)) {
+      if (changed || hint !== guide(s) || seconds !== Math.ceil(s.remaining / 60)) {
         hint = guide(s)
-        setMessage(hint)
-        setCharged(s.players[0].charge === 100)
+        seconds = Math.ceil(s.remaining / 60)
+        setHud(readout(s))
       }
       frame = requestAnimationFrame(loop)
     }
     frame = requestAnimationFrame(loop)
     return () => cancelAnimationFrame(frame)
-  }, [phase, touch, transition])
+  }, [phase, touch, portrait, transition])
 
   function press(id: string, action: Action) {
     held.current.set(id, action)
@@ -133,11 +195,23 @@ export default function SuperMashBros({ extras, onPlayingChange }: Props = {}) {
   }
 
   const playing = phase === "playing"
+  const { duel, players: [raf] } = game.current
   return (
     <div
-      data-game="super-mash-bros"
+      ref={root} className={styles.cabinet}
+      data-game="super-mash-bros" data-touch={touch} data-tall={portrait && touch}
       data-phase={phase}
-      onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) pause() }}
+      // Phone taps can blur the canvas to the surrounding surface or to
+      // nothing. Keep pointer holds, but never strand a keyboard direction.
+      onBlur={event => {
+        const next = event.relatedTarget
+        if (next && event.currentTarget.contains(next)) return
+        if (touch && (!next || next.contains?.(event.currentTarget))) {
+          held.current.forEach((_, key) => { if (keys[key]) held.current.delete(key) })
+          return
+        }
+        pause()
+      }}
       onKeyDown={event => {
         if (!active || minimized || event.target !== canvas.current) return
         const action = keys[event.code]
@@ -162,72 +236,91 @@ export default function SuperMashBros({ extras, onPlayingChange }: Props = {}) {
       }}
     >
       {playing && (
-        <div style={{ display: "flex", alignItems: "center", gap: 4, padding: "0 5px 0 10px", minHeight: 44 }}>
-          <span style={{ flex: 1, fontSize: 13, fontWeight: 800, color: charged ? yellow : "#fff4d7" }}>{message}</span>
+        <div className={styles.top}>
+          {touch && portrait && <div className={styles.scores}>
+            {hud.players.map((p, i) => (
+              <div key={p.name} style={{ color: [pink, cyan, "#c2fc64"][i] }}>
+                <span>{i ? p.name : "You"} {"●".repeat(p.stocks)}</span>
+                <strong>{p.stocks ? p.damage + "%" : "Out"}</strong>
+                <i style={{ width: p.charge + "%", backgroundColor: p.charge === 100 ? yellow : "currentColor" }} />
+              </div>
+            ))}
+            <b>{hud.seconds}</b>
+          </div>}
+          <span className={styles.hint}>{hud.hint}</span>
           <button type="button" aria-label="Pause" onClick={pause} style={{ ...button, background: "#382455", color: "white" }}><Pause size={20} /></button>
         </div>
       )}
       <canvas
         ref={canvas} width={touch ? 720 : 1440} height={touch ? 405 : 810} tabIndex={playing ? 0 : -1}
-        aria-label="Rooftop mixer. You wear red. Knock Pip and Rue off the decks."
-        style={{ width: "100%", minHeight: 0, flex: "1 1 0", objectFit: "contain", display: "block", outline: "none", touchAction: "none" }}
+        aria-label={duel ? "You wear red. Knock Pip off the roof." : "Rooftop mixer. You wear red. Knock Pip and Rue off the decks."}
+        className={styles.stage}
       />
       {playing && (touch ? (
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(6, minmax(44px, 1fr))", padding: "4px 4px 7px", gap: 3, touchAction: "none" }}>
-          {controls.map(([action, label, child]) => (
-            <button
-              key={action} type="button" aria-label={label}
-              className="active:brightness-75"
-              style={{
-                ...button, padding: 0, fontSize: 13, minHeight: 50, touchAction: "none", WebkitTouchCallout: "none",
-                color: action === "jump" || action === "mash" || (charged && action === "mix") ? ink : "white",
-                background: action === "mash" ? pink : action === "jump" ? cyan : action === "mix" && charged ? yellow : "#43345f",
-              }}
-              onContextMenu={event => event.preventDefault()}
-              onPointerDown={event => {
-                event.preventDefault()
-                event.currentTarget.setPointerCapture(event.pointerId)
-                press(String(event.pointerId), action)
-              }}
-              onPointerMove={event => {
-                // Let one thumb reverse without lifting while the other keeps attacking.
-                if (action !== "left" && action !== "right") return
-                const id = String(event.pointerId)
-                if (!held.current.has(id)) return
-                const bounds = event.currentTarget.getBoundingClientRect()
-                const center = action === "left" ? bounds.right + 1.5 : bounds.left - 1.5
-                held.current.set(id, event.clientX < center ? "left" : "right")
-              }}
-              onLostPointerCapture={event => held.current.delete(String(event.pointerId))}
-              onPointerCancel={event => held.current.delete(String(event.pointerId))}
-              onPointerUp={event => held.current.delete(String(event.pointerId))}
-              onClick={event => { if (!event.detail) taps.current[action] = true }}
-            >{child}</button>
-          ))}
-        </div>
+        <>
+          {portrait && <div className={styles.tip}>{hud.hint}</div>}
+          <div className={styles.pad} onPointerDown={event => event.preventDefault()}>
+            {controls.map(([action, label, child]) => (
+              <button
+                key={action} type="button" aria-label={label}
+                data-action={action} data-ready={action === "mix" && charge === 100}
+                onContextMenu={event => event.preventDefault()}
+                onPointerDown={event => {
+                  event.preventDefault()
+                  event.currentTarget.setPointerCapture(event.pointerId)
+                  press(String(event.pointerId), action)
+                }}
+                onPointerMove={event => {
+                  // Let one thumb reverse without lifting while the other keeps attacking.
+                  if (action !== "left" && action !== "right") return
+                  const id = String(event.pointerId)
+                  if (!held.current.has(id)) return
+                  const bounds = event.currentTarget.getBoundingClientRect()
+                  const center = action === "left" ? bounds.right : bounds.left
+                  held.current.set(id, event.clientX < center ? "left" : "right")
+                }}
+                onLostPointerCapture={event => held.current.delete(String(event.pointerId))}
+                onPointerCancel={event => held.current.delete(String(event.pointerId))}
+                onPointerUp={event => held.current.delete(String(event.pointerId))}
+                onClick={event => { if (!event.detail) taps.current[action] = true }}
+              ><span>{child}{action === "mix" && (charge === 100 ? "!" : " " + charge + "%")}</span></button>
+            ))}
+          </div>
+        </>
       ) : (
         <div style={{ padding: "7px 10px", fontSize: 13, textAlign: "center", fontWeight: 700 }}>
           ← → Move　 ↑ Jump twice　 ↓ Drop　 J Mash　 K Mix　 P Pause
         </div>
       ))}
-      {!playing && (
-        <div style={{ position: "absolute", inset: 0, display: "flex", overflowY: "auto", padding: 8, background: "#130d2955" }}>
-          <div style={{ margin: "auto", width: "100%", maxWidth: 450, borderRadius: 15, background: "#191130f5", border: "2px solid #9961bb", padding: "12px 14px", textAlign: "center" }}>
-            <div style={{ fontSize: 12, fontWeight: 900, letterSpacing: 2, color: cyan }}>ROOF FM • BROOKLYN</div>
-            <div aria-live="polite" style={{ marginTop: 4, fontSize: "clamp(22px,4vw,32px)", fontWeight: 1000, fontStyle: "italic", lineHeight: 1, textShadow: "2px 3px #b62a6b" }}>
-              {phase === "paused" ? "Mix paused" : phase === "result" ? result : "Super Mash Bros"}
+      {phase === "finish" && <div role="status" className={styles.finish}>{result}</div>}
+      {!playing && phase !== "finish" && (
+        <div className={styles.overlay}>
+          <div className={styles.menu}>
+            {phase === "ready" && <Lineup />}
+            <div className={styles.content}>
+              <div className={styles.label}>Roof FM · Brooklyn</div>
+              <h2 aria-live="polite">{phase === "paused" ? "Mix paused" : phase === "result" ? result : "Super Mash Bros"}</h2>
+              <div className={styles.actions}>
+                <button type="button" onClick={() => play()} style={button}>
+                  <Play size={17} fill={ink} />
+                  {phase === "paused" ? "Resume" : phase === "result" ? "Rematch" : "Start a mix"}
+                </button>
+                {phase !== "paused" && <button type="button" onClick={() => play(!duel)}
+                  style={{ ...button, color: cyan, background: "#403364" }}>{duel ? "Play trio" : "Duel Pip"}</button>}
+                <button type="button" aria-label="Sound effects" aria-pressed={effects} onClick={() => setEffects(v => !v)}
+                  style={{ ...button, color: "#fff4d7", background: "#403364" }}>
+                  {effects ? <Volume2 size={19}/> : <VolumeX size={19}/>}
+                </button>
+              </div>
+              {phase === "result"
+                ? <p>{raf.hits} {raf.hits === 1 ? "hit" : "hits"} · {raf.stocks} {raf.stocks === 1 ? "life" : "lives"} left · {Math.ceil(game.current.tick / 60)}s played</p>
+                : <p>You’re <strong style={{ color: pink }}>red</strong>. {duel ? "Knock Pip off the roof." : "Knock both DJs off the roof."} Higher damage sends them farther.</p>}
+              <p className={styles.moves}>{touch
+                ? "Hold Mash to hit. Jump twice to recover. Mash in the air to kick or hold ↓ + Mash to slam."
+                : "← → move · ↑ jump twice · ↓ drop · J punch or air kick · ↓ + J slam · K Mix · P pause"}</p>
+              <p>Land hits or grab gold vinyl for a <strong style={{ color: yellow }}>Mix</strong> blast.</p>
+              {extras}
             </div>
-            <button type="button" onClick={play} style={{ ...button, margin: "11px auto 4px", paddingInline: 22 }}>
-              <Play size={17} fill={ink} />
-              {phase === "paused" ? "Resume" : phase === "result" ? "Rematch" : "Start a mix"}
-            </button>
-            <div style={{ margin: "6px auto", fontSize: 14, lineHeight: 1.35 }}>
-              You’re in red. Hold <strong style={{ color: pink }}>Mash</strong> to hit. Higher % sends a DJ farther. Last one on the roof wins.
-            </div>
-            <div style={{ fontSize: 13, lineHeight: 1.4, color: "#e0cbff", marginBottom: 8 }}>
-              {touch ? "Slide between arrows to turn. Jump twice to recover. ↓ drops a deck." : "← → move, ↑ double jump, ↓ drop. J to Mash, K to Mix."} Grab gold vinyl or land hits for a <strong style={{ color: yellow }}>Mix</strong> blast in both directions.
-            </div>
-            {extras}
           </div>
         </div>
       )}
