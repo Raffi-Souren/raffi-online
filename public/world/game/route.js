@@ -21,16 +21,25 @@ const west = Math.min(...parkX), east = Math.max(...parkX)
 const north = Math.min(...parkZ), south = Math.max(...parkZ)
 const inPark = p => p.x > west && p.x < east && p.z < south && p.z > north
 
+/** A bench or a pole is driven round. More of them than this is a place with people in it. */
+const LOOSE = 2
 /**
  * True when nothing big (a building, a wall, a tower base) stands between a
- * and b. Benches, bins and poles are driven round, not routed round.
+ * and b, and the ground is not laid out with small things: an outdoor cinema
+ * or a market is somewhere to go round, however short the way through.
  */
 export function openGround(world, a, b, halfWidth = 1.5) {
   if (!world) return true
   const length = Math.hypot(b.x - a.x, b.z - a.z)
-  const big = world.query((a.x + b.x) / 2, (a.z + b.z) / 2, length / 2 + 2, [])
-    .filter((c) => (c.type === 'box' ? Math.max(c.hx, c.hz) >= 3 : c.type === 'circle' && c.r >= 3))
-  return cameraBoomFraction({ x: a.x, y: 1, z: a.z }, { x: b.x, y: 1, z: b.z }, big, halfWidth) >= 1
+  const big = [], small = []
+  for (const c of world.query((a.x + b.x) / 2, (a.z + b.z) / 2, length / 2 + 2, [])) {
+    if (c.type === 'box' ? Math.max(c.hx, c.hz) >= 3 : c.type === 'circle' && c.r >= 3) big.push(c)
+    else if (c.type === 'box' || c.type === 'circle') small.push(c)
+  }
+  const free = (list, y) => cameraBoomFraction({ x: a.x, y, z: a.z }, { x: b.x, y, z: b.z }, list, halfWidth) >= 1
+  if (!free(big, 1)) return false
+  let met = 0
+  return small.every(c => free([c], 0.4) || ++met <= LOOSE)
 }
 
 /** Where p meets street s: the nearest point on it, and how far away that is. */

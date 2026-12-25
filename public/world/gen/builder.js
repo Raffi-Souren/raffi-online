@@ -84,7 +84,14 @@ export class MeshBuilder {
     let nx = uy * vz - uz * vy
     let ny = uz * vx - ux * vz
     let nz = ux * vy - uy * vx
-    const nl = Math.hypot(nx, ny, nz) || 1
+    let nl = Math.hypot(nx, ny, nz)
+    // A triangle drawn as a quad can have its spare corner here. The diagonals still know the way.
+    if (nl < 1e-12) {
+      const px = c.x - a.x, py = c.y - a.y, pz = c.z - a.z
+      const qx = d.x - b.x, qy = d.y - b.y, qz = d.z - b.z
+      nx = py * qz - pz * qy; ny = pz * qx - px * qz; nz = px * qy - py * qx
+      nl = Math.hypot(nx, ny, nz) || 1
+    }
     nx /= nl; ny /= nl; nz /= nl
 
     const rgb = typeof color === 'string' ? hexToRgb(color) : color

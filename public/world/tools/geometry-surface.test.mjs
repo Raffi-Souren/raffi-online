@@ -37,6 +37,15 @@ function assertUnitNormals(builder) {
   }
 }
 
+test('a triangle drawn as a quad faces the same way whichever corner is doubled', () => {
+  const [a, b, c] = [{ x: 0, y: 0, z: 0 }, { x: 2, y: 0, z: 0 }, { x: 0, y: 1, z: 0 }]
+  for (const corners of [[a, a, b, c], [a, b, b, c], [a, b, c, c], [a, b, c, a]]) {
+    const builder = new MeshBuilder(blocks.vertexLighting, atlas)
+    builder.quad(corners, '#ffffff', atlas.uv('white'))
+    for (let i = 0; i < 4; i++) assert.deepEqual(normalAt(builder, i).map(v => Math.round(v) + 0), [0, 0, 1])
+  }
+})
+
 test('closed primitives have outward triangle winding and unit physical normals', () => {
   for (const shape of ['box', 'sphere', 'cylinder', 'cone']) {
     for (const flipY of shape === 'cone' ? [false, true] : [false]) {
