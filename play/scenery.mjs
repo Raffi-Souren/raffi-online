@@ -24,8 +24,9 @@ const WALKS = {
   'match day': [[-420, 24], [-420, 60], [-420, 100], [-420, 112]],
 }
 // The gold line to each, in a car, as if tapped on the map.
-const SOUTH = [['atlantic west', -300, -120], ['match day', -420, 24], ['prospect', 0, 300], ['silos', 560, 250], ['red hook', 470, 22]]
-const DRIVES = how.includes('south') ? SOUTH : [['montague', -40, -376], ['smith', 222, -330], ['fulton', 60, -250], ['atlantic', 120, -120], ['red hook', 470, 22], ['silos', 560, 250], ['prospect', 0, 300], ['match day', -420, 24], ['atlantic west', -300, -120]]
+const LEGS = [['montague', -40, -376], ['smith', 222, -330], ['fulton', 60, -250], ['atlantic', 120, -120], ['red-hook', 470, 22], ['silos', 560, 250], ['prospect', 0, 300], ['match-day', -420, 24], ['atlantic-west', -300, -120]]
+// Name legs to drive only those: a fresh city, a fresh car and no Heat for each run.
+const DRIVES = LEGS.some(([tag]) => how.includes(tag)) ? LEGS.filter(([tag]) => how.includes(tag)) : LEGS
 const browser = await launch(), name = ['scenery', part, hour, tier, ...how].join('-'), v = await visitor(browser, name, phone ? PHONE : DESKTOP, { storage: { 'raffi:welcome-dismissed': '1' } })
 let c
 const cost = async label => { const it = await run(c, () => { const { cost } = __bot, now = { ...cost }; cost.frames = 0; cost.tris = [0]; cost.draws = [0]; return now }); say(c, 'COST', label, tier, it); (v.report.cost ||= {})[label] = it }
