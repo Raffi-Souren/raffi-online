@@ -12,7 +12,7 @@ const LOOKS = {
   'dt-pigeon': [[-12, -262], [-16, -244], 0.02], 'dt-court-n': [[-97, -160], [-97, -200]], 'dt-mont': [[-60, -372], [40, -376]], 'dt-smith': [[227, -180], [222, -240]],
   'shop-barber': [[-336, -119], [-330, -131]], 'shop-thrift': [[-190, -116], [-180, -131], 0.04], 'shop-station': [[156, -108], [160, -130], 0.02], 'shop-casa': [[-26, 20], [-18, 34], 0.04], 'shop-patio': [[-5.5, 26.4], [-5.5, 38], 0.1], 'shop-cards': [[-36, 30], [-28, 38], 0.02],
   'rh-start': [[362, 40], [400, 44]], 'rh-rails': [[430, 143], [470, 144], 0.25], 'rh-rails-road': [[381, 112], [396, 136], 0.25], 'rh-mural': [[394, 44], [430, 46], 0.04], 'rh-trucks': [[474, 17], [480, 34]], 'rh-canyon': [[512, 70], [470, 40]], 'rh-farm': [[459.5, 205], [460, 236], 0.3], 'rh-silos': [[590, 240], [622, 262], 0.02], 'rh-silos-far': [[545, 190], [640, 270], 0.04], 'rh-piers': [[612, 190], [660, 90], 0.06], 'rh-ship': [[655, 60], [690, 60], 0.02], 'rh-waves': [[578, 236], [640, 268], 0.16], 'rh-seats': [[617, 250], [650, 262], -0.06], 'rh-field': [[448, 6], [490, -36], 0.3], 'rh-bergen': [[430, 25], [500, 25]],
-  'md-gate': [[-420, 64], [-420, 121], 0], 'md-walk': [[-420, 32], [-420, 110], 0.08], 'md-pub': [[-430, 28], [-446, 48], 0.06], 'md-court': [[-306, 36], [-289, 60], 0.3], 'md-tail': [[-250, 40], [-222, 76]], 'md-crest': [[-242, 72], [-231, 65], 0.4], 'md-henry': [[-402.6, -20], [-412, 60], 0.06], 'md-ring': [[-535, 130], [-500, 170], 0.02], 'md-clinton': [[-267, 40], [-262, 100]],
+  'md-gate': [[-420, 64], [-420, 121], 0], 'md-doors': [[-420, 113], [-420, 121], 0], 'md-doors-near': [[-420, 118.4], [-420, 121], 0], 'md-walk': [[-420, 32], [-420, 110], 0.08], 'md-pub': [[-430, 28], [-446, 48], 0.06], 'md-court': [[-306, 36], [-289, 60], 0.3], 'md-tail': [[-250, 40], [-222, 76]], 'md-crest': [[-242, 72], [-231, 65], 0.4], 'md-henry': [[-402.6, -20], [-412, 60], 0.06], 'md-ring': [[-535, 130], [-500, 170], 0.02], 'md-clinton': [[-267, 40], [-262, 100]],
 }
 // Rooms you should be able to stroll through without touching a rail.
 const WALKS = {
@@ -39,6 +39,7 @@ try {
   if (part === 'looks') {
     say(c, 'SHORTCUT: set down in front of each place, then turned to look')
     for (const [tag, [at, to, down = 0.12]] of Object.entries(LOOKS)) {
+      if (how.includes('doors') && !tag.startsWith('md-')) continue
       await drop(at)
       const stood = await run(c, async ([to, down]) => {
         const { cam } = await import('/world/engine/camera.js'), p = __M.state.player, yaw = Math.atan2(to[0] - p.x, to[1] - p.z)

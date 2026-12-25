@@ -1,6 +1,4 @@
 [
- {"name": "looks-low", "run": "play/scenery.mjs looks 14 low"},
- {"name": "looks-day", "run": "play/scenery.mjs looks 14 medium"},
- {"name": "yard-run", "run": "play/job.mjs yard-run"},
- {"name": "drive-dusk", "run": "play/scenery.mjs drive 17 medium fulton\nplay/scenery.mjs drive 17 medium atlantic"}
+ {"name": "doors", "run": "play/scenery.mjs looks 14 low doors\nplay/scenery.mjs looks 14 medium doors\nplay/scenery.mjs looks 21 medium doors\nplay/scenery.mjs looks 21 low doors"},
+ {"name": "shootout", "run": "play/job.mjs shootout"}
 ]
