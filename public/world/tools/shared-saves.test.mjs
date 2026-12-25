@@ -127,6 +127,48 @@ test('a sedan saved before the pub went up can drive away after restoring either
   }
 })
 
+test('someone saved on foot behind the stadium wall wakes up where they can walk away', async () => {
+  prepareCity()
+  const THREE = await import('three')
+  const { buildRoadGraph } = await import('../gen/roads.js')
+  const { buildDistrict } = await import('../gen/world.js')
+  const { CollisionWorld, moveCircle } = await import('../engine/physics.js')
+  const { initSaves, restoreSavedPose } = await import('../game/saves.js')
+  const read = name => JSON.parse(readFileSync(new URL('../data/' + name + '.json', import.meta.url)))
+  for (const name of ['blocks', 'props']) data[name] = read(name)
+  const atlas = { uv: name => ({ name }), uvAt: (_, x, y) => [x, y], lightSources: [], signSources: [], signLabels: {}, foliageSources: [], shopCount: 10 }
+  const graph = buildRoadGraph(data.world), collision = new CollisionWorld()
+  const materials = new Proxy({}, { get: () => new THREE.MeshBasicMaterial() })
+  collision.addAll(buildDistrict(data.world.districts.find(d => d.id === 'bowl'), { data, atlas, graph, materials }).colliders)
+  initSaves({ collision, world: { graph }, vehicles: [] })
+  /** Every way out on foot, with the game's own walking. */
+  const leaves = from => {
+    const seen = new Set(), todo = [from]
+    while (todo.length) {
+      const p = todo.pop()
+      if (Math.hypot(p.x - from.x, p.z - from.z) > 25) return true
+      for (let i = 0; i < 8; i++) {
+        const next = moveCircle(collision, p.x, p.z, Math.cos(i * Math.PI / 4) * .4, Math.sin(i * Math.PI / 4) * .4, .45)
+        const key = Math.round(next.x / .4) + ',' + Math.round(next.z / .4)
+        if (!seen.has(key)) { seen.add(key); todo.push(next) }
+      }
+    }
+    return false
+  }
+  // The wall used to have a gap at every corner. The new ribs close them all.
+  for (const [x, z] of [[-435, 129], [-507, 173], [-519, 201], [-435, 333], [-334, 174]]) {
+    assert.ok(!leaves({ x, z }), 'the gap at ' + x + ', ' + z + ' is open again')
+    const pose = restoreSavedPose({ player: { x, z, yaw: 1 }, vehicle: null })
+    assert.ok(leaves(pose), 'still walled in at ' + pose.x + ', ' + pose.z)
+  }
+  // Anyone who can already walk away stays exactly where they were.
+  for (const [x, z] of [[-420, 112], [-400, 60], [-500, 90], [-300, 340], [-452, 52]]) {
+    const pose = { x, z, yaw: 1 }
+    if (moveCircle(collision, x, z, 0, 0, .45).hit) continue
+    assert.deepEqual(restoreSavedPose({ player: pose, vehicle: null }), pose)
+  }
+})
+
 test('an externally advanced autosave survives repeated stale writes while explicit slots stay writable', async () => {
   prepareCity()
   const saves = await import('../game/saves.js')
