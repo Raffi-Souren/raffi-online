@@ -2047,6 +2047,11 @@ html {
 .news-sections::-webkit-scrollbar { display: none; }
 .news-story { border-radius: 3px; transition: background-color 1.2s ease; }
 .news-story[data-focused="true"] { background: #fff1c7; }
+/* On a touch screen the whole story opens it, not only the line in bold. */
+@media (pointer: coarse) {
+  .news-story { position: relative; }
+  .news-headline::after { content: ""; position: absolute; inset: 0; }
+}
 .welcome-headline:hover .welcome-headline-title { text-decoration: underline; }
 @media (prefers-reduced-motion: reduce) {
   .news-skeleton span { animation: none; }

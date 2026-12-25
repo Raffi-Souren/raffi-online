@@ -502,6 +502,7 @@ export default function NotesWindow({ isOpen, onClose, initialTab, tabRequest, o
                           href={item.url}
                           target="_blank"
                           rel="noopener noreferrer"
+                          className="tap-target"
                           style={{
                             color: "#16a34a",
                             fontWeight: "500",
@@ -537,7 +538,7 @@ export default function NotesWindow({ isOpen, onClose, initialTab, tabRequest, o
               >
                 🎓 Research Papers
               </div>
-              {onOpenLabResearch && <button type="button" onClick={onOpenLabResearch} className="hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#245dda]" style={{ display: "block", marginBottom: 16, color: "#315a40", fontSize: 13, minHeight: 36 }}>Browse these papers in the Lab</button>}
+              {onOpenLabResearch && <button type="button" onClick={onOpenLabResearch} className="tap-target hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#245dda]" style={{ display: "block", marginBottom: 16, color: "#315a40", fontSize: 13, minHeight: 36 }}>Browse these papers in the Lab</button>}
               <div style={{ display: "flex", flexDirection: "column", gap: "0.75rem" }}>
                 {RESEARCH_PAPERS.map((paper, index) => (
                   <div key={index} style={{ ...cardStyle, borderLeft: "4px solid #22c55e" }}>
@@ -571,6 +572,7 @@ export default function NotesWindow({ isOpen, onClose, initialTab, tabRequest, o
                         href={paper.url}
                         target="_blank"
                         rel="noopener noreferrer"
+                        className="tap-target"
                         style={{
                           color: "#9333ea",
                           fontWeight: "500",
@@ -722,6 +724,7 @@ export default function NotesWindow({ isOpen, onClose, initialTab, tabRequest, o
                             href={event.url}
                             target="_blank"
                             rel="noopener noreferrer"
+                            className="tap-target"
                             style={{
                               color: "#2563eb",
                               fontWeight: "500",
@@ -797,6 +800,7 @@ export default function NotesWindow({ isOpen, onClose, initialTab, tabRequest, o
                               href={event.url}
                               target="_blank"
                               rel="noopener noreferrer"
+                              className="tap-target"
                               style={{
                                 color: "#2563eb",
                                 fontWeight: "500",
@@ -863,6 +867,7 @@ export default function NotesWindow({ isOpen, onClose, initialTab, tabRequest, o
                             href={link.href}
                             target="_blank"
                             rel="noopener noreferrer"
+                            className="tap-target"
                             style={{
                               color: "#2563eb",
                               fontWeight: "500",
@@ -911,6 +916,7 @@ export default function NotesWindow({ isOpen, onClose, initialTab, tabRequest, o
                           href={item.url}
                           target="_blank"
                           rel="noopener noreferrer"
+                          className="tap-target"
                           style={{
                             color: "#2563eb",
                             fontWeight: "500",

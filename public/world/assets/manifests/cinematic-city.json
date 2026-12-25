@@ -27,8 +27,8 @@
     {
       "path": "engine/render.js",
       "art": "Rippled reflection and darkened asphalt shaders",
-      "bytes": 58906,
-      "sha256": "05c9ee7b96c2a1cec19babf378270a6aa143ac1b62eea442a6150ac7ea43ecbf"
+      "bytes": 59766,
+      "sha256": "ee64b2ab50c087a24e2dfc0d51426ae4fa691cf557f71a6a9e6602fbe4a77dd3"
     },
     {
       "path": "engine/puddles.js",
@@ -75,8 +75,8 @@
     {
       "path": "engine/resident-material.js",
       "art": "Facial and garment detail",
-      "bytes": 5895,
-      "sha256": "bd3e33c0f6780092641cda05b70b00b630ee900e12abfe4587b60f35121b63d7"
+      "bytes": 6052,
+      "sha256": "5c07db01c9bae2022a314ea74ce89ecd309f4873b4fdcf1abb7b575cb388099d"
     },
     {
       "path": "engine/resident-core.js",
