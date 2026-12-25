@@ -639,6 +639,8 @@ function updateDriving(dt, input, world, beatPhase = 0, traffic) {
   }
   // The gas pedal, for anything that listens to the car (a wrecked engine coughing).
   v.pedal = ctl.throttle
+  // And which way it is being pressed, for a car leaning on another (crashes).
+  v.push = ctl.throttle - ctl.brake
   const { car, people, bodies, incoming } = vehicleContacts(v)
   const handling = car ? damagedHandling(v) : v.handling
   const pedals = car ? damagedControls(ctl, handling) : ctl

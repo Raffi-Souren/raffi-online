@@ -14,7 +14,7 @@ const { CollisionWorld, stepVehicle } = await import('../engine/physics.js')
 const { actorCollisionBodies } = await import('../engine/actor-collisions.js')
 const { initCamera } = await import('../engine/camera.js')
 const { initPlayer, player, updatePlayer, spawnVehicle, enterVehicle, exitVehicle, setCarContact } = await import('../game/player.js')
-const { initCrashes, carContact, settleContact, updateCrashes } = await import('../game/crashes.js')
+const { initCrashes, carContact, leanOnCar, settleContact, updateCrashes } = await import('../game/crashes.js')
 const { holdsCar, initLightRides, pushLight, updateLightRides, lightSnapshot } = await import('../game/light-rides.js')
 
 for (const name of ['world', 'blocks', 'npcs', 'vehicles', 'dialogue', 'missions']) {
@@ -48,7 +48,7 @@ function street(t, parked, walls = []) {
   })
   initCrashes({ scene, collision: world, vehicles })
   initLightRides({ scene, collision: world, vehicles })
-  setCarContact((v, step) => { carContact(v, 'player'); settleContact(v); pushLight(v, step) }, holdsCar)
+  setCarContact((v, step) => { carContact(v, 'player'); settleContact(v); pushLight(v, step); leanOnCar(v, step) }, holdsCar)
   enterVehicle(car)
   t.after(() => { exitVehicle(null, false); setCarContact(() => {}); scene.traverse(object => object.geometry?.dispose()) })
   const drive = (seconds, controls = pedal(1)) => {
@@ -126,6 +126,38 @@ test('you can still get back on it, and it stands up', t => {
   updateLightRides(dt)
   assert.ok(Math.abs(scooter.mesh.rotation.z) < .01)
   assert.ok(Math.abs(scooter.mesh.position.y) < .01)
+})
+
+test('stopped cars cannot hold you for good: keep your foot down and they roll', t => {
+  // A cab across the nose and a truck on the tail, both waiting for you to move.
+  const { car, rides: [cab, van], drive } = street(t, [['yellow-cab', .3, 2.9, Math.PI / 2], ['box-truck', 0, -5.6]])
+  drive(.8)
+  const start = cab.z, scuffed = cab.damage
+  drive(.3)
+  assert.equal(cab.z, start, 'a tap of the gas moves nobody')
+  drive(8)
+  assert.ok(cab.z > start + 4, `the cab only rolled ${(cab.z - start).toFixed(2)} m`)
+  assert.ok(car.z > 3, `and you followed ${car.z.toFixed(2)} m`)
+  assert.ok(car.z + length(car) < cab.z, 'without driving into it')
+  assert.equal(cab.damage, scuffed, 'a push is not a crash')
+  const at = { cab: cab.z, van: van.z }
+  drive(2, pedal(0))
+  assert.ok(Math.abs(cab.z - at.cab) < .5, 'and it stops when you do')
+})
+
+test('wedged at an angle between two cars, you can still nose your way out', t => {
+  // As in a late Deal Clock run: a truck along one side, a taxi closing the other.
+  const { car, rides, drive } = street(t, [['box-truck', -2.3, 1.6, .16], ['yellow-cab', 2.1, 2.6, -.22]])
+  drive(12)
+  assert.ok(car.z > 8, `you got ${car.z.toFixed(2)} m`)
+  for (const ride of rides) assert.ok(!ride.occupied && ride.damage < .1)
+})
+
+test('a car against a wall stays put, however long you push', t => {
+  const { car, rides: [cab], drive } = street(t, [['yellow-cab', 0, 5]], [{ type: 'box', x: 0, z: 8.4, hx: 8, hz: 1, ry: 0 }])
+  drive(6)
+  assert.ok(cab.z + length(cab) < 7.45)
+  assert.ok(car.z + length(car) < cab.z - length(cab) + .1)
 })
 
 test('a ride with somebody on it is still a solid, and so is every car', t => {

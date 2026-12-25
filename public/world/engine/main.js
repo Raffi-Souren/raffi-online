@@ -35,7 +35,7 @@ import { PROP_REACTIONS, feelSnapshot, feelState, setFeelIntensity, updateFeel, 
 import { bumpReaction, landJab, scrapLine, startScrap, temperament } from '../game/scrap-core.js'
 import { KNOCKDOWN, knockdownLine, shouldKnockDown, startKnockdown, knockdownEnds } from '../game/knockdown-core.js'
 import { updatePropWobble } from './prop-wobble.js'
-import { impactDust, drawParticles } from './impact-particles.js'
+import { impactDust, drawParticles, smokeLight } from './impact-particles.js'
 import { initWreckBits, updateWreckBits, wreckBitCount } from './wreck-bits.js'
 import { foundTapes, initTapes, tapesSnapshot, updateTapes } from '../game/tapes.js'
 import { dialStops, nextStop } from '../game/tapes-core.js'
@@ -82,7 +82,7 @@ import { initRegulars, regularContext, regularsSnapshot, takeOffer, talkToRegula
 import { initSideActivities, updateSideActivities, sideActivityOpen } from '../game/side-activities.js'
 import { startConversation } from '../game/neighbor-chat.js'
 import { soundHorn, neighborContext, bumpAside } from '../game/npc-sim.js'
-import { beatenCars, carContact, corneringLoad, crashSnapshot, initCrashes, settleContact, updateCrashes } from '../game/crashes.js'
+import { beatenCars, carContact, corneringLoad, crashSnapshot, initCrashes, leanOnCar, settleContact, updateCrashes } from '../game/crashes.js'
 import { holdsCar, initLightRides, pushLight, updateLightRides } from '../game/light-rides.js'
 import { initTraffic, updateTraffic, updateTrafficCabins, trafficSnapshot } from '../game/traffic.js'
 import { prepareDriver, beginDriverHandoff } from './driver-handoff.js'
@@ -1167,6 +1167,7 @@ async function boot() {
     settleContact(v)
     corneringLoad(v, dt)
     pushLight(v, dt)
+    leanOnCar(v, dt)
   }, holdsCar)
   initTraffic({ scene: gfx.scene, materials, atlas, graph: world.graph, collision, vehicles: world.vehicles })
 
@@ -2117,7 +2118,7 @@ function loop(now) {
     const tier = getQuality().tier
     updateLoftScene(tier)
     if (!state.paused && !state.interior) updateWreckBits(dt)
-    if (!state.paused) drawParticles(gfx.scene, dt, tier, !cam.reducedMotion && feelState.intensity > 0 && !state.interior)
+    if (!state.paused) drawParticles(gfx.scene, dt, tier, !cam.reducedMotion && feelState.intensity > 0 && !state.interior, smokeLight(gfx.lighting))
     if (tier !== presentationTier) {
       presentationTier = tier
       void nearCharacters?.setQuality(tier).catch(() => toast('Nearby character detail could not load. Street activity continues.', 4))
