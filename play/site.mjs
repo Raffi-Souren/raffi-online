@@ -42,7 +42,7 @@ for (const [id] of apps) {
 }
 await step('radio', async () => { await press(taskbar.getByRole('button', { name: 'Radio', exact: true })); await settle(1800); await shot('radio'); const found = await layout(page); await page.keyboard.press('Escape'); await settle(500); return { layout: found } })
 for (const item of ['My Computer', 'Projects', 'REPLAY.EXE', 'CHANGELOG.txt', 'welcome.txt']) await step('Start → ' + item, async () => {
-  const start = taskbar.getByRole('button', { name: 'Start menu', exact: true }), row = page.getByRole('button', { name: new RegExp(item.replace('.', '\\.')) }).first()
+  const start = taskbar.getByRole('button', { name: 'Start menu', exact: true }), row = page.getByRole('menuitem', { name: new RegExp(item.replace('.', '\\.')) }).first()
   if (!(await row.isVisible())) { await press(start); await settle(500) }
   if (item === 'My Computer') await shot('start-menu')
   await press(row); await settle(2600); await shot('start-' + item.toLowerCase().replace(/\W+/g, '-'))

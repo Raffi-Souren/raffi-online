@@ -18,8 +18,8 @@ try {
     say(c, 'SHORTCUT: set down across the street from each address')
     await run(c, () => { __bot.leave() }); c.every = 0
     for (const [name, from, kerb, near] of [
-      ['smith', [214, -297.5], [222.5, -297.5], [226.6, -297.4]], ['montague', [61.4, -373], [61.4, -384.6], [61.8, -388.6]],
-      ['court', [-94, -238.2], [-103.4, -238.2], [-106.6, -238.6]], ['atlantic', [-40.6, -126], [-40.6, -117.4], [-41.4, -114]]]) {
+      ['smith', [214, -297.5], [222.5, -297.5], [226.4, -296.4]], ['montague', [61.4, -373], [61.4, -384.6], [64, -387.4]],
+      ['court', [-94, -238.2], [-103.4, -238.2], [-105.6, -240.4]], ['atlantic', [-40.6, -126], [-40.6, -117.4], [-41.2, -115]]]) {
       await run(c, ([x, z]) => { RAFFI_WORLD.dismissDialogue(); RAFFI_WORLD.teleport(x, z); __bot.frame(20) }, from)
       await walk(c, [kerb], { near: 0.8, run: false, max: 900 }); await shot(c, name + '-front')
       await walk(c, [near], { near: 0.6, run: false, max: 500 }); await shot(c, name + '-door'); say(c, name, await where(c))

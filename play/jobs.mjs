@@ -155,11 +155,18 @@ export const jobs = {
     for (const [i, p] of stops.entries()) {
       const last = i === stops.length - 1, goal = last ? [-60, 104] : [p.x, p.z]
       const leg = legTo(TURNS.blackout.slice(from), 0, goal), turns = leg.turns; from += leg.next
-      const r = await drive(c, [...turns, goal], { near: last ? 4 : 6, limit: 21, soft: last ? 0 : 5.5, stop: last, until: last ? [['over']] : [['station'], ['over']] }, 'dark')
+      const r = await drive(c, [...turns, goal], { near: last ? 4 : 6, limit: 21, soft: last ? 0 : 5.5, quiet: last ? 0 : 33, stop: last, until: last ? [['over']] : [['station'], ['over']] }, 'dark')
       say(c, 'relay', p.relay || 'bedford', r, await where(c))
       if (!(await snap(c)).active) break
       if (!last) {
-        for (let k = 0; k < 8 && !(await run(c, () => __M.missions.stationOpen())); k++) await run(c, () => { __bot.set(['KeyS']); __bot.frame(30); __bot.set([]); __bot.frame(30) })
+        const open = () => run(c, () => __M.missions.stationOpen()), brake = () => run(c, () => { __bot.set(['KeyS']); __bot.frame(30); __bot.set([]); __bot.frame(30) })
+        for (let k = 0; k < 4 && !(await open()); k++) await brake()
+        // "Lose the patrol. Too close to work." So lead them off down the street and come back quietly.
+        const away = [TURNS.blackout[from], TURNS.blackout[from + 1]].filter(Boolean), lap = [...away, ...away.slice(0, -1).reverse(), goal]
+        for (let n = 0; n < 4 && !(await open()) && (await snap(c)).active; n++) {
+          await shot(c, 'patrol-' + p.relay); const out = await drive(c, lap, { near: 6, limit: 26, soft: 5.5, quiet: 33, until: [['station'], ['over']] }, 'shake')
+          say(c, 'led the patrol round', n + 1, out, await where(c)); for (let k = 0; k < 4 && !(await open()); k++) await brake()
+        }
         await shot(c, 'relay-' + p.relay)
         await live(c, async () => { await playRelay(inside(c), p.station, i, false); await c.page.waitForTimeout(400); await c.v.shot('wave-' + p.relay) })
         await run(c, () => { for (let k = 0; k < 900 && document.querySelector('#blackout-wave'); k++) __bot.frame(); __bot.frame(30) })

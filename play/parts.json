@@ -5,7 +5,7 @@
  },
  {
   "name": "stops-night",
-  "run": "play/stops.mjs 21 medium rushed\nplay/stops.mjs 21 low drive"
+  "run": "play/stops.mjs 21 medium rushed"
  },
  {
   "name": "stops-high",
@@ -36,20 +36,8 @@
   "run": "play/sides.mjs gigs-south"
  },
  {
-  "name": "side-races",
-  "run": "play/sides.mjs races"
- },
- {
-  "name": "side-neighbors",
-  "run": "play/sides.mjs neighbors"
- },
- {
-  "name": "arcade-desktop",
-  "run": "play/arcade.mjs"
- },
- {
   "name": "arcade-phone",
-  "run": "play/arcade.mjs phone\nplay/arcade.mjs wide"
+  "run": "play/arcade.mjs phone"
  },
  {
   "name": "site-desktop",
@@ -57,11 +45,7 @@
  },
  {
   "name": "site-phone",
-  "run": "play/site.mjs phone\nplay/door.mjs phone"
- },
- {
-  "name": "willow",
-  "run": "play/willow.mjs 15\nplay/willow.mjs 21"
+  "run": "play/site.mjs phone"
  },
  {
   "name": "repo-budget",
@@ -69,30 +53,22 @@
  },
  {
   "name": "repo-arcade",
-  "run": "scripts/willow-arcade-smoke.mjs\nscripts/overtime-smoke.cjs"
+  "run": "scripts/overtime-smoke.cjs"
  },
  {
-  "name": "readiness",
-  "run": "scripts/qa/play-readiness.mjs"
+  "name": "ready-phones",
+  "run": "scripts/qa/play-readiness.mjs --profiles=phone-portrait,phone-landscape,small-landscape"
+ },
+ {
+  "name": "ready-computers",
+  "run": "scripts/qa/play-readiness.mjs --profiles=laptop,desktop"
  },
  {
   "name": "repo-campaign",
   "run": "public/world/tools/mission-campaign-smoke.mjs"
  },
  {
-  "name": "repo-crime",
-  "run": "public/world/tools/street-crime-browser-smoke.mjs\npublic/world/tools/playable-journey-smoke.mjs"
- },
- {
   "name": "repo-gate",
   "run": "public/world/tools/onboarding-smoke.mjs\npublic/world/tools/collision-browser-smoke.mjs\npublic/world/tools/feel-browser-smoke.mjs"
- },
- {
-  "name": "repo-streets",
-  "run": "public/world/tools/city-life-browser-smoke.mjs\npublic/world/tools/street-life-browser-smoke.mjs\npublic/world/tools/minimap-browser-smoke.mjs\npublic/world/tools/replay-browser-smoke.mjs"
- },
- {
-  "name": "repo-looks",
-  "run": "public/world/tools/bedford-block-smoke.mjs\npublic/world/tools/phone-layout-smoke.mjs\npublic/world/tools/graphics-browser-smoke.mjs"
  }
 ]

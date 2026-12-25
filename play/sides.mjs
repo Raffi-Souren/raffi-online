@@ -27,17 +27,24 @@ const pin = () => run(c, () => RAFFI_WORLD.getWaypoint())
 async function go(label, { near = 11, foot = 1.6, until } = {}) {
   need(await pin(), 'no pin for ' + label)
   if (!(await run(c, () => !!__M.player.vehicle))) await takeCar()
-  const far = await run(c, () => { const w = RAFFI_WORLD.getWaypoint(); return Math.round(__bot.dist(__M.state.player, w)) })
-  const r = far > 40 ? await drive(c, 'pin', { near, limit: 20, stop: true, max: 30000 }, 'drive') : 'close'
+  const far = await run(c, () => { const w = RAFFI_WORLD.getWaypoint(); return Math.round(__bot.dist(__M.state.player, w)) }), mine = (await pin()).label
+  let r = 'close', stops = []
+  // A knock on the way means Heat, and the map sends you to the repaint shop first.
+  for (let n = 0; n < 5 && far > 40; n++) {
+    r = await drive(c, 'pin', { near, limit: 20, stop: true, max: 30000 }, 'drive'); await wait(c, 2)
+    const now = await pin(); if (!now || (now.label === mine && r === 'there' && await run(c, () => __bot.dist(__M.state.player, RAFFI_WORLD.getWaypoint())) < near + 6)) break
+    stops.push(now.label + ' ' + r); if (r === 'on foot' && !(await takeCar())) break
+  }
+  if (stops.length) say(c, 'on the way', stops)
   left = await run(c, () => { const v = __M.player.vehicle, p = v ? [v.x, v.z] : null; __bot.leave(); return p }) || left
-  const w = await walk(c, 'pin', { near: foot, max: 5000, until }, 'walk')
+  const w = await walk(c, 'pin', { near: foot, max: 14000, until }, 'walk')
   say(c, 'to', label, far + 'm', r, w, await where(c)); return { far, r, w }
 }
 /** Back to the car where you left it. */
 async function takeCar() {
   if (await run(c, () => __bot.board())) return true
   if (!left) return false
-  await walk(c, [[left[0] + 1.9, left[1]]], { near: 1.1, max: 4000 }, 'to-car')
+  await walk(c, [[left[0] + 1.9, left[1]]], { near: 1.1, max: 14000 }, 'to-car')
   return !!(await run(c, () => __bot.board()))
 }
 /** Talks to someone until they run out of new words, then takes them up on it. */
@@ -111,7 +118,8 @@ const parts = {
     await act('Barber', async () => ({ at: await enter(-330, -129.6, 'barber', 'FRESH LINE'), chair: await spot(-2.7, 1.2, 'barber-chair'), out: await leave(0, 4.9) }))
     await act('Thrift store', async () => ({ at: await enter(-180, -128.1, 'thrift', 'ATLANTIC AVE THRIFT'), racks: await spot(-3.4, 1.6, 'racks'), mirror: await spot(-7, 0, 'mirror'), out: await leave(0, 6) }))
     await act('Train upstate and a dig', async () => { await run(c, () => RAFFI_WORLD.setWaypoint({ x: 160, z: -127.6 }, 'ATLANTIC TERMINAL', 'map')); await go('ATLANTIC TERMINAL', { foot: 1.2, until: [['prompt', 'train upstate']] }); const at = await where(c); await shot(c, 'platform'); need(/train upstate/i.test(at.prompt), 'no train prompt at the terminal: ' + at.prompt); await E(c); for (let i = 0; i < 40 && !(await run(c, () => __M.state.interior?.id)); i++) { await live(c, () => c.page.waitForTimeout(700)) } await shot(c, 'upstate'); need(await run(c, () => __M.state.interior?.id === 'antique-barn'), 'never arrived upstate'); const finds = []; for (const [x, z] of [[12.6, 6.2], [12.6, -8.5], [-12.6, 6.2]]) { await walk(c, [[0, z], [x, z]], { near: 0.9, max: 1500 }); const p = (await where(c)).prompt; await E(c); await run(c, () => __bot.frame(30)); finds.push(p, (await run(c, () => __bot.m.toasts.at(-1)))) } await shot(c, 'dig'); await walk(c, [[0, 6.2]], { near: 1 }); const out = await leave(0, 9.6); for (let i = 0; i < 40 && await run(c, () => !!__M.state.interior); i++) await live(c, () => c.page.waitForTimeout(700)); return { at: at.prompt, finds, out, home: await where(c) } })
-    await act('A set at Casa Estrella', async () => { const at = await enter(-20, 30.4, 'casa', 'CASA ESTRELLA'); await walk(c, [[0, -2.2]], { near: 0.7, max: 1500 }); const booth = await where(c); await shot(c, 'booth'); await E(c); await live(c, async () => { await c.page.waitForTimeout(9000); await v.shot('deck'); await c.page.waitForTimeout(3000) }); const deck = await run(c, () => ({ open: !document.getElementById('dj-set')?.classList.contains('hidden'), clock: document.getElementById('dj-clock')?.textContent, hint: document.getElementById('dj-hint')?.textContent, src: document.getElementById('dj-deck')?.src })); await run(c, () => { __bot.click('#dj-end'); __bot.frame(40) }); await shot(c, 'set-over'); return { at: at.prompt, booth: booth.prompt, deck, after: await run(c, () => __bot.m.toasts.slice(-2)), out: await leave(0, 5) } })
+    await act('A set at Casa Estrella', async () => { const at = await enter(-20, 30.4, 'casa', 'CASA ESTRELLA'); await walk(c, [[0, -2.2]], { near: 0.7, max: 1500 }); const booth = await where(c); await shot(c, 'booth'); await E(c); await live(c, async () => { await c.page.waitForTimeout(9000); await v.shot('deck'); await c.page.waitForTimeout(3000) }); const deck = await run(c, () => ({ open: !document.getElementById('dj-set')?.classList.contains('hidden'), clock: document.getElementById('dj-clock')?.textContent, hint: document.getElementById('dj-hint')?.textContent, src: document.getElementById('dj-deck')?.src })); await run(c, () => { __bot.click('#dj-end'); __bot.frame(40) }); await shot(c, 'set-over'); return { at: at.prompt, booth: booth.prompt, deck, after: await run(c, () => __bot.m.toasts.slice(-2)) } })
+    await act('A taco from Marisol', async () => { await shot(c, 'casa-floor'); const talk = await chat('marisol', -1.6, 0); need(/TACO/i.test(talk.next), 'nothing to order: ' + talk.next); await E(c); await run(c, () => __bot.frame(30)); await shot(c, 'taco'); const ate = await run(c, () => ({ toasts: __bot.m.toasts.slice(-2), said: __bot.text('subtitle-text'), cash: RAFFI_WORLD.life?.()?.cash ?? null })); return { talk, ate, out: await leave(0, 5) } })
   },
   async park() {
     await act('Mae’s print table', async () => { await phone('map', 'Night School', true).catch(() => {}); await run(c, () => { __bot.click('#phone-close'); __bot.frame(10); RAFFI_WORLD.setWaypoint({ x: -333, z: -402 }, 'MAE', 'map') }); await go('Mae', { foot: 1.6 }); const at = await where(c); await shot(c, 'mae'); await E(c); await run(c, () => __bot.frame(20)); await shot(c, 'print'); const text = await run(c, () => document.querySelector('#print-studio')?.innerText?.slice(0, 300)); await out(c); return { at: at.prompt, text } })

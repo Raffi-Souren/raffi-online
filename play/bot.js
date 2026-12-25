@@ -92,7 +92,7 @@ window.__bot = (() => {
     }
   }
   /** Drives a list of points, or the minimap's gold line, looking out for other cars. */
-  function drive(path, { near = 6, limit = 21, until = null, stop = false, soft = 0, max = 24000 } = {}) {
+  function drive(path, { near = 6, limit = 21, until = null, stop = false, soft = 0, quiet = 0, max = 24000 } = {}) {
     const fixed = path !== 'pin', from0 = player.vehicle || state.player
     let route = fixed ? densify([{ x: from0.x, z: from0.z }, ...points(path)]) : null, to = fixed ? route.at(-1) : null
     let from = { ...state.player }, still = 0, back = 0, side = 1, d = 0, age = 0, shift = 0, brake = 99, i = 0, jams = 0, jam = null
@@ -118,6 +118,7 @@ window.__bot = (() => {
       for (let k = 2; k < 48; k += 2) { const a = at(d + k - 2), b = at(d + k + 4); if (a === b) break; const turn = Math.abs(Math.sin(angleTo(a, b) - v.yaw)); if (turn > 0.22) pace = Math.min(pace, Math.sqrt(28 / turn + Math.max(0, k - 6) * 13)) }
       pace = Math.min(pace, brake)
       if (stop) pace = Math.min(pace, Math.sqrt(Math.max(0, dist(v, to) - near * 0.6) * 9))
+      if (quiet) pace = Math.min(pace, Math.sqrt(38 + Math.max(0, dist(v, to) - quiet) * 7))
       if (soft) pace = Math.min(pace, Math.sqrt(soft * soft + Math.max(0, dist(v, to) - near) * 9))
       // Stuck means two seconds of trying and going nowhere, not the first moments of a three-point turn.
       if (back > 0) { from = { x: v.x, z: v.z }; still = 0 }

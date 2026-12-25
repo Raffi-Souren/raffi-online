@@ -110,9 +110,9 @@ const suspects = (c) => run(c, async () => {
   if (!out.again) return out
   const tests = {
     'no bump': () => each('bumpMap', null), 'no normal map': () => each('normalMap', null), 'no roughness map': () => each('roughnessMap', null), 'no metal map': () => each('metalnessMap', null), 'no sky reflection': () => set(scene, 'environment', null),
-    'no fog': () => set(scene, 'fog', null), 'no shadows': () => { const back = lights.map((l) => set(l, 'castShadow', false)); return () => back.forEach((f) => f()) },
+    'no shadows': () => { const back = lights.map((l) => set(l, 'castShadow', false)); return () => back.forEach((f) => f()) },
   }
-  for (const [name, off] of Object.entries(tests)) { try { const back = off(); out[name] = count(); back() } catch (e) { out[name] = e.message.slice(0, 80) } }
+  for (const [name, off] of Object.entries(tests)) { let back; try { back = off(); out[name] = count() } catch (e) { out[name] = e.message.slice(0, 80) } finally { back?.() } }
   for (const type of new Set(lights.map((l) => l.type))) { const back = lights.filter((l) => l.type === type).map((l) => set(l, 'intensity', 0)); out['no ' + type] = count(); back.forEach((f) => f()) }
   // Which mesh: halve the ones on screen until one is left.
   let group = []; scene.traverseVisible((o) => { if (o.isMesh || o.isInstancedMesh) group.push(o) })
@@ -143,6 +143,8 @@ export async function travel(c, kind, path, opts = {}, tag) {
   for (;;) {
     const r = await run(c, () => __bot.go(180))
     if (r !== 'going') return r
+    // Somebody is talking and waiting for you: read it and move on, as anyone would.
+    if (await run(c, () => __bot.when.talk())) { await shot(c, 'said'); await read(c) }
     await lapse(c, tag)
   }
 }
