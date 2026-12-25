@@ -39,6 +39,7 @@ import { openStation, closeStations } from './stations.js'
 import { postRegular, releaseRegulars } from './regulars.js'
 import { openShootoutView, updateShootoutView, closeShootoutView } from './shootout-view.js'
 import { stepCourier, courierStop, closeCourier, finishCourier } from './courier.js'
+import { handOver } from './handoffs.js'
 import { foundPressing, closePressing } from './pressing.js'
 import { digCrate, digWorkDone, earnedSides, flippedSides } from './dig.js'
 import { beginDropOff, preparePassenger, updatePassenger, clearPassenger as releasePassenger } from './passenger.js'
@@ -564,6 +565,7 @@ function handleEvent(event) {
   // DEAL CLOCK: a smooth handoff draws no attention. A rushed lobby still
   // adds Heat, and the manager calls it out.
   const handoff = event.type === 'point' ? courierStop(run, event) : undefined
+  if (handoff !== undefined) handOver(run.route.points[event.index].receiver, handoff, player.vehicle)
   if (event.complianceDelta && handoff !== true) {
     state.compliance.tier = clamp(state.compliance.tier + event.complianceDelta, 0, 5)
     setCompliance(state.compliance.tier)
@@ -1023,6 +1025,10 @@ function showMarker() {
   beacon.material.opacity = 0.42 * away
   beacon.children[0].material.opacity = 0.85 * away
 }
+
+/** Whoever is out on the sidewalk for your next envelope. */
+export const nextReceiver = () => run?.status === 'active' && run.mission.id === 'deal-clock'
+  ? run.route.points[run.completedPointIndexes.length]?.receiver || null : null
 
 export function missionSnapshot() {
   return {

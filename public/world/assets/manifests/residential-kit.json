@@ -12,8 +12,8 @@
     },
     {
       "path": "gen/brooklyn.js",
-      "bytes": 30684,
-      "sha256": "1c6f3d5f060a266e46017e1ebc73e66ca55289831eeb0c141ea3e18eaf3e8e6f"
+      "bytes": 31531,
+      "sha256": "80dc46738b5be542d4b84ad28db945db2ac89524b1c76bc12ff8399884ccf18c"
     },
     {
       "path": "gen/apartment.js",
@@ -32,8 +32,8 @@
     },
     {
       "path": "data/world.json",
-      "bytes": 49419,
-      "sha256": "fdd80d0c8c1ccaf51d8ddfda57603670948b5e61f9f338bd4c4e83914990195c"
+      "bytes": 55294,
+      "sha256": "15dd94d56aec50de0ab4994750dfbe001966eabf1305ffe1443d7046092097b2"
     },
     {
       "path": "data/blocks.json",

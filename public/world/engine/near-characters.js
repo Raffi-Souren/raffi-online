@@ -2,7 +2,7 @@
 import * as THREE from 'three'
 import { clone } from '../vendor/utils/SkeletonUtils.js'
 import { loadPopulation, loadPopulationTemplate, appearanceForActor } from './population.js'
-import { createCharacterAccessory } from './character-accessories.js'
+import { createCharacterAccessory, createHat } from './character-accessories.js'
 import { detailResident } from './resident-material.js'
 import { createResidentPose } from './resident-pose.js'
 import { coversPlayer, residentDetails, residentStyle } from './resident-core.js'
@@ -10,6 +10,7 @@ import { createCarryPose } from './carry-pose.js'
 import { createClubPose } from './club-pose.js'
 import { createFightPose } from './fight-pose.js'
 import { createKnockdownPose } from './knockdown-pose.js'
+import { createReachPose } from './reach-pose.js'
 import { scrapPose } from '../game/scrap-core.js'
 import { knockdownPose } from '../game/knockdown-core.js'
 
@@ -56,15 +57,27 @@ function createRig(template, identity, lod, style = null) {
     object.material.envMapIntensity = .5; materials.add(object.material)
     if (style) detailResident(object, style.dye, style.print, lod === 'near')
   })
+  // Worn, not carried: it joins the head bone while the body is still in its bind pose.
+  const hat = style?.hat ? createHat(style.hat) : null, crown = hat && model.getObjectByName('head')
+  if (crown) {
+    model.updateMatrixWorld(true)
+    const lift = hat.position.y
+    crown.getWorldPosition(hat.position).y += lift
+    hat.children[0].castShadow = lod === 'near'
+    model.add(hat)
+    crown.attach(hat)
+    triangles += hat.userData.triangles; draws++
+  }
   const mixer = new THREE.AnimationMixer(model)
   const actions = new Map(template.animations.map(clip => [clip.name, mixer.clipAction(clip)]))
   const resident = lod === 'near' && style ? createResidentPose(model, style) : null
   if (style) { model.scale.x *= style.width; model.scale.z *= style.depth }
-  return { model, mixer, actions, materials, skeletons, triangles, draws, bones, lod, resident, current: null, elapsed: 0 }
+  return { model, mixer, actions, materials, skeletons, triangles, draws, bones, lod, resident, hat, current: null, elapsed: 0 }
 }
 function disposeRig(rig) {
   if (!rig) return
   rig.resident?.dispose()
+  rig.hat?.dispose()
   rig.mixer.stopAllAction(); rig.mixer.uncacheRoot(rig.model); rig.model.removeFromParent()
   for (const material of rig.materials) material.dispose()
   for (const skeleton of rig.skeletons) skeleton.dispose()
@@ -78,6 +91,7 @@ export { createRig as createResidentRig, disposeRig as disposeResidentRig }
 function restorePose(rig) {
   rig.club?.restore()
   rig.resident?.restore()
+  rig.reach?.restore()
   rig.carry?.restore()
   rig.fightPose?.restore()
   rig.knockPose?.restore()
@@ -323,6 +337,9 @@ export async function createNearCharacters(scene, { tier = 'medium', surfaceRoot
         if (bothHands) {
           entry.accessory.visible = !floored && !scrap
           if (entry.accessory.visible) { rig.carry ||= createCarryPose(rig.model); rig.carry.update() }
+        } else if (ud.reach && !floored && !scrap) {
+          rig.reach ||= createReachPose(rig.model)
+          rig.reach.update(ud.reach)
         }
         if (ud.clubPose) {
           rig.club ||= createClubPose(rig.model)

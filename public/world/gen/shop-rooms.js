@@ -3,7 +3,8 @@
  * metres deep, with its counter, shelves and stock, instead of a shallow
  * display. Everything stays inside the building's own footprint, so none of it
  * is solid by itself. Used by buildBrownstoneRow (brooklyn.js) for the shops
- * across Bedford from B-Side; small stock shares the distance cull for trim.
+ * across Bedford from B-Side and the lobbies the Deal Clock envelopes go to;
+ * small stock shares the distance cull for trim.
  */
 import { makeRng } from '../engine/state.js'
 
@@ -259,6 +260,173 @@ function luncheonetteRoom(k) {
   tube({ x: 0.52, y: 1.215, z: k.f + 0.28, r: 0.034, rTop: 0.044, h: 0.1, seg: 8, color: '#efe7d2' })
 }
 
+// ------------------------------------------- the four Deal Clock addresses ---
+
+const HOUSE = 6.9
+const pair = x => ({ ...door(x), w: 1.7 })
+
+/** Round things hung on the back wall: a clock, a dial, a reel. */
+function disc(k, { x, y, z, r, color, thick = 0.03 }) { k.ball({ x, y, z, r, sz: thick / r, seg: 14, rings: 6, color }) }
+function clock(k, x, y, z, r, hour, minute) {
+  disc(k, { x, y, z, r: r * 1.14, color: '#a8823c' })
+  disc(k, { x, y, z: z + 0.014, r, color: '#f5eed9' })
+  for (const [turn, long, wide] of [[hour / 12, 0.5, 0.05], [minute / 60, 0.78, 0.035]]) {
+    const a = turn * Math.PI * 2
+    k.bit({ x: x + Math.sin(a) * r * long / 2, y: y + Math.cos(a) * r * long / 2, z: z + 0.05, w: Math.max(wide, Math.abs(Math.sin(a)) * r * long), h: Math.max(wide, Math.abs(Math.cos(a)) * r * long), d: 0.012, color: '#23282a' })
+  }
+}
+
+/** 300 Smith: marble, brass, and a lift that is always on its way down. */
+function lobbyRoom(k) {
+  const { bit, slab, tube, ball, glow } = k
+  const { front, back } = shell(k, { depth: 4.5, wall: '#cfba90', floor: '#ebe4d2', ceiling: '#f0e8d3', width: HOUSE })
+  for (let i = 0; i < 9; i++) for (let j = 0; j < 6; j++) if ((i + j) % 2) k.mat({ x: -3.04 + i * 0.76, y: FLOOR + 0.006, z: front - 0.38 - j * 0.75, w: 0.76, d: 0.75, color: '#3f4643' })
+  slab({ y: 0.86, z: back + 0.03, w: HOUSE, h: 1.28, d: 0.06, color: '#5e3f2b', faces: ['south'] })
+  bit({ y: 1.52, z: back + 0.05, w: HOUSE, h: 0.05, d: 0.1, color: '#a8823c' })
+  // The lift: brass doors, and a hand of lamps for the floors above.
+  slab({ x: -1.9, y: 1.38, z: back + 0.05, w: 1.72, h: 2.34, d: 0.12, color: '#8c6a2e' })
+  for (const side of [-1, 1]) slab({ x: -1.9 + side * 0.36, y: 1.3, z: back + 0.13, w: 0.7, h: 2.12, d: 0.05, color: '#c6a257' })
+  for (let i = 0; i < 5; i++) { const a = Math.PI * (i + 0.5) / 5; glow({ x: -1.9 - Math.cos(a) * 0.34, y: 2.62 + Math.sin(a) * 0.24, z: back + 0.12, w: 0.08, h: 0.08, d: 0.03, color: i === 1 ? '#ffb347' : '#7a5a35' }) }
+  // Brass letterboxes: where the envelopes really end up.
+  slab({ x: 0.62, y: 1.98, z: back + 0.05, w: 1.74, h: 1.02, d: 0.1, color: '#6b4c2a' })
+  for (let i = 0; i < 6; i++) for (let j = 0; j < 4; j++) bit({ x: -0.05 + i * 0.268, y: 1.62 + j * 0.24, z: back + 0.11, w: 0.235, h: 0.2, d: 0.03, color: (i * 3 + j) % 7 ? '#c9a55a' : '#e2c883' })
+  slab({ x: 0.9, y: 0.75, z: back + 1.75, w: 2.3, h: 1.06, d: 0.6, color: '#6e462a' })
+  for (const x of [0.1, 0.9, 1.7]) bit({ x, y: 0.74, z: back + 2.06, w: 0.66, h: 0.72, d: 0.03, color: '#845737' })
+  slab({ x: 0.9, y: 1.31, z: back + 1.77, w: 2.44, h: 0.07, d: 0.74, color: '#2c312f' })
+  bit({ x: 0.55, y: 1.365, z: back + 1.8, w: 0.5, h: 0.035, d: 0.36, color: '#f4ecd8' })
+  tube({ x: 1.72, y: 1.5, z: back + 1.74, r: 0.02, h: 0.34, seg: 6, color: '#b8923f' })
+  tube({ x: 1.72, y: 1.72, z: back + 1.74, r: 0.17, rTop: 0.09, h: 0.17, seg: 10, color: '#2d6a55' })
+  k.bulb({ x: 1.72, y: 1.63, z: back + 1.74, r: 0.07, color: '#ffe2a6' })
+  // A palm in the window, and a bench nobody is ever seen to use.
+  tube({ x: -2.6, y: 0.48, z: front - 0.62, r: 0.24, rTop: 0.3, h: 0.52, seg: 9, color: '#b0562f' })
+  for (let i = 0; i < 9; i++) { const a = i * 2.4; ball({ x: -2.6 + Math.cos(a) * 0.32, y: 1.16 + (i % 3) * 0.27, z: front - 0.62 + Math.sin(a) * 0.26, r: 0.26, sy: 0.42, seg: 6, rings: 4, color: i % 2 ? '#3f6d46' : '#5b8a55' }) }
+  slab({ x: -0.75, y: 0.66, z: front - 0.62, w: 1.9, h: 0.13, d: 0.5, color: '#8d3432' })
+  for (const x of [-1.55, 0.05]) bit({ x, y: 0.42, z: front - 0.62, w: 0.09, h: 0.4, d: 0.42, color: '#8c6a2e' })
+  for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; k.bulb({ x: -0.3 + Math.cos(a) * 0.42, y: 2.78, z: front - 2 + Math.sin(a) * 0.42, r: 0.075, color: '#ffe3ab' }) }
+  tube({ x: -0.3, y: 3.02, z: front - 2, r: 0.025, h: 0.56, seg: 5, color: '#a8823c' })
+  lit(k, back + 0.9, { w: 4.8 })
+}
+
+/** Montague Sound: the control room, with the tape still going round. */
+function studioRoom(k) {
+  const { bit, slab, tube, ball, glow } = k
+  const { front, back } = shell(k, { depth: 4.4, wall: '#4a5470', floor: '#9a7350', ceiling: '#343a48', width: HOUSE })
+  for (let i = 0; i < 11; i++) for (let j = 0; j < 4; j++) bit({ x: -3 + i * 0.6, y: 1.02 + j * 0.6, z: back + 0.05, w: 0.56, h: 0.56, d: (i + j) % 2 ? 0.1 : 0.18, color: (i + j) % 2 ? '#39425a' : '#2d3448', faces: ['south', 'up', 'east', 'west'] })
+  // Eight bars of something good, in neon.
+  for (let i = 0; i < 25; i++) glow({ x: -1.5 + i * 0.125, y: 2.42, z: back + 0.2, w: 0.05, h: 0.08 + 0.62 * Math.abs(Math.sin(i * 0.9) * Math.cos(i * 0.27)), d: 0.03, color: i < 15 ? '#ff7a59' : '#8a4a45' })
+  const desk = back + 1.75
+  slab({ x: -0.6, y: 0.62, z: desk, w: 4.3, h: 0.8, d: 0.5, color: '#6f4a31' })
+  k.tilted({ x: -0.6, y: 1.12, z: desk + 0.06, w: 4.4, h: 0.09, d: 1.05, tilt: -0.24, color: '#23272f' })
+  k.tilted({ x: -0.6, y: 1.36, z: desk - 0.54, w: 4.4, h: 0.32, d: 0.1, tilt: -0.24, color: '#2e333d' })
+  for (let i = 0; i < 18; i++) {
+    const x = -2.62 + i * 0.238
+    glow({ x, y: 1.37, z: desk - 0.475, w: 0.12, h: 0.035 + 0.05 * ((i * 5) % 4), d: 0.02, color: (i * 7) % 5 ? '#8ce09a' : '#ffb84d' })
+    for (let j = 0; j < 3; j++) bit({ x, y: 1.255 - j * 0.045, z: desk - 0.28 + j * 0.17, w: 0.055, h: 0.05, d: 0.055, color: ['#d8573c', '#e5c15a', '#c8ccd2'][(i + j) % 3] })
+    bit({ x, y: 1.09, z: desk + 0.24 + 0.09 * ((i * 3) % 4), w: 0.07, h: 0.05, d: 0.1, color: '#e9ebee' })
+  }
+  for (const x of [-2.35, 1.15]) {
+    slab({ x, y: 1.72, z: desk - 0.78, w: 0.44, h: 0.68, d: 0.36, color: '#1b1e23' })
+    ball({ x, y: 1.6, z: desk - 0.6, r: 0.155, sz: 0.24, seg: 12, rings: 5, color: '#e7b23f' })
+    ball({ x, y: 1.88, z: desk - 0.6, r: 0.06, sz: 0.4, seg: 8, rings: 4, color: '#8d939b' })
+  }
+  // The two-inch machine, reels up.
+  slab({ x: 2.6, y: 0.86, z: back + 1.1, w: 1.24, h: 1.28, d: 0.66, color: '#a5a9ae' })
+  k.tilted({ x: 2.6, y: 1.78, z: back + 1.02, w: 1.24, h: 0.8, d: 0.12, tilt: -0.3, color: '#c3c6ca' })
+  for (const side of [-1, 1]) {
+    disc(k, { x: 2.6 + side * 0.3, y: 1.84, z: back + 1.14, r: 0.265, color: '#5a3622', thick: 0.05 })
+    disc(k, { x: 2.6 + side * 0.3, y: 1.84, z: back + 1.18, r: 0.1, color: '#e6e8ea', thick: 0.04 })
+  }
+  // In the window: the good microphone, and the couch the band sleeps on.
+  tube({ x: 0.25, y: FLOOR + 0.02, z: front - 0.72, r: 0.2, h: 0.04, seg: 10, color: '#24282e' })
+  tube({ x: 0.25, y: 0.98, z: front - 0.72, r: 0.018, h: 1.5, seg: 6, color: '#b9bec4' })
+  k.turned({ x: 0.25, y: 1.72, z: front - 0.72, seg: 10, color: '#c9ccd0', profile: [[0.045, 0], [0.075, 0.05], [0.075, 0.2], [0.05, 0.27], [0, 0.29]] })
+  slab({ x: -1.5, y: 0.56, z: front - 0.86, w: 2.2, h: 0.42, d: 0.78, color: '#b4502f' })
+  slab({ x: -1.5, y: 0.92, z: front - 1.2, w: 2.2, h: 0.5, d: 0.2, color: '#a24628' })
+  for (const x of [-2.5, -0.5]) slab({ x, y: 0.72, z: front - 0.86, w: 0.2, h: 0.5, d: 0.78, color: '#a24628' })
+  lit(k, back + 2.7, { w: 3.6, color: '#ffd9a0' })
+}
+
+/** Court St Reading Room: two walls of books and the green lamps. */
+function readingRoom(k) {
+  const { bit, slab, tube, glow } = k
+  const { front, back } = shell(k, { depth: 4.6, wall: '#7a5536', floor: '#8b6240', ceiling: '#e3d7bd', width: HOUSE })
+  const rng = makeRng('court-reading-room')
+  const cloth = ['#8c2f2a', '#2f4f4a', '#c49a4a', '#38476a', '#6d3b52', '#dfcfaa', '#4b5a33', '#a5583a']
+  for (let row = 0; row < 5; row++) {
+    const y = 0.5 + row * 0.52
+    slab({ y: y - 0.03, z: back + 0.2, w: HOUSE - 0.1, h: 0.045, d: 0.4, color: '#5b3c25', faces: ['south', 'up', 'down'] })
+    for (let x = -3.3; x < 3.28;) {
+      const w = rng.range(0.05, 0.13), h = rng.range(0.29, 0.42)
+      if (!rng.chance(0.06)) bit({ x: x + w / 2, y: y + h / 2, z: back + 0.24, w: w - 0.008, h, d: 0.24, color: rng.pick(cloth), faces: ['south', 'up'] })
+      x += w
+    }
+  }
+  for (const x of [-3.36, -1.14, 1.14, 3.36]) slab({ x, y: 1.65, z: back + 0.22, w: 0.09, h: 2.86, d: 0.46, color: '#4e331f' })
+  // The rolling ladder, left where somebody stopped.
+  for (const side of [-1, 1]) k.tilted({ x: 2.1 + side * 0.2, y: 1.52, z: back + 0.72, w: 0.05, h: 2.7, d: 0.05, tilt: -0.14, color: '#b98a4e' })
+  for (let i = 0; i < 7; i++) bit({ x: 2.1, y: 0.5 + i * 0.36, z: back + 0.88 - i * 0.05, w: 0.4, h: 0.035, d: 0.06, color: '#b98a4e' })
+  for (const [z, x] of [[back + 1.75, -0.7], [front - 1.02, -0.9]]) {
+    slab({ x, y: 0.96, z, w: 4, h: 0.07, d: 0.84, color: '#9a6538' })
+    for (const u of [-1.85, 1.85]) for (const v of [-0.33, 0.33]) bit({ x: x + u, y: 0.58, z: z + v, w: 0.08, h: 0.72, d: 0.08, color: '#6d4526' })
+    for (const u of [-1.2, 0, 1.2]) {
+      tube({ x: x + u, y: 1.01, z, r: 0.09, h: 0.03, seg: 9, color: '#b8923f' })
+      tube({ x: x + u, y: 1.17, z, r: 0.016, h: 0.32, seg: 5, color: '#b8923f' })
+      k.turned({ x: x + u, y: 1.34, z, seg: 8, sz: 0.6, color: '#2f7d55', profile: [[0.2, 0], [0.18, 0.07], [0.09, 0.11], [0, 0.12]] })
+      glow({ x: x + u, y: 1.335, z, w: 0.28, h: 0.02, d: 0.13, color: '#ffe9ab' })
+      k.mat({ x: x + u + 0.36, y: 1.0, z: z + 0.12, w: 0.36, d: 0.26, color: '#f3ead3' })
+      bit({ x: x + u + 0.36, y: 1.004, z: z + 0.12, w: 0.012, h: 0.012, d: 0.26, color: '#b8a98a' })
+    }
+    for (const u of [-1.5, -0.35, 0.85]) {
+      slab({ x: x + u, y: 0.66, z: z + 0.66, w: 0.42, h: 0.05, d: 0.4, color: '#6d4526' })
+      bit({ x: x + u, y: 1.0, z: z + 0.85, w: 0.42, h: 0.6, d: 0.04, color: '#7f5230' })
+      for (const v of [-0.17, 0.17]) bit({ x: x + u + v, y: 0.43, z: z + 0.66, w: 0.04, h: 0.42, d: 0.34, color: '#5b3c25' })
+    }
+  }
+  clock(k, 0, 3.0, back + 0.47, 0.2, 4.6, 36)
+  lit(k, back + 2.6, { w: 4.4, color: '#ffe0a8' })
+}
+
+/** The hotel on Atlantic: a key for every room, and the night porter's chair. */
+function hotelRoom(k) {
+  const { bit, slab, tube, ball } = k
+  const { front, back } = shell(k, { depth: 4.5, wall: '#7e3236', floor: '#c9a673', ceiling: '#ead9b6', width: HOUSE })
+  slab({ y: 0.78, z: back + 0.03, w: HOUSE, h: 1.12, d: 0.06, color: '#4b2a20', faces: ['south'] })
+  k.mat({ x: 1.95, y: FLOOR + 0.006, z: front - 1.5, w: 1.5, d: 3, color: '#a02c2f' })
+  slab({ x: -0.55, y: 0.76, z: back + 1.35, w: 3.7, h: 1.08, d: 0.62, color: '#5d3424' })
+  for (let i = 0; i < 4; i++) bit({ x: -1.92 + i * 0.91, y: 0.76, z: back + 1.67, w: 0.74, h: 0.76, d: 0.03, color: '#7a4a30' })
+  slab({ x: -0.55, y: 1.33, z: back + 1.37, w: 3.86, h: 0.07, d: 0.76, color: '#e8dfcc' })
+  // Pigeonholes: some with a key, some with a message.
+  slab({ x: -0.55, y: 2.06, z: back + 0.1, w: 3.3, h: 1.34, d: 0.2, color: '#3a2018', faces: ['south', 'east', 'west', 'up', 'down'] })
+  for (let i = 0; i < 9; i++) for (let j = 0; j < 4; j++) {
+    const x = -1.99 + i * 0.36, y = 1.56 + j * 0.33
+    bit({ x, y: y - 0.135, z: back + 0.22, w: 0.34, h: 0.025, d: 0.05, color: '#a8693f' })
+    if ((i * 5 + j * 3) % 4) { bit({ x, y: y - 0.02, z: back + 0.215, w: 0.035, h: 0.15, d: 0.02, color: '#e0b659' }); bit({ x, y: y - 0.1, z: back + 0.215, w: 0.09, h: 0.055, d: 0.02, color: '#b5302f' }) }
+    else bit({ x: x + 0.02, y: y - 0.06, z: back + 0.215, w: 0.2, h: 0.12, d: 0.02, color: '#f6efdc' })
+  }
+  for (let i = 0; i < 9; i += 1) bit({ x: -2.17 + i * 0.36, y: 2.06, z: back + 0.22, w: 0.025, h: 1.32, d: 0.05, color: '#a8693f' })
+  for (const [i, hour] of [[0, 1.2], [1, 7.2], [2, 10.2]]) clock(k, 1.72 + i * 0.6, 2.42, back + 0.08, 0.2, hour, 12)
+  tube({ x: 0.35, y: 1.395, z: back + 1.45, r: 0.07, h: 0.03, seg: 10, color: '#3a2018' })
+  ball({ x: 0.35, y: 1.41, z: back + 1.45, r: 0.06, sy: 0.7, seg: 10, rings: 5, color: '#d9b04c' })
+  bit({ x: -0.7, y: 1.385, z: back + 1.42, w: 0.52, h: 0.035, d: 0.34, color: '#f6efdc' })
+  tube({ x: -1.95, y: 1.53, z: back + 1.35, r: 0.022, h: 0.34, seg: 6, color: '#b8923f' })
+  tube({ x: -1.95, y: 1.74, z: back + 1.35, r: 0.18, rTop: 0.11, h: 0.2, seg: 10, color: '#f2dcae' })
+  k.bulb({ x: -1.95, y: 1.65, z: back + 1.35, r: 0.075, color: '#ffe1a0' })
+  // Two club chairs and a lamp in the window.
+  for (const [x, side] of [[-2.35, 1], [-0.55, -1]]) {
+    slab({ x, y: 0.56, z: front - 0.86, w: 0.78, h: 0.4, d: 0.74, color: '#2f5a52' })
+    slab({ x: x - side * 0.34, y: 0.86, z: front - 0.86, w: 0.18, h: 0.78, d: 0.8, color: '#294e47' })
+    for (const z of [-0.36, 0.36]) slab({ x, y: 0.72, z: front - 0.86 + z, w: 0.76, h: 0.34, d: 0.14, color: '#294e47' })
+  }
+  tube({ x: -1.45, y: 0.72, z: front - 0.86, r: 0.28, h: 0.04, seg: 12, color: '#7a4a30' })
+  tube({ x: -1.45, y: 0.46, z: front - 0.86, r: 0.04, h: 0.48, seg: 6, color: '#b8923f' })
+  tube({ x: -1.45, y: 0.9, z: front - 0.86, r: 0.025, h: 0.32, seg: 6, color: '#b8923f' })
+  tube({ x: -1.45, y: 1.14, z: front - 0.86, r: 0.2, rTop: 0.12, h: 0.22, seg: 10, color: '#f2dcae' })
+  k.bulb({ x: -1.45, y: 1.05, z: front - 0.86, r: 0.08, color: '#ffe1a0' })
+  for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; k.bulb({ x: Math.cos(a) * 0.5, y: 2.74 + (i % 2) * 0.12, z: front - 2.1 + Math.sin(a) * 0.5, r: 0.07, color: '#ffe3ab' }) }
+  tube({ x: 0, y: 3.02, z: front - 2.1, r: 0.03, h: 0.6, seg: 5, color: '#b8923f' })
+  lit(k, back + 0.8, { w: 4.6 })
+}
+
 /** Fronts by name. Openings are in the house's own metres, its middle at 0. The
  * first 0.7 m on the left stays wall: street-details hangs a poster there. */
 export const SHOP_FRONTS = {
@@ -267,6 +435,12 @@ export const SHOP_FRONTS = {
   cobbler: { stone: '#8a6442', board: '#5b3f2a', awning: '#6d4a30', frame: '#dccba6', openings: [window_(-1.75, 2.1), door(0), window_(1.75, 2.1)], room: cobblerRoom },
   florist: { stone: '#4b6652', board: '#33503f', awning: '#ece3cc', stripe: '#5f8465', frame: '#e8dfc9', openings: [window_(-1.2, 3.2), door(1.25), window_(2.6, 0.9)], room: floristRoom },
   luncheonette: { stone: '#e0d4b9', board: '#efe5cd', awning: '#f3ead6', stripe: '#b5402f', frame: '#8d3f31', openings: [window_(-1.55, 2.5), { x: 0.75, y: 1.88, w: 1.4, h: 1.44, shop: true, hatch: true }, door(2.55)], room: luncheonetteRoom },
+  // The Deal Clock addresses are a little wider, with a pair of doors and no
+  // awning: each has its own cover out to the kerb (gen/lobbies.js).
+  smith: { stone: '#c9b995', board: '#1f4438', awning: null, frame: '#a8823c', openings: [window_(-1.05, 3.4), pair(1.95)], room: lobbyRoom },
+  studio: { stone: '#39404f', board: '#1c2028', awning: null, frame: '#d8573c', openings: [window_(-1.05, 3.4), pair(1.95)], room: studioRoom },
+  reading: { stone: '#a48f6c', board: '#33241a', awning: null, frame: '#4a3323', openings: [window_(-1.05, 3.4), pair(1.95)], room: readingRoom },
+  hotel: { stone: '#dccdad', board: '#641c25', awning: null, frame: '#a8823c', openings: [window_(-1.05, 3.4), pair(1.95)], room: hotelRoom },
 }
 
 export function buildShopRoom(set, atlas, front, { point, yaw, f }) {

@@ -64,7 +64,7 @@ import {
 } from '../game/dialogue.js'
 import {
   initMissions, updateMissions, finaleOpen, dismissFinale, missionContext, patchContext, practicePatch, penaltyContext, rehearse, startMission,
-  focusFirstMission, pointToMission, missionSnapshot, startMissionById, confirmMissionBriefing,
+  focusFirstMission, nextReceiver, pointToMission, missionSnapshot, startMissionById, confirmMissionBriefing,
   missionWantsAction, missionActionLabel, noteMissionKick, noteAimLane,
   completeCrateQuest, failMissionForArrest, leaveMissionRoom, stationOpen, workContext, askForWork,
 } from '../game/missions.js'
@@ -113,6 +113,7 @@ import { initLastRecord, raceCabinetContext, lastRecordContext, openFlyerTag, is
 import { initArcade } from '../game/arcade.js'
 import { initNewsstand, newsstandContext, updateNewsstand } from '../game/newsstand.js'
 import { initOdettes, odettesSnapshot, stepOdettes } from '../game/odettes.js'
+import { handoffsSnapshot, initHandoffs, stepHandoffs } from '../game/handoffs.js'
 import { initStorefronts, updateStorefronts, storefrontContext, storefrontsSnapshot } from '../game/storefronts.js'
 import { initShops, shopContext, openShop, hideShop, isShopOpen, updateShops, shopsSnapshot } from '../game/shops.js'
 import { initUpstate, rideTrain, digContext, dig, upstateSnapshot } from '../game/upstate.js'
@@ -1294,6 +1295,7 @@ async function boot() {
     onStart: startMissionPresentation,
   })
   initOdettes({ scene: gfx.scene, root: world.cityRoot, materials, atlas, small: device.mobile, completed: () => missionSnapshot().completed })
+  initHandoffs({ scene: gfx.scene, root: world.cityRoot, small: device.mobile, next: nextReceiver })
   initPursuit({
     scene: gfx.scene,
     materials,
@@ -1467,6 +1469,7 @@ async function boot() {
     confirmMissionBriefing,
     missionSnapshot,
     odettesSnapshot,
+    handoffsSnapshot,
     enterInterior,
     exitInterior,
     interiorSnapshot,
@@ -2042,7 +2045,7 @@ function loop(now) {
       if (stationOpen()) return false
       if (!world.transitBusy) updateCompliance(dt)
       if (!world.transitBusy) updateCarDamage(dt)
-      if (!world.transitBusy && !state.interior) { updatePursuit(dt); updateCrashes(dt); updateLightRides(dt) }
+      if (!world.transitBusy && !state.interior) { updatePursuit(dt); updateCrashes(dt); updateLightRides(dt); stepHandoffs(dt) }
 
       // Ambient NPCs + replay buffers / ghosts (signature mechanic).
       updateReplay(dt, {

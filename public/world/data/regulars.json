@@ -206,6 +206,70 @@
         { "id": "easy", "again": true, "say": ["I price a thing by how long I’d miss it."] },
         { "id": "easy-2", "again": true, "say": ["If it fits, it was waiting for you. If it doesn’t, it was waiting for somebody’s cousin."] }
       ]
+    },
+    {
+      "id": "earl", "name": "EARL", "accent": "#E6A24B", "archetype": "commuter", "look": "owen",
+      "outfit": { "dye": [0.82, 0.2, 0.34], "width": 1.03, "hat": { "kind": "doorman", "y": 0.072, "w": 0.086, "d": 0.11 } },
+      "colors": { "shirt": "#8F2A2B", "hair": "#8F2A2B", "skin": "#B98A66" },
+      "posts": [{ "from": 0, "to": 24, "x": 226.35, "y": 0.222, "z": -295.2, "yaw": -1.9, "palm": 1.46 }],
+      "lines": [
+        { "id": "after-blackout", "when": { "done": "blackout" }, "say": ["Night the lights went, I stood out here with a flashlight and read the names off the buzzers.", "Everybody got home. It took till four. I’d do it again for the look on six."] },
+        { "id": "smooth", "when": { "flag": "handoff-smooth" }, "say": ["You rolled up so soft I could have caught that with my eyes closed. I opened one. Professional habit.", "It went straight upstairs. They said thanks. I’m saying it for them, with feeling."] },
+        { "id": "rushed", "when": { "flag": "handoff-rushed", "noFlag": "handoff-smooth" }, "say": ["That envelope went by me doing about thirty. I picked it up. Everybody watched me pick it up.", "Fifteen. It’s painted on the road. Who do you think asked them to paint it?"] },
+        { "id": "hello", "when": { "met": 0 }, "say": ["Earl. Three hundred Smith, front door. Thirty-one years on this carpet.", "That’s me on the end wall. They wanted the phone number up there. I said people should know who they’re getting."] },
+        { "id": "late", "again": true, "when": { "hours": [22, 6] }, "say": ["After midnight it’s mostly dogs and saxophones."] },
+        { "id": "easy", "again": true, "say": ["Heat, hot water, Earl. They wanted to put the heat first. I let them."] },
+        { "id": "easy-2", "again": true, "say": ["Packages go on the left. Secrets, also the left. It’s a system."] },
+        { "id": "easy-3", "again": true, "say": ["You can learn most of what you need to know about a person from how they carry groceries."] }
+      ]
+    },
+    {
+      "id": "moss", "name": "MOSS", "accent": "#F08A6A", "archetype": "commuter", "look": "kai",
+      "outfit": { "dye": [0.34, 0.95, 1.3], "hat": { "kind": "headphones", "y": 0.02, "w": 0.1, "d": 0.12 } },
+      "colors": { "shirt": "#3E6CA0", "hair": "#443B35", "skin": "#B48868" },
+      "posts": [{ "from": 0, "to": 24, "x": 65.2, "y": 0.222, "z": -388.9, "yaw": 0.5, "palm": 1.59 }],
+      "lines": [
+        { "id": "after-blackout", "when": { "done": "blackout" }, "say": ["Power went out mid-take. The tape machine coasted for eleven seconds.", "You can hear the whole street go quiet, and then somebody laughs. We kept it."] },
+        { "id": "smooth", "when": { "flag": "handoff-smooth" }, "say": ["Caught it on the two. The drummer saw. Now you’re up for tambourine.", "I don’t know what’s in those envelopes. The take right after is always the good one."] },
+        { "id": "rushed", "when": { "flag": "handoff-rushed", "noFlag": "handoff-smooth" }, "say": ["It went under the road cases. Took two of us and a mic stand.", "Come in slow next time. There’s a ribbon mic in there that can hear your tires."] },
+        { "id": "after-dig", "when": { "done": "crate-dig" }, "say": ["You found the Strut? Everybody who works here has a theory about that bass sound.", "Mine’s the roof rack. Don’t tell me if I’m wrong."] },
+        { "id": "hello", "when": { "met": 0 }, "say": ["Moss. I run the tape, the coffee and the front step.", "If the red light’s on, ring once. Quietly. I’m not being precious. That doorbell’s on three records."] },
+        { "id": "late", "again": true, "when": { "hours": [22, 6] }, "say": ["Nights are the cheap sessions. Also the good ones. Don’t tell the day people."] },
+        { "id": "easy", "again": true, "say": ["Everybody says one more take. Nobody has ever meant one."] },
+        { "id": "easy-2", "again": true, "say": ["That reel over the door weighs more than the drummer. We checked."] }
+      ]
+    },
+    {
+      "id": "ida", "name": "IDA", "accent": "#7FC7BD", "archetype": "commuter", "look": "inez",
+      "outfit": { "dye": [1.5, 0.5, 0.62] },
+      "colors": { "shirt": "#9A3560", "hair": "#35312E", "skin": "#B17D60" },
+      "posts": [{ "from": 0, "to": 24, "x": -106.4, "y": 0.222, "z": -242.3, "yaw": 2.6, "palm": 1.34 }],
+      "lines": [
+        { "id": "after-blackout", "when": { "done": "blackout" }, "say": ["The night it went dark I read to them by flashlight. Forty people and one mystery.", "The lights came back with nine pages left. Not one of them got up."] },
+        { "id": "smooth", "when": { "flag": "handoff-smooth" }, "say": ["You slowed down for the whole corner, not just for me. I noticed. So did the pigeons."] },
+        { "id": "rushed", "when": { "flag": "handoff-rushed", "noFlag": "handoff-smooth" }, "say": ["Eleven people looked up from eleven different pages. That’s how loud that was.", "Fifteen next time. We’re not a finish line, dear."] },
+        { "id": "after-dig", "when": { "done": "crate-dig" }, "say": ["Walt read here on Tuesdays. He’d tap whole songs on the arm of that chair.", "I’d look at him over my glasses. He’d stop. I’d wish he hadn’t."] },
+        { "id": "hello", "when": { "met": 0 }, "say": ["Ida. Sit down if you like. I won’t ask how long.", "The box by the curb is take one, leave one. Somebody keeps leaving the same cookbook."] },
+        { "id": "easy", "again": true, "say": ["Quiet isn’t a rule here. It’s just what tends to happen."] },
+        { "id": "easy-2", "again": true, "say": ["The chair by the window is always taken. It’s always taken by me."] },
+        { "id": "easy-3", "again": true, "say": ["We close when the last chapter does."] }
+      ]
+    },
+    {
+      "id": "teo", "name": "TEO", "accent": "#F2C14E", "archetype": "commuter", "look": "noah",
+      "outfit": { "dye": [0.5, 0.34, 0.62], "hat": { "kind": "porter", "y": 0.1, "w": 0.098, "d": 0.118 } },
+      "colors": { "shirt": "#24406B", "hair": "#241A1C", "skin": "#8E5B3F" },
+      "posts": [{ "from": 0, "to": 24, "x": -41.4, "y": 0.222, "z": -113.3, "yaw": -2.7, "palm": 1.54 }],
+      "lines": [
+        { "id": "after-blackout", "when": { "done": "blackout" }, "say": ["In the blackout I carried every bag up by flashlight. Eleven floors of thank-yous.", "It’s a five-floor hotel. Some people thanked me twice."] },
+        { "id": "smooth", "when": { "flag": "handoff-smooth" }, "say": ["Last stop, and you still took it slow. Most people hurry the last one.", "I put it in the good safe. We have two safes. One’s just for sandwiches."] },
+        { "id": "rushed", "when": { "flag": "handoff-rushed", "noFlag": "handoff-smooth" }, "say": ["I’ve seen luggage land softer than that.", "Go easy on the last one. It’s the one they remember."] },
+        { "id": "hello", "when": { "met": 0 }, "say": ["Teo. I’ve got a key for every room and a story for about half of them.", "There’s a radio in most. Ask for one without and people assume you’re hiding."] },
+        { "id": "late", "again": true, "when": { "hours": [22, 6] }, "say": ["Quiet night. That’s the hotel talking. I’ve learned not to answer."] },
+        { "id": "easy", "again": true, "say": ["Winston swears that sign hums in B flat. He comes by to tune to it."] },
+        { "id": "easy-2", "again": true, "say": ["That cart’s been going up to six since Tuesday. We don’t have a six."] },
+        { "id": "easy-3", "again": true, "say": ["Checkout’s at noon. In all my years, nobody’s checked."] }
+      ]
     }
   ]
 }

@@ -40,10 +40,10 @@
             "complianceDelta": 1
           },
           "points": [
-            { "x": 220, "z": -300, "label": "SMITH ST" },
-            { "x": 60, "z": -380, "label": "MONTAGUE" },
-            { "x": -100, "z": -250, "label": "COURT ST" },
-            { "x": -40, "z": -120, "label": "ATLANTIC" }
+            { "x": 220, "z": -300, "label": "SMITH ST", "receiver": "earl" },
+            { "x": 60, "z": -380, "label": "MONTAGUE", "receiver": "moss" },
+            { "x": -100, "z": -244, "label": "COURT ST", "receiver": "ida" },
+            { "x": -40, "z": -120, "label": "ATLANTIC", "receiver": "teo" }
           ]
         }
       ],

@@ -337,6 +337,8 @@ export function animatePed(ped, npcData, stateName, dt, speed, beatPhase = null,
   }
   // Both arms are under the crate; only the legs keep walking.
   if (ud.carriedItem === 'crate') leftArm = rightArm = -1.2
+  // Out for an envelope, up for a wave: the same arm the rigs use.
+  if (ud.reach) { leftArm += (-1.35 - ud.reach.hail * 1.2 - leftArm) * ud.reach.up; nod += ud.reach.nod }
 
   ud.instancePose = [leftLeg, rightLeg, leftArm, rightArm]
   ud.instanceBody = [bob, nod, 0, 0]

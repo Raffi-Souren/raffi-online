@@ -7,6 +7,8 @@ import { buildBedford, deliWindow, yardDoor } from './bedford.js'
 import { SHOP_FRONTS, buildShopRoom } from './shop-rooms.js'
 import { brownstoneLayout, dressApartmentDoor, HOME_BAY, STOOP_RUN } from './apartment.js'
 
+/** Bulbs behind the blinds: warm mostly, with a television here and there. */
+const LAMPLIGHT = ['#ffd890', '#ffcf86', '#ffe3ae', '#ffc777', '#ffe9c4', '#a9c4ef']
 const SHOP_TILE = { deli: 0, laundry: 1, nightOwl: 2, coffee: 3, pizza: 4, hardware: 5, bottles: 7, pharmacy: 8 }
 
 // A square-section rail between arbitrary endpoints, including the sloped
@@ -150,6 +152,7 @@ export function buildBrownstoneRow(set, atlas, row, tag = 'brownstone') {
     const stone = front ? front.stone : identity === 'records' ? '#345047' : identity === 'club' ? '#34323c' : ['#99826a', '#ad9679', '#968470', '#baab91'][house % 4]
     const trim = house % 2 ? '#c0b097' : '#ae9a7e'
     const retail = !!row.retail
+    const evening = makeRng(`evening:${row.x}:${row.z}:${house}`)
     const overhangs = []
     const openings = []
     if (identity === 'records') {
@@ -200,12 +203,18 @@ export function buildBrownstoneRow(set, atlas, row, tag = 'brownstone') {
       const inhabited = (house*7+index*3)%11
       if (!o.door && !o.shop && inhabited === 2) {
         panel({x:o.x,y:o.y+o.h*0.2,z:glassZ+0.016,w:o.w*0.9,h:o.h*0.5,color:'#aaa18a'})
-        for (let slat=0;slat<6;slat++) panel({x:o.x,y:o.y+o.h*0.43-slat*0.13,z:glassZ+0.019,w:o.w*0.88,h:0.014,color:'#858471'})
+        for (let slat=0;slat<6;slat++) panel({x:o.x,y:o.y+o.h*0.43-slat*0.13,z:glassZ+0.019,w:o.w*0.88,h:0.014,color:'#858471'}, detail)
       } else if (!o.door && !o.shop && inhabited === 4) {
         for (const side of [-1,1]) {
           panel({x:o.x+side*o.w*0.32,y:o.y,z:glassZ+0.016,w:o.w*0.23,h:o.h*0.92,color:'#b6ad97'})
-          for (let fold=0;fold<3;fold++) panel({x:o.x+side*o.w*0.32+(fold-1)*0.055,y:o.y,z:glassZ+0.02,w:0.018,h:o.h*0.91,color:'#9e9680'})
+          for (let fold=0;fold<3;fold++) panel({x:o.x+side*o.w*0.32+(fold-1)*0.055,y:o.y,z:glassZ+0.02,w:0.018,h:o.h*0.91,color:'#9e9680'}, detail)
         }
+      }
+      // Somebody is home. The lamp is behind the blinds and the curtains, and
+      // each window has its own hour (scheduleWindows in builder.js).
+      if (!o.door && !o.shop && evening.chance(0.46)) {
+        panel({ x: o.x, y: o.y, z: glassZ + 0.009, w: o.w - 0.08, h: o.h - 0.08, color: evening.pick(LAMPLIGHT),
+          rect: atlas.uv('litwindow'), emissive: true, lightAt: evening.range(0.12, 0.84) }, set.emissive)
       }
       for (const side of [-1, 1]) box({ x: o.x + side * (o.w / 2 - 0.04), y: o.y, z: glassZ + 0.03, w: 0.08, h: o.h, d: 0.1, color: frame })
       for (const side of [-1, 1]) box({ x: o.x, y: o.y + side * (o.h / 2 - 0.04), z: glassZ + 0.03, w: o.w, h: 0.08, d: 0.1, color: frame })
@@ -246,7 +255,7 @@ export function buildBrownstoneRow(set, atlas, row, tag = 'brownstone') {
         const acY = o.y-o.h/2+0.14
         box({x:o.x,y:acY,z:f+0.14,w:0.64,h:0.38,d:0.48,color:'#8b928b'})
         panel({x:o.x,y:acY,z:f+0.387,w:0.54,h:0.3,color:'#434e4b'})
-        for (let slat=0;slat<5;slat++) panel({x:o.x,y:acY-0.12+slat*0.06,z:f+0.393,w:0.52,h:0.025,color:'#a0a599'})
+        for (let slat=0;slat<5;slat++) panel({x:o.x,y:acY-0.12+slat*0.06,z:f+0.393,w:0.52,h:0.025,color:'#a0a599'}, detail)
         for (const side of [-1,1]) box({x:o.x+side*0.23,y:acY-0.25,z:f+0.07,w:0.035,h:0.2,d:0.3,color:iron})
       }
     }
@@ -317,12 +326,14 @@ export function buildBrownstoneRow(set, atlas, row, tag = 'brownstone') {
       rail([-width/2+0.12,1.12,f+1.08],[doorX-1.08,1.12,f+1.08],0.052)
     } else {
       const awningColor = front ? front.awning : identity === 'records' ? '#28483c' : identity === 'club' ? '#3d2d40' : ['#294e43','#354b5b','#6e3430','#4e5440'][house%4]
-      box({ y: 3.03, z: f+0.36, w: width-0.22, h: 0.38, d: 0.8, color: awningColor })
+      if (awningColor) box({ y: 3.03, z: f+0.36, w: width-0.22, h: 0.38, d: 0.8, color: awningColor })
       // Canvas canopy has a sloping top, fabric valance and narrow supports.
       const p = (x,y,z) => point(x,y,z)
       const half = width/2-0.15
       const canopy = [p(-half,2.93,f+1.2),p(half,2.93,f+1.2),p(half,3.24,f+0.1),p(-half,3.24,f+0.1)]
-      if (front?.stripe) {
+      if (!awningColor) {
+        // A lobby brings its own cover over the door (gen/lobbies.js).
+      } else if (front?.stripe) {
         const bands = 13, band = half * 2 / bands
         for (let i = 0; i < bands; i++) {
           const x = -half + band * i, color = i % 2 ? front.stripe : awningColor
@@ -340,8 +351,10 @@ export function buildBrownstoneRow(set, atlas, row, tag = 'brownstone') {
       // two-dimensional collision hash. The sidewalk stays open underneath.
       // The fabric edge drops lower than the canvas. Keeping its volume
       // separate leaves room to see over a head up against the shop window.
-      overhangs.push({ type: 'box', tag: 'awning', ...point(0, 2.84, f + .61), hx: width / 2 - .11, hz: .61, ry: yaw, height: .4 })
-      overhangs.push({ type: 'box', tag: 'valance', ...point(0, 2.61, f + 1.2), hx: half, hz: .03, ry: yaw, height: .32 })
+      if (awningColor) {
+        overhangs.push({ type: 'box', tag: 'awning', ...point(0, 2.84, f + .61), hx: width / 2 - .11, hz: .61, ry: yaw, height: .4 })
+        overhangs.push({ type: 'box', tag: 'valance', ...point(0, 2.61, f + 1.2), hx: half, hz: .03, ry: yaw, height: .32 })
+      }
       const signTile = row.signTile || 'shop-' + (SHOP_TILE[shop] ?? [0,3,5,1,4][house%5])
       const signPoint = identity ? point(0,3.52,f+0.307) : point(0,2.78,f+1.217)
       if (front) box({ y: 3.62, z: f+0.05, w: width-0.7, h: 0.62, d: 0.12, color: front.board || front.stone })

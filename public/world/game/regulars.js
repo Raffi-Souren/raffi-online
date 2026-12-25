@@ -142,15 +142,17 @@ export function updateRegulars(dt) {
     const { post, ped, person } = entry
     if (!post || ped.userData.clubPose) continue
     const dx = state.player.x - ped.position.x, dz = state.player.z - ped.position.z
-    const near = (post.room || null) === here && Math.hypot(dx, dz) < 6
+    const { reach } = ped.userData
+    const near = !!reach || ((post.room || null) === here && Math.hypot(dx, dz) < 6)
     const pose = post.pose || 'idle'
     // Seated people keep to their chair; the rest turn to whoever walks up.
     const yaw = near && pose !== 'sit' && !post.fixed ? Math.atan2(dx, dz) : post.yaw || 0
     ped.rotation.y += Math.atan2(Math.sin(yaw - ped.rotation.y), Math.cos(yaw - ped.rotation.y)) * Math.min(1, dt * 4)
     entry.phase += dt * 0.4
-    const action = pose === 'idle' && near ? 'talk' : pose
+    // Somebody with an arm out for an envelope isn't making conversation.
+    const action = pose === 'idle' && near && !reach ? 'talk' : pose
     ped.userData.animationState = action
-    ped.userData.carriedItem = post.carries || person.carries || null
+    ped.userData.carriedItem = reach?.holds ? 'envelope' : post.carries || person.carries || null
     animatePed(ped, data.npcs, action, dt, 0, entry.phase)
   }
   if (state.frame % 60 === 0) publish()
