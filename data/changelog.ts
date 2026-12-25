@@ -33,6 +33,7 @@ export const CHANGELOG: readonly ChangeDay[] = [
   {
     date: "2026-12-25",
     changes: [
+      { kind: "fix", text: "Old saves can get back on the road by the stadium. The gold line steers around the tailgate, and the map lists red smoke races first.", open: "world" },
       { kind: "new", text: "Downtown has a street life: a greenmarket on Montague, shops along the bottoms of the towers, a dog run, a square with a record for a fountain, and a garage dressed as a cassette. Its spools turn while your radio plays.", open: "world" },
       { kind: "new", text: "Sundown Pictures shows a film on the wall on Smith after dark. It stars Marni. Bring a chair or borrow one.", open: "world" },
       { kind: "new", text: "Red Hook is a working waterfront again: a freighter at the dock, brick stores, food trucks, a farm, a ball field, and ten silos that light up to whatever you have on the radio. There are benches.", open: "world" },

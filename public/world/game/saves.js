@@ -8,6 +8,8 @@ import { resetInput } from '../engine/input.js'
 import { cam, getCameraMode, updateCamera } from '../engine/camera.js'
 import { applyGrade } from '../engine/render.js'
 import { resolveCircle } from '../engine/physics.js'
+import { waysOn } from './route.js'
+import { trafficBodiesOverlap, trafficEnvelope } from './traffic-core.js'
 import { player, teleportPlayer, restoreLoftSurface, spawnVehicle, enterVehicle } from './player.js'
 import { missionSnapshot, restoreMissionProgress, focusFirstMission } from './missions.js'
 import { dismissDialogue } from './dialogue.js'
@@ -158,12 +160,33 @@ export function saveSlots() {
   })
 }
 
-function safePose(pose, radius = 0.45) {
+export function restoreSavedPose({ player: pose, vehicle }) {
+  const radius = vehicle ? 2 : 0.45
   const collision = deps.collision || deps.world?.collision
   if (!collision) return pose
   const resolved = resolveCircle(collision, pose.x, pose.z, radius, 14)
-  if (!Number.isFinite(resolved.x) || !Number.isFinite(resolved.z) || Math.hypot(resolved.x - pose.x, resolved.z - pose.z) > 12) return data.world.spawn
-  return { ...pose, x: resolved.x, z: resolved.z }
+  if (Math.hypot(resolved.x - pose.x, resolved.z - pose.z) <= 12 &&
+      (!vehicle || !resolved.hit || !resolveCircle(collision, resolved.x, resolved.z, radius - .01, 1).hit)) {
+    return { ...pose, x: resolved.x, z: resolved.z }
+  }
+  // A new building or a row of tables can trap an older save between
+  // solids even after push-out. Try the nearest road facing along it.
+  if (vehicle && deps.world?.graph?.segments) {
+    const body = trafficEnvelope(data.vehicles.archetypes, [vehicle.archetype])
+    const clearance = Math.max(radius, Math.hypot(body.length, body.width) / 2)
+    const own = vehicle.sourceId && deps.vehicles?.find(ride => !ride.occupied && ride.id === vehicle.sourceId && ride.archetypeId === vehicle.archetype)
+    for (const { x, z, s } of waysOn(deps.world.graph.segments, pose)) {
+      const along = (x - s.ax) * s.dirX + (z - s.az) * s.dirZ
+      for (const shift of [0, 7, -7, 14, -14]) {
+        if (along + shift < 0 || along + shift > s.length) continue
+        const spot = { x: x + shift * s.dirX, z: z + shift * s.dirZ, yaw: Math.atan2(s.dirX, s.dirZ) }
+        if (resolveCircle(collision, spot.x, spot.z, clearance, 1).hit) continue
+        if (deps.vehicles?.some(ride => ride !== own && trafficBodiesOverlap({ ...spot, ...body }, ride))) continue
+        return spot
+      }
+    }
+  }
+  return data.world.spawn
 }
 
 /** Loading can change only the floor. Reset the old spring and head bob
@@ -209,7 +232,7 @@ export function loadGame(slot = 'auto') {
   restorePrintProgress(save.printing)
   const { loftSurface, x, z, yaw, loftRoute } = save.player
   const landed = loftSurface && restoreLoftSurface(loftSurface, x, z, yaw, loftRoute)
-  const pose = landed ? save.player : safePose(save.player, save.vehicle ? 2 : 0.45)
+  const pose = landed ? save.player : restoreSavedPose(save)
   if (!landed) teleportPlayer(pose.x, pose.z, pose.yaw)
   state.time = save.playSeconds
   // The clock just moved; drop feel cooldowns and sways from the session before.
