@@ -6,7 +6,7 @@ const hardware = {
   'borough-gp': ['wheel', 'road', 'slope'],
   overtime: ['ball', 'pitch', 'arch'],
   'block-party-brawl': ['solo', 'sound', 'steps'],
-  dockyard: ['keys', 'sail', 'curve'],
+  dockyard: ['pads', 'metro', 'curve'],
   'signal-lost': ['sticks', 'signal', 'spines'],
   'dead-wax': ['mix', 'vinyl', 'sweep'],
 }

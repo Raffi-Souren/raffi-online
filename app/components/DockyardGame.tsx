@@ -925,7 +925,9 @@ export default function DockyardGame() {
           justifyContent: "space-between",
           gap: 10,
           flexWrap: "wrap",
-          padding: "9px 12px",
+          // Leave room for the cabinet's return button and both rows of
+          // orders in landscape. Keep Pause and the orders full size.
+          padding: sideOrders ? "2px 12px" : "9px 12px",
           borderBottom: "2px solid #a99558",
           background: "#16373e",
           flexShrink: 0,
@@ -979,7 +981,7 @@ export default function DockyardGame() {
           flexWrap: "wrap",
           gap: "8px 20px",
           alignItems: "center",
-          padding: "8px 12px",
+          padding: sideOrders ? "4px 12px" : "8px 12px",
           background: "#21454a",
           flexShrink: 0,
         }}

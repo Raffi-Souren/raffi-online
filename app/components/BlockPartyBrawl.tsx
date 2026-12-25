@@ -366,7 +366,7 @@ export default function BlockPartyBrawl() {
       <div style={{ position: "relative", gridColumn: 2, gridRow: 2, flex: "1 1 auto", minHeight: 100, overflow: "hidden" }}>
         <canvas
           ref={canvasRef}
-          aria-label="A side-scrolling Lower East Side street with a headphone-wearing hero and speaker robots"
+          aria-label="A street brawl on Fulton Street. Move Raf between lanes to dodge rival crews and reach the rooftop."
           style={{ position: "absolute", inset: 0, width: "100%", height: "100%" }}
         />
         <div
@@ -408,7 +408,7 @@ export default function BlockPartyBrawl() {
               {hud.wave + 1}/{BRAWL_WAVES.length} · {BRAWL_WAVES[hud.wave]}
             </strong>
             <div>
-              {hud.enemies} speakers left · {hud.score.toLocaleString()} pts
+              {hud.enemies} {hud.enemies === 1 ? "rival" : "rivals"} left · {hud.score.toLocaleString()} pts
             </div>
           </div>
         </div>
@@ -467,12 +467,12 @@ export default function BlockPartyBrawl() {
               </h2>
               <p style={{ fontSize: 13, margin: "0 0 15px", lineHeight: 1.5 }}>
                 {status === "ready"
-                  ? "Rogue speakers stole the sound system. Clear five blocks and bring the music home."
+                  ? "Five crews stand between Raf and the rooftop decks. Sidestep Zip’s jab, jump Tempo’s sweep and take on Sunny for the last set."
                   : status === "paused"
-                    ? "The neighborhood can wait a minute."
+                    ? "Step out of the lit lane before the hit. Jump when Gantry raises both fists."
                     : status === "won"
                       ? `All five blocks cleared. ${hud.score.toLocaleString()} points. The party is back.`
-                      : `${hud.score.toLocaleString()} points. Watch for the warning rings, then jump or dodge.`}
+                      : `${hud.score.toLocaleString()} points. Watch the pavement light up, then jump or dodge.`}
               </p>
               {status === "ready" && (
                 <HowToPlay
@@ -496,11 +496,11 @@ export default function BlockPartyBrawl() {
                       </div>
                     </>
                   )}
-                  <div>Jump + punch for a kick. {touch ? "Dodge the" : "Avoid"} warning rings.</div>
+                  <div>Jump + punch for a kick. Step out of the lit lane to dodge.</div>
                   <div>Grab health drops. Follow the arrows between blocks.</div>
                   <div>
                     {touch
-                      ? "Hold Punch for combos. Choose stick or arrows below; pause anytime to switch."
+                      ? "Hold Punch for combos. Choose stick or arrows below. Pause to switch."
                       : "Hold J for punch combos. Esc pauses; R restarts."}
                   </div>
                 </HowToPlay>
@@ -558,7 +558,7 @@ export default function BlockPartyBrawl() {
             {controlButton("jump", "Jump", <ArrowUp size={20} />, "#817087")}
             {controlButton("attack", "Punch", <Zap size={20} />, "#a65e7b")}
           </div>
-          <span style={{ textAlign: "right", fontSize: 10, color: "#d8ceda" }}>
+          <span style={{ textAlign: "right", fontSize: 11, color: "#d8ceda" }}>
             {hud.dodge > 0 ? "Dodge recharging…" : "Dodge ready"}
           </span>
         </div>

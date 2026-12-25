@@ -39,6 +39,8 @@ export const CHANGELOG: readonly ChangeDay[] = [
       { kind: "new", text: "The old dock railroad shows through the stones in Red Hook. On Yard Run, trust the rails: they lead from one stop to the next.", open: "world" },
       { kind: "new", text: "It’s match day every day in the Stadium District: a beer garden, a gate you can see the pitch through, scarves on the fence and murals round the ground.", open: "world" },
       { kind: "new", text: "The shops look like themselves now. The barber’s has a face and a flat top, the thrift store hangs a coat the size of a van, Casa Estrella has its patio and a wall of cards with Marni on one, and Atlantic Terminal’s clock is right.", open: "world" },
+      { kind: "tweak", text: "Stoop Fighter has a four-match Arcade ladder. Pick a fighter, size up the next rival and work up to the final. Stripes and Roar have new faces and all twelve have new fight gear.", open: "world" },
+      { kind: "new", text: "At Willow Place Arcade, pick one of 12 Stoop Fighters, shuffle in and land a knockout. Try Super Mash Bros, Pocket Prizes, the Five Borough Cup, new Block Party rivals, coffee in Dead Wax and survival in Alien vs Predator.", open: "world" },
       { kind: "new", text: "The arcade bar pours. Three beers, three wines and an egg cream, each beer and wine named for a machine. Take a sip, or carry the glass over and set it by the screen.", open: "world" },
       { kind: "new", text: "Raffi’s front door has a second way out: straight across the street to the arcade bar.", open: "room" },
       { kind: "new", text: "Dre is in at Fresh Line Barbers and Pilar has the counter at Atlantic Ave Thrift. Both have opinions.", open: "world" },

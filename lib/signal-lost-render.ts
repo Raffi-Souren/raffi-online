@@ -1,4 +1,6 @@
-import { SIGNAL_EXIT, SIGNAL_WAVES, SIGNAL_MAP, signalRay, type SignalState } from "./signal-lost"
+import { SIGNAL_EXIT, SIGNAL_WAVES, SIGNAL_MAP, signalChargeSeconds, signalRay, type SignalState } from "./signal-lost"
+import { createHunterArt, hunterFrame, HUNTER_W, HUNTER_H } from "./signal-lost-hunters"
+import { drawBlaster, paintBlaster } from "./signal-lost-blaster"
 
 function surface(w: number, h: number) {
   const canvas = document.createElement("canvas")
@@ -45,46 +47,6 @@ export function createSignalArt() {
   steel.ctx.fillText("GROUND FLOOR", 18, 105)
   steel.ctx.fillStyle = "#8ec9bb"
   steel.ctx.fillRect(96, 116, 10, 4)
-  const drone = (charging: boolean, hit: boolean) => {
-    const { canvas, ctx } = surface(80, 112)
-    ctx.fillStyle = "rgba(0,0,0,.35)"
-    ctx.beginPath()
-    ctx.ellipse(40, 102, 29, 7, 0, 0, Math.PI * 2)
-    ctx.fill()
-    ctx.fillStyle = "#475b63"
-    ctx.fillRect(15, 20, 50, 72)
-    ctx.fillStyle = hit ? "#e6dcc3" : "#a79778"
-    ctx.fillRect(12, 18, 51, 4)
-    ctx.fillRect(12, 18, 4, 74)
-    ctx.fillStyle = "#22353e"
-    ctx.fillRect(20, 25, 38, 61)
-    for (const [y, r] of [
-      [43, 12],
-      [70, 10],
-    ]) {
-      ctx.fillStyle = "#101d27"
-      ctx.beginPath()
-      ctx.arc(40, y, r + 3, 0, Math.PI * 2)
-      ctx.fill()
-      ctx.strokeStyle = charging ? "#f5b16e" : "#9bafb0"
-      ctx.lineWidth = 3
-      ctx.beginPath()
-      ctx.arc(40, y, r, 0, Math.PI * 2)
-      ctx.stroke()
-      ctx.fillStyle = charging ? "#ffd187" : "#455c63"
-      ctx.beginPath()
-      ctx.arc(40, y, r * 0.43, 0, Math.PI * 2)
-      ctx.fill()
-    }
-    ctx.fillStyle = "#87918b"
-    ctx.fillRect(38, 2, 3, 15)
-    ctx.fillStyle = charging ? "#ffd187" : "#91c7b7"
-    ctx.fillRect(35, 0, 9, 7)
-    ctx.fillStyle = "#2c3b41"
-    ctx.fillRect(19, 89, 9, 10)
-    ctx.fillRect(52, 89, 9, 10)
-    return canvas
-  }
   const tape = surface(64, 48)
   tape.ctx.fillStyle = "#e1bd72"
   tape.ctx.fillRect(4, 4, 56, 38)
@@ -127,7 +89,8 @@ export function createSignalArt() {
   return {
     tape: tape.canvas,
     walls: [brick.canvas, steel.canvas],
-    drone: [drone(false, false), drone(true, false), drone(false, true)],
+    hunters: createHunterArt(),
+    blaster: [paintBlaster(false), paintBlaster(true)],
     pack: pack.canvas,
     bolt: bolt.canvas,
     exit: exit.canvas,
@@ -198,19 +161,17 @@ export function renderSignal(ctx: CanvasRenderingContext2D, s: SignalState, art:
     ctx.fillStyle = `rgba(9,18,26,${Math.min(0.87, distance * 0.046 + ray.side * 0.14)})`
     ctx.fillRect(x, top, step, height)
   }
-  const sprites: { x: number; y: number; height: number; art: HTMLCanvasElement; lift?: number }[] = [
+  const sprites: { x: number; y: number; height: number; art: HTMLCanvasElement; lift?: number; frame?: ReturnType<typeof hunterFrame> }[] = [
     ...s.enemies
       .filter((e) => e.hp > 0)
-      .map((e) => ({
-        x: e.x,
-        y: e.y,
-        height: e.elite ? 1.8 : 1.35,
-        art: art.drone[e.hit > 0 ? 2 : e.charge > 0 ? 1 : 0],
-      })),
+      .map((e) => {
+        const frame = hunterFrame(e, s.time)
+        return { x: e.x, y: e.y, height: frame.height, art: art.hunters, frame }
+      }),
     ...s.secrets.filter((p) => !p.found).map((p) => ({ x: p.x, y: p.y, height: 0.5, art: art.tape })),
     ...s.pickups.filter((p) => p.active).map((p) => ({ x: p.x, y: p.y, height: 0.55, art: art.pack })),
     ...s.bolts.map((b) => ({ x: b.x, y: b.y, height: 0.32, art: art.bolt, lift: 0.75 })),
-    ...(s.wave === SIGNAL_WAVES && s.enemies.every((e) => e.hp <= 0)
+    ...(s.mode === "campaign" && s.wave === SIGNAL_WAVES && s.enemies.every((e) => e.hp <= 0)
       ? [{ ...SIGNAL_EXIT, height: 2, art: art.exit }]
       : []),
   ].sort((a, b) => Math.hypot(b.x - s.x, b.y - s.y) - Math.hypot(a.x - s.x, a.y - s.y))
@@ -219,67 +180,28 @@ export function renderSignal(ctx: CanvasRenderingContext2D, s: SignalState, art:
       dy = sprite.y - s.y,
       z = dx * cos + dy * sin
     if (z < 0.1) continue
+    const sw = sprite.frame ? HUNTER_W : sprite.art.width, sh = sprite.frame ? HUNTER_H : sprite.art.height
+    const sx = sprite.frame ? sprite.frame.column * sw : 0, sy = sprite.frame ? sprite.frame.row * sh : 0
     const height = (projection * sprite.height) / z,
-      width = (height * sprite.art.width) / sprite.art.height
+      width = (height * sw) / sh
     const left = w / 2 + ((-dx * sin + dy * cos) * projection) / z - width / 2
     const top = horizon + (projection * (1.1 - (sprite.lift || 0))) / z - height
-    for (let x = Math.max(0, Math.floor(left / step) * step); x < Math.min(w, left + width); x += step) {
-      if (z >= depth[Math.floor(x / step)]) continue
-      const sx = Math.max(0, Math.min(sprite.art.width - 1, ((x - left) / width) * sprite.art.width))
-      ctx.drawImage(
-        sprite.art,
-        sx,
-        0,
-        Math.max(0.1, (step / width) * sprite.art.width),
-        sprite.art.height,
-        x,
-        top,
-        step,
-        height,
-      )
+    // A continuous visible run takes one blit, while a doorway still clips
+    // the hunter at exactly the same two-pixel columns as the wall rays.
+    const right = Math.min(w, left + width)
+    let x = Math.max(0, Math.floor(left / step) * step)
+    while (x < right) {
+      if (z >= depth[x / step]) {
+        x += step
+        continue
+      }
+      const start = Math.max(x, left)
+      do { x += step } while (x < right && z < depth[x / step])
+      const span = Math.min(x, right) - start
+      ctx.drawImage(sprite.art, sx + (start - left) / width * sw, sy, span / width * sw, sh, start, top, span, height)
     }
   }
-  const gunScale = Math.min(w / 760, h / 500),
-    recoil = s.shot > 0 ? 12 : 0
-  ctx.save()
-  ctx.translate(w / 2 + 54 * gunScale, h + recoil + bob)
-  ctx.scale(gunScale, gunScale)
-  ctx.fillStyle = "#3d4140"
-  ctx.beginPath()
-  ctx.moveTo(-75, 0)
-  ctx.lineTo(-55, -105)
-  ctx.lineTo(30, -118)
-  ctx.lineTo(103, 0)
-  ctx.fill()
-  ctx.fillStyle = "#a57e58"
-  ctx.fillRect(-15, -64, 53, 88)
-  ctx.fillStyle = "#75898b"
-  ctx.beginPath()
-  ctx.moveTo(-62, -63)
-  ctx.lineTo(-49, -147)
-  ctx.lineTo(-14, -166)
-  ctx.lineTo(30, -123)
-  ctx.lineTo(31, -61)
-  ctx.fill()
-  ctx.fillStyle = "#263b46"
-  ctx.fillRect(-44, -139, 44, 60)
-  ctx.fillStyle = s.overheated ? "#e8a079" : "#a9d8d0"
-  for (let i = 0; i < 4; i++) ctx.fillRect(-39, -123 + i * 11, 33, 5)
-  ctx.fillStyle = "#152a37"
-  ctx.fillRect(-39, -172, 23, 37)
-  ctx.strokeStyle = "#bdc4b0"
-  ctx.lineWidth = 3
-  ctx.strokeRect(-39, -172, 23, 21)
-  if (s.shot > 0) {
-    ctx.fillStyle = "#d4fff1"
-    ctx.beginPath()
-    ctx.moveTo(-26, -217)
-    ctx.lineTo(-5, -178)
-    ctx.lineTo(-26, -158)
-    ctx.lineTo(-51, -180)
-    ctx.fill()
-  }
-  ctx.restore()
+  drawBlaster(ctx, art.blaster[s.overheated ? 1 : 0], s.shot, bob)
   ctx.strokeStyle = s.hit > 0 ? "#edc777" : "rgba(233,240,223,.85)"
   ctx.lineWidth = 1.5
   ctx.beginPath()
@@ -297,6 +219,35 @@ export function renderSignal(ctx: CanvasRenderingContext2D, s: SignalState, art:
     ctx.fillStyle = `rgba(191,77,49,${s.hurt * 0.8})`
     ctx.fillRect(0, 0, w, h)
   }
+  // Point toward an off-screen windup. A red chevron marks the bearing of
+  // a hit, even if the attacker has since moved or the player has turned.
+  function bearing(angle: number, color: string, size: number) {
+    ctx.save()
+    ctx.translate(w / 2, horizon)
+    ctx.rotate(angle - s.angle)
+    ctx.translate(0, -Math.min(w, h) * .17)
+    ctx.scale(size, size)
+    ctx.fillStyle = color
+    ctx.strokeStyle = "#131120"
+    ctx.lineWidth = 3
+    ctx.beginPath()
+    ctx.moveTo(0, -10)
+    ctx.lineTo(11, 4)
+    ctx.lineTo(0, 0)
+    ctx.lineTo(-11, 4)
+    ctx.closePath()
+    ctx.stroke()
+    ctx.fill()
+    ctx.restore()
+  }
+  for (const e of s.enemies) {
+    if (e.hp <= 0 || !e.charge) continue
+    const angle = Math.atan2(e.y - s.y, e.x - s.x)
+    if (Math.cos(angle - s.angle) < Math.cos(Math.atan(w / 2 / projection))) {
+      bearing(angle, "#ffce55", .8 + .4 * e.charge / signalChargeSeconds(e))
+    }
+  }
+  if (s.hurt && s.impactFrom !== undefined) bearing(s.impactFrom, "#ff7360", 1.15)
   const vignette = ctx.createRadialGradient(w / 2, h / 2, h * 0.15, w / 2, h / 2, w * 0.65)
   vignette.addColorStop(0, "transparent")
   vignette.addColorStop(1, "rgba(4,12,20,.6)")
@@ -315,11 +266,12 @@ export function renderSignal(ctx: CanvasRenderingContext2D, s: SignalState, art:
     }
   for (const e of s.enemies)
     if (e.hp > 0) {
-      ctx.fillStyle = "#db9674"
-      ctx.fillRect(ox + e.x * unit - 1.5, oy + e.y * unit - 1.5, 3, 3)
+      const size = e.elite ? 5 : 3
+      ctx.fillStyle = e.charge > 0 ? "#ffcf44" : e.elite ? "#ff6268" : "#db9674"
+      ctx.fillRect(ox + e.x * unit - size / 2, oy + e.y * unit - size / 2, size, size)
     }
   ctx.fillStyle = "#b6debd"
-  ctx.fillRect(ox + SIGNAL_EXIT.x * unit - 2, oy + SIGNAL_EXIT.y * unit - 2, 4, 4)
+  if (s.mode === "campaign") ctx.fillRect(ox + SIGNAL_EXIT.x * unit - 2, oy + SIGNAL_EXIT.y * unit - 2, 4, 4)
   ctx.fillStyle = "#ead59b"
   ctx.beginPath()
   ctx.arc(ox + s.x * unit, oy + s.y * unit, 2.5, 0, Math.PI * 2)

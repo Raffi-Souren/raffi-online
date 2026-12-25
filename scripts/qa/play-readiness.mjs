@@ -67,8 +67,8 @@ const TARGETS = [
   { id: "borough-gp", arcade: true, card: "Borough Grand Prix", start: /^(Start|Start race|Race Tess)$/, action: /^Gas$/ },
   { id: "overtime", arcade: true, card: "Overtime", start: /^Kick off$/, action: /^Jump$/ },
   { id: "block-party-brawl", arcade: true, card: "Block Party Brawl", start: /^Hit the street$/, action: /^Punch$/ },
-  { id: "dockyard", arcade: true, card: "Dockyard", start: /^Open the dock$/ },
-  { id: "signal-lost", arcade: true, card: "Signal Lost", start: /^Enter the substation$/, action: /Fire/ },
+  { id: "dockyard", arcade: true, card: "Super Mash Bros", start: /^Open the dock$/ },
+  { id: "signal-lost", arcade: true, card: "Alien vs Predator", start: /^Enter the substation$/, action: /Fire/ },
   { id: "dead-wax", arcade: true, card: "Dead Wax", start: /^Start a run$/, action: /^Fire$/, skipStory: true },
   { id: "world", open: "/?app=world", world: true },
 ].filter((t) => !ONLY || ONLY.includes(t.id))
@@ -174,6 +174,7 @@ async function runGame(page, cdp, profileName, target, touch, result) {
     }
     if (target.arcade) await activate("Arcade")
     await activate(`Play ${target.card}`)
+    if (target.id === "dockyard") await activate("Play Dockyard")
   } else {
     await page.goto(`${BASE}${target.open}`, { waitUntil: "networkidle" })
   }

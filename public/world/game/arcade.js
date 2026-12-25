@@ -37,11 +37,12 @@ function paintIcon(c, id) {
       c.fillRect(-10, 0, 20, 10)
       break
     case 'dockyard':
-      for (const x of [-36, 3]) c.strokeRect(x, -17, 33, 19)
-      c.strokeRect(-16, -42, 33, 19)
-      c.beginPath()
-      c.moveTo(-60, 9); c.lineTo(60, 9); c.lineTo(38, 37); c.lineTo(-45, 37)
-      c.fill()
+      for (const x of [-34, 34]) {
+        circle(x, -3, 25)
+        circle(x, -3, 6)
+      }
+      c.fillRect(-47, 32, 94, 4)
+      c.fillRect(9, 27, 12, 15)
       break
     case 'signal-lost':
       for (let i = -5; i <= 5; i++) {

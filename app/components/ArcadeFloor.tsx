@@ -1,21 +1,26 @@
 "use client"
 
-import { Fragment, useCallback, useEffect, useRef, useState, type MutableRefObject } from "react"
-import { Anchor, ArrowLeft, ArrowRight, Beer, CupSoda, Disc3, DoorOpen, Flag, GlassWater, Goal, List, RadioTower, RotateCcw, Speaker, Wine, X } from "lucide-react"
+import { Fragment, lazy, Suspense, useCallback, useEffect, useRef, useState, type MutableRefObject } from "react"
+import { ArrowLeft, ArrowRight, Beer, Crosshair, CupSoda, Disc3, DoorOpen, Flag, Gift, GlassWater, Goal, List, RotateCcw, Sparkles, Swords, Wine, X, Zap } from "lucide-react"
 import { ARCADE } from "@/public/world/game/arcade-core"
 import { DRINKS, SIPS, countAfter, drinkById, pourFor, readGlass } from "@/public/arcade/drinks"
 import { cabinetBest, floorReady, signCabinet, type CabinetBest } from "@/lib/arcade-engine"
 import { isBarCue, makeBarSound } from "@/lib/bar-sound"
 import { useAudio } from "../context/AudioContext"
 import { isArcadeId, type ArcadeEntry, type ArcadeId } from "./WorldArcade"
+import type { Bank } from "@/lib/pocket-prizes-engine"
 import styles from "./ArcadeFloor.module.css"
+
+const PocketPrizes = lazy(() => import("./PocketPrizes"))
+const StoopFighter = lazy(() => import("./StoopFighter"))
+type Extra = { game: "prizes"; bank: Bank } | { game: "stoop" }
 
 const symbols = {
   "borough-gp": { Symbol: Flag, short: "Borough" },
   overtime: { Symbol: Goal, short: "Overtime" },
-  "block-party-brawl": { Symbol: Speaker, short: "Brawl" },
-  dockyard: { Symbol: Anchor, short: "Dockyard" },
-  "signal-lost": { Symbol: RadioTower, short: "Signal" },
+  "block-party-brawl": { Symbol: Zap, short: "Brawl" },
+  dockyard: { Symbol: Sparkles, short: "Mash" },
+  "signal-lost": { Symbol: Crosshair, short: "Alien" },
   "dead-wax": { Symbol: Disc3, short: "Dead Wax" },
 }
 const pours: Record<string, typeof Beer> = { beer: Beer, wine: Wine, soft: CupSoda, water: GlassWater }
@@ -35,7 +40,9 @@ interface FloorProps {
 }
 
 function readRecords() {
-  return ARCADE.map(({ id }) => cabinetBest(id)).filter((r): r is CabinetBest => r !== null)
+  // Dockyard still owns its mission times, even though it shares Mash's slot.
+  return ARCADE.filter(({ id }) => id !== "dockyard")
+    .map(({ id }) => cabinetBest(id)).filter((r): r is CabinetBest => r !== null)
 }
 
 function Signature({ name, record, refresh }: { name: string; record: CabinetBest; refresh: () => void }) {
@@ -68,6 +75,9 @@ export default function ArcadeFloor({ active, entry, tab, onPlay }: FloorProps) 
   const [attempt, setAttempt] = useState(0)
   const [selected, setSelected] = useState<ArcadeId | "bar">(entry.cabinet ?? "borough-gp")
   const [directory, setDirectory] = useState(false)
+  const [extra, setExtra] = useState<Extra | null>(null)
+  const opener = useRef<HTMLButtonElement | null>(null)
+  const closeExtra = useCallback(() => setExtra(null), [])
   const [zooming, setZooming] = useState(false)
   const [records, setRecords] = useState<CabinetBest[]>([])
   const [pick, setPick] = useState(0)
@@ -78,7 +88,7 @@ export default function ArcadeFloor({ active, entry, tab, onPlay }: FloorProps) 
   const [pouring, setPouring] = useState(false)
   const { volume } = useAudio()
   const sound = useRef<ReturnType<typeof makeBarSound>>()
-  const onFloor = active && !directory
+  const onFloor = active && !directory && !extra
   useEffect(() => {
     if (!onFloor || mountRoom) return
     // A quick choice cancels the second WebGL context. Don't wait on the
@@ -131,6 +141,9 @@ export default function ArcadeFloor({ active, entry, tab, onPlay }: FloorProps) 
       if (e.origin !== location.origin || !frame.current || e.source !== frame.current.contentWindow ||
           e.data?.type !== "willow:room") return
       const { action, value } = e.data
+      if (action === "prizes" && status === "ready" && onFloor && (value === 0 || value === 1)) {
+        setExtra({ game: "prizes", bank: value })
+      }
       if (action === "zoom") setZooming(value === true)
       if (action === "fallback") {
         setZooming(false)
@@ -176,6 +189,12 @@ export default function ArcadeFloor({ active, entry, tab, onPlay }: FloorProps) 
     if (onFloor && status === "ready") frame.current?.focus({ preventScroll: true })
   }, [post, onFloor, status])
 
+  useEffect(() => {
+    if (extra || !active || !opener.current) return
+    opener.current.focus({ preventScroll: true })
+    opener.current = null
+  }, [active, extra])
+
   const list = directory || status === "fallback"
   function play(id: ArcadeId) {
     if (status !== "ready") return onPlay(id)
@@ -201,8 +220,8 @@ export default function ArcadeFloor({ active, entry, tab, onPlay }: FloorProps) 
     if (here) hold({ ...here, at: id })
     post("carry", id)
   }
-  return (
-    <section className={styles.room} data-zoom={zooming} aria-label="Willow Place Arcade Bar"
+  const floor = (
+    <section className={styles.room} data-zoom={zooming} aria-label="Willow Place Arcade Bar" aria-hidden={!!extra}
       onKeyDown={e => {
         if (directory && e.key === "Escape") {
           e.stopPropagation()
@@ -211,7 +230,7 @@ export default function ArcadeFloor({ active, entry, tab, onPlay }: FloorProps) 
       }}>
       {mountRoom && status !== "fallback" &&
         <iframe key={attempt} ref={frame} title="Walk around Willow Place Arcade Bar"
-          src={`/arcade/index.html?${query}`} aria-hidden={directory} tabIndex={directory ? -1 : 0}
+          src={`/arcade/index.html?${query}`} aria-hidden={directory || !!extra} tabIndex={directory || extra ? -1 : 0}
           onLoad={() => post("active", onFloor)} allow="autoplay"
           onError={() => setStatus("fallback")} />}
       {!list && status === "loading" &&
@@ -291,13 +310,21 @@ export default function ArcadeFloor({ active, entry, tab, onPlay }: FloorProps) 
       <div className={list ? styles.directory : styles.strip}>
         {list && <header>
           <h2>Willow Place Arcade Bar</h2>
-          <p>{status === "fallback" ? "The 3D room couldn’t open. Every game is still here." : "Six machines · Free play"}</p>
+          <p>{status === "fallback" ? "The 3D room couldn’t open. Every game is still here." : "Six machines · Two extras · Free play"}</p>
           {records.length > 0 && <p>Sign your personal best to put your initials on the cabinet. Signatures stay on this device.</p>}
           {status === "fallback" &&
             <button onClick={() => { hold(null); setKept(null); setAttempt(n => n + 1); setDirectory(false); setStatus("loading") }}>
               <RotateCcw /> Retry 3D
             </button>}
         </header>}
+        {list && <div className={styles.extras} role="group" aria-label="Arcade extras">
+          <button onClick={e => { opener.current = e.currentTarget; setExtra({ game: "prizes", bank: 0 }) }}>
+            <Gift aria-hidden="true" /> Pocket Prizes
+          </button>
+          <button onClick={e => { opener.current = e.currentTarget; setExtra({ game: "stoop" }) }}>
+            <Swords aria-hidden="true" /> Stoop Fighter
+          </button>
+        </div>}
         {atBar && !list && status === "ready" ? DRINKS.map(({ id, name, short, kind, style, color }) => {
           const Symbol = pours[kind]
           return <button key={id} title={`${name} · ${style}`} aria-label={`Order ${name}, ${style}`} data-drink-kind={kind}
@@ -323,4 +350,17 @@ export default function ArcadeFloor({ active, entry, tab, onPlay }: FloorProps) 
       </div>
     </section>
   )
+  return <>
+    {floor}
+    {extra && <Suspense fallback={
+      <div className={styles.loading}>
+        <span role="status">Loading {extra.game === "prizes" ? "Pocket Prizes" : "Stoop Fighter"}…</span>
+        <button onClick={closeExtra}>Cancel</button>
+      </div>
+    }>
+      {extra.game === "prizes"
+        ? <PocketPrizes active={active} initialBank={extra.bank} onClose={closeExtra} />
+        : <StoopFighter active={active} onClose={closeExtra} />}
+    </Suspense>}
+  </>
 }
