@@ -31,6 +31,19 @@ export const CHANGE_KINDS: Record<ChangeKind, { mark: string; label: string }> =
 
 export const CHANGELOG: readonly ChangeDay[] = [
   {
+    date: "2026-12-25",
+    changes: [
+      { kind: "new", text: "The arcade bar pours. Three beers, three wines and an egg cream, each beer and wine named for a machine. Take a sip, or carry the glass over and set it by the screen.", open: "world" },
+      { kind: "new", text: "Raffi’s front door has a second way out: straight across the street to the arcade bar.", open: "room" },
+      { kind: "new", text: "Dre is in at Fresh Line Barbers and Pilar has the counter at Atlantic Ave Thrift. Both have opinions.", open: "world" },
+      { kind: "tweak", text: "A game you start on the arcade floor now hands you back to that machine. Back to city sits right beside it.", open: "world" },
+      { kind: "tweak", text: "On phones, the arcade’s start cards talk about the stick and the buttons, and Borough Grand Prix opens at its title when you hold the phone sideways.", open: "world" },
+      { kind: "fix", text: "On a computer, job briefings are back in the full box at the foot of the screen, with a Continue button you can read.", open: "world" },
+      { kind: "fix", text: "No more black shape that could bloom over a street on the higher graphics settings.", open: "world" },
+      { kind: "fix", text: "The camera ducks under the lights outside Sunrise Deli and its neighbors, so nothing crosses your view at the door.", open: "world" },
+    ],
+  },
+  {
     date: "2026-12-24",
     changes: [
       { kind: "fix", text: "On Bedford, dancers find the beat again after a bump. Walk around the decks and speakers, or step up from the street to DJ an encore.", open: "world" },

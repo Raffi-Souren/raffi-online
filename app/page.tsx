@@ -128,6 +128,7 @@ export default function Home() {
   const [worldLaunched, setWorldLaunched] = useState(false)
   const [worldFromWindow, setWorldFromWindow] = useState(false)
   const [hicksRequest, setHicksRequest] = useState(0)
+  const [arcadeRequest, setArcadeRequest] = useState(0)
   const [firstCard, setFirstCard] = useState<LectureId>()
   const [cardRequest, setCardRequest] = useState<{ id: LectureId }>()
   const [worldCheatRequest, setWorldCheatRequest] = useState<{ id: number; code: string | null } | null>(null)
@@ -405,6 +406,7 @@ export default function Home() {
             cardRequest={cardRequest}
             fromWindow={worldFromWindow}
             hicksRequest={hicksRequest}
+            arcadeRequest={arcadeRequest}
             inRoom={inRoom}
             onOpenApartment={() => zoomOut("world")}
             isOpen={openWindows.world}
@@ -523,6 +525,10 @@ export default function Home() {
     if (to === "desktop") return
     if (to === "hicks") {
       setHicksRequest(id => id + 1)
+      return openWindow("world")
+    }
+    if (to === "arcade") {
+      setArcadeRequest(id => id + 1)
       return openWindow("world")
     }
     if (to === "scores") return openScores()

@@ -1,8 +1,9 @@
 "use client"
 
 import dynamic from "next/dynamic"
-import { useEffect, useRef } from "react"
+import { useEffect, useRef, type MutableRefObject } from "react"
 import type { SprintChallenge, SprintResult } from "@/lib/kart-race"
+import type { BarTab } from "./ArcadeFloor"
 
 const ArcadeFloor = dynamic(() => import("./ArcadeFloor"), { ssr: false })
 
@@ -29,14 +30,18 @@ interface WorldArcadeProps {
   active: boolean
   entry: ArcadeEntry
   game: ArcadeId | "menu"
+  /** Your glass and your count at the bar, kept while a game is on. */
+  tab: MutableRefObject<BarTab>
   onPlay: (id: ArcadeId) => void
   /** Tess's challenge from the city, when the race was asked for there. */
   raceChallenge?: SprintChallenge | null
   onRaceResult?: (result: SprintResult) => void
   onExit?: () => void
+  /** Where that way out leads: the street, or the floor this game was started from. */
+  exitLabel?: string
 }
 
-export default function WorldArcade({ active, entry, game, onPlay, raceChallenge = null, onRaceResult, onExit }: WorldArcadeProps) {
+export default function WorldArcade({ active, entry, game, tab, onPlay, raceChallenge = null, onRaceResult, onExit, exitLabel }: WorldArcadeProps) {
   const surface = useRef<HTMLDivElement>(null)
   useEffect(() => {
     surface.current?.focus({ preventScroll: true })
@@ -48,8 +53,8 @@ export default function WorldArcade({ active, entry, game, onPlay, raceChallenge
       display: "flex", flexDirection: "column", flex: "1 1 auto", minHeight: 0,
       position: "relative", overflowY: "auto", outline: "none", background: "#10171d", color: "#f9f2df",
     }}>
-      {game === "borough-gp" ? <Kart challenge={raceChallenge} onResult={onRaceResult} onExit={onExit} /> : Game ? <Game /> : (
-        <ArcadeFloor active={active} entry={entry} onPlay={onPlay} />
+      {game === "borough-gp" ? <Kart challenge={raceChallenge} onResult={onRaceResult} onExit={onExit} exitLabel={exitLabel} /> : Game ? <Game /> : (
+        <ArcadeFloor active={active} entry={entry} tab={tab} onPlay={onPlay} />
       )}
     </div>
   )

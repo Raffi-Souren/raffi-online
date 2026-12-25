@@ -2,10 +2,11 @@
 
 import { type RefObject, useCallback, useEffect, useRef, useState } from "react"
 import dynamic from "next/dynamic"
-import { ArrowLeft, Gamepad2, Maximize, Minimize } from "lucide-react"
+import { ArrowLeft, DoorOpen, Gamepad2, Maximize, Minimize } from "lucide-react"
 
 import WindowShell, { useWindowActivity } from "../../components/ui/WindowShell"
 import WorldArcade, { isArcadeId, type ArcadeEntry, type ArcadeId } from "./WorldArcade"
+import type { BarTab } from "./ArcadeFloor"
 import GameShelfNav from "./GameShelfNav"
 import { useAudio } from "../context/AudioContext"
 import { BADCOMPANY_MIXES, type Track } from "@/data/audio-library"
@@ -29,6 +30,8 @@ interface RaffiWorldWindowProps {
   onOpenApartment: () => void
   fromWindow?: boolean
   hicksRequest: number
+  /** Each new number walks you from Raffi's front door into the arcade across the street. */
+  arcadeRequest: number
   /** A study card earned in the World: where a first visit starts, or a trip in an open one. */
   firstCard?: LectureId
   cardRequest?: { id: LectureId }
@@ -160,7 +163,7 @@ function useWorldFullscreen(iframe: RefObject<HTMLIFrameElement>, load: number, 
   return { surface, expanded, needsExit, toggle, exit, restoreLayout }
 }
 
-export default function RaffiWorldWindow({ isOpen, onClose, onOpenShelf, cheatRequest, onOpenLab, onOpenLectures, inRoom, onOpenApartment, fromWindow = false, firstCard, cardRequest, hicksRequest }: RaffiWorldWindowProps) {
+export default function RaffiWorldWindow({ isOpen, onClose, onOpenShelf, cheatRequest, onOpenLab, onOpenLectures, inRoom, onOpenApartment, fromWindow = false, firstCard, cardRequest, hicksRequest, arcadeRequest }: RaffiWorldWindowProps) {
   // Resolve once: changing iframe src would restart the game.
   const [src] = useState(() => resolveWorldSrc(fromWindow, firstCard))
   const [compact, setCompact] = useState(false)
@@ -170,6 +173,9 @@ export default function RaffiWorldWindow({ isOpen, onClose, onOpenShelf, cheatRe
   const [immersive, setImmersive] = useState(false)
   const [arcade, setArcade] = useState<ArcadeId | "menu" | null>(null)
   const [entry, setEntry] = useState<ArcadeEntry>({ tier: "auto", cityLoading: true })
+  // A game started on the arcade floor hands you back to the floor, beside that machine.
+  const [fromFloor, setFromFloor] = useState(false)
+  const barTab = useRef<BarTab>({ glass: null, strong: 0 })
   const [questOpen, setQuestOpen] = useState(false)
   // Tess's challenge from the city, and the request the arcade menu sent for one.
   const [raceChallenge, setRaceChallenge] = useState<SprintChallenge | null>(null)
@@ -190,6 +196,7 @@ export default function RaffiWorldWindow({ isOpen, onClose, onOpenShelf, cheatRe
     })
     raceRequested.current = false
     setRaceChallenge(null)
+    setFromFloor(false)
     setArcade("menu")
   }, [])
   const directVisit = useRef(false)
@@ -253,6 +260,13 @@ export default function RaffiWorldWindow({ isOpen, onClose, onOpenShelf, cheatRe
     const type = isWall(cardRequest.id) ? "raffi-world:route-wall" : "raffi-world:route-card"
     if (isOpen) iframeRef.current?.contentWindow?.postMessage({ type, id: cardRequest.id }, window.location.origin)
   }, [active, arcade, cardRequest, frameLoaded, inRoom, isOpen, questOpen])
+  const handledArcade = useRef(0)
+  useEffect(() => {
+    if (arcadeRequest === handledArcade.current || !isOpen || inRoom) return
+    handledArcade.current = arcadeRequest
+    // A game or a crate hunt you left open is still yours to finish.
+    if (!arcade && !questOpen) enterBar()
+  }, [arcade, arcadeRequest, enterBar, inRoom, isOpen, questOpen])
   const handledHicks = useRef(0)
   const [resumeNotice, setResumeNotice] = useState(0)
   useEffect(() => {
@@ -377,6 +391,7 @@ export default function RaffiWorldWindow({ isOpen, onClose, onOpenShelf, cheatRe
         if (challenge && isOpen && active && !questOpen && (!arcadeRef.current || answer)) {
           raceRequested.current = false
           setRaceChallenge(challenge)
+          if (!answer) setFromFloor(false)
           setArcade("borough-gp")
         }
       }
@@ -395,7 +410,10 @@ export default function RaffiWorldWindow({ isOpen, onClose, onOpenShelf, cheatRe
           onOpenLectures?.()
         }
         if (event.data.type === "raffi-world:arcade" && event.data.game === "menu") enterBar()
-        else if (event.data.type === "raffi-world:arcade" && isArcadeId(event.data.game)) setArcade(event.data.game)
+        else if (event.data.type === "raffi-world:arcade" && isArcadeId(event.data.game)) {
+          setFromFloor(false)
+          setArcade(event.data.game)
+        }
         if (event.data.type === "raffi-world:crate-quest" && event.data.action === "open") setQuestOpen(true)
       }
       if (event.data.type === "raffi-world:open-shelf" && event.data.action === "open") openShelfRef.current?.()
@@ -444,18 +462,30 @@ export default function RaffiWorldWindow({ isOpen, onClose, onOpenShelf, cheatRe
     }
   }, [])
 
-  function back() {
-    if (!arcade) return onOpenShelf?.()
+  const toFloor = fromFloor && isArcadeId(arcade)
+  function leaveArcade() {
     setArcade(null)
+    setFromFloor(false)
     setRaceChallenge(null)
     raceRequested.current = false
+    // They clear your glass when you go.
+    barTab.current = { glass: null, strong: 0 }
+  }
+  function toCity() {
+    leaveArcade()
     requestAnimationFrame(() => iframeRef.current?.focus({ preventScroll: true }))
+  }
+  function back() {
+    if (!arcade) onOpenShelf?.()
+    else if (toFloor) enterBar()
+    else toCity()
   }
 
   // Borough GP from the arcade menu asks the city for Tess's challenge; with no
   // answer (a job in progress, an old World) the sprint is practice.
   const playArcade = useCallback((id: ArcadeId) => {
     setRaceChallenge(null)
+    setFromFloor(true)
     raceRequested.current = id === "borough-gp"
     arcadeRef.current = id
     if (id === "borough-gp") {
@@ -470,7 +500,7 @@ export default function RaffiWorldWindow({ isOpen, onClose, onOpenShelf, cheatRe
     sentResults.current.add(result.race)
     iframeRef.current?.contentWindow?.postMessage({ type: "raffi-world:race-result", result }, window.location.origin)
   }, [])
-  const backLabel = arcade ? "Back to city" : "Game shelf"
+  const backLabel = toFloor ? "Back to the arcade" : arcade ? "Back to city" : "Game shelf"
   const expandButton = !questOpen && !arcade && (
     <button
       type="button"
@@ -490,10 +520,11 @@ export default function RaffiWorldWindow({ isOpen, onClose, onOpenShelf, cheatRe
       {!immersive && <span className="hidden sm:inline">Full screen</span>}
     </button>
   )
+  // Beside the way back: into the arcade from the street, or out to the street from a machine inside.
   const arcadeLink = !questOpen && arcade !== "menu" && (
     <button
       type="button"
-      onClick={enterBar}
+      onClick={toFloor ? toCity : enterBar}
       className="game-touch hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-500"
       style={{
         display: "inline-flex", alignItems: "center", gap: 6, minHeight: 44, padding: "0 13px",
@@ -501,7 +532,7 @@ export default function RaffiWorldWindow({ isOpen, onClose, onOpenShelf, cheatRe
         background: "#173e42", color: "#f9f2df",
       }}
     >
-      <Gamepad2 size={18} /> Arcade
+      {toFloor ? <><DoorOpen size={18} /> Back to city</> : <><Gamepad2 size={18} /> Arcade</>}
     </button>
   )
 
@@ -509,7 +540,7 @@ export default function RaffiWorldWindow({ isOpen, onClose, onOpenShelf, cheatRe
     <WindowShell
       title="RAFFI WORLD"
       initialFocusRef={iframeRef}
-      onClose={() => { setArcade(null); setRaceChallenge(null); raceRequested.current = false; onClose() }}
+      onClose={() => { leaveArcade(); onClose() }}
       hidden={!isOpen}
       fullBleed
       fill
@@ -579,7 +610,7 @@ export default function RaffiWorldWindow({ isOpen, onClose, onOpenShelf, cheatRe
         )}
       </div>
       {arcade && (
-        <WorldArcade entry={entry} active={isOpen && active} game={arcade} onPlay={playArcade} raceChallenge={raceChallenge} onRaceResult={sendRaceResult} onExit={back} />
+        <WorldArcade entry={entry} active={isOpen && active} game={arcade} tab={barTab} onPlay={playArcade} raceChallenge={raceChallenge} onRaceResult={sendRaceResult} onExit={back} exitLabel={toFloor ? "Back to the arcade" : undefined} />
       )}
       {questOpen && (
         <div

@@ -197,7 +197,7 @@ async function run() {
     await p.keyboard.press("Escape")
     await p.getByRole("button", { name: "Resume match" }).waitFor()
     const pitch = await game.locator("canvas").first().elementHandle()
-    await world.getByRole("button", { name: "Arcade", exact: true }).click()
+    await world.getByRole("button", { name: "Back to the arcade", exact: true }).click()
     await world.getByRole("button", { name: "Play Overtime", exact: true }).waitFor()
     await game.waitFor({ state: "detached" })
     assert.equal(await pitch.evaluate((canvas) => canvas.isConnected), false, "leaving Overtime must remove its canvas")
