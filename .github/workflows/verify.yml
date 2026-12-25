@@ -341,7 +341,7 @@ jobs:
   # The arcade floor, its bar and all six cabinets, by keyboard and by thumb.
   arcade-floor:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -364,7 +364,6 @@ jobs:
           curl --retry 60 --retry-delay 1 --retry-connrefused --fail --silent "$RAFFI_APP_URL/world/index.html" > /dev/null
           failed=0
           RAFFI_SMOKE_OUT=/tmp/raffi-arcade-floor node scripts/willow-arcade-smoke.mjs || failed=1
-          RAFFI_QA_OUTPUT_DIR=/tmp/raffi-play-readiness pnpm run test:play:browser || failed=1
           RAFFI_SMOKE_OUT=/tmp/raffi-overtime node scripts/overtime-smoke.cjs || failed=1
           exit "$failed"
       - uses: actions/upload-artifact@v4
@@ -373,8 +372,51 @@ jobs:
           name: arcade-floor-evidence
           path: |
             /tmp/raffi-arcade-floor
-            /tmp/raffi-play-readiness
             /tmp/raffi-overtime
+            /tmp/raffi-next.log
+          retention-days: 14
+
+  # Every game's start button and controls, on five screens. Twenty minutes in
+  # one go, so phones and computers each get a machine.
+  play-readiness:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - screens: phones
+            profiles: phone-portrait,phone-landscape,small-landscape
+          - screens: computers
+            profiles: laptop,desktop
+    name: play-readiness (${{ matrix.screens }})
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm run build
+      - name: Start every game and check its controls fit
+        shell: bash
+        run: |
+          pnpm start --hostname 127.0.0.1 --port 3100 > /tmp/raffi-next.log 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          export RAFFI_APP_URL=http://127.0.0.1:3100
+          curl --retry 60 --retry-delay 1 --retry-connrefused --fail --silent "$RAFFI_APP_URL/world/index.html" > /dev/null
+          RAFFI_QA_OUTPUT_DIR=/tmp/raffi-play-readiness pnpm run test:play:browser --profiles=${{ matrix.profiles }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: play-readiness-${{ matrix.screens }}
+          path: |
+            /tmp/raffi-play-readiness
             /tmp/raffi-next.log
           retention-days: 14
 

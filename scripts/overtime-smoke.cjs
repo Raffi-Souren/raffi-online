@@ -180,7 +180,7 @@ async function run() {
     await p.getByText("Test service unavailable. Try again.").waitFor()
     assert.equal(savedPosts.length, 1)
     await p.getByRole("button", { name: "Save result", exact: true }).click()
-    await p.getByText(/Saved. Your best result/).waitFor()
+    await p.getByText("Saved under Race Driver R r.").waitFor()
     assert.equal(savedPosts.length, 2)
     assert.equal(savedPosts[1].gameName, "overtime")
     assert.equal(
