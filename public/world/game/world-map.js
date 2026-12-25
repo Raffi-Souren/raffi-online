@@ -1,6 +1,6 @@
 /** Full city navigator. All roads, districts and destinations use world data. */
 import { state, data, districtAt } from '../engine/state.js'
-import { drawRelayMarkers, mapPlaces } from './minimap-details.js'
+import { drawRelayMarkers, mapPlaces, drawDriverPin, isDriverPin } from './minimap-details.js'
 import { LOFT } from './loft-layout-core.js'
 import { getWaypoint, setWaypoint, setObjective } from './hud.js'
 
@@ -15,12 +15,20 @@ export function initWorldMap(roadGraph, close, apartment = null) {
   context = canvas.getContext('2d')
   notice = document.getElementById('world-map-notice')
   places = mapPlaces(data.world, apartment)
+  places.sort((a, b) => Number(isDriverPin(b.kind)) - Number(isDriverPin(a.kind)))
   places.push({ ...LOFT.starts.stairs, kind: 'loft', label: 'Blue Loft' })
   const list = document.getElementById('world-map-places')
   for (const place of places) {
     const button = document.createElement('button')
     button.type = 'button'
-    button.textContent = place.label
+    if (isDriverPin(place.kind)) {
+      const icon = document.createElement('canvas')
+      icon.width = icon.height = 44
+      icon.setAttribute('aria-hidden', 'true')
+      drawDriverPin(icon.getContext('2d'), place.kind, 22, 22, 20)
+      button.append(icon)
+    }
+    button.append(place.label)
     button.addEventListener('click', () => markDestination(place, place.label))
     list.append(button)
   }
@@ -30,6 +38,16 @@ export function initWorldMap(roadGraph, close, apartment = null) {
     const view = projection()
     const x = ((event.clientX - rect.left) * canvas.width / rect.width - view.ox) / view.scale
     const z = ((event.clientY - rect.top) * canvas.height / rect.height - view.oy) / view.scale
+    // Prefer a tapped marker to the road under it. Right-click still drops a street pin.
+    if (event.type === 'click') {
+      let hit = null, reach = 16 * canvas.width / rect.width
+      for (const place of places) {
+        if (!isDriverPin(place.kind)) continue
+        const d = Math.hypot(place.x - x, place.z - z) * view.scale
+        if (d < reach) { hit = place; reach = d }
+      }
+      if (hit) return markDestination(hit, hit.label)
+    }
     let closest = null, distance = Infinity
     for (const edge of graph.segments) {
       const dx = edge.bx - edge.ax, dz = edge.bz - edge.az
@@ -40,7 +58,6 @@ export function initWorldMap(roadGraph, close, apartment = null) {
     }
     if (closest) markDestination(closest, 'YOUR MAP PIN')
   }
-  // A click or tap drops a pin on the nearest street; so does a right-click.
   canvas.addEventListener('click', pinAt)
   canvas.addEventListener('contextmenu', (event) => { event.preventDefault(); pinAt(event) })
   root.addEventListener('keydown', (event) => {
@@ -58,23 +75,31 @@ function markDestination(place, label) {
     notice.textContent = 'Your active mission keeps its route. Finish it to choose a new destination.'
     return
   }
+  if (['race', 'gig'].includes(getWaypoint()?.source)) {
+    notice.textContent = 'Finish your current event to choose a new route.'
+    return
+  }
   setWaypoint(place, label, 'map')
   setObjective('GO TO · ' + label)
-  notice.textContent = 'Route set: ' + label + '. Back to the block when you’re ready.'
+  const hint = place.kind === 'race' ? 'Join at the red smoke with no Heat.'
+    : place.kind === 'garage' ? 'Park at the garage to buy cars and parts.'
+    : place.kind === 'paint' ? 'Stop in the bay for a free repair.' : 'Back to the block when you’re ready.'
+  notice.textContent = 'Route set: ' + label + '. ' + hint
   draw()
 }
 
 function projection() {
   const b = data.world.bounds
-  const pad = 34
+  const pad = Math.min(20 * Math.min(devicePixelRatio || 1, 2), canvas.height * .12)
   const scale = Math.min((canvas.width - pad * 2) / (b.maxX - b.minX), (canvas.height - pad * 2) / (b.maxZ - b.minZ))
   return { scale, ox: (canvas.width - (b.maxX + b.minX) * scale) / 2, oy: (canvas.height - (b.maxZ + b.minZ) * scale) / 2 }
 }
 
 function draw() {
   const rect = canvas.getBoundingClientRect()
-  canvas.width = Math.max(320, Math.round(rect.width * Math.min(devicePixelRatio || 1, 2)))
-  canvas.height = Math.max(240, Math.round(rect.height * Math.min(devicePixelRatio || 1, 2)))
+  const density = Math.min(devicePixelRatio || 1, 2)
+  canvas.width = Math.round(rect.width * density) || 320
+  canvas.height = Math.round(rect.height * density) || 240
   const { scale, ox, oy } = projection()
   const x = (v) => ox + v * scale, y = (v) => oy + v * scale
   const ctx = context
@@ -131,7 +156,8 @@ function draw() {
     ctx.fillText(d.name, x((d.bounds.minX + d.bounds.maxX) / 2), y(d.bounds.minZ + 24))
   }
   for (const place of places) {
-    ctx.fillStyle = place.kind === 'loft' ? '#8ed5ff' : place.kind === 'paint' ? '#a6dbab' : '#efc978'
+    if (isDriverPin(place.kind)) continue
+    ctx.fillStyle = place.kind === 'loft' ? '#8ed5ff' : '#efc978'
     ctx.beginPath(); ctx.arc(x(place.x), y(place.z), Math.max(3, canvas.width / 180), 0, Math.PI * 2); ctx.fill()
   }
   for (const tape of state.tapeMarkers || []) {
@@ -142,10 +168,14 @@ function draw() {
     ctx.strokeStyle = '#f2bd45'; ctx.lineWidth = 3
     ctx.beginPath(); ctx.arc(x(gig.x), y(gig.z), 7, 0, Math.PI * 2); ctx.stroke()
   }
+  const size = Math.min(density * 12, Math.max(7 * density, scale * 40))
+  for (const place of places) {
+    if (isDriverPin(place.kind)) drawDriverPin(ctx, place.kind, x(place.x), y(place.z), size)
+  }
   const target = getWaypoint()
   if (target) {
     ctx.strokeStyle = '#ffce6b'; ctx.lineWidth = 3
-    ctx.beginPath(); ctx.arc(x(target.x), y(target.z), 11, 0, Math.PI * 2); ctx.stroke()
+    ctx.beginPath(); ctx.arc(x(target.x), y(target.z), size + 4, 0, Math.PI * 2); ctx.stroke()
   }
   if (state.relayMarkers?.length) drawRelayMarkers(ctx, state.relayMarkers, { cx: ox, cy: oy, scale })
   const p = state.interior?.exit ? { ...state.interior.exit, yaw: state.player.yaw } : state.player
@@ -161,7 +191,7 @@ function draw() {
 export function showWorldMap() {
   root.classList.remove('hidden')
   notice.textContent = state.relayMarkers?.length ? 'Bolts mark the relays still dark. Visit them in any order.'
-    : state.mission.active ? 'Active mission route. Named places remain available after the mission.' : 'Choose a place or tap a road to set your route.'
+    : state.mission.active ? 'Active mission route. Named places remain available after the mission.' : 'Tap to route. Red flags mark races, wrenches mark free repairs.'
   draw()
   document.getElementById('world-map-back').focus()
 }

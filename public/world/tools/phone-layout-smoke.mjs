@@ -9,6 +9,7 @@ import { checkDriveAudio } from './drive-audio-render.mjs'
 import { neighborVoice } from '../game/neighbor-voices.js'
 import { brakeToStop, wakeTools } from './touch-journey.mjs'
 import { checkVinylTouch } from './vinyl-touch.mjs'
+import { checkStreetMeetTouch } from './street-meet-touch.mjs'
 
 const out = process.env.RAFFI_SMOKE_OUT || '/tmp/raffi-phone-layout'
 const url = new URL(process.env.RAFFI_WORLD_URL || 'http://127.0.0.1:3000/world/index.html')
@@ -571,6 +572,7 @@ try {
 
   assert.equal(report.length, sizes.length * (2 + Object.keys(limits).length))
   await checkVinylTouch(page, out, inspect)
+  await checkStreetMeetTouch(browser, url.href, out)
   assert.deepEqual(failures, [])
   await checkKeyboard(rides.find(r => r.archetype === 'grand-tourer').at)
 } catch (error) {

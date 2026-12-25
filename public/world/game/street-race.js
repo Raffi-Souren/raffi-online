@@ -1,4 +1,4 @@
-/** A rolling head-to-head through live streets. No second world or clock. */
+/** Rolling street races through live traffic. No second world or clock. */
 import * as THREE from 'three'
 import { data, state, bus } from '../engine/state.js'
 import { actorCollisionBodies } from '../engine/actor-collisions.js'
@@ -12,12 +12,18 @@ import { getWaypoint, setWaypoint, toast } from './hud.js'
 import { setRaceRival } from './traffic.js'
 import { trafficBodiesOverlap } from './traffic-core.js'
 import { hookClearance } from './hicks-core.js'
-import { shoveRival, streetCourse, streetGrid, startStreet, stepStreet, streetCue, readStreetRecord, settleStreet } from './street-race-core.js'
+import { shoveRival, streetCourse, streetEvent, streetPose, streetGrid, startStreet, stepStreet, streetCue, readStreetRecord, settleStreet } from './street-race-core.js'
 
 const KEY = 'raffi-world:street-race:v1:'
 const PRIZE_ID = 'nightline-coupe'
 // The worst a rival can do to their own car.
 const SPENT = .85
+const packColors = ['#37B6BD', '#F3ECE1', '#D44359']
+const recordId = course => course.cars ? 'pack:' + course.id : course.id
+function currentLap(run) {
+  const laps = run.course.laps || 1
+  return Math.min(laps, 1 + Math.floor(run.splits.length / (run.course.gates.length / laps)))
+}
 const sec = n => n.toFixed(2) + 's'
 const arrows = { left: '← Left', right: 'Right →', straight: '↑ Straight', finish: 'Finish', missed: '↶ Missed gate' }
 
@@ -92,19 +98,27 @@ export function streetBeacon({ x, z, fx, fz, halfWidth, turn, gold }) {
  * before accepting its next step, and is a solid to all three in return. */
 function rivalBlocker(scene, ride) {
   const bodies = actorCollisionBodies(scene.children, ride.x, ride.z, ride.mesh, 26)
-  const cars = bodies.map(o => ({ body: o, racer: !!o.source && o.source === player.vehicle?.mesh, speed: Math.hypot(o.vx || 0, o.vz || 0), x: o.x, z: o.z, yaw: -(o.ry || 0), width: 2 * (o.hx || o.r), length: 2 * (o.hz || o.r) }))
+  // The pure planner compares rivals as they move. Don't also collide
+  // against their stale rendered positions from the previous tick.
+  const cars = bodies.filter(o => !o.source?.userData.raceRival).map(o => ({ body: o, racer: !!o.source && o.source === player.vehicle?.mesh, speed: Math.hypot(o.vx || 0, o.vz || 0), x: o.x, z: o.z, yaw: -(o.ry || 0), width: 2 * (o.hx || o.r), length: 2 * (o.hz || o.r) }))
   return pose => cars.find(c => Math.abs(c.x - pose.x) < 10 && Math.abs(c.z - pose.z) < 10 &&
     trafficBodiesOverlap({ ...pose, mesh: ride.mesh }, c, .1))
 }
 
 export function initStreetRaces({ scene, graph, vehicles, materials, atlas, collision, available, reset, mount, hud, title, hint, clock, split, showLine }) {
-  const courses = data.world.sideActivities.streetRaces.map(spec => streetCourse(graph, data.traffic, spec)).filter(Boolean)
+  const routes = data.world.sideActivities.streetRaces
+  const courses = routes.map(spec => streetCourse(graph, data.traffic, spec)).filter(Boolean)
+  const packs = routes.map(spec => streetEvent(graph, data.traffic, spec)).filter(Boolean)
   const records = new Map()
-  for (const course of courses) {
-    try { records.set(course.id, readStreetRecord(localStorage.getItem(KEY + course.id), course)) } catch { /* session only */ }
+  for (const course of [...courses, ...packs]) {
+    const id = recordId(course)
+    try { records.set(id, readStreetRecord(localStorage.getItem(KEY + id), course)) } catch { /* session only */ }
   }
-  const unlocked = () => courses.length === 3 && courses.every(c => records.get(c.id)?.won)
-  let run, car, rival, beacon, previousPin, linger
+  const won = id => !!(records.get(id)?.won || records.get('pack:' + id)?.won)
+  const unlocked = () => courses.length === 3 && courses.every(c => won(c.id))
+  const fleet = []
+  let run, car, beacon, previousPin, linger
+  let rivals = []
   function clearBeacon() {
     if (!beacon) return
     beacon.removeFromParent()
@@ -122,7 +136,8 @@ export function initStreetRaces({ scene, graph, vehicles, materials, atlas, coll
   }
   function retire() {
     clearBeacon()
-    if (rival) rival.mesh.visible = false
+    for (const rival of rivals) rival.mesh.visible = false
+    rivals = []
     setRaceRival(null)
     // Don't clobber a new destination selected during the race or a loaded save.
     if (getWaypoint()?.source === 'race') setWaypoint(previousPin, previousPin?.label, previousPin?.source)
@@ -133,20 +148,27 @@ export function initStreetRaces({ scene, graph, vehicles, materials, atlas, coll
     retire()
     run = car = null
     hud.hidden = true
-    delete hud.dataset.street
+    for (const key of ['street', 'cars', 'laps', 'lap', 'place', 'gate', 'gates']) delete hud.dataset[key]
     hud.setAttribute('aria-label', 'Hicks Hook time trial')
     title.textContent = 'Hicks Hook'
   }
   function display() {
     const { stage, course, place, elapsed, splits } = run
-    const record = records.get(course.id)
+    const record = records.get(recordId(course))
     const best = record && sec(record.splits.at(-1))
     const cue = streetCue(run, car)
-    const lead = place === 1 ? '1st' : '2nd'
-    const name = lead + ' · ' + splits.length + '/' + course.gates.length
+    const pack = course.cars > 2
+    const lead = ['1st', '2nd', '3rd', '4th', '5th'][place - 1] + (pack ? '/' + course.cars : '')
+    const lap = currentLap(run)
+    const name = lead + (course.laps > 1 ? ' · L' + lap + '/' + course.laps : '') + ' · ' + splits.length + '/' + course.gates.length
+    if (pack) {
+      if (+hud.dataset.lap !== lap) hud.dataset.lap = String(lap)
+      if (+hud.dataset.place !== place) hud.dataset.place = String(place)
+      if (+hud.dataset.gate !== splits.length) hud.dataset.gate = String(splits.length)
+    }
     let top = name, message, detail = course.rival + (best ? ' · Best ' + best : '')
     if (stage === 'ready') {
-      top = 'vs ' + course.rival
+      top = pack ? course.cars + ' cars · ' + (course.laps > 1 ? course.laps + ' laps' : 'Sprint') : 'vs ' + course.rival
       message = course.goldTotal ? 'Gas to go · Gold = NOS' : 'Gas starts the race'
       detail = course.name
     } else if (stage === 'finish') {
@@ -158,7 +180,7 @@ export function initStreetRaces({ scene, graph, vehicles, materials, atlas, coll
       message = (cue.brake ? 'Brake · ' : '') + arrows[cue.turn] + (at ? ' ' + at + ' m' : ' now')
       const i = splits.length - 1
       if (i >= 0) {
-        const other = run.rival.splits[i] ?? elapsed
+        const other = Math.min(elapsed, ...run.rivals.map(r => r.splits[i] ?? elapsed))
         const delta = splits[i] - other
         detail = 'Split ' + sec(splits[i]) + ' · ' + (delta <= 0 ? '−' : '+') + sec(Math.abs(delta))
       }
@@ -166,8 +188,8 @@ export function initStreetRaces({ scene, graph, vehicles, materials, atlas, coll
     if (course.goldTotal) {
       const score = 'Gold ' + run.gold + '/' + course.goldTotal
       if (stage === 'racing' && elapsed - run.refillAt < 1.6) {
-        top = score
-        detail = car.nitro === 1 ? 'NOS full' : 'NOS refilled'
+        if (!pack) top = score
+        detail = (pack ? score + ' · ' : '') + (car.nitro === 1 ? 'NOS full' : 'NOS refilled')
       } else if (stage === 'finish') top = lead + ' · ' + score
     }
     if (stage === 'racing' && run.said && elapsed - run.said.at < 2.2) detail = course.rival + ': ' + run.said.text
@@ -186,20 +208,26 @@ export function initStreetRaces({ scene, graph, vehicles, materials, atlas, coll
   function start(course, ride = defaultRide(), prize = false) {
     if (!available()) return toast('Street races start in free roam with no Heat.')
     if (prize && unlocked()) ride = vehicles.find(v => v.id === PRIZE_ID)
-    if (ride && ((ride.occupied && ride !== player.vehicle) || ride.missionId || (ride.traffic && ride !== player.vehicle))) return
+    if (ride && ((ride.occupied && ride !== player.vehicle) || ride.missionId || (ride.traffic && ride !== player.vehicle))) {
+      return toast('Choose your own car at the Crib Garage to race.')
+    }
     if (ride?.damage >= 1 || (!ride && !(prize && unlocked()))) return toast('Choose a running car to race.')
-    if (!rival) {
-      rival = spawnVehicle(scene, materials, atlas, 'coupe-sport', 0, 0, 0, 'street-rival')
+    const count = (course.cars || 2) - 1
+    while (fleet.length < count) {
+      const index = fleet.length
+      const id = 'street-rival' + (index ? '-' + index : '')
+      const rival = spawnVehicle(scene, materials, atlas, 'coupe-sport', 0, 0, 0, id)
       rival.mesh.visible = false
+      rival.id = id
       rival.traffic = true
       rival.handling = { ...data.vehicles.archetypes['coupe-sport'].handling }
-      Object.assign(rival.mesh.userData, { gives: true, driver: rival, struck: rivalStruck })
+      Object.assign(rival.mesh.userData, { gives: true, driver: rival, raceRival: true,
+        struck: (blow, hitter, by) => rivalStruck(index, blow, by) })
+      fleet.push(rival)
     }
-    rival.damage = 0
-    repairBody(rival.mesh)
-    const objects = scene.children.filter(o => o !== rival.mesh && o !== ride?.mesh)
+    const objects = scene.children.filter(o => !o.userData.raceRival && o !== ride?.mesh)
     const grid = streetGrid(course, (pose, opponent) => {
-      const body = { ...pose, mesh: opponent ? rival.mesh : ride?.mesh }
+      const body = { ...pose, mesh: opponent ? fleet[0].mesh : ride?.mesh }
       return hookClearance(body, collision.query(pose.x, pose.z, 9).filter(o => o.type !== 'ramp')) &&
         hookClearance(body, actorCollisionBodies(objects, pose.x, pose.z, player.group, 10))
     })
@@ -213,20 +241,35 @@ export function initStreetRaces({ scene, graph, vehicles, materials, atlas, coll
     }
     if (ride.id === PRIZE_ID) dressNightline(ride)
     previousPin = getWaypoint()
+    if (course.cars && previousPin?.source === 'map') {
+      const at = streetPose(course, course.grid, 3.6)
+      if (previousPin.x === at.x && previousPin.z === at.z) previousPin = null
+    }
     car = ride
     mount(car, grid.player)
     run = startStreet(course, grid)
-    rival.driverLook = courses.indexOf(course)
-    paintVehicle(rival.mesh, course.paint, '#252840')
-    rival.mesh.visible = true
-    moveRival(0)
-    setRaceRival(rival)
+    rivals = fleet.slice(0, count)
+    for (const [index, rival] of rivals.entries()) {
+      rival.damage = 0
+      repairBody(rival.mesh)
+      rival.driverLook = (routes.findIndex(c => c.id === course.id) + index) % 4
+      paintVehicle(rival.mesh, index ? packColors[index - 1] : course.paint, '#252840')
+      rival.mesh.visible = true
+      moveRival(index, 0)
+    }
+    setRaceRival(rivals)
+    if (course.cars) {
+      hud.dataset.cars = String(course.cars)
+      hud.dataset.laps = String(course.laps)
+      hud.dataset.gates = String(course.gates.length)
+    }
     hud.setAttribute('aria-label', course.name)
     hud.dataset.street = course.id
     hud.hidden = false
     showGate()
     display()
     document.getElementById('view')?.focus({ preventScroll: true })
+    return true
   }
   function say(kind) {
     const lines = run.course.lines?.[kind]
@@ -236,22 +279,26 @@ export function initStreetRaces({ scene, graph, vehicles, materials, atlas, coll
   }
   // Either bumper can report the same contact. Share a single window
   // across both directions, matching the pair cooldown in crashes.js.
-  function countRub() {
+  function countRub(index) {
     if (run.stage !== 'racing' || run.elapsed - run.lastRubAt < .35) return
     run.lastRubAt = run.elapsed
     run.rubs++
-    say('rub')
+    if (!index) say('rub')
   }
   /** You got them, or something you shoved did. */
-  function rivalStruck(blow, hitter, by) {
-    if (!run) return
-    shoveRival(run, blow.push, blow.spin)
-    limpOn()
-    if (by === 'player') countRub()
+  function rivalStruck(index, blow, by) {
+    if (!rivals[index]) return
+    shoveRival(run, blow.push, blow.spin, index)
+    limpOn(index)
+    if (by === 'player') countRub(index)
   }
-  const limpOn = () => { run.rival.pace = rival.damage >= 1 ? 0 : 1 - .28 * rival.damage }
+  function limpOn(index) {
+    const damage = rivals[index].damage
+    run.rivals[index].pace = damage >= 1 ? 0 : 1 - .28 * damage
+  }
   /** They leaned on you, or ran into something in the road. */
-  function rivalHits(hit) {
+  function rivalHits(index, hit) {
+    const rival = rivals[index]
     const mesh = hit.racer ? car.mesh : hit.body?.body?.source
     if (!mesh) return
     const c = hit.racer ? null : hit.body.body
@@ -263,21 +310,22 @@ export function initStreetRaces({ scene, graph, vehicles, materials, atlas, coll
     // What they hit, they wear, like a patrol car. Only you can finish one off.
     bendCar(rival.mesh, rival, point, hit.closing * .85)
     if (rival.damage < SPENT) rival.damage = Math.min(SPENT, beaten(rival.damage, hit.closing, .5))
-    limpOn()
-    if (hit.racer) countRub()
+    limpOn(index)
+    if (hit.racer) countRub(index)
   }
-  function moveRival(dt) {
-    const { x, z, speed } = run.rival
-    const yaw = run.rival.yaw + (run.rival.twist || 0)
+  function moveRival(index, dt) {
+    const rival = rivals[index], driver = run.rivals[index]
+    const { x, z, speed } = driver
+    const yaw = driver.yaw + (driver.twist || 0)
     const steering = Math.sin(yaw - rival.yaw) * 10
     const braking = speed < rival.speed
     Object.assign(rival, { x, z, yaw, speed })
     rival.mesh.position.set(x, 0, z)
     rival.mesh.rotation.y = yaw
     rival.mesh.userData.speed = speed
-    rival.mesh.userData.vx = Math.sin(run.rival.yaw) * speed + Math.cos(run.rival.yaw) * run.rival.slide
-    rival.mesh.userData.vz = Math.cos(run.rival.yaw) * speed - Math.sin(run.rival.yaw) * run.rival.slide
-    rival.slip = Math.min(1, Math.abs(run.rival.slide) / 4 + Math.abs(run.rival.twist) * 1.6 + Math.max(0, Math.abs(steering) - .35) * speed / 26)
+    rival.mesh.userData.vx = Math.sin(driver.yaw) * speed + Math.cos(driver.yaw) * driver.slide
+    rival.mesh.userData.vz = Math.cos(driver.yaw) * speed - Math.sin(driver.yaw) * driver.slide
+    rival.slip = Math.min(1, Math.abs(driver.slide) / 4 + Math.abs(driver.twist) * 1.6 + Math.max(0, Math.abs(steering) - .35) * speed / 26)
     animateVehicle(rival.mesh, dt, speed, Math.max(-1, Math.min(1, steering)), braking)
   }
   function update(dt) {
@@ -290,15 +338,18 @@ export function initStreetRaces({ scene, graph, vehicles, materials, atlas, coll
     const count = run.splits.length
     const gold = run.gold
     const place = run.place
-    stepStreet(run, car, dt, rivalBlocker(scene, rival), car.lastPersonAt === state.time)
+    const look = rivals.map(ride => rivalBlocker(scene, ride))
+    stepStreet(run, car, dt, (pose, i) => look[i](pose), car.lastPersonAt === state.time)
     if (run.gold > gold) car.nitro = Math.min(1, (car.nitro ?? 1) + .30)
-    if (run.hit) rivalHits(run.hit)
-    if (place === 1 && run.place === 2 && run.stage === 'racing' && run.elapsed > 3) say('pass')
-    moveRival(dt)
+    for (const [index, driver] of run.rivals.entries()) {
+      if (driver.hit && run.stage !== 'miss') rivalHits(index, driver.hit)
+      moveRival(index, dt)
+    }
+    if (place === 1 && run.place > 1 && run.rival.distance > run.distance && run.stage === 'racing' && run.elapsed > 3) say('pass')
     if (run.stage === 'finish' || run.stage === 'miss') {
       linger = 18
       retire()
-      const id = run.course.id
+      const id = recordId(run.course)
       const result = settleStreet(run, records.get(id))
       if (result) {
         const wasLocked = !unlocked()
@@ -314,18 +365,28 @@ export function initStreetRaces({ scene, graph, vehicles, materials, atlas, coll
     }
     display()
   }
-  function list() {
-    return courses.map(course => {
-      const record = records.get(course.id)
+  function list(entries = courses) {
+    return entries.map(course => {
+      const record = records.get(recordId(course))
       return {
         id: course.id, name: course.name, rival: course.rival, prize: course.prize, length: Math.round(course.length),
-        best: record && sec(record.splits.at(-1)), won: !!record?.won,
+        at: streetPose(course, course.grid, 3.6), cars: course.cars || 2, laps: course.laps || 1,
+        best: record && sec(record.splits.at(-1)), won: won(course.id),
         start: (prize = false, ride = defaultRide()) => start(course, ride, prize),
       }
     })
   }
-  return { list, unlocked, update, clear, active: () => !!run, rivalCar: () => (run?.stage === 'racing' || run?.stage === 'ready') && rival?.mesh.visible ? rival : null,
-    snapshot: () => run && { stage: run.stage, place: run.place, rubs: run.rubs, rivalDamage: rival.damage, rival: { ...run.rival }, elapsed: run.elapsed, distance: run.distance }, retry: () => start(run.course, car) }
+  function snapshot() {
+    if (!run) return null
+    // A hit can reference a scene mesh. Keep it out of the serializable snapshot.
+    const drivers = run.rivals.map(({ hit, ...r }) => ({ ...r, splits: [...r.splits] }))
+    return { stage: run.stage, place: run.place, rubs: run.rubs, rivalDamage: fleet[0].damage, rival: drivers[0],
+      rivals: drivers, cars: drivers.length + 1, laps: run.course.laps || 1, lap: currentLap(run),
+      elapsed: run.elapsed, distance: run.distance }
+  }
+  return { list, events: () => list(packs), unlocked, update, clear, active: () => !!run,
+    rivalCar: () => rivals[0] || null, rivalCars: () => rivals, snapshot, retry: () => start(run.course, car) }
+
 }
 
 export function dressNightline(ride) {

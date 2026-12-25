@@ -36,7 +36,7 @@ export function initTraffic(options) {
   if (!cfg || !deps.graph || !deps.collision) return
   envelope = trafficEnvelope(data.vehicles.archetypes, cfg.archetypes)
   fleet = createTrafficFleet(deps.graph, cfg, state.seed + ':traffic', device.mobile ? cfg.count.mobile : cfg.count.desktop, allowedSegment)
-  cabins = createTrafficCabins(deps.scene, deps.atlas, fleet.cars.length + 1)
+  cabins = createTrafficCabins(deps.scene, deps.atlas, fleet.cars.length + 4)
   for (const [index, car] of fleet.cars.entries()) {
     const archetype = cfg.archetypes[index % cfg.archetypes.length]
     const ride = spawnVehicle(deps.scene, deps.materials, deps.atlas, archetype, car.x, car.z, car.yaw, state.seed + ':' + car.id)
@@ -155,10 +155,10 @@ function recycleCar(car) {
   repairBody(ride.mesh)
   hire(car, ride)
 }
-// The race car shares the driver's batch but keeps its own lane planner.
-export function setRaceRival(ride) {
-  if (ride) rides.set('street-rival', ride)
-  else rides.delete('street-rival')
+// The pack shares the existing driver batch, with its own lane planner.
+export function setRaceRival(rivals) {
+  for (const [id, ride] of rides) if (ride.mesh.userData.raceRival) rides.delete(id)
+  if (rivals) for (const rival of Array.isArray(rivals) ? rivals : [rivals]) rides.set(rival.id, rival)
 }
 export function updateTrafficCabins(camera) {
   cabins?.update(rides.values(), camera)

@@ -1,0 +1,38 @@
+#crib-garage { font: 14px/1.4 Arial, sans-serif; overscroll-behavior: contain; }
+#crib-garage header { align-items: center; }
+#crib-garage h2 { margin: 2px 0 6px; font: bold clamp(19px, 5vw, 26px)/1.2 Arial, sans-serif; letter-spacing: -.03em; }
+#crib-garage h3 { margin: 0; font-size: 17px; }
+#crib-garage p { margin: 5px 0; }
+#crib-garage button { cursor: pointer; touch-action: manipulation; }
+#crib-garage button:disabled { opacity: .65; cursor: default; }
+#crib-garage [hidden] { display: none; }
+#crib-garage button:focus-visible { outline: 2px solid #ffd87e; outline-offset: 1px; }
+#crib-garage #garage-close { min-width: 44px; font-size: 22px; padding: 0; }
+#garage-showroom { border: 1px solid #385163; border-radius: 10px; padding: 12px; text-align: center;
+  background: linear-gradient(165deg,#294050,#101c29 64%); }
+.garage-counter { display: flex; justify-content: space-between; color: #b9d0dd; font-size: 12px; }
+#garage-wallet { color: #ffe39b; }
+.garage-bay { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center; }
+#crib-garage .garage-bay button { border-radius: 50%; font-size: 28px; line-height: 1; padding: 0 0 4px; }
+#garage-art svg { display: block; width: 100%; max-width: 360px; margin: auto; }
+#garage-stats { color: #bad3e6; }
+.garage-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+#crib-garage .garage-actions button { flex: 1; padding: 6px 4px; min-width: 88px; font-size: 13px; font-weight: bold; }
+#crib-garage :is(#garage-buy,#garage-drive) { color: #25190b; background: #ffdc84; border-color: #ffd464; }
+#crib-garage #garage-note { color: #f1dcae; min-height: 2.8em; margin: 10px 0; }
+#garage-parts, #garage-events { display: grid; gap: 6px; }
+#crib-garage :is(#garage-parts, #garage-events) button {
+  display: flex; justify-content: space-between; align-items: center; gap: 6px; text-align: left; padding: 7px 10px;
+}
+#garage-parts b, #garage-events b { color: #ffe294; white-space: nowrap; }
+#crib-garage small { font-size: 12px; color: #c1dae4; display: block; }
+#garage-paints { display: flex; flex-wrap: wrap; gap: 5px; }
+#crib-garage #garage-paints button { flex: auto; padding: 6px; }
+#crib-garage #garage-finish { margin: 14px 0; }
+#crib-garage #garage-tune { width: 100%; margin-top: 6px; }
+#crib-garage fieldset { min-width: 0; }
+@media (max-width: 390px) {
+  #crib-garage { padding: 10px; }
+  #garage-showroom { padding: 9px; }
+  #crib-garage .garage-bay button { background: transparent; border-color: transparent; }
+}

@@ -13,6 +13,8 @@
 
 import { state, data, clockText, device } from '../engine/state.js'
 import { currentObjective, setObjective, setWaypoint } from './hud.js'
+import { raceFormat } from './street-meet-core.js'
+import { mapPlaces } from './minimap-details.js'
 import { openStudyCard } from './night-school.js'
 import { openMissions, pointToMission, rehearse, missionSnapshot, runItBack } from './missions.js'
 import { regularSpot } from './regulars.js'
@@ -246,7 +248,7 @@ function river() {
       row('Switch car', 'Pick a car and start at the line.', () => pickCar(cars)).id = 'phone-cars'
     }
     if (deps.hicks.streets) {
-      row('Street races', ready ? 'Three routes · live traffic · cash prizes' : 'Free roam with no Heat required.',
+      row('Street races', ready ? 'Red smoke · duels, sprints and laps' : 'Free roam with no Heat required.',
         () => pickRace(), { disabled: !ready }).id = 'phone-races'
     }
   }
@@ -268,19 +270,28 @@ function backToRiver(id = 'phone-cars') {
 }
 
 function pickRace(nightline = false) {
-  const { list, unlocked } = deps.hicks.streets
+  const { list, unlocked, events } = deps.hicks.streets
   const races = list()
   panel.replaceChildren()
   panel.dataset.phoneApp = 'races'
   const titles = races.filter(r => r.won).length
   heading('Street races', unlocked() ? 'Nightline unlocked · take your pick.' :
-    titles + '/3 wins · Beat each rival to unlock the Nightline coupe.')
+    titles + '/3 wins · Win on each route to unlock the Nightline coupe.')
   const back = row('Back to East River', null, () => backToRiver('phone-races'))
   let focus = back
   if (unlocked()) {
     focus = row('Use Nightline coupe', nightline ? 'Selected' : 'Off · using your ride', () => pickRace(!nightline),
       { pressed: nightline })
   }
+  heading('Race the field', 'Join at the red smoke on the street or start here.')
+  for (const race of events()) {
+    const detail = raceFormat(race) + (race.best ? ' · Best ' + race.best : '')
+    row(race.name, detail, () => {
+      deps.close()
+      race.start(nightline)
+    }).dataset.streetEvent = race.id
+  }
+  heading('Head to head', 'One rival through live traffic.')
   for (const race of races) {
     const detail = [race.length + ' m', 'vs ' + race.rival, '$' + race.prize]
     if (race.best) detail.push('Best ' + race.best)
@@ -472,6 +483,21 @@ function map() {
   const courses = deps.courses()
   const earned = courses.filter(c => c.credit).length
   const busy = Boolean(state.mission.active || gigSnapshot() || state.interior || deps.hicks?.active() || deps.hicks?.streets?.active())
+  const distance = p => Math.hypot(p.x - state.player.x, p.z - state.player.z)
+  const nearby = mapPlaces(data.world).sort((a, b) => distance(a) - distance(b))
+  for (const [kind, title, detail] of [
+    ['race', 'Nearest race', 'Join at the red smoke with no Heat'],
+    ['paint', 'Nearest repair', 'Stop at Reply All Repaint for a free fix'],
+    ['garage', 'Crib Garage', 'Park at the garage to buy cars and parts'],
+  ]) {
+    const place = nearby.find(p => p.kind === kind)
+    if (!place) continue
+    row(title + ' · ' + Math.round(distance(place)) + ' m', place.label + ' · ' + detail, () => {
+      setWaypoint(place, place.label, 'map')
+      setObjective('GO TO · ' + place.label)
+      deps.close()
+    }, { disabled: busy })
+  }
   heading('Night School · ' + earned + ' / ' + courses.length + ' wall cards',
     busy ? 'Finish your activity and step outside to map a wall.' :
       earned === courses.length ? 'Visit any wall to print your full set. Your cards are in Notes.' :

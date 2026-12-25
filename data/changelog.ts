@@ -31,6 +31,12 @@ export const CHANGE_KINDS: Record<ChangeKind, { mark: string; label: string }> =
 
 export const CHANGELOG: readonly ChangeDay[] = [
   {
+    date: "2026-12-25",
+    changes: [
+      { kind: "new", text: "Follow the red smoke to race three or five cars through Brooklyn. Run two laps on the Waterfront, hit Nitro on the straight and spend your winnings on a new ride or upgrades at the Crib Garage.", open: "world" },
+    ],
+  },
+  {
     date: "2026-12-24",
     changes: [
       { kind: "tweak", text: "On a skateboard, tap to adjust your line or hold to carve. Raf leans into the turn and the camera follows the bend, even when you ride switch.", open: "world" },

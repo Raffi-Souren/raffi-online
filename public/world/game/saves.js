@@ -18,7 +18,8 @@ import { setRadio, toast } from './hud.js'
 import { applyTapeUnlocks } from './tapes.js'
 import { dressNightline } from './street-race.js'
 import { resetFeel } from './feel.js'
-import { resetLifeClock } from './life.js'
+import { fitGarageParts } from './garage-delivery.js'
+import { resetLifeClock, lifeProfile } from './life.js'
 import { dropGig } from './gigs.js'
 import { SAVE_VERSION, SAVE_SLOTS, SAVE_PREFIX, validateSaveRecord, saveSummary } from './save-core.js'
 
@@ -240,7 +241,10 @@ export function loadGame(slot = 'auto') {
     // Reuse a saved authored/claimed ride, or its same-position counterpart in
     // a fresh city. Spawning a second car on top of it would trap the player.
     let restoredRide = deps.vehicles.find((ride) => !ride.occupied && ride.archetypeId === save.vehicle.archetype && save.vehicle.sourceId && ride.id === save.vehicle.sourceId)
-      || deps.vehicles.find((ride) => !ride.occupied && ride.archetypeId === save.vehicle.archetype && Math.hypot(ride.x - pose.x, ride.z - pose.z) < 1.5)
+    if (!restoredRide && !save.vehicle.sourceId?.startsWith('garage-')) {
+      restoredRide = deps.vehicles.find(ride => !ride.occupied && ride.archetypeId === save.vehicle.archetype &&
+        !String(ride.id).startsWith('garage-') && Math.hypot(ride.x - pose.x, ride.z - pose.z) < 1.5)
+    }
     if (!restoredRide) {
       loadedRide = spawnVehicle(deps.scene, deps.materials, deps.atlas, save.vehicle.archetype, pose.x, pose.z, pose.yaw, state.seed + ':saved-ride')
       restoredRide = loadedRide
@@ -249,6 +253,7 @@ export function loadGame(slot = 'auto') {
     if (restoredRide) {
       Object.assign(restoredRide, { x: pose.x, z: pose.z, y: 0, yaw: pose.yaw, speed: 0, lateral: 0, angularVel: 0 })
       restoredRide.mesh.position.set(pose.x, 0, pose.z); restoredRide.mesh.rotation.y = pose.yaw
+      fitGarageParts(restoredRide, lifeProfile())
       dressNightline(restoredRide)
       enterVehicle(restoredRide)
     }

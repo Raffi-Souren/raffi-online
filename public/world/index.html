@@ -22,7 +22,9 @@
 <link rel="stylesheet" href="./game/loft-keeper.css">
 <link rel="stylesheet" href="./game/night-school.css">
 <link rel="stylesheet" href="./game/touch.css">
+<link rel="stylesheet" href="./game/race-instruments.css">
 <link rel="stylesheet" href="./game/race-phone.css">
+<link rel="stylesheet" href="./game/garage.css">
 <script type="importmap">
 {
   "imports": {
@@ -59,7 +61,7 @@
       <span id="minimap-north" aria-hidden="true">N</span>
       <span id="minimap-distance" aria-hidden="true">-- M</span>
       <span id="minimap-label" aria-hidden="true">WAYPOINT</span>
-      <span id="speedo" hidden>0 <small>MPH</small><b id="gear" hidden></b><i id="nitro" hidden role="meter" aria-label="Nitrous" aria-valuemin="0" aria-valuemax="100"></i><i id="car-health" hidden role="meter" aria-label="Car 100% healthy"><b></b></i></span>
+      <span id="speedo" hidden>0 <small>MPH</small><b id="gear" hidden></b><i id="nitro" hidden role="meter" aria-label="Nitrous" aria-valuemin="0" aria-valuemax="100"></i><i id="car-health" hidden role="meter" aria-label="Car 100% healthy"><b></b></i><span id="race-limit" hidden></span></span>
     </div>
 
     <div class="hud-bottom-left">
@@ -100,6 +102,8 @@
       <button type="button"><kbd>1</kbd><span></span></button>
       <button type="button"><kbd>2</kbd><span></span></button>
     </div>
+
+    <button id="btn-nitro" type="button" hidden aria-label="Hold to accelerate with nitrous" aria-keyshortcuts="N" title="Hold for nitrous">NITRO</button>
 
     <!-- Touch controls -->
     <div id="loft-grip" class="hidden"><label for="grip-left">GRIP</label><meter id="grip-left" min="0" max="1" low="0.24" high="0.5" optimum="1" value="1"></meter></div>
@@ -240,7 +244,7 @@
         <p><strong>Move</strong> with your left thumb. Push until the ring glows gold to run. Drag the street to look around or pinch to zoom.</p>
         <p><strong>Tap the street</strong> for radio, camera, time and cash. Use the gold button to interact.</p>
         <p><strong>On foot</strong> tap Jump to hop or hold to climb. In Simple, swipe down on Jump to slide. All adds Run, Punch and Slide.</p>
-        <p><strong>Driving</strong> steer on the left. Slide up on Gas for nitrous and back down for regular gas. Brake to stop and exit.</p>
+        <p><strong>Driving</strong> steer on the left. Slide up on Gas for nitrous and back down for regular gas. In a race, you can also hold Nitro when its blue ring lights up. Brake to stop and exit.</p>
         <p><strong>Skating</strong> kick to push, ollie to jump, then flip or grab in the air. Tap Manual to balance. Pull back to stop and exit.</p>
       </section>
       <button data-pause="extras" aria-pressed="false" hidden>Touch controls · Simple</button>

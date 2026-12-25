@@ -448,8 +448,11 @@ function streetNoise() {
     if ((ride.traffic || ride.coastingOut) && !ride.occupied && ride.mesh.visible && ride.damage < 1 &&
         Math.abs(ride.x - state.player.x) < 46 && Math.abs(ride.z - state.player.z) < 46) noise.cars.push(ride)
   }
-  const rival = hicks?.streets?.rivalCar()
-  if (rival) noise.cars.push({ id: 'rival', x: rival.x, z: rival.z, speed: rival.speed, slip: rival.slip || 0, pedal: .9, archetypeId: rival.archetypeId })
+  const rivals = hicks?.streets?.rivalCars()
+  for (let i = 0; i < rivals?.length; i++) {
+    const rival = rivals[i]
+    noise.cars.push({ id: i ? 'rival-' + i : 'rival', x: rival.x, z: rival.z, speed: rival.speed, slip: rival.slip || 0, pedal: .9, archetypeId: rival.archetypeId })
+  }
   return { ...noise, ear: { x: state.player.x, z: state.player.z, yaw: cam.currentYaw + Math.PI } }
 }
 
