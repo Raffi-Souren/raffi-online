@@ -66,6 +66,9 @@ export interface StoopFighter {
   vy: number
   facing: 1 | -1
   hp: number
+  /** Health still lit as just lost. A combo adds to it before it drains. */
+  worn: number
+  wornTime: number
   wins: number
   combo: number
   comboTime: number
@@ -108,7 +111,7 @@ export interface StoopState {
 
 function fighter(x: number, facing: 1 | -1, wins = 0): StoopFighter {
   return {
-    x, facing, wins, depth: 0, backWindow: 0, wallPush: false, hp: 100, height: 0, vx: 0, vy: 0, combo: 0, comboTime: 0,
+    x, facing, wins, depth: 0, backWindow: 0, wallPush: false, hp: 100, worn: 100, wornTime: 0, height: 0, vx: 0, vy: 0, combo: 0, comboTime: 0,
     action: "idle", actionFrame: 0, duration: 0, crouching: false,
     launcher: false, contact: null, queued: null, queueTime: 0, last: STOOP_IDLE,
   }
@@ -170,6 +173,8 @@ function attack(f: StoopFighter, move: StoopAttack, launcher = false) {
 
 function move(f: StoopFighter, input: StoopInput, pick: number) {
   if (f.comboTime && !--f.comboTime) f.combo = 0
+  if (f.wornTime) f.wornTime--
+  else if (f.worn > f.hp) f.worn = Math.max(f.hp, f.worn - 1)
   f.actionFrame++
   // Recovering from a sweep leaves the chest open before the leg comes back.
   releaseSweep(f)
@@ -335,6 +340,7 @@ function strike(s: StoopState, a: StoopFighter, d: StoopFighter, hit: NonNullabl
   a.comboTime = 46
   d.combo = d.comboTime = 0
   d.hp = Math.max(0, d.hp - damage)
+  d.wornTime = 30
   d.crouching = false
   if (player) s.score += damage * 10 + (a.combo - 1) * 50
   const down = !d.hp || attack === "sweep" || follow
@@ -428,6 +434,8 @@ function settle(s: StoopState) {
   s.prompt = s.winner === "draw" ? "Draw" : s.winner === "player" ? "Round won" : "Round lost"
   s.phaseFrame = 0
   s.callout = ""
+  // A knockout drains its last chunk during the finish. The clock has none.
+  if (s.player.hp && s.cpu.hp) for (const f of [s.player, s.cpu]) f.worn = f.hp
 }
 
 // Project the last hit from a frozen result. Only the presentation clock
@@ -439,7 +447,7 @@ export function stoopFinishFrame(s: StoopState, elapsed: number): StoopState {
   const phaseFrame = Math.min(STOOP_FINISH_FRAMES, elapsed)
   const t = Math.max(0,phaseFrame-4)
   function release(f: StoopFighter): StoopFighter {
-    const pose = { ...f, depth:f.depth*Math.max(0,1-t/18) }
+    const pose = { ...f, depth:f.depth*Math.max(0,1-t/18), worn:Math.max(f.hp,f.worn-Math.max(0,phaseFrame-18)*2.5) }
     if (f.hp) {
       pose.actionFrame += t
       releaseSweep(pose)

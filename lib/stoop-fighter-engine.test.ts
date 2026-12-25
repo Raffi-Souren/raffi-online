@@ -20,6 +20,47 @@ function bout() {
   return s
 }
 
+test("health just lost stays lit through the combo, then drains to the real bar", () => {
+  const s = bout()
+  play(s, 7, { punch:true })
+  const first = s.cpu.hp
+  assert.ok(first < 100)
+  assert.equal(s.cpu.worn,100)
+  play(s, 15)
+  assert.equal(s.cpu.worn,100,"the lost chunk holds while the hit can still be followed up")
+  // A second hit adds to the same chunk instead of restarting it.
+  s.cpu.x = 360
+  play(s, 7, { punch:true })
+  assert.ok(s.cpu.hp < first)
+  assert.equal(s.cpu.worn,100)
+  play(s, 40)
+  assert.ok(s.cpu.worn < 100 && s.cpu.worn >= s.cpu.hp)
+  play(s, 60)
+  assert.equal(s.cpu.worn,s.cpu.hp)
+  assert.equal(s.player.worn,100)
+})
+
+test("a blocked hit lights nothing, and the knockout chunk drains before the result", () => {
+  const guard = bout()
+  play(guard, 7, { punch:true }, { guard:true })
+  assert.equal(guard.impact?.blocked,true)
+  assert.equal(guard.cpu.worn,guard.cpu.hp)
+  const s = bout()
+  s.cpu.hp = s.cpu.worn = 4
+  play(s, 7, { punch:true })
+  assert.equal(s.cpu.hp,0)
+  assert.equal(stoopFinishFrame(s,6).cpu.worn,4)
+  assert.equal(stoopFinishFrame(s,STOOP_FINISH_FRAMES).cpu.worn,0)
+  // Time up freezes the match with both standing. Nothing may stay half lit.
+  const late = bout()
+  late.phaseFrame = 60*60-8
+  play(late, 7, { punch:true })
+  assert.ok(late.cpu.worn > late.cpu.hp)
+  play(late, 1)
+  assert.notEqual(late.phase,"fight")
+  assert.equal(late.cpu.worn,late.cpu.hp)
+})
+
 test("the last punch holds contact, then releases both fighters without advancing the round", () => {
   for (const left of [true, false]) {
     const s = bout()

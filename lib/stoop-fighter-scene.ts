@@ -62,6 +62,115 @@ function caption(c: Canvas, text: string, x: number, y: number, size: number, fi
   c.fillText(text,x,y)
 }
 
+function fade(c: Canvas, top: number, bottom: number, ...colors: string[]) {
+  const g = c.createLinearGradient(0,top,0,bottom)
+  colors.forEach((color,i) => g.addColorStop(i/(colors.length-1),color))
+  return g
+}
+// Announcer lettering: it lands big, squashes, then holds.
+function slam(c: Canvas, text: string, t: number, size: number, colors: string[]) {
+  const k = t<7 ? 2.4-1.5*ease(t,0,7) : 1-.1*(1-ease(t,7,13))
+  c.save()
+  c.translate(320,176)
+  c.scale(k,k)
+  c.globalAlpha *= ease(t,-1,4)
+  c.font = "italic 900 " + size + "px Arial, sans-serif"
+  c.textAlign = "center"
+  c.textBaseline = "middle"
+  for (const [width,color] of [[size*.3,ink],[size*.16,"#fff"],[size*.07,"#5b0716"]] as const) {
+    c.lineWidth = width
+    c.strokeStyle = color
+    c.strokeText(text,0,0,600)
+  }
+  c.fillStyle = fade(c,-size*.4,size*.36,...colors)
+  c.fillText(text,0,0,600)
+  c.restore()
+}
+// The bars. Health sits against the clock and empties towards the edge of the
+// screen, so both fighters are read in one glance at the middle. Red is gone
+// for good, yellow is what the last combo took.
+function scoreboard(c: Canvas, s: StoopState) {
+  const BAR = 272, L = 14, T = 21, H = 17
+  const heat = s.phase==="fight" && s.seconds<=10
+  for (const left of [true,false]) {
+    const f = left ? s.player : s.cpu
+    c.save()
+    if (!left) { c.translate(640,0); c.scale(-1,1) }
+    // Steel rail with a collar at each end
+    c.fillStyle = fade(c,T-4,T+H+4,"#f4f7ff","#7e879c","#2f3446","#a9b2c6")
+    c.fillRect(L-3,T-3,BAR+6,H+6)
+    rect(c,"#0c0a16",L-1,T-1,BAR+2,H+2)
+    c.fillStyle = fade(c,T,T+H,"#ff6a4d","#e3182a","#7d0716")
+    c.fillRect(L,T,BAR,H)
+    const end = L+BAR, health = f.hp/100*BAR, worn = f.worn/100*BAR
+    if (worn>health) {
+      c.fillStyle = fade(c,T,T+H,"#fffef0","#ffe14a","#e89a12")
+      c.fillRect(end-worn,T,worn-health,H)
+    }
+    if (health>0) {
+      // The last quarter breathes, so a match point is felt, not just read.
+      const low = f.hp<=25 && Math.sin(s.frame*.16)>0
+      c.fillStyle = low ? fade(c,T,T+H,"#ffffff","#c9fff6","#4cc9c4") : fade(c,T,T+H,"#e2fffb","#38dcd0","#0b7f8d")
+      c.fillRect(end-health,T,health,H)
+      rect(c,"#ffffff",end-health,T,1.6,H)
+    }
+    rect(c,"#ffffff59",L,T+2,BAR,2.6)
+    for (const x of [L-4.5,end+.5]) {
+      c.fillStyle = fade(c,T-6,T+H+6,"#ffffff","#98a2b8","#3a4054","#cfd6e6")
+      c.fillRect(x,T-5.5,4,H+11)
+    }
+    // Name plate
+    shape(c,left?"#0f8f86":"#c4511d",[[L-4,57],[L+121,57],[L+111,65],[L-4,65]])
+    // Rounds are records: black until you win one, gold after
+    for (let i=0;i<2;i++) {
+      const x = end-13-i*21, won = f.wins>i
+      oval(c,"#d6dbe8",x,54,9.2)
+      oval(c,won?"#ffcf3f":"#17141f",x,54,7.8)
+      oval(c,won?"#c98410":"#3a3548",x,54,5.2)
+      oval(c,won?"#ffcf3f":"#17141f",x,54,4.2)
+      oval(c,won?"#a3122c":"#6c657d",x,54,2.5)
+    }
+    c.restore()
+    const x = left ? L : 640-L, side = left ? "left" : "right"
+    caption(c,STOOP_CAST[left ? s.pick : s.rival].name.toUpperCase(),x,62,19,cream,side)
+    caption(c,left ? `STAGE ${s.stage+1}  ${VENUES[s.stage]}`.toUpperCase() : `ROUND ${s.round}  ${STOOP_LADDER[s.stage].title}`.toUpperCase(),x,15,13,left?"#ff9d4d":"#ffd84f",side)
+    if (f.combo>1) {
+      // Counts itself in on every new hit, then leaves with the combo
+      const k = 1+.5*ease(f.comboTime,38,46)
+      c.save()
+      c.translate(left?22:618,121)
+      c.scale(k,k)
+      c.globalAlpha *= ease(f.comboTime,0,8)
+      caption(c,String(f.combo),0,0,46,"#ffe14a",side)
+      caption(c,"HITS",left?32:-32,0,19,cream,side)
+      c.restore()
+    }
+  }
+  // The clock is a record on the platter
+  oval(c,"#d6dbe8",320,33,30.5)
+  oval(c,"#100d18",320,33,28.8)
+  c.save()
+  c.translate(320,33)
+  c.rotate(s.frame*.02)
+  for (const r of [26,23,20]) {
+    c.beginPath()
+    c.ellipse(0,0,r,r,0,0,Math.PI*2)
+    c.strokeStyle = "#ffffff1c"
+    c.lineWidth = 1
+    c.stroke()
+  }
+  for (const a of [0,Math.PI]) {
+    c.beginPath()
+    c.ellipse(0,0,24,24,0,a,a+.5)
+    c.strokeStyle = "#ffffff3d"
+    c.lineWidth = 7
+    c.stroke()
+  }
+  c.restore()
+  oval(c,heat?"#8f0d1c":"#2b2340",320,33,18)
+  caption(c,String(s.seconds),320,47,40,heat && Math.sin(s.frame*.2)>0?"#ffde4d":"#fff")
+}
+
 // Static print behind the moving fighters. Cached once per venue, at the same
 // resolution as the ring, so a combo costs no more skyline work than an idle.
 function paintYard(c: Canvas, stage: number) {
@@ -452,36 +561,15 @@ export function createStoopScene(canvas: HTMLCanvasElement) {
         caption(c,`${i+1}  ${name}`,x+80,339,21,cream)
       })
     } else {
-      for(const left of [true,false]) {
-        const f = left ? s.player : s.cpu
-        c.save()
-        if(!left) { c.translate(640,0); c.scale(-1,1) }
-        shape(c,ink,[[12,12],[285,12],[277,34],[19,34]],2)
-        const width = f.hp*2.61
-        if (s.impact) {
-          const before = left ? s.impact.playerHp : s.impact.cpuHp
-          const lost = (before-f.hp)*2.61*(1-ease(s.impact.age,4,11))
-          const end = 17+width
-          if (lost>0) shape(c,"#ffdf69",[[end,15],[end+lost,15],[end+5+lost,30],[end+5,30]])
-        }
-        if(width>0) {
-          shape(c,left?"#6be7c4":"#ffae62",[[17,15],[17+width,15],[22+width,30],[22,30]])
-          rect(c,"#ffffffa0",19,16,width,3)
-        }
-        for(let i=0;i<2;i++) {
-          oval(c,ink,268-i*18,47,8)
-          oval(c,f.wins>i?"#ffe277":"#644a59",268-i*18,47,5.5)
-        }
-        c.restore()
-        caption(c,STOOP_CAST[left ? s.pick : s.rival].name.toUpperCase(),left?20:620,56,22,cream,left?"left":"right")
-      }
-      caption(c,String(s.seconds),320,45,42,s.seconds<=10?"#ff865a":cream)
+      scoreboard(c,s)
       if(s.phase==="intro") {
-        if (s.round===1) caption(c,STOOP_LADDER[s.stage].title.toUpperCase(),320,86,22)
-        caption(c,s.prompt.toUpperCase(),320,130,41,"#ffe36f")
+        const t = s.phaseFrame < 60 ? s.phaseFrame : s.phaseFrame-60
+        slam(c,s.prompt.toUpperCase(),t,s.phaseFrame < 60 ? 58 : 82,["#fff9d8","#ffc93d","#e2701c"])
       }
       else if(s.winner && (!s.player.hp || !s.cpu.hp) && s.phaseFrame>=5 && s.phaseFrame<55) {
-        caption(c,s.winner==="draw" ? "DOUBLE K.O." : "K.O.",320,91,36,"#ffe36f")
+        slam(c,s.winner==="draw" ? "DOUBLE K.O." : "K.O.",s.phaseFrame-5,s.winner==="draw" ? 74 : 108,["#ffd2a0","#ff3b2b","#9c0719"])
+        const winner = s.winner==="player" ? s.player : s.cpu
+        if (s.winner!=="draw" && winner.hp===100 && s.phaseFrame>=22) caption(c,"PERFECT",320,249,30,"#ffe36f")
       }
       else if(s.callout && s.calloutTime>0) caption(c,s.callout,320,339,23,"#ffef96")
     }
