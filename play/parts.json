@@ -1,6 +1,5 @@
 [
- {"name": "south-day", "run": "play/scenery.mjs drive 14 low atlantic-west\nplay/scenery.mjs drive 14 low match-day\nplay/scenery.mjs drive 14 low prospect"},
- {"name": "south-night", "run": "play/scenery.mjs drive 21 low match-day\nplay/scenery.mjs drive 21 low prospect"},
- {"name": "south-medium", "run": "play/scenery.mjs drive 21 medium match-day"},
- {"name": "walks", "run": "play/scenery.mjs walks 14 medium"}
+ {"name": "yard-run", "run": "play/job.mjs yard-run"},
+ {"name": "looks-day", "run": "play/scenery.mjs looks 14 medium"},
+ {"name": "drive-dusk", "run": "play/scenery.mjs drive 17 medium fulton\nplay/scenery.mjs drive 17 medium atlantic"}
 ]
