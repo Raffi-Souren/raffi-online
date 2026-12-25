@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { createPatch, rotateJack, jackLabel, patchHint, tracePatch, missionStation } from '../game/signal-core.js'
-import { createMissionRun, activateMissionRun, stepMissionRun, PARKED_SPEED, stopKey } from '../game/mission-core.js'
+import { createMissionRun, activateMissionRun, stepMissionRun, PARKED_SPEED, stopKey, workInReach } from '../game/mission-core.js'
 
 const { missions } = JSON.parse(readFileSync(new URL('../data/missions.json', import.meta.url)))
 
@@ -61,6 +61,9 @@ test('BLACKOUT holds each relay until solved, a fresh chase cancels early escape
     const tailed = stepMissionRun(run, { mode: 'vehicle', x, z, speed: 0, compliance, tailed: true, ask: stopKey('route', index) }, 1)
     assert.equal(tailed.some(event => event.type === 'station'), false, 'not with a patrol behind you, even if you ask')
     assert.ok(!run.station?.open)
+    // Nor is there a button that would do nothing.
+    assert.equal(workInReach(run, { mode: 'foot', x, z, tailed: true }), null)
+    assert.equal(workInReach(run, { mode: 'foot', x, z })?.point.station, type)
     assert.equal(pass(PARKED_SPEED + .01).some(event => event.type === 'station'), false, 'no drive-by')
     assert.equal(pass(PARKED_SPEED)[0].station.type, type)
     const time = run.elapsed

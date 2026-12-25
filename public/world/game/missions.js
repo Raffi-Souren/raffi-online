@@ -449,7 +449,8 @@ function sideRoom() {
 /** The work at this stop that starts by asking: the action button beside whoever has it. */
 export function workContext() {
   if (!run || stationOpen() || state.mode !== 'foot') return null
-  const work = workInReach(run, { x: state.player.x, z: state.player.z, mode: 'foot', room: sideRoom() })
+  const actor = { x: state.player.x, z: state.player.z, mode: 'foot', room: sideRoom() }
+  const work = workInReach(run, { ...actor, tailed: tailedAt(actor) })
   if (!work) return null
   const { point, spot, key, radius } = work
   return { x: spot.x, z: spot.z, radius: spot.radius || point.radius || radius, kind: 'work', key: 'E', label: point.label || 'START', prompt: point.prompt || 'START', target: key }

@@ -251,9 +251,9 @@
           {
             "x": 220, "z": 300, "relay": "strip", "station": "relay-sync", "note": "sync",
             "label": "SYNC", "prompt": "SYNC · LENA",
-            "cabinet": { "x": 216, "z": 309.5, "yaw": 3.1416 },
+            "cabinet": { "x": 213.5, "z": 309.5, "yaw": 3.1416 },
             "who": {
-              "id": "lena", "name": "LENA", "accent": "#FFD23F", "x": 219, "z": 308.8, "yaw": 3.1416,
+              "id": "lena", "name": "LENA", "accent": "#FFD23F", "x": 216, "z": 308.8, "yaw": 3.1416,
               "archetype": "raver", "look": "rosa", "outfit": { "dye": [1.14, 0.72, 0.56] },
               "hail": ["I’ve got a generator and you can hold a beat. Come here."],
               "lit": ["Look at that line. They waited in the dark for a dance."],

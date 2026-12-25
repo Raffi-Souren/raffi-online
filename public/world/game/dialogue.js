@@ -24,12 +24,19 @@ let holdTimer = 0
 const shownOnce = new Set()
 /** Passing lines that may wait behind the one showing. */
 const MAX_WAITING = 3
-/** The box fades for 0.14 s in style.css. It keeps its look and its words until then. */
-const FADE = 0.2
+/**
+ * The box keeps its look and its words until it has faded out. The browser says
+ * when that is (style.css, 0.14 s): on a machine that falls behind, the game's
+ * clock gets there first. This is only for a browser that never says.
+ */
+const FADE = 1
 let fading = 0
 
 export function initDialogue(elements) {
   els = elements
+  els.root?.addEventListener?.('transitionend', (event) => {
+    if (event.target === els.root && event.propertyName === 'opacity' && fading > 0) clearBox()
+  })
   els.replies?.querySelectorAll('button').forEach((button, i) => {
     button.addEventListener('click', event => {
       event.stopPropagation()
@@ -260,6 +267,8 @@ export function clearPassingDialogue(speaker) {
   if (drop(current)) {
     current = null
     showNext()
+    // A drill stops the street clock, and the fade with it.
+    if (!speaker && !current && els.text) els.text.textContent = ''
   }
   for (const followUp of followUps) followUp()
 }

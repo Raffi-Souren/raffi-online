@@ -185,9 +185,12 @@ export function openWork(run) {
   return (spec.ordered ? open.slice(0, 1) : open).map((stop) => ({ ...stop, stage, radius: spec.radius || (collecting ? 2.2 : 4) }))
 }
 
-/** The staffed stop the player could start from here, or null: what the action button offers. */
+/**
+ * The staffed stop the player could start from here, or null: what the action
+ * button offers. Nothing is offered while a patrol is too close to start it.
+ */
 export function workInReach(run, actor) {
-  if (run?.station?.open) return null
+  if (run?.station?.open || actor.tailed) return null
   const stop = openWork(run).find(({ stage, index, point, radius }) => point.station && atStop(run, stage, index, point, actor, radius))
   return stop ? { ...stop, key: stopKey(stop.stage, stop.index), spot: actor.room ? stop.point.room : stop.point } : null
 }
