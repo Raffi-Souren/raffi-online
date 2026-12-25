@@ -1,0 +1,6 @@
+import { createCanvas, GlobalFonts } from "@napi-rs/canvas"; import { writeFileSync } from "fs"
+GlobalFonts.registerFromPath("/usr/share/fonts/opentype/inter/InterDisplay-Black.otf","Heavy")
+const S=(process.env.STOOP_WORK||".")+"/art/"
+{ const c0=createCanvas(512,512),c=c0.getContext("2d"); c.textAlign="center"; c.textBaseline="middle"; c.fillStyle="#f2f3f0"; c.font="120px Heavy"; c.fillText("RUSH",256,150); c.fillStyle="#ff6a0a"; c.fillRect(70,222,372,16); c.fillStyle="#f2f3f0"; c.font="62px Heavy"; c.fillText("SAME DAY",256,292); writeFileSync(S+"kit-back.png",c0.toBuffer("image/png")) }
+{ const c0=createCanvas(256,768),c=c0.getContext("2d"); c.fillStyle="#f2f3f0"; c.fillRect(0,0,256,768); c.fillStyle="#1257e8"; c.fillRect(0,0,256,168); c.fillStyle="#fff"; c.beginPath(); for(const [x,y] of [[150,22],[78,92],[122,92],[100,150],[182,72],[136,72]]) c.lineTo(x,y); c.closePath(); c.fill()
+  c.textAlign="center"; c.textBaseline="middle"; c.fillStyle="#0f1218"; c.font="128px Heavy"; "RUSH".split("").forEach((l,i)=>c.fillText(l,128,250+i*118)); c.fillStyle="#ff6a0a"; c.fillRect(0,690,256,78); c.fillStyle="#fff"; c.font="42px Heavy"; c.fillText("BKLYN",128,731); writeFileSync(S+"kit-flag.png",c0.toBuffer("image/png")) }

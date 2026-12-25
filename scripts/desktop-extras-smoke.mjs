@@ -493,8 +493,13 @@ try {
       const bout = world.locator("[data-stoop-phase]")
       assert.equal(await bout.getAttribute("data-pick"), "Stripes")
       await bout.getByLabel("Stripes · Arcade ladder: Vega, Knox, Jet, Circuit", { exact: true }).waitFor()
+      // Fighters arrive one file each. The bell waits until both have.
+      const arrived = world.locator('[data-stoop-phase][data-fighters="ready"]')
+      await arrived.waitFor()
       await capture("select")
       await tap("Roar")
+      await arrived.waitFor()
+      await capture("select-roar")
       await tap("Fight")
       assert.equal(await bout.getAttribute("data-pick"), "Roar")
       await world.locator('[data-stoop-phase="fight"]').waitFor()

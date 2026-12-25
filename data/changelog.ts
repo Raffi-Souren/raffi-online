@@ -33,6 +33,7 @@ export const CHANGELOG: readonly ChangeDay[] = [
   {
     date: "2026-12-25",
     changes: [
+      { kind: "new", text: "All twelve Stoop Fighters are rebuilt from the ground up: a selector in a satin robe, a courier samurai, a lion king, a gold-cracked rhino. Real cloth, moving hair and their own stances. The old corny ones are gone.", open: "world" },
       { kind: "new", text: "Stoop Fighter has proper health bars: they empty away from the clock, light up what the last combo took and leave the rest red. Rounds are gold 45s, combos are counted and a knockout says so.", open: "world" },
       { kind: "fix", text: "Old saves can get back on the road by the stadium. The gold line steers around the tailgate, and the map lists red smoke races first.", open: "world" },
       { kind: "new", text: "Downtown has a street life: a greenmarket on Montague, shops along the bottoms of the towers, a dog run, a square with a record for a fountain, and a garage dressed as a cassette. Its spools turn while your radio plays.", open: "world" },

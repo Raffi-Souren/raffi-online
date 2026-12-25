@@ -1,0 +1,5 @@
+import { createCanvas, GlobalFonts } from "@napi-rs/canvas"; import { writeFileSync } from "fs"
+GlobalFonts.registerFromPath("/usr/share/fonts/opentype/inter/InterDisplay-Black.otf","Heavy")
+const S=(process.env.STOOP_WORK||".")+"/art/"
+{ const c0=createCanvas(256,256), c=c0.getContext("2d"); c.textAlign="center"; c.textBaseline="middle"; c.fillStyle="#f3e7cf"; c.beginPath(); c.arc(128,128,122,0,7); c.fill(); c.fillStyle="#1d3a6b"; c.beginPath(); c.arc(128,128,108,0,7); c.fill(); c.fillStyle="#ff7a1a"; c.beginPath(); c.moveTo(128,36); c.lineTo(214,150); c.lineTo(150,128); c.lineTo(128,214); c.lineTo(106,128); c.lineTo(42,150); c.closePath(); c.fill(); c.fillStyle="#f3e7cf"; c.font="40px Heavy"; c.fillText("300",128,112); writeFileSync(S+"jet-patch.png",c0.toBuffer("image/png")) }
+{ const c0=createCanvas(512,160), c=c0.getContext("2d"); c.textAlign="center"; c.textBaseline="middle"; c.fillStyle="#f3e7cf"; c.font="84px Heavy"; c.fillText("AFTERBURNER",256,84,490); writeFileSync(S+"jet-name.png",c0.toBuffer("image/png")) }

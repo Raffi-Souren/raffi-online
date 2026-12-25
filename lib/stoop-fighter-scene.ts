@@ -1,4 +1,5 @@
 import { moveReach, rivalFor, windup, STOOP_MOVES, STOOP_CAST, STOOP_LADDER, type StoopAttack, type StoopFighter, type StoopState } from "./stoop-fighter-engine"
+import { STOOP_FILES } from "./stoop-fighter-file"
 
 type Canvas = CanvasRenderingContext2D
 type Point = [number, number]
@@ -12,21 +13,6 @@ const sky = [
   ["#111939","#3b3486","#e27391","#493f80","#171939","#453661"],
 ]
 export const VENUES = ["Bedford rooftops", "Red Hook pier", "Fulton tracks", "The Heights"]
-const cast = [
-  // Skin, shade, hair, jacket, sleeve, trousers, trim, glove
-  ["#ffb184","#b25a4d","#302032","#d43039","#f8dbaa","#303555","#ffbd34","#3675be"],
-  ["#f0a17b","#a55958","#312137","#13bba9","#f0a17b","#174a67","#ffedab","#e7fbf6"],
-  ["#c4744f","#803f3d","#261932","#343848","#383952","#383954","#ceeb50","#ced545"],
-  ["#9e5346","#613040","#271622","#9253d3","#b587f9","#f3d3a1","#ff709b","#42204b"],
-  ["#955143","#5e2c32","#241625","#164149","#955143","#0b5459","#ffbe34","#ef9c35"],
-  ["#955337","#593140","#18212f","#2372b7","#ff7318","#273149","#81fdd6","#ff752d"],
-  ["#d59548","#713222","#793920","#482874","#c78139","#341655","#ffc43d","#592054"],
-  ["#f68839","#9a4626","#24192b","#167073","#dc742e","#242336","#f8efdd","#169f9a"],
-  ["#425479","#17223d","#181d32","#253d69","#5182ae","#182e52","#ffbc37","#ff9925"],
-  ["#89869b","#564e67","#26233a","#852c45","#89869b","#2b2b3c","#ffdf85","#9d2238"],
-  ["#e08b64","#9e4845","#b1123c","#381b34","#b92b41","#271832","#ffc651","#d02b3e"],
-  ["#384566","#182036","#182036","#182036","#384566","#242c48","#36ffcf","#414d72"],
-]
 function rect(c: Canvas, fill: string, x: number, y: number, w: number, h: number) {
   c.fillStyle = fill
   c.fillRect(x, y, w, h)
@@ -269,228 +255,41 @@ function paintYard(c: Canvas, stage: number) {
 
 // Knee and elbow: solve the two segments for a planted foot or a target fist.
 // Limiting the bend keeps windups articulated even as feet cross in a step.
-function joint(a: Point, b: Point, length: number, side: number): Point {
-  const dx = b[0]-a[0], dy = b[1]-a[1]
-  const distance = Math.hypot(dx,dy) || 1
-  const k = side * Math.sqrt(Math.max(0,length*length-distance*distance*.25)) / distance
-  return [(a[0]+b[0])*.5 + dy*k,(a[1]+b[1])*.5 - dx*k]
-}
-function limb(c: Canvas, a: Point, b: Point, d: Point, color: string, size: number, stripe?: string) {
-  line(c,ink,size+4,a,b,d)
-  line(c,color,size,a,b,d)
-  line(c,"#110d293f",size*.42,[a[0]-size*.24,a[1]],[b[0]-size*.24,b[1]],[d[0]-size*.24,d[1]])
-  if(stripe) line(c,stripe,2.5,[a[0]+3,a[1]],[b[0]+3,b[1]],[d[0]+3,d[1]])
-}
-// Keep the 3D roster's silhouettes at the small size of a fallback portrait.
-function drawGuest(c: Canvas, id: number, bob: number) {
-  const [skin,shade,hair,,,,trim] = cast[id]
-  if (id===8) {
-    // Jet's hood, cheek stripe and hooked bill.
-    shape(c,"#192750",[[-20,-21],[6,-15],[15,-7],[8,12],[-5,15],[-21,12],[-16,4],[-22,1],[-14,-4],[-22,-12],[-13,-11]],2)
-    shape(c,"#427cdc",[[-20,-20],[1,-15],[6,-10]])
-    shape(c,cream,[[-14,8],[-6,0],[10,-3],[11,10],[3,14],[-5,10]])
-    shape(c,ink,[[-4,-10],[10,-8],[0,12]])
-    oval(c,trim,7,-4,6)
-    oval(c,ink,9,-4,4)
-    oval(c,cream,10,-5,1)
-    line(c,hair,3,[0,-11],[12,-7])
-    shape(c,trim,[[11,-2],[17,-2],[23,4],[21,10],[18,6],[8,5]],1.6)
-    line(c,"#d36b0c",2,[9,7],[16,8])
-  } else if (id===9) {
-    // Knox's paired horns, square upper lip and folded ear.
-    shape(c,"#657fa1",[[-16,-10],[-6,-15],[10,-13],[15,-5],[19,9],[12,13],[-9,14],[-18,5]],2)
-    shape(c,shade,[[-10,-7],[-19,-13],[-15,-21],[-8,-17],[-6,-10]],1.5)
-    shape(c,"#829dbf",[[4,2],[13,-5],[21,-1],[24,6],[21,13],[6,13],[-2,8]],1.8)
-    line(c,ink,2,[6,9],[22,9])
-    oval(c,ink,18,3,3,2)
-    shape(c,"#c8b297",[[9,-7],[9,-16],[15,-7]])
-    shape(c,"#e9d7b6",[[11,-3],[21,-22],[21,-4]],1.4)
-    oval(c,cream,3,-4,4,3)
-    oval(c,ink,5,-4,2)
-    line(c,shade,4,[-6,-11],[8,-7])
-  } else if (id===10) {
-    // Vega's red wave and gold hoop.
-    shape(c,skin,[[-8,-9],[10,-9],[12,1],[14,5],[9,13],[0,11],[-8,5]],1.8)
-    shape(c,hair,[[13,-8],[9,-15],[0,-19],[-13,-14],[-17,0],[-23,10+bob],[-29,27+bob*4],[-10,14],[-4,4],[0,-5]],2)
-    line(c,"#ff4149",3,[7,-13],[-4,-14],[-12,-7],[-15,6],[-21,13+bob])
-    oval(c,trim,-2,6,3,4)
-    oval(c,hair,-2,6,1.5,2.5)
-    oval(c,cream,8,1,3,2)
-    oval(c,"#16786c",9,1,1.5)
-    line(c,ink,1.8,[4,-3],[11,-1])
-    line(c,hair,1.8,[7,8],[11,8])
-  } else {
-    // Circuit's projecting chin guard and luminous visor.
-    shape(c,skin,[[-20,-13],[-4,-18],[10,-14],[16,-7],[17,11],[8,14],[-10,9],[-16,-2],[-12,-9]],2)
-    shape(c,shade,[[-11,-8],[17,-8],[18,6],[6,7]])
-    line(c,trim,4,[-2,-4],[11,0],[18,0])
-    line(c,cream,1,[0,-4],[12,0],[18,0])
-    oval(c,shade,-6,-2,7)
-    oval(c,trim,-6,-2,4)
-    oval(c,shade,-6,-2,2)
-    line(c,trim,2,[-18,-13],[-4,-17],[7,-14])
-    for (const x of [6,10,14]) line(c,ink,2,[x,8],[x-2,11])
-  }
-}
-
 function ease(t: number, start: number, end: number) {
   const p = Math.max(0, Math.min(1, (t-start)/(end-start)))
   return p*p*(3-2*p)
 }
 
-function drawFighter(c: Canvas, f: StoopFighter, opponent: StoopFighter, id: number, frame: number, perk: number) {
-  const [skin,shade,hair,shirt,sleeve,pants,trim,glove] = cast[id]
-  const act = f.action, t=f.actionFrame
-  const hit = act === "hurt", covering = act === "guard" || act === "block"
-  const attack = act as StoopAttack
-  const move = STOOP_MOVES[attack]
-  const start = move ? windup(perk,attack) : 0
-  const gap = Math.abs(f.x-opponent.x)
-  const reach = move ? Math.min(moveReach(perk,attack),gap+(f.contact?1:10)) : 0
-  const stretch = move ? ease(t,0,start)*(1-ease(t,start+move.active,move.duration)) : 0
-  const track = act==="sweep" || move?.level==="overhead" ? (opponent.depth-f.depth)*.35 : 0
-  const step = f.depth/48
-  const dash = act==="backdash" ? 1-ease(t,6,21) : 0
-  const wall = act==="wall" ? (.5+.5*ease(t,0,4))*(1-ease(t,4,14)) : 0
-  const slump = act==="wall" ? ease(t,5,14)*(1-ease(t,15,31)) : 0
-  const recoil = act==="block" ? 1-t/f.duration : 0
-  const heavy = id===6 || id===9
-  const striped = id===2 || id===8 || id===11
-  const kick = act==="kick" || act==="sweep" || act==="airKick"
-  const low = f.crouching
-  const falling = act==="down" ? (f.hp ? Math.min(1,t/7,(32-t)/7) : Math.min(1,t/11)) : 0
-  const pace = t*.23*(perk===5?1.25:1)
-  const walk = act==="walk" ? Math.sin(pace)*Math.sign(f.vx*f.facing) : 0
-  const bob = Math.sin(frame*.126+id*3)
-  const hop = Math.min(1,f.height/38)
-  const drive = (kick ? Math.max(0,reach-94)*.8 : Math.max(0,reach-75)*.44)*stretch
-  const hip: Point = [
-    (kick?12:6)*stretch+drive-7*dash-6*wall+3*slump,
-    -65+(low?34:0)+bob*2+5*Math.abs(walk)+8*step+9*dash+13*slump,
-  ]
-  const lean = hit ? -22 : kick ? -21*stretch
-    : (low?13:5)+stretch*20+walk*2+7*dash-17*wall+16*slump+6*step-3*recoil
-  const chest: Point = [hip[0]+lean, hip[1]+(low?-26:-39)+(kick?12*stretch:0)]
-  const [x,y] = chest
+// Without 3D the same twelve fighters are printed poses, four to a row, drawn
+// at 150 pixels to the metre with the fighter standing a metre from the left.
+const POSES = ["idle","idle","walk","walk","crouch","guard","jump","jab","low","kick","sweep","hurt","down","airKick","airPunch","show"]
+const TILE = [384,320] as const
+function drawFighter(c: Canvas, sheet: HTMLImageElement | undefined, f: StoopFighter, frame: number, perk: number, show: boolean) {
+  const { action, actionFrame:t, height } = f
+  const attack = STOOP_MOVES[action as StoopAttack]
+  let pose: string = action
+  if (attack) {
+    // Hold the blow through its own contact window, then come back to guard.
+    const start = windup(perk,action as StoopAttack)
+    if (t < start-3 || t > start+attack.active+4) pose = height ? "jump" : f.crouching ? "crouch" : "idle"
+  } else if (action === "block") pose = "guard"
+  else if (action === "wall") pose = "hurt"
+  else if (action === "down") pose = t < 7 ? "hurt" : f.hp && t > 26 ? "crouch" : "down"
+  else if (f.crouching) pose = "crouch"
+  else if (height) pose = "jump"
+  else if (show) pose = "show"
+  let i = POSES.indexOf(pose)
+  if (i < 0) i = 0
+  if (i === 0) i = Math.floor(frame/16)%2
+  if (i === 2) i += Math.floor(t/8)%2
+  const [w,h] = TILE, scale = .5
   c.save()
-  c.translate(f.x,300-f.height+f.depth*.35)
-  c.scale(f.facing*(1+.09*step),1+.09*step)
-  if(falling>0) {
-    c.translate(0,-12*falling)
-    c.rotate(-falling*1.45)
-  }
-  function leg(front: boolean) {
-    const side = front?1:-1
-    const base: Point=[hip[0]+side*7,hip[1]]
-    const foot: Point = [side*(low?32:24)+side*walk*18, -6-Math.max(0,side*Math.cos(pace))*Math.abs(walk)*21-hop*(front?36:18)]
-    foot[0]+=drive*.78+side*(step*4+slump*4)
-    if(act==="sidestep") {
-      const outside = side===f.facing
-      const travel = outside ? ease(t,0,5)-ease(t,14,21) : ease(t,2,9)-ease(t,11,18)
-      foot[1]+=(travel-step)*48*.35-5*Math.sin(Math.PI*travel)
-    }
-    if(act==="backdash") {
-      const shift = front ? ease(t,3,12) : ease(t,0,8)
-      foot[0]+=side*dash*12*(1-shift)
-      foot[1]-=7*Math.sin(Math.PI*shift)
-    }
-    if(kick && front) {
-      foot[0]+=(Math.max(32,reach-24)-foot[0])*stretch
-      foot[1]+=((act==="sweep"?-21:act==="airKick"?-53:-96)+track-foot[1])*stretch
-    } else if (kick) foot[0]+=14*stretch
-    const knee = joint(base,foot,34,1)
-    if(kick && front) knee[1]-=Math.sin(Math.PI*stretch)*20
-    limb(c,base,knee,foot,id===4||heavy?skin:pants,id===3||heavy?18:15,striped?trim:undefined)
-    if(id===4||heavy) line(c,pants,heavy?22:19,base,[(base[0]+knee[0])*.5,(base[1]+knee[1])*.5])
-    if(id===3) rect(c,"#ad7655",knee[0]-9,knee[1]-11,13,9)
-    c.save()
-    c.translate(...foot)
-    if(kick && front) c.rotate(-stretch*.7)
-    shape(c,front?cream:trim,[[-9,-7],[6,-7],[14,-2],[16,4],[-8,4]],2)
-    rect(c,shirt,-7,-6,7,8)
-    rect(c,ink,-8,3,24,3)
-    line(c,trim,2,[-3,1],[5,-3])
-    c.restore()
-  }
-  function arm(front: boolean) {
-    const handX = covering ? 23 : 36
-    const fist: Point = [x+(front ? 19 : handX)+bob*2,y+(front?-1:-9)+(covering?-12:0)]
-    const shoulder: Point=[x+(front?-10:10),y+3]
-    const throwHand = !!move && !kick && !front
-    if(throwHand) {
-      fist[0]+=(reach-18-fist[0])*stretch
-      fist[1]+=((act==="low"?-42:act==="airPunch"?-55:-96)+track-fist[1])*stretch
-    }
-    if(kick && front) {
-      fist[0]-=stretch*53
-      fist[1]+=stretch*31
-    }
-    fist[1]+=(hit?18:0)+wall*24+slump*15-step*6+dash*4+recoil*5
-    const elbow = joint(shoulder,fist,24,fist[0] < shoulder[0] ? 1 : -1)
-    limb(c,shoulder,elbow,fist,sleeve,id===4||heavy?16:13,striped?trim:undefined)
-    line(c,trim,14,[fist[0]*.65+elbow[0]*.35,fist[1]*.65+elbow[1]*.35],fist)
-    oval(c,ink,...fist,10,10)
-    oval(c,glove,...fist,8,8)
-    line(c,"#ffffff95",2,[fist[0]-4,fist[1]-4],[fist[0]+2,fist[1]-5])
-  }
-  leg(false)
-  arm(false)
-  leg(true)
-  shape(c,shirt,[[x-17,y-4],[x+8,y-9],[x+19,y+4],[hip[0]+14,hip[1]+3],[hip[0]-15,hip[1]+5],[x-14,y+18]],2.6)
-  shape(c,"#110d294f",[[x-14,y],[x+2,y+15],[hip[0]+9,hip[1]],[hip[0]-14,hip[1]]])
-  line(c,trim,4,[hip[0]-13,hip[1]],[hip[0]+12,hip[1]-2])
-  if(id===0 || striped) {
-    line(c,cream,2,[x+10,y-4],[hip[0]+7,hip[1]-3])
-    if (!id) {
-      rect(c,trim,x+1,y+5,5,8)
-      line(c,cream,2,[x-7,y+14],[x-10,y+25])
-    }
-  }
-  if(id===3 || id===10) line(c,trim,6,[x-9,y+6],[x+9,y+15],[x+16,y+8])
-  c.save()
-  c.translate(x+(hit?-6:5),y-18)
-  c.rotate(hit ? -.4 : .08-wall*.58+slump*.44)
-  if(id===1) {
-    line(c,ink,10,[-6,-8],[-21,-15],[-30,-5],[-35,10+bob*6])
-    oval(c,trim,-11,-11,4)
-  }
-  rect(c,shade,-9,7,14,15)
-  if (id>=8) drawGuest(c,id,bob)
-  else {
-    shape(c,skin,[[-12,-8],[9,-9],[12,-1],[15,5],[12,6],[9,14],[-1,14],[-11,5]],2)
-    shape(c,shade,[[-10,-3],[-1,10],[9,13],[0,14],[-11,6]])
-    oval(c,hair,-3,-6,14,10)
-    rect(c,hair,-14,-6,7,12)
-    if(!id || id===3) for(let j=0;j<5;j++) {
-      const px = -12+j*5
-      oval(c,hair,px,-11+Math.sin(j*3.7)*2,5.5)
-      if(id===3 && j<3) line(c,trim,3,[px-3,1],[px-7,12+j*3+bob*2])
-    }
-    if(id===2) line(c,trim,4,[-28,-2+bob*5],[-13,-5],[10,-5])
-    if(!id) {
-      line(c,ink,2,[-8,0],[13,0])
-      oval(c,ink,7,2,5)
-      oval(c,"#997072",7,2,3.2)
-      line(c,hair,2,[-4,10],[1,13],[9,12])
-    }
-    if (id===5) {
-      oval(c,shirt,-3,-9,17,12)
-      line(c,trim,3,[-15,-4],[19,-4])
-    }
-    if (id>=6) {
-      if (id===6) for(let i=0;i<8;i++) oval(c,hair,-5+Math.cos(i*.65+1)*15,Math.sin(i*.65+1)*18,7)
-      for(const j of [-1,1]) oval(c,skin,j*10,-16,6)
-      oval(c,skin,0,-4,15,16)
-      oval(c,cream,11,7,9,6)
-      oval(c,ink,16,4,3)
-      if (id===7) for (const j of [-10,-4,2]) line(c,ink,2,[-13,j],[-4,j+3])
-      line(c,ink,2,[3,-3],[13,-5])
-    }
-    rect(c,ink,7,1,3,3)
-    rect(c,ink,7,8,5,1.5)
-  }
-  c.restore()
-  arm(true)
+  c.translate(f.x,300-height+f.depth*.35)
+  c.scale(f.facing*scale,scale)
+  if (pose === "hurt" && action === "down") c.rotate(-t*.12)
+  if (sheet?.complete && sheet.naturalWidth) {
+    c.drawImage(sheet,i%4*w,Math.floor(i/4)*h,w,h,-150-(pose === "down" ? 60 : 0),-307,w,h)
+  } else oval(c,"#1a1230b0",0,-140,34,140)
   c.restore()
 }
 
@@ -502,7 +301,20 @@ export function createStoopScene(canvas: HTMLCanvasElement) {
   const bg = yard.getContext("2d")!
   bg.scale(canvas.width/640,canvas.height/360)
   let venue = -1
+  const sheets = new Map<number,HTMLImageElement>()
+  let again: (() => void) | undefined
+  function sheet(id: number) {
+    let image = sheets.get(id)
+    if (!image) {
+      image = new Image()
+      image.onload = () => again?.()
+      image.src = `/arcade/stoop/${STOOP_FILES[id]}.webp`
+      sheets.set(id,image)
+    }
+    return image
+  }
   return function draw(s: StoopState, ready = false, ring?: { impact: {x: number; y: number} | null }) {
+    again = ring ? undefined : () => draw(s,ready)
     c.save()
     c.lineCap = c.lineJoin = "round"
     c.clearRect(0,0,canvas.width,canvas.height)
@@ -525,8 +337,8 @@ export function createStoopScene(canvas: HTMLCanvasElement) {
       const order = b.depth > a.depth ? [a,b] : [b,a]
       for(const f of order) oval(c,"#180c2d99",f.x,301+f.depth*.35,37-f.height*.1,6)
       for(const f of order) {
-        if(f===a) drawFighter(c,a,b,s.pick,s.frame,s.pick)
-        else drawFighter(c,b,a,s.rival,s.frame,0)
+        const show = ready || s.phase==="intro" && s.phaseFrame<50 || s.phase!=="fight" && s.phaseFrame>30 && f.hp>(f===a ? b : a).hp
+        drawFighter(c,sheet(f===a ? s.pick : s.rival),f,s.frame+(f===a ? 0 : 9),f===a ? s.pick : 0,show)
       }
     } else {
       c.scale(canvas.width/640,canvas.height/360)
