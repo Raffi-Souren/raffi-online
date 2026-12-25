@@ -1,10 +1,15 @@
 import { initHicks } from './hicks.js'
+import { hookClearance } from './hicks-core.js'
+import { actorCollisionBodies } from '../engine/actor-collisions.js'
 import * as THREE from 'three'
 import { state, data, device } from '../engine/state.js'
 import { player, enterVehicle, teleportPlayer } from './player.js'
 import { onUpperLevel } from './loft-controls-core.js'
 import { resetInput, input } from '../engine/input.js'
-import { paintVehicle } from '../gen/vehicles.js'
+import { initGarageShop } from './garage.js'
+import { fitGarageParts } from './garage-delivery.js'
+import { lifeProfile } from './life.js'
+import { raceFormat } from './street-meet-core.js'
 import { cam, setCameraMode } from '../engine/camera.js'
 import { createVehicleVfx } from '../engine/vehicle-vfx.js'
 import { setWaypoint, toast } from './hud.js'
@@ -12,7 +17,7 @@ import { createSprint, stepSprint, createHandheld, stepHandheld, garageCar, gara
 
 let garage,
   panel,
-  vehicle,
+  shop,
   marker,
   sprint,
   finishSeen = false,
@@ -25,7 +30,7 @@ let handheld = createHandheld(),
 const handheldOwners = new Map()
 let handheldPointer = null, handheldTarget = null
 function resetHandheldInput() { direction = 0; handheldOwners.clear(); handheldPointer = null; handheldTarget = null }
-let garagePoint, cars, launchPoint, route
+let garagePoint, cars, launchPoint, route, curb, freeToShop
 let vehicleVfx
 export function sideActivityOpen() {
   return !!garage?.open
@@ -33,6 +38,7 @@ export function sideActivityOpen() {
 
 export function initSideActivities(scene, vehicles, { graph, freeDrive, resetClock, collision, materials, atlas }) {
   cars = vehicles
+  for (const ride of vehicles) if (ride.id === 'crib-car') fitGarageParts(ride, lifeProfile())
   vehicleVfx = createVehicleVfx(scene)
   const config = data.world.sideActivities
   garagePoint = config.garage
@@ -54,6 +60,13 @@ export function initSideActivities(scene, vehicles, { graph, freeDrive, resetClo
   document.body.append(panel)
   const available = racing => !sprint && !onUpperLevel(state) && !state.mission.active && !state.interior && freeDrive(racing)
   const hicks = initHicks({ scene, graph, vehicles, panel, available, resetClock, collision, materials, atlas })
+  freeToShop = () => !hicks.active() && !hicks.streets?.active() && available()
+  curb = document.createElement('button')
+  curb.id = 'garage-service'
+  curb.hidden = true
+  curb.textContent = 'Crib Garage · Shop'
+  curb.addEventListener('click', openGarage)
+  panel.append(curb)
   panel.querySelector('#garage-open').addEventListener('click', openGarage)
   panel.querySelector('#sprint-cancel').addEventListener('click', () => {
     sprint = null
@@ -65,22 +78,45 @@ export function initSideActivities(scene, vehicles, { graph, freeDrive, resetClo
   garage = document.createElement('dialog')
   garage.id = 'crib-garage'
   garage.setAttribute('aria-labelledby', 'garage-title')
-  garage.innerHTML = `<header><div><small>REPAIRS / CUSTOMS</small><h2 id="garage-title">The Crib Garage</h2></div><button type="button" id="garage-close" aria-label="Return to World">×</button></header>
-    <p id="garage-car"></p><fieldset><legend>Fresh paint · instant preview on your car</legend><div id="garage-paints"></div></fieldset>
-    <button type="button" id="garage-tune">Fit street tires</button><p id="garage-note" role="status">Paint and tuning stay on this car for this visit.</p>
+  garage.innerHTML = `<header><div><small>SALES / REPAIRS / CUSTOMS</small><h2 id="garage-title">The Crib Garage</h2></div><button type="button" id="garage-close" aria-label="Return to World">×</button></header>
+    <div id="garage-showroom"></div>
+    <p id="garage-note" role="status"></p>
+    <div id="garage-parts"><h3>Performance</h3></div>
+    <fieldset id="garage-finish"><legend>House specials · Free</legend><div id="garage-paints"></div>
+      <button type="button" id="garage-tune">Fit street tires</button></fieldset>
+    <div id="garage-runs">
+    <section id="garage-events"><h3>Race the field</h3><p>Start here or pull up to the red smoke on the street.</p></section>
     <section><h3>Harbor Sprint</h3><p>Six checkpoints. 90 seconds. Your customized car moves to the start. Follow the mint rings; brake before corners.</p><button type="button" id="garage-race">Start street time trial</button></section>
     <section><h3>Hicks Hook</h3><p>Take this car to the water. Loop either way around amber, straighten up at the mint bars and beat your time back to the line.</p><button type="button" id="garage-hook">Run Hicks Hook</button></section>
-    <section id="garage-streets"><h3>Street races</h3><p>Take on local drivers through live traffic. Win all three to unlock the Nightline coupe on your phone.</p></section>
+    <section id="garage-streets"><h3>Head to head</h3><p>Win on each route, in a duel or against the field, to unlock the Nightline coupe on your phone.</p></section></div>
     <details id="glovebox"><summary>Open the glovebox</summary><div class="pocket-console"><div class="pocket-label">RAF PORTABLE · 01</div><canvas width="480" height="272" aria-label="Night Shift hover racer. Drag to steer, or use arrow buttons."></canvas><p id="pocket-status" role="status">NIGHT SHIFT · an original WipEout-inspired hover run. Survive 60 seconds. ${device.touch ? 'Drag the screen or hold the buttons to steer.' : 'Drag the screen, use arrow keys, or hold the buttons to steer.'}</p><div class="pocket-controls"><button type="button" id="pocket-left" aria-label="Steer handheld left">◀</button><button type="button" id="pocket-start">Play Night Shift</button><button type="button" id="pocket-pause">Pause run</button><button type="button" id="pocket-right" aria-label="Steer handheld right">▶</button></div></div></details>`
-  for (const race of hicks.streets?.list() || []) {
+  shop = initGarageShop(garage, { scene, vehicles, materials, atlas, collision }, ride => {
+    closeGarage()
+    teleportPlayer(ride.x, ride.z, ride.yaw)
+    enterVehicle(ride)
+    setCameraMode('chase')
+    resetClock()
+  })
+  const races = hicks.streets ? [...hicks.streets.list(), ...hicks.streets.events()] : []
+  for (const race of races) {
     const button = document.createElement('button')
     button.type = 'button'
-    button.textContent = race.name + ' · $' + race.prize
+    const pack = race.cars > 2
+    if (pack) {
+      button.innerHTML = '<span></span><b>Race ›</b>'
+      const details = button.querySelector('span')
+      details.textContent = race.name
+      const format = document.createElement('small')
+      format.textContent = raceFormat(race)
+      details.append(format)
+    } else button.textContent = race.name + ' · $' + race.prize
     button.addEventListener('click', () => {
+      const ride = shop.take()
+      if (!ride) return
       closeGarage()
-      race.start(false, vehicle)
+      race.start(false, ride)
     })
-    garage.querySelector('#garage-streets').append(button)
+    garage.querySelector(pack ? '#garage-events' : '#garage-streets').append(button)
   }
   document.body.append(garage)
   screen = garage.querySelector('canvas')
@@ -150,33 +186,27 @@ export function initSideActivities(scene, vehicles, { graph, freeDrive, resetClo
     drawHandheld()
   })
   screen.tabIndex = 0
-  for (const [name, body, roof] of config.paints) {
-    const button = document.createElement('button')
-    button.type = 'button'
-    button.textContent = name
-    button.style.borderBottom = `4px solid ${body}`
-    button.addEventListener('click', () => {
-      paintVehicle(vehicle.mesh, body, roof)
-      garage.querySelector('#garage-note').textContent = name + ' applied.'
-    })
-    garage.querySelector('#garage-paints').append(button)
-  }
-  garage.querySelector('#garage-tune').addEventListener('click', () => {
-    const base = data.vehicles.archetypes[vehicle.archetypeId].handling
-    vehicle.handling = { ...base, grip: base.grip * 1.12, steerFalloff: Math.min(base.steerFalloff, 0.45) }
-    garage.querySelector('#garage-note').textContent =
-      'Street tires fitted. More grip and steering at speed; top speed unchanged.'
-  })
   garage.querySelector('#garage-hook').addEventListener('click', () => {
     if (!available()) { toast('Finish the job and let the heat cool first.'); return }
+    const vehicle = shop.take()
+    if (!vehicle) return
     closeGarage()
     hicks.start(vehicle)
   })
   garage.querySelector('#garage-race').addEventListener('click', () => {
+    const vehicle = shop.take()
+    if (!vehicle) return
+    const grid = { ...launchPoint, mesh: vehicle.mesh, yaw: Math.PI / 2 }
+    const bodies = actorCollisionBodies(scene.children, grid.x, grid.z, vehicle.mesh, 10)
+    if (!hookClearance(grid, bodies)) {
+      garage.querySelector('#garage-note').textContent = 'Harbor start blocked. Try a different race or clear the lane.'
+      garage.querySelector('#garage-note').scrollIntoView({ block: 'nearest' })
+      return
+    }
     hicks.clear()
-    vehicle.x = launchPoint.x
-    vehicle.z = launchPoint.z
-    vehicle.yaw = Math.PI / 2
+    vehicle.x = grid.x
+    vehicle.z = grid.z
+    vehicle.yaw = grid.yaw
     vehicle.speed = 0
     vehicle.nitro = 1
     vehicle.lateral = 0
@@ -208,7 +238,16 @@ export function initSideActivities(scene, vehicles, { graph, freeDrive, resetClo
   window.addEventListener('resize', resetHandheldInput)
   document.addEventListener('visibilitychange', () => { if (document.hidden) resetHandheldInput() })
   drawHandheld()
-  return { ...hicks, available, garageContext, openGarage }
+  function clear() {
+    hicks.clear()
+    // A save load can also interrupt Harbor Sprint. Leave the new route intact.
+    sprint = null
+    marker.visible = false
+    panel.querySelector('#sprint-cancel').hidden = true
+    panel.querySelector('#sprint-status').textContent = ''
+    curb.hidden = true
+  }
+  return { ...hicks, clear, available, garageContext, openGarage }
 }
 function canVisit() {
   return (
@@ -216,9 +255,8 @@ function canVisit() {
     !onUpperLevel(state) &&
     !state.paused &&
     !state.interior &&
-    !state.mission.active &&
-    !sprint &&
-    Math.hypot(state.player.x - garagePoint.x, state.player.z - garagePoint.z) < garagePoint.radius
+    Math.hypot(state.player.x - garagePoint.x, state.player.z - garagePoint.z) < garagePoint.radius &&
+    freeToShop()
   )
 }
 function garageContext() {
@@ -227,15 +265,12 @@ function garageContext() {
 }
 function openGarage() {
   if (!canVisit()) return
-  vehicle = garageCar(cars, player.vehicle, state.player, garagePoint)
-  if (!vehicle) {
-    toast('Bring a car to the garage.')
-    return
-  }
   resetInput()
-  garage.querySelector('#garage-car').textContent =
-    vehicle.label + ' · paint, handling and something in the glovebox.'
+  const near = garageCar(cars, player.vehicle, state.player, garagePoint)
+  const visiting = near && !near.missionId && (near === player.vehicle || near.driven)
+  shop.open(visiting ? near : cars.find(c => c.id === 'crib-car'))
   garage.showModal()
+  garage.scrollTop = 0
   garage.querySelector('#garage-close').focus()
 }
 function closeGarage() {
@@ -249,6 +284,9 @@ export function updateSideActivities(dt) {
   if (!panel) return
   if (!garage.open) vehicleVfx(player.vehicle, dt, state.stats.quality, !cam.reducedMotion && cam.feelIntensity > 0, input.handbrake)
   panel.querySelector('#garage-open').hidden = !garageAccess(canVisit(), device.touch, state.mode).shortcut
+  const atCurb = device.touch && player.vehicle?.kind === 'car' && Math.abs(player.vehicle.speed) < .8 &&
+    Math.hypot(player.vehicle.x - garagePoint.x, player.vehicle.z - garagePoint.z) < 9 && canVisit()
+  if (curb.hidden === atCurb) curb.hidden = !atCurb
   if (garage.open) {
     if (garage.querySelector('#glovebox').open) {
       direction = Math.max(-1, Math.min(1, [...handheldOwners.values()].reduce((sum, value) => sum + value, 0)))
@@ -267,6 +305,7 @@ export function updateSideActivities(dt) {
   }
   const previous = sprint.checkpoint
   stepSprint(sprint, state.player, dt, state.mode === 'vehicle' && player.vehicle?.kind === 'car')
+  cancel.dataset.stage = sprint.status
   const target = route[sprint.checkpoint]
   if (sprint.status === 'racing' && target) {
     marker.visible = true

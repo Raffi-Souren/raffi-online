@@ -4,6 +4,8 @@
  * content live in data/life.json. No browser, storage or scene effects here.
  */
 
+import { readGarage } from './garage-core.js'
+
 export const LIFE_KEY = 'raffi-world:life:v1'
 export const LIFE_VERSION = 1
 export const SKILLS = ['legs', 'wheels', 'board', 'hustle']
@@ -16,7 +18,7 @@ const whole = (value, max) => (typeof value === 'number' && Number.isFinite(valu
 const strings = (value, allowed, max) => (Array.isArray(value) ? [...new Set(value.filter((id) => typeof id === 'string' && allowed.has(id)))].slice(-max) : [])
 
 export function emptyProfile() {
-  return { version: LIFE_VERSION, cash: 0, earned: 0, skatePoints: 0, xp: { legs: 0, wheels: 0, board: 0, hustle: 0 }, gigs: {}, texts: [], read: [], tips: [], coffees: 0, photos: 0 }
+  return { version: LIFE_VERSION, cash: 0, earned: 0, skatePoints: 0, xp: { legs: 0, wheels: 0, board: 0, hustle: 0 }, gigs: {}, garage: {}, texts: [], read: [], tips: [], coffees: 0, photos: 0 }
 }
 
 /**
@@ -33,6 +35,7 @@ export function readProfile(source, catalog) {
   if (!object(value) || value.version !== LIFE_VERSION) return emptyProfile()
   const profile = emptyProfile()
   profile.cash = whole(value.cash, MAX_CASH)
+  profile.garage = readGarage(value.garage)
   profile.skatePoints = whole(value.skatePoints, Number.MAX_SAFE_INTEGER)
   profile.earned = Math.max(profile.cash, whole(value.earned, 99_999_999))
   profile.coffees = whole(value.coffees, 99_999)
@@ -69,6 +72,12 @@ export function mergeProfile(local, previous, latest, catalog) {
     other.runs += run.runs - (base.gigs[id]?.runs ?? 0)
     other.wins += run.wins - (base.gigs[id]?.wins ?? 0)
     if (run.best && (!other.best || run.best < other.best)) other.best = run.best
+  }
+  // Ownership is permanent. Add only new purchases to the other tab's list.
+  for (const [id, parts] of Object.entries(local.garage || {})) {
+    if (!base.garage[id]) next.garage[id] ??= []
+    const bought = parts.filter(part => !base.garage[id]?.includes(part))
+    if (bought.length) (next.garage[id] ??= []).push(...bought)
   }
   for (const key of ['texts', 'read', 'tips']) {
     next[key].push(...local[key].filter(id => !base[key].includes(id)))

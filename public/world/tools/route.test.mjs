@@ -4,7 +4,7 @@ import test from 'node:test'
 globalThis.location = { search: '' }; globalThis.matchMedia = () => ({ matches: false }); globalThis.window = { devicePixelRatio: 1 }; globalThis.screen = { width: 1280, height: 720 }
 const { buildRoadGraph } = await import('../gen/roads.js')
 const { CollisionWorld } = await import('../engine/physics.js')
-const { planRoute, openGround } = await import('../game/route.js')
+const { planRoute, openGround, stayOn } = await import('../game/route.js')
 const { createPursuitNav, stepPursuitCar } = await import('../game/pursuit-drive.js')
 const read = (id) => JSON.parse(fs.readFileSync(new URL(`../data/${id}.json`, import.meta.url), 'utf8'))
 const graph = buildRoadGraph(read('world'))
@@ -53,6 +53,49 @@ test('from a plaza, the route joins the street it can reach, not the nearest jun
   // Off-street at both ends, with the way clear, it is just a line across.
   assert.equal(planRoute(g, { x: 40, z: 60 }, { x: 120, z: 120 }, { clear }).length, 2)
 })
+
+test('a wide turn across a plaza does not send the driver round the block', () => {
+  // The way across is open from where they set out and shut from ten metres north of it.
+  const goal = { x: 120, z: -120 }, across = [{ x: 48, z: -214 }, goal], round = [{ x: 58, z: -244 }, { x: 220, z: -250 }, { x: 220, z: -120 }, goal]
+  const at = { x: 58, z: -244 }, open = () => true, shut = () => false
+  assert.deepEqual(stayOn(across, round, at, open), [at, { x: 48, z: -214 }, goal])
+  // Partway along a leg, the line is picked up beside the driver, not back at its start.
+  const [, join, ...rest] = stayOn([{ x: 0, z: 0 }, { x: 100, z: 0 }, { x: 100, z: 80 }], [{ x: 40, z: 6 }, { x: 40, z: -300 }, { x: 100, z: 80 }], { x: 40, z: 6 }, open)
+  assert.deepEqual([join, rest], [{ x: 40, z: 0 }, [{ x: 100, z: 0 }, { x: 100, z: 80 }]])
+  // It gives way to anything better, to a wall in between, to somebody who has really left, and to a new pin.
+  const shorter = [at, goal]
+  assert.equal(stayOn(across, shorter, at, open), shorter)
+  assert.equal(stayOn(across, round, at, shut), round)
+  assert.equal(stayOn(across, round, { x: -60, z: -250 }, open), round)
+  const elsewhere = [at, { x: 220, z: -250 }, { x: 400, z: 20 }]
+  assert.equal(stayOn(across, elsewhere, at, open), elsewhere)
+  assert.equal(stayOn([], round, at, open), round)
+  // The map hands the planner the line it is showing.
+  const fresh = planRoute(graph, at, goal, { clear: shut }), kept = planRoute(graph, at, goal, { clear: (a, b) => a === at && b.x === 48, keep: across })
+  assert.ok(fresh.length > 3)
+  assert.deepEqual(kept, [at, { x: 48, z: -214 }, goal])
+})
+
+// Two stadium turns, with just the wall that forces a detour and the small
+// obstacle between the walker and the old line.
+for (const { tag, at, keep, wall, obstacle } of [
+  { tag: 'planter-bed', at: { x: -390, z: 86.3 }, keep: [{ x: -390, z: 68 }, { x: -260, z: 160 }, { x: -260, z: 268 }],
+    wall: { x: -340, z: 153 }, obstacle: { x: -384, z: 80, hx: 1.5, hz: 1.5, height: .46 } },
+  { tag: 'tailgate', at: { x: -234.56, z: 39.06 }, keep: [{ x: -247.5, z: 52 }, { x: -60, z: 112 }],
+    wall: { x: -141, z: 80 }, obstacle: { x: -236.8, z: 47, hx: 1.55, hz: 1.55, height: 2.3 } },
+]) {
+  test('the gold line rejoins the old route only if it clears the ' + tag, () => {
+    const collision = new CollisionWorld()
+    collision.add({ type: 'box', ...wall, hx: 3, hz: 3 })
+    const clear = (a, b) => openGround(collision, a, b)
+    const route = (previous) => planRoute(graph, at, keep.at(-1), { keep: previous, collision, clear })
+    const rejoined = route(keep)
+    assert.notDeepEqual(rejoined, route(), 'a clear shortcut should still prevent flipping')
+    collision.add({ type: 'box', tag, ...obstacle })
+    assert.ok(clear(at, rejoined[1]), 'the broad street search allows this small prop')
+    assert.deepEqual(route(keep), route(), 'take the walkable detour instead of crossing the prop')
+  })
+}
 
 test('DEAL CLOCK: the loaner points down a clear way out to the street of its first stop', () => {
   const mission = missions.missions.find((item) => item.id === 'deal-clock')

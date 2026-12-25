@@ -77,6 +77,7 @@ export default function ArcadeFloor({ active, entry, tab, onPlay }: FloorProps) 
   const [directory, setDirectory] = useState(false)
   const [extra, setExtra] = useState<Extra | null>(null)
   const opener = useRef<HTMLButtonElement | null>(null)
+  const fighterButton = useRef<HTMLButtonElement>(null)
   const closeExtra = useCallback(() => setExtra(null), [])
   const [zooming, setZooming] = useState(false)
   const [records, setRecords] = useState<CabinetBest[]>([])
@@ -186,12 +187,17 @@ export default function ArcadeFloor({ active, entry, tab, onPlay }: FloorProps) 
 
   useEffect(() => {
     post("active", onFloor)
-    if (onFloor && status === "ready") frame.current?.focus({ preventScroll: true })
+    // The player may already have returned from a bout when the room finishes loading.
+    if (onFloor && status === "ready" && document.activeElement !== fighterButton.current) {
+      frame.current?.focus({ preventScroll: true })
+    }
   }, [post, onFloor, status])
 
   useEffect(() => {
     if (extra || !active || !opener.current) return
-    opener.current.focus({ preventScroll: true })
+    // If the 3D room fell back to the directory, its shortcut was replaced.
+    const target = opener.current.isConnected ? opener.current : fighterButton.current
+    target?.focus({ preventScroll: true })
     opener.current = null
   }, [active, extra])
 
@@ -220,6 +226,12 @@ export default function ArcadeFloor({ active, entry, tab, onPlay }: FloorProps) 
     if (here) hold({ ...here, at: id })
     post("carry", id)
   }
+  const fighter = (
+    <button ref={fighterButton} className={styles.fighter}
+      onClick={e => { opener.current = e.currentTarget; setExtra({ game: "stoop" }) }}>
+      <Swords aria-hidden="true" /> Stoop Fighter
+    </button>
+  )
   const floor = (
     <section className={styles.room} data-zoom={zooming} aria-label="Willow Place Arcade Bar" aria-hidden={!!extra}
       onKeyDown={e => {
@@ -243,8 +255,9 @@ export default function ArcadeFloor({ active, entry, tab, onPlay }: FloorProps) 
         <button aria-expanded={directory} onClick={() => setDirectory(!directory)}>
           {directory ? <X /> : <List />} {directory ? "Close" : "Games"}
         </button>
+        {!list && !atBar && fighter}
         {status === "ready" && !list &&
-          <button onClick={() => { post(atBar ? "home" : "bar"); setExplored(true) }}>
+          <button className={styles.bar} onClick={() => { post(atBar ? "home" : "bar"); setExplored(true) }}>
             {atBar ? <DoorOpen /> : <Beer />} {atBar ? "Entrance" : "Bar"}
           </button>}
       </div>}
@@ -321,9 +334,7 @@ export default function ArcadeFloor({ active, entry, tab, onPlay }: FloorProps) 
           <button onClick={e => { opener.current = e.currentTarget; setExtra({ game: "prizes", bank: 0 }) }}>
             <Gift aria-hidden="true" /> Pocket Prizes
           </button>
-          <button onClick={e => { opener.current = e.currentTarget; setExtra({ game: "stoop" }) }}>
-            <Swords aria-hidden="true" /> Stoop Fighter
-          </button>
+          {fighter}
         </div>}
         {atBar && !list && status === "ready" ? DRINKS.map(({ id, name, short, kind, style, color }) => {
           const Symbol = pours[kind]

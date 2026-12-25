@@ -101,7 +101,7 @@ import { chaseNoise,
 } from '../game/pursuit.js'
 import { initDebug, updateDebugCamera, updateDebugReadout, debugState, exposeAuditApi } from './debug.js'
 import { updateOpaqueFogCull } from './cull-opaque.js'
-import { setFootstepRoads, unlockAudio, updateAudio, setAudioActive, audioBeat, audioSnapshot, toggleMute, playSfx, setHostMusicPlaying, requestMusicFocus, resetAudioTransport, getVolume, getOutputVolume, setVolume } from './audio.js'
+import { setFootstepRoads, unlockAudio, updateAudio, setAudioActive, audioBeat, audioSnapshot, toggleMute, playSfx, requestMusicFocus, resetAudioTransport, getVolume, getOutputVolume, setVolume } from './audio.js'
 import { hostPlaysStation } from './audio-core.js'
 import { initWorldMap, showWorldMap, hideWorldMap, isWorldMapOpen } from '../game/world-map.js'
 import { initCheats, showCheats, hideCheats, cheatsOpen } from '../game/cheats.js'
@@ -114,6 +114,9 @@ import { initArcade } from '../game/arcade.js'
 import { initNewsstand, newsstandContext, updateNewsstand } from '../game/newsstand.js'
 import { initOdettes, odettesSnapshot, stepOdettes } from '../game/odettes.js'
 import { handoffsSnapshot, initHandoffs, stepHandoffs } from '../game/handoffs.js'
+import { receiveHostAudio } from '../game/scenery-beat.js'
+import { harborMeterSnapshot, initGrounds, stepHarborMeter } from '../game/grounds.js'
+import { cinemaSnapshot, downtownSnapshot, initDowntown, stepDowntown } from '../game/downtown.js'
 import { initStorefronts, updateStorefronts, storefrontContext, storefrontsSnapshot } from '../game/storefronts.js'
 import { initShops, shopContext, openShop, hideShop, isShopOpen, updateShops, shopsSnapshot } from '../game/shops.js'
 import { initUpstate, rideTrain, digContext, dig, upstateSnapshot } from '../game/upstate.js'
@@ -197,7 +200,7 @@ window.addEventListener('message', (event) => {
     if (gameStarted) routeToCard()
     return
   }
-  if (value && typeof value === 'object' && !Array.isArray(value) && Object.keys(value).length === 2 && value.type === 'raffi-world:host-audio' && typeof value.playing === 'boolean') { setHostMusicPlaying(value.playing); return }
+  if (receiveHostAudio(value)) return
   if (value && typeof value === 'object' && !Array.isArray(value) && Object.keys(value).length === 2 && value.type === 'raffi-world:radio-now' && typeof value.title === 'string' && value.title.length <= 140) {
     const station = data.radio?.stations?.[state.radio.stationIndex]
     if (state.radio.on && station?.hostMixes) {
@@ -450,8 +453,11 @@ function streetNoise() {
     if ((ride.traffic || ride.coastingOut) && !ride.occupied && ride.mesh.visible && ride.damage < 1 &&
         Math.abs(ride.x - state.player.x) < 46 && Math.abs(ride.z - state.player.z) < 46) noise.cars.push(ride)
   }
-  const rival = hicks?.streets?.rivalCar()
-  if (rival) noise.cars.push({ id: 'rival', x: rival.x, z: rival.z, speed: rival.speed, slip: rival.slip || 0, pedal: .9, archetypeId: rival.archetypeId })
+  const rivals = hicks?.streets?.rivalCars()
+  for (let i = 0; i < rivals?.length; i++) {
+    const rival = rivals[i]
+    noise.cars.push({ id: i ? 'rival-' + i : 'rival', x: rival.x, z: rival.z, speed: rival.speed, slip: rival.slip || 0, pedal: .9, archetypeId: rival.archetypeId })
+  }
   return { ...noise, ear: { x: state.player.x, z: state.player.z, yaw: cam.currentYaw + Math.PI } }
 }
 
@@ -1297,6 +1303,8 @@ async function boot() {
   })
   initOdettes({ scene: gfx.scene, root: world.cityRoot, materials, atlas, small: device.mobile, completed: () => missionSnapshot().completed })
   initHandoffs({ scene: gfx.scene, root: world.cityRoot, small: device.mobile, next: nextReceiver })
+  initGrounds({ root: world.cityRoot, small: device.mobile, materials, reducedMotion: () => cam.reducedMotion })
+  initDowntown({ root: world.cityRoot, small: device.mobile, materials, reducedMotion: () => cam.reducedMotion })
   initPursuit({
     scene: gfx.scene,
     materials,
@@ -1471,6 +1479,9 @@ async function boot() {
     missionSnapshot,
     odettesSnapshot,
     handoffsSnapshot,
+    harborMeterSnapshot,
+    downtownSnapshot,
+    cinemaSnapshot,
     enterInterior,
     exitInterior,
     interiorSnapshot,
@@ -2100,6 +2111,8 @@ function loop(now) {
     }
     updateCamera(dt, focus, vel, aspect, flying ? null : world.collision, flying ? null : input.move)
     updatePropWobble(feelState.wobbles)
+    stepHarborMeter()
+    stepDowntown(dt)
     updateGrade(dt)
   } else {
     simulation.reset()

@@ -9,7 +9,7 @@
 import { state, bus, data, device, clockText } from '../engine/state.js'
 import { nextHeatFill } from './police-core.js'
 import { cam } from '../engine/camera.js'
-import { mapPlaces, drawMapDetails, drawRelayMarkers } from './minimap-details.js'
+import { mapPlaces, drawMapDetails, drawRelayMarkers, drawRaceRivals, drawDriverPin, isDriverPin } from './minimap-details.js'
 import { planRoute, openGround } from './route.js'
 import { frontDoor } from './room-core.js'
 import { crateShopGuide } from './crate-quest-core.js'
@@ -37,6 +37,12 @@ export function initHud(elements, graph = null, collision = null, apartment = nu
   els = elements
   els.gear = els.speedo?.querySelector?.('#gear')
   els.nitro = els.speedo?.querySelector?.('#nitro')
+  els.limit = els.speedo?.querySelector?.('#race-limit')
+  if (els.limit) {
+    els.race = document.getElementById('hicks')
+    els.sprint = document.getElementById('sprint-cancel')
+    els.boostButton = document.getElementById('btn-nitro')
+  }
   roadGraph = graph
   routeWorld = collision
   places = mapPlaces(data.world, apartment)
@@ -110,7 +116,9 @@ export function toast(msg, seconds = 2.6) {
   // The same news again just stays up a little longer.
   if (toastTimer > 0 && els.toast.textContent === msg) { toastTimer = Math.max(toastTimer, seconds); return }
   if (dialogueOpen) {
-    if (pendingToasts.some((item) => item.msg === msg)) return
+    // Said again while it waits: it is new news, not old (see the six seconds above).
+    const waiting = pendingToasts.find((item) => item.msg === msg)
+    if (waiting) { waiting.at = state.time; waiting.seconds = Math.max(waiting.seconds, seconds); return }
     pendingToasts.push({ msg, seconds, at: state.time })
     while (pendingToasts.length > (device.touch ? 1 : 2)) pendingToasts.shift()
     return
@@ -291,11 +299,24 @@ export function streetSnapshot() {
 export const mph = (metresPerSecond) => Math.round(Math.abs(metresPerSecond || 0) * 2.23694)
 
 function updateSpeedo(ride) {
-  if (!els.speedo || state.frame % 6 !== 0) return
+  if (!els.speedo) return
   const driving = state.mode === 'vehicle' && !state.interior
+  const stage = els.race && !els.race.hidden ? els.race.dataset.stage : null
+  const sprint = els.sprint && !els.sprint.hidden && els.sprint.dataset.stage === 'racing'
+  const racing = driving && ride?.kind === 'car' && (sprint || (!!stage && stage !== 'finish' && stage !== 'miss'))
+  // Share the vacated Exit slot as soon as the car rolls forward. Check
+  // availability every frame, even between the slower dial updates.
+  if (els.boostButton) {
+    const available = racing && stage !== 'ready' && ride.speed > .8 &&
+      (ride.damage ?? 0) < 1 && (ride.nitro ?? 1) > .05
+    if (els.boostButton.hidden === available) els.boostButton.hidden = !available
+  }
+  if (state.frame % 6 !== 0) return
+  if (els.limit && els.limit.hidden === racing) els.limit.hidden = !racing
   if (els.speedo.hidden === driving) els.speedo.hidden = !driving
   if (!driving) return
-  els.speedo.firstChild.nodeValue = mph(state.player.speed) + ' '
+  const speed = mph(state.player.speed)
+  els.speedo.firstChild.nodeValue = speed + ' '
   if (!els.gear || !els.nitro) return
   els.gear.hidden = els.nitro.hidden = ride?.kind !== 'car'
   if (els.gear.hidden) return
@@ -304,6 +325,19 @@ function updateSpeedo(ride) {
   els.nitro.style.setProperty('--charge', level + '%')
   els.nitro.setAttribute('aria-valuenow', String(level))
   els.nitro.dataset.state = ride.boosting ? 'boost' : ride.draft ? 'draft' : level <= 5 ? 'empty' : ''
+  if (racing) {
+    // Local lanes, regular streets and divided avenues. This is street
+    // guidance only; the race rules and police thresholds do not change.
+    const road = roadGraph && nearestRoad(roadGraph, state.player.x, state.player.z).segment
+    const limit = road?.local ? 15 : road?.lanes > 2 ? 35 : 25
+    if (els.limit.textContent !== String(limit)) {
+      els.limit.textContent = String(limit)
+      els.limit.setAttribute('aria-label', 'Speed limit ' + limit + ' mph')
+    }
+    els.limit.dataset.over = String(speed > limit)
+    els.speedo.style.setProperty('--pace', Math.min(270, speed * 270 / 150) + 'deg')
+    els.boostButton.style.setProperty('--charge', level + '%')
+  }
 }
 
 export function updateHud(dt, ride) {
@@ -421,12 +455,15 @@ function drawMinimap() {
     drawRoadPass(ctx, roadGraph.segments, px, pz, cx, cy, pixelsPerMetre, worldRadius, false)
   }
 
-  const nearby = drawMapDetails(ctx, places, {
+  const view = {
     x: px, z: pz, cx, cy, scale: pixelsPerMetre, radius, waypoint, cameraYaw: state.camera.yaw,
-  })
-
-  drawTapeMarkers(ctx, px, pz, cx, cy, pixelsPerMetre, worldRadius)
-  drawLifeMarkers(ctx, px, pz, cx, cy, pixelsPerMetre, worldRadius)
+    driving: state.mode === 'vehicle' && (data.vehicles?.archetypes?.[state.player.vehicle]?.kind || 'car') === 'car',
+    busy: state.mission.active || state.compliance.heat || waypoint?.source === 'gig',
+  }
+  if (waypoint?.source !== 'race') {
+    drawTapeMarkers(ctx, px, pz, cx, cy, pixelsPerMetre, worldRadius)
+    drawLifeMarkers(ctx, px, pz, cx, cy, pixelsPerMetre, worldRadius)
+  }
 
   if (waypoint) {
     if (!routePoints.length || Math.hypot(px - routeOrigin.x, pz - routeOrigin.z) > 18) {
@@ -441,6 +478,8 @@ function drawMinimap() {
     }
     drawRoute(ctx, cx, cy, pixelsPerMetre, px, pz)
   }
+  const nearby = drawMapDetails(ctx, places, view)
+  drawRaceRivals(ctx, view)
   if (waypoint) drawWaypoint(ctx, cx, cy, radius, pixelsPerMetre, px, pz)
   const dark = state.relayMarkers?.length
   if (dark) drawRelayMarkers(ctx, state.relayMarkers, { x: px, z: pz, cx, cy, radius, scale: pixelsPerMetre })
@@ -454,7 +493,9 @@ function drawMinimap() {
   ctx.stroke()
 
   const relays = dark ? ` ${dark} unlit ${dark === 1 ? 'relay' : 'relays'}.` : ''
-  const nearbyLabel = relays + (nearby.length ? ` Nearby: ${nearby.map((place) => place.label).join(', ')}.` : '')
+  const local = nearby.filter(p => !p.edge), signs = nearby.filter(p => p.edge)
+  const nearbyLabel = relays + (local.length ? ` Nearby: ${local.map(p => p.label).join(', ')}.` : '')
+    + (signs.length ? ` Direction signs: ${signs.map(p => p.label).join(', ')}.` : '')
   if (waypoint) {
     const distance = routeDistance(px, pz)
     const rounded = distance >= 1000
@@ -584,6 +625,18 @@ function drawWaypoint(ctx, cx, cy, radius, scale, px, pz) {
   const markerDistance = Math.min(distance * scale, radius - 16)
   const mx = cx + ux * markerDistance
   const my = cy + uy * markerDistance
+  const pin = waypoint.source === 'map' && places.find(p => isDriverPin(p.kind) && p.x === waypoint.x && p.z === waypoint.z)
+  if (pin) {
+    ctx.save()
+    ctx.strokeStyle = '#fff6d6'
+    ctx.lineWidth = 3
+    ctx.beginPath()
+    ctx.arc(mx, my, 14, 0, Math.PI * 2)
+    ctx.stroke()
+    ctx.restore()
+    drawDriverPin(ctx, pin.kind, mx, my)
+    return
+  }
 
   ctx.save()
   ctx.beginPath()
@@ -609,6 +662,7 @@ function rebuildRoute(px, pz) {
   routePoints = planRoute(roadGraph, { x: px, z: pz }, waypoint, {
     collision: routeWorld,
     clear: (a, b) => openGround(routeWorld, a, b),
+    keep: routePoints,
   })
 }
 

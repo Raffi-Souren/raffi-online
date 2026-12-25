@@ -8,6 +8,8 @@ import { resetInput } from '../engine/input.js'
 import { cam, getCameraMode, updateCamera } from '../engine/camera.js'
 import { applyGrade } from '../engine/render.js'
 import { resolveCircle } from '../engine/physics.js'
+import { waysOn } from './route.js'
+import { trafficBodiesOverlap, trafficEnvelope } from './traffic-core.js'
 import { player, teleportPlayer, restoreLoftSurface, spawnVehicle, enterVehicle } from './player.js'
 import { missionSnapshot, restoreMissionProgress, focusFirstMission } from './missions.js'
 import { dismissDialogue } from './dialogue.js'
@@ -18,7 +20,8 @@ import { setRadio, toast } from './hud.js'
 import { applyTapeUnlocks } from './tapes.js'
 import { dressNightline } from './street-race.js'
 import { resetFeel } from './feel.js'
-import { resetLifeClock } from './life.js'
+import { fitGarageParts } from './garage-delivery.js'
+import { resetLifeClock, lifeProfile } from './life.js'
 import { dropGig } from './gigs.js'
 import { SAVE_VERSION, SAVE_SLOTS, SAVE_PREFIX, validateSaveRecord, saveSummary } from './save-core.js'
 
@@ -157,12 +160,33 @@ export function saveSlots() {
   })
 }
 
-function safePose(pose, radius = 0.45) {
+export function restoreSavedPose({ player: pose, vehicle }) {
+  const radius = vehicle ? 2 : 0.45
   const collision = deps.collision || deps.world?.collision
   if (!collision) return pose
   const resolved = resolveCircle(collision, pose.x, pose.z, radius, 14)
-  if (!Number.isFinite(resolved.x) || !Number.isFinite(resolved.z) || Math.hypot(resolved.x - pose.x, resolved.z - pose.z) > 12) return data.world.spawn
-  return { ...pose, x: resolved.x, z: resolved.z }
+  if (Math.hypot(resolved.x - pose.x, resolved.z - pose.z) <= 12 &&
+      (!vehicle || !resolved.hit || !resolveCircle(collision, resolved.x, resolved.z, radius - .01, 1).hit)) {
+    return { ...pose, x: resolved.x, z: resolved.z }
+  }
+  // A new building or a row of tables can trap an older save between
+  // solids even after push-out. Try the nearest road facing along it.
+  if (vehicle && deps.world?.graph?.segments) {
+    const body = trafficEnvelope(data.vehicles.archetypes, [vehicle.archetype])
+    const clearance = Math.max(radius, Math.hypot(body.length, body.width) / 2)
+    const own = vehicle.sourceId && deps.vehicles?.find(ride => !ride.occupied && ride.id === vehicle.sourceId && ride.archetypeId === vehicle.archetype)
+    for (const { x, z, s } of waysOn(deps.world.graph.segments, pose)) {
+      const along = (x - s.ax) * s.dirX + (z - s.az) * s.dirZ
+      for (const shift of [0, 7, -7, 14, -14]) {
+        if (along + shift < 0 || along + shift > s.length) continue
+        const spot = { x: x + shift * s.dirX, z: z + shift * s.dirZ, yaw: Math.atan2(s.dirX, s.dirZ) }
+        if (resolveCircle(collision, spot.x, spot.z, clearance, 1).hit) continue
+        if (deps.vehicles?.some(ride => ride !== own && trafficBodiesOverlap({ ...spot, ...body }, ride))) continue
+        return spot
+      }
+    }
+  }
+  return data.world.spawn
 }
 
 /** Loading can change only the floor. Reset the old spring and head bob
@@ -208,7 +232,7 @@ export function loadGame(slot = 'auto') {
   restorePrintProgress(save.printing)
   const { loftSurface, x, z, yaw, loftRoute } = save.player
   const landed = loftSurface && restoreLoftSurface(loftSurface, x, z, yaw, loftRoute)
-  const pose = landed ? save.player : safePose(save.player, save.vehicle ? 2 : 0.45)
+  const pose = landed ? save.player : restoreSavedPose(save)
   if (!landed) teleportPlayer(pose.x, pose.z, pose.yaw)
   state.time = save.playSeconds
   // The clock just moved; drop feel cooldowns and sways from the session before.
@@ -240,7 +264,10 @@ export function loadGame(slot = 'auto') {
     // Reuse a saved authored/claimed ride, or its same-position counterpart in
     // a fresh city. Spawning a second car on top of it would trap the player.
     let restoredRide = deps.vehicles.find((ride) => !ride.occupied && ride.archetypeId === save.vehicle.archetype && save.vehicle.sourceId && ride.id === save.vehicle.sourceId)
-      || deps.vehicles.find((ride) => !ride.occupied && ride.archetypeId === save.vehicle.archetype && Math.hypot(ride.x - pose.x, ride.z - pose.z) < 1.5)
+    if (!restoredRide && !save.vehicle.sourceId?.startsWith('garage-')) {
+      restoredRide = deps.vehicles.find(ride => !ride.occupied && ride.archetypeId === save.vehicle.archetype &&
+        !String(ride.id).startsWith('garage-') && Math.hypot(ride.x - pose.x, ride.z - pose.z) < 1.5)
+    }
     if (!restoredRide) {
       loadedRide = spawnVehicle(deps.scene, deps.materials, deps.atlas, save.vehicle.archetype, pose.x, pose.z, pose.yaw, state.seed + ':saved-ride')
       restoredRide = loadedRide
@@ -249,6 +276,7 @@ export function loadGame(slot = 'auto') {
     if (restoredRide) {
       Object.assign(restoredRide, { x: pose.x, z: pose.z, y: 0, yaw: pose.yaw, speed: 0, lateral: 0, angularVel: 0 })
       restoredRide.mesh.position.set(pose.x, 0, pose.z); restoredRide.mesh.rotation.y = pose.yaw
+      fitGarageParts(restoredRide, lifeProfile())
       dressNightline(restoredRide)
       enterVehicle(restoredRide)
     }

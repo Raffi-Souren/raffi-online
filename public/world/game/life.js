@@ -7,6 +7,7 @@
 
 import { state, data, bus, device } from '../engine/state.js'
 import { toast } from './hud.js'
+import { garageOffer } from './garage-core.js'
 import {
   LIFE_KEY, SKILLS, addCash, addXp, canSprint, createStamina, emptyProfile, levels, mergeProfile, readProfile, receiveTexts,
   scoreTrick, skillLevel, skillProgress, spend, stepStamina, textNotice, textsFor, unreadTexts,
@@ -204,6 +205,18 @@ export function payFine(amount) {
 export function walletCash() {
   refreshProfile()
   return profile.cash
+}
+
+// Refresh before checking ownership as well as cash. Save the charge and
+// the item together so another window can't buy the same part twice.
+export function buyGarage(id, partId = '') {
+  refreshProfile()
+  const offer = garageOffer(profile, id, partId)
+  if (!offer || !spend(profile, offer.price)) return false
+  const parts = profile.garage[id] ??= []
+  if (partId) parts.push(partId)
+  touch(true)
+  return true
 }
 
 /** Pays `cost` if the wallet covers it; says how much is missing if not. */

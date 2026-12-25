@@ -214,7 +214,7 @@ export default function RaffiWorldWindow({ isOpen, onClose, onOpenShelf, cheatRe
   useEffect(() => {
     if (active && isOpen && isArcadeId(arcade)) unlockLecture("games")
   }, [active, isOpen, arcade])
-  const { isPlaying, isLoading, needsTap, pauseTrack, resumeTrack, currentTrack, playTrack, setPlaylist, volume, setVolume } = useAudio()
+  const { source, error, isPlaying, isLoading, needsTap, pauseTrack, resumeTrack, currentTrack, playTrack, setPlaylist, volume, setVolume } = useAudio()
   // BADCO FM in the World plays real mixes through this shared player. Only a
   // mix the World started is stopped when it tunes away.
   const worldMixRef = useRef<string | null>(null)
@@ -299,9 +299,12 @@ export default function RaffiWorldWindow({ isOpen, onClose, onOpenShelf, cheatRe
     )
   }, [cheatRequest, isOpen])
   useEffect(syncCheatRequest, [syncCheatRequest])
+  // A loading or tap-blocked tape holds audio focus before it can animate the city.
+  const tapePlaying = source === "world" && isPlaying && !isLoading && !needsTap && !error &&
+    BADCOMPANY_MIXES.some((mix) => mix.id === currentTrack?.id)
   const syncHostAudio = useCallback(() => {
-    iframeRef.current?.contentWindow?.postMessage({ type: "raffi-world:host-audio", playing: isPlaying }, window.location.origin)
-  }, [isPlaying])
+    iframeRef.current?.contentWindow?.postMessage({ type: "raffi-world:host-audio", playing: isPlaying, tapePlaying }, window.location.origin)
+  }, [isPlaying, tapePlaying])
   useEffect(syncHostAudio, [syncHostAudio])
 
   // iPhone holds a mix the World asks for outside a tap (picking up a tape, tuning in

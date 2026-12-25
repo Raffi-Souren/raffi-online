@@ -3,9 +3,20 @@ import { sampleHook } from './hicks-tape-core.js'
 
 // The shared time trial / head-to-head HUD already supplies each cue.
 // Keep the useful words when dropping duplicate arrow glyphs on a phone.
-export function phoneRaceLine(title, elapsed, hint) {
+export function phoneRaceLine(title, elapsed, hint, race) {
   const seconds = Math.floor(elapsed)
   const clock = elapsed > 0 ? Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0') : ''
+  if (+race?.cars > 2) {
+    const laps = +race.laps > 1
+    if (race.stage === 'ready') return race.cars + ' cars · ' + (laps ? race.laps + ' laps' : 'Sprint') + ' · Gas to go'
+    if (race.stage === 'racing') {
+      const place = race.place + '/' + race.cars
+      const progress = laps ? 'L' + race.lap + '/' + race.laps : race.gate + '/' + race.gates
+      const turn = hint.replace('← Left', '←').replace('Right →', '→').replace('↑ Straight', '↑')
+        .replace('Brake · ', 'Brake ').replace(' now', '').replace(' m', 'm').replace('Missed gate', 'Missed')
+      return [place, progress, clock, turn].filter(Boolean).join(' · ')
+    }
+  }
   const cue = hint.replace('Gas starts clock', 'Gas to go').replace(/[←↑↶] | →/g, '').replace(/^Brake · (Left|Right)/, (_, turn) => 'Brake ' + turn.toLowerCase())
   return [title, clock, cue].filter(Boolean).join(' · ')
 }

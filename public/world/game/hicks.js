@@ -6,7 +6,7 @@ import { data, device, state } from '../engine/state.js'
 import { animateVehicle } from '../gen/vehicles.js'
 import { hicksTurnaround } from '../gen/shoreline.js'
 import { ROAD_Y } from '../gen/roads.js'
-import { toast } from './hud.js'
+import { setObjective, setWaypoint, toast } from './hud.js'
 import { clearPassingDialogue } from './dialogue.js'
 import { repairCar } from './car-damage.js'
 import { setComplianceTier } from './compliance.js'
@@ -14,6 +14,8 @@ import { player, enterVehicle, teleportPlayer } from './player.js'
 import { onComplianceCleared } from './pursuit.js'
 import { phoneRaceLine, hookGrooves, hicksCourse, startHook, stepHook, readHookBest, hookBays, hookParking, hookFleet, hookClearance, hookTurnSpeed, hookProgress } from './hicks-core.js'
 import { HICKS_TAPE, readHicksTape, tapePose } from './hicks-tape-core.js'
+import { createStreetMeet } from './street-meet.js'
+import { setRaceMapEvents } from './minimap-details.js'
 import { initStreetRaces } from './street-race.js'
 
 const VINYL_KEY = 'raffi-world:hicks:vinyl:v1'
@@ -160,10 +162,10 @@ export function initHicks({ scene, graph, vehicles, panel, available, resetClock
   hud.hidden = true
   hud.setAttribute('aria-label', 'Hicks Hook time trial')
   hud.innerHTML = '<header><span>Hicks Hook</span> <b></b></header><span role="status"></span><small></small>' +
-    '<div><button type="button" aria-keyshortcuts="T">Retry<span class="kbd-hint"> · T</span></button>' +
-    '<button type="button">Free drive</button></div>'
+    '<button type="button" id="race-to-garage">Route to Crib Garage</button>' +
+    '<div><button type="button" id="race-retry" aria-keyshortcuts="T">Retry<span class="kbd-hint"> · T</span></button>' +
+    '<button type="button" id="race-free">Free drive</button></div>'
   panel.append(hud)
-  const [retry, end] = hud.querySelectorAll('button')
   const clock = hud.querySelector('b'), hint = hud.querySelector('[role=status]'), split = hud.querySelector('small')
   const title = hud.querySelector('header span')
   const line = device.touch && document.createElement('span')
@@ -177,7 +179,7 @@ export function initHicks({ scene, graph, vehicles, panel, available, resetClock
   // between ticks while the previous opponent's line is still on screen.
   function showLine() {
     if (!line || hud.hidden) return
-    const text = phoneRaceLine(hud.dataset.street ? title.textContent : '', parseFloat(clock.textContent), hint.textContent)
+    const text = phoneRaceLine(hud.dataset.street ? title.textContent : '', parseFloat(clock.textContent), hint.textContent, hud.dataset)
     if (line.textContent !== text) line.textContent = text
   }
   const offer = document.createElement('button')
@@ -191,7 +193,21 @@ export function initHicks({ scene, graph, vehicles, panel, available, resetClock
     scene, graph, vehicles, materials, atlas, collision, available, reset: clear, mount,
     hud, title, hint, clock, split, showLine,
   })
+  let meet
+  if (streets) {
+    const events = streets.events()
+    setRaceMapEvents(events, () => streets.rivalCars())
+    const button = document.createElement('button')
+    const home = vehicles.find(v => v.id === 'crib-car')
+    meet = createStreetMeet({
+      scene, button, keys: window, events, position: state.player, roadY: ROAD_Y,
+      current: () => player.vehicle, defaultCar: () => home,
+      available: () => !run && !streets.active() && !state.paused && available() && !document.querySelector?.('dialog[open]'),
+    })
+    panel.append(button)
+  }
   function clear() {
+    meet?.clear()
     streets?.clear()
     run = car = null
     if (paint) paint.visible = false
@@ -318,6 +334,7 @@ export function initHicks({ scene, graph, vehicles, panel, available, resetClock
     if (ride.damage >= 1) { toast('Wrecked · try a running car.'); return }
     const parking = hookParking(c, ride, player.vehicle, vehicles, clearBay)
     if (!parking) { toast('Starting line blocked · clear the lane and try again.'); return }
+    meet?.clear()
     streets?.clear()
     car = ride
     mount(car, { x: c.x, z: c.grid, yaw: 0 }, parking)
@@ -351,12 +368,19 @@ export function initHicks({ scene, graph, vehicles, panel, available, resetClock
     if (street) streets.retry()
     else start(car)
   }
-  retry.addEventListener('click', again)
+  hud.querySelector('#race-to-garage').onclick = () => {
+    if (!streets?.active() || !hud.dataset.cars || hud.dataset.stage !== 'finish') return
+    clear()
+    setWaypoint(data.world.sideActivities.garage, 'THE CRIB GARAGE', 'map')
+    setObjective('CRIB GARAGE · PARK TO SHOP')
+    document.getElementById('view')?.focus({ preventScroll: true })
+  }
+  hud.querySelector('#race-retry').onclick = again
   offer.addEventListener('click', () => { if (!state.paused) start() })
-  end.addEventListener('click', () => {
+  hud.querySelector('#race-free').onclick = () => {
     clear()
     document.getElementById('view')?.focus({ preventScroll: true })
-  })
+  }
   window.addEventListener('keydown', e => {
     if (e.code === 'KeyT' && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey &&
         !e.target?.closest?.('input, textarea, [contenteditable], dialog')) again()
@@ -370,6 +394,8 @@ export function initHicks({ scene, graph, vehicles, panel, available, resetClock
       const near = player.vehicle?.kind === 'car' && Math.abs(player.vehicle.speed) < 2 &&
         Math.hypot(player.vehicle.x - c.x, player.vehicle.z - c.grid) < 12
       const show = !!near && available()
+      if (show) meet?.clear()
+      else meet?.update(dt, cam.reducedMotion)
       if (offer.hidden === show) offer.hidden = !show
       return
     }

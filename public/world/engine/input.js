@@ -485,6 +485,17 @@ export function initInput(elements) {
   bindButton(els.jump, 'jump')
   bindButton(els.slide, 'slide')
   bindButton(els.handbrake, 'handbrake')
+  els.nitroButton = document.getElementById?.('btn-nitro')
+  bindButton(els.nitroButton, 'nitro')
+  els.nitroButton?.addEventListener('keydown', event => {
+    if (event.code !== 'Space' && event.code !== 'Enter') return
+    event.preventDefault()
+    if (!event.repeat && state.ready && !state.paused) press('nitro', 'keyboard')
+  })
+  els.nitroButton?.addEventListener('keyup', event => {
+    if (event.code === 'Space' || event.code === 'Enter') release('nitro', 'keyboard')
+  })
+  els.nitroButton?.addEventListener('blur', () => release('nitro', 'keyboard'))
   bindButton(els.radio, 'radio')
   bindButton(els.cam, 'cam')
   bindButton(els.exit, 'exit')
@@ -563,10 +574,17 @@ export function updateInput(mode, vehicleKind = null) {
   input.run = keyHeld('run') || (mode === 'foot' && (stick.sprint || (forwardRun && keyHeld('up')) || input.held.has('second')))
   // Space = handbrake. CAM is reserved for camera-mode cycling, not drift.
   input.handbrake = keyHeld('space') || input.held.has('handbrake')
-  input.boost = mode === 'vehicle' && vehicleKind === 'car' && (isHeld('boost') || isHeld('run'))
+  const driving = mode === 'vehicle' && vehicleKind === 'car'
+  // The race pedal owns both throttle and boost, leaving the other thumb
+  // free for steering. Emptying the tank requires a fresh press on refill.
+  if (input.held.has('nitro') && (!driving || els.nitroButton.hidden)) {
+    for (const owner of actionOwners.get('nitro')) release('nitro', owner)
+  }
+  const nitro = input.held.has('nitro')
+  input.boost = driving && (isHeld('boost') || isHeld('run') || nitro)
 
   if (mode === 'vehicle') {
-    const gasBtn = input.held.has('primary') ? 1 : 0
+    const gasBtn = input.held.has('primary') || nitro ? 1 : 0
     // Skateboard: secondary is kickflip (edge in main), not continuous brake.
     // Stick/S still brakes so you can stop without tricking.
     const brakeBtn = vehicleKind === 'skateboard' ? 0 : (input.held.has('second') ? 1 : 0)

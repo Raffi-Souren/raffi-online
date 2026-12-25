@@ -1,7 +1,7 @@
 /* Trade the objective for a single race cue until the car finishes.
    Leave two tap targets on the right. The rest of the card returns for
    results, including the exact time, Retry and Free drive. */
-body:has(#touch:not(.hidden)) #side-activities:has(#hicks:not([hidden]), #hicks-offer:not([hidden]), #sprint-cancel:not([hidden])) {
+body:has(#touch:not(.hidden)) #side-activities:has(#hicks:not([hidden]), #hicks-offer:not([hidden]), #street-join:not([hidden]), #garage-service:not([hidden]), #sprint-cancel:not([hidden])) {
   top: calc(8px + var(--safe-t));
   left: calc(8px + var(--safe-l));
   right: auto;
@@ -57,7 +57,7 @@ body:has(#hicks:is([data-stage=finish], [data-stage=miss]):not([hidden])) #hud:h
 body:has(#touch:not(.hidden)) #hicks small { font-size: 11px; }
 
 /* The garage sprint and the waterfront invitation share the same lane. */
-body:has(#sprint-cancel:not([hidden]), #hicks-offer:not([hidden])) #hud:has(#touch:not(.hidden)) .hud-top-left,
+body:has(#sprint-cancel:not([hidden]), #hicks-offer:not([hidden]), #street-join:not([hidden]), #garage-service:not([hidden])) #hud:has(#touch:not(.hidden)) .hud-top-left,
 body:has(#touch:not(.hidden)) #sprint-status:empty { display: none; }
 body:has(#touch:not(.hidden)) #side-activities :is(#sprint-cancel, #hicks-offer) {
   min-height: 44px;
@@ -72,7 +72,7 @@ body:has(#touch:not(.hidden)) #side-activities #sprint-status:not(:empty) {
 }
 #race-pause:not([hidden]) { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 @media (orientation: landscape) and (max-height: 540px) {
-  body:has(#touch:not(.hidden)) #side-activities:has(#hicks:not([hidden]), #hicks-offer:not([hidden]), #sprint-cancel:not([hidden])) {
+  body:has(#touch:not(.hidden)) #side-activities:has(#hicks:not([hidden]), #hicks-offer:not([hidden]), #street-join:not([hidden]), #garage-service:not([hidden]), #sprint-cancel:not([hidden])) {
     left: calc(100px + var(--safe-l));
     width: min(278px, calc(100vw - 316px - var(--safe-l) - var(--safe-r)));
   }
@@ -84,4 +84,43 @@ body:has(#touch:not(.hidden)) #side-activities #sprint-status:not(:empty) {
   body:has(#hicks:is([data-stage=finish], [data-stage=miss]):not([hidden])) #hud:has(#touch:not(.hidden)) :is(#subtitle.caption, #toast, #job-slip, .police-callout) {
     max-width: min(278px, calc(50vw - 48px - var(--safe-l)));
   }
+}
+
+/* Short, opt-in race call. The whole card is a single touch target. */
+#side-activities #street-join:not([hidden]) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 46px;
+  padding: 4px 5px 4px 8px;
+  gap: 6px;
+  text-align: left;
+  color: #fffbef;
+  background: linear-gradient(115deg, #361f29fa, #101c2bf5 68%);
+  border: 1px solid #b55650;
+  border-left: 4px solid #ff5346;
+  border-radius: 9px;
+  font: 12px/1.3 Arial, sans-serif;
+  pointer-events: auto;
+  touch-action: manipulation;
+  cursor: pointer;
+}
+#street-join > span { min-width: 0; }
+#street-join strong, #street-join small { display: block; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+#street-join small { font-size: 11px; color: #ffd1b9; }
+#street-join b { background: #ffdb82; padding: 8px; border-radius: 6px; color: #2d1520; white-space: nowrap; }
+#street-join:focus-visible { outline: 2px solid white; }
+
+#race-to-garage { display: none; }
+#side-activities #hicks[data-stage=finish][data-cars] #race-to-garage {
+  display: block;
+  width: 100%;
+  color: #ffda79;
+  margin-top: 4px;
+}
+#side-activities #garage-service {
+  pointer-events: auto;
+  min-height: 44px;
+  color: #ffda79;
+  font-weight: bold;
 }

@@ -21,16 +21,25 @@ const west = Math.min(...parkX), east = Math.max(...parkX)
 const north = Math.min(...parkZ), south = Math.max(...parkZ)
 const inPark = p => p.x > west && p.x < east && p.z < south && p.z > north
 
+/** A bench or a pole is driven round. More of them than this is a place with people in it. */
+const LOOSE = 2
 /**
  * True when nothing big (a building, a wall, a tower base) stands between a
- * and b. Benches, bins and poles are driven round, not routed round.
+ * and b, and the ground is not laid out with small things: an outdoor cinema
+ * or a market is somewhere to go round, however short the way through.
  */
 export function openGround(world, a, b, halfWidth = 1.5) {
   if (!world) return true
   const length = Math.hypot(b.x - a.x, b.z - a.z)
-  const big = world.query((a.x + b.x) / 2, (a.z + b.z) / 2, length / 2 + 2, [])
-    .filter((c) => (c.type === 'box' ? Math.max(c.hx, c.hz) >= 3 : c.type === 'circle' && c.r >= 3))
-  return cameraBoomFraction({ x: a.x, y: 1, z: a.z }, { x: b.x, y: 1, z: b.z }, big, halfWidth) >= 1
+  const big = [], small = []
+  for (const c of world.query((a.x + b.x) / 2, (a.z + b.z) / 2, length / 2 + 2, [])) {
+    if (c.type === 'box' ? Math.max(c.hx, c.hz) >= 3 : c.type === 'circle' && c.r >= 3) big.push(c)
+    else if (c.type === 'box' || c.type === 'circle') small.push(c)
+  }
+  const free = (list, y) => cameraBoomFraction({ x: a.x, y, z: a.z }, { x: b.x, y, z: b.z }, list, halfWidth) >= 1
+  if (!free(big, 1)) return false
+  let met = 0
+  return small.every(c => free([c], 0.4) || ++met <= LOOSE)
 }
 
 /** Where p meets street s: the nearest point on it, and how far away that is. */
@@ -63,7 +72,10 @@ export function waysOn(segments, p, clear = () => true, count = 4) {
  * points to draw: [from, way on?, junctions…, way off?, to]. `clear(a, b)`
  * says whether open ground between two points can be crossed.
  */
-export function planRoute(graph, from, to, { clear = () => true, near = 45, collision } = {}) {
+export function planRoute(graph, from, to, { keep = [], ...how } = {}) {
+  return stayOn(keep, plan(graph, from, to, how), from, how.clear, how.collision)
+}
+function plan(graph, from, to, { clear = () => true, near = 45, collision } = {}) {
   // Stay on the approach once the walker reaches the park. A turn beside
   // the fence can otherwise send them back to the nearest arterial.
   const atPark = collision && (inPark(from) || inPark(to))
@@ -77,6 +89,36 @@ export function planRoute(graph, from, to, { clear = () => true, near = 45, coll
   return tidy(points)
 }
 
+/** How far off its own line the route still expects you back, and how much longer a new one must be to look like a change of mind. */
+const ASTRAY = 45, LONGER = 25
+const lengthOf = (points) => points.slice(1).reduce((sum, p, i) => sum + Math.hypot(p.x - points[i].x, p.z - points[i].z), 0)
+/**
+ * Redone every few metres, a route across a plaza can go from "straight over"
+ * to "round the block" because of one wide turn. While the old line is still
+ * in reach, and the new one is far longer, keep the old one from here.
+ */
+export function stayOn(old, next, at, clear = () => true, collision) {
+  if (old.length < 2 || Math.hypot(old.at(-1).x - next.at(-1).x, old.at(-1).z - next.at(-1).z) > 0.5) return next
+  let best = null
+  for (let i = 1; i < old.length; i++) {
+    const a = old[i - 1], b = old[i], { x, z, d } = meet({ ax: a.x, az: a.z, bx: b.x, bz: b.z }, at)
+    if (!best || d < best.d) best = { x, z, d, i }
+  }
+  if (best.d > ASTRAY) return next
+  const join = { x: best.x, z: best.z }, kept = tidy([{ x: at.x, z: at.z }, join, ...old.slice(best.i)])
+  if (lengthOf(next) <= lengthOf(kept) + LONGER || !clear(at, join)) return next
+  // The broad street search tolerates small props. Check the new leg at
+  // walking width, using the actual first bend if tidy dropped the join.
+  if (collision) {
+    const b = kept[1], span = Math.hypot(b.x - at.x, b.z - at.z)
+    const near = collision.query((at.x + b.x) / 2, (at.z + b.z) / 2, span / 2 + 1)
+    if (!walkable(at, b, near)) return next
+  }
+  return kept
+}
+
+const walkable = (p, q, near) => cameraBoomFraction({ ...p, y: .6 }, { ...q, y: .6 }, near, .56) >= 1
+
 /** The street search intentionally ignores small objects. Check the actual
  * route at walking width when the map recalculates, including short trips. */
 function walkAround(world, a, b) {
@@ -84,7 +126,7 @@ function walkAround(world, a, b) {
   if (span < .5) return []
   const centerX = (a.x + b.x) / 2, centerZ = (a.z + b.z) / 2
   const near = world.query(centerX, centerZ, span / 2 + 1)
-  const free = (p, q) => cameraBoomFraction({ ...p, y: .6 }, { ...q, y: .6 }, near, .56) >= 1
+  const free = (p, q) => walkable(p, q, near)
   if (free(a, b)) return []
 
   // Go through an actual gate, then use the broad aisle between the

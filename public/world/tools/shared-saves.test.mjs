@@ -90,6 +90,43 @@ function prepareCity() {
   Object.assign(state.player, { x: -450, z: -151, yaw: 0 })
 }
 
+test('a sedan saved before the pub went up can drive away after restoring either slot', async () => {
+  prepareCity()
+  const { makeBuilderSet } = await import('../gen/builder.js')
+  const { buildRoadGraph } = await import('../gen/roads.js')
+  const { buildMatchDay } = await import('../gen/match-day.js')
+  const { CollisionWorld, resolveCircle, stepVehicle } = await import('../engine/physics.js')
+  const { initSaves, captureSave, restoreSavedPose } = await import('../game/saves.js')
+  const { validateSaveRecord } = await import('../game/save-core.js')
+  const read = name => JSON.parse(readFileSync(new URL('../data/' + name + '.json', import.meta.url)))
+  const atlas = { uv: name => ({ name }), uvAt: (_, x, y) => [x, y], lightSources: [], signSources: [], signLabels: {}, foliageSources: [], shopCount: 10 }
+  const collision = new CollisionWorld()
+  collision.addAll(buildMatchDay(makeBuilderSet(read('blocks').vertexLighting, atlas), atlas, read('props')))
+  const vehicles = []
+  initSaves({ collision, world: { graph: buildRoadGraph(data.world) }, vehicles })
+  // A pre-construction save on the patch of grass south of Bergen Street.
+  const saved = { ...captureSave().save, player: { x: -454, z: 34.028, yaw: 0 }, vehicle: { archetype: 'sedan', sourceId: 'old-sedan' } }
+  const clear = { x: -460, z: 20, yaw: .25 }
+  assert.deepEqual(restoreSavedPose({ ...saved, player: clear }), clear)
+  for (const slot of ['slot-1', 'auto']) {
+    const raw = JSON.stringify(saved)
+    store.set(SAVE_PREFIX + slot, raw)
+    const { save } = validateSaveRecord(store.get(SAVE_PREFIX + slot), data)
+    const pose = restoreSavedPose(save)
+    assert.ok(Math.hypot(pose.x - saved.player.x, pose.z - saved.player.z) < 25)
+    assert.equal(resolveCircle(collision, pose.x, pose.z, 1.99, 1).hit, false, 'still wedged in the beer garden')
+    const car = { ...pose, kind: 'car', driven: true, width: 1.82, length: 4.5, speed: 0, lateral: 0, angularVel: 0 }
+    for (let i = 0; i < 120; i++) stepVehicle(car, data.vehicles.archetypes.sedan.handling, { throttle: 1, steer: 0, brake: 0 }, 1 / 60, collision)
+    assert.ok(Math.hypot(car.x - pose.x, car.z - pose.z) > 8, 'the car has room to leave')
+    assert.equal(store.get(SAVE_PREFIX + slot), raw)
+    assert.ok(vehicles.every(v => Math.hypot(v.x - pose.x, v.z - pose.z) > 5), 'avoid an occupied recovery spot')
+    const ride = { ...pose, id: 'old-sedan', archetypeId: 'sedan' }
+    vehicles.push(ride)
+    assert.deepEqual(restoreSavedPose(save), pose, 'loading the same car again keeps the same safe spot')
+    ride.id = 'other-car'
+  }
+})
+
 test('an externally advanced autosave survives repeated stale writes while explicit slots stay writable', async () => {
   prepareCity()
   const saves = await import('../game/saves.js')

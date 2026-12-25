@@ -55,9 +55,19 @@
   position: absolute;
   inset: 12px 12px auto;
   z-index: 2;
-  display: flex;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  gap: 4px;
   pointer-events: none;
-  justify-content: space-between;
+  white-space: nowrap;
+}
+.top button:first-child { justify-self: start; }
+.top .bar { grid-column: 3; justify-self: end; }
+.top .fighter { background: #2f2541f5; color: #fff3ca; border-color: #ffcb6d; }
+.top .fighter svg { color: #ffcb6d; }
+@container (width < 370px) {
+  .top { margin-inline: -4px; }
+  .top button { gap: 4px; font-size: 12px; padding-inline: 6px; }
 }
 .nav {
   position: absolute;

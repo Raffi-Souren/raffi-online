@@ -1016,6 +1016,65 @@
       }
     },
     {
+      "id": "match-day",
+      "district": "bowl",
+      "type": "match-day",
+      "at": {
+        "x": -420,
+        "z": 80
+      },
+      "replaces": ["bowl-5", "bowl-6"]
+    },
+    {
+      "id": "red-hook",
+      "district": "yards",
+      "type": "harbor-yard",
+      "at": {
+        "x": 500,
+        "z": 160
+      },
+      "replaces": ["yards-0", "yards-5", "yards-7", "yards-8"]
+    },
+    {
+      "id": "downtown-streets",
+      "district": "downtown",
+      "type": "downtown-streets",
+      "at": {
+        "x": 20,
+        "z": -260
+      }
+    },
+    {
+      "id": "shops-atlantic",
+      "district": "downtown",
+      "type": "shop-houses",
+      "at": {
+        "x": 0,
+        "z": -130
+      },
+      "fronts": ["thrift", "atlantic-terminal"]
+    },
+    {
+      "id": "shops-henry",
+      "district": "heights",
+      "type": "shop-houses",
+      "at": {
+        "x": -330,
+        "z": -131.4
+      },
+      "fronts": ["barber"]
+    },
+    {
+      "id": "shops-bergen",
+      "district": "strip",
+      "type": "shop-houses",
+      "at": {
+        "x": -20,
+        "z": 32.2
+      },
+      "fronts": ["venue"]
+    },
+    {
       "id": "mainframe-entry",
       "district": "downtown",
       "type": "stair-down",
@@ -2254,20 +2313,20 @@
   ],
   "skatePark": {
     "board": {
-      "x": -339,
+      "x": -338.6,
       "z": -412,
       "yaw": 3.141592653589793
     },
     "sign": {
-      "x": -339.5,
+      "x": -333,
       "y": 1.6,
-      "z": -413
+      "z": -408.5
     },
     "rails": [
       {
         "id": "waterfront-flatbar",
         "x1": -338,
-        "z1": -431,
+        "z1": -432.5,
         "x2": -338,
         "z2": -416,
         "height": 0.82
@@ -2293,7 +2352,7 @@
       { "id": "stairs-up", "x": -329.32, "z": -417.25, "w": 3.5, "d": 2.5, "h": 0.8 },
       { "id": "stairs-deck", "x": -329.32, "z": -419.75, "w": 3.5, "d": 2.5, "base": 0.8 },
       { "id": "stairs-five", "x": -329.32, "z": -422.55, "w": 3.5, "d": 3.1, "h": 0.8, "steps": 5, "ry": 3.141592653589793 },
-      { "id": "quarter", "x": -340.5, "z": -432.9, "w": 4, "d": 3.2, "h": 2.2 }
+      { "id": "quarter", "x": -340, "z": -432.9, "w": 5, "d": 3.2, "h": 2.2 }
     ],
     "ground": {
       "x": -334.5,

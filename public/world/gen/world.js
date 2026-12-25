@@ -18,6 +18,10 @@ import { buildPromenadeBridge } from './promenade-bridge.js'
 import { buildLanding } from './landing.js'
 import { buildShopRow } from './odettes.js'
 import { buildLobbyRow } from './lobbies.js'
+import { buildHarborYard } from './red-hook.js'
+import { buildMatchDay } from './match-day.js'
+import { buildDowntown } from './downtown.js'
+import { buildShopHouse } from './shop-houses.js'
 import { buildFulton, buildShopWindow } from './fulton.js'
 import { buildShoreline, buildWaterfront, promenadeInlet } from './shoreline.js'
 import { buildLookout } from './lookout.js'
@@ -87,6 +91,23 @@ function buildFogCards(set, atlas, world) {
       })
     }
   }
+}
+
+/**
+ * What the streets themselves are made of: rows of houses with an address in
+ * them, shops with a building of their own, and the three neighborhoods laid out
+ * by hand. They are street rather than landmark, so each answers to a triangle
+ * cap of its own (tools/lobbies, grounds and downtown.test.mjs).
+ */
+const STREETS = {
+  'lobby-row': (set, atlas, props, world, row) => buildLobbyRow(set, atlas, props, row),
+  'harbor-yard': (set, atlas, props) => buildHarborYard(set, atlas, props),
+  'match-day': (set, atlas, props) => buildMatchDay(set, atlas, props),
+  'downtown-streets': (set, atlas) => buildDowntown(set, atlas),
+  'shop-houses': (set, atlas, props, world, { fronts }) => (world.storefronts || []).filter(({ id }) => fronts.includes(id)).flatMap(front => buildShopHouse(set, atlas, front)),
+}
+export function buildStreets(set, atlas, propsData, world, districtId) {
+  return (world.landmarks || []).filter(({ type, district }) => district === districtId && STREETS[type]).flatMap(row => STREETS[row.type](set, atlas, propsData, world, row))
 }
 
 /** The named hero structures the block grammar is told to build around. */
@@ -278,7 +299,6 @@ export function buildLandmarks(set, atlas, propsData, world, districtId) {
         colliders.push(...buildShopRow(set, atlas, propsData, lm))
         break
 
-
       case 'brownstone-hero': {
         colliders.push(...buildBrownstoneRow(set, atlas, lm.row || {
           x: lm.at.x, z: lm.at.z, count: 4, depth: 22,
@@ -388,11 +408,7 @@ export function buildDistrict(district, ctx) {
 
   colliders.push(...placeStreetFurniture(set, atlas, data.props, district, ctx.graph, data.blocks, data.world))
   colliders.push(...buildLandmarks(set, atlas, data.props, data.world, district.id))
-  // Rows of houses with an address in them. They are street rather than landmark, so
-  // they answer to a triangle cap of their own (tools/lobbies.test.mjs).
-  for (const row of data.world.landmarks) {
-    if (row.type === 'lobby-row' && row.district === district.id) colliders.push(...buildLobbyRow(set, atlas, data.props, row))
-  }
+  colliders.push(...buildStreets(set, atlas, data.props, data.world, district.id))
 
   // Reply All Repaint shops.
   const rngShop = makeRng('repaint:' + district.id)

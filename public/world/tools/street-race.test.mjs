@@ -354,7 +354,13 @@ async function trials(t, available = () => true) {
       if (node.id === 'hicks') this.hud = node
       if (node.className === 'race-line') this.line = node
     }
-    querySelector() { return {} }
+    controls = new Map()
+    querySelector(selector) {
+      if (!selector.startsWith('#')) return {}
+      if (!this.innerHTML?.includes('id="' + selector.slice(1) + '"')) return null
+      if (!this.controls.has(selector)) this.controls.set(selector, new Element())
+      return this.controls.get(selector)
+    }
     querySelectorAll() { return [new Element(), new Element()] }
   }
   const key = 'raffi-world:hicks:v1:grand-tourer'
@@ -387,6 +393,21 @@ async function trials(t, available = () => true) {
   hicks = initHicks(args)
   return { hicks, initHicks, args, car, panel, player, records, key, before }
 }
+
+test('result buttons retry the wreck and leave the race independently of the garage shortcut', async t => {
+  const { hicks, car, panel } = await trials(t)
+  hicks.streets.list()[2].start()
+  car.pedal = 1
+  hicks.update(dt)
+  car.damage = 1
+  hicks.update(dt)
+  assert.equal(panel.hud.dataset.stage, 'miss')
+  panel.hud.querySelector('#race-retry').onclick()
+  assert.equal(panel.hud.dataset.stage, 'ready')
+  assert.equal(car.damage, 0)
+  panel.hud.querySelector('#race-free').onclick()
+  assert.equal(hicks.streets.active(), false)
+})
 
 test('Retry puts you back on the line after a wreck or a bump that brought Heat, but not out of an arrest', async t => {
   const { state } = await import('../engine/state.js')
@@ -540,4 +561,104 @@ test('other lines, crawling, stopping and contact still clear the gate but earn 
     assert.equal(run.gold, 0, variation)
     assert.equal(run.splits.length, 1, variation)
   }
+})
+
+test('Crib delivery has room for a whole collection, checks walkers and returns the same tuned car', async t => {
+  const { callCar, fitGarageParts, repairPrice } = await import('../game/garage-delivery.js')
+  const { garageId } = await import('../game/garage-core.js')
+  const { player } = await import('../game/player.js')
+  const { args, car, panel, hicks } = await trials(t)
+  const profile = { garage: { compact: ['intake'], pickup: [], 'coupe-sport': ['gearing'] } }
+  const options = { ...args, profile }
+  assert.equal(callCar(options, 'track-coupe'), null)
+  const before = car.handling.accel
+  const { state } = await import('../engine/state.js')
+  const { x, z } = state.player
+  Object.assign(state.player, { x: -468, z: -153.9 })
+  t.after(() => Object.assign(state.player, { x, z }))
+  const first = callCar(options, 'compact')
+  assert.ok(first)
+  assert.ok(Math.hypot(first.x - state.player.x, first.z - state.player.z) > 2)
+  assert.equal(garageId(first), 'compact')
+  assert.equal(first.handling.accel, data.vehicles.archetypes.compact.handling.accel * 1.1)
+  fitGarageParts(first, profile)
+  assert.equal(first.handling.accel, data.vehicles.archetypes.compact.handling.accel * 1.1)
+  const walker = new THREE.Group()
+  walker.userData.rig = 'biped'
+  walker.position.copy(first.mesh.position)
+  args.scene.add(walker)
+  const again = callCar(options, 'compact')
+  assert.equal(again, first)
+  assert.ok(Math.hypot(again.x - walker.position.x, again.z - walker.position.z) > 2)
+  for (const id of ['pickup', 'coupe-sport']) assert.ok(callCar(options, id), id)
+  assert.equal(args.vehicles.length, 4)
+  assert.equal(car.handling.accel, before)
+  assert.equal(repairPrice(0), 0)
+  assert.equal(repairPrice(1), 20)
+  for (const ride of args.vehicles) {
+    assert.ok(args.vehicles.every(other => other === ride || !trafficBodiesOverlap(ride, other)))
+    assert.equal(resolveCircle(collision, ride.x, ride.z, 1.7).hit, false)
+  }
+  const prior = args.vehicles.length
+  assert.equal(callCar({ ...options, collision: { query: (x,z) => [{ x, z, w: 8, d: 8 }] } }, 'pickup'), null)
+  assert.equal(args.vehicles.length, prior)
+  assert.ok(!player.vehicle && panel.hud.hidden && !hicks.active())
+})
+
+test('a new ride leaves the GT slot free on reload and the garage confirms repairs, cars and parts before charging', async t => {
+  const { initGarageShop } = await import('../game/garage.js')
+  const { initLife, earn, walletCash, lifeProfile } = await import('../game/life.js')
+  const { args, car } = await trials(t)
+  const nodes = new Map()
+  class Control extends EventTarget {
+    style = {}
+    querySelector(id) {
+      if (!nodes.has(id)) nodes.set(id, new Control())
+      return nodes.get(id)
+    }
+    append(n) { nodes.set('#' + n.id, n) }
+  }
+  const dialog = new Control()
+  const control = id => dialog.querySelector('#garage-' + id)
+  const click = id => {
+    const button = control(id)
+    assert.ok(!button.disabled && !button.hidden, id)
+    button.dispatchEvent(new Event('click'))
+  }
+  document.createElement = () => new Control()
+  document.querySelector = () => null
+  initLife()
+  earn(75, { quiet: true })
+  let drove
+  const shop = initGarageShop(dialog, args, ride => { drove = ride })
+  car.damage = .5
+  shop.open(car)
+  click('repair')
+  assert.equal(car.damage, .5)
+  click('repair')
+  assert.equal(car.damage, 0)
+  assert.equal(walletCash(), 65)
+  click('next')
+  click('buy')
+  assert.equal(walletCash(), 65)
+  click('prev')
+  click('next')
+  click('buy')
+  assert.equal(walletCash(), 65)
+  click('buy')
+  assert.equal(walletCash(), 20)
+  click('part-brakes')
+  assert.equal(walletCash(), 20)
+  click('part-brakes')
+  assert.equal(walletCash(), 0)
+  assert.equal(control('part-intake').disabled, true)
+  assert.equal(control('part-brakes').disabled, true)
+  const original = { x: car.x, z: car.z, yaw:car.yaw, mesh:car.mesh }
+  car.x = car.mesh.position.x = 12
+  click('drive')
+  assert.equal(drove.id, 'garage-compact')
+  assert.ok(!trafficBodiesOverlap(drove, original))
+  assert.equal(drove.handling.brake, data.vehicles.archetypes.compact.handling.brake * 1.12)
+  initLife()
+  assert.deepEqual(lifeProfile().garage.compact, ['brakes'])
 })

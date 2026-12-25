@@ -146,3 +146,128 @@ test("an air Mix can save a missed jump and cannot fire again without recharging
   assert.equal(raf.move, null)
   assert.equal(raf.deck, 0)
 })
+
+test("Rue can collect the top record from the roof instead of repeating a short jump", () => {
+  const game = createMash()
+  const [raf, pip, rue] = game.players
+  raf.x = 110
+  pip.stocks = 0
+  rue.x = 360
+  game.disc = { deck: 3, x: 360, y: MASH_DECKS[3].y - 28, wait: 0 }
+  advance(game, 90)
+  assert.ok(game.disc.wait > 0)
+  assert.equal(rue.charge, 100)
+  advance(game, 60)
+  assert.equal(rue.move, "mix")
+  assert.equal(rue.charge, 0)
+})
+
+test("a rescue jump tapped in the last frames of stun comes out on recovery", () => {
+  const game = createMash()
+  const [raf] = game.players
+  Object.assign(raf, { x: 70, y: 350, deck: -1, vy: 2, stun: 3 })
+  stepMash(game, { jump: true, right: true })
+  advance(game, 4, { right: true })
+  assert.ok(raf.vy < -8 && !raf.airJump)
+  advance(game, 40, { right: true })
+  assert.equal(raf.stocks, 3)
+  assert.equal(raf.deck, 0)
+})
+
+test("a fresh jump just before landing rebounds, a held jump does not repeat", () => {
+  const game = createMash()
+  const [raf] = game.players
+  Object.assign(raf, { deck: -1, y: 307, vy: 3, airJump: false })
+  stepMash(game, { jump: true })
+  advance(game, 3, { jump: true })
+  assert.ok(raf.vy < -8 && raf.airJump)
+  advance(game, 30, { jump: true })
+  assert.ok(raf.vy > 0)
+})
+
+test("Mix just before a punch ends beats held Mash, while an early tap expires", () => {
+  for (const frame of [21, 4]) {
+    const game = createMash()
+    const [raf] = game.players
+    Object.assign(raf, { charge: 100, move: "mash", frame })
+    stepMash(game, { mix: true, mash: true })
+    advance(game, 23 - frame, { mash: true })
+    assert.equal(raf.move, frame === 21 ? "mix" : "mash")
+    assert.equal(raf.charge, frame === 21 ? 0 : 100)
+  }
+})
+
+test("aiming at a reachable DJ wins over a closer one below the roof", () => {
+  const game = createMash()
+  const [raf, pip, rue] = game.players
+  Object.assign(pip, { x: 350, y: 364, deck: -1 })
+  rue.x = 420
+  advance(game, 5, { right: true, mash: true })
+  assert.equal(raf.facing, 1)
+  assert.equal(rue.damage, 12)
+  assert.equal(pip.damage, 0)
+})
+
+test("a step past the lip leaves a few ticks to jump without spending the air jump", () => {
+  const game = createMash()
+  const [raf] = game.players
+  raf.x = MASH_DECKS[0].right - 1
+  advance(game, 3, { right: true })
+  assert.equal(raf.deck, -1)
+  stepMash(game, { jump: true })
+  assert.ok(raf.vy < 0 && raf.airJump)
+  stepMash(game, { left: true })
+  stepMash(game, { left: true, jump: true })
+  assert.equal(raf.airJump, false)
+})
+
+test("a rival under the roof can still recover after steering past the lip", () => {
+  const game = createMash()
+  const [raf, pip, rue] = game.players
+  game.tick = 50
+  game.disc.wait = 99
+  raf.x = 320
+  rue.stocks = 0
+  Object.assign(pip, { x: 120, y: 330, vy: 3, deck: -1 })
+  advance(game, 50)
+  assert.equal(pip.stocks, 3)
+  assert.equal(pip.deck, 0)
+})
+
+test("aerial Mash kicks through a wider arc than a standing punch", () => {
+  const game = createMash()
+  const [raf, pip] = game.players
+  Object.assign(raf, { x: 230, deck: -1, y: 276, vy: -1 })
+  pip.x = 307
+  advance(game, 7, { mash: true, right: true })
+  assert.ok(pip.damage > 12)
+  assert.ok(pip.vx > 0)
+})
+
+test("down and Mash dive through a platform and hit both sides on landing only once", () => {
+  const game = createMash()
+  const [raf, pip, rue] = game.players
+  Object.assign(raf, { x: 210, y: 223, deck: 1 })
+  pip.x = 138
+  rue.x = 282
+  stepMash(game, { down: true, mash: true })
+  assert.ok(raf.vy > 5)
+  assert.equal(pip.damage, 0)
+  advance(game, 18)
+  assert.equal(raf.deck, 0)
+  assert.equal(pip.damage, 16)
+  assert.equal(rue.damage, 16)
+  assert.ok(pip.vx < 0 && rue.vx > 0)
+})
+
+test("a one-on-one warm-up lets Raf fight Pip alone without changing the trio", () => {
+  const game = createMash(true)
+  assert.deepEqual(game.players.map(p => p.stocks), [3, 3, 0])
+  const rue = { ...game.players[2] }
+  advance(game, 180, { left: true, jump: true, mash: true })
+  assert.deepEqual(game.players[2], rue)
+  Object.assign(game.players[1], { x: -120, stocks: 1 })
+  stepMash(game, {})
+  assert.equal(game.winner, 0)
+  assert.deepEqual(createMash().players.map(p => p.stocks), [3, 3, 3])
+})
