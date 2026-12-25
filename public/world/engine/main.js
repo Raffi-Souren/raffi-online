@@ -114,6 +114,8 @@ import { initArcade } from '../game/arcade.js'
 import { initNewsstand, newsstandContext, updateNewsstand } from '../game/newsstand.js'
 import { initOdettes, odettesSnapshot, stepOdettes } from '../game/odettes.js'
 import { handoffsSnapshot, initHandoffs, stepHandoffs } from '../game/handoffs.js'
+import { harborMeterSnapshot, initGrounds, stepHarborMeter } from '../game/grounds.js'
+import { cinemaSnapshot, downtownSnapshot, initDowntown, stepDowntown } from '../game/downtown.js'
 import { initStorefronts, updateStorefronts, storefrontContext, storefrontsSnapshot } from '../game/storefronts.js'
 import { initShops, shopContext, openShop, hideShop, isShopOpen, updateShops, shopsSnapshot } from '../game/shops.js'
 import { initUpstate, rideTrain, digContext, dig, upstateSnapshot } from '../game/upstate.js'
@@ -1297,6 +1299,8 @@ async function boot() {
   })
   initOdettes({ scene: gfx.scene, root: world.cityRoot, materials, atlas, small: device.mobile, completed: () => missionSnapshot().completed })
   initHandoffs({ scene: gfx.scene, root: world.cityRoot, small: device.mobile, next: nextReceiver })
+  initGrounds({ root: world.cityRoot, small: device.mobile, materials, reducedMotion: () => cam.reducedMotion })
+  initDowntown({ root: world.cityRoot, small: device.mobile, materials })
   initPursuit({
     scene: gfx.scene,
     materials,
@@ -1471,6 +1475,9 @@ async function boot() {
     missionSnapshot,
     odettesSnapshot,
     handoffsSnapshot,
+    harborMeterSnapshot,
+    downtownSnapshot,
+    cinemaSnapshot,
     enterInterior,
     exitInterior,
     interiorSnapshot,
@@ -2100,6 +2107,8 @@ function loop(now) {
     }
     updateCamera(dt, focus, vel, aspect, flying ? null : world.collision, flying ? null : input.move)
     updatePropWobble(feelState.wobbles)
+    stepHarborMeter()
+    stepDowntown(dt)
     updateGrade(dt)
   } else {
     simulation.reset()

@@ -33,6 +33,11 @@ export const CHANGELOG: readonly ChangeDay[] = [
   {
     date: "2026-12-25",
     changes: [
+      { kind: "new", text: "Downtown has a street life: a greenmarket on Montague, shops along the bottoms of the towers, a dog run, a square with a record for a fountain, and a garage dressed as a cassette. Its spools turn while your radio plays.", open: "world" },
+      { kind: "new", text: "Sundown Pictures shows a film on the wall on Smith after dark. It stars Marni. Bring a chair or borrow one.", open: "world" },
+      { kind: "new", text: "Red Hook is a working waterfront again: a freighter at the dock, brick stores, food trucks, a farm, a ball field, and ten silos that light up to whatever you have on the radio.", open: "world" },
+      { kind: "new", text: "It’s match day every day in the Stadium District: a beer garden, a gate you can walk up to, scarves on the fence and murals round the ground.", open: "world" },
+      { kind: "new", text: "The shops look like themselves now. The barber’s has a face and a flat top, the thrift store hangs a coat the size of a van, Casa Estrella has its patio, and Atlantic Terminal’s clock is right.", open: "world" },
       { kind: "new", text: "The arcade bar pours. Three beers, three wines and an egg cream, each beer and wine named for a machine. Take a sip, or carry the glass over and set it by the screen.", open: "world" },
       { kind: "new", text: "Raffi’s front door has a second way out: straight across the street to the arcade bar.", open: "room" },
       { kind: "new", text: "Dre is in at Fresh Line Barbers and Pilar has the counter at Atlantic Ave Thrift. Both have opinions.", open: "world" },
