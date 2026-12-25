@@ -239,18 +239,22 @@ async function run() {
       await cdp.send("Input.dispatchTouchEvent", {
         type: "touchStart",
         touchPoints: [
-          { x: forward.x + forward.width / 2, y: forward.y + forward.height * 0.1, id: 1 },
+          // The stick points where the car goes on screen: up the pitch when upright, along it when sideways.
+          h > w
+            ? { x: forward.x + forward.width / 2, y: forward.y + forward.height * 0.1, id: 1 }
+            : { x: forward.x + forward.width * 0.9, y: forward.y + forward.height / 2, id: 1 },
           { x: boost.x + boost.width / 2, y: boost.y + boost.height / 2, id: 2 },
         ],
       })
       await wait(600)
       await reaches(p, "playerX", initial.x + 3)
-      await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
-      await wait(100)
+      // Read the tank with the thumb still down: it fills again as soon as the thumb lifts.
       const moved = await state(game)
-      assert.ok(moved.x > initial.x + 3)
-      assert.ok(moved.fuel < initial.fuel)
-      assert.equal(await p.getByRole("button", { name: "Boost", exact: true }).getAttribute("aria-pressed"), "false")
+      assert.equal(await p.getByRole("button", { name: "Boost", exact: true }).getAttribute("aria-pressed"), "true")
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
+      assert.ok(moved.x > initial.x + 3, `${name}: the car went from ${initial.x} to ${moved.x}`)
+      assert.ok(moved.fuel < initial.fuel, `${name}: boost went from ${initial.fuel} to ${moved.fuel}`)
+      await game.getByRole("button", { name: "Boost", exact: true, pressed: false }).waitFor()
       // The choice of controls is on the start and pause cards, out of the way of a match.
       await p.getByRole("button", { name: "Pause Overtime" }).click()
       await p.getByRole("button", { name: "Buttons", exact: true }).click()
