@@ -72,7 +72,10 @@ export function waysOn(segments, p, clear = () => true, count = 4) {
  * points to draw: [from, way on?, junctions…, way off?, to]. `clear(a, b)`
  * says whether open ground between two points can be crossed.
  */
-export function planRoute(graph, from, to, { clear = () => true, near = 45, collision } = {}) {
+export function planRoute(graph, from, to, { keep = [], ...how } = {}) {
+  return stayOn(keep, plan(graph, from, to, how), from, how.clear)
+}
+function plan(graph, from, to, { clear = () => true, near = 45, collision } = {}) {
   // Stay on the approach once the walker reaches the park. A turn beside
   // the fence can otherwise send them back to the nearest arterial.
   const atPark = collision && (inPark(from) || inPark(to))

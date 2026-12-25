@@ -70,6 +70,10 @@ test('a wide turn across a plaza does not send the driver round the block', () =
   const elsewhere = [at, { x: 220, z: -250 }, { x: 400, z: 20 }]
   assert.equal(stayOn(across, elsewhere, at, open), elsewhere)
   assert.equal(stayOn([], round, at, open), round)
+  // The map hands the planner the line it is showing.
+  const fresh = planRoute(graph, at, goal, { clear: shut }), kept = planRoute(graph, at, goal, { clear: (a, b) => a === at && b.x === 48, keep: across })
+  assert.ok(fresh.length > 3)
+  assert.deepEqual(kept, [at, { x: 48, z: -214 }, goal])
 })
 
 test('DEAL CLOCK: the loaner points down a clear way out to the street of its first stop', () => {
