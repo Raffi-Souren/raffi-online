@@ -173,9 +173,14 @@ async function run() {
     }
     for (const key of held) await p.keyboard.up(key)
     assert.equal(await game.getAttribute("data-phase"), "finished", "full match must end")
+    // The scoreboard catches up a moment after the whistle.
+    await p.evaluate(() => new Promise((done) => setTimeout(() => requestAnimationFrame(() => requestAnimationFrame(done)), 100)))
     const final = await state(game)
+    // A goal in extra time ends the match there and then, with no goal screen to count it by.
+    const tally = (score) => score.split(".")[0]
+    if (tally(final.score) !== tally(goals[goals.length - 1] || "You 0, rival 0.")) goals.push(final.score)
     assert.ok(maxHits > 0, "player must make actual ball contacts")
-    assert.ok(goals.length > 0, "match must score real goals")
+    assert.ok(goals.length > 0, `match must score real goals: ${final.score}`)
     console.info("full match", final.score, "hits", maxHits)
     await p.screenshot({ path: out + "/desktop-result.png" })
     const nickname = p.getByRole("textbox", { name: "Nickname for leaderboard" })
