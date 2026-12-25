@@ -43,9 +43,23 @@ function stance(model: Model, f: StoopFighter, opponent: StoopFighter, frame: nu
   const hurt = action === "hurt" ? Math.sin(Math.PI*Math.min(.95,(t+4)/20)) : 0
   const fall = action === "down" ? smoothstep(t+1,0,11) * (f.hp ? 1-smoothstep(t,21,32) : 1) : 0
   const breath = Math.sin(frame * (.114+style*.005) + style*2)
-  const pace = t * .23 * (perk === 5 ? 1.25 : 1)
-  const walk = action === "walk" ? Math.sin(pace) * Math.sign(f.vx*facing) : 0
-  const lift = action === "walk" ? Math.cos(pace) : 0
+  // At the minimum gap the engine shares movement between fighters. Two
+  // equally matched advances (or a corner) should leave both shoes set.
+  let pace = action === "walk" && f.x > 40 && f.x < 600 ? f.vx : 0
+  if (pace && Math.abs(opponent.x-f.x) <= 56 && opponent.height < 84) {
+    pace = opponent.x === 40 || opponent.x === 600 ? 0 : (pace+opponent.vx)*.5
+  }
+  const walking = pace !== 0
+  // Start in mid-stride, probing with the lead foot or retreating with
+  // the back one. Kit covers the same distance in fewer frames.
+  const beat = perk === 5 ? 6 : 7.5
+  const phase = (t/beat + .5) % 2
+  const step = phase % 1
+  const opening = phase < 1 ? 1 : -1
+  const travel = Math.sign(pace*facing)
+  const swing = travel*opening
+  const lift = walking ? Math.sin(Math.PI*step) : 0
+  const transfer = walking ? smoothstep(step,0,1) : 0
   const slip = f.depth / 48
   const dash = action === "backdash" ? 1-smoothstep(t,6,21) : 0
   const recoil = action === "wall" ? (.5+.5*smoothstep(t,0,4))*(1-smoothstep(t,4,14)) : 0
@@ -71,7 +85,13 @@ function stance(model: Model, f: StoopFighter, opponent: StoopFighter, frame: nu
   root.rotation.y = facing === 1 ? 0 : Math.PI
 
   const hip = vec(.035*breath + .09*punching + .16*kicking - .16*fall,
-    .865 + .022*breath - .038*Math.abs(lift) - .39*crouch + .06*kicking,0)
+    .865 + .022*breath - .39*crouch + .06*kicking,0)
+  if (walking) {
+    // Stay low at full extension and shift weight over the planted leg.
+    hip.x = -.01 + .025*travel*lift
+    hip.y = .771 + .009*breath - .092*opening*(transfer-.5)
+    hip.z -= .041*swing*lift
+  }
   hip.x += drive - .09*dash - .08*recoil + .04*slump
   hip.y -= .105*slip + .115*dash + .17*slump
   // Lower the pelvis before rotating the spine onto the mat.
@@ -91,9 +111,16 @@ function stance(model: Model, f: StoopFighter, opponent: StoopFighter, frame: nu
     const leg = model.legs[i]
     const thigh = hip.clone().add(vec(0,0,side*.105).applyQuaternion(body.quaternion))
     const stride = side>0 ? .32 : -.34
-    const foot = vec(stride+side*(.235*walk+.07*crouch),.085+
-      .115*Math.max(0,side*lift)+air*(side>0?.43:.18),side*.164)
+    const foot = vec(stride+side*.07*crouch,.085+air*(side>0?.43:.18),side*.164)
     foot.x += air*(side>0?.06:-.16) + drive*.78 + side*.055*slump
+    if (walking) {
+      // Cancel root motion exactly under the planted shoe. Its partner
+      // covers both steps in one low arc, easing to rest at contact.
+      const distance = Math.abs(pace)*beat/units
+      const offset = side === swing ? 2*transfer-step : step
+      foot.x += side*(.04 + opening*distance*(offset-.5))
+      if (side === swing) foot.y += .068*lift
+    }
     // The outside foot initiates the lateral step, then the inside foot
     // catches up. Reverse the order to return to the sparring line.
     if (action === "sidestep") {
@@ -117,12 +144,16 @@ function stance(model: Model, f: StoopFighter, opponent: StoopFighter, frame: nu
     }
     if (i === 1 && kick) foot.x += .19*kicking
     foot.lerp(vec(.48+side*.16,.09+Math.max(side,0)*.05,side*.13),fall)
+    // Fold the knees as the hips turn over, then let the heels come down.
+    const tuck = fall*smoothstep(height,0,18)
+    foot.y += (i ? .31 : .49)*tuck
+    foot.x -= .14*tuck
     const pole = vec(1,.08,.27*side)
     if (kick && i === 0) pole.lerp(vec(.1,1,side*.26),kicking)
     pole.lerp(vec(0,1,side*.25),fall)
     reach(leg,thigh,foot,pole,.454)
     leg.shoe.position.copy(foot)
-    leg.shoe.rotation.set(0, i ? .58+.55*kicking : -.12, i ? -.24*air : .9*kicking, "ZYX")
+    leg.shoe.rotation.set(0, i ? .58+.55*kicking : -.12, (i ? -.24*air : .9*kicking)+.76*tuck, "ZYX")
 
     const arm = model.arms[i]
     const shoulder = onBody(0,.5,side*.19)
@@ -130,6 +161,10 @@ function stance(model: Model, f: StoopFighter, opponent: StoopFighter, frame: nu
     const hand = shoulder.clone().add(vec((i ? .275 : .32)+(guard ? -.045 : .03*breath),
       high + side*.04 + .03*breath,-side*.04))
     if (guard) hand.x = head.position.x + (i ? .25 : .16)
+    if (walking) {
+      hand.x += i ? -.07 : .045*swing*lift
+      hand.y += i ? .135 : .065
+    }
     if (i === 0 && jab) {
       hand.lerp(vec(Math.max(.43,target-.15),low?.56:action==="airPunch"?.74:1.3,.012+track),punching)
     }
@@ -196,19 +231,27 @@ export function createRing(stage: number, pick = 0, rival = stage+1) {
     }
     for(let i=0;i<2;i++) {
       const pos = models[i].root.position
-      shadows[i].position.set(pos.x,0,pos.z)
-      shadows[i].scale.setScalar(1-.26*pos.y)
+      const fighter = i ? b : a
+      const prone = fighter.action === "down" ? smoothstep(fighter.actionFrame,0,11)*(1-smoothstep(fighter.actionFrame,21,32)) : 0
+      shadows[i].position.set(pos.x-.21*prone*fighter.facing,0,pos.z)
+      const size = 1-.26*pos.y
+      shadows[i].scale.set(size*(1+.52*prone),1,size*(1+.18*prone))
     }
     // Frame both players, even when one crosses over the other. A gentle
     // oblique view reveals the leading foot without hiding a low attack.
-    const center = (a.x+b.x-640)/(2*units)
-    const air = Math.max(a.height,b.height)/units
+    // Follow a live jump up. Once a fighter rolls onto their back, track
+    // the landing instead of zooming out for their raised feet.
+    const finish = s.winner && (!a.hp || !b.hp) ? smoothstep(s.phaseFrame,4,35) : 0
+    // The fallen head extends farther than a standing fighter's guard.
+    const follow = finish*(a.hp ? a.facing : b.hp ? b.facing : 0)
+    const center = (a.x+b.x-640)/(2*units) + .17*follow
+    const air = Math.max(0, a.height/units-(a.hp ? 0 : finish), b.height/units-(b.hp ? 0 : finish))
     const depth = Math.max(a.depth,b.depth)/units
-    const radius = Math.max(4.22+air*1.84, (Math.abs(a.x-b.x)/units+2.33)*.934) + depth*.65
-    const orbit = .115*Math.sin(s.frame/270+stage) - .06
-    camera.position.set(center+orbit*radius,1.13+air*.55,radius)
-    camera.lookAt(center,1.03+air*.5,depth*.5)
-    if (s.impact && s.phase === "fight") {
+    const radius = Math.max(4.22+air*1.84-.32*finish, (Math.abs(a.x-b.x)/units+2.33)*.934) + depth*.65
+    const orbit = .115*Math.sin(s.frame/270+stage) - .06 + .23*follow
+    camera.position.set(center+orbit*radius,1.13+air*.55-.47*finish,radius)
+    camera.lookAt(center,1.03+air*.5-.08*finish,depth*.5)
+    if (s.impact) {
       const {x,y,age,blocked} = s.impact
       flash.position.set((x-320)/units,(300-y)/units,.4+impactDepth(s,x))
       flash.color.setHex(blocked ? 0x75f9ff : 0xffc454)

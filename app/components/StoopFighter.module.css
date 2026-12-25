@@ -48,6 +48,8 @@
 .rules p { margin: 4px 0 0; font-weight: 500; color: #dfd6f2 }
 .menu button { flex-shrink: 0; padding: 0 14px; border: 2px solid #ffe7a4; color: #201024; background: #ffbe56; box-shadow: 0 4px 0 #ab5134; width: min(90%, 250px); font-weight: 900 }
 .keys { padding: 10px; text-align: center; font-size: 13px }
+/* Keep the playfield in place while the controls step out for a knockout. */
+.cabinet[data-stoop-phase="finishing"] :is(.pad, .keys) { visibility: hidden }
 .pad { flex-shrink: 0; display: flex; justify-content: space-between; align-items: center; padding: 6px clamp(4px,2cqw,36px) 10px; gap: 4px; touch-action: none }
 .pad button {
   border-radius: 50%;

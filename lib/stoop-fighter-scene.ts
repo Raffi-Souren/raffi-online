@@ -249,7 +249,7 @@ function drawFighter(c: Canvas, f: StoopFighter, opponent: StoopFighter, id: num
   const striped = id===2 || id===8 || id===11
   const kick = act==="kick" || act==="sweep" || act==="airKick"
   const low = f.crouching
-  const falling = act==="down" ? Math.min(1,t/7,(32-t)/7) : 0
+  const falling = act==="down" ? (f.hp ? Math.min(1,t/7,(32-t)/7) : Math.min(1,t/11)) : 0
   const pace = t*.23*(perk===5?1.25:1)
   const walk = act==="walk" ? Math.sin(pace)*Math.sign(f.vx*f.facing) : 0
   const bob = Math.sin(frame*.126+id*3)
@@ -443,6 +443,12 @@ export function createStoopScene(canvas: HTMLCanvasElement) {
         if(!left) { c.translate(640,0); c.scale(-1,1) }
         shape(c,ink,[[12,12],[285,12],[277,34],[19,34]],2)
         const width = f.hp*2.61
+        if (s.impact) {
+          const before = left ? s.impact.playerHp : s.impact.cpuHp
+          const lost = (before-f.hp)*2.61*(1-ease(s.impact.age,4,11))
+          const end = 17+width
+          if (lost>0) shape(c,"#ffdf69",[[end,15],[end+lost,15],[end+5+lost,30],[end+5,30]])
+        }
         if(width>0) {
           shape(c,left?"#6be7c4":"#ffae62",[[17,15],[17+width,15],[22+width,30],[22,30]])
           rect(c,"#ffffffa0",19,16,width,3)
@@ -456,6 +462,9 @@ export function createStoopScene(canvas: HTMLCanvasElement) {
       }
       caption(c,String(s.seconds),320,45,42,s.seconds<=10?"#ff865a":cream)
       if(s.phase==="intro") caption(c,s.prompt.toUpperCase(),320,130,41,"#ffe36f")
+      else if(s.winner && (!s.player.hp || !s.cpu.hp) && s.phaseFrame>=5 && s.phaseFrame<55) {
+        caption(c,s.winner==="draw" ? "DOUBLE K.O." : "K.O.",320,91,36,"#ffe36f")
+      }
       else if(s.callout && s.calloutTime>0) caption(c,s.callout,320,339,23,"#ffef96")
     }
     c.restore()

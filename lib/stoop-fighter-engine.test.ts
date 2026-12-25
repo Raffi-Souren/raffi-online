@@ -2,6 +2,7 @@ import { test } from "node:test"
 import assert from "node:assert/strict"
 import {
   STOOP_CAST, STOOP_IDLE, STOOP_MOVES, STOOP_RIVALS, advanceStoop, createStoop, stepStoop,
+  STOOP_FINISH_FRAMES, stoopFinishFrame,
   type StoopInput, type StoopState,
 } from "./stoop-fighter-engine"
 
@@ -18,6 +19,73 @@ function bout() {
   s.cpu.x = 360
   return s
 }
+
+test("the last punch holds contact, then releases both fighters without advancing the round", () => {
+  for (const left of [true, false]) {
+    const s = bout()
+    const [attacker, target] = left ? ["player","cpu"] as const : ["cpu","player"] as const
+    s[target].hp = 4
+    play(s, 7, { punch:left }, { punch:!left })
+    assert.equal(s.winner,attacker)
+    const snapshot = structuredClone(s)
+    assert.deepEqual(stoopFinishFrame(s,0),s)
+    assert.equal(stoopFinishFrame(s,3)[target].x,s[target].x)
+    assert.ok(stoopFinishFrame(s,3).impact)
+    const air = stoopFinishFrame(s,18)
+    assert.ok(air[target].height > 15)
+    assert.ok((air[target].x-s[target].x)*s[attacker].facing > 20)
+    assert.equal(air.impact,null)
+    const last = stoopFinishFrame(s,STOOP_FINISH_FRAMES)
+    assert.equal(last[target].height,0)
+    assert.equal(last[target].action,"down")
+    assert.equal(last[attacker].action,"idle")
+    assert.equal(last.score,s.score)
+    assert.equal(last.seconds,s.seconds)
+    assert.equal(last.frame,s.frame)
+    assert.deepEqual(stoopFinishFrame(s,500),last)
+    assert.deepEqual(s,snapshot)
+    advanceStoop(s)
+    assert.equal(s[target].hp,100)
+    assert.equal(s.phaseFrame,0)
+  }
+})
+
+test("the impact shows the exact health just lost, including trades and blocked hits", () => {
+  const s = bout()
+  s.player.hp = 4
+  s.cpu.hp = 3
+  play(s,7,{punch:true},{punch:true})
+  assert.equal(s.impact?.playerHp,4)
+  assert.equal(s.impact?.cpuHp,3)
+  const guard = bout()
+  play(guard,7,{punch:true},{guard:true})
+  assert.equal(guard.impact?.cpuHp,guard.cpu.hp)
+  play(guard,11)
+  assert.equal(guard.impact,null)
+})
+
+test("a double knockdown respects both corners, airborne winners land and timeouts skip the fall", () => {
+  const s = bout()
+  s.cpu.hp = s.player.hp = 1
+  play(s,7,{punch:true},{punch:true})
+  assert.equal(s.winner,"draw")
+  s.player.x = 42
+  s.cpu.x = 598
+  const last = stoopFinishFrame(s,STOOP_FINISH_FRAMES)
+  assert.equal(last.player.x,40)
+  assert.equal(last.cpu.x,600)
+  assert.equal(last.player.action,"down")
+  assert.equal(last.cpu.action,"down")
+  Object.assign(s.cpu,{hp:1,height:68,action:"airKick",duration:26,depth:24})
+  const winner = stoopFinishFrame(s,STOOP_FINISH_FRAMES).cpu
+  assert.equal(winner.height,0)
+  assert.equal(winner.depth,0)
+  assert.equal(winner.action,"idle")
+  const timeout = bout()
+  timeout.phaseFrame = 3599
+  play(timeout,1)
+  assert.equal(stoopFinishFrame(timeout,10),timeout)
+})
 
 test("the intro holds the clock, a tie replays the round and the lead wins at the bell", () => {
   const s = createStoop()

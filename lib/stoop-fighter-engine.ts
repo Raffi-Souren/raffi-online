@@ -98,7 +98,10 @@ export interface StoopState {
   checkpoint: number
   callout: string
   calloutTime: number
-  impact: { x: number; y: number; blocked: boolean; counter: boolean; age: number } | null
+  impact: {
+    x: number; y: number; blocked: boolean; counter: boolean; age: number
+    playerHp: number; cpuHp: number
+  } | null
   aiWait: number
   aiBeat: number
 }
@@ -169,7 +172,7 @@ function move(f: StoopFighter, input: StoopInput, pick: number) {
   if (f.comboTime && !--f.comboTime) f.combo = 0
   f.actionFrame++
   // Recovering from a sweep leaves the chest open before the leg comes back.
-  if (f.action === "sweep" && f.actionFrame >= 26) f.crouching = false
+  releaseSweep(f)
   if (f.duration && f.actionFrame >= f.duration) begin(f, f.height ? "jump" : "idle")
 
   // Short taps during the last six recovery frames still count.
@@ -251,6 +254,10 @@ function move(f: StoopFighter, input: StoopInput, pick: number) {
   }
 }
 
+function releaseSweep(f: StoopFighter) {
+  if (f.action === "sweep" && f.actionFrame >= 26) f.crouching = false
+}
+
 function separate(a: StoopFighter, b: StoopFighter) {
   const left = a.x < b.x ? a : b, right = left === a ? b : a
   left.x = Math.max(40, Math.min(left.x, 600))
@@ -311,7 +318,12 @@ function strike(s: StoopState, a: StoopFighter, d: StoopFighter, hit: NonNullabl
   const follow = d.action === "hurt" && d.height > 0
   const armor = !player && s.pick === 9 ? 2 : 0
   const damage = STOOP_MOVES[attack].damage + (counter ? 3 : punish ? 2 : 0) + bonus(player ? s.pick : 0, attack, counter) - armor
-  s.impact = { x: d.x - a.facing * 18, y: hit.y, age: 0, counter, blocked }
+  // Preserve both bars from before either hit of a simultaneous trade.
+  const trade = s.impact?.age === 0 ? s.impact : null
+  s.impact = {
+    x: d.x - a.facing * 18, y: hit.y, age: 0, counter, blocked,
+    playerHp: trade?.playerHp ?? s.player.hp, cpuHp: trade?.cpuHp ?? s.cpu.hp,
+  }
   a.contact = blocked ? "blocked" : "hit"
   if (blocked) {
     begin(d, "block", !player && s.pick === 11 ? 5 : 9)
@@ -401,6 +413,38 @@ function settle(s: StoopState) {
   s.prompt = s.winner === "draw" ? "Draw" : s.winner === "player" ? "Round won" : "Round lost"
   s.phaseFrame = 0
   s.callout = ""
+}
+
+// Project the last hit from a frozen result. Only the presentation clock
+// advances, so redrawing or skipping ahead never awards a second win.
+export const STOOP_FINISH_FRAMES = 60
+
+export function stoopFinishFrame(s: StoopState, elapsed: number): StoopState {
+  if (!s.winner || (s.player.hp && s.cpu.hp) || elapsed <= 0) return s
+  const phaseFrame = Math.min(STOOP_FINISH_FRAMES, elapsed)
+  const t = Math.max(0,phaseFrame-4)
+  function release(f: StoopFighter): StoopFighter {
+    const pose = { ...f, depth:f.depth*Math.max(0,1-t/18) }
+    if (f.hp) {
+      pose.actionFrame += t
+      releaseSweep(pose)
+      pose.height = f.height*Math.max(0,1-(t/20)**2)
+      if (pose.actionFrame >= pose.duration) {
+        begin(pose,"idle")
+        pose.crouching = false
+      }
+    } else {
+      const flight = Math.min(1,t/32)
+      const slide = Math.min(1,t/39)
+      pose.x = Math.max(40,Math.min(600,f.x-f.facing*75*slide*(2-slide)))
+      pose.height = f.height*(1-flight*flight) + 92*flight*(1-flight)
+      // Use the down pose's first eleven frames to roll onto the mat.
+      pose.actionFrame = 11*flight
+    }
+    return pose
+  }
+  const impact = s.impact && phaseFrame <= 10 ? { ...s.impact, age:phaseFrame } : null
+  return { ...s, phaseFrame, player:release(s.player), cpu:release(s.cpu), impact }
 }
 
 export function stepStoop(s: StoopState, input: StoopInput, opponent?: StoopInput) {

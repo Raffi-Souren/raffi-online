@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState, type PointerEvent } from "rea
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Pause, Volume2, VolumeX, X } from "lucide-react"
 import { useTouchControls } from "@/components/ui/useTouchControls"
 import { readGameStorage, writeGameStorage } from "@/lib/game-utils"
-import { advanceStoop, createStoop, stepStoop, STOOP_IDLE, STOOP_CAST, type StoopInput } from "@/lib/stoop-fighter-engine"
+import { advanceStoop, createStoop, stepStoop, stoopFinishFrame, STOOP_FINISH_FRAMES, STOOP_IDLE, STOOP_CAST, type StoopInput } from "@/lib/stoop-fighter-engine"
 import { createStoopScene, VENUES } from "@/lib/stoop-fighter-scene"
 import { createRingView } from "@/lib/stoop-ring"
 import { createStoopSound } from "@/lib/stoop-sound"
@@ -12,7 +12,7 @@ import portraits from "./stoop-lineup.webp"
 import styles from "./StoopFighter.module.css"
 
 type Action = keyof StoopInput
-type Panel = "ready" | "playing" | "paused" | "result"
+type Panel = "ready" | "playing" | "paused" | "finishing" | "result"
 const keys: Record<string, Action> = {
   a: "left", d: "right", w: "up", s: "down",
   arrowleft: "left", arrowright: "right", arrowup: "up", arrowdown: "down",
@@ -49,7 +49,7 @@ export default function StoopFighter({ active = true, onClose }: { active?: bool
     live.current = next === "playing"
     inputs.current.clear()
     taps.current.clear()
-    if (!live.current) sound.current?.mute(true)
+    if (!live.current && next !== "finishing") sound.current?.mute(true)
     show(next)
   }, [])
 
@@ -80,10 +80,11 @@ export default function StoopFighter({ active = true, onClose }: { active?: bool
     return () => { audio.dispose(); sound.current = null }
   }, [])
   useEffect(() => {
-    if (!active) pause()
+    if (!active && panel === "finishing") change("result")
+    else if (!active) pause()
     else if (panel === "playing") canvas.current?.focus({ preventScroll: true })
     else primary.current?.focus({ preventScroll: true })
-  }, [active, panel, pause])
+  }, [active, panel, pause, change])
 
   function go() {
     if (!active) return
@@ -108,8 +109,13 @@ export default function StoopFighter({ active = true, onClose }: { active?: bool
       const projection = view.current ? { impact: view.current.paint(state,panel === "ready") } : undefined
       overlay(state, panel === "ready", projection)
     }
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    if (panel === "result") {
+      draw(stoopFinishFrame(match,STOOP_FINISH_FRAMES))
+      return
+    }
     draw()
-    if (panel === "ready" && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    if (panel === "ready" && !reduced) {
       // Animate the selection preview at half rate, off the combat clock.
       let id = 0, previous = 0
       const preview = (now: number) => {
@@ -122,16 +128,16 @@ export default function StoopFighter({ active = true, onClose }: { active?: bool
       id = requestAnimationFrame(preview)
       return () => cancelAnimationFrame(id)
     }
-    // Settle the last hit on the mat after the clock stops. Never advance
-    // combat or carry this visual pose into the next round.
-    if (panel === "result" && (!match.player.hp || !match.cpu.hp)) {
+    // Let the bell ring and the fighters land before showing the next
+    // round. No inputs, audio triggers or combat ticks during the finish.
+    if (panel === "finishing") {
       const start = performance.now()
       let finalFrame = 0
       const land = (now: number) => {
-        const t = Math.min(12,Math.max(0,(now-start)*.06))
-        const drop = (f: typeof match.player) => f.hp ? f : { ...f, actionFrame:t, height:f.height*(1-t/12) }
-        draw({ ...match, player:drop(match.player), cpu:drop(match.cpu), impact:null })
-        if (t < 12) finalFrame = requestAnimationFrame(land)
+        const t = Math.floor((now-start)*.06)
+        draw(stoopFinishFrame(match,t))
+        if (t < STOOP_FINISH_FRAMES) finalFrame = requestAnimationFrame(land)
+        else change("result")
       }
       finalFrame = requestAnimationFrame(land)
       return () => cancelAnimationFrame(finalFrame)
@@ -154,7 +160,7 @@ export default function StoopFighter({ active = true, onClose }: { active?: bool
         if (before !== match.phase) {
           setPhase(match.phase)
           if (match.phase !== "fight") {
-            change("result")
+            change(!reduced && (!match.player.hp || !match.cpu.hp) ? "finishing" : "result")
             return
           }
         }
@@ -194,18 +200,19 @@ export default function StoopFighter({ active = true, onClose }: { active?: bool
       }
     }
     const up = (e: KeyboardEvent) => inputs.current.delete(e.key.toLowerCase())
-    const hidden = () => { if (document.hidden) pause() }
+    const blur = () => panel === "finishing" ? change("result") : pause()
+    const hidden = () => { if (document.hidden) blur() }
     window.addEventListener("keydown",down,true)
     window.addEventListener("keyup",up)
-    window.addEventListener("blur",pause)
+    window.addEventListener("blur",blur)
     document.addEventListener("visibilitychange",hidden)
     return () => {
       window.removeEventListener("keydown",down,true)
       window.removeEventListener("keyup",up)
-      window.removeEventListener("blur",pause)
+      window.removeEventListener("blur",blur)
       document.removeEventListener("visibilitychange",hidden)
     }
-  }, [active, panel, pause, onClose, choose, match.pick])
+  }, [active, panel, pause, onClose, choose, match.pick, change])
 
   function pad(action: Action) {
     const release = (e: PointerEvent<HTMLButtonElement>) => { inputs.current.delete(e.pointerId) }
@@ -263,7 +270,7 @@ export default function StoopFighter({ active = true, onClose }: { active?: bool
         <button ref={primary} onClick={go}>Fight</button>
       </div>
       <div className={styles.hint}>{touch ? "Punch → Kick → Punch to juggle · Hold ↓ for lows" : "Arrows move · J punch · K kick · L guard · P pause"}</div>
-    </div> : !started ? <div className={styles.menu}>
+    </div> : !started && panel !== "finishing" ? <div className={styles.menu}>
       <div className={styles.rules}>
         <h2 aria-live="polite">{title}</h2>
         <b>{match.score} pts · {rival.name} · {rival.style}</b>

@@ -33,7 +33,7 @@ export const CHANGELOG: readonly ChangeDay[] = [
   {
     date: "2026-12-25",
     changes: [
-      { kind: "new", text: "Pick one of 12 fighters in 3D Stoop Fighter at Willow Place Arcade. Try Super Mash Bros, Pocket Prizes, the Five Borough Cup, new Block Party rivals, coffee pickups in Dead Wax and survival in Alien vs Predator.", open: "world" },
+      { kind: "new", text: "At Willow Place Arcade, pick one of 12 Stoop Fighters, shuffle in and land a knockout. Try Super Mash Bros, Pocket Prizes, the Five Borough Cup, new Block Party rivals, coffee in Dead Wax and survival in Alien vs Predator.", open: "world" },
     ],
   },
   {
