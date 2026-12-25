@@ -7,6 +7,8 @@ import { getWaypoint, setWaypoint, setObjective } from './hud.js'
 let graph, root, canvas, context, notice, places = [], onClose
 const COLORS = { heights: '#a98360', downtown: '#7397aa', strip: '#bb718c', yards: '#ac8860', bowl: '#769c85' }
 
+const SHORT_NAMES = { heights: 'HEIGHTS', downtown: 'DOWNTOWN', strip: 'NIGHTLIFE', yards: 'RED HOOK', bowl: 'STADIUM' }
+
 export function initWorldMap(roadGraph, close, apartment = null) {
   graph = roadGraph
   onClose = close
@@ -138,23 +140,44 @@ function draw() {
     const middle = edges[0].horizontal ? (lo + hi) / 2 : lo + (hi - lo) * 0.8
     longest.set(name, edges.reduce((best, e) => (Math.abs(along(e) - middle) < Math.abs(along(best) - middle) ? e : best)))
   }
-  ctx.font = `700 ${Math.max(8, canvas.width / 120)}px sans-serif`
+  // Reserve the districts and driver pins before placing road names. Measure
+  // in CSS pixels first so Retina phones get the same map as ordinary screens.
+  const compact = scale / density < .42
+  const size = Math.min(density * 12, Math.max(7 * density, scale * 40))
+  const regions = data.world.districts.map(({ bounds: d, id, name }) => ({
+    text: compact ? SHORT_NAMES[id] || name : name,
+    cx: x((d.minX + d.maxX) / 2), cy: y(d.minZ + 24),
+    width: (d.maxX - d.minX) * scale - 5 * density,
+  }))
+  const occupied = regions.map(r => ({ x: r.cx, y: r.cy, w: r.width / 2, h: 8 * density }))
+  for (const p of places) {
+    if (isDriverPin(p.kind)) occupied.push({ x: x(p.x), y: y(p.z), w: size + 2, h: size + 2 })
+  }
+  ctx.font = `700 ${Math.max(11 * density, canvas.width / 120)}px sans-serif`
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round'
   for (const [name, edge] of longest) {
+    const cx = x((edge.ax + edge.bx) / 2), cy = y((edge.az + edge.bz) / 2)
+    const half = ctx.measureText(name).width / 2 + 3 * density
+    const w = edge.horizontal ? half : 7 * density, h = edge.horizontal ? 7 * density : half
+    if (cx < w || cy < h || cx + w > canvas.width || cy + h > canvas.height ||
+        occupied.some(r => Math.abs(cx - r.x) < w + r.w && Math.abs(cy - r.y) < h + r.h)) continue
+    occupied.push({ x: cx, y: cy, w, h })
     ctx.save()
-    ctx.translate(x((edge.ax + edge.bx) / 2), y((edge.az + edge.bz) / 2))
+    ctx.translate(cx, cy)
     if (!edge.horizontal) ctx.rotate(-Math.PI / 2)
     ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(16, 41, 57, 0.85)'; ctx.strokeText(name, 0, 0)
     ctx.fillStyle = '#f2e7c9'; ctx.fillText(name, 0, 0)
     ctx.restore()
   }
-  ctx.textBaseline = 'alphabetic'
-  ctx.font = `600 ${Math.max(11, canvas.width / 65)}px sans-serif`
-  ctx.textAlign = 'center'
-  for (const d of data.world.districts) {
-    ctx.fillStyle = '#e7e1ce'
-    ctx.fillText(d.name, x((d.bounds.minX + d.bounds.maxX) / 2), y(d.bounds.minZ + 24))
+  ctx.font = `600 ${Math.max(11 * density, canvas.width / 65)}px sans-serif`
+  ctx.strokeStyle = '#102939'
+  ctx.lineWidth = 3 * density
+  ctx.fillStyle = '#e7e1ce'
+  for (const r of regions) {
+    ctx.strokeText(r.text, r.cx, r.cy, r.width)
+    ctx.fillText(r.text, r.cx, r.cy, r.width)
   }
+  ctx.textBaseline = 'alphabetic'
   for (const place of places) {
     if (isDriverPin(place.kind)) continue
     ctx.fillStyle = place.kind === 'loft' ? '#8ed5ff' : '#efc978'
@@ -168,7 +191,6 @@ function draw() {
     ctx.strokeStyle = '#f2bd45'; ctx.lineWidth = 3
     ctx.beginPath(); ctx.arc(x(gig.x), y(gig.z), 7, 0, Math.PI * 2); ctx.stroke()
   }
-  const size = Math.min(density * 12, Math.max(7 * density, scale * 40))
   for (const place of places) {
     if (isDriverPin(place.kind)) drawDriverPin(ctx, place.kind, x(place.x), y(place.z), size)
   }
@@ -182,7 +204,7 @@ function draw() {
   ctx.save(); ctx.translate(x(p.x), y(p.z)); ctx.rotate(-p.yaw)
   ctx.fillStyle = '#c2f5f4'; ctx.strokeStyle = '#102939'; ctx.lineWidth = 2
   ctx.beginPath(); ctx.moveTo(0, 11); ctx.lineTo(-7, -7); ctx.lineTo(0, -3); ctx.lineTo(7, -7); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore()
-  ctx.fillStyle = '#a9c2c8'; ctx.textAlign = 'left'; ctx.font = '13px sans-serif'; ctx.fillText('N ↑', 14, 24)
+  ctx.fillStyle = '#a9c2c8'; ctx.textAlign = 'left'; ctx.font = `${12 * density}px sans-serif`; ctx.fillText('N ↑', 8 * density, 14 * density)
   const dark = state.relayMarkers?.map((relay) => districtAt(relay.x, relay.z)?.name).filter(Boolean)
   const guide = dark?.length ? `Restore power in ${dark.join(', ')} in any order.` : 'Select a named place below to set a route.'
   canvas.setAttribute('aria-label', `Neighborhood map. You are in ${state.district}. ${target ? 'Destination: ' + target.label : 'No destination set'}. ${guide}`)

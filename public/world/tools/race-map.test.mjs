@@ -72,9 +72,13 @@ test('tapping a flag or wrench routes to that place, preserving manual pins and 
   data.world = world
   setRaceMapEvents(events)
   // Click where the game actually paints the symbols at phone resolution.
-  const icons = []
+  const icons = [], labels = []
   let center
   const ctx = new Proxy({
+    measureText(text) { return { width: 7 * devicePixelRatio * text.length } },
+    fillText(text, x, y, width) {
+      if (this.fillStyle === '#e7e1ce') labels.push({ text, x, y, width, font: this.font })
+    },
     arc(x,y) { center = { clientX: x / devicePixelRatio, clientY: y / devicePixelRatio } },
     fill() { if (['#e73347','#74eed5','#ffce6b'].includes(this.fillStyle)) icons.push(center) },
   }, { get: (obj,key) => obj[key] || (() => {}) })
@@ -93,6 +97,15 @@ test('tapping a flag or wrench routes to that place, preserving manual pins and 
   initWorldMap(graph, () => {})
   icons.length = 0
   showWorldMap()
+  // On a narrow phone, even the two long Brooklyn labels must fit in
+  // their own districts at a readable CSS size on the high-density canvas.
+  assert.equal(labels.length, world.districts.length)
+  for (const [i, label] of labels.entries()) {
+    const bounds = world.districts[i].bounds
+    const scale = (canvas.height - 80) / (world.bounds.maxZ - world.bounds.minZ)
+    assert.ok(label.width < (bounds.maxX - bounds.minX) * scale, label.text + ' spills into the next district')
+    assert.ok(parseFloat(label.font.split(' ')[1]) >= 11 * devicePixelRatio)
+  }
   const pins = mapPlaces(world).filter(p => ['race','paint','garage'].includes(p.kind))
   assert.equal(icons.length, pins.length)
   const expected = ({ x, z, label }) => ({ x, z, label, source: 'map' })
