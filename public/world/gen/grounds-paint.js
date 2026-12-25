@@ -10,7 +10,7 @@ import * as THREE from 'three'
 import { addStreetPower } from '../engine/city-power.js'
 import { MeshBuilder } from './builder.js'
 import { isOpen, storeLayout } from './grounds.js'
-import { CLUB, COACH, GATE, PUB, RING, SOCIAL, WALK, ribAt, standAt } from './match-day.js'
+import { CLUB, COACH, DOORS, GATE, PUB, RING, SOCIAL, VIEW, WALK, ribAt, standAt } from './match-day.js'
 import { chewEdge, paintSheetOf, paintTools } from './paint-kit.js'
 import { FARM, FIELD, HEADHOUSE, MURAL, SHIP, STORES, TRUCK, TRUCKS } from './red-hook.js'
 
@@ -23,6 +23,7 @@ export const cells = {
   'stores-rope': [720, 838, 688, 64], 'stores-coffee': [720, 902, 688, 64], 'stores-records': [0, 952, 688, 64], 'stores-ice': [688, 966, 688, 64],
   arch: [1408, 768, 224, 330], upper: [1632, 768, 224, 200], shutter: [1856, 768, 150, 210], open: [1632, 968, 150, 210], cart: [1782, 978, 240, 270],
   'truck-0': [0, 1030, 400, 80], 'truck-1': [400, 1030, 400, 80], 'truck-2': [800, 1030, 400, 80], 'truck-3': [0, 1110, 400, 80],
+  tunnel: [0, 1320, 960, 716],
   farm: [400, 1110, 560, 80], fields: [960, 1110, 440, 70], ship: [0, 1190, 620, 64], pub: [620, 1190, 760, 64], social: [0, 1254, 760, 64], coach: [760, 1254, 620, 40],
 }
 const CREAM = '#f3e8cd', GOLD = '#e6a63a', INK = '#182225', CORAL = '#e2603f', SKY = '#8fc6c4', NAVY = '#1c3346'
@@ -154,9 +155,67 @@ function openings(ctx) {
   })
 }
 
+/**
+ * Through the gate's glass: the concourse, the way up, and the pitch at the end
+ * of it. The sky, the lamps, the hatch, every other stripe of grass and a phone
+ * here and there are left out of the paint: that is the light behind the doors
+ * coming through (match-day.js).
+ */
+function tunnel(ctx) {
+  const { teal, deep } = CLUB, { x0, x1, sky, stand, board, grass, floor } = VIEW
+  cell(ctx, 'tunnel', (t) => {
+    const { w, h, rng, fill, poly, line, disc } = t, mid = w / 2
+    // A point on a side wall: `far` runs from the glass (0) to the mouth of the tunnel (1), `up` from floor to ceiling.
+    const wall = (s, far, up) => { const e = 1 - (1 - far) ** 2, x = s < 0 ? x0 * e : w - (w - x1) * e, top = sky * e, foot = h - (h - floor) * e; return [x, foot + (top - foot) * up] }
+    const patch = (color, s, a, b, lo, hi) => poly(color, [wall(s, a, lo), wall(s, b, lo), wall(s, b, hi), wall(s, a, hi)])
+    fill('#4a4742', 0, 0, w, h); poly('#a89c87', [[0, h], [w, h], [x1, floor], [x0, floor]])
+    for (const s of [-1, 1]) {
+      patch(s < 0 ? '#d9cbae' : '#bfb197', s, 0, 1, 0, 1); patch(s < 0 ? teal : '#185652', s, 0, 1, 0, 0.36); patch(GOLD, s, 0, 1, 0.36, 0.385)
+      for (const far of [0.18, 0.42, 0.68]) patch('#6f675a', s, far, far + 0.02, 0, 1)
+    }
+    // Something hot on the left, shirts on the right.
+    patch(INK, -1, 0.22, 0.4, 0.13, 0.33); patch(CORAL, -1, 0.21, 0.41, 0.33, 0.4)
+    for (const [i, color] of [CREAM, GOLD, CREAM].entries()) patch(color, 1, 0.23 + i * 0.06, 0.27 + i * 0.06, 0.16, 0.29)
+    // The mouth: a stand with nobody sitting down in it, the boards, and the grass.
+    fill('#23302f', x0, stand - 34, x1 - x0, 14); fill(deep, x0, stand - 20, x1 - x0, board - stand + 20)
+    for (let y = stand - 14; y < board - 4; y += 9) for (let x = x0 + 3; x < x1; x += 8) disc(rng.pick([teal, teal, GOLD, CREAM, CREAM, CORAL, '#7a4a35', '#c98d64']), x + rng.range(-2, 2), y + rng.range(-2, 2), 3.6, 4.4)
+    for (const x of [x0 + 96, x1 - 104]) poly('#1c2827', [[x, stand - 14], [x + 9, stand - 14], [x + 14, board], [x - 6, board]])
+    fill(CREAM, x0, board, x1 - x0, grass - board); for (let i = 0; i < 6; i++) fill([teal, CORAL, INK][i % 3], x0 + 10 + i * 60, board + 6, 42, 12)
+    fill('#3f7d43', x0, grass, x1 - x0, floor - grass)
+    ctx.save(); ctx.globalCompositeOperation = 'destination-out'
+    fill('#000', x0, sky, x1 - x0, stand - 34 - sky)
+    patch('#000', -1, 0.225, 0.395, 0.15, 0.32)
+    for (let i = 0; i < 46; i++) fill('#000', rng.range(x0 + 6, x1 - 8), rng.range(stand - 6, board - 12), 3, 3)
+    ctx.save(); ctx.beginPath(); ctx.rect(x0, grass, x1 - x0, floor - grass); ctx.clip()
+    for (let i = -3; i < 3; i++) poly('#000', [[mid + i * 52, grass], [mid + i * 52 + 26, grass], [mid + (i + 0.5) * 118, floor], [mid + i * 118, floor]])
+    ctx.restore()
+    for (const y of [16, 58, 90]) for (const s of [-1, 1]) { const near = 1 - y / 118; poly('#000', [[mid + s * (54 + near * 70), y], [mid + s * (54 + near * 190), y], [mid + s * (54 + near * 176), y + 5 + near * 15], [mid + s * (54 + near * 66), y + 5 + near * 15]]) }
+    ctx.restore()
+    // Whoever is serving.
+    const [sx, sy] = wall(-1, 0.31, 0.15); disc('#6b4532', sx, sy - 62, 9, 11); poly('#f4ead2', [[sx - 17, sy], [sx - 13, sy - 50], [sx + 13, sy - 50], [sx + 17, sy - 4]]); fill(CORAL, sx - 10, sy - 76, 20, 8)
+    line(CREAM, 4, [[x0 + 2, grass + 26], [x1 - 2, grass + 26]]); line(CREAM, 5, [[mid - 66, grass + 26], [mid - 66, board - 12], [mid + 66, board - 12], [mid + 66, grass + 26]])
+    ctx.globalAlpha = 0.5; for (let i = 1; i < 8; i++) line(CREAM, 1, [[mid - 66 + i * 16.5, board - 12], [mid - 66 + i * 16.5, grass + 26]]); ctx.globalAlpha = 1
+    // The lights on their legs, over the roof of the far side.
+    for (const x of [x0 + 54, x1 - 54]) { line('#23302f', 7, [[x, stand - 30], [x, sky + 66]]); fill('#23302f', x - 34, sky + 34, 68, 36) }
+    poly('#33312d', [[x0, sky], [x1, sky], [x1, sky + 10], [x0, sky + 10]])
+    // People going up into the noise, scarves on. The nearer they are, the bigger.
+    const fan = (x, foot, tall, coat, scarf, up) => {
+      const u = tall / 8
+      for (const s of [-1, 1]) line('#1d2628', u * 0.95, [[x + s * u * 0.5, foot - u * 3.6], [x + s * u * 0.75, foot]])
+      poly(coat, [[x - u * 1.25, foot - u * 6.5], [x + u * 1.25, foot - u * 6.5], [x + u * 1.05, foot - u * 3.1], [x - u * 1.05, foot - u * 3.1]])
+      if (up) { for (const s of [-1, 1]) line(coat, u * 0.62, [[x + s * u * 1.05, foot - u * 6.1], [x + s * u * 1.7, foot - u * 8.6]]); line(scarf, u * 0.75, [[x - u * 1.8, foot - u * 8.8], [x, foot - u * 8.5], [x + u * 1.8, foot - u * 8.8]]) }
+      else { for (const s of [-1, 1]) line(coat, u * 0.6, [[x + s * u * 1.15, foot - u * 6.1], [x + s * u * 1.45, foot - u * 3.8]]); line(scarf, u * 0.6, [[x - u * 0.7, foot - u * 6.6], [x + u * 0.7, foot - u * 6.6]]); line(scarf, u * 0.5, [[x + u * 0.5, foot - u * 6.5], [x + u * 0.7, foot - u * 4.4]]) }
+      disc('#6b4532', x, foot - u * 7.3, u * 0.62, u * 0.75); disc('#201a19', x, foot - u * 7.55, u * 0.66, u * 0.6)
+    }
+    fan(398, 622, 74, '#7d8a86', GOLD); fan(426, 626, 78, INK, CREAM, true); fan(566, 630, 82, CORAL, CREAM)
+    fan(346, 652, 104, '#caa15a', teal); fan(604, 660, 112, teal, GOLD, true); fan(646, 654, 76, '#b9c9c4', GOLD)
+    fan(232, 694, 152, NAVY, GOLD); fan(744, 700, 158, '#8c3b2b', CREAM)
+  })
+}
+
 export function paintSheet(ctx) {
   ctx.clearRect(0, 0, SHEET_SIZE, SHEET_SIZE)
-  mural(ctx); save(ctx); banners(ctx); boards(ctx); openings(ctx)
+  mural(ctx); save(ctx); banners(ctx); boards(ctx); openings(ctx); tunnel(ctx)
   chewEdge(ctx, cells.mural, 'grounds-paint:mural-edge', 7); chewEdge(ctx, cells.save, 'grounds-paint:save-edge', 6)
 }
 
@@ -207,6 +266,7 @@ export function matchDayPaint(lighting) {
     if (i !== 16) { const [x, z] = at(0, 0.76); hang('chant-' + i % 3, x, 21.4, z, 17.6, 1.18, s.yaw) }
     const rib = ribAt(i, 1.66); hang('banner-' + (i * 2 + 1) % 3, rib.x, 14.4, rib.z, 3.5, 12.25, rib.yaw)
   }
+  hang('tunnel', GATE.x, DOORS.y, GATE.z + 0.24, DOORS.w, DOORS.h, NORTH)
   hang('bowl', GATE.x, 14.6, GATE.z - 2.66, 14, 4.9, NORTH)
   for (const s of [-1, 1]) hang('banner-0', GATE.x + s * (GATE.half + GATE.tower), 13.6, GATE.z - 3.56, 4.2, 14.7, NORTH)
   // The pub: its board on both streets, and the watch that hangs out over the corner.

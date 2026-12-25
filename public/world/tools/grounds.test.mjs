@@ -16,7 +16,7 @@ const { layoutAllLots } = await import('../gen/blocks.js')
 const { buildDistrict } = await import('../gen/world.js')
 const { cutOut, storeLayout } = await import('../gen/grounds.js')
 const { RAILS, buildHarborYard, eased, FARM, FIELD, MURAL, SHIP, SILOS, STORES, TRUCKS, siloAt } = await import('../gen/red-hook.js')
-const { buildMatchDay, GATE, PUB, RING, SOCIAL, standAt } = await import('../gen/match-day.js')
+const { buildMatchDay, DOORS, GATE, PUB, RING, SOCIAL, VIEW, standAt } = await import('../gen/match-day.js')
 const { SHEET_SIZE, buildGroundsPaint, cells, matchDayPaint, paintSheet, redHookPaint, underBand } = await import('../gen/grounds-paint.js')
 const { CollisionWorld, moveCircle } = await import('../engine/physics.js')
 const { BARS, harborLevels } = await import('../game/harbor-meter-core.js')
@@ -229,6 +229,22 @@ test('the stadium still opens where it did', () => {
   const shootout = data.missions.missions.find(({ id }) => id === 'shootout'), at = shootout.marker || shootout.at
   assert.ok(Math.abs(at.x - GATE.x) < GATE.half - 3, 'the marker is between the towers')
   for (const c of bowl.solids) assert.ok(inside(c, at.x, at.z) < -4, `${c.tag} crowds the gate`)
+})
+
+test('through the gate: the picture hangs in front of its light, and the grass is lit green', () => {
+  assert.deepEqual(cells.tunnel.slice(2), [VIEW.w, VIEW.h])
+  assert.ok(Math.abs(DOORS.w / DOORS.h - VIEW.w / VIEW.h) < 0.01, 'the picture is not stretched')
+  const quads = (g, keep) => { const p = g.attributes.position, out = []; for (let i = 0; i < p.count; i += 4) { const at = [0, 1, 2, 3].map(j => [p.getX(i + j), p.getY(i + j), p.getZ(i + j)]), lo = k => Math.min(...at.map(v => v[k])), hi = k => Math.max(...at.map(v => v[k])); const q = { x0: lo(0), x1: hi(0), y0: lo(1), y1: hi(1), z: lo(2) }; if (hi(2) - q.z < 1e-4 && keep(q)) out.push(q) } return out }
+  const doorway = q => q.z > GATE.z && q.z < GATE.z + 0.5 && q.x1 - q.x0 > 3 && q.x0 > GATE.x - 8 && q.x1 < GATE.x + 8 && q.y1 < 12
+  const [picture, ...more] = quads(matchDayPaint(blocks.vertexLighting), doorway), lights = quads(bowl.set.emissive.build(), doorway)
+  assert.equal(more.length, 0); assert.equal(lights.length, 3)
+  for (const l of lights) {
+    assert.ok(l.z > picture.z + 0.02 && l.z < picture.z + 0.12, 'just behind the paint')
+    assert.ok(l.x0 >= picture.x0 - 0.01 && l.x1 <= picture.x1 + 0.01 && l.y0 >= picture.y0 - 0.01 && l.y1 <= picture.y1 + 0.01, 'inside the frame')
+  }
+  // The green is as tall as the grass, and stops where the grass does.
+  const px = (picture.y1 - picture.y0) / VIEW.h, green = lights.find(l => Math.abs(l.y1 - l.y0 - (VIEW.floor - VIEW.grass) * px) < 0.01)
+  assert.ok(green && Math.abs(green.y1 - (picture.y1 - VIEW.grass * px)) < 0.01)
 })
 
 test('silos: the radio moves them, silence is the tide, and nothing asks for more than ten numbers', () => {

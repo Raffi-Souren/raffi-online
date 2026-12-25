@@ -25,6 +25,9 @@ export const standAt = (i, out = 0) => {
 export const ribAt = (i, out = 0) => { const a = turn(i), q = RING.r + 0.6 + out; return { x: RING.x + Math.cos(a) * q, z: RING.z + Math.sin(a) * q, yaw: a - Math.PI / 2, a } }
 
 export const GATE = { x: -420, z: 121.4, half: 7.4, tower: 3.2, height: 27.5 }
+/** What fills the gate, and what is where in the picture painted on it, in pixels of its 960 x 716. */
+export const DOORS = { w: 14.2, h: 10.6, y: 5.4 }
+export const VIEW = { w: 960, h: 716, x0: 300, x1: 660, sky: 120, stand: 330, board: 492, grass: 516, floor: 606 }
 /** The walk up to it from the crossing at Henry St. */
 export const WALK = { x0: -433, x1: -407, z0: 29.6, z1: 121 }
 export const PUB = { lot: 'bowl-6', x: -445.72, z: 58.26, w: 21.4, d: 19, floors: 3, floor: 3.5, brick: 'brick-red', tint: '#f0d8c8', doors: 0, trim: '#e8d6b4' }
@@ -77,7 +80,11 @@ function gate(k) {
   // The beam with the name on it, and the arch under it.
   b({ x, y: 14.6, z: z - 0.4, w: half * 2, h: 5.2, d: 4.4, color: deep }); b({ x, y: 17.5, z: z - 0.5, w: half * 2 + 0.2, h: 0.6, d: 5, color: gold })
   b({ x, y: 11.7, z: z - 0.5, w: half * 2 + 0.2, h: 0.5, d: 5, color: gold })
-  k.glow({ x, y: 5.4, z: z + 0.35, w: half * 2 - 0.6, h: 10.6, d: 0.1, color: '#c98f45', faces: ['north'] })
+  // The light behind the picture on the doors: floodlit sky and tunnel lamps, green where the grass is, and something frying.
+  const px = DOORS.h / VIEW.h
+  k.glow({ x, y: DOORS.y, z: z + 0.35, w: DOORS.w, h: DOORS.h, d: 0.1, color: '#d3e4e6', faces: ['north'] })
+  k.glow({ x: x + DOORS.w * 0.34, y: 3.2, z: z + 0.33, w: 3.4, h: 4, d: 0.1, color: '#f2b45c', faces: ['north'] })
+  k.glow({ x, y: DOORS.y + DOORS.h / 2 - (VIEW.grass + VIEW.floor) / 2 * px, z: z + 0.33, w: (VIEW.x1 - VIEW.x0) * px + 0.1, h: (VIEW.floor - VIEW.grass) * px, d: 0.1, color: '#5fae52', faces: ['north'] })
   for (let i = 0; i < 5; i++) b({ x: x - 5.6 + i * 2.8, y: 5.6, z: z + 0.2, w: 0.3, h: 11.2, d: 0.3, color: deep })
   for (let i = 0; i < 4; i++) k.bit({ x: x - 4.2 + i * 2.8, y: 1.05, z: z - 0.1, w: 2, h: 0.1, d: 0.1, color: '#b9c0bd' })
   k.lamp({ x, y: 9.6, z: z - 5, color: '#ffd592', power: 26, distance: 30 })
