@@ -52,6 +52,7 @@ export const CHANGELOG: readonly ChangeDay[] = [
       { kind: "tweak", text: "On phones, Dockyard’s crew orders sit under your thumbs and Dead Wax’s pause button is big enough to hit.", open: "world" },
       { kind: "tweak", text: "Tire smoke is smoke now: soft, ragged, and as dark as the street it hangs over.", open: "world" },
       { kind: "tweak", text: "When traffic boxes in a patrol car, an officer gets out and walks over to your window.", open: "world" },
+      { kind: "fix", text: "A notice that comes round again while someone’s talking no longer gets lost, so you’ll hear when your engine’s done, even mid-chase.", open: "world" },
       { kind: "fix", text: "The gold line on the map goes round a lawn full of chairs now, not through it. It also stops changing its mind when you take a turn wide.", open: "world" },
       { kind: "fix", text: "On a computer, job briefings are back in the full box at the foot of the screen, with a Continue button you can read.", open: "world" },
       { kind: "fix", text: "No more black shape that could bloom over a street on the higher graphics settings.", open: "world" },
