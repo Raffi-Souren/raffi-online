@@ -179,6 +179,33 @@
         { "id": "easy", "again": true, "say": ["If she asks, seventeen across was my idea."] },
         { "id": "easy-2", "again": true, "say": ["Best table on Bedford. Sun till four, gossip till five."] }
       ]
+    },
+    {
+      "id": "dre", "name": "DRE", "accent": "#FF8F7A", "archetype": "commuter", "look": "noah",
+      "outfit": { "dye": [0.5, 0.5, 0.56] },
+      "posts": [{ "from": 0, "to": 24, "room": "barber", "x": -3.3, "z": -1.45, "yaw": -0.26 }],
+      "lines": [
+        { "id": "chase", "when": { "heat": 2 }, "say": ["Sit. Face the mirror. Nobody looks for anybody under a cape."] },
+        { "id": "after-blackout", "when": { "done": "blackout" }, "say": ["When the lights went, I was halfway round a kid’s ear. Finished it by flashlight.", "Straightest line I ever cut. I’ve been thinking about working in the dark."] },
+        { "id": "after-dig", "when": { "done": "crate-dig" }, "say": ["That bassline everybody’s humming? You dug that up? It’s ruining my pace.", "Three heads today, all cut in time to it. One of them asked for the outro."] },
+        { "id": "hello", "when": { "met": 0 }, "say": ["Dre. Yes, that’s my name on the chair. No, I’m not doing two at once.", "Sit down when you’re ready. Going back to your own hair is free."] },
+        { "id": "easy", "again": true, "say": ["Everybody tells the barber. Nobody asks the barber. I’m good, thanks."] },
+        { "id": "easy-2", "again": true, "say": ["I can tell who cut you last. I’m not going to say anything. But I can tell."] },
+        { "id": "easy-3", "again": true, "say": ["Two empty chairs. One’s for my brother, when he’s done finding himself. One’s for your friends."] }
+      ]
+    },
+    {
+      "id": "pilar", "name": "PILAR", "accent": "#7FD0C8", "archetype": "commuter", "look": "rosa",
+      "outfit": { "dye": [1.18, 0.7, 0.86] },
+      "posts": [{ "from": 0, "to": 24, "room": "thrift", "x": -6.1, "z": 5.6, "yaw": 3.1416 }],
+      "lines": [
+        { "id": "after-blackout", "when": { "done": "blackout" }, "say": ["The whole street came in for coats the night the power went. I wrote it all on one long receipt.", "Every coat came back. Two of them came back mended."] },
+        { "id": "after-shootout", "when": { "done": "shootout" }, "say": ["Somebody left a goalkeeper’s glove in the donation box. Just the one. That kind of week, I suppose."] },
+        { "id": "hello", "when": { "met": 0 }, "say": ["Pilar. Everything on these rails had a whole life before you.", "The mirror’s in the corner. It’s honest, so I apologize in advance."] },
+        { "id": "pockets", "say": ["I check every pocket. One coat last week: a subway token, a love letter and a harmonica.", "I kept the harmonica with the coat. It seemed cruel to split them up."] },
+        { "id": "easy", "again": true, "say": ["I price a thing by how long I’d miss it."] },
+        { "id": "easy-2", "again": true, "say": ["If it fits, it was waiting for you. If it doesn’t, it was waiting for somebody’s cousin."] }
+      ]
     }
   ]
 }

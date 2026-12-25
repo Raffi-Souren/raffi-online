@@ -32,6 +32,16 @@ export function initRideCue(root) {
 const hide = () => el?.classList.remove('show')
 
 /**
+ * Where the arrow's tip goes when the tag above it would sit on something
+ * already on the screen: just under that, which is lower down on the car.
+ */
+export function clearOf(x, y, tag, other) {
+  if (!other?.width) return y
+  const beside = x + tag.width / 2 <= other.left || x - tag.width / 2 >= other.right
+  return beside || y <= other.top || y - tag.height >= other.bottom ? y : other.bottom + tag.height + 4
+}
+
+/**
  * @param camera   the camera this frame was drawn with
  * @param vehicles every ride in the city
  * @param blocked  a dialogue, menu, photo or transit owns the screen
@@ -60,8 +70,9 @@ export function updateRideCue(camera, vehicles, blocked) {
   el.classList.toggle('edge', !inView)
   el.classList.toggle('edge-left', !inView && !right)
   if (inView) {
-    // Over the car, the arrow's tip on it.
-    place(((nx + 1) / 2) * box.width, ((1 - ny) / 2) * box.height, '-50%, -100%')
+    // Over the car, the arrow's tip on it. The Garage shortcut keeps its place.
+    const x = ((nx + 1) / 2) * box.width, garage = document.getElementById('garage-open')?.getBoundingClientRect()
+    place(x, clearOf(x + box.left, ((1 - ny) / 2) * box.height + box.top, { width: el.offsetWidth, height: el.offsetHeight }, garage) - box.top, '-50%, -100%')
   } else {
     // At the side the car is on, level with it but clear of the HUD's corners.
     const y = ((1 - Math.max(-0.45, Math.min(0.45, ny))) / 2) * box.height
