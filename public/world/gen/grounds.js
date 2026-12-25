@@ -13,6 +13,8 @@ import { tools } from './shop-rooms.js'
 
 /** Above the district's own pad, and paint above that. */
 export const FLOOR = 0.022, PAINT = 0.036
+/** Car parks are worn concrete. The street's asphalt is close to black on Performance: fine for a road, a hole in the ground at this size. */
+export const LOT = '#a39f97'
 
 /** What is left of a rectangle once others are cut out of it. */
 export function cutOut(area, holes = []) {

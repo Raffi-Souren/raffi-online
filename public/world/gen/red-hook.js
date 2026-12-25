@@ -9,7 +9,7 @@
  * it (tools/grounds.test.mjs).
  */
 import { makeRng } from '../engine/state.js'
-import { BOX, PAINT, buildStore, groundKit, stack } from './grounds.js'
+import { BOX, LOT, PAINT, buildStore, groundKit, stack } from './grounds.js'
 import { emitProp } from './props.js'
 
 /**
@@ -138,7 +138,7 @@ function market(k) {
 
 function terminal(k, props, rng) {
   // Concrete where the stackers run, painted for them.
-  k.lay('road', { x0: 389.6, x1: 530.4, z0: 29.6, z1: 112 }, { color: '#c9c3b8', span: 24 })
+  k.lay('sidewalk', { x0: 389.6, x1: 530.4, z0: 29.6, z1: 112 }, { color: LOT, span: 24 })
   for (const z of [41.2, 51.6, 62]) k.stripe(436, z, 486, z, 0.16, SAFETY)
   for (let i = 0; i < 9; i++) k.stripe(391.5, 32 + i * 3, 397.5, 35 + i * 3, 0.34, SAFETY)
   // The wall the mural is on, plain so the paint reads, then a second course to hold it up.
@@ -251,7 +251,7 @@ function scarecrow(k, x, z) {
 
 function silos(k) {
   const { x, r, count, height } = SILOS, b = k.set.opaque
-  k.lay('road', { x0: 624, x1: 660, z0: 204, z1: 326 }, { color: '#c9c3b8', span: 12 })
+  k.lay('sidewalk', { x0: 624, x1: 660, z0: 204, z1: 326 }, { color: LOT, span: 12 })
   // Where the trucks backed up, one to a silo.
   for (let i = 0; i <= count; i++) k.stripe(630, SILOS.z - 5 + i * 10, 644, SILOS.z - 5 + i * 10, 0.14, SAFETY)
   for (let i = 0; i < count; i++) {

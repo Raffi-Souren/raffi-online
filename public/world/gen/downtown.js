@@ -8,7 +8,7 @@
  * is in downtown-paint.js; the film and the reels are in game/downtown.js.
  */
 import { makeRng } from '../engine/state.js'
-import { groundKit } from './grounds.js'
+import { LOT, groundKit } from './grounds.js'
 import { mix } from './paint-kit.js'
 import { tools } from './shop-rooms.js'
 
@@ -223,12 +223,12 @@ function cart(k, x, z, color = '#d9583f') {
 function pavement(k) {
   for (const a of APRONS) k.lay('sidewalk', a, { color: '#e8decb', span: 12 })
   // Between the lobby and Atlantic: a lane through the middle, a lot either side.
-  k.lay('road', { x0: -46, x1: 12, z0: -153.6, z1: -133 }, { color: '#c9c6bd', span: 24 }); k.bays({ x: -44, z: -153, count: 18, deep: 5 }); k.bays({ x: -44, z: -133.6, count: 18, side: -1, deep: 5 })
-  k.lay('road', { x0: 80, x1: 107, z0: -190, z1: -133 }, { color: '#c9c6bd', span: 24 }); k.bays({ x: 80.6, z: -188, count: 18, along: 'z', side: 1, deep: 5 }); k.bays({ x: 106.4, z: -188, count: 18, along: 'z', side: -1, deep: 5 })
+  k.lay('sidewalk', { x0: -46, x1: 12, z0: -153.6, z1: -133 }, { color: LOT, span: 24 }); k.bays({ x: -44, z: -153, count: 18, deep: 5 }); k.bays({ x: -44, z: -133.6, count: 18, side: -1, deep: 5 })
+  k.lay('sidewalk', { x0: 80, x1: 107, z0: -190, z1: -133 }, { color: LOT, span: 24 }); k.bays({ x: 80.6, z: -188, count: 18, along: 'z', side: 1, deep: 5 }); k.bays({ x: 106.4, z: -188, count: 18, along: 'z', side: -1, deep: 5 })
   k.lay('cobble', { x0: 10, x1: 78, z0: -194, z1: -160 }, { color: '#d6cab3', span: 16 }); k.lay('sidewalk', { x0: 42.6, x1: 54.4, z0: -160, z1: -129.2 }, { color: '#efe4cd', span: 12 })
   for (const x of [22, 34, 62, 74]) for (const z of [-186, -170]) planter(k, x, z)
   // Behind the shops on Montague, where the bins and the basketball are.
-  k.lay('road', { x0: -52, x1: 40, z0: -432, z1: -404 }, { color: '#bcb9b1', span: 24 }); k.bays({ x: -50, z: -404.6, count: 28, side: -1, deep: 5 })
+  k.lay('sidewalk', { x0: -52, x1: 40, z0: -432, z1: -404 }, { color: LOT, span: 24 }); k.bays({ x: -50, z: -404.6, count: 28, side: -1, deep: 5 })
 }
 function planter(k, x, z) {
   k.block('planter', { x, z, w: 3, h: 0.6, d: 3, color: '#b9ae97', topColor: '#6d5a3c' }); k.tree(x, z, { size: 0.9 })
@@ -238,7 +238,7 @@ function planter(k, x, z) {
 export const MINI = { x0: 92, x1: 190, z0: -104, z1: -86 }
 function miniBrooklyn(k) {
   const { x0, x1, z0, z1 } = MINI, cz = (z0 + z1) / 2, r = 6.4, lane = 2.4, north = cz - r, south = cz + r, cross = [106, 120, 134, 148, 162, 176], rng = makeRng('mini-brooklyn')
-  k.lay('road', { x0: x0 - 3, x1: x1 + 3, z0: z0 - 2, z1: z1 + 2 }, { color: '#a9d3c6', span: 20 })
+  k.lay('sidewalk', { x0: x0 - 3, x1: x1 + 3, z0: z0 - 2, z1: z1 + 2 }, { color: '#8fb8a9', span: 20 })
   const road = '#4a5257', strip = (a, b, c, d, color, y) => k.patch([[a, c], [b, c], [b, d], [a, d]], color, y)
   for (const [x, from] of [[x0 + r, Math.PI / 2], [x1 - r, -Math.PI / 2]]) { k.arc(x, cz, r, lane, road, { from, to: from + Math.PI, seg: 16 }); for (let i = 0; i < 6; i++) k.arc(x, cz, r, 0.1, '#f8dc8e', { from: from + (i + 0.25) * Math.PI / 6, to: from + (i + 0.75) * Math.PI / 6, seg: 2, y: 0.05 }) }
   for (const z of [north, south]) { strip(x0 + r, x1 - r, z - lane / 2, z + lane / 2, road); for (let x = x0 + r + 0.6; x < x1 - r - 1; x += 2.4) strip(x, x + 1.1, z - 0.05, z + 0.05, '#f8dc8e', 0.05) }
@@ -264,7 +264,7 @@ function miniBrooklyn(k) {
 export const HANDBALL = { x: -136, z: -95, w: 12, h: 4.9 }
 function handball(k) {
   const { x, z, w, h } = HANDBALL
-  k.lay('road', { x0: x - 21, x1: x + 21, z0: z - 9, z1: z + 9 }, { color: '#b9d0c4', span: 20 })
+  k.lay('sidewalk', { x0: x - 21, x1: x + 21, z0: z - 9, z1: z + 9 }, { color: '#84a898', span: 20 })
   k.box({ x, y: h / 2, z, w: 0.5, h, d: w, color: '#c9c3b2' }); k.solid('handball-wall', x, z, 0.25, w / 2, h)
   for (const s of [-1, 1]) { for (const v of [-w / 2, w / 2]) k.stripe(x + s * 0.3, z + v, x + s * 12, z + v, 0.09, '#f4ecd8'); for (const u of [5.6, 12]) k.stripe(x + s * u, z - w / 2, x + s * u, z + w / 2, 0.09, '#f4ecd8') }
   for (const [u, v] of [[-16, 6.6], [16, -6.6]]) bench(k, x + u, z + v, v > 0 ? NORTH : SOUTH)
@@ -309,7 +309,7 @@ function lots(k) {
   // Montague, north side.
   lawn(148, 204, -426, -395, [[0.1, 0.35], [0.32, 0.7], [0.56, 0.3], [0.8, 0.68]])
   // Smith, between the towers.
-  k.lay('road', { x0: 236, x1: 300, z0: -214, z1: -172 }, { color: '#c9c6bd', span: 24 }); k.bays({ x: 240, z: -213.4, count: 20, deep: 5 }); k.bays({ x: 240, z: -172.6, count: 20, side: -1, deep: 5 }); bed(k, 244, 266, -193); bed(k, 270, 292, -193)
+  k.lay('sidewalk', { x0: 236, x1: 300, z0: -214, z1: -172 }, { color: LOT, span: 24 }); k.bays({ x: 240, z: -213.4, count: 20, deep: 5 }); k.bays({ x: 240, z: -172.6, count: 20, side: -1, deep: 5 }); bed(k, 244, 266, -193); bed(k, 270, 292, -193)
 }
 
 /** Everything Downtown stands on or walks past. Returns what is solid. */

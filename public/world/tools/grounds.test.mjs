@@ -297,3 +297,12 @@ test('the ship is out of reach and out of the way', () => {
   assert.ok(SHIP.x - SHIP.wide / 2 > world.bounds.maxX, 'she lies outside the sea wall')
   assert.ok(!hook.solids.some(c => c.x > world.bounds.maxX))
 })
+
+test('nothing as big as a car park is laid in the asphalt of the street', async () => {
+  // On Performance that tile is nearly black, and a phone shows a hole where the lot should be.
+  const { buildStreets } = await import('../gen/world.js'), asked = new Set(), atlas = { ...atlasFor(), uv: name => { asked.add(name); return { name } } }
+  buildHarborYard(makeBuilderSet(blocks.vertexLighting, atlas), atlas, props); buildMatchDay(makeBuilderSet(blocks.vertexLighting, atlas), atlas, props)
+  for (const { id } of world.districts) buildStreets(makeBuilderSet(blocks.vertexLighting, atlas), atlas, props, world, id)
+  assert.ok(asked.has('sidewalk') && !asked.has('road'))
+  for (const [id, { ground }] of Object.entries(blocks.districts)) assert.notEqual(ground?.tile, 'road', id)
+})
