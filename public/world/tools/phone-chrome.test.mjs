@@ -67,6 +67,22 @@ test('a computer keeps its full briefing box: only a touch screen turns on the p
   assert.match(on, /device\.touch/)
 })
 
+test('every speaker is readable on the cream briefing card', () => {
+  const sheet = readFileSync(new URL('../style.css', import.meta.url), 'utf8')
+  const rule = sheet.match(/#subtitle:not\(\.call, \.caption, \.chatting\) #subtitle-speaker\s*\{([^}]*)\}/)?.[1] || ''
+  const [, share, ink] = rule.match(/color-mix\(in srgb, var\(--speaker-accent[^)]*\)*\) (\d+)%, (#[0-9a-f]{6})\)/i) || []
+  assert.ok(ink, 'the name mixes its accent into the ink')
+  const paper = sheet.match(/#subtitle \{[^}]*background: (#[0-9a-f]{6})/i)[1]
+  const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255)
+  const light = c => c.map(v => v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4).reduce((sum, v, i) => sum + v * [.2126, .7152, .0722][i], 0)
+  const { speakers } = JSON.parse(readFileSync(new URL('../data/dialogue.json', import.meta.url), 'utf8'))
+  for (const { label, accent } of [...Object.values(speakers), { label: 'RAFFI WORLD', accent: '#3ddcff' }]) {
+    const name = rgb(accent).map((v, i) => v * share / 100 + rgb(ink)[i] * (1 - share / 100))
+    const contrast = (light(rgb(paper)) + .05) / (light(name) + .05)
+    assert.ok(contrast >= 4.5, `${label} reads at ${contrast.toFixed(2)}`)
+  }
+})
+
 test('a street conversation keeps its place while the replies come and go', () => {
   const card = css.match(/#hud:has\(#touch\.hidden\)([^{]*)#subtitle\.chatting\.show\s*\{([^}]*)\}/)
   assert.ok(card)

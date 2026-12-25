@@ -246,7 +246,10 @@ export default function ArcadeFloor({ active, entry, tab, onPlay }: FloorProps) 
                   {pouring || here.left > 0 ? (
                     <>
                       <button disabled={pouring} onClick={() => post("sip")}>Take a sip</button>
-                      <button disabled={pouring} onClick={() => take(partner.id)}>Take it to {partner.name}</button>
+                      <button disabled={pouring} aria-label={`Take it to ${partner.name}`} onClick={() => take(partner.id)}>
+                        <i className={styles.full}>Take it to {partner.name}</i>
+                        <i className={styles.short}>Take it to {symbols[partner.id as ArcadeId].short}</i>
+                      </button>
                     </>
                   ) : (
                     <>

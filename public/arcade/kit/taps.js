@@ -39,6 +39,19 @@ globalThis.willowBar = (function () {
     return wall[wall.length - 1][0] - 0.0014;
   }
   const depthOf = (glass, share) => mix(glass.floor, glass.full, clamp(share));
+  /** How far up one side the drink reaches when its surface climbs by `rise` that way. */
+  function reach(glass, y, rise) {
+    let low = glass.floor, high = glass.rim;
+    const over = at => at - y - bore(glass, at) * rise;
+    if (over(low) >= 0) return low;
+    if (over(high) <= 0) return high;
+    for (let i = 0; i < 18; i++) {
+      const at = (low + high) / 2;
+      if (over(at) > 0) high = at;
+      else low = at;
+    }
+    return low;
+  }
 
   // arrive: the glass is down. open to shut: the drink runs. done: it is yours.
   const TIMES = {
@@ -120,8 +133,7 @@ globalThis.willowBar = (function () {
   }
   /** Tip a glass just far enough for what is left in it to reach the rim. */
   function leanFor(glass, share) {
-    const y = depthOf(glass, share);
-    return Math.min(1.3, Math.atan2(glass.rim - y + 0.003, bore(glass, Math.max(y, glass.floor + 0.02))));
+    return Math.atan2(glass.rim - depthOf(glass, share) + 0.003, bore(glass, glass.rim));
   }
 
   // The moving fittings, drawn with the room's own tools and finishes. You see
@@ -146,9 +158,44 @@ globalThis.willowBar = (function () {
     drum('paper', 0xe9d9b4, SEAT.x, 0.9788, SEAT.z, 0.052, 0.006, 0, 0.052, 32);
   }
 
+  // Two small pictures, worked out once. Froth is bubbles of every size. Lacing
+  // is what the froth leaves on the glass, thickest where each sip stopped.
+  const FROTH = 128;
+  function bubbly() {
+    let seed = 77;
+    const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const froth = new Uint8Array(FROTH * FROTH * 4).fill(255), lace = new Uint8Array(FROTH * FROTH * 4).fill(255);
+    for (let i = 0; i < FROTH * FROTH; i++) {
+      froth[i * 4] = froth[i * 4 + 1] = froth[i * 4 + 2] = 226;
+      lace[i * 4 + 3] = 0;
+    }
+    const dot = (cx, cy, r, put) => {
+      for (let y = Math.floor(cy - r); y <= cy + r; y++)
+        for (let x = Math.floor(cx - r); x <= cx + r; x++) {
+          const d = Math.hypot(x - cx, y - cy) / r, wrap = v => ((v % FROTH) + FROTH) % FROTH;
+          if (d < 1) put((wrap(y) * FROTH + wrap(x)) * 4, d, (x - cx + y - cy) / r);
+        }
+    };
+    for (let i = 0; i < 1500; i++) {
+      const r = i % 23 ? 0.9 + rand() * 1.7 : 2.6 + rand() * 2.4;
+      dot(rand() * FROTH, rand() * FROTH, r, (at, d, side) => {
+        const v = d > 0.7 ? 198 : side < -0.55 ? 255 : 232;
+        froth[at] = froth[at + 1] = froth[at + 2] = v;
+      });
+    }
+    for (let i = 0; i < 1700; i++) {
+      const line = (1 + (i % 4)) / 4, drop = rand() ** 2.4 * 0.21, y = (line - drop) * (FROTH - 1);
+      dot(rand() * FROTH, y, 0.8 + rand() * (2.6 - 8 * drop), (at, d) => {
+        lace[at + 3] = Math.max(lace[at + 3], Math.round((d > 0.62 ? 176 : 118) * (1 - drop * 2.6)));
+      });
+    }
+    return { froth, lace };
+  }
+
   /** Puts the moving parts in the room and runs them. */
   function make(T, { scene, quality, drinks, build, z, say = () => {} }) {
-    const sides = [14, 18, 26, 32][quality.details], rings = 7;
+    // Every sip ends a hand's width from your eyes, so a glass is round on every tier.
+    const sides = [28, 28, 32, 36][quality.details], rings = 7, WAIST = 0.88, GLINT = 8;
     const group = new T.Group();
     group.position.z = z;
     scene.add(group);
@@ -174,6 +221,19 @@ globalThis.willowBar = (function () {
     const glint = new T.MeshBasicMaterial({ ...clear, color: 0xffe3bd, opacity: 0.5, depthWrite: false });
     const wet = new T.MeshBasicMaterial({ ...clear, vertexColors: true });
     wet.color.setScalar(1.18);
+    const print = data => {
+      const map = new T.DataTexture(data, FROTH, FROTH);
+      map.wrapS = map.wrapT = T.RepeatWrapping;
+      map.magFilter = T.LinearFilter;
+      map.minFilter = T.LinearMipmapLinearFilter;
+      map.generateMipmaps = true;
+      map.needsUpdate = true;
+      return map;
+    };
+    const pictures = bubbly();
+    const frothy = new T.MeshBasicMaterial({ ...clear, vertexColors: true, map: print(pictures.froth) });
+    frothy.color.setScalar(1.3);
+    const laced = new T.MeshBasicMaterial({ ...clear, map: print(pictures.lace), depthWrite: false });
     const beads = new T.PointsMaterial({ color: 0xffffff, size: 0.0027, transparent: true, opacity: 0.7, depthWrite: false });
     const cup = new T.Group();
     cup.visible = false;
@@ -212,47 +272,62 @@ globalThis.willowBar = (function () {
       return part;
     }
 
-    // A body of liquid that fits its glass at any level and any lean.
-    function solid(order) {
-      const cells = (rings + 1) * (sides + 1), geometry = new T.BufferGeometry(), index = [];
-      const position = new T.BufferAttribute(new Float32Array((cells + sides + 2) * 3), 3);
-      const color = new T.BufferAttribute(new Float32Array((cells + sides + 2) * 3), 3);
+    // A body of liquid that fits its glass at any level and any lean. Its wall
+    // comes first, then the surface: the middle, a ring near the edge, the edge.
+    const ring = sides + 1, CAP = (rings + 1) * ring, WAVE = CAP + 1, EDGE = WAVE + ring, SHINE = EDGE + ring;
+    function solid(order, material) {
+      const count = SHINE + 2 * (GLINT + 1), geometry = new T.BufferGeometry(), index = [];
+      const position = new T.BufferAttribute(new Float32Array(count * 3), 3), uv = new Float32Array(count * 2);
       position.setUsage?.(T.DynamicDrawUsage);
-      for (let j = 0; j < rings; j++)
-        for (let i = 0; i < sides; i++) {
-          const a = j * (sides + 1) + i, b = a + sides + 1;
-          index.push(a, a + 1, b, a + 1, b + 1, b);
-        }
-      for (let i = 0; i < sides; i++) index.push(cells, cells + 1 + i, cells + 2 + i);
+      const band = (a, b, n) => { for (let i = 0; i < n; i++) index.push(a + i, a + i + 1, b + i, a + i + 1, b + i + 1, b + i); };
+      for (let j = 0; j < rings; j++) band(j * ring, (j + 1) * ring, sides);
+      for (let i = 0; i < sides; i++) index.push(CAP, WAVE + i, WAVE + 1 + i);
+      band(WAVE, EDGE, sides);
+      band(SHINE, SHINE + GLINT + 1, GLINT);
       geometry.setAttribute('position', position);
-      geometry.setAttribute('color', color);
+      geometry.setAttribute('color', new T.BufferAttribute(new Float32Array(count * 3), 3));
+      geometry.setAttribute('uv', new T.BufferAttribute(uv, 2).setUsage?.(T.DynamicDrawUsage) ?? new T.BufferAttribute(uv, 2));
       geometry.setIndex(index);
-      const mesh = new T.Mesh(geometry, wet);
+      const mesh = new T.Mesh(geometry, material);
       mesh.renderOrder = order;
       mesh.frustumCulled = false;
       cup.add(mesh);
       return mesh;
     }
-    const liquid = solid(2), foam = solid(4);
+    const liquid = solid(2, wet), foam = solid(4, frothy);
     const low = new T.Color(), high = new T.Color();
     function shape(mesh, glass, bottom, top, dome) {
-      const p = mesh.geometry.attributes.position, center = (rings + 1) * (sides + 1);
-      let n = 0, sum = 0;
+      const p = mesh.geometry.attributes.position, uv = mesh.geometry.attributes.uv;
+      const put = (i, x, y, z) => { p.setXYZ(i, x, y, z); uv.setXY(i, x * 20, z * 20); };
+      let n = 0, cx = 0, cy = 0, cz = 0;
       for (let j = 0; j <= rings; j++)
-        for (let i = 0; i <= sides; i++) {
+        for (let i = 0; i <= sides; i++, n++) {
           const a = (i / sides) * Math.PI * 2, y = mix(bottom(a), top(a), j / rings), r = bore(glass, y);
-          p.setXYZ(n++, Math.sin(a) * r, y, Math.cos(a) * r);
+          p.setXYZ(n, Math.sin(a) * r, y, Math.cos(a) * r);
+          uv.setXY(n, (i / sides) * 6, y * 20);
         }
-      for (let i = 0; i <= sides; i++) {
-        const from = rings * (sides + 1) + i;
-        p.setXYZ(center + 1 + i, p.getX(from), p.getY(from), p.getZ(from));
-        if (i < sides) sum += p.getY(from);
+      const last = rings * ring;
+      for (let i = 0; i < sides; i++) {
+        cx += p.getX(last + i) / sides;
+        cy += p.getY(last + i) / sides;
+        cz += p.getZ(last + i) / sides;
       }
-      p.setXYZ(center, 0, sum / sides + dome, 0);
-      p.needsUpdate = true;
+      put(CAP, cx, cy + dome, cz);
+      const at = (i, u, up) => [mix(cx, p.getX(last + i), u), mix(cy, p.getY(last + i), u) + up, mix(cz, p.getZ(last + i), u)];
+      for (let i = 0; i <= sides; i++) {
+        put(WAVE + i, ...at(i, WAIST, dome * 0.86));
+        put(EDGE + i, ...at(i, 1, 0));
+      }
+      // The lamp, caught as one curved light on the surface. Froth has none.
+      for (let i = 0; i <= GLINT; i++) {
+        const k = Math.round(sides * 0.31) + i, wide = dome ? 0 : 0.055 * Math.sin((Math.PI * i) / GLINT);
+        put(SHINE + i, ...at(k % sides, 0.7 - wide, 0.0003));
+        put(SHINE + GLINT + 1 + i, ...at(k % sides, 0.7 + wide, 0.0003));
+      }
+      p.needsUpdate = uv.needsUpdate = true;
     }
-    function tint(mesh, from, to, lift) {
-      const c = mesh.geometry.attributes.color, center = (rings + 1) * (sides + 1);
+    function tint(mesh, from, to, [middle, near, edge], spark) {
+      const c = mesh.geometry.attributes.color;
       low.set(from);
       high.set(to);
       let n = 0;
@@ -263,12 +338,41 @@ globalThis.willowBar = (function () {
           const shade = 0.6 + 0.4 * through;
           c.setXYZ(n++, mix(low.r, high.r, u) * shade, mix(low.g, high.g, u) * shade, mix(low.b, high.b, u) * shade);
         }
-      // The surface: light in the middle, darker where it meets the glass.
-      for (let i = 0; i <= sides + 1; i++) {
-        const shade = i ? 0.7 * lift : lift;
-        c.setXYZ(center + i, high.r * shade, high.g * shade, high.b * shade);
+      const paint = (i, shade, white = 0) => c.setXYZ(i, mix(high.r * shade, 1, white), mix(high.g * shade, 0.86, white), mix(high.b * shade, 0.66, white));
+      paint(CAP, middle);
+      for (let i = 0; i <= sides; i++) {
+        paint(WAVE + i, near);
+        paint(EDGE + i, edge);
       }
+      for (let i = SHINE; i < c.count; i++) paint(i, 1, spark);
       c.needsUpdate = true;
+    }
+    // What the head leaves behind, from the level now to where it was first poured.
+    const film = new T.BufferGeometry(), laces = 8, around = [];
+    film.setAttribute('position', new T.BufferAttribute(new Float32Array((laces + 1) * ring * 3), 3).setUsage?.(T.DynamicDrawUsage));
+    film.setAttribute('uv', new T.BufferAttribute(new Float32Array((laces + 1) * ring * 2), 2));
+    for (let j = 0; j < laces; j++)
+      for (let i = 0; i < sides; i++) {
+        const a = j * ring + i, b = a + ring;
+        around.push(a, a + 1, b, a + 1, b + 1, b);
+      }
+    film.setIndex(around);
+    const lace = new T.Mesh(film, laced);
+    lace.renderOrder = 5;
+    lace.frustumCulled = false;
+    cup.add(lace);
+    function cling(drink, left) {
+      lace.visible = !!drink.head && left < 0.995;
+      if (!lace.visible) return;
+      const glass = GLASSES[drink.glass], p = film.attributes.position, uv = film.attributes.uv;
+      for (let j = 0, n = 0; j <= laces; j++)
+        for (let i = 0; i <= sides; i++, n++) {
+          const share = mix(left, 1, j / laces), a = (i / sides) * Math.PI * 2;
+          const y = Math.min(glass.rim - 0.001, depthOf(glass, share) + drink.head * 0.8), r = bore(glass, y) + 0.0004;
+          p.setXYZ(n, Math.sin(a) * r, y, Math.cos(a) * r);
+          uv.setXY(n, (i / sides) * 3, share);
+        }
+      p.needsUpdate = uv.needsUpdate = true;
     }
 
     const stream = new T.Mesh(new T.CylinderGeometry(1, 0.78, 1, 8, 1, true), new T.MeshBasicMaterial({ transparent: true, opacity: 0.92 }));
@@ -292,13 +396,14 @@ globalThis.willowBar = (function () {
 
     /** Draws what is in the glass. `wx` and `wz` are the slopes of its surface. */
     function pourInto(drink, level, head, surge, wx, wz) {
-      const glass = GLASSES[drink.glass], y = depthOf(glass, level), r = bore(glass, y);
-      const wave = a => clamp(y + Math.sin(a) * r * wx + Math.cos(a) * r * wz, glass.floor, glass.rim - 0.0015);
+      const glass = GLASSES[drink.glass], y = depthOf(glass, level);
+      const wave = a => Math.min(glass.rim - 0.0015, reach(glass, y, Math.sin(a) * wx + Math.cos(a) * wz));
       const thick = level > 0.004 ? (drink.head || 0) * head + 0.034 * surge : 0;
       liquid.visible = level > 0.004;
       shape(liquid, glass, () => glass.floor, wave, 0);
       foam.visible = thick > 0.0006;
       if (foam.visible) shape(foam, glass, wave, a => wave(a) + thick, thick * 0.22);
+      cling(drink, drink === now?.drink && now.act !== 'serve' ? level : 1);
       const count = liquid.visible ? drink.fizz || 0 : 0, p = bubbles.geometry.attributes.position;
       bubbles.visible = count > 0;
       bubbles.geometry.setDrawRange(0, count);
@@ -313,8 +418,10 @@ globalThis.willowBar = (function () {
       for (const part of shells.values()) part.visible = false;
       shell(drink.glass).visible = true;
       straw.visible = !!drink.straw;
-      tint(liquid, drink.liquid[0], drink.liquid[1], 1.08);
-      tint(foam, drink.foam, drink.foam, 1.06);
+      // Deep in the middle and thin at the edge, so the edge is where it glows.
+      tint(liquid, drink.liquid[0], drink.liquid[1], [0.7, 0.86, 1.32], 0.62);
+      tint(foam, drink.foam, drink.foam, [1.02, 1, 0.72], 0);
+      laced.color.set(drink.foam);
       stream.material.color.set(drink.liquid[1]).multiplyScalar(1.1);
       beads.color.set(drink.foam);
       cup.visible = true;
@@ -495,5 +602,5 @@ globalThis.willowBar = (function () {
     };
   }
 
-  return { SEAT, SHELF, TRAY, LEDGE, SPOUT, GLASSES, TIMES, SIP, LEVERS, bore, depthOf, tapX, serveAt, sipAt, leanFor, lever, bottle, coaster, make };
+  return { SEAT, SHELF, TRAY, LEDGE, SPOUT, GLASSES, TIMES, SIP, LEVERS, bore, depthOf, reach, tapX, serveAt, sipAt, leanFor, lever, bottle, coaster, make };
 })();

@@ -507,7 +507,7 @@ export default function DeadWaxGame() {
               {pad("Move right", { move: 1 }, "▶")}
             </div>
             <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6 }}>
-              <button type="button" style={{ ...button, minHeight: 32, padding: "4px 10px" }} onClick={pause} aria-label="Pause Dead Wax">
+              <button type="button" style={{ ...button, minHeight: 44, minWidth: 44, padding: "4px 10px" }} onClick={pause} aria-label="Pause Dead Wax">
                 <Pause size={13} />
               </button>
             </div>

@@ -9,7 +9,7 @@ import { state, data, bus, device } from '../engine/state.js'
 import { toast } from './hud.js'
 import {
   LIFE_KEY, SKILLS, addCash, addXp, canSprint, createStamina, emptyProfile, levels, mergeProfile, readProfile, receiveTexts,
-  scoreTrick, skillLevel, skillProgress, spend, stepStamina, textsFor, unreadTexts,
+  scoreTrick, skillLevel, skillProgress, spend, stepStamina, textNotice, textsFor, unreadTexts,
 } from './life-core.js'
 
 let profile = emptyProfile()
@@ -153,8 +153,9 @@ export function updateLife(dt, ride) {
   if (!welcomed && state.time > 45 && !state.mission.active) { welcomed = true; lifeEvent({ type: 'start' }) }
   if (textQueue.length && state.time >= nextTextAt) {
     const text = textQueue.shift()
-    nextTextAt = state.time + TEXT_GAP
-    toast(device.touch ? `New text from ${text.from}` : `TEXT · ${text.from}: ${text.body.length > 64 ? text.body.slice(0, 62) + '…' : text.body}`, device.touch ? 2.5 : 5)
+    const { message, seconds } = textNotice(text, device.touch)
+    nextTextAt = state.time + Math.max(TEXT_GAP, seconds + 1)
+    toast(message, seconds)
     bus.emit('sfx', 'ui-confirm')
   }
   if (state.frame % 6 === 0) paint()

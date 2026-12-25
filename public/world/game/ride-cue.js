@@ -42,6 +42,17 @@ export function clearOf(x, y, tag, other) {
 }
 
 /**
+ * How far down the side of the screen the tag waits: level with the car, or
+ * just past the map when that is in the way.
+ */
+export function pastMap(y, height, map, view) {
+  if (!map?.width || y + height / 2 <= map.top || y - height / 2 >= map.bottom) return y
+  const above = map.top - height / 2 - 8, below = map.bottom + height / 2 + 8
+  if (above - height < view.top) return below
+  return below + height > view.bottom || y - above < below - y ? above : below
+}
+
+/**
  * @param camera   the camera this frame was drawn with
  * @param vehicles every ride in the city
  * @param blocked  a dialogue, menu, photo or transit owns the screen
@@ -79,7 +90,8 @@ export function updateRideCue(camera, vehicles, blocked) {
     // On narrow screens the right edge is also the Garage action.
     const pad = device.touch && right && document.getElementById('buttons')
     const limit = pad ? pad.getBoundingClientRect().top - box.top - 18 : box.height
-    place(right ? box.width - EDGE : EDGE, Math.min(y, limit), right ? '-100%, -50%' : '0, -50%')
+    const level = right ? y : pastMap(y + box.top, el.offsetHeight, document.getElementById('minimap')?.getBoundingClientRect(), box) - box.top
+    place(right ? box.width - EDGE : EDGE, Math.min(level, limit), right ? '-100%, -50%' : '0, -50%')
   }
   el.classList.add('show')
 }

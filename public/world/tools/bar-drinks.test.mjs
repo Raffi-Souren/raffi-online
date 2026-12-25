@@ -138,13 +138,58 @@ test('four sips empty any glass, each tipped just far enough for what is left', 
       assert.equal(bar.sipAt((bar.SIP.up + bar.SIP.hold) / 2, left, to).lift, 1)
       left = to
       const lean = bar.leanFor(glass, left)
-      assert.ok(lean >= prior && lean <= 1.3, kind)
+      assert.ok(lean > prior && lean < Math.PI / 2 - .1, `${kind} is never tipped past level`)
       prior = lean
     }
     assert.ok(close(left, 0))
-    // A level glass and a tipped one agree on where the rim is.
-    const lean = bar.leanFor(glass, .75), y = bar.depthOf(glass, .75)
-    assert.ok(close(y + bar.bore(glass, y) * Math.tan(lean), glass.rim + .003, 1e-9), kind)
+    // Tipped that far the drink just reaches your lips, and a little less is not enough.
+    for (const share of [1, .75, .5]) {
+      const lean = bar.leanFor(glass, share), y = bar.depthOf(glass, share)
+      assert.equal(bar.reach(glass, y, Math.tan(lean)), glass.rim, `${kind} ${share}`)
+      assert.ok(bar.reach(glass, y, Math.tan(lean * .8)) < glass.rim - .001, `${kind} ${share}`)
+    }
+  }
+})
+
+test('a tipped drink stays flat all the way across, in every glass', () => {
+  for (const kind of Object.keys(bar.GLASSES)) {
+    const glass = bar.GLASSES[kind]
+    for (const share of [1, .75, .5, .25]) for (const slope of [0, .12, .6, 1.6, 3]) {
+      const y = bar.depthOf(glass, share)
+      for (let i = 0; i < 24; i++) {
+        const rise = Math.cos(i / 24 * Math.PI * 2) * slope, at = bar.reach(glass, y, rise)
+        assert.ok(at >= glass.floor && at <= glass.rim, kind)
+        // Off the plane only where the plane has left the glass, through the base or over the rim.
+        const plane = y + bar.bore(glass, at) * rise
+        if (at > glass.floor + 1e-9 && at < glass.rim - 1e-9) assert.ok(close(at, plane, 2e-3), `${kind} ${share} ${slope}: ${at} is not on the surface at ${plane}`)
+      }
+    }
+  }
+})
+
+test('close up, a glass is round on every tier, and a beer leaves its lacing behind', () => {
+  for (const tier of ['performance', 'balanced', 'high', 'ultra']) {
+    const { it, scene, run } = openBar(tier)
+    const seen = order => { const found = []; scene.traverse(mesh => { if (mesh.isMesh && mesh.renderOrder === order && mesh.visible && mesh.parent.visible) found.push(mesh) }); return found }
+    it.pour(drinkById('last-lap-lager'))
+    run(6)
+    const rim = seen(7).find(mesh => mesh.geometry.type === 'TorusGeometry')
+    assert.ok(rim.geometry.parameters.tubularSegments >= 28, tier)
+    assert.equal(seen(5).length, 0, 'a full glass is clean above the head')
+    it.sip(SIPS)
+    run(3)
+    const [lace] = seen(5), p = lace.geometry.attributes.position, glass = bar.GLASSES.pint
+    assert.ok(lace, 'the first sip leaves a ring')
+    const heights = Array.from({ length: p.count }, (_, i) => p.getY(i))
+    assert.ok(Math.min(...heights) > bar.depthOf(glass, .75) && Math.max(...heights) < glass.rim, tier)
+    it.pour(drinkById('test-pressing'))
+    run(6)
+    it.sip(SIPS)
+    run(3)
+    assert.equal(seen(5).length, 0, 'wine leaves none')
+    it.pour(drinkById('last-lap-lager'))
+    run(6)
+    assert.equal(seen(5).length, 0, 'a fresh pint comes in a clean glass')
   }
 })
 

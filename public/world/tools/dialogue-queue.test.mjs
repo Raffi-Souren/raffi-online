@@ -74,6 +74,25 @@ test('a passing line is a subtitle that leaves within a few seconds', () => {
   assert.equal(classes.has('caption'), false, 'a line to read lost its box')
 })
 
+test('a line keeps its look and its words while it fades, then clears', () => {
+  queueDialogue([{ text: 'Too hot. Half the tip.', delivery: 'call' }])
+  assert.equal(showing(), 'Too hot. Half the tip.')
+  for (let t = 0; t < 10 && isDialogueActive(); t += 0.02) updateDialogue(0.02)
+  assert.equal(classes.has('show'), false)
+  // Stripped at once, the subtitle flashed as the big empty briefing card.
+  assert.ok(classes.has('caption') && classes.has('call'), 'the box changed shape on its way out')
+  assert.equal(els.text.textContent, 'Too hot. Half the tip.')
+  runFor(0.4)
+  assert.equal(els.text.textContent, '', 'hidden words were left for a screen reader')
+  assert.equal(classes.has('caption') || classes.has('call'), false)
+  // The next line never waits for a fade to finish.
+  queueDialogue([{ text: 'Go' }]); for (let t = 0; t < 10 && isDialogueActive(); t += 0.02) updateDialogue(0.02)
+  queueDialogue([{ text: 'Read me' }], { blocking: true })
+  assert.equal(showing(), 'Read me')
+  runFor(1)
+  assert.equal(els.text.textContent, 'Read me')
+})
+
 test('a line to read takes over from a passing call at once, and the call still does its job', () => {
   // A mission-passed call while driving carries the next offer as its follow-up.
   let offered = 0

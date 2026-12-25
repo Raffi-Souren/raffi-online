@@ -24,6 +24,9 @@ let holdTimer = 0
 const shownOnce = new Set()
 /** Passing lines that may wait behind the one showing. */
 const MAX_WAITING = 3
+/** The box fades for 0.14 s in style.css. It keeps its look and its words until then. */
+const FADE = 0.2
+let fading = 0
 
 export function initDialogue(elements) {
   els = elements
@@ -132,6 +135,7 @@ function showNext() {
     return
   }
 
+  fading = 0
   visibleCharacters = 0
   // Passing lines hold for a reading pace and go; lines to read wait for NEXT.
   holdTimer = current.duration || (current.blocking
@@ -168,7 +172,10 @@ export function updateDialogueFrame(realDt) {
 }
 
 export function updateDialogue(dt) {
-  if (!current) return
+  if (!current) {
+    if (fading > 0 && (fading -= dt) <= 0) clearBox()
+    return
+  }
   if (visibleCharacters < current.text.length) {
     // The box types like a handheld RPG; a subtitle is all but instant.
     visibleCharacters = Math.min(current.text.length, visibleCharacters + dt * (current.blocking ? 44 : 140))
@@ -216,9 +223,17 @@ function finishCurrent(index) {
 
 function hideBox() {
   if (els.replies) els.replies.hidden = true
-  els.root?.classList.remove('show', 'call', 'caption', 'chatting')
-  if (els.text) els.text.textContent = ''
+  els.root?.classList.remove('show')
+  // Replies sit under a street conversation, so both leave together.
+  if (els.root?.classList.contains?.('chatting')) clearBox()
+  else fading = FADE
   bus.emit('dialogue-state', false, false)
+}
+
+function clearBox() {
+  fading = 0
+  els.root?.classList.remove('call', 'caption', 'chatting')
+  if (els.text) els.text.textContent = ''
 }
 
 export function isDialogueBlocking() {

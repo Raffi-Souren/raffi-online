@@ -279,7 +279,9 @@ button:focus-visible { outline: 3px solid var(--paper); outline-offset: 4px; }
   opacity: 0;
   transition: opacity 0.25s;
   text-align: center;
-  max-width: 80vw;
+  max-width: min(640px, 80vw);
+  line-height: 1.45;
+  text-wrap: balance;
 }
 #toast.show { opacity: 1; }
 
@@ -322,6 +324,11 @@ button:focus-visible { outline: 3px solid var(--paper); outline-offset: 4px; }
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.16em;
+}
+
+/* A neon name is lost on cream paper, so that card mixes each accent into the ink. */
+#subtitle:not(.call, .caption, .chatting) #subtitle-speaker {
+  color: color-mix(in srgb, var(--speaker-accent, var(--cyan)) 40%, #111827);
 }
 
 #subtitle-text {

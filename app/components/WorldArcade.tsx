@@ -5,15 +5,26 @@ import { useEffect, useRef, type MutableRefObject } from "react"
 import type { SprintChallenge, SprintResult } from "@/lib/kart-race"
 import type { BarTab } from "./ArcadeFloor"
 
-const ArcadeFloor = dynamic(() => import("./ArcadeFloor"), { ssr: false })
+/** A line to read while a machine, or the room itself, is still on its way. */
+const says = (line: string) => function Warming() {
+  return (
+    <p role="status" style={{
+      flex: 1, margin: 0, display: "grid", placeItems: "center", fontWeight: 700, color: "#ffd1a9",
+      background: "radial-gradient(ellipse at 50% 65%, #472018, #14141c 65%)",
+    }}>{line}</p>
+  )
+}
 
+const ArcadeFloor = dynamic(() => import("./ArcadeFloor"), { ssr: false, loading: says("Lighting up Willow Place…") })
+
+const loading = says("Warming up the machine…")
 const cabinets = {
-  "borough-gp": dynamic(() => import("./KartGame")),
-  overtime: dynamic(() => import("./OvertimeGame")),
-  "block-party-brawl": dynamic(() => import("./BlockPartyBrawl")),
-  dockyard: dynamic(() => import("./DockyardGame")),
-  "signal-lost": dynamic(() => import("./SignalLostGame")),
-  "dead-wax": dynamic(() => import("./DeadWaxGame")),
+  "borough-gp": dynamic(() => import("./KartGame"), { loading }),
+  overtime: dynamic(() => import("./OvertimeGame"), { loading }),
+  "block-party-brawl": dynamic(() => import("./BlockPartyBrawl"), { loading }),
+  dockyard: dynamic(() => import("./DockyardGame"), { loading }),
+  "signal-lost": dynamic(() => import("./SignalLostGame"), { loading }),
+  "dead-wax": dynamic(() => import("./DeadWaxGame"), { loading }),
 }
 
 export type ArcadeId = keyof typeof cabinets
