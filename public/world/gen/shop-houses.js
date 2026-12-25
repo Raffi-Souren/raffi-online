@@ -241,8 +241,8 @@ function casa(k, H) {
     k.city.table(at.x, at.z, i * 0.3, { cloth: [['#d8472f', cream], ['#2f8f92', cream]][i % 2], wood: '#8a5a38' })
   }
   k.city.tree(k.place(-20.2, 0, -9.4).x, k.place(-20.2, 0, -9.4).z, { size: 0.8 })
-  for (const [a, c] of [[[u0, v1], [u1, v0]], [[u0, v0], [u1, v1]], [[post, v1], [mid, v0]]]) { const [q, e] = [a, c].map(([x, z]) => ({ ...k.place(x, 0, z), y: 3.6 })); k.city.bulbs(q, e, { count: 12, sag: 0.8, colors: ['#ffe2a6', '#ff9d6b', '#8fd6c6'] }) }
-  for (const [x, z] of [[u0, v0], [u0, v1], [u1, v0], [u1, v1], [mid, v0], [post, v1]]) k.tube({ x, y: 1.85, z, r: 0.06, h: 3.7, seg: 6, color: '#4a2f24' })
+  for (const [a, c] of [[[u0, v1], [u1, v0]], [[u0, v0], [u1, v1]], [[post, v1], [mid, v0]]]) { const [q, e] = [a, c].map(([x, z]) => ({ ...k.place(x, 0, z), y: 4.8 })); k.city.bulbs(q, e, { count: 12, sag: 0.8, colors: ['#ffe2a6', '#ff9d6b', '#8fd6c6'] }) }
+  for (const [x, z] of [[u0, v0], [u0, v1], [u1, v0], [u1, v1], [mid, v0], [post, v1]]) k.tube({ x, y: 2.45, z, r: 0.06, h: 4.9, seg: 6, color: '#4a2f24' })
   k.lamp({ x: mid, y: 3, z: (v0 + v1) / 2, color: '#ffc27a', power: 18, distance: 17 })
   for (const [x, z] of [[u0 + 1.1, v1 - 1.1], [u1 - 1.1, v0 + 1.1], [u0 + 1.2, -5.4]]) { k.turned({ x, y: 0, z, color: '#b4532f', profile: [[0.32, 0], [0.46, 0.5], [0.4, 0.54]] }); agave(k, x, 0.5, z, 0.8); k.put('planter', x, z, 0.42, 0.42, 1) }
 }

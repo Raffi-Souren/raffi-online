@@ -90,7 +90,11 @@ function market(k) {
   // The way in from Montague: two timber posts and a painted board (downtown-paint.js).
   for (const s of [-1, 1]) { k.box({ x: arch.x + s * arch.half, y: 2.4, z: arch.z, w: 0.34, h: 4.8, d: 0.34, color: '#5d7a4c' }); k.solid('market-arch', arch.x + s * arch.half, arch.z, 0.18, 0.18, 4.8) }
   k.box({ x: arch.x, y: 4.62, z: arch.z, w: arch.half * 2 + 1.4, h: 1.3, d: 0.14, color: '#3f5a36' })
-  for (const [a, b] of [[-352, -334], [-334, -316]]) for (const x of [-39.8, -12.2]) k.bulbs({ x: x - 6.2, y: 3.3, z: a }, { x: x + 6.2, y: 3.3, z: b }, { count: 13, sag: 0.35, colors: ['#ffe2a6', '#ffd08a'] })
+  // Bulbs from corner to corner of each aisle, on poles between the tents: over your head, and over the camera behind it.
+  for (const x of [-39.8, -12.2]) {
+    for (const [px, pz] of [[x - 6.2, -347.5], [x + 6.2, -329.5], [x - 6.2, -329.5], [x + 6.2, -320.5]]) { k.tube({ x: px, y: 2.35, z: pz, r: 0.05, h: 4.7, seg: 6, color: '#5d7a4c' }); k.post('light-pole', px, pz, 0.08, 4.7) }
+    for (const [a, b] of [[-347.5, -329.5], [-329.5, -320.5]]) k.bulbs({ x: x - 6.2, y: 4.6, z: a }, { x: x + 6.2, y: 4.6, z: b }, { count: 13, sag: 0.35, colors: ['#ffe2a6', '#ffd08a'] })
+  }
   for (const [x, z] of [[-39.8, -343], [-12.2, -343], [-39.8, -325], [-12.2, -325], [-26, -356]]) k.set.emissive && k.lamp({ x, y: 2.6, z, color: '#ffd59a', power: 15, distance: 16 })
   // A piano somebody rolls out, crates to sit on, the farm's own truck.
   const [px, pz] = [-26, -331], t = tools(k.set, k.atlas, (u, y, v) => ({ x: px + u, y, z: pz + v }), 0)

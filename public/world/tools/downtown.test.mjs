@@ -14,7 +14,7 @@ const { buildRoadGraph } = await import('../gen/roads.js')
 const { layoutAllLots } = await import('../gen/blocks.js')
 const { buildDistrict, buildStreets } = await import('../gen/world.js')
 const { AVENUES, CINEMA, DECKS, GARAGE, MARKET, MINI, ROW, ROWS, RUN, TENTS, bays } = await import('../gen/downtown.js')
-const { CLOCK, HOUSES, frameOf } = await import('../gen/shop-houses.js')
+const { CLOCK, HOUSES, PATIO, frameOf } = await import('../gen/shop-houses.js')
 const { MURALS, SHEET_SIZE, buildDowntownPaint, cells, paintSheet, shopPaint, streetPaint } = await import('../gen/downtown-paint.js')
 const { MOVES, RUNS, SHOTS, filmAt, leapAt, roofAt } = await import('../game/cinema-core.js')
 const { cinemaSnapshot, drawCard, drawFilm, initCinema, stepCinema } = await import('../game/cinema.js')
@@ -267,6 +267,18 @@ test('no power, no picture: the projector waits for the grid', t => {
   stepCinema(1001); assert.deepEqual([cinemaSnapshot().dark, cinemaSnapshot().shot], [false, 'card'])
   feedDistrict(id, true)
   stepCinema(1002); assert.equal(cinemaSnapshot().dark, true)
+})
+
+test('strings of lights hang over the walking camera, not through it', () => {
+  const { footDistance, footPitch, footFocusHeight } = world.camera, lens = footFocusHeight + footDistance * Math.sin(footPitch)
+  const casa = world.storefronts.find(({ id }) => id === 'venue'), at = frameOf(casa), [a, c] = [at(PATIO.u0, 0, PATIO.v0), at(PATIO.u1, 0, PATIO.v1)]
+  const yards = { market: [town.set, MARKET], patio: [places.find(({ id }) => id === 'strip').set, { x0: Math.min(a.x, c.x), x1: Math.max(a.x, c.x), z0: Math.min(a.z, c.z), z1: Math.max(a.z, c.z) }] }
+  for (const [name, [set, r]] of Object.entries(yards)) {
+    const p = set.emissive.pos, hung = []
+    for (let i = 0; i < p.length; i += 3) if (p[i + 1] > 2 && p[i] > r.x0 && p[i] < r.x1 && p[i + 2] > r.z0 && p[i + 2] < r.z1) hung.push(p[i + 1])
+    assert.ok(hung.length > 100, name + ' has no lights over it')
+    assert.ok(Math.min(...hung) > lens + 0.8, `${name}: a bulb hangs at ${Math.min(...hung).toFixed(2)}, the camera is at ${lens.toFixed(2)}`)
+  }
 })
 
 test('the station tells the time and the tape turns with the radio', t => {
