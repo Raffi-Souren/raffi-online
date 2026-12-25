@@ -7,7 +7,9 @@ import { base, out } from './lib.mjs'
 const botSource = await fs.readFile(new URL('./bot.js', import.meta.url), 'utf8')
 
 const lockstep = () => {
-  if (!location.pathname.startsWith('/world/')) return
+  // The game's frame keeps the window it was born with, so the clock has to be in place
+  // before the frame has an address.
+  if (window.top === window || window.__pilot) return
   const now = performance.now.bind(performance), raf = window.requestAnimationFrame.bind(window)
   let clock = now(), queue = [], id = 1, ahead = 0
   const P = window.__pilot = { live: true, drawing: true, frames: 0 }
@@ -53,6 +55,7 @@ export async function attach(c) {
     const [state, player, camera, missions, dialogue] = await Promise.all(['engine/state.js', 'game/player.js', 'engine/camera.js', 'game/missions.js', 'game/dialogue.js'].map((p) => import('/world/' + p)))
     window.__M = { state: state.state, data: state.data, player: player.player, basis: camera.movementBasis, missions, dialogue }
   })
+  if (!(await frame.evaluate(() => !!window.__pilot))) throw new Error('the stepped clock never loaded')
   await frame.addScriptTag({ content: botSource })
   await frame.addStyleTag({ content: '#debug{display:none!important}' })
   await hold(c)

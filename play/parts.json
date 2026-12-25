@@ -1,29 +1,5 @@
 [
  {
-  "name": "site-desktop",
-  "run": "play/site.mjs"
- },
- {
-  "name": "site-phone",
-  "run": "play/site.mjs phone"
- },
- {
-  "name": "room-desktop",
-  "run": "play/room.mjs"
- },
- {
-  "name": "room-phone",
-  "run": "play/room.mjs phone"
- },
- {
-  "name": "arcade-desktop",
-  "run": "play/arcade.mjs"
- },
- {
-  "name": "arcade-phone",
-  "run": "play/arcade.mjs phone\nplay/arcade.mjs wide"
- },
- {
   "name": "willow",
   "run": "play/willow.mjs 15\nplay/willow.mjs 21"
  },
@@ -86,25 +62,5 @@
  {
   "name": "side-park",
   "run": "play/sides.mjs park"
- },
- {
-  "name": "repo-arcade",
-  "run": "scripts/willow-arcade-smoke.mjs\nscripts/overtime-smoke.cjs"
- },
- {
-  "name": "repo-side",
-  "run": "scripts/world-side-activities-smoke.mjs\nscripts/world-cheat-sheet-smoke.mjs"
- },
- {
-  "name": "repo-river",
-  "run": "scripts/east-river-smoke.mjs"
- },
- {
-  "name": "repo-shelf",
-  "run": "scripts/crate-quest-smoke.mjs\nscripts/crate-quest-mobile-smoke.mjs\nscripts/brickbreaker-smoke.mjs\nscripts/emulator-mobile-smoke.mjs\nscripts/handheld-controls-smoke.mjs\nscripts/ipod-controls-smoke.mjs\nscripts/crate-controls-smoke.mjs"
- },
- {
-  "name": "repo-journeys",
-  "run": "public/world/tools/playable-journey-smoke.mjs\npublic/world/tools/core-loop-journey.mjs\npublic/world/tools/loft-play-smoke.mjs\npublic/world/tools/print-browser-smoke.mjs\npublic/world/tools/story-browser-smoke.mjs"
  }
 ]

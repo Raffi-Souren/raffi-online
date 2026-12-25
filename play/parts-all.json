@@ -1,0 +1,110 @@
+[
+ {
+  "name": "site-desktop",
+  "run": "play/site.mjs"
+ },
+ {
+  "name": "site-phone",
+  "run": "play/site.mjs phone"
+ },
+ {
+  "name": "room-desktop",
+  "run": "play/room.mjs"
+ },
+ {
+  "name": "room-phone",
+  "run": "play/room.mjs phone"
+ },
+ {
+  "name": "arcade-desktop",
+  "run": "play/arcade.mjs"
+ },
+ {
+  "name": "arcade-phone",
+  "run": "play/arcade.mjs phone\nplay/arcade.mjs wide"
+ },
+ {
+  "name": "willow",
+  "run": "play/willow.mjs 15\nplay/willow.mjs 21"
+ },
+ {
+  "name": "campaign",
+  "run": "play/campaign.mjs"
+ },
+ {
+  "name": "job-deal-clock",
+  "run": "play/job.mjs deal-clock"
+ },
+ {
+  "name": "job-crate-dig",
+  "run": "play/job.mjs crate-dig"
+ },
+ {
+  "name": "job-set-time",
+  "run": "play/job.mjs set-time"
+ },
+ {
+  "name": "job-cold-boot",
+  "run": "play/job.mjs cold-boot"
+ },
+ {
+  "name": "job-shootout",
+  "run": "play/job.mjs shootout"
+ },
+ {
+  "name": "job-yard-run",
+  "run": "play/job.mjs yard-run"
+ },
+ {
+  "name": "job-escort",
+  "run": "play/job.mjs escort"
+ },
+ {
+  "name": "job-blackout",
+  "run": "play/job.mjs blackout"
+ },
+ {
+  "name": "side-gigs-north",
+  "run": "play/sides.mjs gigs-north"
+ },
+ {
+  "name": "side-gigs-south",
+  "run": "play/sides.mjs gigs-south"
+ },
+ {
+  "name": "side-neighbors",
+  "run": "play/sides.mjs neighbors"
+ },
+ {
+  "name": "side-races",
+  "run": "play/sides.mjs races"
+ },
+ {
+  "name": "side-town",
+  "run": "play/sides.mjs town"
+ },
+ {
+  "name": "side-park",
+  "run": "play/sides.mjs park"
+ },
+ {
+  "name": "repo-arcade",
+  "run": "scripts/willow-arcade-smoke.mjs\nscripts/overtime-smoke.cjs"
+ },
+ {
+  "name": "repo-side",
+  "run": "scripts/world-side-activities-smoke.mjs\nscripts/world-cheat-sheet-smoke.mjs"
+ },
+ {
+  "name": "repo-river",
+  "run": "scripts/east-river-smoke.mjs"
+ },
+ {
+  "name": "repo-shelf",
+  "run": "scripts/crate-quest-smoke.mjs\nscripts/crate-quest-mobile-smoke.mjs\nscripts/brickbreaker-smoke.mjs\nscripts/emulator-mobile-smoke.mjs\nscripts/handheld-controls-smoke.mjs\nscripts/ipod-controls-smoke.mjs\nscripts/crate-controls-smoke.mjs"
+ },
+ {
+  "name": "repo-journeys",
+  "run": "public/world/tools/playable-journey-smoke.mjs\npublic/world/tools/core-loop-journey.mjs\npublic/world/tools/loft-play-smoke.mjs\npublic/world/tools/print-browser-smoke.mjs\npublic/world/tools/story-browser-smoke.mjs"
+ }
+]
