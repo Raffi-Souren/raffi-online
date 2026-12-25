@@ -9,6 +9,8 @@ import {
   DW_W,
   advanceStory,
   createDeadWax,
+  dwCoffeeHint,
+  dwPad,
   dwRecordsFound,
   retryChapter,
   skipStory,
@@ -58,6 +60,8 @@ function readHud(s: DwState) {
     chapter: s.chapter,
     panel: s.panel,
     x: s.x,
+    lift: Math.round(s.lift),
+    coffee: dwCoffeeHint(s),
     posture: s.posture,
     clip: s.clip,
     meter: Math.round(s.meter),
@@ -68,7 +72,7 @@ function readHud(s: DwState) {
   }
 }
 
-type Held = Partial<Pick<DwInput, "move" | "crouch" | "fire" | "slow">>
+type Held = Partial<Pick<DwInput, "move" | "jump" | "crouch" | "fire" | "slow">>
 
 export default function DeadWaxGame() {
   const { active: windowActive } = useWindowActivity()
@@ -79,7 +83,7 @@ export default function DeadWaxGame() {
   const state = useRef(createDeadWax())
   const keys = useRef(new Set<string>())
   const held = useRef(new Map<number | string, Held>())
-  const edges = useRef({ dive: false, reload: false, fire: false })
+  const edges = useRef({ dive: false, jump: false, reload: false, fire: false })
   const audio = useRef<AudioContext | null>(null)
   const muted = useRef(false)
   const [hud, setHud] = useState(() => readHud(state.current))
@@ -112,7 +116,7 @@ export default function DeadWaxGame() {
   const releaseInput = useCallback(() => {
     keys.current.clear()
     held.current.clear()
-    edges.current = { dive: false, reload: false, fire: false }
+    edges.current = { dive: false, jump: false, reload: false, fire: false }
   }, [])
   const sync = useCallback(() => setHud(readHud(state.current)), [])
 
@@ -164,7 +168,7 @@ export default function DeadWaxGame() {
       const box = el.getBoundingClientRect()
       const raw = Math.min((box.width - 34) / DW_W, (box.height - 34) / DW_H)
       // Big screens snap to whole pixels; a phone uses all the width it has.
-      setScale(raw >= 4 ? Math.floor(raw) : Math.max(1, raw))
+      setScale(raw >= 4 ? Math.floor(raw) : Math.max(0.5, raw))
     }
     const observer = new ResizeObserver(fit)
     observer.observe(el)
@@ -201,6 +205,7 @@ export default function DeadWaxGame() {
       }
       keys.current.add(event.code)
       if (event.repeat) return
+      if (["ArrowUp", "KeyW"].includes(event.code)) edges.current.jump = true
       if (["KeyX", "KeyK"].includes(event.code)) edges.current.dive = true
       if (event.code === "KeyR") edges.current.reload = true
       // A tap shorter than a frame still fires once.
@@ -251,9 +256,10 @@ export default function DeadWaxGame() {
         input.slow ||= Boolean(control.slow)
       }
       input.move = Math.max(-1, Math.min(1, input.move))
+      input.jump = edges.current.jump
       input.dive = edges.current.dive
       input.reload = edges.current.reload
-      edges.current = { dive: false, reload: false, fire: false }
+      edges.current = { dive: false, jump: false, reload: false, fire: false }
       const seconds = (now - last) / 1000
       // Every screen animates (rain, the turning record); only play reads the input.
       if (activeRef.current) stepDeadWax(s, input, seconds)
@@ -324,8 +330,8 @@ export default function DeadWaxGame() {
       className="game-touch"
       style={{
         ...button,
-        width: 54,
-        height: 54,
+        width: "100%",
+        height: 48,
         padding: 0,
         fontSize: 18,
         touchAction: "none",
@@ -339,12 +345,21 @@ export default function DeadWaxGame() {
         event.preventDefault()
         held.current.set(event.pointerId, value)
         if (dive) edges.current.dive = true
+        if (value.jump) edges.current.jump = true
         if (value.fire) edges.current.fire = true
         try {
           event.currentTarget.setPointerCapture(event.pointerId)
         } catch {
           /* The window's pointerup still lets go. */
         }
+      }}
+      onPointerMove={(event) => {
+        const heldBefore = held.current.get(event.pointerId)
+        if (!heldBefore || !(value.move || value.jump || value.crouch)) return
+        const box = event.currentTarget.parentElement!.getBoundingClientRect()
+        const next = dwPad((event.clientX - box.left) / box.width, (event.clientY - box.top) / box.height)
+        if (next.jump && !heldBefore.jump) edges.current.jump = true
+        held.current.set(event.pointerId, next)
       }}
       onPointerUp={(event) => { held.current.delete(event.pointerId) }}
       onPointerCancel={(event) => { held.current.delete(event.pointerId) }}
@@ -370,6 +385,7 @@ export default function DeadWaxGame() {
       data-panel={hud.panel}
       data-player-x={hud.x.toFixed(2)}
       data-posture={hud.posture}
+      data-player-lift={hud.lift}
       data-clip={hud.clip}
       data-meter={hud.meter}
       data-health={hud.health}
@@ -402,7 +418,9 @@ export default function DeadWaxGame() {
           aria-label={
             phase === "story"
               ? "Dead Wax comic panel. Press Enter or tap for the next one."
-              : "Dead Wax. Arrows or A and D move, Down crouches, Space fires, X dives, Shift slows time, R reloads, P pauses."
+              : touch
+                ? "Dead Wax. Slide a thumb to move. Up jumps, Down drops or crouches. Walk over coffee to heal."
+                : "Dead Wax. Arrows or WASD move, Up jumps, Down drops or crouches. Space fires, X dives, Shift slows time, R reloads, P pauses. Walk over coffee to heal."
           }
           onPointerDown={() => {
             wakeAudio()
@@ -423,6 +441,7 @@ export default function DeadWaxGame() {
         />
       </div>
 
+      <span className="sr-only" role="status">{hud.coffee}</span>
       <div style={{ flex: "0 0 auto", padding: "0 12px calc(12px + env(safe-area-inset-bottom, 0px))", display: "flex", flexDirection: "column", alignItems: "center", gap: 10 }}>
         {ended && (
           <PersonalBestLine key={`dead-wax-${runKey}-${phase}`} id="dead-wax" value={hud.score} color={P3} />
@@ -488,33 +507,33 @@ export default function DeadWaxGame() {
         {playing && !touch && (
           <div style={{ display: "flex", alignItems: "center", gap: 12, fontSize: 11, color: P2, flexWrap: "wrap", justifyContent: "center" }}>
             <span>{chapter.title} · {chapter.place}</span>
-            <span>← → move · ↓ crouch · Space fire · X dive · Shift slow · R reload</span>
+            <span>← → move · ↑ jump · ↓ drop or crouch · Space fire · X dive · Shift slow · R reload</span>
             <button type="button" style={{ ...button, minHeight: 32, padding: "4px 10px" }} onClick={pause} aria-label="Pause Dead Wax">
               <Pause size={13} />
             </button>
           </div>
         )}
-        {!playing && !touch && (phase === "ready" || phase === "paused") && (
+        {(phase === "ready" || phase === "paused") && (
           <p style={{ margin: 0, fontSize: 11, color: P2, textAlign: "center", lineHeight: 1.6, maxWidth: 460 }}>
-            ← → move · ↓ crouch behind a crate · Space fires · X dives (time slows while the record turns) · Shift holds the slow-down · R reloads · P pauses
+            {touch ? "Slide to move. ▲ jumps, ▼ drops or crouches." : "Arrows or WASD move. ↑ jump · ↓ drop or crouch · Space fire · X dive · Shift slow · R reload · P pause"}
+            <br />Walk over coffee to heal up to 35 HP.
           </p>
         )}
         {playing && touch && (
-          <div style={{ width: "100%", maxWidth: 420, display: "flex", alignItems: "flex-end", justifyContent: "space-between", gap: 10 }}>
-            <div role="group" aria-label="Movement" style={{ display: "grid", gridTemplateColumns: "repeat(3, 54px)", gridTemplateRows: "54px", gap: 4 }}>
-              {pad("Move left", { move: -1 }, "◀")}
+          <div style={{ width: "100%", maxWidth: 364, display: "grid", gridTemplateColumns: "minmax(136px, 3fr) minmax(92px, 2fr)", gap: 12 }}>
+            <div role="group" aria-label="Movement" style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gridTemplateRows: "48px 48px", gap: 2, alignItems: "center" }}>
+              {pad("Move left", { move: -1 }, "◀", { gridRow: "1 / span 2" })}
+              {pad("Jump", { jump: true }, "▲")}
+              {pad("Move right", { move: 1 }, "▶", { gridColumn: 3, gridRow: "1 / span 2" })}
               {pad("Crouch", { crouch: true }, "▼")}
-              {pad("Move right", { move: 1 }, "▶")}
             </div>
-            <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6 }}>
-              <button type="button" style={{ ...button, minHeight: 32, padding: "4px 10px" }} onClick={pause} aria-label="Pause Dead Wax">
-                <Pause size={13} />
+            <div role="group" aria-label="Actions" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 4, alignItems: "center" }}>
+              {pad("Slow time", { slow: true }, "Slow", { fontSize: 11, height: 44 })}
+              <button type="button" style={{ ...button, minHeight: 44, minWidth: 44, padding: "4px 10px" }} onClick={pause} aria-label="Pause Dead Wax">
+                <Pause size={15} />
               </button>
-            </div>
-            <div role="group" aria-label="Actions" style={{ display: "grid", gridTemplateColumns: "repeat(2, 60px)", gap: 6, alignItems: "end" }}>
-              {pad("Slow time", { slow: true }, <span style={{ fontSize: 11 }}>SLOW</span>, { width: 60, height: 40, gridColumn: "1 / span 2", justifySelf: "center" })}
-              {pad("Dive", {}, "B", { width: 60, height: 60, borderRadius: 30 }, true)}
-              {pad("Fire", { fire: true }, "A", { width: 60, height: 60, borderRadius: 30, background: P2, color: P0, borderColor: P3 })}
+              {pad("Dive", {}, "Dive", { fontSize: 12, borderRadius: 24 }, true)}
+              {pad("Fire", { fire: true }, "Fire", { fontSize: 12, borderRadius: 24, background: P3, color: P0, fontWeight: 700, borderColor: P3 })}
             </div>
           </div>
         )}

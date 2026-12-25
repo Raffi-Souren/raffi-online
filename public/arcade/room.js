@@ -36,6 +36,10 @@ function launch(i) {
   if (enabled && !failed && projects[i]) tell('play', projects[i].id)
 }
 
+function prizes(bank = 0) {
+  if (enabled && !failed) tell('prizes', bank)
+}
+
 function shift(offset) {
   stage.seek((Math.max(selected, 0) + offset + projects.length) % projects.length)
 }
@@ -83,6 +87,7 @@ window.addEventListener('keydown', e => {
   if (e.key === 'Enter' || e.code === 'KeyE') stage.play(selected)
   else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') shift(e.key === 'ArrowLeft' ? -1 : 1)
   else if (e.code === 'KeyB') stage.bar()
+  else if (e.code === 'KeyP') prizes()
   else return
   e.preventDefault()
 })
@@ -106,7 +111,7 @@ try {
       // The city can pass an explicit tier on re-entry. Check this canvas too.
       software: gl => device(gl) === 'software',
       zoom: moving => tell('zoom', moving),
-      select, launch, shift, flat,
+      select, launch, shift, prizes, flat,
       ready() {
         const last = projects.findIndex(p => p.id === params.get('cabinet'))
         stage.reveal(last)

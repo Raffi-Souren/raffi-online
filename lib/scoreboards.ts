@@ -86,7 +86,7 @@ export const SCOREBOARDS = {
     maxLevel: 1,
   },
   "signal-lost": {
-    name: "Signal Lost",
+    name: "Alien vs Predator",
     metric: "points",
     order: "desc",
     label: "High scores",

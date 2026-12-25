@@ -1,3 +1,5 @@
+import { cupDrive, type CupDrive } from "./borough-cup-engine"
+
 export const CIRCUIT_LENGTH = 1350
 export const RACE_LAPS = 3
 export const CIRCUIT_RUNOFF = CIRCUIT_LENGTH * RACE_LAPS + 110
@@ -44,6 +46,7 @@ interface KartImpact {
 }
 
 export interface RaceState {
+  cup?: CupDrive
   status: RaceStatus
   countdown: number
   distance: number
@@ -74,8 +77,9 @@ export const PICKUPS = Array.from({ length: 12 }, (_, index) => ({
   lane: ((index % 3) - 1) * 4.5,
 }))
 
-export function createRace(): RaceState {
+export function createRace(round?: number): RaceState {
   return {
+    cup: round === undefined ? undefined : cupDrive(round),
     status: "ready",
     countdown: 3,
     distance: 0,
@@ -261,11 +265,32 @@ function resolveContact(
 }
 
 /** Bounded steps keep the same handling at different display refresh rates. */
-export function stepRace(race: RaceState, input: KartInput, delta: number): void {
+export function stepRace(race: RaceState, input: KartInput, delta: number, bendAt?: (distance: number) => number): void {
   const dt = Math.max(0, Math.min(delta, 0.05))
+  const cup = race.cup
+  if (!cup) return driveTick(race, input, dt)
+  if (race.status !== "countdown" && race.status !== "racing") return
+  cup.remainder += dt
+  const tick = 1 / 60
+  while (cup.remainder + 1e-10 >= tick) {
+    cup.remainder -= tick
+    driveTick(race, bendAt ? { ...input, bend: bendAt(race.distance) } : input, tick)
+  }
+}
+
+function driveTick(race: RaceState, input: KartInput, dt: number) {
+  const cup = race.cup
   if (race.status === "countdown") {
+    if (cup) {
+      if (!input.throttle || input.brake) cup.launch = false
+      else if (!cup.gas && race.countdown <= 1) cup.launch = true
+      cup.gas = input.throttle
+    }
     race.countdown -= dt
-    if (race.countdown <= 0) race.status = "racing"
+    if (race.countdown <= 0) {
+      race.status = "racing"
+      if (cup?.launch) race.speed = 22
+    }
     return
   }
   if (race.status !== "racing" || dt === 0) return
@@ -273,7 +298,34 @@ export function stepRace(race: RaceState, input: KartInput, delta: number): void
   race.elapsed += dt
   race.boost = Math.max(0, race.boost - dt)
   if (!race.boost) race.boostSource = null
-  const drifting = input.drift && Math.abs(input.steer) > 0.15 && race.speed > 19
+  const drifting = input.drift && (Math.abs(input.steer) > 0.15 || (!!cup && race.wasDrifting)) && race.speed > 19
+  if (cup) {
+    cup.hop = Math.max(0, cup.hop - dt)
+    cup.pulse = Math.max(0, cup.pulse - dt)
+    if (cup.use && cup.held) {
+      cup.held = false
+      cup.pulse = .6
+      cup.hits = 0
+      for (const rival of race.rivals) {
+        const gap = rival.distance - race.distance
+        if (gap > 0 && gap <= 36 && rival.distance < CIRCUIT_LENGTH * RACE_LAPS) {
+          rival.speed *= .65
+          cup.hits++
+        }
+      }
+      boost(race, "record", 1.75)
+    }
+    cup.use = false
+    if (drifting && !race.wasDrifting) {
+      cup.direction = Math.sign(input.steer)
+      cup.hop = .24
+      cup.cut = false
+    }
+    if (drifting && !cup.cut && race.driftCharge > .24 && input.steer * cup.direction < -.35) {
+      cup.cut = true
+      race.driftCharge += .44
+    }
+  }
   if (drifting) {
     race.driftCharge = Math.min(1.6, race.driftCharge + dt)
   } else if (race.wasDrifting) {
@@ -294,7 +346,10 @@ export function stepRace(race: RaceState, input: KartInput, delta: number): void
   const steering = Math.max(-1, Math.min(1, input.steer))
   const steeringGrip = Math.min(1, race.speed / 15)
   const previousLane = race.lane
-  const target = steering * (drifting ? 6.4 : 5.2) * steeringGrip
+  // A held slide keeps carving even when the stick crosses neutral. Opposite
+  // lock opens the arc and charges the exit without snapping the kart around.
+  const aim = cup && drifting ? cup.direction * .48 + steering * .52 : steering
+  const target = aim * (drifting ? 6.4 : 5.2) * steeringGrip
     - input.bend * Math.pow(race.speed / TOP_SPEED, 2) * 1.4
   // Integrate the tire response over the step. Loose rear tires take longer
   // to change direction, while a clean line retains the same steering speed.
@@ -313,7 +368,8 @@ export function stepRace(race: RaceState, input: KartInput, delta: number): void
   }
 
   const previousDistance = race.distance
-  race.distance = Math.min(CIRCUIT_LENGTH * RACE_LAPS, race.distance + race.speed * dt)
+  const arc = cup && !offRoad ? Math.max(.86, Math.min(1.14, 1 - input.bend * previousLane / 56)) : 1
+  race.distance = Math.min(CIRCUIT_LENGTH * RACE_LAPS, race.distance + race.speed * dt / arc)
   const beforeKarts = [{ distance: previousDistance, lane: previousLane }, ...race.rivals.map(({ distance, lane }) => ({ distance, lane }))]
   const lapIndex = Math.floor(previousDistance / CIRCUIT_LENGTH)
   const traffic = [race, ...race.rivals]
@@ -344,7 +400,7 @@ export function stepRace(race: RaceState, input: KartInput, delta: number): void
     rival.lane += Math.max(-5.2 * dt, Math.min(5.2 * dt, targetLane - rival.lane))
 
     rival.boost = Math.max(0, rival.boost - dt)
-    const rivalLimit = rival.boost > 0 ? 63 : rival.pace
+    const rivalLimit = rival.boost > 0 ? 63 : rival.pace - (cup ? (4 - cup.round) * .65 : 0)
     // Shared acceleration and boost ceiling make passes earnable. Pace never
     // depends on the gap to the player, and distance only advances by speed.
     rival.speed =
@@ -377,7 +433,8 @@ export function stepRace(race: RaceState, input: KartInput, delta: number): void
     if (crossedPickup(previousDistance, previousLane, race, absoluteDistance, pickup.lane) && !race.collected.has(key)) {
       race.collected.add(key)
       race.pickups++
-      boost(race, "record", 1.65)
+      if (cup && pickup.lane === 0 && !cup.held) cup.held = true
+      else boost(race, "record", 1.65)
     }
   }
 

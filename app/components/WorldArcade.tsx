@@ -10,7 +10,7 @@ const cabinets = {
   "borough-gp": dynamic(() => import("./KartGame")),
   overtime: dynamic(() => import("./OvertimeGame")),
   "block-party-brawl": dynamic(() => import("./BlockPartyBrawl")),
-  dockyard: dynamic(() => import("./DockyardGame")),
+  dockyard: dynamic(() => import("./MashCabinet")),
   "signal-lost": dynamic(() => import("./SignalLostGame")),
   "dead-wax": dynamic(() => import("./DeadWaxGame")),
 }

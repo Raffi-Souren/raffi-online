@@ -453,6 +453,84 @@ try {
     await context.close()
   }
 
+  // A quick Games choice avoids waiting for a second 3D context on phones.
+  {
+    const { context, page } = await open({
+      viewport: { width: 375, height: 629 }, hasTouch: true, isMobile: true, reducedMotion: "reduce",
+    }, { storage: { "raffi-world-muted": "1" } })
+    // The arcade may be open while the real city loads behind it.
+    await context.route("**/world/data/life.json*", route => route.continue())
+    const world = page.locator('[data-window-id="world"][role="dialog"]')
+    const button = name => world.getByRole("button", { name, exact: true })
+    const tap = name => button(name).tap()
+    const capture = name => page.screenshot({ path: `${out}/arcade-phone-${name}.png` })
+    try {
+      await page.goto(`${base}/?app=world&arcade=1&tier=performance`, { waitUntil: "domcontentloaded" })
+      await tap("Games")
+      assert.equal(await world.getByRole("button", { name: /^Play / }).count(), 6)
+      await tap("Pocket Prizes")
+      await tap(/^Play Night shift,/)
+      await button("Stop on gold").waitFor()
+      await capture("prizes")
+      await tap("Stop on gold")
+      await button(/^(Spin again|Try again)$/).waitFor()
+      await tap("Close Pocket Prizes")
+      await world.locator("button:focus").filter({ hasText: "Pocket Prizes" }).waitFor()
+
+      await tap("Stoop Fighter")
+      const roster = world.getByRole("group", { name: "Choose your fighter" })
+      await roster.waitFor()
+      assert.equal(await roster.getByRole("button").count(), 12)
+      await tap("Stripes")
+      const bout = world.locator("[data-stoop-phase]")
+      assert.equal(await bout.getAttribute("data-pick"), "Stripes")
+      await capture("select")
+      await tap("Roar")
+      await tap("Fight")
+      assert.equal(await bout.getAttribute("data-pick"), "Roar")
+      await world.locator('[data-stoop-phase="fight"]').waitFor()
+      const fightView = await world.locator("[data-stoop-phase]").getAttribute("data-view")
+      assert.match(fightView, /^(3d|illustrated)$/)
+      check("phone arcade: Stoop Fighter rendering in " + fightView)
+      await tap("Punch")
+      await capture("stoop")
+      await tap("Pause fight")
+      await tap("Leave fight")
+      await world.locator("button:focus").filter({ hasText: "Stoop Fighter" }).waitFor()
+      check("phone arcade: stop the red crank, throw a punch, leave both extras and restore the launcher focus")
+
+      await tap("Play Borough Grand Prix")
+      await tap("Five Borough Cup")
+      await tap("Start race")
+      await world.locator('[data-game="borough-gp"][data-mode="cup"][data-round="1"][data-phase="racing"]').waitFor()
+      await button("Gas").tap({ trial: true })
+      await capture("cup")
+      check("phone arcade: start round one of the Five Borough Cup with reachable Gas")
+
+      await page.goto(`${base}/?app=world&arcade=1&tier=performance`, { waitUntil: "domcontentloaded" })
+      await tap("Games")
+      await tap("Play Super Mash Bros")
+      const mash = world.locator('[data-game="super-mash-bros"]')
+      await mash.getByRole("button", { name: "Start a mix", exact: true }).tap()
+      await mash.getByRole("button", { name: "Jump", exact: true }).tap()
+      await mash.getByRole("button", { name: "Mash", exact: true }).tap()
+      await capture("mash")
+      await mash.getByRole("button", { name: "Pause", exact: true }).tap()
+      await mash.getByRole("button", { name: "Resume", exact: true }).waitFor()
+      assert.equal(await mash.getAttribute("data-phase"), "paused")
+      await tap("Play Dockyard")
+      await button("Open the dock").waitFor()
+      await tap("Back to Super Mash Bros")
+      await button("Start a mix").waitFor()
+      check("phone arcade: jump, mash, pause, reach Dockyard and return to the new cabinet")
+    } catch (error) {
+      await capture("failure")
+      throw error
+    } finally {
+      await context.close()
+    }
+  }
+
   // ------------------------------------------- phone: the deck and the apps
   {
     const { context, page } = await open({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 })

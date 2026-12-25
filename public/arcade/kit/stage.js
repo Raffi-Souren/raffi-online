@@ -7,6 +7,23 @@ globalThis.hitsWillowBar = function ({ origin, direction }, extra) {
   return t > 0 && Math.abs(x) <= 2.06 && y > .05 && y < 2.98;
 };
 
+// The prize machines share geometry batches with other furniture. Resolve
+// taps in each bank's local space so there are no extra meshes or draws.
+globalThis.willowPrizeTarget = function (T, placement, bank) {
+  const inverse = placement.clone().multiply(bank).invert();
+  const bounds = (bottom, top, back, front) =>
+    new T.Box3(new T.Vector3(-.51, bottom, back), new T.Vector3(.51, top, front));
+  const boxes = [bounds(.01, .66, -.17, .34), bounds(.66, 1.59, -.08, .51), bounds(1.71, 1.99, -.04, .05)];
+  const ray = new T.Ray(), point = new T.Vector3();
+  return (view, limit = Infinity) => {
+    ray.copy(view).applyMatrix4(inverse);
+    for (const box of boxes) {
+      if (ray.intersectBox(box, point) && ray.origin.distanceTo(point) < limit) return point.x < 0 ? 0 : 1;
+    }
+    return null;
+  };
+};
+
 // The desktop and the CRT share a 1.76 s push. Approach through the
 // aisle, square up to the curved glass early, then travel down its normal.
 globalThis.willowShot = function (spot, aspect, fov) {
@@ -173,10 +190,12 @@ globalThis.makeStage = function (canvas, catalog, api) {
       group.add(mesh);
     }
   }
+  const prizeBanks = [];
   function construct(parent, name, bay = 0) {
     const group = new T.Group();
     buildMeshes(group, drawing(name), null, bay);
     parent.add(group);
+    if (plan.prizes[name]) prizeBanks.push({ group, bank: plan.prizes[name] });
     return group;
   }
   const duplicates = new Map();
@@ -307,6 +326,7 @@ globalThis.makeStage = function (canvas, catalog, api) {
   // finish once, after placement. Screens and shells remain tap targets.
   function batchRoom() {
     scene.updateMatrixWorld(true);
+    for (const prize of prizeBanks) prize.hit = willowPrizeTarget(T, prize.group.matrixWorld, prize.bank);
     const machines = new Set([...units.values()].map(u => u.group));
     const batches = new Map();
     scene.traverse(mesh => {
@@ -653,6 +673,10 @@ globalThis.makeStage = function (canvas, catalog, api) {
     pointer.set((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2);
     ray.setFromCamera(pointer, eye);
     const hit = ray.intersectObjects([...units.values()].map((u) => u.group))[0];
+    for (const prize of prizeBanks) {
+      const bank = prize.hit?.(ray.ray, hit?.distance);
+      if (bank != null) return api.prizes(bank);
+    }
     if (!hit) {
       // Tap the lit bar at the back or a patch of floor in the aisle.
       const floor = ray.intersectObjects(lens.floors)[0]?.point;

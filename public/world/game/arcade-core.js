@@ -1,11 +1,11 @@
 /** The coordinates mark the walking space in front of each cabinet. */
 export const ARCADE = [
-  { id: 'borough-gp', name: 'Borough Grand Prix', street: 'Crib Garage', x: -459.5, z: -152.4, description: 'Race Tess down the waterfront for the last copy of a record.', color: '#61e4ee' },
+  { id: 'borough-gp', name: 'Borough Grand Prix', street: 'Crib Garage', x: -459.5, z: -152.4, description: 'Race Tess for a record or drift through the Five Borough Cup.', color: '#61e4ee' },
   { id: 'overtime', name: 'Overtime', street: 'Willow Place', x: -444, z: -152.4, description: 'Boost past the keeper in a rooftop car soccer match.', color: '#7eacff' },
-  { id: 'block-party-brawl', name: 'Block Party Brawl', street: 'Brownstone Row', x: -432, z: -152.4, description: 'Get the block’s sound system back before the party starts.', color: '#ffbd54' },
-  { id: 'dockyard', name: 'Dockyard', street: 'Willow Place East', x: -418, z: -152.4, description: 'Turn scrap into a working harbor.', color: '#ff9068' },
-  { id: 'signal-lost', name: 'Signal Lost', street: 'Hardware Store', x: -432, z: -141.65, description: 'Take the substation back from the speaker drones.', color: '#ff85c4' },
-  { id: 'dead-wax', name: 'Dead Wax', street: 'Last Slice', x: -446, z: -141.65, description: 'Chase a stolen test pressing through four rainy tracks.', color: '#b6ed70' },
+  { id: 'block-party-brawl', name: 'Block Party Brawl', street: 'Brownstone Row', x: -432, z: -152.4, description: 'Fight eight rivals across five blocks to win back the sound system.', color: '#ffbd54' },
+  { id: 'dockyard', name: 'Super Mash Bros', street: 'Willow Place East', x: -418, z: -152.4, description: 'Launch both DJs off the roof. Bring your own mix.', color: '#ff9068' },
+  { id: 'signal-lost', name: 'Alien vs Predator', street: 'Hardware Store', x: -432, z: -141.65, description: 'Take the substation back from the alien hunters.', color: '#ff85c4' },
+  { id: 'dead-wax', name: 'Dead Wax', street: 'Last Slice', x: -446, z: -141.65, description: 'Vault crates and walk over coffee to heal on four rainy tracks.', color: '#b6ed70' },
 ]
 
 export const arcadeStop = id => ARCADE.find(stop => stop.id === id)

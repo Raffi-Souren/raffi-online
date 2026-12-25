@@ -1,4 +1,5 @@
 import * as THREE from "three"
+import { BOROUGHS } from "./borough-cup-engine"
 import {
   CIRCUIT_LENGTH,
   CIRCUIT_RUNOFF,
@@ -30,33 +31,40 @@ const controlPoints = [
   [-180, 3, 135],
   [-70, 3, 190],
 ]
-const curve = new THREE.CatmullRomCurve3(
-  controlPoints.map((p) => new THREE.Vector3(...p)),
-  true,
-  "catmullrom",
-  0.4,
-)
-const scale = CIRCUIT_LENGTH / curve.getLength()
-curve.points.forEach((point) => {
-  point.x *= scale
-  point.z *= scale
-})
-curve.updateArcLengths()
+export function circuitTrack(round?: number) {
+  const path = round === undefined ? controlPoints : BOROUGHS[round].path
+  const curve = new THREE.CatmullRomCurve3(
+    path.map(([x, y, z]) => new THREE.Vector3(x, y, z)),
+    true,
+    "catmullrom",
+    round === undefined ? 0.4 : 0.49,
+  )
+  const scale = CIRCUIT_LENGTH / curve.getLength()
+  curve.points.forEach((point) => {
+    point.x *= scale
+    point.z *= scale
+  })
+  curve.updateArcLengths()
 
-function trackPosition(distance: number, lane = 0) {
-  const fraction = (((distance / CIRCUIT_LENGTH) % 1) + 1) % 1
-  const point = curve.getPointAt(fraction)
-  const tangent = curve.getTangentAt(fraction).normalize()
-  const right = new THREE.Vector3(-tangent.z, 0, tangent.x).normalize()
-  point.addScaledVector(right, lane)
-  return { point, tangent, right }
+  function trackPosition(distance: number, lane = 0) {
+    const fraction = (((distance / CIRCUIT_LENGTH) % 1) + 1) % 1
+    const point = curve.getPointAt(fraction)
+    const tangent = curve.getTangentAt(fraction).normalize()
+    const right = new THREE.Vector3(-tangent.z, 0, tangent.x).normalize()
+    point.addScaledVector(right, lane)
+    return { point, tangent, right }
+  }
+
+  function bend(distance: number): number {
+    const a = trackPosition(distance).tangent
+    const b = trackPosition(distance + 8).tangent
+    return THREE.MathUtils.clamp((a.x * b.z - a.z * b.x) * 7, -2.4, 2.4)
+  }
+
+  return { sample: trackPosition, bend, scale }
 }
 
-export function trackBend(distance: number): number {
-  const a = trackPosition(distance).tangent
-  const b = trackPosition(distance + 8).tangent
-  return THREE.MathUtils.clamp((a.x * b.z - a.z * b.x) * 7, -2.4, 2.4)
-}
+export const trackBend = circuitTrack().bend
 
 // The sim separates the tires. Only the sprung bodies rock, in opposite
 // directions. Derive the pose from race time so a pause holds it exactly.
@@ -253,17 +261,20 @@ function createKit(scene: THREE.Scene) {
   return { textures, material, box, cylinder, boxGeometry, surface, sign, makeKart }
 }
 
-export function createKartScene(host: HTMLDivElement) {
+export function createKartScene(host: HTMLDivElement, round?: number) {
+  const { sample: trackPosition, bend, scale } = circuitTrack(round)
+  const borough = round === undefined ? null : BOROUGHS[round]
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: "high-performance" })
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75))
   renderer.outputColorSpace = THREE.SRGBColorSpace
-  renderer.setClearColor(0xb9ddec)
+  const sky = borough?.sky ?? 0xb9ddec
+  renderer.setClearColor(sky)
   host.appendChild(renderer.domElement)
   renderer.domElement.style.cssText = "display:block;width:100%;height:100%"
   renderer.domElement.setAttribute("aria-hidden", "true")
 
   const scene = new THREE.Scene()
-  scene.fog = new THREE.Fog(0xb9ddec, 125, 470)
+  scene.fog = new THREE.Fog(sky, 125, 470)
   const camera = new THREE.PerspectiveCamera(62, 1, 0.1, 800)
   scene.add(new THREE.HemisphereLight(0xe9f6ff, 0x796353, 2.6))
   const sun = new THREE.DirectionalLight(0xffe0ad, 2.3)
@@ -272,7 +283,7 @@ export function createKartScene(host: HTMLDivElement) {
   const { textures, material, box, cylinder, boxGeometry, surface, sign, makeKart } = createKit(scene)
   const brakeLights = new THREE.MeshBasicMaterial({ color: 0xa93031 })
 
-  const water = new THREE.Mesh(new THREE.PlaneGeometry(2000, 2000), material(0x69adb7))
+  const water = new THREE.Mesh(new THREE.PlaneGeometry(2000, 2000), material(borough?.water ?? 0x69adb7))
   water.rotation.x = -Math.PI / 2
   scene.add(water)
   const island = new THREE.Mesh(new THREE.CylinderGeometry(130 * scale, 139 * scale, 2, 12), material(0x7c9285))
@@ -379,7 +390,7 @@ export function createKartScene(host: HTMLDivElement) {
   box(gate, 0xf0b64a, [0.65, 9, 0.65], [9.5, 4.5, 0])
   const gateSign = new THREE.Mesh(
     new THREE.PlaneGeometry(19.5, 3.2),
-    sign("BOROUGH / GRAND PRIX", "#23567b", "#fff1d0", 1024),
+    sign(borough ? borough.course.toUpperCase() : "BOROUGH / GRAND PRIX", borough?.accent ?? "#23567b", "#fff1d0", 1024),
   )
   gateSign.position.y = 8
   gateSign.rotation.y = Math.PI
@@ -414,9 +425,9 @@ export function createKartScene(host: HTMLDivElement) {
       }
     }
     if (nearRoad) continue
-    const height = 10 + random(i + 320) * 33
+    const height = 10 + random(i + 320) * (round === 3 ? 94 : 33)
     const width = 8 + random(i + 640) * 8
-    box(scene, buildingColors[i % buildingColors.length], [width, height, 12], [x, height / 2 + 1.5, z])
+    box(scene, i % 3 && borough ? borough.wall : buildingColors[i % buildingColors.length], [width, height, 12], [x, height / 2 + 1.5, z])
     box(scene, 0x676b69, [width + 1.3, 1, 13.3], [x, height + 1.5, z])
     for (let floor = 0; floor < Math.floor(height / 4); floor++) {
       for (let column = 0; column < 3; column++) {
@@ -440,7 +451,7 @@ export function createKartScene(host: HTMLDivElement) {
   scene.add(windowMesh)
 
   // Suspension towers frame the climb over the East River.
-  for (const distance of [480, 610]) {
+  for (const distance of (!borough || round === 4 ? [480, 610] : [])) {
     const tower = new THREE.Group()
     for (const lane of [-12, 12]) {
       box(tower, 0xc6ad89, [3, 36, 4], [lane, 15, 0])
@@ -469,16 +480,104 @@ export function createKartScene(host: HTMLDivElement) {
     }
   }
 
-  for (const [distance, text, color] of [
+  const boards = [
     [230, "BODEGA RECORDS", "#ca6556"],
     [790, "GREENPOINT RADIO", "#287680"],
     [1130, "LAST EXIT / DANCE", "#345d81"],
-  ] as const) {
-    const board = new THREE.Mesh(new THREE.PlaneGeometry(16, 4), sign(text, color, "#fff2cd", 768))
+  ] as const
+  boards.forEach(([distance, text, color], index) => {
+    const board = new THREE.Mesh(new THREE.PlaneGeometry(16, 4), sign(borough?.signs[index] ?? text, borough?.accent ?? color, "#fff2cd", 768))
     orientOnTrack(board, distance, -16)
     board.rotateY(Math.PI)
     board.position.y += 6
     scene.add(board)
+  })
+
+  if (borough) {
+    // Place each landmark in track coordinates so the road stays clear.
+    const landmark = (d: number, side: number) => {
+      const g = new THREE.Group()
+      orientOnTrack(g, d, side)
+      scene.add(g)
+      return g
+    }
+    const { ink, wall } = borough
+    if (round === 0) {
+      // A riveted elevated line with silver cars, strip windows and a canopy.
+      for (let d = 36; d <= 171; d += 15) {
+        const el = landmark(d, 0)
+        for (const side of [-1, 1]) {
+          box(el, ink, [.8, 10, 1], [10.5 * side, 4, 0])
+          box(el, ink, [1, 1, 16], [8 * side, 8.4, 0])
+          box(el, ink, [4.2, .55, .65], [side * 9, 6.6, 0]).rotation.z = -.77 * side
+        }
+        box(el, ink, [22, .65, 1.2], [0, 8, 0])
+        box(el, 0x39494c, [12, .55, 16], [0, 9, 0])
+        box(el, 0xc4cbce, [4.4, 4, 14], [3, 11, 0])
+        box(el, 0xf05838, [4.55, .45, 14.1], [3, 10.5, 0])
+        for (let k=-2; k<=2; k++) box(el, 0x214155, [4.5, 1.4, 1.85], [3, 11.7, k * 2.65])
+      }
+    } else if (round === 1) {
+      const globe = landmark(122, 31)
+      const wire = new THREE.Mesh(new THREE.SphereGeometry(14, 16, 10), new THREE.MeshBasicMaterial({ color: ink, wireframe: true }))
+      wire.position.y = 17
+      globe.add(wire)
+      for (const slope of [-.38, .72]) {
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(16, .28, 5, 52), material(0xf9c34d))
+        ring.position.y = 17
+        ring.rotation.set(1.2, slope, .1)
+        globe.add(ring)
+      }
+      cylinder(globe, 0x83edeb, 16, 2, [0, 0, 0])
+      cylinder(globe, ink, 4, 4, [0, 2, 0])
+    } else if (round === 2) {
+      for (let d = 60; d <= 170; d += 10) {
+        const stands = landmark(d, -16)
+        for (let row = 0; row < 9; row++) {
+          box(stands, row % 3 ? ink : wall, [1.1, row + 3, 10], [row, row / 2, 0])
+          for (let j=0; j<6; j++) {
+            box(stands, [0xede8cc, 0xfc9357, 0x459989][(row + j + d) % 3], [.65, .8, .62], [row, row + 1.85, j * 1.45 - 4])
+          }
+        }
+        if (d % 40 === 0) {
+          box(stands, ink, [1, 24, 1], [6, 12, 0])
+          for (let j=0; j<8; j++) box(stands, 0xffecac, [1.7, 1.5, 1.7], [6, 24 + j % 2 * 2, Math.floor(j / 2) * 2 - 3])
+        }
+      }
+    } else if (round === 3) {
+      for (let d = 25; d < 163; d += 12) {
+        const side = d % 24 === 1 ? 1 : -1
+        const tower = landmark(d, side * 21)
+        const h = 40 + random(d) * 49
+        box(tower, ink, [13, h, 18], [0, h/2 - 1, 0])
+        for (let j = 0; j < h / 4; j++) {
+          box(tower, j % 4 ? wall : 0xffce78, [.3, 1.6, 16], [6.5 * side, 2 + j*4, 0])
+        }
+        box(tower, side > 0 ? 0x50e8ff : 0xff458c, [.5, 10, 3], [6.8 * side, 9, 0])
+      }
+    } else {
+      const ferry = landmark(83, -42)
+      box(ferry, 0x252d43, [16, 5, 54], [0, -1, 0])
+      for (const y of [3,7,11]) {
+        box(ferry, 0xff7025, [16, 4, 48-y], [0, y, 0])
+        for (let i=-6; i<=6; i++) box(ferry, ink, [16.1, 1.8, 1.9], [0, y, i*2.8])
+        box(ferry, 0xfbf2bb, [14, 1.8, 48.1-y], [0, y, 0])
+      }
+      for (const x of [-5,5]) cylinder(ferry, ink, 1.2, 6, [x, 15, 4])
+    }
+    // Batch static beams, windows and roadside markings before adding karts.
+    scene.updateMatrixWorld()
+    const pieces: THREE.Mesh<THREE.BoxGeometry,THREE.MeshStandardMaterial>[] = []
+    scene.traverse(o => {
+      if (o instanceof THREE.Mesh && !(o instanceof THREE.InstancedMesh) && o.geometry === boxGeometry) pieces.push(o)
+    })
+    const batch = new THREE.InstancedMesh(boxGeometry, material(0xffffff), pieces.length)
+    pieces.forEach((part, i) => {
+      batch.setMatrixAt(i, part.matrixWorld)
+      batch.setColorAt(i, part.material.color)
+      part.removeFromParent()
+    })
+    scene.add(batch)
   }
 
   const player = makeKart(0x4ac6d0, { player: true, lamps: brakeLights })
@@ -527,8 +626,14 @@ export function createKartScene(host: HTMLDivElement) {
   player.base.add(sparks)
   const pickupGeometry = new THREE.BoxGeometry(1.9, 1.9, 1.9)
   const pickupMaterial = sign("♫", "#f3b550", "#3d4c68", 128)
+  const dropMaterial = borough ? sign("DROP", "#86215e", "#fff4b5", 180) : pickupMaterial
+  const pulse = new THREE.Mesh(new THREE.RingGeometry(.87, 1, 48),
+    new THREE.MeshBasicMaterial({color: 0xff57aa, transparent: true, depthWrite: false, side: THREE.DoubleSide}))
+  pulse.rotation.x = -Math.PI / 2
+  pulse.visible = false
+  scene.add(pulse)
   const crates = PICKUPS.map((pickup) => {
-    const mesh = new THREE.Mesh(pickupGeometry, pickupMaterial)
+    const mesh = new THREE.Mesh(pickupGeometry, pickup.lane === 0 ? dropMaterial : pickupMaterial)
     orientOnTrack(mesh, pickup.distance, pickup.lane)
     mesh.position.y += 1.55
     scene.add(mesh)
@@ -563,7 +668,7 @@ export function createKartScene(host: HTMLDivElement) {
   resize()
 
   return {
-    mapPoints,
+    mapPoints, bend,
     mapPosition(distance: number) {
       const p = trackPosition(distance).point
       return { x: (p.x / scale + 220) / 4.4, y: (p.z / scale + 230) / 4.6 }
@@ -583,6 +688,19 @@ export function createKartScene(host: HTMLDivElement) {
         lastSpeed = race.speed
       }
       positionKart(player, race.distance, race.lane, yaw, front)
+      if (race.cup) {
+        const { pulse: left, hop } = race.cup
+        pulse.visible = left > 0
+        if (left > 0) {
+          pulse.position.copy(player.base.position)
+          pulse.position.y += .35
+          pulse.scale.setScalar(reduced.matches ? 3 : 2 + 24 * (.6 - left))
+          pulse.material.opacity = left
+        }
+        const lift = Math.sin(Math.PI * hop / .24) * (reduced.matches ? .08 : .54)
+        player.suspension.position.y = lift
+        for (const wheel of player.wheels) wheel.position.y = .48 + lift
+      }
       const impact = kartImpactPose(race, reduced.matches)
       showContact(impact)
       player.suspension.rotation.set(impact?.pitch ?? 0, 0, impact?.roll ?? 0)
@@ -662,6 +780,7 @@ export function createKartScene(host: HTMLDivElement) {
       })
       geometries.forEach((geometry) => geometry.dispose())
       sceneMaterials.forEach((m) => m.dispose())
+      scene.traverse(obj => { if (obj instanceof THREE.InstancedMesh) obj.dispose() })
       textures.forEach((texture) => texture.dispose())
       renderer.dispose()
       renderer.forceContextLoss()

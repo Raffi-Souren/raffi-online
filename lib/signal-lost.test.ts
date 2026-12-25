@@ -187,3 +187,150 @@ test("hidden tapes restore integrity once and reset on a new run", () => {
     false,
   )
 })
+
+test("hunter species and gait stay tied to their actual steps, including while paused", async () => {
+  const { hunterFrame } = await import("./signal-lost-hunters")
+  const s = createSignalState()
+  startSignal(s)
+  const hunter = s.enemies[0]
+  const species = s.enemies.map((e) => hunterFrame(e, 0).species)
+  assert.ok(species.includes("raker") && species.includes("sail"))
+  assert.ok(!species.includes("crown"))
+  assert.equal(hunterFrame(hunter, 0).pose, "breathe")
+  const frames = new Set<number>()
+  const startY = hunter.y
+  for (let i = 0; i < 60; i++) {
+    stepSignal(s, idle, 1 / 60)
+    const frame = hunterFrame(hunter, s.time)
+    assert.equal(frame.pose, "stride")
+    frames.add(frame.column)
+  }
+  assert.ok(Math.abs(hunter.y - startY - hunter.travel!) < 1e-6)
+  assert.equal(frames.size, 4)
+  s.phase = "paused"
+  const frozen = hunterFrame(hunter, s.time)
+  stepSignal(s, idle, 1 / 60)
+  assert.deepEqual(hunterFrame(hunter, s.time), frozen)
+})
+
+test("the crown telegraphs three bolts and the smaller hunters one, until a hit interrupts them", async () => {
+  const { hunterFrame } = await import("./signal-lost-hunters")
+  for (const wave of [1, 4]) {
+    const s = createSignalState()
+    s.wave = wave - 1
+    startSignal(s)
+    const e = s.enemies[0]
+    s.enemies = [e]
+    e.cooldown = 0
+    assert.equal(hunterFrame(e, 0).species === "crown", wave === 4)
+    const warnings = new Set<number>()
+    for (let i = 0; i < 72 && s.bolts.length === 0; i++) {
+      stepSignal(s, idle, 1 / 60)
+      if (e.charge) {
+        const frame = hunterFrame(e, s.time)
+        assert.equal(frame.pose, "charge")
+        warnings.add(frame.column)
+      }
+    }
+    assert.equal(warnings.size, 3)
+    assert.equal(s.bolts.length, wave === 4 ? 3 : 1)
+    e.charge = .6
+    assert.ok(fireSignal(s))
+    assert.equal(e.charge, 0)
+    assert.equal(hunterFrame(e, s.time).pose, "flinch")
+  }
+})
+
+test("the coil kicks up and settles while the muzzle flash clears before the next shot", async () => {
+  const { blasterPose } = await import("./signal-lost-blaster")
+  const s = createSignalState()
+  startSignal(s)
+  const steady = blasterPose(s.shot)
+  fireSignal(s)
+  const kick = blasterPose(s.shot)
+  assert.ok(kick.kick > steady.kick && kick.flash > 0)
+  for (let i = 0; i < 5; i++) stepSignal(s, idle, 1 / 60)
+  assert.equal(blasterPose(s.shot).flash, 0)
+  assert.ok(blasterPose(s.shot).kick < kick.kick)
+  for (let i = 0; i < 3; i++) stepSignal(s, idle, 1 / 60)
+  assert.deepEqual(blasterPose(s.shot), steady)
+  assert.ok(s.cooldown > 0)
+})
+
+test("ray flankers peel off the centerline, hoppers rush, and both plant before shooting", async () => {
+  const { hunterFrame } = await import("./signal-lost-hunters")
+  const roster = new Set<string>()
+  for (const wave of [2, 3, 5]) {
+    const s = createSignalState()
+    s.wave = wave - 1
+    startSignal(s)
+    const hunter = s.enemies[0]
+    if (wave === 5) {
+      for (const e of s.enemies) roster.add(hunterFrame(e, 0).species)
+      continue
+    }
+    assert.equal(hunterFrame(hunter, 0).species, wave === 2 ? "ray" : "hopper")
+    s.enemies = [hunter]
+    for (let i = 0; i < 30; i++) stepSignal(s, idle, 1 / 60)
+    if (wave === 2) assert.ok(Math.abs(hunter.x - 3.5) > .15)
+    else assert.ok(hunter.y > 9.1)
+    hunter.cooldown = 0
+    const { x, y } = hunter
+    for (let i = 0; i < 45; i++) stepSignal(s, idle, 1 / 60)
+    assert.deepEqual([hunter.x, hunter.y], [x, y])
+    assert.ok(hunter.charge > .7)
+    assert.equal(s.bolts.length, 0)
+  }
+  assert.deepEqual(roster, new Set(["crown", "raker", "sail", "ray", "hopper"]))
+})
+
+test("the horde staggers its windups so simultaneous attackers leave a dodge window", () => {
+  const s = createSignalState()
+  startSignal(s)
+  const enemy = { ...s.enemies[0], cooldown: 0 }
+  s.enemies = [enemy, { ...enemy, id: 11, x: 3.65 }]
+  for (let i = 0; i < 30; i++) stepSignal(s, idle, 1 / 60)
+  assert.ok(s.enemies[0].charge > 0)
+  assert.equal(s.enemies[1].charge, 0)
+  for (let i = 0; i < 15; i++) stepSignal(s, idle, 1 / 60)
+  assert.ok(s.enemies[1].charge > 0)
+})
+
+test("survival keeps the campaign exit closed, rotates safe arrivals and resupplies once per wave", () => {
+  const s = createSignalState("survival")
+  startSignal(s)
+  s.x = SIGNAL_EXIT.x
+  s.y = SIGNAL_EXIT.y
+  for (let wave = 1; wave <= 12; wave++) {
+    assert.equal(s.mode, "survival")
+    assert.equal(s.wave, wave)
+    assert.equal(s.enemies.length, Math.min(10, wave + 2))
+    assert.equal(new Set(s.enemies.map(e => e.id)).size, s.enemies.length)
+    for (const e of s.enemies) {
+      assert.equal(signalWall(e.x, e.y), 0)
+      assert.ok(Math.hypot(e.x - s.x, e.y - s.y) >= 3)
+      e.hp = 0
+    }
+    s.health = 30
+    s.heat = 97
+    s.overheated = true
+    s.pickups.push({ x: 1, y: 1, active: false })
+    s.bolts.push({ x: 3.5, y: 8.5, vx: 1, vy: 0, life: 3 })
+    stepSignal(s, idle, 1 / 60)
+    assert.equal(s.health, 45)
+    assert.equal(s.heat, 0)
+    assert.equal(s.overheated, false)
+    assert.equal(s.bolts.length, 0)
+    assert.equal(s.pickups.length, 2)
+    assert.ok(s.pickups.every(p => p.active))
+    s.phase = "paused"
+    const frozen = structuredClone(s)
+    stepSignal(s, idle, 1 / 60)
+    assert.deepEqual(s, frozen)
+    s.phase = "playing"
+    for (let i = 0; i < 260 && s.wave === wave; i++) stepSignal(s, idle, 1 / 60)
+    assert.equal(s.health, 45)
+    assert.equal(s.phase, "playing")
+  }
+  assert.equal(createSignalState().mode, "campaign")
+})

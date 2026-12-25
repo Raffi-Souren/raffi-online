@@ -21,6 +21,9 @@ export const SIGNAL_MAP = [
 export type SignalPhase = "ready" | "playing" | "paused" | "won" | "lost"
 export interface SignalEnemy {
   elite?: boolean
+  variant?: "ray" | "hopper"
+  travel?: number
+  walking?: boolean
   id: number
   x: number
   y: number
@@ -42,6 +45,7 @@ export interface SignalPickup {
   active: boolean
 }
 export interface SignalState {
+  mode: "campaign" | "survival"
   phase: SignalPhase
   x: number
   y: number
@@ -52,8 +56,10 @@ export interface SignalState {
   cooldown: number
   shot: number
   hurt: number
+  impactFrom?: number
   hit: number
   wave: number
+  attackDelay?: number
   waveDelay: number
   kills: number
   time: number
@@ -75,6 +81,10 @@ export interface SignalInput {
 export const SIGNAL_EXIT = { x: 14.5, y: 1.5 }
 export const SIGNAL_LEVELS = ["Service tunnels", "Relay hall", "Power station", "Dead frequency", "Master transmitter"]
 export const SIGNAL_WAVES = SIGNAL_LEVELS.length
+
+export function signalChargeSeconds(enemy: SignalEnemy) {
+  return enemy.elite || enemy.variant === "hopper" ? 1.1 : 0.9
+}
 
 export function signalWall(x: number, y: number) {
   return Number(SIGNAL_MAP[Math.floor(y)]?.[Math.floor(x)] ?? "1")
@@ -111,8 +121,16 @@ export function signalRay(x: number, y: number, angle: number, maxDistance = 28)
   return { distance: Math.max(0.01, distance), u: hit - Math.floor(hit), side, material: signalWall(mx, my), mx, my }
 }
 
-export function createSignalState(): SignalState {
+function servicePacks() {
+  return [
+    { x: 7.5, y: 10.5, active: true },
+    { x: 15.5, y: 4.5, active: true },
+  ]
+}
+
+export function createSignalState(mode: SignalState["mode"] = "campaign"): SignalState {
   return {
+    mode,
     phase: "ready",
     x: 3.5,
     y: 14.5,
@@ -131,10 +149,7 @@ export function createSignalState(): SignalState {
     moving: false,
     enemies: [],
     bolts: [],
-    pickups: [
-      { x: 7.5, y: 10.5, active: true },
-      { x: 15.5, y: 4.5, active: true },
-    ],
+    pickups: servicePacks(),
     secrets: [
       { x: 1.5, y: 13.5, found: false, name: "Pirate radio tape" },
       { x: 15.5, y: 9.5, found: false, name: "Lost broadcast" },
@@ -151,7 +166,8 @@ function message(s: SignalState, text: string, duration = 2.5) {
 }
 
 export function startSignalWave(s: SignalState) {
-  if (s.wave >= SIGNAL_WAVES) return
+  const survival = s.mode === "survival"
+  if (!survival && s.wave >= SIGNAL_WAVES) return
   s.wave++
   const spawns = [
     [3.5, 8.5],
@@ -162,19 +178,34 @@ export function startSignalWave(s: SignalState) {
     [11.5, 13.5],
     [1.5, 5.5],
   ]
-  s.enemies = spawns.slice(0, s.wave + 2).map(([x, y], id) => ({
+  if (survival) {
+    // Change the approach every wave but never spawn on a camping player.
+    spawns.push([9.5, 15.5], [14.5, 1.5], [5.5, 12.5], [1.5, 1.5], [12.5, 10.5],
+      [15.5, 14.5], [1.5, 14.5], [9.5, 7.5], [8.5, 1.5], [15.5, 7.5])
+    spawns.push(...spawns.splice(0, ((s.wave - 1) * 5) % spawns.length))
+  }
+  const arrivals = survival ? spawns.filter(([x, y]) => Math.hypot(x - s.x, y - s.y) >= 3) : spawns
+  s.enemies = arrivals.slice(0, Math.min(10, s.wave + 2)).map<SignalEnemy>(([x, y], id) => ({
     id: s.wave * 10 + id,
     x,
     y,
     hp: s.wave >= 4 && id % 3 === 0 ? 5 : s.wave >= 3 ? 3 : 2,
     elite: s.wave >= 4 && id % 3 === 0,
+    variant: (s.wave === 2 && id === 0) || (s.wave >= 3 && id === 1) ? "ray"
+      : (s.wave === 3 && id === 0) || (s.wave >= 4 && id === 4) ? "hopper" : undefined,
+    travel: 0,
     charge: 0,
     cooldown: 1.5 + id * 0.3,
     hit: 0,
   }))
   s.waveDelay = 0
+  s.attackDelay = 0
   // The HUD subtitle already names the sector and count; the toast only needs the cue.
-  message(s, s.wave === 1 ? "Signals inbound. Clear the sector." : `Sector ${s.wave}. ${s.enemies.length} signals inbound.`, 3)
+  if (s.wave === 1) message(s, "Amber glow? Shoot to interrupt or dodge sideways.", 3)
+  else if (s.wave === 2) message(s, "Blue rays flank you. Fire when they stop.", 3)
+  else if (s.wave === 3) message(s, "Red hoppers rush in. Sprint sideways to dodge.", 3)
+  else if (s.wave === 4) message(s, "Watch the crowned hunters. They fire three bolts.", 3)
+  else message(s, `${s.enemies.length} alien hunters inbound.`, 3)
 }
 
 export function startSignal(s: SignalState) {
@@ -239,7 +270,7 @@ export function fireSignal(s: SignalState) {
   return true
 }
 
-// One distance field lets every drone find the player through the corridors.
+// One distance field lets every hunter find the player through the corridors.
 function navigation(s: SignalState) {
   const width = SIGNAL_MAP[0].length
   const distances = new Int16Array(width * SIGNAL_MAP.length).fill(-1)
@@ -285,20 +316,25 @@ export function stepSignal(s: SignalState, input: SignalInput, seconds: number) 
 
   const nav = navigation(s),
     width = SIGNAL_MAP[0].length
+  s.attackDelay = Math.max(0, (s.attackDelay ?? 0) - dt)
   for (const enemy of s.enemies) {
     enemy.hit = Math.max(0, enemy.hit - dt)
     if (enemy.hp <= 0) continue
+    enemy.walking = false
+    if (enemy.hit > 0) continue
     enemy.cooldown -= dt
     const dx = s.x - enemy.x,
       dy = s.y - enemy.y,
       distance = Math.hypot(dx, dy)
     const direction = Math.atan2(dy, dx)
     const visible = signalRay(enemy.x, enemy.y, direction).distance > distance - 0.15
-    if (visible && distance < 7 && enemy.cooldown <= 0) {
+    // Stagger first warnings so the whole room can't fire on the same beat.
+    if (visible && distance < 7 && enemy.cooldown <= 0 && (enemy.charge || !s.attackDelay)) {
+      if (!enemy.charge) s.attackDelay = .65
       enemy.charge += dt
-      if (enemy.charge >= (enemy.elite ? 1.1 : 0.9)) {
+      if (enemy.charge >= signalChargeSeconds(enemy)) {
         for (const spread of enemy.elite ? [-0.16, 0, 0.16] : [0]) {
-          const speed = 4 + Math.max(0, s.wave - 3) * 0.35
+          const speed = 4 + Math.max(0, Math.min(8, s.wave) - 3) * 0.35
           s.bolts.push({
             x: enemy.x,
             y: enemy.y,
@@ -308,11 +344,12 @@ export function stepSignal(s: SignalState, input: SignalInput, seconds: number) 
           })
         }
         enemy.charge = 0
-        enemy.cooldown = 2.4 - s.wave * 0.2
+        enemy.cooldown = 2.4 - Math.min(8, s.wave) * 0.2
       }
     } else {
       enemy.charge = 0
-      if (distance > 2.6 || !visible) {
+      const hopper = enemy.variant === "hopper", ray = enemy.variant === "ray"
+      if (distance > (hopper ? 1.95 : 2.6) || !visible) {
         let tx = s.x,
           ty = s.y
         if (!visible) {
@@ -333,9 +370,19 @@ export function stepSignal(s: SignalState, input: SignalInput, seconds: number) 
             }
           }
         }
-        const a = Math.atan2(ty - enemy.y, tx - enemy.x)
-        const speed = 0.9 + Math.max(0, s.wave - 2) * 0.12
+        // Rays cut diagonally into an open lane. Both species follow the
+        // usual path around corners and plant their feet for the entire tell.
+        const flank = ray && visible ? (enemy.id % 2 ? -.64 : .64) : 0
+        const a = Math.atan2(ty - enemy.y, tx - enemy.x) + flank
+        const speed = (0.9 + Math.max(0, Math.min(8, s.wave) - 2) * 0.12) * (hopper && visible ? 1.44 : 1)
+        const x = enemy.x, y = enemy.y
         move(enemy, Math.cos(a) * dt * speed, Math.sin(a) * dt * speed)
+        if (flank && enemy.x === x && enemy.y === y) {
+          move(enemy, Math.cos(direction) * dt * speed, Math.sin(direction) * dt * speed)
+        }
+        const stride = Math.hypot(enemy.x - x, enemy.y - y)
+        enemy.walking = stride > 0
+        enemy.travel = (enemy.travel ?? 0) + stride
       }
     }
   }
@@ -347,6 +394,7 @@ export function stepSignal(s: SignalState, input: SignalInput, seconds: number) 
     if (bolt.life > 0 && Math.hypot(bolt.x - s.x, bolt.y - s.y) < 0.32) {
       s.health = Math.max(0, s.health - 14)
       s.hurt = 0.3
+      s.impactFrom = Math.atan2(-bolt.vy, -bolt.vx)
       bolt.life = 0
       if (s.health <= 0) {
         s.phase = "lost"
@@ -375,10 +423,19 @@ export function stepSignal(s: SignalState, input: SignalInput, seconds: number) 
     }
   }
   if (s.enemies.every((e) => e.hp <= 0)) {
-    if (s.wave < SIGNAL_WAVES) {
+    if (s.mode === "survival" || s.wave < SIGNAL_WAVES) {
       if (!s.waveDelay) {
-        s.waveDelay = 3
-        message(s, "Sector clear. Next signal in 3…")
+        if (s.mode === "survival") {
+          s.waveDelay = 4
+          s.heat = 0
+          s.overheated = false
+          s.bolts.length = 0
+          s.pickups = servicePacks()
+          message(s, "Coil cooled. Service packs refilled.", 4)
+        } else {
+          s.waveDelay = 3
+          message(s, "Sector clear. Next wave in 3…")
+        }
         s.health = Math.min(100, s.health + 15)
       }
       s.waveDelay -= dt

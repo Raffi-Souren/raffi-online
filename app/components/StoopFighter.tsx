@@ -1,0 +1,284 @@
+"use client"
+
+import { useCallback, useEffect, useRef, useState, type PointerEvent } from "react"
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Pause, Volume2, VolumeX, X } from "lucide-react"
+import { useTouchControls } from "@/components/ui/useTouchControls"
+import { readGameStorage, writeGameStorage } from "@/lib/game-utils"
+import { advanceStoop, createStoop, stepStoop, STOOP_IDLE, STOOP_CAST, type StoopInput } from "@/lib/stoop-fighter-engine"
+import { createStoopScene, VENUES } from "@/lib/stoop-fighter-scene"
+import { createRingView } from "@/lib/stoop-ring"
+import { createStoopSound } from "@/lib/stoop-sound"
+import portraits from "./stoop-lineup.webp"
+import styles from "./StoopFighter.module.css"
+
+type Action = keyof StoopInput
+type Panel = "ready" | "playing" | "paused" | "result"
+const keys: Record<string, Action> = {
+  a: "left", d: "right", w: "up", s: "down",
+  arrowleft: "left", arrowright: "right", arrowup: "up", arrowdown: "down",
+  j: "punch", k: "kick", l: "guard",
+}
+const directions = [
+  ["left", "Left", ChevronLeft], ["up", "Jump", ChevronUp],
+  ["down", "Crouch", ChevronDown], ["right", "Right", ChevronRight],
+] as const
+const attacks = [["punch","Punch"],["kick","Kick"],["guard","Guard"]] as const
+const soundKey = "raffi-stoop-sound-v1"
+
+export default function StoopFighter({ active = true, onClose }: { active?: boolean; onClose: () => void }) {
+  const touch = useTouchControls()
+  const canvas = useRef<HTMLCanvasElement>(null)
+  const stage = useRef<HTMLCanvasElement>(null)
+  const view = useRef<ReturnType<typeof createRingView>>(null)
+  const [fallback, setFallback] = useState(false)
+  const primary = useRef<HTMLButtonElement>(null)
+  const [match, setMatch] = useState(() => createStoop())
+  const choose = useCallback((index: number) => {
+    setMatch(createStoop(index))
+    setPhase("intro")
+  }, [])
+  const [panel, show] = useState<Panel>("ready")
+  const [phase, setPhase] = useState(match.phase)
+  const [muted, setMuted] = useState(false)
+  const sound = useRef<ReturnType<typeof createStoopSound> | null>(null)
+  const inputs = useRef(new Map<string | number, Action>())
+  // Even a tap that starts and ends between two display frames gets a tick.
+  const taps = useRef(new Set<Action>())
+  const live = useRef(false)
+  const change = useCallback((next: Panel) => {
+    live.current = next === "playing"
+    inputs.current.clear()
+    taps.current.clear()
+    if (!live.current) sound.current?.mute(true)
+    show(next)
+  }, [])
+
+  const pause = useCallback(() => {
+    if (live.current) change("paused")
+  }, [change])
+
+  useEffect(() => {
+    const target = stage.current
+    if (!target || fallback) return
+    // An embedded phone can already have the city and bar in GPU memory.
+    // Lose only the 3D view if the device refuses another context.
+    const lost = () => { setFallback(true); pause() }
+    target.addEventListener("webglcontextlost", lost)
+    try { view.current = createRingView(target) } catch { view.current = null }
+    if (!view.current) setFallback(true)
+    return () => {
+      target.removeEventListener("webglcontextlost", lost)
+      view.current?.dispose()
+      view.current = null
+    }
+  }, [fallback, pause])
+
+  useEffect(() => {
+    const audio = createStoopSound()
+    sound.current = audio
+    setMuted(readGameStorage(soundKey) === "off")
+    return () => { audio.dispose(); sound.current = null }
+  }, [])
+  useEffect(() => {
+    if (!active) pause()
+    else if (panel === "playing") canvas.current?.focus({ preventScroll: true })
+    else primary.current?.focus({ preventScroll: true })
+  }, [active, panel, pause])
+
+  function go() {
+    if (!active) return
+    if (panel === "result") advanceStoop(match)
+    sound.current?.mute(muted)
+    if (!muted) sound.current?.unlock()
+    setPhase(match.phase)
+    change("playing")
+  }
+
+  function flipMute() {
+    setMuted(!muted)
+    writeGameStorage(soundKey, muted ? "on" : "off")
+    sound.current?.mute(!muted)
+    if (muted && live.current) sound.current?.unlock()
+  }
+
+  useEffect(() => {
+    if (!active || !canvas.current) return
+    const overlay = createStoopScene(canvas.current)
+    function draw(state = match) {
+      const projection = view.current ? { impact: view.current.paint(state,panel === "ready") } : undefined
+      overlay(state, panel === "ready", projection)
+    }
+    draw()
+    if (panel === "ready" && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      // Animate the selection preview at half rate, off the combat clock.
+      let id = 0, previous = 0
+      const preview = (now: number) => {
+        if (now - previous >= 1000/30 && !document.hidden) {
+          draw({ ...match, frame: Math.floor(now*.06) })
+          previous = now
+        }
+        id = requestAnimationFrame(preview)
+      }
+      id = requestAnimationFrame(preview)
+      return () => cancelAnimationFrame(id)
+    }
+    // Settle the last hit on the mat after the clock stops. Never advance
+    // combat or carry this visual pose into the next round.
+    if (panel === "result" && (!match.player.hp || !match.cpu.hp)) {
+      const start = performance.now()
+      let finalFrame = 0
+      const land = (now: number) => {
+        const t = Math.min(12,Math.max(0,(now-start)*.06))
+        const drop = (f: typeof match.player) => f.hp ? f : { ...f, actionFrame:t, height:f.height*(1-t/12) }
+        draw({ ...match, player:drop(match.player), cpu:drop(match.cpu), impact:null })
+        if (t < 12) finalFrame = requestAnimationFrame(land)
+      }
+      finalFrame = requestAnimationFrame(land)
+      return () => cancelAnimationFrame(finalFrame)
+    }
+    if (panel !== "playing") return
+    let last = performance.now(), debt = 0, frame = 0
+    const tick = (now: number) => {
+      if (!live.current) return
+      debt += Math.min(.1, (now - last)/1000)
+      last = now
+      while (debt >= 1/60) {
+        const input = { ...STOOP_IDLE }
+        inputs.current.forEach(a => { input[a] = true })
+        taps.current.forEach(a => { input[a] = true })
+        taps.current.clear()
+        const before = match.phase
+        stepStoop(match, input)
+        sound.current?.update(match)
+        debt -= 1/60
+        if (before !== match.phase) {
+          setPhase(match.phase)
+          if (match.phase !== "fight") {
+            change("result")
+            return
+          }
+        }
+      }
+      draw()
+      frame = requestAnimationFrame(tick)
+    }
+    frame = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(frame)
+  }, [active, panel, match, change, fallback])
+
+  useEffect(() => {
+    if (!active) return
+    const down = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return
+      const key = e.key.toLowerCase()
+      if (panel === "ready" && ["arrowleft","arrowright","arrowup","arrowdown"].includes(key)) {
+        e.preventDefault()
+        if (e.repeat) return
+        const offset = key === "arrowleft" ? -1 : key === "arrowright" ? 1 : key === "arrowup" ? -4 : 4
+        choose((match.pick+offset+STOOP_CAST.length)%STOOP_CAST.length)
+        primary.current?.focus({ preventScroll: true })
+      } else if (key === "escape" || key === "p") {
+        e.preventDefault()
+        e.stopPropagation()
+        if (!e.repeat) {
+          if (live.current) pause()
+          else if (key === "escape") onClose()
+          else if (panel === "paused") primary.current?.click()
+        }
+      } else if (live.current && keys[key]) {
+        e.preventDefault()
+        if (!e.repeat) {
+          inputs.current.set(key,keys[key])
+          taps.current.add(keys[key])
+        }
+      }
+    }
+    const up = (e: KeyboardEvent) => inputs.current.delete(e.key.toLowerCase())
+    const hidden = () => { if (document.hidden) pause() }
+    window.addEventListener("keydown",down,true)
+    window.addEventListener("keyup",up)
+    window.addEventListener("blur",pause)
+    document.addEventListener("visibilitychange",hidden)
+    return () => {
+      window.removeEventListener("keydown",down,true)
+      window.removeEventListener("keyup",up)
+      window.removeEventListener("blur",pause)
+      document.removeEventListener("visibilitychange",hidden)
+    }
+  }, [active, panel, pause, onClose, choose, match.pick])
+
+  function pad(action: Action) {
+    const release = (e: PointerEvent<HTMLButtonElement>) => { inputs.current.delete(e.pointerId) }
+    return {
+      "data-pad": action,
+      onPointerDown(e: PointerEvent<HTMLButtonElement>) {
+        e.preventDefault()
+        e.currentTarget.setPointerCapture(e.pointerId)
+        inputs.current.set(e.pointerId,action)
+        taps.current.add(action)
+      },
+      onPointerMove(e: PointerEvent<HTMLButtonElement>) {
+        if (!inputs.current.has(e.pointerId)) return
+        const target = document.elementFromPoint(e.clientX,e.clientY)?.closest<HTMLElement>("[data-pad]")
+        const next = target?.dataset.pad as Action | undefined
+        if (next && next !== inputs.current.get(e.pointerId)) {
+          inputs.current.set(e.pointerId,next)
+          taps.current.add(next)
+        }
+      },
+      onPointerUp: release, onLostPointerCapture: release, onPointerCancel: release,
+      onClick(e: React.MouseEvent) { if (e.detail === 0) taps.current.add(action) },
+    }
+  }
+  const started = panel === "playing"
+  const player = STOOP_CAST[match.pick]
+  const rival = STOOP_CAST[match.rival]
+  const title = panel === "paused" ? "Paused"
+    : phase === "won" ? "Block champion!" : phase === "lost" ? "Match lost" : phase === "match" ? "Match won" : match.prompt
+  const button = panel === "ready" ? "Fight" : panel === "paused" ? "Resume" : phase === "lost" ? "Rematch"
+    : phase === "won" ? "New ladder" : phase === "match" ? "Next fighter" : "Next round"
+
+  return <section role="dialog" aria-modal="true" aria-label="Stoop Fighter" data-stoop-phase={started ? phase : panel} data-view={fallback ? "illustrated" : "3d"}
+    data-pick={player.name} className={styles.cabinet}>
+    <div className={styles.top}>
+      <span>{panel === "ready" ? "Stoop Fighter / Pick your fighter" : `${match.stage+1}/4 · ${VENUES[match.stage]}`}</span>
+      <button onClick={flipMute} aria-label={muted ? "Turn fight sound on" : "Mute fight"}>{muted ? <VolumeX/> : <Volume2/>}</button>
+      {started ? <button onClick={pause} aria-label="Pause fight"><Pause/></button>
+        : <button onClick={onClose} aria-label="Leave fight"><X/></button>}
+    </div>
+    <div className={styles.arena}>
+      {!fallback && <canvas ref={stage} width={960} height={540} aria-hidden="true" />}
+      <canvas ref={canvas} tabIndex={-1} width={1280} height={720} aria-label={`${player.name} versus ${rival.name}`}/>
+    </div>
+    {panel === "ready" ? <div className={styles.select}>
+      <div className={styles.roster} role="group" aria-label="Choose your fighter">
+        {STOOP_CAST.map(({name}, i) =>
+          <button key={name} aria-pressed={match.pick === i} onClick={()=>choose(i)}
+            style={{ backgroundImage:`url(${portraits.src})`, backgroundPosition:`${i%4*100/3}% ${Math.floor(i/4)*50}%` }}>
+            <span>{name}</span>
+          </button>)}
+      </div>
+      <div className={styles.selection}>
+        <div aria-live="polite"><strong>{player.name}</strong><br/>{player.perk}</div>
+        <button ref={primary} onClick={go}>Fight</button>
+      </div>
+      <div className={styles.hint}>{touch ? "Punch → Kick → Punch to juggle · Hold ↓ for lows" : "Arrows move · J punch · K kick · L guard · P pause"}</div>
+    </div> : !started ? <div className={styles.menu}>
+      <div className={styles.rules}>
+        <h2 aria-live="polite">{title}</h2>
+        <b>{match.score} pts · {rival.name} · {rival.style}</b>
+        <p>{panel === "result" ? rival.tip : touch ? "Punch → Kick → Punch to juggle. Hold Guard and tap ↑ to sidestep. Double-tap away to dash back. Hold ↓ for lows." :
+          "Arrows move. J punch · K kick · L guard · P pause. J → K → J to juggle. L + ↑ to sidestep. Double-tap away to dash back."}</p>
+      </div>
+      <button ref={primary} onClick={go}>{button}</button>
+      {(phase === "lost" || phase === "won") && <button onClick={() => { choose(match.pick); change("ready") }}>Change fighter</button>}
+    </div> : touch ? <div className={styles.pad} onContextMenu={e => e.preventDefault()}>
+      <div className={styles.directions}>
+        {directions.map(([action,label,Icon]) => <button key={action} {...pad(action)} aria-label={label}><Icon/></button>)}
+      </div>
+      <div className={styles.actions}>
+        {attacks.map(([action,label]) => <button key={action} {...pad(action)}>{label}</button>)}
+      </div>
+    </div> : <div className={styles.keys}>Move ← → · Jump ↑ · Low ↓ · J Punch · K Kick · L Guard</div>}
+  </section>
+}

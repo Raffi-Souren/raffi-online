@@ -9,7 +9,9 @@
   color: #fff8e7;
   --strip: 48px;
 }
-.room iframe, .loading {
+/* Keep the paused iframe sized, with its controls out of tab order. */
+.room[aria-hidden="true"] { visibility: hidden; }
+.room iframe, .room .loading {
   position: absolute;
   inset: 0 0 var(--strip);
   width: 100%;
@@ -17,6 +19,8 @@
   border: 0;
 }
 .loading {
+  position: absolute;
+  inset: 0;
   background: radial-gradient(ellipse at 50% 65%, #472018, #14141c 65%);
   display: grid;
   place-items: center;
@@ -26,7 +30,7 @@
   font-weight: 700;
 }
 .loading small { color: #fff8e7; font-size: 13px; font-weight: 400; }
-.room button {
+.room button, .loading button {
   pointer-events: auto;
   min-height: 44px;
   min-width: 44px;
@@ -116,6 +120,20 @@
   scrollbar-width: thin;
   overscroll-behavior: contain;
 }
+.extras {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.extras button {
+  background: #2f2541;
+  border-radius: 12px;
+  color: #f0ceff;
+  padding-inline: 4px;
+}
+.extras button:first-child { background: #142f46; color: #98e7fb; }
+.extras svg { flex: none; }
 .directory header { margin-bottom: 16px; }
 .directory h2 { font-size: clamp(21px, 5cqw, 36px); font-weight: 800; }
 .directory p { margin-block: 6px 12px; color: #c9c1ba; font-size: 14px; }

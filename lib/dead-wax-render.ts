@@ -8,6 +8,7 @@ import {
   DW_H,
   DW_W,
   dwAlive,
+  dwCoffeeHint,
   dwRecordsFound,
   type DwBackdrop,
   type DwEnemy,
@@ -113,12 +114,17 @@ function rain(ctx: Ctx, time: number, density: number, top = 10, bottom = DW_FLO
 /** Raf: backwards cap, round glasses, beard, cord overshirt. */
 function drawHero(ctx: Ctx, s: DwState, x: number) {
   const f = s.facing
+  const feet = DW_FLOOR - Math.round(s.lift)
+  if (s.rise) {
+    const radius = 5 - Math.min(3, Math.floor(s.lift / 7))
+    px(ctx, x - radius, DW_FLOOR + 1, radius * 2 + 1, 1, P0)
+  }
   const flip = (dx: number, w = 1) => (f > 0 ? x + dx : x - dx - w + 1)
   const part = (dx: number, y: number, w: number, h: number, c: string) => px(ctx, flip(dx, w), y, w, h, c)
   const hurt = s.hurt > 0 && Math.floor(s.time * 30) % 2 === 0
   const coat = hurt ? P3 : P2
   if (s.posture === "dive" || s.posture === "prone" || s.phase === "dying" || s.phase === "lost") {
-    const y = s.posture === "dive" ? DW_FLOOR - 11 : DW_FLOOR - 6
+    const y = s.posture === "dive" ? feet - 11 : feet - 6
     // Laid out flat: head first in the direction of travel.
     part(3, y, 4, 2, P1) // legs
     part(-7, y + 1, 4, 2, P1)
@@ -132,8 +138,8 @@ function drawHero(ctx: Ctx, s: DwState, x: number) {
     return
   }
   const crouch = s.posture === "crouch"
-  const top = DW_FLOOR - (crouch ? 14 : 22)
-  const walking = !crouch && Math.floor(s.time * 8) % 2 === 0 && s.messageTime >= 0
+  const top = feet - (crouch ? 14 : 22)
+  const step = Math.round(2 * Math.sin(s.stride * Math.PI / 6))
   // Cap worn backwards: the brim points behind.
   part(-2, top, 5, 2, P0)
   part(-4, top + 1, 2, 1, P0)
@@ -148,16 +154,40 @@ function drawHero(ctx: Ctx, s: DwState, x: number) {
   const body = crouch ? 5 : 8
   part(-3, top + 7, 6, body, coat)
   part(-3, top + 7, 1, body, P1)
+  part(1, top + 7, 1, body - 1, P3)
   part(3, top + 9, 4, 2, coat)
   part(7, top + 8, 3, 2, P0)
+  part(7, top + 8, 3, 1, P2)
   if (s.cooldown > 0.14) part(10, top + 8, 2, 1, P3)
   // Jeans.
   const legs = top + 7 + body
   if (crouch) {
     part(-3, legs, 7, 2, P1)
+    part(-3 - Math.abs(step), feet - 1, 4, 1, P0)
+    part(2, feet - 1, 3, 1, P0)
+  } else if (s.rise) {
+    // Tuck the front knee up, extending both shoes for the landing.
+    const knee = s.rise > 0 ? legs : legs + 2
+    part(-3, legs, 2, 4, P0)
+    part(-3, legs, 1, 4, P2)
+    part(-5, legs + 3, 4, 2, P0)
+    part(-5, legs + 3, 3, 1, P2)
+    part(-6, legs + 4, 3, 2, P3)
+    part(0, legs, 2, knee - legs + 2, P1)
+    part(0, knee, 4, 2, P1)
+    part(0, knee, 4, 1, P2)
+    part(2, knee + 2, 2, 2, P0)
+    part(3, knee, 1, 4, P2)
+    part(2, knee + 4, 4, 1, P3)
   } else {
-    part(walking ? -3 : -2, legs, 2, DW_FLOOR - legs, P1)
-    part(walking ? 1 : 0, legs, 2, DW_FLOOR - legs, P1)
+    for (const side of [-1, 1]) {
+      const dx = side < 0 ? -3 : 0
+      part(dx, legs, 3, 4, P0)
+      part(dx, legs, 1, 4, P2)
+      part(dx + side * Math.round(step / 2), legs + 3, 2, 2, P2)
+      part(dx + side * step, legs + 5, 2, 1, P2)
+      part(dx + side * step, feet - 1, 3, 1, P3)
+    }
   }
 }
 
@@ -331,10 +361,19 @@ function drawLevel(ctx: Ctx, s: DwState) {
   for (const cup of s.coffee) {
     if (cup.taken) continue
     const x = Math.round(cup.x - cam)
-    px(ctx, x - 2, DW_FLOOR - 6, 5, 6, P3)
-    px(ctx, x - 2, DW_FLOOR - 4, 5, 2, P2)
-    px(ctx, x + 3, DW_FLOOR - 5, 1, 2, P3)
-    px(ctx, x - 1 + (Math.floor(s.time * 3) % 2), DW_FLOOR - 9, 1, 2, P2)
+    // Diner mug, lit handle, steam and the same + as the health gauge.
+    const y = DW_FLOOR - 9
+    px(ctx, x - 5, y, 11, 9, P0)
+    px(ctx, x + 4, y + 2, 4, 5, P3)
+    px(ctx, x + 4, y + 3, 3, 3, P0)
+    px(ctx, x - 4, y + 1, 9, 6, P3)
+    px(ctx, x - 3, y + 7, 7, 1, P2)
+    px(ctx, x - 5, y, 11, 1, P3)
+    dwText(ctx, "+", x - 1, y + 1, P0)
+    for (let i = 0; i < 3; i++) {
+      const age = (s.time * 8 + i * 3) % 8
+      px(ctx, x - 2 + i * 2 + Math.sin(age), y - 2 - age, 1, 2, age > 5 ? P2 : P3)
+    }
   }
   if (!s.record.found) {
     const x = Math.round(s.record.x - cam),
@@ -530,6 +569,13 @@ export function renderDeadWax(ctx: Ctx, s: DwState) {
     px(ctx, 0, 11, 1, DW_H - 11, P2)
     px(ctx, DW_W - 1, 11, 1, DW_H - 11, P2)
     dwText(ctx, "33", 3, 13, P2)
+  }
+  const coffee = dwCoffeeHint(s)
+  if (coffee) {
+    const w = dwTextWidth(coffee)
+    const left = Math.floor((DW_W - w) / 2) - 4
+    px(ctx, left, DW_H - 15, w + 8, 11, s.coffeeTime ? P3 : P0)
+    centered(ctx, coffee, DW_H - 12, s.coffeeTime ? P0 : P3)
   }
   const chapter = DW_CHAPTERS[s.chapter]
   if (s.phase === "cleared") card(ctx, [[`${chapter.title} CLEARED`, P3], [`SCORE ${s.score}`, P2], [`LOST 45S ${dwRecordsFound(s)}/4`, P2]])

@@ -34,7 +34,8 @@ import {
   type SprintState,
   type SprintVerdict,
 } from "../../lib/kart-race"
-import { createKartScene, createSprintScene, trackBend } from "../../lib/kart-scene"
+import { BOROUGHS, cupStandings, finishOrder } from "../../lib/borough-cup-engine"
+import { createKartScene, createSprintScene } from "../../lib/kart-scene"
 import { createKartSound, readSprintSoundMuted, storeSprintSoundMuted, type KartSound } from "../../lib/kart-sound"
 import { TESS_CRATE } from "@/public/world/game/last-record-core"
 import { FEATURED_RAFS_CRATE } from "@/data/audio-library"
@@ -44,7 +45,7 @@ import GameJoystick from "../../components/ui/GameJoystick"
 import GameControlChoice, { useGameControlMode } from "../../components/ui/GameControlChoice"
 import { useTouchControls } from "../../components/ui/useTouchControls"
 
-type Mode = "sprint" | "circuit"
+type Mode = "sprint" | "circuit" | "cup"
 type Control = "left" | "right" | "throttle" | "brake" | "drift"
 const KEY_CONTROLS: Record<string, Control> = {
   arrowleft: "left",
@@ -233,6 +234,10 @@ export default function KartGame({ challenge = null, onResult, onExit }: KartGam
   const sideControls = landscape && touch
   const hostRef = useRef<HTMLDivElement>(null)
   const [mode, setMode] = useState<Mode>("sprint")
+  // Commit a result only on Next. Restarting a round cannot bank points twice.
+  const [history, setHistory] = useState<number[][]>([])
+  const round = history.length
+  const course = mode === "cup" ? BOROUGHS[round] : null
   const modeRef = useRef<Mode>("sprint")
   modeRef.current = mode
   const circuitRef = useRef(createRace())
@@ -255,6 +260,7 @@ export default function KartGame({ challenge = null, onResult, onExit }: KartGam
     speed: 0,
     time: "0:00.00",
     meter: raceMeter(circuitRef.current),
+    drop: false, launch: false, hits: 0,
     countdown: 3,
   })
   const [map, setMap] = useState({ points: "", x: 50, y: 86, rivals: [] as { x: number; y: number }[] })
@@ -330,11 +336,11 @@ export default function KartGame({ challenge = null, onResult, onExit }: KartGam
       setCallout(null)
       setSplit(null)
     } else {
-      circuitRef.current = createRace()
+      circuitRef.current = createRace(modeRef.current === "cup" ? round : undefined)
       circuitRef.current.status = "countdown"
     }
     setStatus("countdown")
-  }, [clearControls])
+  }, [clearControls, round])
 
   const resume = useCallback(() => {
     clearControls()
@@ -343,9 +349,25 @@ export default function KartGame({ challenge = null, onResult, onExit }: KartGam
     setStatus(resumeStatus.current)
   }, [clearControls, currentRace])
 
+  function advanceCup() {
+    const race = circuitRef.current
+    if (!race.cup || race.status !== "finished") return
+    const next = round + 1 === BOROUGHS.length ? [] : [...history, finishOrder(race.distance, race.rivals)]
+    clearControls()
+    circuitRef.current = createRace(next.length)
+    setHistory(next)
+    setStatus("ready")
+  }
+
+  function dropBass() {
+    const race = circuitRef.current
+    if (activeRef.current && race.status === "racing" && race.cup?.held) race.cup.use = true
+  }
+
   const switchMode = useCallback((next: Mode) => {
     clearControls()
-    circuitRef.current = createRace()
+    setHistory([])
+    circuitRef.current = createRace(next === "cup" ? 0 : undefined)
     sprintRef.current = createSprint()
     setFinish(null)
     setCallout(null)
@@ -409,7 +431,7 @@ export default function KartGame({ challenge = null, onResult, onExit }: KartGam
     let sprintScene: ReturnType<typeof createSprintScene> | null = null
     try {
       if (sprintMode) sprintScene = createSprintScene(host)
-      else circuitScene = createKartScene(host)
+      else circuitScene = createKartScene(host, mode === "cup" ? round : undefined)
     } catch {
       setError(true)
       return
@@ -568,9 +590,10 @@ export default function KartGame({ challenge = null, onResult, onExit }: KartGam
       } else if (circuitScene) {
         const race = circuitRef.current
         if (activeRef.current) {
-          stepRace(race, { ...input, bend: trackBend(race.distance) }, dt)
+          stepRace(race, { ...input, bend: circuitScene.bend(race.distance) }, dt, circuitScene.bend)
           circuitScene.render(race, dt, steer)
         }
+        soundRef.current?.update(race, activeRef.current)
         const changedStatus = race.status !== previousStatus
         if (changedStatus) {
           setStatus(race.status)
@@ -579,7 +602,7 @@ export default function KartGame({ challenge = null, onResult, onExit }: KartGam
         if (race.status === "finished" && !savedFinish) {
           savedFinish = true
           clearControls()
-          setBest((previous) => {
+          if (!race.cup) setBest((previous) => {
             const next = previous === null ? race.elapsed : Math.min(previous, race.elapsed)
             try {
               localStorage.setItem(CIRCUIT_BEST_KEY, String(next))
@@ -599,6 +622,7 @@ export default function KartGame({ challenge = null, onResult, onExit }: KartGam
             speed: Math.round(race.speed * 2.4),
             time: formatRaceTime(race.elapsed),
             meter: raceMeter(race),
+            drop: !!race.cup?.held, launch: !!race.cup?.launch, hits: race.cup?.pulse ? race.cup.hits : 0,
             countdown: Math.max(1, Math.ceil(race.countdown)),
           })
           const point = circuitScene.mapPosition(race.distance)
@@ -633,6 +657,8 @@ export default function KartGame({ challenge = null, onResult, onExit }: KartGam
         event.preventDefault()
         if (race.status === "paused") resume()
         else pause()
+      } else if (key === "e" && !event.repeat && mode === "cup") {
+        dropBass()
       } else if (key === "r" && !event.repeat) {
         start()
       } else if (KEY_CONTROLS[key] && (race.status === "racing" || race.status === "countdown")) {
@@ -676,9 +702,13 @@ export default function KartGame({ challenge = null, onResult, onExit }: KartGam
       circuitScene?.dispose()
       sprintScene?.dispose()
     }
-  }, [mode, clearControls, pause, resume, start])
+  }, [mode, round, clearControls, pause, resume, start])
 
   const sprint = mode === "sprint"
+  const ended = course && status === "finished"
+  const board = ended ? cupStandings([...history, finishOrder(circuitRef.current.distance, circuitRef.current.rivals)]) : []
+  const cupPlace = board.findIndex(row => !row.index) + 1
+  const nextCourse = BOROUGHS[round + 1]
   const touchButton = (control: Control, label: string, icon: ReactNode, accent = false) => (
     <button
       type="button"
@@ -787,6 +817,7 @@ export default function KartGame({ challenge = null, onResult, onExit }: KartGam
       aria-label={sprint ? "Borough Grand Prix waterfront sprint" : "Borough Grand Prix racing game"}
       data-game="borough-gp"
       data-mode={mode}
+      data-round={course ? round + 1 : undefined}
       data-phase={status}
       data-player-lane={(sprint ? sprintHud.lane : hud.lane).toFixed(3)}
       data-player-speed={sprint ? sprintHud.speed : hud.speed}
@@ -831,11 +862,10 @@ export default function KartGame({ challenge = null, onResult, onExit }: KartGam
           Borough Grand Prix{" "}
           <span className="hidden sm:inline" style={{ fontWeight: 400, fontSize: 12 }}>
             {" "}
-            / {sprint ? (challenge && stakeRecord ? `for ${stakeRecord.title}` : "waterfront sprint") : "East River circuit"}
+            / {sprint ? (challenge && stakeRecord ? `for ${stakeRecord.title}` : "waterfront sprint") : course ? course.name : "East River circuit"}
           </span>
         </span>
         <div style={{ display: "flex", gap: 6, flexShrink: 0 }}>
-          {sprint && (
             <button
               type="button"
               onClick={toggleSound}
@@ -846,7 +876,6 @@ export default function KartGame({ challenge = null, onResult, onExit }: KartGam
             >
               {muted ? <VolumeX size={16} /> : <Volume2 size={16} />}
             </button>
-          )}
           <button
             type="button"
             onClick={status === "paused" ? resume : pause}
@@ -1024,7 +1053,7 @@ export default function KartGame({ challenge = null, onResult, onExit }: KartGam
               <strong style={{ fontSize: 34, fontStyle: "italic", lineHeight: 1 }}>{hud.speed}</strong>
               <span style={{ fontSize: 11 }}> km/h</span>
               <div style={{ marginTop: 3, fontWeight: 800, fontSize: 12, color: hud.meter.color }}>
-                {hud.meter.label}
+                {hud.hits ? `Drop ×${hud.hits}` : hud.meter.label}
               </div>
               <div
                 role="meter"
@@ -1052,6 +1081,11 @@ export default function KartGame({ challenge = null, onResult, onExit }: KartGam
               </div>
             </div>
 
+            {course && status === "racing" && hud.drop && (
+              <button onClick={dropBass} type="button" style={{ ...darkButton, position: "absolute", top: 66, right: 12, minHeight: 44, color: "#fff", background: "#81206a", border: "2px solid #ffabef", touchAction: "manipulation" }}>
+                {touch ? "Bass drop" : "E · Bass drop"}
+              </button>
+            )}
             {status === "countdown" && (
               <div
                 role="status"
@@ -1067,7 +1101,7 @@ export default function KartGame({ challenge = null, onResult, onExit }: KartGam
                 }}
               >
                 <strong style={{ fontSize: 92, lineHeight: 1 }}>{hud.countdown}</strong>
-                <span style={{ fontWeight: 700, marginTop: 12 }}>Hold the gas. Follow the blue arrows.</span>
+                <span style={{ fontWeight: 700, marginTop: 12 }}>{course ? hud.launch ? "Launch ready!" : "Hit the gas on 1" : "Hold the gas. Follow the blue arrows."}</span>
               </div>
             )}
           </>
@@ -1148,6 +1182,9 @@ export default function KartGame({ challenge = null, onResult, onExit }: KartGam
                     <button type="button" autoFocus onClick={start} style={primaryButton} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-orange-400">
                       <RotateCcw size={17} /> {finish.won ? "Race again" : "Rematch"}
                     </button>
+                    <button type="button" onClick={() => switchMode("cup")} style={{ ...darkButton, minHeight: 48, borderColor: ORANGE }}>
+                      <Flag size={16} /> Five Borough Cup
+                    </button>
                     {onExit && (
                       <button type="button" onClick={onExit} style={{ ...darkButton, minHeight: 48 }} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-400">
                         <MapPin size={16} /> Back to the block
@@ -1182,6 +1219,9 @@ export default function KartGame({ challenge = null, onResult, onExit }: KartGam
                   <div style={{ display: "flex", gap: 8, justifyContent: "center", flexWrap: "wrap" }}>
                     <button type="button" autoFocus onClick={start} style={primaryButton} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-orange-400">
                       <Play size={17} fill="currentColor" /> {challenge ? "Race Tess" : "Start"}
+                    </button>
+                    <button type="button" onClick={() => switchMode("cup")} style={{ ...darkButton, minHeight: 48, borderColor: ORANGE }}>
+                      <Flag size={16} /> Five Borough Cup
                     </button>
                     {onExit && (
                       <button type="button" onClick={onExit} style={{ ...darkButton, minHeight: 48 }} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-400">
@@ -1238,7 +1278,12 @@ export default function KartGame({ challenge = null, onResult, onExit }: KartGam
                   padding: "clamp(12px, min(3vw, 3vh), 26px) clamp(14px, 3vw, 26px) 0",
                 }}
               >
-                {!landscape && <Flag size={25} style={{ margin: "0 auto 8px", color: "#bd654b" }} />}
+                {course && (
+                  <div style={{ display: "flex", justifyContent: "center", alignItems: "center", gap: 5, marginBottom: 8 }}>
+                    {BOROUGHS.map((b, i) => <span key={b.tag} style={{ padding: "4px 8px", borderRadius: 12, color: "white", fontSize: 12, fontWeight: 900, background: i <= round ? b.accent : "#61707b", outline: i === round ? "2px solid #1c3140" : undefined, outlineOffset: 1 }}>{b.tag}</span>)}
+                  </div>
+                )}
+                {!course && !landscape && <Flag size={25} style={{ margin: "0 auto 8px", color: "#bd654b" }} />}
                 <h2
                   style={{
                     fontWeight: 900,
@@ -1249,7 +1294,8 @@ export default function KartGame({ challenge = null, onResult, onExit }: KartGam
                   }}
                 >
                   {status === "ready"
-                    ? "Take the long way home."
+                    ? course ? course.course : "Take the long way home."
+                    : ended && !nextCourse ? cupPlace === 1 ? "Cup champion!" : `Cup finish · #${cupPlace}`
                     : status === "paused"
                       ? "Pit stop."
                       : hud.position === 1
@@ -1258,7 +1304,7 @@ export default function KartGame({ challenge = null, onResult, onExit }: KartGam
                 </h2>
                 <p style={{ fontSize: 13, lineHeight: 1.5, margin: "0 0 14px" }}>
                   {status === "ready"
-                    ? "Three laps along the waterfront. Five rivals. A trunk full of records."
+                    ? course ? `${course.name} · 3 laps · 5 rivals. ${course.tip}` : "Three laps along the waterfront. Five rivals. A trunk full of records."
                     : status === "paused"
                       ? "Your race is right where you left it."
                       : `${formatRaceTime(circuitRef.current.elapsed)} · Records ${circuitRef.current.pickups} · Slingshots ${circuitRef.current.slingshots}`}
@@ -1283,10 +1329,26 @@ export default function KartGame({ challenge = null, onResult, onExit }: KartGam
                     <div>
                       <strong>{touch ? "Drift" : "Shift"} + steer</strong> to drift. Release for a boost.
                     </div>
-                    <div>Pick up gold record crates for extra speed.</div>
+                    {course ? (
+                      <>
+                        <div>Steer back into a slide to charge faster.</div>
+                        <div>Gold boosts. Pink stores a <strong style={{ color: "#922277" }}>bass drop</strong>. {touch ? "Tap it" : "Hit E"} to slow racers ahead.</div>
+                      </>
+                    ) : <div>Pick up gold record crates for extra speed.</div>}
                     <div style={{ color: "#496071" }}>
                       {touch ? "Pause to switch controls." : "P pauses. R restarts."}
                     </div>
+                  </div>
+                )}
+                {ended && (
+                  <div style={{ textAlign: "left", background: "#e6eadd", padding: "8px 12px", borderRadius: 6, marginBottom: 10, fontSize: 13 }}>
+                    <strong>Five Borough Cup · {round + 1}/5</strong>
+                    {board.map(({ index, points }, place) => (
+                      <div key={index} style={{ display: "flex", justifyContent: "space-between", padding: "2px 0", fontWeight: index ? 500 : 900, color: index ? "#324652" : "#9d2c19" }}>
+                        <span>{place + 1}. {index ? circuitRef.current.rivals[index - 1].name : "You"}</span>
+                        <span>{points} pts</span>
+                      </div>
+                    ))}
                   </div>
                 )}
                 {status === "finished" && (
@@ -1309,7 +1371,7 @@ export default function KartGame({ challenge = null, onResult, onExit }: KartGam
               >
                 <button
                   type="button"
-                  onClick={status === "paused" ? resume : start}
+                  onClick={status === "paused" ? resume : ended ? advanceCup : start}
                   style={{
                     ...shellButton,
                     background: "#27677d",
@@ -1322,9 +1384,9 @@ export default function KartGame({ challenge = null, onResult, onExit }: KartGam
                   className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-700"
                 >
                   <Play size={17} fill="currentColor" />
-                  {status === "ready" ? "Start race" : status === "paused" ? "Back to the race" : "Race again"}
+                  {status === "ready" ? "Start race" : status === "paused" ? "Back to the race" : ended ? nextCourse ? `Next · ${nextCourse.name}` : "New cup" : "Race again"}
                 </button>
-                {best !== null && (
+                {!course && best !== null && (
                   <p style={{ fontSize: 11, margin: "12px 0 0", color: "#5d6e76" }}>
                     Your best race: {formatRaceTime(best)}
                   </p>
@@ -1334,7 +1396,7 @@ export default function KartGame({ challenge = null, onResult, onExit }: KartGam
                     Waterfront sprint against Tess
                   </button>
                 )}
-                {status === "finished" && (
+                {!course && status === "finished" && (
                   <div style={{ marginTop: 16 }}>
                     <ScoreEntry
                       key={`borough-gp-${runId.current}`}

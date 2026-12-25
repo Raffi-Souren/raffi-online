@@ -1,0 +1,155 @@
+.cabinet {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  container-type: size;
+  display: flex;
+  flex-direction: column;
+  background: radial-gradient(ellipse at 45% 40%,#392340,#14101f 72%);
+  color: #fff1d2;
+  font-family: Arial, sans-serif;
+  font-weight: 700;
+  user-select: none;
+  isolation: isolate;
+  overflow: hidden;
+}
+.cabinet button {
+  background: #332a41;
+  border: 1px solid #594965;
+  color: inherit;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  font: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.cabinet button:focus-visible { outline: 2px solid #ffcb5b; outline-offset: -3px }
+.top { display: flex; gap: 5px; align-items: center; padding: 4px 8px; flex-shrink: 0 }
+.top span { flex: 1; font-size: clamp(12px, 3.4cqw, 16px); text-transform: uppercase; font-style: italic; letter-spacing: .04em }
+.top svg { width: 19px; height: 19px }
+.arena { flex: 1; min-height: 0; display: grid; place-items:center; grid-template-rows: minmax(0, 1fr); grid-template-columns: minmax(0, 1fr) }
+.arena canvas { grid-area: 1 / 1; width: 100%; height: 100%; object-fit: contain; outline: none }
+.menu {
+  flex-shrink: 0;
+  max-height: 49cqh;
+  display: flex;
+  flex-direction: column;
+  text-align: center;
+  padding: 5px 14px 14px;
+  align-items: center;
+  gap: 10px;
+  color: #f7ead4;
+}
+.rules { overflow: auto; overscroll-behavior: contain; font-size: clamp(12px, 3.25cqw, 16px); line-height: 1.4; max-width: 480px }
+.rules h2 { color: #ffce6a; font-size: clamp(23px,7cqw,39px); font-style: italic; text-transform: uppercase; font-weight: 900; letter-spacing: -.05em; margin: 0; line-height: 1.15 }
+.rules p { margin: 4px 0 0; font-weight: 500; color: #dfd6f2 }
+.menu button { flex-shrink: 0; padding: 0 14px; border: 2px solid #ffe7a4; color: #201024; background: #ffbe56; box-shadow: 0 4px 0 #ab5134; width: min(90%, 250px); font-weight: 900 }
+.keys { padding: 10px; text-align: center; font-size: 13px }
+.pad { flex-shrink: 0; display: flex; justify-content: space-between; align-items: center; padding: 6px clamp(4px,2cqw,36px) 10px; gap: 4px; touch-action: none }
+.pad button {
+  border-radius: 50%;
+  background: #443851;
+  color: #fff2d1;
+  box-shadow: inset 0 2px 0 #ffffff45, 0 4px 0 #08070d;
+  touch-action: none;
+  font-weight: 800;
+  font-size: clamp(11px,3.2cqw,14px);
+  padding: 0;
+}
+.directions { display: grid; grid-template-columns: repeat(3,clamp(44px,13cqw,62px)); grid-template-rows: repeat(2,clamp(44px,13cqw,62px)); row-gap: 4px }
+.directions button:first-child { grid-area: 1 / 1 / 3 / 2; align-self: center; height: 50% }
+.directions button:nth-child(2) { grid-area: 1 / 2 }
+.directions button:nth-child(3) { grid-area: 2 / 2 }
+.directions button:last-child { grid-area: 1 / 3 / 3 / 4; align-self: center; height: 50% }
+.actions { display: flex; align-items: center; gap: 4px }
+.actions button { width: clamp(44px,14cqw,72px); aspect-ratio: 1 }
+.actions button:first-child { background: #bd382d; border-color: #ff8f74 }
+.actions button:nth-child(2) { background: #ffbc57; color: #271733; border-color: #ffe4ac; margin-bottom: 33px }
+.actions button:last-child { background: #2d657a; border-color: #80d3e2 }
+.pad button:active, .menu button:active { transform: translateY(3px); filter: brightness(1.3); box-shadow: none }
+@container (min-aspect-ratio: 3/2) and (max-height: 420px) {
+  .top { position: absolute; inset: 0 0 auto; pointer-events: none; z-index: 1; padding: 2px }
+  .top span, .keys { display: none }
+  .top button { pointer-events: auto }
+  .top button:last-child { margin-left: auto }
+  .cabinet:has(.menu) .arena { margin-right: 40%; margin-left: 46px }
+  .menu { position: absolute; inset: 42px 0 0 auto; width: 40%; max-height: none; padding: 4px 6px 9px; gap: 4px; justify-content: center }
+  .rules { font-size: 12px }
+  .rules h2 { font-size: 22px }
+  .pad { position: absolute; inset: auto 0 0; padding: 5px 4px 9px; pointer-events: none }
+  .pad button { pointer-events: auto; font-size: 11px }
+  .directions { grid-template-columns: repeat(3,44px); grid-template-rows: repeat(2,44px) }
+  .actions button { width: 44px }
+  .arena { margin: 0 49px }
+  .cabinet:has(.pad) .arena { margin: 0 102px 18px }
+}
+@container (max-width: 325px) {
+  .pad { padding-inline: 3px }
+  .actions button { width: 44px }
+}
+
+/* The portraits come from the same Blender meshes as the full-body preview. */
+.select {
+  flex: 0 0 auto;
+  display: grid;
+  justify-items: center;
+  padding: 4px 8px 7px;
+  gap: 6px;
+  background: linear-gradient(0deg, #161122, #20172a);
+}
+.roster {
+  display: grid;
+  gap: 4px;
+  grid-template-columns: repeat(4, minmax(0,1fr));
+  width: min(100%, 76cqh, 460px);
+}
+.roster button {
+  position: relative;
+  background-size: 400% 300%;
+  border-radius: 5px;
+  padding: 0;
+  height: clamp(44px, 15cqh, 96px);
+  min-width: 0;
+  background-repeat: no-repeat;
+  border-color: #8c7897;
+  overflow: hidden;
+}
+.roster span {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 7px 0 2px;
+  text-shadow: 0 1px 3px #000;
+  background: linear-gradient(transparent,#140c1ded);
+  font-size: clamp(11px, 2.9cqw, 14px);
+  color: white;
+  font-weight: 900;
+  font-style: italic;
+  line-height: 1;
+}
+.roster button[aria-pressed=true] { outline: 2px solid #ffcd53; outline-offset: 0; border-color: #fff8ba; z-index: 1 }
+.roster button[aria-pressed=true] span { background: #ffd353; color: #21142d; text-shadow: none; padding-top: 2px }
+.selection { display: flex; gap: 8px; align-items: center; width: min(100%, 76cqh, 460px); font-size: 12px }
+.selection div { flex: 1; color: #dbd0ef }
+.selection strong { font-size: 17px; color: #91f9e3; font-weight: 900; font-style: italic }
+.selection button { min-width: 84px; padding: 0 14px; background: #ffcb52; color: #201322; font-size: 17px; font-style: italic; font-weight: 900; text-transform: uppercase }
+.hint { font-size: 12px; color: #eee3d5; text-align: center }
+.menu button + button { background: #493849; border: 1px solid #af87ae; color: #fff4df; box-shadow: none }
+@container (min-aspect-ratio: 6/5) {
+  .cabinet:has(.select) .arena { margin: 0 42% 0 0 }
+  .select { position: absolute; inset: 49px 0 0 auto; width: 42%; align-content: center; background: transparent }
+  .roster, .selection { width: min(100%, 90cqh, 484px) }
+  .roster button { height: clamp(44px, 18cqh, 110px) }
+}
+@container (min-aspect-ratio: 3/2) and (max-height: 420px) {
+  .cabinet:has(.select) .arena { margin: 0 46% 0 0 }
+  .select { inset: 0 46px 0 auto; width: 41% }
+  .selection { font-size: 11px }
+  .selection button { min-width: 58px; padding: 0 6px }
+  .selection strong { font-size: 13px }
+}
+@container (max-height: 370px) {
+  .hint { display: none }
+}

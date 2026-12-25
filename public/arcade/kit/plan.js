@@ -810,7 +810,9 @@ globalThis.nightPlan = function (T) {
     box('metal', 0x779da1, 0, 1.201, 0.692, 0.008, 1.347, 0.011);
     drum('metal', steel, 0, 1.006, 0.704, 0.031, 0.017, H);
   }
+  const prizes = {};
   function capsuleBank() {
+    prizes[root] = matrix.clone();
     box('metal', 0x282a30, 0, 0.343, 0.084, 1.012, 0.668, 0.502, 0.02);
     for (let i = 0; i < 2; i++) {
       local(i ? 0.245 : -0.245, 0.651, 0.14, 0, () => {
@@ -822,7 +824,7 @@ globalThis.nightPlan = function (T) {
         box('paint', 0x864131, 0.114, 0.21, 0.313, 0.101, 0.032, 0.012);
         drum('metal', steel, -0.078, 0.202, 0.318, 0.088, 0.057, H);
         box('paint', dye, -0.078, 0.202, 0.357, 0.142, 0.037, 0.046, 0.008);
-        litPrint('price', 0.089, 0.295, 0.305, 0.152, 0.028);
+        litPrint('prize', 0.089, 0.295, 0.305, 0.152, 0.028);
         litPrint(i ? 'ad1' : 'ad2', 0, 0.65, -0.064, 0.408, 0.515);
         for (let t of [-1, 1]) box('metal', steel, t * 0.221, 0.621, 0.232, 0.02, 0.565, 0.029);
         box('paint', dye, 0, 0.909, 0.024, 0.474, 0.054, 0.492, 0.013);
@@ -1252,5 +1254,5 @@ globalThis.nightPlan = function (T) {
   }
   const fittings = assemble(() => local(0, 0, -1.89, 0, fountain));
   spaces.back.push(...fittings);
-  return { parts, spaces, expand, assemble, size, height: top + height, locations, angles };
+  return { parts, spaces, expand, assemble, size, height: top + height, locations, angles, prizes };
 };
