@@ -10,7 +10,7 @@ import { createJumpFrame, stairPose, traversalPose } from './loft-poses-core.js'
 import { loadPopulationTemplate } from './population.js'
 import { HUMAN_GAIT, gaitPhaseRate, gaitWeights } from '../game/locomotion-core.js'
 import { bus, data } from './state.js'
-import { detailResident } from './resident-material.js'
+import { castsShadow, detailResident } from './resident-material.js'
 import { residentDetails } from './resident-core.js'
 import { applyPlayerLook } from './player-look.js'
 import { lookKey, normalizeLook } from './player-look-core.js'
@@ -51,7 +51,7 @@ function createRig(template, low, look) {
     if (object.isSkinnedMesh) ownedSkeletons.add(object.skeleton)
     meshCount++
     triangleCount += object.geometry.index ? object.geometry.index.count / 3 : object.geometry.attributes.position.count / 3
-    object.castShadow = true
+    object.castShadow = castsShadow(object)
     object.receiveShadow = true
     // Animated hands/feet move beyond bind-pose geometry bounds. The one hero
     // stays visible through locomotion; static city and crowd retain culling.

@@ -83,7 +83,7 @@ async function readyPage(context, { disableChunk = false } = {}) {
       globalThis.__RAFFI_OPAQUE_CHUNK__ = false
     })
   }
-  await page.goto(BASE + '?debug=1&auto=1&seed=FIXED&tier=medium', { waitUntil: 'domcontentloaded', timeout: 180_000 })
+  await page.goto(BASE + '?debug=1&auto=1&seed=FIXED&tier=medium&hour=17', { waitUntil: 'domcontentloaded', timeout: 180_000 })
   await page.waitForFunction(
     () => window.RAFFI_WORLD?.ready && window.RAFFI_WORLD.stats().drawCalls > 0,
     null,
@@ -99,15 +99,20 @@ async function pressKey(page, key, holdMs = 80) {
   await page.keyboard.up(key)
 }
 
+// Let a few whole pictures settle after a teleport, a camera change or a new window size.
+const settle = (page) => page.evaluate(async (count) => {
+  const { state } = await import('/world/engine/state.js')
+  const from = state.frame, asked = performance.now()
+  while (state.frame < from + count) {
+    await new Promise(requestAnimationFrame)
+    if (performance.now() - asked > 90_000) throw new Error('the World stopped drawing')
+  }
+}, SETTLE)
+
 async function sample(page, label) {
-  // Let a few whole pictures settle after a teleport or a camera change.
-  const m = await page.evaluate(async (settle) => {
+  await settle(page)
+  const m = await page.evaluate(async () => {
     const { state } = await import('/world/engine/state.js')
-    const from = state.frame, asked = performance.now()
-    while (state.frame < from + settle) {
-      await new Promise(requestAnimationFrame)
-      if (performance.now() - asked > 90_000) throw new Error('the World stopped drawing')
-    }
     const s = window.RAFFI_WORLD.stats()
     const st = window.RAFFI_WORLD.getState()
     return {
@@ -122,7 +127,7 @@ async function sample(page, label) {
       x: st.player.x,
       z: st.player.z,
     }
-  }, SETTLE)
+  })
   const before = metricsLog.at(-1)
   if (before) assert.ok(m.frame > before.frame, `${label}: read the same picture as ${before.label}`)
   metricsLog.push({ label, ...m })
@@ -204,6 +209,20 @@ try {
     }
   }
 
+  // The start is the heaviest place to stand, and the blue hour has the lowest sun:
+  // its shadows reach furthest. The clock would only show it here on a New York evening.
+  await page.evaluate(async () => {
+    const { query } = await import('/world/engine/state.js')
+    query.hour = 19
+    window.RAFFI_WORLD.setGrade('dusk')
+  })
+  await page.evaluate(({ x, z }) => window.RAFFI_WORLD.teleport(x, z), world.spawn)
+  await setMode(page, 'free')
+  for (let q = 0; q < 4; q++) {
+    await pressKey(page, 'KeyQ', 90)
+    samples.push(await sample(page, `blue-hour/heights-spawn/free-Q${q + 1}`))
+  }
+
   // Mounted board at garage
   const board = world.landmarks
     .find((l) => l.type === 'mobility-hub')
@@ -220,6 +239,8 @@ try {
 
   // Screenshots for visual gate (alpha yards + night strip)
   await page.setViewportSize(PICTURE)
+  // A new window size drops held keys. Wait for it, or it swallows the press below.
+  await settle(page)
   await page.evaluate(() => window.RAFFI_WORLD.dismissDialogue())
   if (await page.evaluate(() => Boolean(window.RAFFI_WORLD.getState().player.vehicle))) {
     await pressKey(page, 'KeyE')

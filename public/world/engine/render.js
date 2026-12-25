@@ -24,7 +24,7 @@ import { applyVehicleContact, shadowDue, updateDriverLight } from './vehicle-con
 import { createStreetDetails } from '../gen/street-details.js'
 import { ROAD_Y } from '../gen/roads.js'
 import { harborTug, hicksTurnaround } from '../gen/shoreline.js'
-import { CSM_FAR, cascadeBoxVisible, cityFrustum, createChunkVisibility, staticChunkBox } from './city-visibility-core.js'
+import { CSM_FAR, GROUND, cascadeBoxVisible, cityFrustum, createChunkVisibility, shadowCanReach, staticChunkBox } from './city-visibility-core.js'
 import { feelState } from '../game/feel.js'
 import { createStreetLight, applyStreetLight } from './street-light.js'
 import { PUDDLES } from './puddles.js'
@@ -68,6 +68,8 @@ let localLightMix = 0.45, noonMix = 0
 let streetLevel = null
 const MOONLESS = new THREE.Color('#0a1222')
 let currentRenderCamera = null
+/** Whose picture the next shadow map is for. */
+let shadowView = null
 let shadowSubmission = null
 let qualityPreset = 'auto'
 /** Auto mode's plan for this device and the governor that adjusts it while playing. */
@@ -281,6 +283,8 @@ export function initRenderer(canvas) {
   sun.shadow.radius = gfx.quality.shadowRadius
   sun.shadow.normalBias = 0.018
   sun.shadow.autoUpdate = false
+  shadowView = null
+  restrictSunCasters(sun, () => shadowView)
   scene.add(hemi, sun, sun.target)
   sky = createSky()
   simpleSky = sky.material
@@ -921,6 +925,7 @@ function updateLighting(camera) {
     state.player, !options.interior, gfx.quality.tier === 'performance', noonMix,
     localLightMix * (1 - (streetLevel?.dim || 0)), state.mode === 'foot', options.vehicles)
   const usingCSM = updateCascades(camera)
+  shadowView = camera
   const extent = gfx.quality.shadowExtent
   const texel = 2 * extent / Math.max(1, gfx.quality.shadowSize)
   // Stable world anchoring avoids crawling shadows during slow movement.
@@ -989,6 +994,20 @@ function removeCascades() {
   csm = null
   csmProjection = ''
   lastShadowTime = -Infinity
+}
+
+// Without cascades one map covers a box round the player. At golden hour that
+// box reaches 150 m up the street, so whole blocks behind the camera were drawn
+// into it for shadows that end long before they come into the picture.
+export function restrictSunCasters(sun, view) {
+  const frustum = sun.shadow.getFrustum()
+  const intersects = frustum.intersectsObject.bind(frustum)
+  frustum.intersectsObject = object => {
+    if (!intersects(object)) return false
+    const box = staticChunkBox(object), camera = view()
+    return !box || !camera || (frustum.intersectsBox(box) &&
+      shadowCanReach(box, cityFrustum(camera).planes, sunDirection, 0, Infinity, GROUND))
+  }
 }
 
 // Each directional shadow camera sees a much larger volume than its slice

@@ -76,6 +76,11 @@ export async function prepareHeroVehicle(atlas) {
   atlas.heroVehicle = { high, low }
 }
 
+// The shell and trim, and each tyre with the disc behind its spokes, make the whole
+// outline. Lamps, plates, badges and alloys sit inside it: a shadow never shows them.
+const castsOutline = ({ material: { name }, parent }) =>
+  name === 'grove-trim' || name === (parent.name.startsWith('wheel-') ? 'grove-rubber' : 'grove-paint')
+
 export function attachHeroVehicle(proxy, atlas, silhouette) {
   if (proxy.userData.archetype !== 'grand-tourer' || !atlas.heroVehicle) return
   // The near model replaces the generated shell. Bake its wheel into
@@ -103,7 +108,7 @@ export function attachHeroVehicle(proxy, atlas, silhouette) {
     }
     model.traverse((object) => {
       if (!object.isMesh) return
-      object.castShadow = object.material.name !== 'grove-glass'
+      object.castShadow = castsOutline(object)
       object.receiveShadow = true
       if (!materials.has(object.material.name)) materials.set(object.material.name, object.material.clone())
       object.material = materials.get(object.material.name)

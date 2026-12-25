@@ -3,7 +3,7 @@ import * as THREE from 'three'
 import { clone } from '../vendor/utils/SkeletonUtils.js'
 import { loadPopulation, loadPopulationTemplate, appearanceForActor } from './population.js'
 import { createCharacterAccessory, createHat } from './character-accessories.js'
-import { detailResident } from './resident-material.js'
+import { castsShadow, detailResident } from './resident-material.js'
 import { createResidentPose } from './resident-pose.js'
 import { coversPlayer, residentDetails, residentStyle } from './resident-core.js'
 import { createCarryPose } from './carry-pose.js'
@@ -52,7 +52,7 @@ function createRig(template, identity, lod, style = null) {
     if (!object.isMesh) return
     if (object.isSkinnedMesh) skeletons.add(object.skeleton)
     triangles += (object.geometry.index?.count || object.geometry.attributes.position.count) / 3; draws++
-    object.castShadow = lod === 'near'; object.receiveShadow = true; object.frustumCulled = false
+    object.castShadow = lod === 'near' && castsShadow(object); object.receiveShadow = true; object.frustumCulled = false
     object.material = object.material.clone(); object.material.userData.authoredCharacter = true
     object.material.envMapIntensity = .5; materials.add(object.material)
     if (style) detailResident(object, style.dye, style.print, lod === 'near')
