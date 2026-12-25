@@ -97,6 +97,10 @@ test('tapping a flag or wrench routes to that place, preserving manual pins and 
   initWorldMap(graph, () => {})
   icons.length = 0
   showWorldMap()
+  // A short phone can only show the first couple of rows without scrolling.
+  const entries = get('world-map-places').children.map(button => button.children.at(-1))
+  assert.deepEqual(entries.slice(0, events.length), events.map(e => e.name))
+  assert.match(get('world-map-notice').textContent, /red flag.*red smoke/i)
   // On a narrow phone, even the two long Brooklyn labels must fit in
   // their own districts at a readable CSS size on the high-density canvas.
   assert.equal(labels.length, world.districts.length)

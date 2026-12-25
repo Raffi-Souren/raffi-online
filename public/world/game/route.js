@@ -73,7 +73,7 @@ export function waysOn(segments, p, clear = () => true, count = 4) {
  * says whether open ground between two points can be crossed.
  */
 export function planRoute(graph, from, to, { keep = [], ...how } = {}) {
-  return stayOn(keep, plan(graph, from, to, how), from, how.clear)
+  return stayOn(keep, plan(graph, from, to, how), from, how.clear, how.collision)
 }
 function plan(graph, from, to, { clear = () => true, near = 45, collision } = {}) {
   // Stay on the approach once the walker reaches the park. A turn beside
@@ -97,7 +97,7 @@ const lengthOf = (points) => points.slice(1).reduce((sum, p, i) => sum + Math.hy
  * to "round the block" because of one wide turn. While the old line is still
  * in reach, and the new one is far longer, keep the old one from here.
  */
-export function stayOn(old, next, at, clear = () => true) {
+export function stayOn(old, next, at, clear = () => true, collision) {
   if (old.length < 2 || Math.hypot(old.at(-1).x - next.at(-1).x, old.at(-1).z - next.at(-1).z) > 0.5) return next
   let best = null
   for (let i = 1; i < old.length; i++) {
@@ -106,8 +106,18 @@ export function stayOn(old, next, at, clear = () => true) {
   }
   if (best.d > ASTRAY) return next
   const join = { x: best.x, z: best.z }, kept = tidy([{ x: at.x, z: at.z }, join, ...old.slice(best.i)])
-  return lengthOf(next) > lengthOf(kept) + LONGER && clear(at, join) ? kept : next
+  if (lengthOf(next) <= lengthOf(kept) + LONGER || !clear(at, join)) return next
+  // The broad street search tolerates small props. Check the new leg at
+  // walking width, using the actual first bend if tidy dropped the join.
+  if (collision) {
+    const b = kept[1], span = Math.hypot(b.x - at.x, b.z - at.z)
+    const near = collision.query((at.x + b.x) / 2, (at.z + b.z) / 2, span / 2 + 1)
+    if (!walkable(at, b, near)) return next
+  }
+  return kept
 }
+
+const walkable = (p, q, near) => cameraBoomFraction({ ...p, y: .6 }, { ...q, y: .6 }, near, .56) >= 1
 
 /** The street search intentionally ignores small objects. Check the actual
  * route at walking width when the map recalculates, including short trips. */
@@ -116,7 +126,7 @@ function walkAround(world, a, b) {
   if (span < .5) return []
   const centerX = (a.x + b.x) / 2, centerZ = (a.z + b.z) / 2
   const near = world.query(centerX, centerZ, span / 2 + 1)
-  const free = (p, q) => cameraBoomFraction({ ...p, y: .6 }, { ...q, y: .6 }, near, .56) >= 1
+  const free = (p, q) => walkable(p, q, near)
   if (free(a, b)) return []
 
   // Go through an actual gate, then use the broad aisle between the

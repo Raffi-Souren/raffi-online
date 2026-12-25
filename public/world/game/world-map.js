@@ -20,7 +20,9 @@ export function initWorldMap(roadGraph, close, apartment = null) {
   places.sort((a, b) => Number(isDriverPin(b.kind)) - Number(isDriverPin(a.kind)))
   places.push({ ...LOFT.starts.stairs, kind: 'loft', label: 'Blue Loft' })
   const list = document.getElementById('world-map-places')
-  for (const place of places) {
+  // Keep the race starts in the first rows on phones without changing pin draw order.
+  const destinations = [...places].sort((a, b) => Number(b.kind === 'race') - Number(a.kind === 'race'))
+  for (const place of destinations) {
     const button = document.createElement('button')
     button.type = 'button'
     if (isDriverPin(place.kind)) {
@@ -213,7 +215,7 @@ function draw() {
 export function showWorldMap() {
   root.classList.remove('hidden')
   notice.textContent = state.relayMarkers?.length ? 'Bolts mark the relays still dark. Visit them in any order.'
-    : state.mission.active ? 'Active mission route. Named places remain available after the mission.' : 'Tap to route. Red flags mark races, wrenches mark free repairs.'
+    : state.mission.active ? 'Active mission route. Named places remain available after the mission.' : 'Tap a red flag to race at the red smoke. Wrenches mark free repairs.'
   draw()
   document.getElementById('world-map-back').focus()
 }

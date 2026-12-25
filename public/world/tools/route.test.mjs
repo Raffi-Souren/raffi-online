@@ -76,6 +76,27 @@ test('a wide turn across a plaza does not send the driver round the block', () =
   assert.deepEqual(kept, [at, { x: 48, z: -214 }, goal])
 })
 
+// Two stadium turns, with just the wall that forces a detour and the small
+// obstacle between the walker and the old line.
+for (const { tag, at, keep, wall, obstacle } of [
+  { tag: 'planter-bed', at: { x: -390, z: 86.3 }, keep: [{ x: -390, z: 68 }, { x: -260, z: 160 }, { x: -260, z: 268 }],
+    wall: { x: -340, z: 153 }, obstacle: { x: -384, z: 80, hx: 1.5, hz: 1.5, height: .46 } },
+  { tag: 'tailgate', at: { x: -234.56, z: 39.06 }, keep: [{ x: -247.5, z: 52 }, { x: -60, z: 112 }],
+    wall: { x: -141, z: 80 }, obstacle: { x: -236.8, z: 47, hx: 1.55, hz: 1.55, height: 2.3 } },
+]) {
+  test('the gold line rejoins the old route only if it clears the ' + tag, () => {
+    const collision = new CollisionWorld()
+    collision.add({ type: 'box', ...wall, hx: 3, hz: 3 })
+    const clear = (a, b) => openGround(collision, a, b)
+    const route = (previous) => planRoute(graph, at, keep.at(-1), { keep: previous, collision, clear })
+    const rejoined = route(keep)
+    assert.notDeepEqual(rejoined, route(), 'a clear shortcut should still prevent flipping')
+    collision.add({ type: 'box', tag, ...obstacle })
+    assert.ok(clear(at, rejoined[1]), 'the broad street search allows this small prop')
+    assert.deepEqual(route(keep), route(), 'take the walkable detour instead of crossing the prop')
+  })
+}
+
 test('DEAL CLOCK: the loaner points down a clear way out to the street of its first stop', () => {
   const mission = missions.missions.find((item) => item.id === 'deal-clock')
   const loaner = mission.startVehicle
