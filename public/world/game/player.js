@@ -825,7 +825,8 @@ function syncRiderVisual(v) {
   player.group.rotation.order = 'YXZ'
   player.group.rotation.y = v.yaw + (player.skatePose?.yaw || 0) * (1 - (player.skatePose?.spill || 0))
   // Lean the rider, keeping the board flat on the rail.
-  const lean = v.grinding || v.boardAirborne || player.skateLanding ? 0 : v.lean || 0
+  const switched = v.kind === 'skateboard' && player.skate.switch
+  const lean = v.grinding || v.boardAirborne || player.skateLanding ? 0 : (v.lean || 0) * (switched ? -1 : 1)
   player.group.rotation.z = lean + (player.skatePose?.balance || 0) * .15
   player.group.rotation.x = 0
 }

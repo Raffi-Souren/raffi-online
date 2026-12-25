@@ -542,3 +542,30 @@ test('a board grab is held until button-up, and a manual is a separate one-shot'
   updateBoardInput(true)
   assert.equal(input.board.grabbing, false)
 })
+
+test('a board has room to tighten a diagonal turn on either edge without changing trick directions', () => {
+  for (const side of [-1, 1]) {
+    pointer(elements.zone, 'pointerdown', 81)
+    const turn = angle => {
+      pointer(elements.zone, 'pointermove', 81, 60 + side * 52 * Math.sin(angle), 80 - 52 * Math.cos(angle))
+      updateInput('vehicle', 'skateboard')
+      return input.board.carve * side
+    }
+    const diagonal = turn(Math.PI / 4)
+    assert.ok(input.drive.x * side > .99 && input.throttle > .99)
+    const sweeping = turn(Math.PI / 3)
+    assert.ok(diagonal > .5 && diagonal < .75 && sweeping > diagonal && sweeping < .95)
+    assert.ok(turn(Math.PI / 2) > .99)
+    assert.equal(input.throttle, 0)
+    pointer(elements.zone, 'pointerup', 81)
+    updateInput('vehicle', 'skateboard')
+    assert.equal(input.board.carve, 0)
+  }
+  keyboard('keydown', 'KeyW')
+  keyboard('keydown', 'KeyD')
+  updateInput('vehicle', 'skateboard')
+  assert.equal(input.board.carve, 1)
+  keyboard('keyup', 'KeyW')
+  keyboard('keyup', 'KeyD')
+  resetInput()
+})

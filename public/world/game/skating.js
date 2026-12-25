@@ -356,7 +356,8 @@ function rideGround(p, c, dt) {
   } else if (s.rollout) {
     p.skatePose = { crouch: .15 * Math.sin(Math.PI * (state.time - s.rollout.at) / .15) }
   } else {
-    p.skatePose = { push: v.push, crouch: v.powerslide ? .17 : .05 * Math.abs(v.push),
+    p.skatePose = { push: v.push, carve: v.powerslide ? undefined : v.lean,
+      crouch: v.powerslide ? .17 : .05 * Math.abs(v.push) + .18 * Math.abs(v.lean),
       yaw: v.powerslide ? -.5 * Math.sign(v.angularVel || v.lateral) : 0 }
   }
 }
@@ -379,9 +380,12 @@ function streetStep(p, world, bodies, input, c, dt) {
   const preparing = trick?.quick && !trick.air
   const balanced = s.manual || s.revert
   const held = p.skateLanding || trick || balanced || s.charge !== null
+  // Keep the original axes for tricks, balance and brake-to-slide.
+  const slide = !held && (input.run || input.brake > .15)
+  const turn = trick || balanced || slide ? c.x : input.board?.carve ?? c.x
   const drive = {
     throttle: !held || preparing ? input.throttle : 0, brake: held ? 0 : input.brake,
-    steer: p.skateLanding || air || s.revert ? 0 : -c.x * (preparing ? .35 : 1),
+    steer: p.skateLanding || air || s.revert ? 0 : -turn * (preparing ? .35 : 1),
     handbrake: !held && input.run, boardAirborne: air,
   }
   if (preparing && v.speed > 0) trick.rollSpeed += input.throttle * v.handling.accel * dt
@@ -431,8 +435,10 @@ export function stepSkating(p, world, bodies, input, dt) {
     pose.yaw = (pose.yaw || 0) + Math.PI
     // Once the tail leads, a positive slope lifts the other ankle.
     pose.pitch = -(pose.pitch || 0)
+    if (pose.carve != null) pose.carve = -pose.carve
   }
   const slide = pose.slide || 0
   v.mesh.position.set(v.x + slide * Math.cos(v.yaw), v.y, v.z - slide * Math.sin(v.yaw))
-  v.mesh.rotation.set(pose.pitch || 0, v.yaw + (pose.yaw || 0) + (pose.deckYaw || 0), pose.flip || pose.roll || 0, 'YXZ')
+  const roll = pose.flip || pose.roll || .32 * (pose.carve || 0)
+  v.mesh.rotation.set(pose.pitch || 0, v.yaw + (pose.yaw || 0) + (pose.deckYaw || 0), roll, 'YXZ')
 }
