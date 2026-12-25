@@ -1,0 +1,77 @@
+# Temporary: a full playthrough of the site, one part per machine. Not for main.
+name: play
+on:
+  push:
+    branches: ['claude/latest-check-c6d4vv']
+permissions:
+  contents: read
+concurrency:
+  group: play-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      parts: ${{ steps.parts.outputs.parts }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with: { version: 9.15.4 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 20, cache: pnpm }
+      - id: parts
+        run: echo "parts=$(node -e 'console.log(JSON.stringify(JSON.parse(require("fs").readFileSync("play/parts.json","utf8"))))')" >> "$GITHUB_OUTPUT"
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run build
+      - run: rm -rf .next/cache && tar -czf /tmp/next.tgz .next
+      - uses: actions/upload-artifact@v4
+        with: { name: build, path: /tmp/next.tgz, retention-days: 1 }
+  part:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(needs.build.outputs.parts) }}
+    name: ${{ matrix.part.name }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with: { version: 9.15.4 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 20, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      - uses: actions/download-artifact@v4
+        with: { name: build, path: /tmp }
+      - run: tar -xzf /tmp/next.tgz && (pnpm exec tsc -p tsconfig.test.json || true)
+      - name: Play
+        shell: bash
+        env:
+          RAFFI_APP_URL: http://127.0.0.1:3100
+          RAFFI_WORLD_URL: http://127.0.0.1:3100/world/index.html
+          PLAY_OUT: /tmp/play
+          RAFFI_FUNCTIONAL_TIER: low
+          RUNS: ${{ matrix.part.run }}
+        run: |
+          mkdir -p /tmp/play
+          pnpm start --hostname 127.0.0.1 --port 3100 > /tmp/play/server.log 2>&1 &
+          curl --retry 60 --retry-delay 1 --retry-connrefused --fail --silent http://127.0.0.1:3100/ > /dev/null
+          failed=0
+          while IFS= read -r line; do
+            [ -n "$line" ] || continue
+            tag=$(basename "$(echo "$line" | awk '{print $1}')" | sed 's/\..*//')
+            echo "::group::$line"
+            from=$(date +%s)
+            RAFFI_SMOKE_OUT=/tmp/play/$tag RAFFI_QA_OUTPUT_DIR=/tmp/play/$tag timeout --kill-after=20 70m node $line 2>&1 | tee -a "/tmp/play/$tag.log"
+            code=${PIPESTATUS[0]}
+            echo "::endgroup::"
+            echo "RESULT $line exit $code after $(( $(date +%s) - from ))s" | tee -a /tmp/play/results.txt
+            [ "$code" = 0 ] || failed=1
+          done <<< "$RUNS"
+          exit $failed
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'play-${{ matrix.part.name }}', path: /tmp/play, retention-days: 14 }

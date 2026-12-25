@@ -1,0 +1,106 @@
+// Opens Raffi World inside the real site and plays it with keys. The city runs on a
+// stepped 60 Hz clock, so a machine without a graphics card plays at the right speed,
+// and only draws when a picture is taken. No teleports, no saved progress, unless a
+// part says so and logs it.
+import fs from 'node:fs/promises'
+import { base, out } from './lib.mjs'
+const botSource = await fs.readFile(new URL('./bot.js', import.meta.url), 'utf8')
+
+const lockstep = () => {
+  if (!location.pathname.startsWith('/world/')) return
+  const now = performance.now.bind(performance), raf = window.requestAnimationFrame.bind(window)
+  let clock = now(), queue = [], id = 1, ahead = 0
+  const P = window.__pilot = { live: true, drawing: true, frames: 0 }
+  performance.now = () => P.live ? now() + ahead : clock
+  window.requestAnimationFrame = (cb) => { if (P.live) return raf((t) => cb(t + ahead)); queue.push(cb); return id++ }
+  P.hold = () => { clock = now() + ahead; P.live = false }
+  P.release = () => { ahead = Math.max(ahead, clock - now()); P.live = true; const waiting = queue; queue = []; for (const cb of waiting) raf((t) => cb(t + ahead)) }
+  P.advance = (n) => { for (let i = 0; i < n; i++) { clock += 1000 / 60; const due = queue; queue = []; for (const cb of due) cb(clock); P.frames++ } }
+  for (const name of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'clear', 'blitFramebuffer']) {
+    const real = WebGL2RenderingContext.prototype[name]
+    WebGL2RenderingContext.prototype[name] = function (...a) { if (P.drawing) return real.apply(this, a) }
+  }
+}
+
+export async function openCity(v, { hour = null, tier = 'medium', storage = null, every = 0, start = true, params = {} } = {}) {
+  const { page, press } = v
+  await page.addInitScript(lockstep)
+  if (storage) await page.addInitScript((s) => { for (const [k, val] of Object.entries(s)) if (localStorage.getItem(k) === null) localStorage.setItem(k, val) }, storage)
+  const url = new URL(base + '/')
+  for (const [k, val] of Object.entries({ app: 'world', debug: '1', seed: 'FIXED', tier, ...(hour === null ? {} : { hour }), ...params })) url.searchParams.set(k, val)
+  const t0 = Date.now()
+  await page.goto(url.href, { waitUntil: 'domcontentloaded', timeout: 120_000 })
+  const iframe = page.locator('iframe[title="RAFFI WORLD"]')
+  await iframe.waitFor({ timeout: 90_000 })
+  const frame = await (await iframe.elementHandle()).contentFrame()
+  await frame.locator('#boot-start').waitFor({ state: 'visible', timeout: 180_000 })
+  const boot = Date.now() - t0
+  const c = { v, page, frame, iframe, boot, lapse: 0, every, n: 0, film: [], started: Date.now() }
+  await v.shot('title')
+  if (start) await c_start(c, press)
+  return c
+}
+async function c_start(c, press) {
+  const { frame, iframe } = c
+  await press(frame.locator('#boot-start'))
+  await frame.waitForFunction(() => window.RAFFI_WORLD?.ready && window.RAFFI_WORLD.stats().drawCalls > 0, null, { timeout: 120_000 })
+  await attach(c)
+  await iframe.focus()
+}
+export async function attach(c) {
+  const { frame } = c
+  await frame.evaluate(async () => {
+    const [state, player, camera, missions, dialogue] = await Promise.all(['engine/state.js', 'game/player.js', 'engine/camera.js', 'game/missions.js', 'game/dialogue.js'].map((p) => import('/world/' + p)))
+    window.__M = { state: state.state, data: state.data, player: player.player, basis: camera.movementBasis, missions, dialogue }
+  })
+  await frame.addScriptTag({ content: botSource })
+  await frame.addStyleTag({ content: '#debug{display:none!important}' })
+  await hold(c)
+}
+export const run = (c, fn, arg) => c.frame.evaluate(fn, arg)
+export async function hold(c) { await run(c, () => { window.__pilot.hold(); window.__pilot.drawing = false }); await c.page.waitForTimeout(100) }
+export const release = (c) => run(c, () => { window.__pilot.drawing = true; window.__pilot.release() })
+export const where = (c) => run(c, () => __bot.where())
+export const say = (c, ...a) => console.log(((Date.now() - c.started) / 1000).toFixed(0).padStart(5) + 's', c.v.report.name, ...a.map((x) => typeof x === 'string' ? x : JSON.stringify(x)))
+/** A picture of this moment, with what it cost to draw. */
+export async function shot(c, tag, { frames = 4 } = {}) {
+  await run(c, (n) => { window.__pilot.drawing = true; __bot.frame(n) }, frames)
+  const path = `${out}/${c.v.report.name}-${String(c.n++).padStart(3, '0')}-${tag}.jpg`
+  await c.page.screenshot({ path, type: 'jpeg', quality: 80, timeout: 180_000 })
+  const cost = await run(c, () => { window.__pilot.drawing = false; const s = __M.state.stats; return { ...__bot.where(), draws: s.visibleDrawCalls ?? s.drawCalls, tris: s.visibleTriangles ?? s.triangles } })
+  c.film.push({ file: path.split('/').pop(), ...cost })
+  return cost
+}
+async function lapse(c, tag) {
+  if (!c.every) return
+  const t = await run(c, () => __M.state.time)
+  if (t - c.lapse < c.every) return
+  c.lapse = t
+  await shot(c, tag || 'way')
+}
+/** Walks or drives until it arrives, something happens, or it gives up. */
+export async function travel(c, kind, path, opts = {}, tag) {
+  await run(c, ([kind, path, opts]) => __bot.begin(kind, path, opts), [kind, path, opts])
+  for (;;) {
+    const r = await run(c, () => __bot.go(180))
+    if (r !== 'going') return r
+    await lapse(c, tag)
+  }
+}
+export const walk = (c, path, opts, tag) => travel(c, 'walk', path === 'pin' ? path : Array.isArray(path[0]) || typeof path[0] === 'object' ? path : [path], opts, tag)
+export const drive = (c, path, opts, tag) => travel(c, 'drive', path === 'pin' ? path : Array.isArray(path[0]) || typeof path[0] === 'object' ? path : [path], opts, tag)
+export const E = (c) => run(c, () => { __bot.tap('KeyE'); __bot.frame(12); return __bot.where() })
+export const read = (c) => run(c, () => __bot.read())
+export const wait = async (c, seconds, tag) => { for (let n = Math.round(seconds * 60); n > 0; n -= 180) { await run(c, (n) => __bot.frame(n), Math.min(180, n)); await lapse(c, tag) } }
+/** Playwright's page as the game's own helpers expect it, but looking inside the site. */
+export const inside = (c) => ({
+  locator: (s) => c.frame.locator(s), evaluate: (f, a) => c.frame.evaluate(f, a), waitForSelector: (s, o) => c.frame.waitForSelector(s, o),
+  waitForFunction: (f, a, o) => c.frame.waitForFunction(f, a, o), textContent: (s, o) => c.frame.textContent(s, o), waitForTimeout: (t) => c.page.waitForTimeout(t),
+  keyboard: { press: async (k) => { await c.iframe.focus(); await c.page.keyboard.press(k) } },
+})
+/** Lets a panel that keeps its own time run in real time, then steps again. */
+export async function live(c, fn) { await release(c); try { return await fn() } finally { await hold(c) } }
+export async function finish(c) {
+  const end = await run(c, () => ({ where: __bot.where(), stats: __bot.stats(), snap: __bot.snap() })).catch((e) => ({ error: e.message }))
+  c.v.report.city = { boot: c.boot, wall: Math.round((Date.now() - c.started) / 1000), film: c.film, end }
+}
