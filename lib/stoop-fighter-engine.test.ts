@@ -1,7 +1,7 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import {
-  STOOP_CAST, STOOP_IDLE, STOOP_MOVES, STOOP_RIVALS, advanceStoop, createStoop, stepStoop,
+  STOOP_CAST, STOOP_IDLE, STOOP_MOVES, STOOP_RIVALS, advanceBout, advanceStoop, boutResult, createBout, createStoop, stepStoop,
   STOOP_FINISH_FRAMES, STOOP_LADDER, stoopFinishFrame,
   type StoopInput, type StoopState,
 } from "./stoop-fighter-engine"
@@ -615,4 +615,30 @@ test("a timed punch on the return step can punish a missed standing kick", () =>
   assert.equal(s.player.depth, 0)
   assert.equal(s.callout, "Punish!")
   assert.equal(s.cpu.hp, 100 - STOOP_MOVES.jab.damage - 2)
+})
+
+test("a bout from the roof is Sonny against somebody else, and one round settles it", () => {
+  const rivals = new Set<number>()
+  for (let seed=0;seed<40;seed++) {
+    const s = createBout(seed)
+    assert.equal(s.pick,0)
+    assert.ok(s.rival > 0 && s.rival < STOOP_CAST.length)
+    rivals.add(s.rival)
+    assert.equal(boutResult(s),null)
+  }
+  assert.equal(rivals.size,STOOP_CAST.length-1)
+  const s = createBout(7)
+  s.phase = "fight"
+  s.player.x = 280
+  s.cpu.x = 350
+  s.cpu.hp = 1
+  for (let i=0;i<7;i++) stepStoop(s,{...STOOP_IDLE,punch:true},STOOP_IDLE)
+  assert.equal(boutResult(s),"won")
+  s.winner = "cpu"
+  assert.equal(boutResult(s),"lost")
+  s.winner = "draw"
+  assert.equal(boutResult(s),null)
+  const { rival, stage } = s
+  advanceBout(s)
+  assert.deepEqual([s.phase,s.rival,s.stage,s.player.wins,s.cpu.wins],["intro",rival,stage,0,0])
 })

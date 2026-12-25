@@ -11,7 +11,7 @@ type Move = "mash" | "mix" | "kick" | "drop"
 
 function dj(id: number) {
   return {
-    id, name: ["Raf", "Pip", "Rue"][id], x: [360, 163, 557][id], y: MASH_DECKS[0].y,
+    id, name: ["Sonny", "Pip", "Rue"][id], x: [360, 163, 557][id], y: MASH_DECKS[0].y,
     vx: 0, vy: 0, facing: id === 2 ? -1 : 1, deck: 0, airJump: true, jumping: false,
     stocks: 3, damage: 0, charge: 35, hits: 0, stun: 0, respawn: 0, shield: 0,
     jumpBuffer: 0, mixBuffer: 0, edgeTicks: 0,
@@ -30,6 +30,8 @@ export function createMash(duel = false) {
   if (duel) players[2].stocks = 0
   return {
     tick: 0, remaining: 90 * 60, winner: null as number | null, // -1 is a draw
+    // One way back per match: win a round on the stoop downstairs.
+    climbed: false,
     duel, players, disc: pressing(1),
     cues: [] as ("jump" | "hit" | "pickup" | "out" | "drop" | "mix" | "launch")[],
     sparks: [] as { x: number; y: number; age: number; id: number; label: string }[],
@@ -239,4 +241,18 @@ export function stepMash(s: MashState, input: MashInput) {
     s.winner = !left.length || (left[0].stocks === left[1]?.stocks && left[0].damage === left[1]?.damage)
       ? -1 : left[0].id
   }
+}
+
+/** Knocked off the roof with somebody still up there, and not yet back once. */
+export function canClimb(s: MashState) {
+  return s.winner !== null && !s.players[0].stocks && !s.climbed && s.players.some(p => p.stocks > 0)
+}
+
+/** The stoop is won: one life, no damage, a full fader and time to use them. */
+export function climbBack(s: MashState) {
+  if (!canClimb(s)) return
+  s.climbed = true
+  s.winner = null
+  s.remaining = Math.max(s.remaining, 25 * 60)
+  Object.assign(s.players[0], dj(0), { hits: s.players[0].hits, stocks: 1, charge: 100, shield: 120 })
 }

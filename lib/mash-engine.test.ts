@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { createMash, MASH_DECKS, stepMash, type MashInput, type MashState } from "./mash-engine"
+import { canClimb, climbBack, createMash, MASH_DECKS, stepMash, type MashInput, type MashState } from "./mash-engine"
 
 function advance(game: MashState, ticks: number, keys: MashInput = {}) {
   for (let i = 0; i < ticks; i++) stepMash(game, keys)
@@ -260,7 +260,7 @@ test("down and Mash dive through a platform and hit both sides on landing only o
   assert.ok(pip.vx < 0 && rue.vx > 0)
 })
 
-test("a one-on-one warm-up lets Raf fight Pip alone without changing the trio", () => {
+test("a one-on-one warm-up lets Sonny fight Pip alone without changing the trio", () => {
   const game = createMash(true)
   assert.deepEqual(game.players.map(p => p.stocks), [3, 3, 0])
   const rue = { ...game.players[2] }
@@ -270,4 +270,52 @@ test("a one-on-one warm-up lets Raf fight Pip alone without changing the trio", 
   stepMash(game, {})
   assert.equal(game.winner, 0)
   assert.deepEqual(createMash().players.map(p => p.stocks), [3, 3, 3])
+})
+
+test("knocked off the roof, a won round on the stoop puts you back up with one life, once a match", () => {
+  const game = createMash()
+  const [sonny,pip] = game.players
+  assert.equal(sonny.name,"Sonny")
+  assert.equal(canClimb(game),false)
+  sonny.stocks = 1
+  sonny.hits = 4
+  sonny.y = 500
+  pip.damage = 88
+  stepMash(game,{})
+  assert.ok(game.winner !== null && game.winner !== 0)
+  assert.equal(canClimb(game),true)
+  game.remaining = 40
+  climbBack(game)
+  const back = game.players[0]
+  assert.equal(game.winner,null)
+  assert.deepEqual([back.stocks,back.damage,back.hits,back.respawn],[1,0,4,0])
+  assert.ok(back.shield > 60 && game.remaining >= 20*60)
+  assert.equal(game.players[1].damage,88)
+  advance(game,30)
+  assert.equal(game.winner,null)
+  game.players[0].y = 500
+  stepMash(game,{})
+  assert.ok(game.winner !== null)
+  assert.equal(canClimb(game),false)
+  climbBack(game)
+  assert.ok(game.winner !== null, "one climb a match")
+})
+
+test("a win, a draw and a match lost on the clock have no way down to the stoop", () => {
+  const won = createMash(true)
+  won.players[1].stocks = 0
+  stepMash(won,{})
+  assert.equal(won.winner,0)
+  assert.equal(canClimb(won),false)
+  const time = createMash(true)
+  time.remaining = 1
+  time.players[0].stocks = 1
+  stepMash(time,{})
+  assert.equal(time.winner,1)
+  assert.equal(canClimb(time),false)
+  const both = createMash(true)
+  for (const p of both.players) { p.stocks = Math.min(p.stocks,1); p.y = 500 }
+  stepMash(both,{})
+  assert.equal(both.winner,-1)
+  assert.equal(canClimb(both),false)
 })

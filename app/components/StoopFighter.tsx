@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState, type PointerEvent } from "rea
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Pause, Volume2, VolumeX, X } from "lucide-react"
 import { useTouchControls } from "@/components/ui/useTouchControls"
 import { readGameStorage, writeGameStorage } from "@/lib/game-utils"
-import { advanceStoop, createStoop, rivalFor, stepStoop, stoopFinishFrame, STOOP_FINISH_FRAMES, STOOP_IDLE, STOOP_CAST, STOOP_LADDER, type StoopInput } from "@/lib/stoop-fighter-engine"
+import { advanceBout, advanceStoop, boutResult, createBout, createStoop, rivalFor, stepStoop, stoopFinishFrame, STOOP_FINISH_FRAMES, STOOP_IDLE, STOOP_CAST, STOOP_LADDER, type StoopInput } from "@/lib/stoop-fighter-engine"
 import { createStoopScene, VENUES } from "@/lib/stoop-fighter-scene"
 import { fetchStoopFile } from "@/lib/stoop-fighter-model"
 import { createRingView } from "@/lib/stoop-ring"
@@ -26,7 +26,14 @@ const directions = [
 const attacks = [["punch","Punch"],["kick","Kick"],["guard","Guard"]] as const
 const soundKey = "raffi-stoop-sound-v1"
 
-export default function StoopFighter({ active = true, onClose }: { active?: boolean; onClose: () => void }) {
+type Props = {
+  active?: boolean
+  onClose: () => void
+  /** One round for a way back up to the roof, instead of the ladder. */
+  bout?: { seed: number; onDone: (won: boolean) => void }
+}
+
+export default function StoopFighter({ active = true, onClose, bout }: Props) {
   const touch = useTouchControls()
   const canvas = useRef<HTMLCanvasElement>(null)
   const stage = useRef<HTMLCanvasElement>(null)
@@ -35,7 +42,7 @@ export default function StoopFighter({ active = true, onClose }: { active?: bool
   // Fighters arrive one file each; the bell waits until both are in the ring.
   const [arriving, setArriving] = useState(true)
   const primary = useRef<HTMLButtonElement>(null)
-  const [match, setMatch] = useState(() => createStoop())
+  const [match, setMatch] = useState(() => bout ? createBout(bout.seed) : createStoop())
   const choose = useCallback((index: number) => {
     setMatch(createStoop(index))
     setPhase("intro")
@@ -94,7 +101,11 @@ export default function StoopFighter({ active = true, onClose }: { active?: bool
 
   function go() {
     if (!active) return
-    if (panel === "result") advanceStoop(match)
+    if (panel === "result" && bout) {
+      const settled = boutResult(match)
+      if (settled) return bout.onDone(settled === "won")
+      advanceBout(match)
+    } else if (panel === "result") advanceStoop(match)
     sound.current?.mute(muted)
     if (!muted) sound.current?.unlock()
     setPhase(match.phase)
@@ -113,8 +124,9 @@ export default function StoopFighter({ active = true, onClose }: { active?: bool
     const overlay = createStoopScene(canvas.current)
     function draw(state = match) {
       const ring = view.current
-      const projection = ring ? { impact: ring.paint(state,panel === "ready") } : undefined
-      overlay(state, panel === "ready", projection)
+      const facing = panel === "ready"
+      const projection = ring ? { impact: ring.paint(state,facing) } : undefined
+      overlay(state, facing && !bout, projection)
       setArriving(!!ring && !ring.ready(state))
       // A still picture is drawn once more when somebody steps in.
       if (ring) ring.arrived = () => draw(state)
@@ -186,9 +198,9 @@ export default function StoopFighter({ active = true, onClose }: { active?: bool
     }
     frame = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(frame)
-  }, [active, panel, match, change, fallback])
+  }, [active, panel, match, change, fallback, bout])
 
-  const next = phase === "match" ? STOOP_LADDER[match.stage+1] : null
+  const next = phase === "match" && !bout ? STOOP_LADDER[match.stage+1] : null
   const upNext = next && rivalFor(match.pick,match.stage+1)
   useEffect(() => {
     // Read the result while the next rival walks over.
@@ -200,7 +212,7 @@ export default function StoopFighter({ active = true, onClose }: { active?: bool
     const down = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return
       const key = e.key.toLowerCase()
-      if (panel === "ready" && ["arrowleft","arrowright","arrowup","arrowdown"].includes(key)) {
+      if (panel === "ready" && !bout && ["arrowleft","arrowright","arrowup","arrowdown"].includes(key)) {
         e.preventDefault()
         if (e.repeat) return
         const offset = key === "arrowleft" ? -1 : key === "arrowright" ? 1 : key === "arrowup" ? -4 : 4
@@ -235,7 +247,7 @@ export default function StoopFighter({ active = true, onClose }: { active?: bool
       window.removeEventListener("blur",blur)
       document.removeEventListener("visibilitychange",hidden)
     }
-  }, [active, panel, pause, onClose, choose, match.pick, change])
+  }, [active, panel, pause, onClose, choose, match.pick, change, bout])
 
   function pad(action: Action) {
     const release = (e: PointerEvent<HTMLButtonElement>) => { inputs.current.delete(e.pointerId) }
@@ -264,15 +276,16 @@ export default function StoopFighter({ active = true, onClose }: { active?: bool
   const player = STOOP_CAST[match.pick]
   const rival = STOOP_CAST[match.rival]
   const stageInfo = STOOP_LADDER[match.stage]
-  const title = panel === "paused" ? "Paused"
+  const settled = bout && panel === "result" ? boutResult(match) : null
+  const title = bout && panel !== "paused" ? (settled === "won" ? "Back up you go!" : settled === "lost" ? "Out cold" : panel === "result" ? "Draw. Go again" : "You landed on the stoop") : panel === "paused" ? "Paused"
     : phase === "won" ? "Block champion!" : phase === "lost" ? "Match lost" : phase === "match" ? "Match won" : match.prompt
-  const button = panel === "ready" ? "Fight" : panel === "paused" ? "Resume" : phase === "lost" ? "Rematch"
+  const button = bout && panel !== "paused" ? (settled === "won" ? "Climb to the roof" : settled === "lost" ? "Leave it there" : "Fight") : panel === "ready" ? "Fight" : panel === "paused" ? "Resume" : phase === "lost" ? "Rematch"
     : phase === "won" ? "New ladder" : phase === "match" ? "Next fighter" : "Next round"
 
   return <section role="dialog" aria-modal="true" aria-label="Stoop Fighter" data-stoop-phase={started ? phase : panel} data-view={fallback ? "illustrated" : "3d"}
-    data-fighters={!fallback && arriving ? "arriving" : "ready"} data-pick={player.name} className={styles.cabinet}>
+    data-fighters={!fallback && arriving ? "arriving" : "ready"} data-bout={!!bout} data-pick={player.name} className={styles.cabinet}>
     <div className={styles.top}>
-      <span>{panel === "ready" ? "Stoop Fighter · Arcade mode" : `${match.stage+1}/${STOOP_LADDER.length} · ${stageInfo.title} · ${VENUES[match.stage]}`}</span>
+      <span>{bout ? `Stoop Fighter · ${VENUES[match.stage]}` : panel === "ready" ? "Stoop Fighter · Arcade mode" : `${match.stage+1}/${STOOP_LADDER.length} · ${stageInfo.title} · ${VENUES[match.stage]}`}</span>
       <button onClick={flipMute} aria-label={muted ? "Turn fight sound on" : "Mute fight"}>{muted ? <VolumeX/> : <Volume2/>}</button>
       {started ? <button onClick={pause} aria-label="Pause fight"><Pause/></button>
         : <button onClick={onClose} aria-label="Leave fight"><X/></button>}
@@ -284,7 +297,7 @@ export default function StoopFighter({ active = true, onClose }: { active?: bool
         : `${player.name} versus ${rival.name}`}/>
       {!fallback && arriving && <div className={styles.arriving} role="status">Fighters stepping up…</div>}
     </div>
-    {panel === "ready" ? <div className={styles.select}>
+    {panel === "ready" && !bout ? <div className={styles.select}>
       <div className={styles.roster} role="group" aria-label="Choose your fighter">
         {STOOP_CAST.map(({name}, i) =>
           <button key={name} aria-pressed={match.pick === i} onClick={()=>choose(i)}
@@ -300,12 +313,12 @@ export default function StoopFighter({ active = true, onClose }: { active?: bool
     </div> : !started && panel !== "finishing" ? <div className={styles.menu}>
       <div className={styles.rules}>
         <h2 aria-live="polite">{title}</h2>
-        <b>{match.score} pts · {next && upNext !== null ? `${next.title} vs ${STOOP_CAST[upNext].name}` : `${rival.name} · ${rival.style}`}</b>
-        <p>{panel === "result" ? (phase === "won" ? `${player.name} cleared all four matches.` : (next ?? stageInfo).tip) : touch ? "Punch → Kick → Punch to juggle. Hold Guard and tap ↑ to sidestep. Double-tap away to dash back. Hold ↓ for lows." :
+        <b>{bout ? "" : `${match.score} pts · `}{next && upNext !== null ? `${next.title} vs ${STOOP_CAST[upNext].name}` : `${rival.name} · ${rival.style}`}</b>
+        <p>{bout && panel === "ready" ? `${rival.name} was sitting there. Win one round and you climb back up with a life.` : settled ? (settled === "won" ? "They’re still up there. You get one life and a full Mix." : "The roof is theirs tonight.") : panel === "result" ? (phase === "won" ? `${player.name} cleared all four matches.` : (next ?? stageInfo).tip) : touch ? "Punch → Kick → Punch to juggle. Hold Guard and tap ↑ to sidestep. Double-tap away to dash back. Hold ↓ for lows." :
           "Arrows move. J punch · K kick · L guard · P pause. J → K → J to juggle. L + ↑ to sidestep. Double-tap away to dash back."}</p>
       </div>
       <button ref={primary} onClick={go}>{button}</button>
-      {(phase === "lost" || phase === "won") && <button onClick={() => { choose(match.pick); change("ready") }}>Change fighter</button>}
+      {!bout && (phase === "lost" || phase === "won") && <button onClick={() => { choose(match.pick); change("ready") }}>Change fighter</button>}
     </div> : touch ? <div className={styles.pad} onContextMenu={e => e.preventDefault()}>
       <div className={styles.directions}>
         {directions.map(([action,label,Icon]) => <button key={action} {...pad(action)} aria-label={label}><Icon/></button>)}

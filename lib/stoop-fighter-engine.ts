@@ -149,6 +149,26 @@ export function advanceStoop(s: StoopState) {
   Object.assign(s, next)
 }
 
+/** Knocked off the roof next door in Super Mash Bros, Sonny lands on somebody's
+ * stoop. One round decides whether he climbs back up. */
+export function createBout(seed: number): StoopState {
+  const s = createStoop(0)
+  s.rival = 1 + Math.abs(Math.trunc(seed)) % (STOOP_CAST.length - 1)
+  s.stage = Math.abs(Math.trunc(seed / 3)) % 3
+  return s
+}
+
+export function boutResult(s: StoopState): "won" | "lost" | null {
+  if (s.phase === "intro" || s.phase === "fight" || s.winner === "draw" || !s.winner) return null
+  return s.winner === "player" ? "won" : "lost"
+}
+
+/** A draw goes again on the same stoop. */
+export function advanceBout(s: StoopState) {
+  const { rival, stage, frame } = s
+  Object.assign(s, createStoop(0), { rival, stage, frame })
+}
+
 function isAttack(action: StoopAction): action is StoopAttack {
   return action in STOOP_MOVES
 }

@@ -553,6 +553,48 @@ try {
       await mash.getByRole("button", { name: "Pause", exact: true }).tap()
       await mash.getByRole("button", { name: "Resume", exact: true }).waitFor()
       check("phone arcade: jump, mash, pause, reach Dockyard and return to the new cabinet")
+
+      // One building: the stoop is on the Mash menu, and it is the way back
+      // after falling off the roof. Fall by walking off, fight the real round.
+      await tap("Play Stoop Fighter")
+      await roster.waitFor()
+      await tap("Leave fight")
+      await world.locator('button[aria-label="Play Stoop Fighter"]:focus').waitFor()
+      await capture("mash-menu")
+      await tap("Resume")
+      const down = button("Fight on the stoop")
+      await page.keyboard.down("ArrowLeft")
+      await down.waitFor({ timeout: 120000 })
+      await page.keyboard.up("ArrowLeft")
+      await capture("off-the-roof")
+      await down.tap()
+      const landed = world.locator('[data-stoop-phase][data-bout="true"][data-fighters="ready"]')
+      await landed.waitFor()
+      assert.equal(await landed.getAttribute("data-pick"), "Sonny Wax")
+      await capture("landed")
+      await tap("Fight")
+      await world.locator('[data-stoop-phase="fight"]').waitFor()
+      const climb = button("Climb to the roof"), stay = button("Leave it there"), draw = button("Fight")
+      const over = climb.or(stay).or(draw)
+      for (const start = Date.now(); !await over.count();) {
+        assert.ok(Date.now() - start < 240000, "a round on the stoop ends")
+        await page.keyboard.press("k", { delay: 60 })
+        await page.keyboard.press("j", { delay: 60 })
+      }
+      await capture("stoop-settled")
+      if (await climb.count()) {
+        await climb.tap()
+        await world.locator('[data-game="super-mash-bros"][data-phase="playing"]').waitFor()
+        await capture("back-up")
+        check("phone arcade: fell off the roof, won the round on the stoop and climbed back into the same match")
+      } else if (await stay.count()) {
+        await stay.tap()
+        await button("Rematch").waitFor()
+        assert.equal(await down.count(), 0, "one trip downstairs a match")
+        check("phone arcade: fell off the roof, lost the round on the stoop and got a rematch")
+      } else {
+        check("phone arcade: fell off the roof and drew the round on the stoop")
+      }
     } catch (error) {
       await capture("failure")
       throw error

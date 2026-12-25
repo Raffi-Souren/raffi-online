@@ -4,11 +4,21 @@ import dynamic from "next/dynamic"
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react"
 import { Anchor, ArrowLeft, AudioLines, ExternalLink, X } from "lucide-react"
 import SuperMashBros from "./SuperMashBros"
+import { useWindowActivity } from "../../components/ui/WindowShell"
+import portraits from "./stoop-lineup.webp"
 
 const DockyardGame = dynamic(() => import("./DockyardGame"), {
   ssr: false,
   loading: () => <p role="status" style={{ margin: "auto" }}>Opening Dockyard…</p>,
 })
+
+const StoopFighter = dynamic(() => import("./StoopFighter"), {
+  ssr: false,
+  loading: () => <p role="status" style={{ position: "absolute", inset: 0, zIndex: 8, margin: 0, display: "grid", placeItems: "center", background: "#14101f" }}>Heading downstairs…</p>,
+})
+// Sonny, Kit, Roar, Knox, Vega and Circuit on the way down to the stoop.
+const faces = [0, 5, 6, 9, 10, 11]
+type Bout = { seed: number; onDone: (won: boolean) => void }
 
 const picks = [
   "https://on.soundcloud.com/B8C1zxOKVe8leOQxca",
@@ -25,6 +35,10 @@ const control: CSSProperties = {
 }
 
 function Mash({ openDockyard }: { openDockyard: () => void }) {
+  const { active, minimized } = useWindowActivity()
+  // Same building: the roof is Super Mash Bros, the stoop is Stoop Fighter.
+  const [stoop, setStoop] = useState<Bout | "ladder" | null>(null)
+  const card = useRef<HTMLButtonElement>(null)
   const input = useRef<HTMLInputElement>(null)
   const mix = useRef<{ player: HTMLAudioElement; url: string } | null>(null)
   const [name, setName] = useState("")
@@ -81,8 +95,30 @@ function Mash({ openDockyard }: { openDockyard: () => void }) {
     }
   }
 
-  return <SuperMashBros onPlayingChange={playingChanged} extras={
+  const leave = useCallback(() => {
+    if (stoop && stoop !== "ladder") stoop.onDone(false)
+    setStoop(null)
+    requestAnimationFrame(() => card.current?.focus({ preventScroll: true }))
+  }, [stoop])
+
+  return <><SuperMashBros onPlayingChange={playingChanged} onFall={(seed, done) => setStoop({ seed, onDone: won => {
+    setStoop(null)
+    done(won)
+  } })} extras={
     <div style={{ fontSize: 12, textAlign: "center" }}>
+      <button ref={card} onClick={() => setStoop("ladder")} aria-label="Play Stoop Fighter" style={{
+        ...control, display: "flex", flexWrap: "nowrap", justifyContent: "flex-start", width: "100%", padding: 4, margin: "2px 0 7px",
+        gap: 9, textAlign: "left", overflow: "hidden", borderColor: "#ff9d4d", background: "linear-gradient(90deg,#5a2146,#2b1a45)",
+      }}>
+        <span aria-hidden style={{ display: "flex", flex: "0 1 48%", minWidth: 0, borderRadius: 7, overflow: "hidden" }}>
+          {faces.map(i => <i key={i} style={{ flex: "1 1 0", height: 46, backgroundImage: `url(${portraits.src})`,
+            backgroundSize: "auto 300%", backgroundPosition: `${i % 4 * 100 / 3}% ${Math.floor(i / 4) * 50}%` }}/>)}
+        </span>
+        <span style={{ flex: 1, minWidth: 0 }}>
+          <b style={{ display: "block", fontSize: 15, fontStyle: "italic", color: "#ffd34f" }}>Stoop Fighter</b>
+          Downstairs. One on one, 12 fighters.
+        </span>
+      </button>
       <div style={row}>
         <button style={control} onClick={openDockyard}><Anchor size={15} aria-hidden />Play Dockyard</button>
         <input hidden ref={input} type="file" accept="audio/*" aria-label="Choose audio from this device"
@@ -114,6 +150,8 @@ function Mash({ openDockyard }: { openDockyard: () => void }) {
       </details>
     </div>
   }/>
+  {stoop && <StoopFighter active={active && !minimized} onClose={leave} bout={stoop === "ladder" ? undefined : stoop}/>}
+  </>
 }
 
 export default function MashCabinet() {
