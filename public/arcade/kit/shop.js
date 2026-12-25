@@ -471,9 +471,10 @@ globalThis.machineShop = function (T, plan, d) {
           for (let t = 0; t < 3; t++)
             knob(s * (0.196 + t * 0.084), 0.44 + 0.034 * Math.sin(t * 2), 0.032, t === 0 ? b : a, 0.013);
       } else if (d.controls === 'pads') {
+        // Keep the front row behind the glass ledge on the left corner.
         for (let j = -3; j <= 3; j++)
           for (let k = 0; k < 3; k++)
-            key(j * 0.103, 0.341 + k * 0.091, [a, b, rim, c][Math.floor(rand() * 4)]);
+            key(j * 0.103, 0.341 + k * 0.076, [a, b, rim, c][Math.floor(rand() * 4)]);
         for (let s of signs) knob(0.412 * s, 0.422, 0.039, rim);
       } else {
         for (let j = -2; j <= 2; j++)

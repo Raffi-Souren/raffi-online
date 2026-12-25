@@ -2,8 +2,8 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import test from 'node:test'
 
-import { compilePursuitRoster, reconcileRoster, outOfSight, spawnScore, pickSpawn, goneFromView } from '../game/pursuit-core.js'
-import { POLICE, CALLOUTS, CALLOUT, calloutSituation, pickCallout, calloutGap, pickSpeaker, arrestReach } from '../game/police-core.js'
+import { compilePursuitRoster, reconcileRoster, outOfSight, spawnScore, pickSpawn, goneFromView, wayAround } from '../game/pursuit-core.js'
+import { POLICE, CALLOUTS, CALLOUT, calloutSituation, pickCallout, calloutGap, pickSpeaker, arrestReach, carToWalkFrom } from '../game/police-core.js'
 
 const npcs = JSON.parse(fs.readFileSync(new URL('../data/npcs.json', import.meta.url), 'utf8'))
 const units = (roster) => roster.map((slot, i) => ({ id: slot.kind + i, kind: slot.kind, leaving: false }))
@@ -104,4 +104,30 @@ test('a patrol car that has pulled up beside you can make the arrest', () => {
   assert.ok(parked >= 5.3, 'nose to tail with your car is within reach')
   assert.equal(arrestReach({ kind: 'foot', interceptRadius: 2.2, unitSpeed: 0 }), 2.2, 'an officer on foot reaches as far as they reach')
   assert.equal(arrestReach({ kind: 'drone', interceptRadius: 0 }), 0, 'a drone never arrests')
+})
+
+test('an officer gets out of the nearest stopped car only after you have been out of reach for a while', () => {
+  const cars = [{ id: 'far', x: 60, z: 0, speed: 0 }, { id: 'rolling', x: 8, z: 0, speed: 6 }, { id: 'stuck', x: 15, z: 0, speed: 0 }, { id: 'behind it', x: 22, z: 0, speed: .3 }]
+  const { wait, near } = POLICE.walkUp
+  assert.equal(carToWalkFrom(cars, 0, 0, wait - .1), null, 'give them a moment to drive up')
+  assert.equal(carToWalkFrom(cars, 0, 0, wait).id, 'stuck')
+  assert.equal(carToWalkFrom(cars.slice(0, 2), 0, 0, 60), null, 'not across the borough, nor out of a moving car')
+  assert.equal(carToWalkFrom([{ x: 5, z: 0, speed: 0, wrecked: true }], 0, 0, 60), null)
+  assert.ok(near > 12 && near < CALLOUT.reach, 'close enough that you saw them coming')
+})
+
+test('the way round a stopped car keeps to one side until the road ahead is open', () => {
+  // A wall across the way, open only past z = 3.
+  const at = { x: 0, z: 0 }
+  const clear = (dx, dz, far) => { const x = at.x + dx * far; return x < 2 || Math.abs(at.z + dz * far) > 3 }
+  let side = 0, turns = 0
+  for (let i = 0; i < 400 && at.x < 6; i++) {
+    const gap = Math.hypot(8 - at.x, -at.z), way = wayAround((8 - at.x) / gap, -at.z / gap, gap, clear, side)
+    if (side && way.side && way.side !== side) turns++
+    side = way.side
+    at.x += way.dx * .05
+    at.z += way.dz * .05
+  }
+  assert.ok(at.x >= 6, `stopped at ${at.x.toFixed(1)}, ${at.z.toFixed(1)}`)
+  assert.equal(turns, 0, 'no pacing up and down')
 })

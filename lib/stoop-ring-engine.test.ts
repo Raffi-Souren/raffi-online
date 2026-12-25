@@ -1,0 +1,250 @@
+import assert from "node:assert/strict"
+import { test } from "node:test"
+import * as THREE from "three"
+import { createRing } from "./stoop-ring"
+import { createStoop, stepStoop, stoopFinishFrame, STOOP_CAST, STOOP_IDLE, STOOP_RIVALS } from "./stoop-fighter-engine"
+
+test("the arcade face-off brings both fighters close with space above their heads, then restores match positions", () => {
+  for (let pick=0; pick<STOOP_CAST.length; pick++) {
+    const s = createStoop(pick)
+    const ring = createRing(0,pick,s.rival)
+    ring.pose(s,true)
+    const close = ring.camera.position.z
+    for (const name of ["player","rival"]) {
+      const fighter = ring.scene.getObjectByName(name)!
+      for (const fist of [fighter.children[2],fighter.children[8]]) {
+        assert.ok(fist.position.y < 1.37, "keep the selection guard below the face")
+      }
+      const bounds = new THREE.Box3().setFromObject(fighter,true)
+      const top = new THREE.Vector3(fighter.position.x,bounds.max.y,0).project(ring.camera)
+      const base = fighter.position.clone().project(ring.camera)
+      assert.ok(top.y < .94 && top.y-base.y > 1.95, `${pick} ${name} height ${top.y-base.y} top ${top.y}`)
+      assert.ok(Math.abs(top.x) > .32 && Math.abs(top.x) < .72)
+    }
+    ring.pose(s)
+    assert.ok(ring.camera.position.z > close)
+    assert.equal(ring.scene.getObjectByName("player")!.position.x,(s.player.x-320)/75)
+    assert.equal(ring.scene.getObjectByName("rival")!.position.x,(s.cpu.x-320)/75)
+    ring.dispose()
+  }
+})
+
+test("the finish camera comes down to the mat while keeping the winner and the fall in frame", () => {
+  const ring = createRing(0)
+  for (const left of [true,false]) {
+    const s = createStoop()
+    s.phase = "fight"
+    s.player.x = 280
+    s.cpu.x = 360
+    const target = left ? "cpu" : "player"
+    s[target].hp = 1
+    for (let i=0;i<7;i++) stepStoop(s,{...STOOP_IDLE,punch:left},{...STOOP_IDLE,punch:!left})
+    ring.pose(s)
+    const start = ring.camera.position.clone()
+    for (let i=1;i<=60;i++) {
+      const frame = stoopFinishFrame(s,i)
+      ring.pose(frame)
+      if (i===30) {
+        assert.ok(ring.camera.position.y < start.y-.18)
+        assert.ok(ring.camera.position.z < start.z)
+      }
+      const winner = left ? frame.player : frame.cpu, falling = frame[target]
+      const head = new THREE.Vector3((winner.x-320)/75,1.79,0).project(ring.camera)
+      const mat = new THREE.Vector3((falling.x-320)/75-falling.facing*1.1,0,0).project(ring.camera)
+      assert.ok(head.y<.72 && Math.abs(head.x)<1 && mat.y>-.92 && Math.abs(mat.x)<1)
+    }
+  }
+  ring.dispose()
+})
+
+test("a long kick leaves room for Knox's horn and a finishing sweep rises off the floor", () => {
+  const point = new THREE.Vector3()
+  for (const sweep of [true, false]) {
+    const s = createStoop(6)
+    s.phase = "fight"
+    s.stage = sweep ? 3 : 1
+    s.rival = sweep ? 11 : 9
+    s.player.x = sweep ? 508 : 468
+    s.cpu.x = sweep ? 575 : 559
+    s.cpu.hp = 1
+    s.frame = sweep ? 630 : 342
+    for (let i=0;i<14;i++) stepStoop(s,{...STOOP_IDLE,kick:true,down:sweep},STOOP_IDLE)
+    assert.equal(s.winner,"player")
+    const ring = createRing(s.stage,s.pick,s.rival)
+    const fighter = ring.scene.getObjectByName(sweep ? "player" : "rival")!
+    let floor = Infinity, edge = 0
+    for (const tick of [24,28,30,32,36,44]) {
+      ring.pose(stoopFinishFrame(s,tick))
+      fighter.traverse(mesh => {
+        if (!(mesh instanceof THREE.Mesh)) return
+        const pos = mesh.geometry.attributes.position
+        for (let i=0;i<pos.count;i++) {
+          point.fromBufferAttribute(pos,i).applyMatrix4(mesh.matrixWorld)
+          floor = Math.min(floor,point.y)
+          edge = Math.max(edge,Math.abs(point.project(ring.camera).x))
+        }
+      })
+    }
+    ring.dispose()
+    assert.ok(floor>=-.001,`mesh below the mat at ${floor}`)
+    assert.ok(edge<1,`mesh outside the frame at ${edge}`)
+  }
+})
+
+test("the 3D ladder stays within budget and changing a pose cannot alter a hit", () => {
+  STOOP_RIVALS.forEach((_, stage) => {
+    const ring = createRing(stage)
+    const s = createStoop()
+    s.stage = stage
+    ring.pose(s)
+    let draws = 0, triangles = 0
+    ring.scene.traverse(mesh => {
+      if (!(mesh instanceof THREE.Mesh)) return
+      const g = mesh.geometry
+      draws += Array.isArray(mesh.material) ? g.groups.length : 1
+      triangles += (g.index?.count ?? g.attributes.position.count) / 3 *
+        (mesh instanceof THREE.InstancedMesh ? mesh.count : 1)
+    })
+    assert.ok(draws > 25 && draws < 250, `stage ${stage} costs ${draws} draws`)
+    assert.ok(triangles > 10000 && triangles < 150000, `stage ${stage} costs ${triangles} triangles`)
+    for (let i=0; i<250; i++) {
+      stepStoop(s, { ...STOOP_IDLE, right:i<125, up:i===150, kick:i%41===0, punch:i%24===0, down:i>205 })
+      const snapshot = JSON.stringify(s)
+      ring.pose(s)
+      assert.equal(JSON.stringify(s),snapshot)
+      ring.scene.traverse(obj => assert.ok(obj.matrixWorld.elements.every(Number.isFinite)))
+    }
+    ring.dispose()
+  })
+})
+
+test("ringside framing keeps both fighters in shot from opposite corners to an airborne crossover", () => {
+  const ring = createRing(0)
+  const s = createStoop()
+  for (const [x, z, h] of [[40,600,0],[600,40,0],[190,450,0],[120,176,0],[550,500,72],[280,280,122]]) {
+    s.player.x = x
+    s.cpu.x = z
+    s.player.height = h
+    for (s.frame=0;s.frame<1800;s.frame+=150) {
+      ring.pose(s)
+      for(const f of [s.player,s.cpu]) {
+        const screen = (dx:number,y:number) => new THREE.Vector3((f.x-320)/75+dx,f.height/75+y,0).project(ring.camera)
+        assert.ok(screen(0,1.78).y < .72, "clear the health bars")
+        assert.ok(screen(0,0).y > -.92, "soles stay above the lower border")
+        assert.ok(Math.abs(screen(-.42,.45).x)<1 && Math.abs(screen(.42,.45).x)<1)
+      }
+    }
+  }
+  ring.dispose()
+})
+
+
+test("every fighter can step into depth with a complete model and shadow inside the arcade budget", () => {
+  STOOP_CAST.forEach(({ name }, pick) => {
+    const s = createStoop(pick)
+    const ring = createRing(s.stage, pick, s.rival)
+    s.phase = "fight"
+    stepStoop(s, { ...STOOP_IDLE, guard: true, up: true })
+    for (let i = 0; i < 7; i++) stepStoop(s, STOOP_IDLE)
+    assert.ok(s.player.depth > 32, name)
+    ring.pose(s)
+    const forward = ring.scene.children.filter(o => Math.abs(o.position.z - s.player.depth / 75) < .001)
+    assert.ok(forward.length >= 2, name + " and contact shadow should move together")
+    let draws = 0, triangles = 0
+    ring.scene.traverse(obj => {
+      assert.ok(obj.matrixWorld.elements.every(Number.isFinite), name)
+      if (!(obj instanceof THREE.Mesh)) return
+      const g = obj.geometry
+      draws += Array.isArray(obj.material) ? g.groups.length : 1
+      triangles += (g.index?.count ?? g.attributes.position.count) / 3 *
+        (obj instanceof THREE.InstancedMesh ? obj.count : 1)
+      assert.ok(g.attributes.position.count > 0, name)
+      g.computeBoundingSphere()
+      assert.ok(Number.isFinite(g.boundingSphere.radius), name)
+    })
+    assert.ok(draws < 250 && triangles < 150000, name + " costs " + draws + " draws and " + triangles + " triangles")
+    ring.dispose()
+  })
+})
+
+test("fallen shoulders, gloves and hair settle on the mat for all twelve fighters", () => {
+  const point = new THREE.Vector3()
+  STOOP_CAST.forEach(({name}, pick) => {
+    const s = createStoop(pick)
+    const ring = createRing(s.stage, pick, s.rival)
+    s.player.action = "down"
+    s.player.hp = 0
+    for (const frame of [0, 8, 11, 22, 34, 48, 57]) {
+      s.frame = frame
+      s.player.actionFrame = frame
+      ring.pose(s)
+      const player = ring.scene.getObjectByName("player")
+      assert.ok(player)
+      let floor = Infinity
+      player.traverse(o => {
+        if (!(o instanceof THREE.Mesh)) return
+        const positions = o.geometry.attributes.position
+        for (let i = 0; i < positions.count; i++) {
+          point.fromBufferAttribute(positions, i).applyMatrix4(o.matrixWorld)
+          floor = Math.min(floor, point.y)
+        }
+      })
+      assert.ok(floor >= -.001 && floor < .01, name + " landed at " + floor)
+    }
+    ring.dispose()
+  })
+})
+
+test("a shuffle leads with the travelling foot and plants the other shoe in the yard", () => {
+  for (const pick of [0,5]) {
+    const ring = createRing(0,pick)
+    const player = ring.scene.getObjectByName("player")!
+    for (const facing of [1,-1] as const) for (const travel of [1,-1]) {
+      const s = createStoop(pick)
+      s.phase = "fight"
+      s.player.x = 320
+      s.player.facing = facing
+      s.cpu.x = 320 + facing*270
+      const right = facing*travel > 0
+      let previous: THREE.Vector3[] = []
+      const plants = [0,0]
+      for (let t=0;t<40;t++) {
+        stepStoop(s,{ ...STOOP_IDLE,right,left:!right },STOOP_IDLE)
+        ring.pose(s)
+        const feet = player.children.filter(bone => bone.position.y < .24)
+          .sort((a,b) => b.position.z - a.position.z)
+          .map(shoe => shoe.getWorldPosition(new THREE.Vector3()))
+        assert.equal(feet.length,2)
+        assert.ok((feet[0].x-feet[1].x)*facing > .35, "keep a fighting stance")
+        assert.ok(Math.min(...feet.map(p=>p.y)) <= .086, "one sole stays grounded")
+        if (!t) assert.ok(feet[travel === 1 ? 0 : 1].y > .11, "probe in the direction of travel")
+        feet.forEach((p,i) => {
+          if (p.y > .086 || !previous[i] || previous[i].y > .086) return
+          assert.ok(Math.abs(p.x-previous[i].x) < .001, "planted shoe slid on the mat")
+          plants[i]++
+        })
+        previous = feet
+      }
+      assert.ok(plants.every(count=>count>10), "each foot bears weight during the shuffle")
+    }
+    ring.dispose()
+  }
+})
+
+test("holding a direction against a corner or another advancing fighter never marches in place", () => {
+  const ring = createRing(0)
+  const player = ring.scene.getObjectByName("player")!
+  for (const [x,opponent] of [[40,310],[292,348],[544,600]]) {
+    const s = createStoop()
+    s.phase = "fight"
+    s.player.x = x
+    s.cpu.x = opponent
+    for (let t=0;t<16;t++) {
+      stepStoop(s,{ ...STOOP_IDLE,left:x===40,right:x!==40 },{ ...STOOP_IDLE,left:opponent===348 })
+      assert.equal(s.player.x,x)
+      ring.pose(s)
+      assert.equal(player.children.filter(bone => bone.position.y < .086).length,2, "plant both shoes")
+    }
+  }
+  ring.dispose()
+})

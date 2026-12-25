@@ -810,7 +810,9 @@ globalThis.nightPlan = function (T) {
     box('metal', 0x779da1, 0, 1.201, 0.692, 0.008, 1.347, 0.011);
     drum('metal', steel, 0, 1.006, 0.704, 0.031, 0.017, H);
   }
+  const prizes = {};
   function capsuleBank() {
+    prizes[root] = matrix.clone();
     box('metal', 0x282a30, 0, 0.343, 0.084, 1.012, 0.668, 0.502, 0.02);
     for (let i = 0; i < 2; i++) {
       local(i ? 0.245 : -0.245, 0.651, 0.14, 0, () => {
@@ -822,7 +824,7 @@ globalThis.nightPlan = function (T) {
         box('paint', 0x864131, 0.114, 0.21, 0.313, 0.101, 0.032, 0.012);
         drum('metal', steel, -0.078, 0.202, 0.318, 0.088, 0.057, H);
         box('paint', dye, -0.078, 0.202, 0.357, 0.142, 0.037, 0.046, 0.008);
-        litPrint('price', 0.089, 0.295, 0.305, 0.152, 0.028);
+        litPrint('prize', 0.089, 0.295, 0.305, 0.152, 0.028);
         litPrint(i ? 'ad1' : 'ad2', 0, 0.65, -0.064, 0.408, 0.515);
         for (let t of [-1, 1]) box('metal', steel, t * 0.221, 0.621, 0.232, 0.02, 0.565, 0.029);
         box('paint', dye, 0, 0.909, 0.024, 0.474, 0.054, 0.492, 0.013);
@@ -960,6 +962,8 @@ globalThis.nightPlan = function (T) {
           const n = 5 * bay + i + row * 2;
           const c = bottles[(i + bay * 2 + row) % bottles.length];
           const bx = x + (i - 2) * 0.115;
+          // Three places on the top shelf hold the house wines (taps.js).
+          if (row && bx > -0.25 && bx < 0.12) continue;
           const h = 0.164 + 0.033 * Math.sin(n * 2.7);
           const z = -4.173 - (n % 2) * 0.025;
           drum('paint', c, bx, y + h / 2, z, 0.044, h, 0, 0.044, 7);
@@ -980,7 +984,7 @@ globalThis.nightPlan = function (T) {
     contact(0, -3.42, 1.03, 0.604);
     contact(0.709, -3.356, 0.42, 0.42);
     contact(1.361, -3.428, 0.96, 0.61);
-    // Brass swan necks, porcelain handles, color-coded levers and drip tray.
+    // Brass swan necks and drip tray. The levers move, so taps.js has them.
     const brass = 0xf3b863;
     local(0, 0.976, -3.52, 0, () => {
       box('metal', steel, 0, 0.009, 0.156, 0.63, 0.018, 0.255);
@@ -991,14 +995,10 @@ globalThis.nightPlan = function (T) {
         drum('glow', 0xff9728, x, 0.08, 0, 0.045, 0.011);
       }
       bar('metal', brass, [-0.325, 0.36, 0], [0.325, 0.36, 0], 0.055, 16);
-      for (const [i, color] of [0xff7238, 0xffb13a, 0x46c08d].entries()) {
+      for (let i = 0; i < 3; i++) {
         const x = (i - 1) * 0.177;
         drum('metal', brass, x, 0.36, 0.092, 0.028, 0.161, H);
         bar('metal', brass, [x, 0.36, 0.16], [x, 0.285, 0.18], 0.012);
-        drum('metal', steel, x, 0.43, 0.146, 0.012, 0.123);
-        drum('paint', ivory, x, 0.498, 0.146, 0.032, 0.097, 0, 0.023, 12);
-        drum('glow', color, x, 0.565, 0.146, 0.047, 0.052, H, 0.047, 14);
-        drum('metal', brass, x, 0.565, 0.145, 0.051, 0.042, H, 0.051, 14);
       }
     });
     // Two egg creams on coasters. The front highlight catches the sign.
@@ -1007,7 +1007,7 @@ globalThis.nightPlan = function (T) {
       contact(x, z, 0.242, 0.242);
       drum('paper', ivory, x, 0.979, z, 0.075, 0.006);
       drum('metal', steel, x, 0.992, z, 0.039, 0.021);
-      drum('glow', x < 0 ? 0xba6531 : 0xe19333, x, 1.064, z, 0.053, 0.131, 0, 0.039, 14);
+      drum('glow', x < 0 ? 0x8a4a24 : 0xa35f30, x, 1.064, z, 0.053, 0.131, 0, 0.039, 14);
       drum('glow', 0xffe7bf, x, 1.147, z, 0.054, 0.036, 0, 0.053, 14);
       bar('glow', 0xffdda3, [x + 0.026, 1.007, z + 0.033], [x + 0.037, 1.126, z + 0.04], 0.002, 5);
       bar('paint', red, [x, 1.148, z], [x - 0.043, 1.255, z], 0.004, 6);
@@ -1252,5 +1252,5 @@ globalThis.nightPlan = function (T) {
   }
   const fittings = assemble(() => local(0, 0, -1.89, 0, fountain));
   spaces.back.push(...fittings);
-  return { parts, spaces, expand, assemble, size, height: top + height, locations, angles };
+  return { parts, spaces, expand, assemble, size, height: top + height, locations, angles, prizes };
 };

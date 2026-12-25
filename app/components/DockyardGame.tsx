@@ -855,7 +855,40 @@ export default function DockyardGame() {
     if (missing > 0) return `Need ${missing} more salvage`
     return kind === "worker" || kind === "guard" ? "Ready to train" : "Choose a site"
   }
-  const purchaseLabel = (kind: keyof typeof DOCKYARD_COSTS, label: string) => (
+  // A thumb-sized command card on touch: every order in reach, none below the fold.
+  const orderStyle: CSSProperties = touch
+    ? { ...actionStyle, flexDirection: "column", gap: 1, minHeight: 52, padding: "5px 2px", fontSize: 10.5, lineHeight: 1.2, textAlign: "center" }
+    : actionStyle
+  const orderGrid: CSSProperties = {
+    display: "grid",
+    gridTemplateColumns: touch ? "repeat(4, minmax(0, 1fr))" : `repeat(auto-fit, minmax(${sideOrders ? 100 : 140}px, 1fr))`,
+    gap: 5,
+  }
+  const orderLabel = (name: string, count: number | null, note: string) =>
+    touch ? (
+      <span>
+        {name}
+        <span style={{ display: "block", fontWeight: 400, color: "#526153" }}>{count ?? note}</span>
+      </span>
+    ) : (
+      <>{count === null ? `${name} ${note}` : `${name} (${count})`}</>
+    )
+  const purchaseName = (kind: keyof typeof DOCKYARD_COSTS, label: string) =>
+    touch ? `${label}, ${DOCKYARD_COSTS[kind]} salvage. ${purchaseNote(kind)}` : undefined
+  const purchaseLabel = (kind: keyof typeof DOCKYARD_COSTS, label: string) => touch ? (
+    <span>
+      {label.replace("Train w", "W").replace("Train g", "G")}
+      <span style={{ display: "block", fontWeight: 400, color: "#526153" }}>
+        {(kind === "worker" || kind === "guard") && crewFull
+          ? "crew full"
+          : kind === "guard" && !hud.workshop
+            ? "workshop first"
+            : hud.scrap < DOCKYARD_COSTS[kind]
+              ? `need ${DOCKYARD_COSTS[kind] - hud.scrap}`
+              : `${kind === "worker" || kind === "guard" ? "hire" : "build"} · ${DOCKYARD_COSTS[kind]}`}
+      </span>
+    </span>
+  ) : (
     <span style={{ display: "flex", flexDirection: "column", gap: 3, textAlign: "left" }}>
       <span>
         {label} <span style={{ color: "#695e35", fontVariantNumeric: "tabular-nums" }}>· {DOCKYARD_COSTS[kind]}</span>
@@ -892,7 +925,9 @@ export default function DockyardGame() {
           justifyContent: "space-between",
           gap: 10,
           flexWrap: "wrap",
-          padding: "9px 12px",
+          // Leave room for the cabinet's return button and both rows of
+          // orders in landscape. Keep Pause and the orders full size.
+          padding: sideOrders ? "2px 12px" : "9px 12px",
           borderBottom: "2px solid #a99558",
           background: "#16373e",
           flexShrink: 0,
@@ -900,9 +935,11 @@ export default function DockyardGame() {
       >
         <div style={{ display: "flex", gap: 10, alignItems: "baseline" }}>
           <strong style={{ fontSize: 21, letterSpacing: -1 }}>Dockyard</strong>
-          <span style={{ fontSize: 10, color: "#c3cbb8", letterSpacing: 1.5, textTransform: "uppercase" }}>
-            North Pier / Operations
-          </span>
+          {!(touch && !sideOrders) && (
+            <span style={{ fontSize: 10, color: "#c3cbb8", letterSpacing: 1.5, textTransform: "uppercase" }}>
+              North Pier / Operations
+            </span>
+          )}
         </div>
         <div
           style={{
@@ -944,21 +981,21 @@ export default function DockyardGame() {
           flexWrap: "wrap",
           gap: "8px 20px",
           alignItems: "center",
-          padding: "8px 12px",
+          padding: sideOrders ? "4px 12px" : "8px 12px",
           background: "#21454a",
           flexShrink: 0,
         }}
       >
-        <div style={{ flex: "1 1 240px", fontSize: 11, lineHeight: 1.4 }}>
+        <div style={{ flex: `1 1 ${touch ? 170 : 240}px`, fontSize: 11, lineHeight: 1.4 }}>
           <strong style={{ color: "#f2d889" }}>OBJECTIVE: DESTROY THE RIVAL HQ</strong>
           <div style={{ color: "#d1d9c8", marginTop: 2 }}>{nextOrder}</div>
         </div>
-        <div style={{ display: "flex", gap: 14, flex: "0 1 220px" }}>
+        <div style={{ display: "flex", gap: 14, flex: `0 1 ${touch ? 150 : 220}px` }}>
           {[
             { label: "Your HQ", hp: hud.hp, max: 650, color: "#8bbe91" },
             { label: "Rival HQ", hp: hud.rivalHp, max: DOCKYARD_MISSIONS[hud.level - 1].hp, color: "#ed947a" },
           ].map((base) => (
-            <div key={base.label} style={{ flex: 1, minWidth: 88 }}>
+            <div key={base.label} style={{ flex: 1, minWidth: touch ? 64 : 88 }}>
               <div style={{ display: "flex", justifyContent: "space-between", gap: 8, fontSize: 10, marginBottom: 4 }}>
                 <span>{base.label}</span>
                 <strong>{base.hp}</strong>
@@ -984,7 +1021,7 @@ export default function DockyardGame() {
             sideOrders
               ? // The map is as wide as its height allows; the orders take the rest.
                 { position: "relative", height: "100%", aspectRatio: "840 / 500", flex: "0 1 auto", minWidth: 0, maxWidth: "62%", overflow: "hidden" }
-              : { position: "relative", flex: "1 0 250px", minHeight: 250, overflow: "hidden" }
+              : { position: "relative", flex: `1 0 ${touch ? 210 : 250}px`, minHeight: touch ? 210 : 250, overflow: "hidden" }
           }
         >
           <canvas
@@ -1064,28 +1101,28 @@ export default function DockyardGame() {
               {hud.level}/3 · {DOCKYARD_MISSIONS[hud.level - 1].name} · Wave {hud.wave + 1} · {hud.nextWave}s
             </span>
           </div>
-          <div style={{ display: "grid", gridTemplateColumns: `repeat(auto-fit, minmax(${sideOrders ? 100 : 140}px, 1fr))`, gap: 5 }}>
+          <div style={orderGrid}>
             <button
               disabled={!playing}
               className={`${focusClass} disabled:opacity-60`}
               onClick={() => selectCrew("worker")}
               aria-pressed={!placement && hud.selectedWorkers > 0 && hud.selectedGuards === 0}
               style={{
-                ...actionStyle,
+                ...orderStyle,
                 background: !placement && hud.selectedWorkers > 0 && hud.selectedGuards === 0 ? "#c1d2bd" : palette.paper,
               }}
             >
               <HardHat size={14} />
-              Workers ({hud.workers})
+              {orderLabel("Workers", hud.workers, "")}
             </button>
             <button
               disabled={!playing || hud.workers === 0}
               className={`${focusClass} disabled:opacity-60`}
               onClick={gather}
-              style={actionStyle}
+              style={orderStyle}
             >
               <Hammer size={14} />
-              Gather salvage
+              {orderLabel("Gather", null, "salvage")}
             </button>
             <button
               disabled={!playing}
@@ -1093,31 +1130,30 @@ export default function DockyardGame() {
               onClick={() => selectCrew("guard")}
               aria-pressed={!placement && hud.selectedGuards > 0 && hud.selectedWorkers === 0}
               style={{
-                ...actionStyle,
+                ...orderStyle,
                 background: !placement && hud.selectedGuards > 0 && hud.selectedWorkers === 0 ? "#c1d2bd" : palette.paper,
               }}
             >
               <Shield size={14} />
-              Guards ({hud.guards})
+              {orderLabel("Guards", hud.guards, "")}
             </button>
             <button
               disabled={!playing || hud.guards === 0}
               className={`${focusClass} disabled:opacity-60`}
               onClick={assault}
-              style={actionStyle}
+              style={orderStyle}
             >
               <Flag size={14} />
-              Attack rival HQ
+              {orderLabel("Attack", null, "rival HQ")}
             </button>
           </div>
-          <div
-            style={{ display: "grid", gridTemplateColumns: `repeat(auto-fit, minmax(${sideOrders ? 100 : 140}px, 1fr))`, gap: 5, marginTop: 5 }}
-          >
+          <div style={{ ...orderGrid, marginTop: 5 }}>
             <button
               disabled={!playing || crewFull || hud.scrap < DOCKYARD_COSTS.worker}
               className={`${focusClass} disabled:opacity-60`}
+              aria-label={purchaseName("worker", "Train worker")}
               onClick={() => train("worker")}
-              style={actionStyle}
+              style={orderStyle}
             >
               <HardHat size={15} />
               {purchaseLabel("worker", "Train worker")}
@@ -1125,9 +1161,10 @@ export default function DockyardGame() {
             <button
               disabled={!playing || hud.scrap < DOCKYARD_COSTS.workshop}
               className={`${focusClass} disabled:opacity-60`}
+              aria-label={purchaseName("workshop", "Workshop")}
               onClick={() => setBuildMode("workshop")}
               aria-pressed={placement === "workshop"}
-              style={{ ...actionStyle, background: placement === "workshop" ? "#c7d3ba" : palette.paper }}
+              style={{ ...orderStyle, background: placement === "workshop" ? "#c7d3ba" : palette.paper }}
             >
               <Warehouse size={14} />
               {purchaseLabel("workshop", "Workshop")}
@@ -1135,9 +1172,10 @@ export default function DockyardGame() {
             <button
               disabled={!playing || hud.scrap < DOCKYARD_COSTS.sentry}
               className={`${focusClass} disabled:opacity-60`}
+              aria-label={purchaseName("sentry", "Sentry")}
               onClick={() => setBuildMode("sentry")}
               aria-pressed={placement === "sentry"}
-              style={{ ...actionStyle, background: placement === "sentry" ? "#c7d3ba" : palette.paper }}
+              style={{ ...orderStyle, background: placement === "sentry" ? "#c7d3ba" : palette.paper }}
             >
               <Shield size={15} />
               {purchaseLabel("sentry", "Sentry")}
@@ -1145,8 +1183,9 @@ export default function DockyardGame() {
             <button
               disabled={!playing || crewFull || !hud.workshop || hud.scrap < DOCKYARD_COSTS.guard}
               className={`${focusClass} disabled:opacity-60`}
+              aria-label={purchaseName("guard", "Train guard")}
               onClick={() => train("guard")}
-              style={actionStyle}
+              style={orderStyle}
             >
               <Shield size={15} />
               {purchaseLabel("guard", "Train guard")}

@@ -164,6 +164,36 @@ export function settleContact(car) {
   if (!car.lastCollider && car.bentOn && state.time - (car.bentAt ?? 0) > .25) car.bentOn = null
 }
 
+const PUSH = 1.2 // m/s, a walking pace; no alarm, no dent
+
+/**
+ * Two stopped cars can pin yours between them, each waiting for you to move.
+ * Keep the pedal down against one for a moment and it rolls: walking pace, no
+ * dent, and only while you push. Patrol cars hold, so a box-in is a box-in.
+ */
+export function leanOnCar(car, dt) {
+  const body = car.lastCollider, drive = car.push || 0
+  // Is the pedal pushing against a face that points this way?
+  const into = (x, z) => -drive * (Math.sin(car.yaw) * x + Math.cos(car.yaw) * z) > .1
+  const ride = body?.tag === 'vehicle' && body.gives && !body.source.userData.driver && into(car.lastNormalX, car.lastNormalZ) ? rideOf(body.source) : null
+  // The bumpers part and meet again as it rolls: that is all one push.
+  if (ride) car.leaningOn = { ride, x: car.lastNormalX, z: car.lastNormalZ, until: state.time + .6 }
+  const on = car.leaningOn
+  if (!on || state.time > on.until || on.ride.occupied || !into(on.x, on.z)) {
+    car.leaningOn = null
+    car.leaned = 0
+    return
+  }
+  car.leaned = (car.leaned || 0) + dt
+  if (!ride || car.leaned < .7 || Math.abs(car.speed) > 2) return
+  const { vx = 0, vz = 0, struck } = on.ride.mesh.userData
+  const more = PUSH + vx * on.x + vz * on.z
+  if (more < .02) return
+  const blow = { push: { x: -on.x * more, z: -on.z * more }, spin: 0 }
+  if (struck) struck(blow, car, 'push')
+  else slide(on.ride, blow, car.mesh)
+}
+
 /** Leaning hard on the tyres throws a hubcap now and then: once a wheel. */
 export function corneringLoad(car, dt) {
   if (!(Math.abs(car.speed) > 11) || !((car.slip || 0) > .55)) { car.leaning = 0; return }
@@ -176,9 +206,9 @@ export function corneringLoad(car, dt) {
 }
 
 /** Nobody at the wheel: it goes where it was pushed until the tyres stop it. */
-function slide(ride, { push, spin }) {
+function slide(ride, { push, spin }, pusher = null) {
   const was = slides.get(ride)
-  slides.set(ride, { vx: (was?.vx || 0) + push.x, vz: (was?.vz || 0) + push.z, spin: spin + (was?.spin || 0) })
+  slides.set(ride, { vx: (was?.vx || 0) + push.x, vz: (was?.vz || 0) + push.z, spin: spin + (was?.spin || 0), pusher })
   if (Math.hypot(push.x, push.z) > 1.4 && !alarms.has(ride)) alarms.set(ride, { until: state.time + 6, next: state.time + .5 })
 }
 
@@ -224,7 +254,7 @@ export function updateCrashes(dt) {
     if (speed > 1e-6) { s.vx *= left / speed; s.vz *= left / speed }
     s.spin *= Math.exp(-4.5 * dt)
     const next = { x: ride.x + s.vx * dt, z: ride.z + s.vz * dt, yaw: ride.yaw + s.spin * dt }
-    const hit = roomFor(next, sizeOf(ride.mesh), [ride.mesh])
+    const hit = roomFor(next, sizeOf(ride.mesh), [ride.mesh, s.pusher])
     if (hit) {
       // The car that did it is still leaning on the back of this one.
       const pusher = hit.mesh && hit.mesh === ride.mesh.userData.crashedWith?.mesh

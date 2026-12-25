@@ -608,20 +608,32 @@ export default function OvertimeGame() {
                 </div>
                 {phase === "ready" && (
                   <HowToPlay style={{ marginTop: 16, fontSize: 12, lineHeight: 1.7, color: "#b3cbd5" }}>
-                    <div>
-                      <strong style={{ color: "#eef5ee" }}>W / ↑</strong> accelerate ·{" "}
-                      <strong style={{ color: "#eef5ee" }}>S / ↓</strong> brake / reverse
-                    </div>
-                    <div>
-                      <strong style={{ color: "#eef5ee" }}>A D / ← →</strong> steer ·{" "}
-                      <strong style={{ color: "#eef5ee" }}>Shift</strong> boost ·{" "}
-                      <strong style={{ color: "#eef5ee" }}>Space</strong> jump
-                    </div>
-                    <div>
-                      {touch
-                        ? "Push the stick toward where you want to drive and the car turns and goes there. Prefer arrows? Pick Buttons above. Gold pads refill boost."
-                        : "Steering alone rolls you forward. Gold pads refill boost. Esc pauses."}
-                    </div>
+                    {touch ? (
+                      <>
+                        <div>
+                          {controlMode === "stick"
+                            ? <><strong style={{ color: "#eef5ee" }}>Stick</strong> points the car. Push it where you want to go. Prefer arrows? Pick Buttons above.</>
+                            : <><strong style={{ color: "#eef5ee" }}>← →</strong> steer · <strong style={{ color: "#eef5ee" }}>↑</strong> accelerate · <strong style={{ color: "#eef5ee" }}>↓</strong> brake / reverse</>}
+                        </div>
+                        <div>
+                          <strong style={{ color: "#eef5ee" }}>Jump</strong> chips the ball ·{" "}
+                          <Zap size={13} style={{ display: "inline", verticalAlign: "-2px", color: "#eef5ee" }} aria-label="Lightning" /> boosts. Gold pads refill it.
+                        </div>
+                      </>
+                    ) : (
+                      <>
+                        <div>
+                          <strong style={{ color: "#eef5ee" }}>W / ↑</strong> accelerate ·{" "}
+                          <strong style={{ color: "#eef5ee" }}>S / ↓</strong> brake / reverse
+                        </div>
+                        <div>
+                          <strong style={{ color: "#eef5ee" }}>A D / ← →</strong> steer ·{" "}
+                          <strong style={{ color: "#eef5ee" }}>Shift</strong> boost ·{" "}
+                          <strong style={{ color: "#eef5ee" }}>Space</strong> jump
+                        </div>
+                        <div>Steering alone rolls you forward. Gold pads refill boost. Esc pauses.</div>
+                      </>
+                    )}
                   </HowToPlay>
                 )}
                 {finished && (

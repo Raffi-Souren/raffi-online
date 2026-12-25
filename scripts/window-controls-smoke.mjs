@@ -597,7 +597,7 @@ try {
         assert.deepEqual(gestures, ["manipulation", "manipulation", "manipulation"], "double-tap zoom must be off across the whole World frame")
       }
       await button(world, "Arcade").click()
-      for (const title of ["Borough Grand Prix", "Overtime", "Signal Lost", "Dockyard", "Dead Wax", "Block Party Brawl"]) {
+      for (const title of ["Borough Grand Prix", "Overtime", "Alien vs Predator", "Super Mash Bros", "Dead Wax", "Block Party Brawl"]) {
         await button(world, `Play ${title}`).waitFor()
       }
       assert.equal(await world.getByRole("button", { name: /^Play / }).count(), 6)
@@ -635,7 +635,7 @@ try {
     await check(`${name}-signal-lost-pause-on-hide`, page, async () => {
       const world = await open(page, "world")
       await world.getByRole("button", { name: "Arcade", exact: true }).click()
-      const cabinet = world.getByRole("button", { name: "Play Signal Lost", exact: true })
+      const cabinet = world.getByRole("button", { name: "Play Alien vs Predator", exact: true })
       await cabinet.waitFor()
       const city = await world.locator('iframe[title="RAFFI WORLD"]').elementHandle()
       const painted = () => city.evaluate(node => !!node.contentDocument?.querySelector("#boot.scene-ready"))
@@ -660,12 +660,12 @@ try {
       await page.keyboard.down("w")
       await page.waitForTimeout(300)
       await page.keyboard.up("w")
-      assert.equal(await game.textContent(), pausedHud, "hidden Signal Lost HUD changed")
+      assert.equal(await game.textContent(), pausedHud, "hidden Alien vs Predator HUD changed")
       await restore(page, "world")
       assert.equal(await game.getAttribute("data-phase"), "paused")
       await game.getByRole("button", { name: "Resume transmission", exact: true }).click()
-      await game.getByRole("button", { name: "Pause Signal Lost", exact: true }).waitFor()
-      assert.equal(await painted(), alreadyPainted, "the hidden city submitted its first frame under Signal Lost")
+      await game.getByRole("button", { name: "Pause Alien vs Predator", exact: true }).waitFor()
+      assert.equal(await painted(), alreadyPainted, "the hidden city submitted its first frame under Alien vs Predator")
       if (name === "phone") {
         await world.getByRole("button", { name: "Back to city", exact: true }).click()
         const frame = await city.contentFrame()
@@ -802,7 +802,7 @@ try {
         await world.getByRole("button", { name: "Exit full screen", exact: true }).tap()
         await page.waitForFunction(() => !document.fullscreenElement, null, { polling: 100 })
         await world.getByRole("button", { name: "Arcade", exact: true }).click()
-        await world.getByRole("button", { name: "Play Signal Lost", exact: true }).waitFor()
+        await world.getByRole("button", { name: "Play Alien vs Predator", exact: true }).waitFor()
         assert.equal(await city.getAttribute("aria-hidden"), "true")
         assert.ok(mapHeld, "cold launch must exercise the pending map request")
         release()

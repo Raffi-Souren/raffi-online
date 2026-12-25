@@ -9,6 +9,8 @@ import '../../arcade/kit/plan.js'
 import '../../arcade/kit/shop.js'
 import '../../arcade/kit/design.js'
 import '../../arcade/kit/keepsakes.js'
+import '../../arcade/kit/taps.js'
+import { DRINKS } from '../../arcade/drinks.js'
 
 const T = { ...THREE, RoundedBoxGeometry }
 const kitFor = tier => globalThis.arcadeGeometry(T, cinematicQuality(tier))
@@ -57,7 +59,12 @@ test('the six arcade machines and bar fit before culling and keep the light atla
       const shell = s['slot' + design.model].filter(p => p.section !== 'pattern' && (hardware || p.section !== 'gear'))
       groups.push(s['seat' + index % 4], shell, globalThis.machineShop(kit, plan, design))
     }
-    const total = groups.flat().reduce((sum, part) => sum + triangles(part.geo), 0)
+    let total = groups.flat().reduce((sum, part) => sum + triangles(part.geo), 0)
+    // The tap handles, house bottles and coaster, with a drink on it.
+    const counter = new THREE.Scene()
+    const build = (name, draw) => new THREE.Group().add(...plan.assemble(draw).map(part => new THREE.Mesh(part.geo)))
+    globalThis.willowBar.make(T, { scene: counter, quality: cinematicQuality(tier), drinks: DRINKS, build, z: 0 }).pour(DRINKS[0])
+    counter.traverse(mesh => { if (mesh.isMesh) total += triangles(mesh.geometry) })
     assert.ok(total <= 150000, tier + ' drew ' + total + ' triangles')
 
     // Every box, rounded or square, allocates the same number of vertices

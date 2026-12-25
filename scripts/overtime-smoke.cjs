@@ -38,6 +38,14 @@ async function setup(browser, name, width, height) {
   await game.getByRole("button", { name: "Kick off", exact: true }).waitFor()
   return { c, p, game, world, errors }
 }
+// Readings only change when a frame is drawn, and a slow machine can take longer
+// than a fixed wait to draw one. So keep the controls held and watch every frame
+// until a reading passes a value. The assertions after it are the check.
+const reaches = (p, key, value) =>
+  p
+    .waitForFunction(([k, v]) => +document.querySelector('[data-game="overtime"]').dataset[k] > v, [key, value], { timeout: 5000 })
+    .then(() => true, () => false)
+const airborne = (p) => reaches(p, "playerHeight", 0.3)
 async function run() {
   await fs.mkdir(out, { recursive: true })
   const browser = await chromium.launch({ headless: true })
@@ -69,18 +77,22 @@ async function run() {
     await p.keyboard.down("w")
     await p.keyboard.down("Shift")
     await wait(650)
+    await reaches(p, "playerX", beginning.x + 3)
     await p.keyboard.up("Shift")
+    // Read the tank before the turn: on a slow machine the turn can carry the car
+    // over a pad that fills it up again.
+    const boosted = await state(game)
     await p.keyboard.down("d")
     await wait(400)
+    await reaches(p, "playerZ", beginning.z + 0.2)
     await p.keyboard.up("d")
     await p.keyboard.up("w")
     let moved = await state(game)
     assert.ok(moved.x > beginning.x + 3)
     assert.ok(moved.z > beginning.z + 0.2)
-    assert.ok(moved.fuel < beginning.fuel)
+    assert.ok(boosted.fuel < beginning.fuel)
     await p.keyboard.down("Space")
-    await wait(220)
-    assert.ok((await state(game)).height > 0.3)
+    assert.ok(await airborne(p), "holding Space did not jump")
     await p.keyboard.up("Space")
     // A Space tap that starts and ends between two frames must still jump once the car lands.
     for (let i = 0; i < 40 && (await state(game)).height > 0.02; i++) await wait(50)
@@ -89,8 +101,7 @@ async function run() {
       window.dispatchEvent(new KeyboardEvent("keydown", { key: " ", code: "Space" }))
       window.dispatchEvent(new KeyboardEvent("keyup", { key: " ", code: "Space" }))
     })
-    await wait(220)
-    assert.ok((await state(game)).height > 0.3, "a quick Space tap did not jump")
+    assert.ok(await airborne(p), "a quick Space tap did not jump")
     await p.keyboard.press("Escape")
     await p.getByRole("button", { name: "Resume match" }).waitFor()
     const paused = await state(game)
@@ -177,7 +188,7 @@ async function run() {
     await p.getByText("Test service unavailable. Try again.").waitFor()
     assert.equal(savedPosts.length, 1)
     await p.getByRole("button", { name: "Save result", exact: true }).click()
-    await p.getByText(/Saved. Your best result/).waitFor()
+    await p.getByText("Saved under Race Driver R r.").waitFor()
     assert.equal(savedPosts.length, 2)
     assert.equal(savedPosts[1].gameName, "overtime")
     assert.equal(
@@ -197,7 +208,7 @@ async function run() {
     await p.keyboard.press("Escape")
     await p.getByRole("button", { name: "Resume match" }).waitFor()
     const pitch = await game.locator("canvas").first().elementHandle()
-    await world.getByRole("button", { name: "Arcade", exact: true }).click()
+    await world.getByRole("button", { name: "Back to the arcade", exact: true }).click()
     await world.getByRole("button", { name: "Play Overtime", exact: true }).waitFor()
     await game.waitFor({ state: "detached" })
     assert.equal(await pitch.evaluate((canvas) => canvas.isConnected), false, "leaving Overtime must remove its canvas")
@@ -228,18 +239,27 @@ async function run() {
       await cdp.send("Input.dispatchTouchEvent", {
         type: "touchStart",
         touchPoints: [
-          { x: forward.x + forward.width / 2, y: forward.y + forward.height * 0.1, id: 1 },
+          // The stick points where the car goes on screen: up the pitch when upright, along it when sideways.
+          h > w
+            ? { x: forward.x + forward.width / 2, y: forward.y + forward.height * 0.1, id: 1 }
+            : { x: forward.x + forward.width * 0.9, y: forward.y + forward.height / 2, id: 1 },
           { x: boost.x + boost.width / 2, y: boost.y + boost.height / 2, id: 2 },
         ],
       })
       await wait(600)
-      await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
-      await wait(100)
+      await reaches(p, "playerX", initial.x + 3)
+      // Read the tank with the thumb still down: it fills again as soon as the thumb lifts.
       const moved = await state(game)
-      assert.ok(moved.x > initial.x + 3)
-      assert.ok(moved.fuel < initial.fuel)
-      assert.equal(await p.getByRole("button", { name: "Boost", exact: true }).getAttribute("aria-pressed"), "false")
+      assert.equal(await p.getByRole("button", { name: "Boost", exact: true }).getAttribute("aria-pressed"), "true")
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
+      assert.ok(moved.x > initial.x + 3, `${name}: the car went from ${initial.x} to ${moved.x}`)
+      assert.ok(moved.fuel < initial.fuel, `${name}: boost went from ${initial.fuel} to ${moved.fuel}`)
+      await game.getByRole("button", { name: "Boost", exact: true, pressed: false }).waitFor()
+      // The choice of controls is on the start and pause cards, out of the way of a match.
+      await p.getByRole("button", { name: "Pause Overtime" }).click()
       await p.getByRole("button", { name: "Buttons", exact: true }).click()
+      await p.getByRole("button", { name: "Resume match" }).click()
+      await game.locator(':scope[data-phase="playing"]').waitFor()
       await p.screenshot({ path: out + `/${name}-playing.png` })
       // Touch screens open games expanded over the taskbar; keep clear of it only when it shows.
       const bottomLimit = await p.evaluate(() =>

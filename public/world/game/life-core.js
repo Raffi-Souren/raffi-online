@@ -255,6 +255,13 @@ export function textsFor(event, sent, texts) {
   })
 }
 
+/** What a new text says on screen. A computer has the room for all of it; a phone names the sender. */
+export function textNotice({ from, body }, touch) {
+  if (touch) return { message: `New text from ${from}`, seconds: 2.5 }
+  const message = `TEXT · ${from}: ${body}`
+  return { message, seconds: Math.max(5, message.length / 19) }
+}
+
 /** Marks texts received, oldest first, capped so the profile stays small. */
 export function receiveTexts(profile, ids) {
   for (const id of ids) if (!profile.texts.includes(id)) profile.texts.push(id)

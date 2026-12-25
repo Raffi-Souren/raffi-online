@@ -184,9 +184,9 @@ for (const device of [
   await checkpoint('01-spawn')
   report.checks.push(`${platform}: Manual boot button, readable first frame, opening call accepted through normal input, no debug API`)
 
-  // Go around the greeter, approach the authored skateboard on foot.
+  // Go around the greeter and the parked car, approach the authored skateboard on foot.
   await walkTo(-455, -151)
-  await walkTo(-461, -144)
+  await walkTo(-465, -150)
   await walkTo(-465.5, -144.5, 1)
   assert.match((await observe()).prompt, /RIDE SKATEBOARD/)
   await action()

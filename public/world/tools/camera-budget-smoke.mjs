@@ -16,6 +16,13 @@ const BASE = process.env.RAFFI_WORLD_URL || 'http://127.0.0.1:3024/world/index.h
 const OUT = process.env.RAFFI_SMOKE_OUT || '/tmp/raffi-camera-budget'
 const HARD_DRAWS = 250
 const HARD_TRIS = 150_000
+// What the camera sees depends on the shape of the window, not on its size. A
+// CPU-only runner took seconds over each full picture, so 182 samples once read
+// 14 of them. The counting is done in a small window of the same shape, and
+// every sample waits for its own pictures.
+const PICTURE = { width: 1280, height: 800 }
+const COUNTING = { width: 320, height: 200 }
+const SETTLE = 4
 
 // Deliberately matches performance-route.mjs so both reports identify the
 // same runtime and asset contents, independent of tool-only edits.
@@ -60,7 +67,7 @@ const budgetMisses = []
 const report = {
   contentHash, contentHashAfter: null, fingerprintMatches: null,
   measurement: 'Headless camera complexity samples; not consumer-device frame-rate certification.',
-  viewport: { width: 1280, height: 800 },
+  viewport: PICTURE, counted: COUNTING,
   maxDraws: null, maxTris: null, minFps: null,
   budgetMisses, samples: metricsLog, hard: { HARD_DRAWS, HARD_TRIS },
 }
@@ -76,7 +83,7 @@ async function readyPage(context, { disableChunk = false } = {}) {
       globalThis.__RAFFI_OPAQUE_CHUNK__ = false
     })
   }
-  await page.goto(BASE + '?debug=1&auto=1&seed=FIXED&tier=medium', { waitUntil: 'domcontentloaded', timeout: 180_000 })
+  await page.goto(BASE + '?debug=1&auto=1&seed=FIXED&tier=medium&hour=17', { waitUntil: 'domcontentloaded', timeout: 180_000 })
   await page.waitForFunction(
     () => window.RAFFI_WORLD?.ready && window.RAFFI_WORLD.stats().drawCalls > 0,
     null,
@@ -92,13 +99,24 @@ async function pressKey(page, key, holdMs = 80) {
   await page.keyboard.up(key)
 }
 
+// Let a few whole pictures settle after a teleport, a camera change or a new window size.
+const settle = (page) => page.evaluate(async (count) => {
+  const { state } = await import('/world/engine/state.js')
+  const from = state.frame, asked = performance.now()
+  while (state.frame < from + count) {
+    await new Promise(requestAnimationFrame)
+    if (performance.now() - asked > 90_000) throw new Error('the World stopped drawing')
+  }
+}, SETTLE)
+
 async function sample(page, label) {
-  // Let a couple frames settle after teleport / cam change.
-  await page.waitForTimeout(120)
-  const m = await page.evaluate(() => {
+  await settle(page)
+  const m = await page.evaluate(async () => {
+    const { state } = await import('/world/engine/state.js')
     const s = window.RAFFI_WORLD.stats()
     const st = window.RAFFI_WORLD.getState()
     return {
+      frame: state.frame,
       drawCalls: s.drawCalls,
       triangles: s.visibleTriangles,
       shadowDrawCalls: s.shadowDrawCalls,
@@ -110,6 +128,8 @@ async function sample(page, label) {
       z: st.player.z,
     }
   })
+  const before = metricsLog.at(-1)
+  if (before) assert.ok(m.frame > before.frame, `${label}: read the same picture as ${before.label}`)
   metricsLog.push({ label, ...m })
   if (m.drawCalls >= HARD_DRAWS) budgetMisses.push(`${label}: draws ${m.drawCalls} >= ${HARD_DRAWS}`)
   if (m.triangles >= HARD_TRIS) budgetMisses.push(`${label}: tris ${m.triangles} >= ${HARD_TRIS}`)
@@ -123,7 +143,7 @@ async function setMode(page, id) {
 
 try {
   // ---------- mesh contract (chunked scene graph) ----------
-  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } })
+  const ctx = await browser.newContext({ viewport: COUNTING })
   const page = await readyPage(ctx)
 
   // Inspect scene graph via dynamic import of three scene from engine state.
@@ -162,6 +182,8 @@ try {
     { name: 'yards', x: 420, z: 80 },
     { name: 'bowl', x: -420, z: 120 },
     { name: 'blackout-mark', x: -400, z: -380 },
+    // The most city in one view: the lobbies of COURT ST, and the strip beyond.
+    { name: 'court-street', x: -102.6, z: -326 },
   ]
   const modes = ['classic', 'chase', 'free', 'birds']
   const grades = ['dusk', 'haze', 'night']
@@ -187,6 +209,20 @@ try {
     }
   }
 
+  // The start is the heaviest place to stand, and the blue hour has the lowest sun:
+  // its shadows reach furthest. The clock would only show it here on a New York evening.
+  await page.evaluate(async () => {
+    const { query } = await import('/world/engine/state.js')
+    query.hour = 19
+    window.RAFFI_WORLD.setGrade('dusk')
+  })
+  await page.evaluate(({ x, z }) => window.RAFFI_WORLD.teleport(x, z), world.spawn)
+  await setMode(page, 'free')
+  for (let q = 0; q < 4; q++) {
+    await pressKey(page, 'KeyQ', 90)
+    samples.push(await sample(page, `blue-hour/heights-spawn/free-Q${q + 1}`))
+  }
+
   // Mounted board at garage
   const board = world.landmarks
     .find((l) => l.type === 'mobility-hub')
@@ -202,6 +238,9 @@ try {
   }
 
   // Screenshots for visual gate (alpha yards + night strip)
+  await page.setViewportSize(PICTURE)
+  // A new window size drops held keys. Wait for it, or it swallows the press below.
+  await settle(page)
   await page.evaluate(() => window.RAFFI_WORLD.dismissDialogue())
   if (await page.evaluate(() => Boolean(window.RAFFI_WORLD.getState().player.vehicle))) {
     await pressKey(page, 'KeyE')

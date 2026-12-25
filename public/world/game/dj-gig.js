@@ -13,13 +13,16 @@ import { loadPopulation, loadPopulationTemplate } from '../engine/population.js'
 import { requestMusicFocus } from '../engine/audio.js'
 import { getQuality } from '../engine/render.js'
 import { interiorById } from './interiors.js'
-import { earn, lifeEvent } from './life.js'
+import { earn, eatTaco, lifeEvent } from './life.js'
+import { registerActivity } from './regulars.js'
 import { crateLevel } from './upstate.js'
 import { toast, setObjective } from './hud.js'
-import { DJ_KEY, GIG, boothReady, clock, crowdBars, crowdEnergy, readRecord, setPay, writeRecord } from './dj-gig-core.js'
+import { DANCERS, DJ_KEY, GIG, boothReady, clock, crowdBars, crowdEnergy, readRecord, setPay, writeRecord } from './dj-gig-core.js'
 
 export const GHOST_DECK_URL = 'https://raffi-souren.github.io/ghost-deck/'
 const VENUE = 'venue'
+/** What she puts on it, in the order she trusts you with it. */
+const SALSA = ['Green one first. It’s friendly.', 'Orange. It has opinions.', 'Red. I warned you. This is me warning you.', 'Red again? Does your family know about this?']
 const CHEERS = ['ONE MORE!', 'Who IS this?!', 'Run it back!', 'Okay DJ!', 'This is my song!']
 const storage = () => { try { return globalThis.localStorage } catch { return null } }
 
@@ -30,6 +33,7 @@ let set = null            // { startedAt (ms), played (s), lastTick (ms) } while
 let lastSetAt = -Infinity
 let energy = GIG.idleEnergy
 let invited = false
+let tacos = 0, tacoAt = -Infinity
 let crowd = null, crowdLoading = false
 let ticker = 0
 
@@ -41,8 +45,16 @@ export function initDjGig(options) {
   const $ = (id) => document.getElementById(id)
   els = { root: $('dj-set'), deck: $('dj-deck'), clock: $('dj-clock'), meter: $('dj-meter'), end: $('dj-end'), hint: $('dj-hint') }
   els.end?.addEventListener('click', () => endSet())
+  // One at a time: while you finish it she has time to talk.
+  registerActivity('taco', () => {
+    if (!eatTaco(record.sets > 0)) return
+    tacoAt = state.time
+    marisol(SALSA[Math.min(tacos++, SALSA.length - 1)], 3)
+  }, () => state.time - tacoAt > 60)
   els.deck?.addEventListener('load', () => { if (set && els.deck.src.startsWith('http')) { set.loaded = true; if (els.hint) els.hint.textContent = 'Choose “Load a demo session”, mix, and keep the patio moving. End the set when you’re done.' } })
 }
+
+const marisol = (text, duration) => bus.emit('dialogue', { text, label: 'MARISOL', accent: '#FFC27A', duration })
 
 function venue() {
   return (data.world.interiors || []).find((room) => room.id === VENUE)
@@ -138,7 +150,7 @@ export function updateDjGig(dt) {
     const door = venue()?.exit
     if (door && Math.hypot(door.x - state.player.x, door.z - state.player.z) < 10) {
       invited = true
-      bus.emit('dialogue', { text: 'You’re Raf, right? Our DJ cancelled. The booth’s yours tonight. Bring your Ghost Deck.', label: 'MARISOL', accent: '#FFC27A', duration: 4 })
+      marisol('You’re Raf, right? Our DJ cancelled. The booth’s yours tonight. Bring your Ghost Deck.', 4)
       lifeEvent({ type: 'casa-invite' })
     }
   }
@@ -166,9 +178,7 @@ async function buildCrowd() {
     const booth = spec.booth || { x: 0, z: -3.6 }
     // The dance clip lives on the detailed models; the low tier sways the light ones instead.
     const low = ['low', 'performance'].includes(getQuality().tier)
-    const spots = low
-      ? [[-1.6, -1.2], [1.7, -1.0], [-3.2, 0.2], [3.1, 0.4], [-1.4, 1.4], [1.5, 1.6], [-4.6, 1.8], [4.4, 2.0]]
-      : [[-1.6, -1.2], [1.7, -1.0], [-3.2, 0.2], [3.1, 0.4], [-1.4, 1.5], [1.5, 1.7]]
+    const spots = low ? DANCERS : DANCERS.slice(0, 6)
     const group = new THREE.Group()
     group.name = 'venue-crowd'
     const dancers = []

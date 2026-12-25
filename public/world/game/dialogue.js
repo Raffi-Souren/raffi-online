@@ -24,9 +24,19 @@ let holdTimer = 0
 const shownOnce = new Set()
 /** Passing lines that may wait behind the one showing. */
 const MAX_WAITING = 3
+/**
+ * The box keeps its look and its words until it has faded out. The browser says
+ * when that is (style.css, 0.14 s): on a machine that falls behind, the game's
+ * clock gets there first. This is only for a browser that never says.
+ */
+const FADE = 1
+let fading = 0
 
 export function initDialogue(elements) {
   els = elements
+  els.root?.addEventListener?.('transitionend', (event) => {
+    if (event.target === els.root && event.propertyName === 'opacity' && fading > 0) clearBox()
+  })
   els.replies?.querySelectorAll('button').forEach((button, i) => {
     button.addEventListener('click', event => {
       event.stopPropagation()
@@ -132,6 +142,7 @@ function showNext() {
     return
   }
 
+  fading = 0
   visibleCharacters = 0
   // Passing lines hold for a reading pace and go; lines to read wait for NEXT.
   holdTimer = current.duration || (current.blocking
@@ -168,7 +179,10 @@ export function updateDialogueFrame(realDt) {
 }
 
 export function updateDialogue(dt) {
-  if (!current) return
+  if (!current) {
+    if (fading > 0 && (fading -= dt) <= 0) clearBox()
+    return
+  }
   if (visibleCharacters < current.text.length) {
     // The box types like a handheld RPG; a subtitle is all but instant.
     visibleCharacters = Math.min(current.text.length, visibleCharacters + dt * (current.blocking ? 44 : 140))
@@ -216,9 +230,17 @@ function finishCurrent(index) {
 
 function hideBox() {
   if (els.replies) els.replies.hidden = true
-  els.root?.classList.remove('show', 'call', 'caption', 'chatting')
-  if (els.text) els.text.textContent = ''
+  els.root?.classList.remove('show')
+  // Replies sit under a street conversation, so both leave together.
+  if (els.root?.classList.contains?.('chatting')) clearBox()
+  else fading = FADE
   bus.emit('dialogue-state', false, false)
+}
+
+function clearBox() {
+  fading = 0
+  els.root?.classList.remove('call', 'caption', 'chatting')
+  if (els.text) els.text.textContent = ''
 }
 
 export function isDialogueBlocking() {
@@ -245,6 +267,8 @@ export function clearPassingDialogue(speaker) {
   if (drop(current)) {
     current = null
     showNext()
+    // A drill stops the street clock, and the fade with it.
+    if (!speaker && !current && els.text) els.text.textContent = ''
   }
   for (const followUp of followUps) followUp()
 }

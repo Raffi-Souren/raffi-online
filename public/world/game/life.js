@@ -10,7 +10,7 @@ import { toast } from './hud.js'
 import { garageOffer } from './garage-core.js'
 import {
   LIFE_KEY, SKILLS, addCash, addXp, canSprint, createStamina, emptyProfile, levels, mergeProfile, readProfile, receiveTexts,
-  scoreTrick, skillLevel, skillProgress, spend, stepStamina, textsFor, unreadTexts,
+  scoreTrick, skillLevel, skillProgress, spend, stepStamina, textNotice, textsFor, unreadTexts,
 } from './life-core.js'
 
 let profile = emptyProfile()
@@ -154,8 +154,9 @@ export function updateLife(dt, ride) {
   if (!welcomed && state.time > 45 && !state.mission.active) { welcomed = true; lifeEvent({ type: 'start' }) }
   if (textQueue.length && state.time >= nextTextAt) {
     const text = textQueue.shift()
-    nextTextAt = state.time + TEXT_GAP
-    toast(device.touch ? `New text from ${text.from}` : `TEXT · ${text.from}: ${text.body.length > 64 ? text.body.slice(0, 62) + '…' : text.body}`, device.touch ? 2.5 : 5)
+    const { message, seconds } = textNotice(text, device.touch)
+    nextTextAt = state.time + Math.max(TEXT_GAP, seconds + 1)
+    toast(message, seconds)
     bus.emit('sfx', 'ui-confirm')
   }
   if (state.frame % 6 === 0) paint()
@@ -241,16 +242,29 @@ export function coffeeContext() {
   return best && { x: best.x, z: best.z, radius, kind: 'coffee', key: 'E', label: 'COFFEE', prompt: `COFFEE · $${config().prices.coffee}`, target: best }
 }
 
-export function buyCoffee() {
-  if (!pay(config().prices.coffee, 'Coffee')) return false
+function refuel() {
   stamina.value = 1
   stamina.winded = false
-  wiredUntil = state.time + config().coffee.wiredSeconds
+  wiredUntil = Math.max(wiredUntil, state.time + config().coffee.wiredSeconds)
+}
+
+export function buyCoffee() {
+  if (!pay(config().prices.coffee, 'Coffee')) return false
+  refuel()
   profile.coffees++
   toast(`COFFEE · sprint is free for ${config().coffee.wiredSeconds} s`, 3.5)
   bus.emit('sfx', 'pickup')
   lifeEvent({ type: 'coffee', count: profile.coffees })
   touch(true)
+  return true
+}
+
+/** One of Marisol's. On the house once you have played her patio (dj-gig.js). */
+export function eatTaco(free) {
+  if (!free && !pay(config().prices.taco, 'Taco')) return false
+  refuel()
+  toast(`TACO · sprint is free for ${config().coffee.wiredSeconds} s`, 3.5)
+  bus.emit('sfx', 'pickup')
   return true
 }
 

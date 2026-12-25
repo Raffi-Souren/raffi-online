@@ -13,7 +13,7 @@ interface ScoreEntryProps {
 }
 
 const button: CSSProperties = {
-  minHeight: 38,
+  minHeight: 44,
   padding: "7px 11px",
   border: "1px solid #446270",
   borderRadius: 4,
@@ -138,7 +138,7 @@ export default function ScoreEntry({ gameName, score, level = 1 }: ScoreEntryPro
               minWidth: 0,
               width: "100%",
               padding: "8px 9px",
-              minHeight: 38,
+              minHeight: 44,
               boxSizing: "border-box",
               border: "1px solid #899fa5",
               borderRadius: 4,

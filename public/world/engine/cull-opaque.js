@@ -10,7 +10,7 @@ import { Box3 } from 'three'
 import { gfx, sunDirection } from './render.js'
 import { state } from './state.js'
 import { feelState } from '../game/feel.js'
-import { CSM_FAR, behindWall, cityFrustum, shadowCanReach, shadowEnvelope, staticChunkBox } from './city-visibility-core.js'
+import { CSM_FAR, GROUND, behindWall, cityFrustum, shadowCanReach, shadowEnvelope, staticChunkBox } from './city-visibility-core.js'
 
 const walls = []
 const distant = []
@@ -97,7 +97,7 @@ export function updateOpaqueFogCull(camera, root) {
     // Keep off-screen casters unless the *entire* shadow is behind the
     // same wall as its source. Include the last cascade's fade.
     const casts = obj.material !== gfx.materials.emissive &&
-      shadowCanReach(box, view.planes, sunDirection, 0, CSM_FAR * 1.125)
+      shadowCanReach(box, view.planes, sunDirection, 0, CSM_FAR * 1.125, GROUND)
     const bounds = casts ? shadowEnvelope(box, sunDirection, floor, sweptBox) : box
     if (!bounds) continue
     for (const wall of walls) {

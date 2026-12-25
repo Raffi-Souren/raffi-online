@@ -7,6 +7,8 @@
 import { Box3, Frustum, Matrix4, Vector3 } from 'three'
 
 export const CSM_FAR = 230
+/** The lowest surface outdoors, the feet of the bridge piers. No shadow lands below it. */
+export const GROUND = -4
 const SHADOW_PAD = 4
 
 const projection = new Matrix4()
@@ -82,9 +84,11 @@ export function createChunkVisibility(geometry) {
  * For each plane, bound when *any* point on the translated box can be on
  * the inner side. The intersection of those intervals must contain the
  * travel time of every real shadow. Four metres cover PCF and normal bias.
+ * Given the lowest `ground`, a shadow also ends there: without it, a sun low
+ * over the roofs seems to reach the picture from any distance.
  */
-export function shadowCanReach(box, planes, sun, near = 0, far = Infinity) {
-  let enter = 0, exit = Infinity
+export function shadowCanReach(box, planes, sun, near = 0, far = Infinity, ground = -Infinity) {
+  let enter = 0, exit = sun.y > 0.01 ? (box.max.y + SHADOW_PAD - ground) / sun.y : Infinity
   for (let i = 0; i < 6; i++) {
     const plane = planes[i], n = plane.normal
     // Three's last two planes are far and near. Use the near plane's
@@ -110,7 +114,7 @@ export function cascadeBoxVisible(object, lightFrustum, camera, sun, start = 0, 
   const span = Math.min(camera.far, maxFar) - camera.near
   return shadowCanReach(box, cityFrustum(camera).planes, sun,
     span * (start - 0.125 * start * start) - camera.near,
-    span * (end + 0.125 * end * end) - camera.near)
+    span * (end + 0.125 * end * end) - camera.near, GROUND)
 }
 
 // Return a conservative AABB for the caster and *all* its potential

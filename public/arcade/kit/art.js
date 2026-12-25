@@ -1,6 +1,6 @@
 // In-room illustration. All textures are drawn locally. The same images
 // appear on the light boxes and instruction decals without network access.
-window.roomArt = function (T, anisotropy = 4) {
+window.roomArt = function (T, anisotropy = 4, drinks = []) {
   let seed = 811;
   const rnd = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
   const pale = '#fff3cd',
@@ -51,7 +51,7 @@ window.roomArt = function (T, anisotropy = 4) {
   function type(c, msg, x, y, size, max, color, italic = false) {
     c.textAlign = 'center';
     c.textBaseline = 'middle';
-    c.font = (italic ? 'italic ' : '') + '1000 ' + size + 'px "Arial Black",Impact,Arial,sans-serif';
+    c.font = (italic ? 'italic ' : '') + '900 ' + size + 'px "Arial Black",Impact,Arial,sans-serif';
     c.fillStyle = color;
     c.fillText(msg, x, y, max);
   }
@@ -288,14 +288,16 @@ window.roomArt = function (T, anisotropy = 4) {
       }
       const race = p.id === 'borough-gp',
         party = p.id === 'block-party-brawl',
-        yard = p.id === 'dockyard',
-        radio = p.id === 'signal-lost',
+        mash = p.id === 'dockyard',
+        hunters = p.id === 'signal-lost',
         vinyl = p.id === 'dead-wax';
-      const bg = race ? '#08142d' : party ? '#3a1a27' : yard ? '#163341' : d.dark;
-      const bright = race ? '#e4fcff' : radio ? '#fff1fd' : vinyl ? '#dfffa5' : pale;
+      const bg = race ? '#08142d' : party ? '#3a1a27' : mash ? '#261841' : d.dark;
+      const bright = race ? '#e4fcff' : hunters ? '#fff1fd' : vinyl ? '#dfffa5' : pale;
       rect(c, gradient(c, h, cabinetStudio.blend(d.paint, bg, 0.48), bg, bg), 0, 0, w, h);
       const [top, bottom] = race ? ['BOROUGH', 'GRAND PRIX']
-        : party ? ['BLOCK PARTY', 'BRAWL'] : ['', p.title.toUpperCase()];
+        : party ? ['BLOCK PARTY', 'BRAWL']
+        : mash ? ['SUPER', 'MASH BROS']
+        : hunters ? ['ALIEN VS', 'PREDATOR'] : ['', p.title.toUpperCase()];
       for (const side of [1, -1]) {
         c.save();
         if (side < 0) { c.translate(w, 0); c.scale(-1, 1); }
@@ -309,17 +311,33 @@ window.roomArt = function (T, anisotropy = 4) {
         } else if (party) {
           for (const y of [36, 92, 146, 201])
             line(c, '#cf423f', 20, 0, y + 22, 248, y - 23);
-          for (const r of [98, 85, 69, 66, 47, 39, 29])
-            disk(c, [98, 69, 39].includes(r) ? d.accent : r === 66 ? '#462728' : '#130f19', 128, h / 2, r);
-        } else if (yard) {
-          for (let k = 0; k < 5; k++)
-            line(c, d.accent, 26, 0, k * 67, 123, k * 67 - 123);
-          rect(c, '#071121', 125, 0, 19, h);
-          for (const y of [32, h - 32]) disk(c, '#f99159', 134, y, 6);
-        } else if (radio) {
-          for (let j = 0; j < 9; j++) {
-            const height = 45 + 103 * Math.sin(j * 1.41) ** 2 + 28 * d.bands[j];
-            rect(c, j % 2 ? d.accent : '#82ede0', j * 16, (h - height) / 2, 11, height);
+          c.beginPath();
+          c.moveTo(136, 14);
+          for (const [x, y] of [[222, 14], [143, 96], [207, 96], [46, 226], [101, 133], [42, 133]]) c.lineTo(x, y);
+          c.closePath();
+          c.strokeStyle = ink;
+          c.lineWidth = 16;
+          c.stroke();
+          c.fillStyle = d.accent;
+          c.fill();
+        } else if (mash) {
+          disk(c, '#ff9578', 66, 109, 91);
+          for (let j = 0; j < 7; j++) rect(c, '#ac5f9c', 0, 106 + j * 13, 157, j + 2);
+          for (const [x, y, color] of [[0, 98, '#ff4cb2'], [44, 149, '#bdff54'], [88, 121, '#64f3fe'], [132, 183, '#ff4cb2']]) {
+            rect(c, '#261841', x, y, 44, h - y);
+            rect(c, color, x, y, 44, 7);
+            for (let row = y + 17; row < h; row += 19) rect(c, color, x + 10, row, 11, 6);
+          }
+        } else if (hunters) {
+          glow(c, 86, h / 2, 141, '#cb2382', 0.78);
+          for (let j = 0; j < 3; j++) {
+            const x = 109 + j * 36;
+            c.beginPath();
+            c.moveTo(x, 6);
+            c.quadraticCurveTo(x - 95, 62, x - 111, 229);
+            c.quadraticCurveTo(x - 72, 109, x, 6);
+            c.fillStyle = j === 1 ? '#fff6c3' : '#82ede0';
+            c.fill();
           }
         } else if (vinyl) {
           disk(c, '#090b12', 6, h / 2, 162);
@@ -355,7 +373,7 @@ window.roomArt = function (T, anisotropy = 4) {
         c.lineWidth = 9;
         c.strokeStyle = '#100c18';
         c.strokeText(bottom, 0, 0, span);
-        c.fillStyle = radio ? '#ff3c97' : race ? '#1560ac' : party ? '#d43b29' : '#070b0d';
+        c.fillStyle = hunters || mash ? '#ff3c97' : race ? '#1560ac' : party ? '#d43b29' : '#070b0d';
         c.fillText(bottom, 0, 8, span);
         c.fillStyle = bright;
         c.fillText(bottom, 0, 0, span);
@@ -496,6 +514,7 @@ window.roomArt = function (T, anisotropy = 4) {
     rail: ['WILLOW PL    11201', '#265044', '#dbc997'],
     hobby: ['THE TOY WINDOW   •   BKLYN', '#eef0d4', '#203465'],
     price: ['DISPLAY ONLY', '#f7dd99', '#af2c16'],
+    prize: ['FREE PLAY', '#f7dd99', '#af2c16'],
     gacha: ['★   POCKET PRIZES   ★', '#c02419', '#ffe8be'],
     monitor: [
       'POWER     ▪     RGB      MONITOR    15.7 kHz          ◉   HOLD        ◉   COLOR',
@@ -513,7 +532,6 @@ window.roomArt = function (T, anisotropy = 4) {
     notice: ['F R E E    P L A Y', '#7d241b', '#fff0d0'],
     soda: ['I C E   C O L D    •    S E L T Z E R', '#c32321', pale],
     digits: ['$   2 . 0 0', '#130e0c', '#ef6d1d'],
-    exchange: ['S O D A   O N   T A P', '#ffa059', '#5b2015'],
     spine: ['●    WILLOW WEEKLY       JULY 1993       ■    VOL. 3', '#ded2a1', '#39292c'],
     serial: ['NY   •   3921-14      15.7 kHz', '#16141b', '#e1c395'],
   };
@@ -546,15 +564,81 @@ window.roomArt = function (T, anisotropy = 4) {
         for (const y of [2, h - 5]) rect(c, '#843815', 0, y, w, 3);
         noise(c, w, h, 3900);
       });
+    if (name === 'exchange')
+      return canvas(486, 145, (c, w, h) => {
+        rect(c, '#ffa059', 0, 0, w, h);
+        c.lineWidth = 4;
+        c.strokeStyle = '#5b2015';
+        c.strokeRect(7, 7, w - 14, h - 14);
+        type(c, 'BEER   •   WINE', w / 2, h * 0.4, 62, w * 0.86, '#5b2015');
+        type(c, 'S O D A    O N    T A P', w / 2, h * 0.77, 25, w * 0.62, '#5b2015');
+        noise(c, w, h, 2911);
+      });
+    // The same three beers, in the same colours, as the three tap handles.
     if (name === 'specials')
       return canvas(480, 360, (c, w, h) => {
         rect(c, '#071e28', 0, 0, w, h);
-        type(c, '★    H O U S E    F I Z Z    ★', 240, 56, 38, 415, '#ffbf57');
-        line(c, '#ffbf57', 3, 39, 97, 441, 97);
-        for (const [i, name] of ['Atlantic Cherry', 'The Egg Cream', 'Flatbush Lime'].entries())
-          type(c, name, 240, 143 + 74 * i, 47, 408, '#a9f0c6', true);
+        type(c, '★    O N    T A P    ★', 240, 56, 40, 400, '#ffe9b8');
+        line(c, '#ffe9b8', 3, 39, 97, 441, 97);
+        for (const [i, beer] of drinks.filter((d) => d.serve === 'tap').entries()) {
+          disk(c, beer.color, 49, 144 + 74 * i, 13);
+          type(c, beer.name, 256, 146 + 74 * i, 40, 352, beer.color, true);
+        }
         for (let y = 0; y < h; y += 4) rect(c, '#0004', 0, y, w, 1);
         noise(c, w, h, 6500);
+      });
+    // Three house wines, each labelled for the machine it goes with.
+    if (name === 'test-pressing')
+      return canvas(248, 304, (c, w, h) => {
+        rect(c, '#f1e7cc', 0, 0, w, h);
+        disk(c, '#7d1c2c', 124, 128, 92);
+        for (const r of [86, 78]) {
+          c.beginPath();
+          c.strokeStyle = '#f1e7cc55';
+          c.lineWidth = 2;
+          c.arc(124, 128, r, 0, Math.PI * 2);
+          c.stroke();
+        }
+        type(c, 'SIDE  A', 124, 82, 21, 92, pale);
+        type(c, '33', 72, 128, 30, 40, pale);
+        type(c, 'RED', 178, 128, 24, 48, pale);
+        type(c, 'NOT FOR RADIO', 124, 178, 14, 104, pale);
+        disk(c, ink, 124, 128, 13);
+        type(c, 'TEST PRESSING', 124, 252, 34, 216, ink);
+        type(c, '1  O F  3 0 0', 124, 283, 15, 120, '#7d1c2c');
+        noise(c, w, h, 2400);
+      });
+    if (name === 'extra-time')
+      return canvas(248, 304, (c, w, h) => {
+        rect(c, gradient(c, h, '#ffbd63', '#ef7a2a'), 0, 0, w, h);
+        c.lineWidth = 5;
+        c.strokeStyle = pale;
+        c.strokeRect(14, 14, w - 28, 196);
+        c.beginPath();
+        c.arc(124, 112, 60, 0, Math.PI * 2);
+        c.stroke();
+        line(c, pale, 5, 14, 112, 234, 112);
+        rect(c, ink, 76, 87, 96, 50);
+        type(c, "90+", 124, 114, 40, 84, '#ffd34f');
+        type(c, 'EXTRA TIME', 124, 241, 38, 216, ink);
+        type(c, 'O R A N G E   W I N E', 124, 277, 17, 190, '#5b2015');
+        noise(c, w, h, 2400);
+      });
+    if (name === 'stoop-bubbles')
+      return canvas(248, 304, (c, w, h) => {
+        rect(c, '#17392f', 0, 0, w, h);
+        for (const [x, y, r] of [[60, 70, 15], [98, 36, 9], [136, 92, 21], [186, 50, 13], [206, 118, 9], [92, 122, 8], [160, 26, 6]]) {
+          c.beginPath();
+          c.strokeStyle = '#ffe59a';
+          c.lineWidth = 4;
+          c.arc(x, y, r, 0, Math.PI * 2);
+          c.stroke();
+          disk(c, '#fff6d6', x - r * 0.35, y - r * 0.35, Math.max(1.5, r * 0.16));
+        }
+        for (let i = 0; i < 5; i++) rect(c, i % 2 ? '#a4583a' : '#bf6d47', 24 + i * 20, 208 - i * 14, w - 48 - i * 40, 14);
+        type(c, 'STOOP BUBBLES', 124, 244, 35, 216, '#ffe59a');
+        type(c, 'B R O O K L Y N', 124, 279, 17, 150, pale);
+        noise(c, w, h, 2400);
       });
     if (name === 'cloth')
       return canvas(420, 584, (c, w, h) => {

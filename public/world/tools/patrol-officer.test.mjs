@@ -237,3 +237,79 @@ test('beside a stopped Grand Tourer the far-side officer clears the bonnet and s
   assert.ok(wrist.z > .5 && wrist.y > 1.2)
   cancelPursuit()
 })
+
+// A stopped car in a street walled off at both kerbs, with a row of traffic
+// between it and the patrol. Gaps in the row fit a person, never a car.
+function boxedIn() {
+  const set = chase(3)
+  const block = (x, z) => {
+    const mesh = new THREE.Object3D()
+    mesh.userData = { width: 1.9, length: 4.4 }
+    mesh.position.set(x, 0, z)
+    set.scene.add(mesh)
+    return mesh
+  }
+  const traffic = [-5.6, 0, 5.6].map(z => block(6, z))
+  for (const z of [-9.4, 9.4]) set.collision.add({ type: 'box', x: 10, z, hx: 14, hz: .5 })
+  const ride = block(0, 0)
+  player.vehicle = { x: 0, z: 0, yaw: 0, speed: 0, lateral: 0, mesh: ride, kind: 'car' }
+  state.mode = 'vehicle'
+  const patrol = set.scene.children.find(o => o.visible && o.name === 'vehicle:compliance-sedan')
+  Object.assign(patrol.userData.driver, { x: 16, z: 1, yaw: -Math.PI / 2, speed: 0, drive: null })
+  const officer = () => set.scene.children.find(o => o.visible && o.userData.patrolOfficer)
+  const run = (seconds, each = () => {}) => {
+    for (let i = 0; i < seconds * 60; i++) { state.time += 1 / 60; updatePursuit(1 / 60); if (each() === false) return true }
+    return false
+  }
+  return { ...set, traffic, ride, patrol, officer, run }
+}
+
+test('boxed in where no car can reach you, an officer gets out, walks round the traffic and makes the arrest', () => {
+  const { collision, traffic, ride, patrol, officer, run } = boxedIn()
+  assert.equal(run(3, () => !officer()), false, 'they try to drive up first')
+  let path = 0, last = null, held = null
+  const caught = run(25, () => {
+    const mesh = officer()
+    if (mesh) {
+      const { x, z } = mesh.position
+      if (last) {
+        const step = Math.hypot(x - last.x, z - last.z)
+        assert.ok(step < .08, `a step of ${step.toFixed(2)} m in one frame`)
+        path += step
+      }
+      last = { x, z }
+      assert.equal(resolveCircle(collision, x, z, .3, 2, actorCollisionBodies([...traffic, ride, patrol], x, z)).hit, false, `walks through a car at ${x.toFixed(1)}, ${z.toFixed(1)}`)
+      held ??= patrol.position.clone()
+      if (pursuitSnapshot().phase === 'idle') assert.ok(held.distanceTo(patrol.position) < .1, 'their car waits for them')
+    }
+    return pursuitSnapshot().phase !== 'catching'
+  })
+  assert.ok(caught, 'nobody made the arrest')
+  assert.ok(path > 8 && path < 30, `walked ${path.toFixed(1)} m`)
+  assert.ok(Math.hypot(last.x, last.z) < 3.1, 'beside your car when the cuffs go on')
+  cancelPursuit()
+  assert.equal(officer(), undefined)
+})
+
+test('get moving again and the officer on foot is called off, while the car comes after you', () => {
+  const { patrol, officer, run } = boxedIn()
+  run(20, () => !officer())
+  assert.ok(officer(), 'somebody got out')
+  player.vehicle.speed = 12
+  const at = patrol.position.clone()
+  run(4)
+  assert.equal(pursuitSnapshot().active.filter(unit => unit.kind === 'foot').length, 0)
+  assert.equal(pursuitSnapshot().leaving.filter(unit => unit.kind === 'foot').length, 1, 'walks off, never vanishes in front of you')
+  assert.ok(at.distanceTo(patrol.position) > .5, 'the driver is off again')
+  cancelPursuit()
+})
+
+test('on foot you can still slip away between the cars: nobody gets out after you', () => {
+  const { officer, run } = boxedIn()
+  player.vehicle = null
+  state.mode = 'foot'
+  Object.assign(state.player, { x: -2, z: 6 })
+  run(9)
+  assert.equal(officer(), undefined)
+  cancelPursuit()
+})

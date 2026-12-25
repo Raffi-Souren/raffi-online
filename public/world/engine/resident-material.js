@@ -56,6 +56,9 @@ function acquireSwatch(material, print) {
   return shared.map
 }
 
+/** Brows lie on a face that already casts, so their own shadow never shows. */
+export const castsShadow = ({ material }) => !/eyebrow/.test(material.name)
+
 export function detailResident(mesh, dye = [1, 1, 1], print, near = true) {
   const { material, skeleton } = mesh
   if (!mesh.isSkinnedMesh || !material.isMeshStandardMaterial || !material.map) return

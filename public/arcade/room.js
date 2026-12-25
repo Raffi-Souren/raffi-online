@@ -4,6 +4,7 @@ import { RoundedBoxGeometry } from './kit/RoundedBoxGeometry.js'
 import { mergeGeometries } from '../world/vendor/utils/BufferGeometryUtils.js'
 import { cinematicQuality, startPlan, classifyGpu } from '../world/engine/quality-core.js'
 import { catalog } from './catalog.js'
+import { DRINKS, SIPS, drinkById, readGlass } from './drinks.js'
 
 const surfaces = [
   'brick', 'brickN', 'grain', 'light', 'metal', 'oil', 'plaster', 'stone', 'stoneN',
@@ -34,6 +35,10 @@ function select(i) {
 
 function launch(i) {
   if (enabled && !failed && projects[i]) tell('play', projects[i].id)
+}
+
+function prizes(bank = 0) {
+  if (enabled && !failed) tell('prizes', bank)
 }
 
 function shift(offset) {
@@ -68,6 +73,14 @@ window.addEventListener('message', e => {
   if (!enabled) return
   if (action === 'home') stage.home()
   else if (action === 'bar') stage.bar()
+  else if (action === 'pour') stage.pour(drinkById(value))
+  else if (action === 'sip') stage.sip()
+  else if (action === 'carry') {
+    const i = projects.findIndex(p => p.id === value)
+    if (i < 0) return
+    stage.carry(value)
+    stage.seek(i)
+  }
   else if (action === 'seek' || action === 'play') {
     const i = projects.findIndex(p => p.id === value)
     if (i < 0) return
@@ -80,9 +93,10 @@ window.addEventListener('message', e => {
 
 window.addEventListener('keydown', e => {
   if (!stage || !enabled || failed || e.altKey || e.ctrlKey || e.metaKey || e.repeat) return
-  if (e.key === 'Enter' || e.code === 'KeyE') stage.play(selected)
+  if (e.key === 'Enter' || e.code === 'KeyE') selected < 0 ? tell('service', { enter: true }) : stage.play(selected)
   else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') shift(e.key === 'ArrowLeft' ? -1 : 1)
   else if (e.code === 'KeyB') stage.bar()
+  else if (e.code === 'KeyP') prizes()
   else return
   e.preventDefault()
 })
@@ -106,9 +120,12 @@ try {
       // The city can pass an explicit tier on re-entry. Check this canvas too.
       software: gl => device(gl) === 'software',
       zoom: moving => tell('zoom', moving),
-      select, launch, shift, flat,
+      select, launch, shift, prizes, flat,
+      drinks: DRINKS, sips: SIPS, serve: tell,
       ready() {
         const last = projects.findIndex(p => p.id === params.get('cabinet'))
+        const glass = readGlass(Object.fromEntries(['id', 'left', 'at'].map(k => [k, params.get('glass-' + k) ?? undefined])))
+        if (glass) stage.place(drinkById(glass.id), glass.left, glass.at)
         stage.reveal(last)
         tell('ready')
       },

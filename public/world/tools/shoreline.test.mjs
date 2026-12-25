@@ -5,6 +5,7 @@ import * as THREE from 'three'
 import { riverArrival, riverLanding } from '../game/landing-core.js'
 import { HICKS_TAPE, readHicksTape, tapePose } from '../game/hicks-tape-core.js'
 import { partitionOpaqueGeometry } from '../gen/chunk-opaque.js'
+import { GROUND } from '../engine/city-visibility-core.js'
 
 globalThis.location = { search: '' }
 globalThis.matchMedia = () => ({ matches: false })
@@ -29,6 +30,15 @@ const city = buildWorld({ data, atlas, scene, materials: {}, grade: 'dusk' })
 scene.updateMatrixWorld(true)
 const collision = new CollisionWorld()
 collision.addAll(city.collision)
+
+test('nothing outdoors lies below the ground where a shadow is taken to end', () => {
+  scene.traverse(object => {
+    if (!object.isMesh || !object.geometry.attributes.position) return
+    object.geometry.computeBoundingBox()
+    const { y } = object.geometry.boundingBox.clone().applyMatrix4(object.matrixWorld).min
+    assert.ok(y >= GROUND, `${object.name} goes down to ${y}`)
+  })
+})
 
 test('only the strip behind the rail becomes water, including under the bridge approach', () => {
   const base = landBasePatches(world)
@@ -452,4 +462,21 @@ test('a walk with more than two stops is clear all the way round, wherever in th
     const to = points[(i + 1) % points.length]
     assert.equal(moveCircle(collision, from.x, from.z, to.x - from.x, to.z - from.z, .4).hit, false, `${id}: ${from.x},${from.z} to ${to.x},${to.z}`)
   })
+})
+
+test('nothing stands on the people or the cabinets of the five relays, or hides them from the stop', () => {
+  const { missions } = JSON.parse(fs.readFileSync(new URL('../data/missions.json', import.meta.url)))
+  const stops = missions.find(({ id }) => id === 'blackout').objectives.find(({ kind }) => kind === 'goto').points.filter(({ relay }) => relay)
+  assert.equal(stops.length, 5)
+  const sight = new THREE.Raycaster()
+  for (const { x, z, relay, who, cabinet } of stops) {
+    assert.equal(resolveCircle(collision, who.x, who.z, .4).hit, false, who.name + ' stands inside something')
+    assert.equal(resolveCircle(collision, cabinet.x, cabinet.z, .4).hit, false, relay + "'s cabinet stands inside something")
+    for (const [name, spot, height] of [[who.name, who, 1.3], [relay + "'s cabinet", cabinet, 1.1]]) {
+      const from = new THREE.Vector3(x, 1.6, z), to = new THREE.Vector3(spot.x, height, spot.z).sub(from)
+      sight.set(from, to.clone().normalize()); sight.far = to.length()
+      const [hit] = sight.intersectObject(scene, true)
+      assert.equal(hit?.point.toArray().map(v => +v.toFixed(1)).join(), undefined, 'something stands in front of ' + name)
+    }
+  }
 })
