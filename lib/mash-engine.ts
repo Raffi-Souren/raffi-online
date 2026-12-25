@@ -254,5 +254,10 @@ export function climbBack(s: MashState) {
   s.climbed = true
   s.winner = null
   s.remaining = Math.max(s.remaining, 25 * 60)
-  Object.assign(s.players[0], dj(0), { hits: s.players[0].hits, stocks: 1, charge: 100, shield: 120 })
+  // Keep the other DJs exactly where they were, even if one took centre stage.
+  const rivals = s.players.slice(1).filter(live)
+  const gap = (x: number) => Math.min(...rivals.map(p => Math.abs(p.x - x)))
+  const x = gap(360) >= 96 ? 360 : gap(228) >= gap(492) ? 228 : 492
+  const sonny = s.players[0]
+  Object.assign(sonny, dj(0), { x, facing: x > 360 ? -1 : 1, hits: sonny.hits, stocks: 1, charge: 100, shield: 120 })
 }

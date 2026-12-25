@@ -314,7 +314,7 @@ test("the arcade ladder shortens the time to a knockout for every pick with no h
   assert.equal(new Set(STOOP_LADDER.map(rung => rung.title)).size, 4)
   for (let i = 0; i < STOOP_CAST.length; i++) {
     let previous = Infinity
-    for (const [stage, rung] of STOOP_LADDER.entries()) {
+    for (const [stage, rung] of Array.from(STOOP_LADDER.entries())) {
       const s = arcadeRound(i, stage)
       assert.equal(s.player.hp, s.cpu.hp)
       for (let t = 0; !s.winner && t < 60 * 60; t++) stepStoop(s, STOOP_IDLE)
@@ -471,7 +471,7 @@ test("each pick keeps its own four opponents through draws and retries without m
       advanceStoop(s)
     }
     assert.equal(opponents.size, 4)
-    if (pick) assert.ok([...opponents].filter(id => id >= 5).length >= 2)
+    if (pick) assert.ok(Array.from(opponents).filter(id => id >= 5).length >= 2)
     assert.deepEqual(s, createStoop(pick))
   }
   assert.equal(seen.size, STOOP_CAST.length)

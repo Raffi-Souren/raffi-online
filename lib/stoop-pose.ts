@@ -58,7 +58,7 @@ export const STOOP_CARRIAGE: Character[] = [
     show: { knees: .99, feet: [.24, -.2, .12, .16], heel: 0, lean: .05, tilt: -.06, lead: [.28, -.62, .42], rear: [.34, .28, .24], wing: [.8, 1], head: [.1, -.12, -.12] } },
   // Pia: up on her toes, arms carried like a dancer's.
   { fight: { knees: .975, feet: [.3, -.3, .07, .1], heel: .55, bounce: .01, sway: .018, yaw: -.55, lean: -.03, lead: [.74, .12, .12], rear: [.44, .3, .02], wing: [.6, .8], twist: [-.4, -.4], bend: [.25, .25], head: [.05, -.1, 0] },
-    show: { knees: .998, feet: [.16, -.16, .04, .06], heel: .4, lean: .04, lead: [.3, -.45, .5], rear: [.16, .48, .1], wing: [1, 1.1], twist: [-.5, -.6], bend: [.35, .4], head: [.1, -.1, .1] } },
+    show: { knees: .998, feet: [.16, -.16, .04, .06], heel: .4, lean: .04, lead: [.3, -.45, .5], rear: [.14, .48, .1], wing: [1, 1.1], twist: [-.5, -.6], bend: [.35, .4], head: [.1, -.1, .1] } },
   // Dez: hands low, inviting the mistake.
   { fight: { knees: .965, feet: [.3, -.3, .12, .16], heel: .12, bounce: .006, pulse: .07, yaw: -.46, lean: .02, lead: [.62, -.2, .02], rear: [.3, -.42, -.1], wing: [.35, .8], twist: [-.9, .3], head: [.05, -.2, 0] },
     show: { knees: .995, feet: [.18, -.18, .12, .14], heel: 0, lean: .06, lead: [.36, -.36, -.42], rear: [.34, -.18, -.36], wing: [.7, .8], twist: [.2, .2], head: [.1, -.1, 0] } },

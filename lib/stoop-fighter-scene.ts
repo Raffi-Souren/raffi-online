@@ -264,7 +264,7 @@ function ease(t: number, start: number, end: number) {
 // at 150 pixels to the metre with the fighter standing a metre from the left.
 const POSES = ["idle","idle","walk","walk","crouch","guard","jump","jab","low","kick","sweep","hurt","down","airKick","airPunch","show"]
 const TILE = [384,320] as const
-function drawFighter(c: Canvas, sheet: HTMLImageElement | undefined, f: StoopFighter, frame: number, perk: number, show: boolean) {
+function drawFighter(c: Canvas, sheet: HTMLImageElement, f: StoopFighter, frame: number, perk: number, show: boolean) {
   const { action, actionFrame:t, height } = f
   const attack = STOOP_MOVES[action as StoopAttack]
   let pose: string = action
@@ -287,13 +287,37 @@ function drawFighter(c: Canvas, sheet: HTMLImageElement | undefined, f: StoopFig
   c.translate(f.x,300-height+f.depth*.35)
   c.scale(f.facing*scale,scale)
   if (pose === "hurt" && action === "down") c.rotate(-t*.12)
-  if (sheet?.complete && sheet.naturalWidth) {
-    c.drawImage(sheet,i%4*w,Math.floor(i/4)*h,w,h,-150-(pose === "down" ? 60 : 0),-307,w,h)
-  } else oval(c,"#1a1230b0",0,-140,34,140)
+  c.drawImage(sheet,i%4*w,Math.floor(i/4)*h,w,h,-150-(pose === "down" ? 60 : 0),-307,w,h)
   c.restore()
 }
 
-export function createStoopScene(canvas: HTMLCanvasElement) {
+export type StoopPictures = { pick: number; rival: number; player: HTMLImageElement; cpu: HTMLImageElement }
+
+// A late sheet from a previous choice must never repaint the current pairing.
+export function loadStoopPictures(pick: number, rival: number, loaded: (pair: StoopPictures) => void, failed: () => void) {
+  const player = new Image(), cpu = new Image()
+  let pending = 2
+  const deadline = setTimeout(fail, 15_000)
+  function dispose() {
+    clearTimeout(deadline)
+    player.onload = cpu.onload = player.onerror = cpu.onerror = null
+  }
+  function fail() {
+    dispose()
+    failed()
+  }
+  player.onerror = cpu.onerror = fail
+  player.onload = cpu.onload = () => {
+    if (--pending) return
+    dispose()
+    loaded({ pick, rival, player, cpu })
+  }
+  player.src = `/arcade/stoop/${STOOP_FILES[pick]}.webp`
+  cpu.src = `/arcade/stoop/${STOOP_FILES[rival]}.webp`
+  return dispose
+}
+
+export function createStoopScene(canvas: HTMLCanvasElement, pictures: StoopPictures | null) {
   const c = canvas.getContext("2d")!
   const yard = document.createElement("canvas")
   yard.width = canvas.width
@@ -301,24 +325,11 @@ export function createStoopScene(canvas: HTMLCanvasElement) {
   const bg = yard.getContext("2d")!
   bg.scale(canvas.width/640,canvas.height/360)
   let venue = -1
-  const sheets = new Map<number,HTMLImageElement>()
-  let again: (() => void) | undefined
-  function sheet(id: number) {
-    let image = sheets.get(id)
-    if (!image) {
-      image = new Image()
-      image.onload = () => again?.()
-      image.src = `/arcade/stoop/${STOOP_FILES[id]}.webp`
-      sheets.set(id,image)
-    }
-    return image
-  }
-  return function draw(s: StoopState, ready = false, ring?: { impact: {x: number; y: number} | null }) {
-    again = ring ? undefined : () => draw(s,ready)
+  return function draw(s: StoopState, ready: boolean | "bout" = false, ring?: { impact: {x: number; y: number} | null }) {
     c.save()
     c.lineCap = c.lineJoin = "round"
     c.clearRect(0,0,canvas.width,canvas.height)
-    if (!ring) {
+    if (!ring && pictures) {
       if (s.stage !== venue) {
         paintYard(bg,s.stage)
         venue=s.stage
@@ -337,8 +348,8 @@ export function createStoopScene(canvas: HTMLCanvasElement) {
       const order = b.depth > a.depth ? [a,b] : [b,a]
       for(const f of order) oval(c,"#180c2d99",f.x,301+f.depth*.35,37-f.height*.1,6)
       for(const f of order) {
-        const show = ready || s.phase==="intro" && s.phaseFrame<50 || s.phase!=="fight" && s.phaseFrame>30 && f.hp>(f===a ? b : a).hp
-        drawFighter(c,sheet(f===a ? s.pick : s.rival),f,s.frame+(f===a ? 0 : 9),f===a ? s.pick : 0,show)
+        const show = !!ready || s.phase==="intro" && s.phaseFrame<50 || s.phase!=="fight" && s.phaseFrame>30 && f.hp>(f===a ? b : a).hp
+        drawFighter(c,f===a ? pictures.player : pictures.cpu,f,s.frame+(f===a ? 0 : 9),f===a ? s.pick : 0,show)
       }
     } else {
       c.scale(canvas.width/640,canvas.height/360)
@@ -366,7 +377,8 @@ export function createStoopScene(canvas: HTMLCanvasElement) {
       caption(c,STOOP_CAST[s.pick].name.toUpperCase(),157,299,34,"#92ffe8")
       caption(c,STOOP_CAST[s.rival].name.toUpperCase(),483,299,34,"#ffb776")
       caption(c,"VS",320,292,43,"#ffe378")
-      STOOP_LADDER.forEach((_,i) => {
+      if (ready === "bout") caption(c,"ONE ROUND  /  BACK TO THE ROOF",320,340,21,cream)
+      else STOOP_LADDER.forEach((_,i) => {
         const x = 160*i
         shape(c,i===0?"#ffd078":"#514462",[[x+12,313],[x+157,313],[x+148,350],[x+3,350]])
         const name = STOOP_CAST[rivalFor(s.pick,i)].name

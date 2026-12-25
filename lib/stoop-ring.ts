@@ -1,6 +1,6 @@
 import * as THREE from "three"
 import type { StoopFighter, StoopState } from "./stoop-fighter-engine"
-import { createStoopModel, fetchStoopFile, readStoopSheets, stoopFile, type StoopModel, type StoopSheets } from "./stoop-fighter-model"
+import { createStoopModel, disposeStoopSheets, fetchStoopFile, readStoopSheets, stoopFile, type StoopModel, type StoopSheets } from "./stoop-fighter-model"
 import { canUnzip, type StoopFile } from "./stoop-fighter-file"
 import { strike, UNITS as units } from "./stoop-pose"
 import { createStoopVenue } from "./stoop-venue"
@@ -245,7 +245,8 @@ export function createRing(stage: number, pick = 0, rival = stage+1) {
     key.shadow.map?.dispose()
     free(scene)
     if (scene.background instanceof THREE.Texture) scene.background.dispose()
-    scene.environment?.dispose()
+    // The PMREM target owns both the texture and its framebuffer.
+    scene.environment?.renderTarget?.dispose()
   }
   return {scene,camera,pose,join,shade,dispose}
 }
@@ -280,24 +281,31 @@ export function createRingView(surface: HTMLCanvasElement) {
   let arena: Ring | undefined
   let stage = -1, step = 0, slow = 0, last = 0, wide = 0
   const wanted = [-1,-1]
+  const requests = [0,0]
   const present = [-1,-1]
   let closed = false, failed: ((reason: unknown) => void) | undefined
   const broken = new Promise<never>((_,reject) => { failed = reject })
   broken.catch(() => {})
 
   async function seat(side: 0 | 1, id: number) {
+    // A quick switch away and back can request the same fighter twice.
+    const request = ++requests[side]
+    const current = () => !closed && requests[side] === request
+    let sheets: StoopSheets | undefined
     try {
       const file = await fetchStoopFile(id)
-      if (closed || wanted[side] !== id) return
-      const sheets = await readStoopSheets(file)
-      // Another choice, or another venue, may have come up while it unpacked.
-      if (closed || wanted[side] !== id || !arena) return sheets.forEach(x => x?.dispose())
+      if (!current()) return
+      sheets = await readStoopSheets(file)
+      if (!current() || !arena) return
       sheets.forEach(x => x && renderer.initTexture(x))
       arena.join(side,id,file,sheets)
+      sheets = undefined // The seated model now owns its sheets.
       present[side] = id
       view.arrived?.()
     } catch (reason) {
-      if (!closed && wanted[side] === id) failed?.(reason)
+      if (current()) failed?.(reason)
+    } finally {
+      if (sheets) disposeStoopSheets(sheets)
     }
   }
 

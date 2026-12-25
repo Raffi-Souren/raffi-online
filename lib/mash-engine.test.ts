@@ -319,3 +319,20 @@ test("a win, a draw and a match lost on the clock have no way down to the stoop"
   assert.equal(both.winner,-1)
   assert.equal(canClimb(both),false)
 })
+
+test("the climb leaves a visible gap when the other DJs hold the centre", () => {
+  for (const duel of [true, false]) {
+    const game = createMash(duel)
+    while (game.winner === null) stepMash(game, { left: true })
+    assert.ok(canClimb(game))
+    const rivals = game.players.slice(1).filter(p => p.stocks)
+    rivals.forEach((p, i) => { p.x = 360 - i * 120 })
+    const before = rivals.map(p => ({ ...p }))
+    climbBack(game)
+    assert.deepEqual(rivals, before)
+    const sonny = game.players[0]
+    assert.ok(rivals.every(p => Math.abs(sonny.x - p.x) >= 96))
+    assert.equal(sonny.charge, 100)
+    assert.equal(sonny.deck, 0)
+  }
+})

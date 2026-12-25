@@ -96,12 +96,12 @@ function Mash({ openDockyard }: { openDockyard: () => void }) {
   }
 
   const leave = useCallback(() => {
-    if (stoop && stoop !== "ladder") stoop.onDone(false)
+    if (stoop && stoop !== "ladder") return stoop.onDone(false)
     setStoop(null)
     requestAnimationFrame(() => card.current?.focus({ preventScroll: true }))
   }, [stoop])
 
-  return <><SuperMashBros onPlayingChange={playingChanged} onFall={(seed, done) => setStoop({ seed, onDone: won => {
+  return <><SuperMashBros covered={!!stoop} onPlayingChange={playingChanged} onFall={(seed, done) => setStoop({ seed, onDone: won => {
     setStoop(null)
     done(won)
   } })} extras={

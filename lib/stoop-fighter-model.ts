@@ -20,25 +20,47 @@ export function fetchStoopFile(id: number): Promise<StoopFile> {
   if (ready) return Promise.resolve(ready)
   let load = coming.get(id)
   if (!load) {
+    // A stalled response body must also let the illustrated fight take over.
+    const controller = new AbortController()
+    const deadline = setTimeout(() => controller.abort(), 15_000)
     load = (async () => {
       if (!canUnzip()) throw new Error("This browser keeps the illustrated fight")
-      const reply = await fetch(`/arcade/stoop/${STOOP_FILES[id]}.bin`)
+      const reply = await fetch(`/arcade/stoop/${STOOP_FILES[id]}.bin`, { signal: controller.signal })
       if (!reply.ok || !reply.body) throw new Error(`Fighter ${id} did not arrive`)
       const file = readStoopFile(await unzip(reply.body))
       keepStoopFile(id, file)
       return file
-    })().finally(() => coming.delete(id))
+    })().finally(() => {
+      clearTimeout(deadline)
+      coming.delete(id)
+    })
     coming.set(id, load)
   }
   return load
 }
 
+export function disposeStoopSheets(sheets: StoopSheets) {
+  for (const texture of sheets) {
+    if (!texture) continue
+    texture.dispose()
+    if (typeof ImageBitmap !== "undefined" && texture.image instanceof ImageBitmap) texture.image.close()
+  }
+}
+
 export async function readStoopSheets(file: StoopFile): Promise<StoopSheets> {
-  return Promise.all(file.images.map(async (bytes, i) => {
+  // Wait for every decoder so a bad sheet cannot strand a later bitmap.
+  const results = await Promise.allSettled(file.images.map(async (bytes, i) => {
     if (!bytes.length) return null
     const image = await createImageBitmap(new Blob([bytes as BlobPart], { type: "image/webp" }), { colorSpaceConversion: "none", premultiplyAlpha: "none" })
     return sheet(image, i)
   }))
+  const sheets = results.map(result => result.status === "fulfilled" ? result.value : null)
+  const failure = results.find((result): result is PromiseRejectedResult => result.status === "rejected")
+  if (failure) {
+    disposeStoopSheets(sheets)
+    throw failure.reason
+  }
+  return sheets
 }
 
 export function sheet(image: ImageBitmap | THREE.DataTexture["image"], slot: number) {
@@ -217,11 +239,7 @@ export function createStoopModel(id: number, file: StoopFile, sheets: StoopSheet
     dispose() {
       geometry.dispose()
       materials.forEach(x => x.dispose())
-      sheets.forEach(x => {
-        if (!x) return
-        x.dispose()
-        if (typeof ImageBitmap !== "undefined" && x.image instanceof ImageBitmap) x.image.close()
-      })
+      disposeStoopSheets(sheets)
       mesh.skeleton.dispose()
     },
   }

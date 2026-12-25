@@ -12,6 +12,7 @@ import styles from "./SuperMashBros.module.css"
 type Phase = "ready" | "playing" | "paused" | "finish" | "result"
 type Action = keyof MashInput
 type Props = {
+  covered?: boolean
   extras?: ReactNode
   /** Fight one round downstairs for a way back up. */
   onFall?: (seed: number, done: (won: boolean) => void) => void
@@ -69,11 +70,12 @@ function Lineup() {
   return <canvas className={styles.banner} width={720} height={200} ref={banner} aria-hidden="true" />
 }
 
-export default function SuperMashBros({ extras, onFall, onPlayingChange }: Props = {}) {
+export default function SuperMashBros({ covered = false, extras, onFall, onPlayingChange }: Props = {}) {
   const { active, minimized } = useWindowActivity()
   const touch = useTouchControls()
   const canvas = useRef<HTMLCanvasElement>(null)
   const root = useRef<HTMLDivElement>(null)
+  const rematch = useRef<HTMLButtonElement>(null)
   const [initial] = useState(createMash)
   const game = useRef(initial)
   const sound = useRef<ReturnType<typeof createMashSound> | null>(null)
@@ -102,16 +104,28 @@ export default function SuperMashBros({ extras, onFall, onPlayingChange }: Props
     if (current.current === "playing") transition("paused")
   }, [transition])
 
-  const play = useCallback((duel = game.current.duel) => {
-    if (current.current !== "paused") game.current = createMash(duel)
+  // The stoop covers this cabinet without unmounting the match. Restore
+  // keyboard control only once the controls underneath can take focus again.
+  useEffect(() => {
+    if (root.current) root.current.inert = covered
+    if (covered || !active || minimized) return
+    if (phase === "playing") canvas.current?.focus({ preventScroll: true })
+    else if (phase === "result" && game.current.climbed) rematch.current?.focus({ preventScroll: true })
+  }, [covered, active, minimized, phase])
+
+  function resume() {
     setHud(readout(game.current))
     if (effects) {
       sound.current ??= createMashSound()
       sound.current.unlock()
     }
     transition("playing")
-    canvas.current?.focus({ preventScroll: true })
-  }, [transition, effects])
+  }
+
+  function play(duel = game.current.duel) {
+    if (current.current !== "paused") game.current = createMash(duel)
+    resume()
+  }
 
   function goDown() {
     const s = game.current
@@ -122,10 +136,7 @@ export default function SuperMashBros({ extras, onFall, onPlayingChange }: Props
         return
       }
       climbBack(s)
-      setHud(readout(s))
-      sound.current?.unlock()
-      transition("playing")
-      canvas.current?.focus({ preventScroll: true })
+      resume()
     })
   }
 
@@ -235,7 +246,7 @@ export default function SuperMashBros({ extras, onFall, onPlayingChange }: Props
         pause()
       }}
       onKeyDown={event => {
-        if (!active || minimized || event.target !== canvas.current) return
+        if (covered || !active || minimized || event.target !== canvas.current) return
         const action = keys[event.code]
         if (event.code === "Escape" || event.code === "KeyP") {
           event.preventDefault()
@@ -326,7 +337,7 @@ export default function SuperMashBros({ extras, onFall, onPlayingChange }: Props
                 {falling && <button type="button" onClick={goDown} style={button}>
                   <ArrowDown size={17} /> Fight on the stoop
                 </button>}
-                <button type="button" onClick={() => play()} style={falling ? { ...button, color: "#fff4d7", background: "#403364" } : button}>
+                <button ref={rematch} type="button" onClick={() => play()} style={falling ? { ...button, color: "#fff4d7", background: "#403364" } : button}>
                   <Play size={17} fill="currentColor" />
                   {phase === "paused" ? "Resume" : phase === "result" ? "Rematch" : "Start a mix"}
                 </button>

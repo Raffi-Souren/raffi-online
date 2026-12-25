@@ -494,11 +494,11 @@ try {
       assert.equal(await bout.getAttribute("data-pick"), "Stripes")
       await bout.getByLabel("Stripes · Arcade ladder: Vega, Knox, Jet, Circuit", { exact: true }).waitFor()
       // Fighters arrive one file each. The bell waits until both have.
-      const arrived = world.locator('[data-stoop-phase][data-fighters="ready"]')
-      await arrived.waitFor()
+      const arrived = pick => world.locator(`[data-stoop-phase="ready"][data-pick="${pick}"][data-fighters="ready"]`)
+      await arrived("Stripes").waitFor()
       await capture("select")
       await tap("Roar")
-      await arrived.waitFor()
+      await arrived("Roar").waitFor()
       await capture("select-roar")
       await tap("Fight")
       assert.equal(await bout.getAttribute("data-pick"), "Roar")
@@ -570,6 +570,7 @@ try {
       await down.tap()
       const landed = world.locator('[data-stoop-phase][data-bout="true"][data-fighters="ready"]')
       await landed.waitFor()
+      assert.ok(await mash.evaluate(root => root.inert), "the roof controls must be inert during the bout")
       assert.equal(await landed.getAttribute("data-pick"), "Sonny Wax")
       await capture("landed")
       await tap("Fight")
@@ -599,6 +600,53 @@ try {
       await capture("failure")
       throw error
     } finally {
+      await context.close()
+    }
+  }
+
+  // A fresh visit keeps the fighter files from the earlier matches out of the cache.
+  {
+    const { context, page } = await open({
+      viewport: { width: 375, height: 629 }, hasTouch: true, isMobile: true, reducedMotion: "reduce",
+    }, { storage: { "raffi-world-muted": "1" } })
+    const world = page.locator('[data-window-id="world"][role="dialog"]')
+    const tap = name => world.getByRole("button", { name, exact: true }).tap()
+    let blocked = false, release
+    const held = new Promise(resolve => { release = resolve })
+    const sheet = "**/arcade/stoop/tempo.webp"
+    try {
+      await context.route("**/world/data/life.json*", route => route.continue())
+      await context.route("**/arcade/stoop/sonny.bin", route => {
+        blocked = true
+        return route.abort()
+      })
+      await context.route(sheet, async route => {
+        await held
+        await route.continue()
+      })
+      await page.goto(`${base}/?app=world&arcade=1&tier=performance`, { waitUntil: "domcontentloaded" })
+      await Promise.all([page.waitForRequest(sheet), tap("Stoop Fighter")])
+      const illustrated = world.locator('[data-stoop-phase][data-view="illustrated"]')
+      await illustrated.waitFor()
+      if (!blocked) {
+        const supports3D = await page.evaluate(() => "DecompressionStream" in window && "createImageBitmap" in window &&
+          !!document.createElement("canvas").getContext("webgl2", { antialias: true, alpha: false, powerPreference: "low-power" }))
+        assert.ok(!supports3D, "a 3D-capable visit should have requested Sonny’s model")
+      }
+      await tap("Fight")
+      await world.locator('[data-stoop-phase="intro"][data-fighters="arriving"]').waitFor()
+      // A normal intro runs for 90 ticks (1.5s). Tempo is still in transit.
+      await page.waitForTimeout(2_000)
+      assert.equal(await illustrated.getAttribute("data-stoop-phase"), "intro", "the bell rang before Tempo arrived")
+      assert.equal(await illustrated.getAttribute("data-fighters"), "arriving")
+      const response = page.waitForResponse(sheet)
+      release()
+      assert.ok((await response).ok(), "Tempo’s illustrated sheet must load")
+      await world.locator('[data-view="illustrated"][data-fighters="ready"][data-stoop-phase="fight"]').waitFor()
+      await tap("Punch")
+      check(`phone arcade: ${blocked ? "missing fighter model" : "3D unavailable"}, illustrated combat waits for both fighters`)
+    } finally {
+      release()
       await context.close()
     }
   }

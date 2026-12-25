@@ -1,3 +1,4 @@
+import { loadStoopPictures } from "./stoop-fighter-scene"
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import * as THREE from "three"
@@ -29,8 +30,10 @@ function eachPoint(mesh: THREE.Mesh, visit: (p: THREE.Vector3) => void) {
 }
 
 test("the arcade face-off brings both fighters close with space above their heads, then restores match positions", () => {
-  for (let pick=0; pick<STOOP_CAST.length; pick++) {
+  // Check the still preview and the point where Pia's raised hand swings closest to her face.
+  for (let pick=0; pick<STOOP_CAST.length; pick++) for (const frame of [0,36]) {
     const s = createStoop(pick)
+    s.frame = frame
     const ring = createRing(0,pick,s.rival)
     ring.pose(s,true)
     const close = ring.camera.position.z
@@ -49,7 +52,7 @@ test("the arcade face-off brings both fighters close with space above their head
         p.project(ring.camera)
         closest = Math.min(closest,Math.hypot((p.x-face.x)*16/9,p.y-face.y))
       })
-      assert.ok(closest > .09, `${name} ${pick}: an arm hides the face (${closest})`)
+      assert.ok(Number.isFinite(closest) && closest > .09, `${name} ${pick} frame ${frame}: arm clearance ${closest}`)
       const bounds = new THREE.Box3().setFromObject(fighter,true)
       const top = new THREE.Vector3(fighter.position.x,bounds.max.y,0).project(ring.camera)
       const base = fighter.position.clone().project(ring.camera)
@@ -279,4 +282,37 @@ test("holding a direction against a corner or another advancing fighter never ma
     }
   }
   ring.dispose()
+})
+
+test("the illustrated bell waits for both pictures and ignores abandoned selections", () => {
+  const images: Picture[] = []
+  class Picture {
+    src = ""
+    onload: (() => void) | null = null
+    onerror: (() => void) | null = null
+    constructor() { images.push(this) }
+  }
+  const previous = globalThis.Image
+  const events: string[] = []
+  try {
+    globalThis.Image = Picture as unknown as typeof Image
+    const start = (id: number) => loadStoopPictures(id, 10,
+      pair => events.push(pair.player.src, pair.cpu.src), () => events.push("failed"))
+    const cancel = start(7)
+    images[1].onload?.()
+    assert.deepEqual(events, [])
+    cancel()
+    start(6)
+    images[2].onload?.()
+    assert.deepEqual(events, [])
+    images[3].onload?.()
+    images[0].onload?.()
+    assert.deepEqual(events, ["/arcade/stoop/roar.webp", "/arcade/stoop/vega.webp"])
+    start(0)
+    images[4].onerror?.()
+    images[5].onload?.()
+    assert.equal(events.at(-1), "failed")
+  } finally {
+    globalThis.Image = previous
+  }
 })
