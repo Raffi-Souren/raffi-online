@@ -242,7 +242,11 @@ async function run() {
       assert.ok(moved.x > initial.x + 3)
       assert.ok(moved.fuel < initial.fuel)
       assert.equal(await p.getByRole("button", { name: "Boost", exact: true }).getAttribute("aria-pressed"), "false")
+      // The choice of controls is on the start and pause cards, out of the way of a match.
+      await p.getByRole("button", { name: "Pause Overtime" }).click()
       await p.getByRole("button", { name: "Buttons", exact: true }).click()
+      await p.getByRole("button", { name: "Resume match" }).click()
+      await game.locator(':scope[data-phase="playing"]').waitFor()
       await p.screenshot({ path: out + `/${name}-playing.png` })
       // Touch screens open games expanded over the taskbar; keep clear of it only when it shows.
       const bottomLimit = await p.evaluate(() =>
