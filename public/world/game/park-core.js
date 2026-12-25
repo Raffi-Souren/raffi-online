@@ -2,15 +2,19 @@
 export const PARK_FENCES = [
   { x1: -357, z1: -436, x2: -270, z2: -436 },
   { x1: -357, z1: -407, x2: -353, z2: -407 },
-  { x1: -347, z1: -407, x2: -318, z2: -407 },
+  // Runout from the flatbar to the promenade.
+  { x1: -347, z1: -407, x2: -339.75, z2: -407 },
+  { x1: -336, z1: -407, x2: -318, z2: -407 },
   { x1: -303, z1: -407, x2: -285, z2: -407 },
   { x1: -276, z1: -407, x2: -270, z2: -407 },
   { x1: -357, z1: -436, x2: -357, z2: -407 },
-  { x1: -343, z1: -436, x2: -343, z2: -407 },
+  // A crossing between the tennis entrance and the board.
+  { x1: -343, z1: -436, x2: -343, z2: -411.5 },
+  { x1: -343, z1: -408.5, x2: -343, z2: -407 },
   { x1: -270, z1: -436, x2: -270, z2: -407 },
 ]
-export const PARK_BENCHES = [{ x: -337, z: -409 }, { x: -290, z: -409 }]
-export const PARK_ENTRANCES = [{ x: -350, z: -407 }, { x: -310, z: -407 }, { x: -280, z: -407 }]
+export const PARK_BENCHES = [{ x: -333, z: -409 }, { x: -290, z: -409 }]
+export const PARK_ENTRANCES = [{ x: -350, z: -407 }, { x: -310, z: -407 }, { x: -280, z: -407 }, { x: -338, z: -407 }]
 export const PARK_LOCALS = [
   { id: 'park:nico', appearanceId: 'noah', archetype: 'jogger', role: 'tennis-practice', locomotionStyle: 'light', from: { x: -352, z: -427.5 }, to: { x: -348, z: -427.5 }, speed: 1.35, pause: 2.5, yaw: 0 },
   { id: 'park:imani', appearanceId: 'inez', archetype: 'commuter', role: 'bench-spectator', locomotionStyle: 'relaxed', from: { x: -290, z: -409 }, to: { x: -290, z: -409 }, speed: 0, pause: 8, yaw: Math.PI },

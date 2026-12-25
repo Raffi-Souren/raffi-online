@@ -51,6 +51,7 @@ export const CHANGELOG: readonly ChangeDay[] = [
       { kind: "tweak", text: "A game you start on the arcade floor now hands you back to that machine. Back to city sits right beside it.", open: "world" },
       { kind: "tweak", text: "On phones, the arcade’s start cards talk about the stick and the buttons, and Borough Grand Prix opens at its title when you hold the phone sideways.", open: "world" },
       { kind: "tweak", text: "On phones, Dockyard’s crew orders sit under your thumbs and Dead Wax’s pause button is big enough to hit.", open: "world" },
+      { kind: "tweak", text: "Walk over from tennis or soccer and ride the waterfront board straight up the quarterpipe. Catch the rail on the way back and roll out through the new gate.", open: "world" },
       { kind: "new", text: "Follow the red smoke to race three or five cars through Brooklyn. Run two laps on the Waterfront, hit Nitro on the straight and spend your winnings on a new ride or upgrades at the Crib Garage.", open: "world" },
       { kind: "tweak", text: "Tire smoke is smoke now: soft, ragged, and as dark as the street it hangs over.", open: "world" },
       { kind: "tweak", text: "When traffic boxes in a patrol car, an officer gets out and walks over to your window.", open: "world" },
