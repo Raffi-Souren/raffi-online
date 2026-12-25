@@ -12,6 +12,12 @@ test('the phone race line fits place, gates, the running clock and the next turn
   assert.equal(trial.phoneRaceLine('', 65, 'Straighten at mint'), '1:05 · Straighten at mint')
 })
 
+test('the East River shortcut tells players where to find races and the boat', () => {
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8')
+  const shortcut = html.match(/id="phone-river"[^]*?<\/button>/)?.[0]
+  assert.match(shortcut, /East River.*Races.*Boat/i)
+})
+
 test('touch players have access to both race commands in Pause', () => {
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8')
   const actions = [...html.matchAll(/data-pause="(race-[^"]+)"/g)].map(match => match[1])

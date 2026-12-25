@@ -140,7 +140,7 @@ export function updateRegulars(dt) {
   for (const entry of people) {
     settle(entry)
     const { post, ped, person } = entry
-    if (!post) continue
+    if (!post || ped.userData.clubPose) continue
     const dx = state.player.x - ped.position.x, dz = state.player.z - ped.position.z
     const near = (post.room || null) === here && Math.hypot(dx, dz) < 6
     const pose = post.pose || 'idle'

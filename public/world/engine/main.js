@@ -464,6 +464,7 @@ function updateTransport(dt) {
   transport.bar = Math.floor(totalBeats / 4)
   transport.phase = totalBeats % 1
   state.radio.beat = transport.beat
+  state.radio.bar = transport.bar
   state.radio.beatPhase = transport.phase
 }
 

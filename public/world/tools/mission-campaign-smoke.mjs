@@ -722,6 +722,8 @@ try {
   assert.equal(await page.evaluate(() => window.__CAMPAIGN_STATE__.mode), 'foot')
   await page.evaluate(({ x, z }) => window.RAFFI_WORLD.teleport(x, z - 1), booth)
   await finishDialogue(page)
+  const onStreet = await page.evaluate(() => window.RAFFI_WORLD.getState().player.z)
+  assert.ok(onStreet < booth.z - 1.6 && onStreet > booth.z - 3, 'an arrival inside the decks must resolve to the PLAY side')
   report.bedford = {}
   const partyShot = async name => {
     await frames(page, 5)
@@ -777,6 +779,41 @@ try {
   await page.waitForSelector('#job-slip.show')
   await clubShot('bedford-stickers')
   await page.evaluate(() => document.querySelector('#job-slip').click())
+
+  // Revisit the street after the credits. Sprint from the aisle into the
+  // centre of the visible mixer using the same fixed steps as the vault walk.
+  const beforeEncore = await page.evaluate(({ x, z }) => {
+    const world = window.RAFFI_WORLD
+    const prior = world.getState()
+    world.setGrade('night')
+    world.teleport(x, z - 3)
+    return { grade: prior.grade, forced: prior.gradeForced }
+  }, booth)
+  await page.waitForFunction(() => window.RAFFI_WORLD.missionSnapshot().party.dancers === 6)
+  const atDecks = await page.evaluate(async () => {
+    const { cam, setCameraMode, movementBasis } = await import('/world/engine/camera.js')
+    const { updatePlayer } = await import('/world/game/player.js')
+    const { partyContext } = await import('/world/game/block-party.js')
+    const { rz, fz } = movementBasis()
+    const world = window.RAFFI_WORLD
+    for (let i = 0; i < 60; i++) updatePlayer(1 / 60, { move: { x: rz, y: fz }, run: true }, world.collision())
+    const { x, z } = world.getState().player
+    const mode = cam.modeId
+    setCameraMode('free')
+    cam.target.set(x, 1.35, z)
+    cam.desiredYaw = cam.currentYaw = -1.88
+    cam.desiredPitch = cam.pitch = .38
+    return { z, mode, action: partyContext()?.label }
+  })
+  assert.ok(Math.abs(atDecks.z - 111.51) < .04, 'ran through the mixer or got blocked before the decks: ' + atDecks.z)
+  assert.equal(atDecks.action, 'DJ')
+  await partyShot('bedford-encore')
+  await page.evaluate(({ mode, grade, forced }) => {
+    window.RAFFI_WORLD.setCameraMode(mode)
+    window.RAFFI_WORLD.setGrade(grade)
+    window.__CAMPAIGN_STATE__.grade.forced = forced
+  }, { ...beforeEncore, mode: atDecks.mode })
+  report.checks.push('The finale arrival resolves outside the mixer and the nighttime encore stops a sprint within reach of DJ')
   await press(MOBILE ? '#btn-phone' : '#desktop-phone')
   await press('#phone-tabs [data-phone-app=contacts]')
   await press('#phone-panel [aria-label^="Run BLACKOUT back"]')

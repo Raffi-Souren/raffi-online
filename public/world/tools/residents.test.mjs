@@ -85,6 +85,52 @@ test('Performance residents leave the T-pose on their first visible frame, then 
   assert.equal(Array.from({ length: 5 }, () => frame().mixerUpdates).reduce((a, b) => a + b), 1)
 })
 
+test('Bedford dancers absorb a bump once and return upright, even between mixer updates and detail changes', async t => {
+  const catalog = JSON.parse(await readFile(new URL('../data/population.json', import.meta.url), 'utf8'))
+  t.mock.method(globalThis, 'fetch', async () => Response.json(catalog))
+  const templates = { far: await loadRig('ari-far.glb'), near: await loadRig('ari-near.glb') }
+  const scene = new THREE.Scene(), actor = new THREE.Group()
+  actor.userData = {
+    rig: 'biped', npcId: 'bedford-0', appearanceId: 'ari', animationSpeed: 0,
+    clubPose: { index: 0, role: 'dance', step: 0, energy: .52, cheer: false },
+  }
+  scene.add(actor)
+  const cast = await createNearCharacters(scene, { tier: 'performance', loadTemplate: async (_, lod) => templates[lod] })
+  t.after(() => cast.dispose())
+  const sim = { player: { x: 0, z: 2 }, seed: 'FIXED', time: 0 }
+  const frame = dt => {
+    sim.time += dt
+    actor.userData.clubPose.step = sim.time * 2 * Math.PI
+    return cast.update(dt, sim)
+  }
+  const rig = () => scene.getObjectByName('near-characters').children.find(model => model.visible)
+  const point = name => rig().getObjectByName(name).getWorldPosition(new THREE.Vector3())
+  frame(0)
+  await new Promise(resolve => setImmediate(resolve))
+  assert.equal(frame(0).far, 1)
+  for (const tier of ['performance', 'high', 'performance']) {
+    await cast.setQuality(tier)
+    frame(0)
+    await new Promise(resolve => setImmediate(resolve))
+    assert.equal(frame(0)[tier === 'high' ? 'near' : 'far'], 1)
+    actor.userData.streetReaction = { start: sim.time, strength: 3 }
+    let peak = 0, recovered = 0
+    for (let i = 0; i < 100; i++) {
+      frame(1 / 60)
+      const lean = point('head').sub(point('pelvis')).angleTo(new THREE.Vector3(0, 1, 0))
+      peak = Math.max(peak, lean)
+      if (i >= 62) recovered = Math.max(recovered, lean)
+      if (i === 22) {
+        const before = point('head')
+        for (let j = 0; j < 10; j++) frame(0)
+        assert.ok(before.distanceTo(point('head')) < .001, tier + ' redraw at the same time moved the head')
+      }
+    }
+    assert.ok(peak < .5, tier + ' torso folded by ' + peak + ' radians')
+    assert.ok(recovered < .28, tier + ' dancer still bent after a bump, angle ' + recovered)
+  }
+})
+
 async function idleRig() {
   const { scene, animations } = await loadRig('mae-near.glb')
   scene.animations = animations

@@ -72,6 +72,21 @@ function disposeRig(rig) {
 // A single temporary driver shares the same clone and disposal paths.
 export { createRig as createResidentRig, disposeRig as disposeResidentRig }
 
+// Unwind the overlays in reverse order, including when retiring a detail rig.
+// The dance layer captured a spine that already flinched. Restore that first,
+// then the clip, since the mixer skips bones on constant animation tracks.
+function restorePose(rig) {
+  rig.club?.restore()
+  rig.resident?.restore()
+  rig.carry?.restore()
+  rig.fightPose?.restore()
+  rig.knockPose?.restore()
+  if (rig.flinchRest) {
+    rig.flinchBone.quaternion.copy(rig.flinchRest)
+    rig.flinchRest = null
+  }
+}
+
 function selectAction(rig, name, phase = null) {
   if (name === rig.current) return rig.actions.get(name)
   const action = rig.actions.get(name) || rig.actions.get('idle'), previous = rig.actions.get(rig.current)
@@ -152,9 +167,7 @@ export async function createNearCharacters(scene, { tier = 'medium', surfaceRoot
   function swap(entry, rig) {
     if (entry.rig === rig) return
     const old = entry.rig, action = old.actions.get(old.current)
-    old.club?.restore()
-    old.carry?.restore()
-    old.resident?.restore()
+    restorePose(old)
     const phase = action ? action.time / action.getClip().duration % 1 : 0
     selectAction(rig, old.current || 'idle', phase)
     rig.model.position.copy(old.model.position); rig.model.quaternion.copy(old.model.quaternion)
@@ -287,12 +300,7 @@ export async function createNearCharacters(scene, { tier = 'medium', surfaceRoot
           rig.model.position.y+=hip*knock.hip
           rig.model.position.sub(hipLift)
         }
-        if(rig.flinchBone && rig.flinchRest)rig.flinchBone.quaternion.copy(rig.flinchRest)
-        rig.club?.restore()
-        rig.carry?.restore()
-        rig.resident?.restore()
-        rig.knockPose?.restore()
-        rig.fightPose?.restore()
+        restorePose(rig)
         rig.elapsed += dt
         // Apply the clip before its first draw. A streamed rig starts with arms out.
         if (firstPose || rig.lod === 'near' || rig.elapsed >= 1 / 12) {
@@ -306,7 +314,7 @@ export async function createNearCharacters(scene, { tier = 'medium', surfaceRoot
         if(reaction && !floored && state.time-reaction.start<flinchSpan){
           rig.flinchBone ||= rig.model.getObjectByName('spine_03')
           if(rig.flinchBone){rig.flinchRest=rig.flinchBone.quaternion.clone();rig.flinchBone.rotation.x-=Math.sin(Math.max(0,state.time-reaction.start)/flinchSpan*Math.PI)*flinchDepth}
-        }else rig.flinchRest=null
+        }
         // Squared up to the player: fists up, and the jab when it comes.
         const scrap=source.userData.scrap
         if(floored){rig.knockPose ||= createKnockdownPose(rig.model);rig.knockPose.update(knock,groundFrame)}

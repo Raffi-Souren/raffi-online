@@ -9,7 +9,7 @@ globalThis.window = new EventTarget()
 globalThis.matchMedia = () => ({ matches: false })
 globalThis.screen = { width: 390, height: 844 }
 const { initParty, openParty, endParty, stepParty, resetParty, partyContext, partyPeople, partySnapshot, partyView } = await import('../game/block-party.js')
-const { initRegulars, regularSpot } = await import('../game/regulars.js')
+const { initRegulars, regularSpot, updateRegulars } = await import('../game/regulars.js')
 const { createActorBatcher } = await import('../engine/actor-batching.js')
 const { actorCollisionBodies } = await import('../engine/actor-collisions.js')
 const { state, data } = await import('../engine/state.js')
@@ -56,6 +56,9 @@ test('the five friends and regulars join the block, the bus and truck stop traff
   const crowd = scene.children.filter(child => child.userData.clubPose)
   assert.equal(crowd.length, 24)
   assert.ok(crowd.every(ped => ped.userData.storyCharacter || cast.some(friend => friend.ped === ped)))
+  const hands = Array.from(regularSpot('bea').ped.userData.instancePose)
+  updateRegulars(1 / 60)
+  assert.deepEqual(Array.from(regularSpot('bea').ped.userData.instancePose), hands, 'street idle overwrote the dance')
   const props = scene.getObjectByName('Bedford Street · string lights')
   assert.equal(props.children.length, 4)
   const triangles = props.children.filter(mesh => mesh.isMesh).reduce((sum, { geometry }) =>
@@ -106,6 +109,33 @@ test('at night a win or an old completed save brings six dancers back, leaving t
     assert.equal(partySnapshot().dancers, 0)
     Object.assign(state.player, BOOTH)
   }
+})
+
+test('the six guests leave a path between loose groups and keep dancing across radio bar lines', t => {
+  const { scene } = start()
+  const before = { ...state.radio }
+  t.after(() => { resetParty(false); Object.assign(state.radio, before) })
+  resetParty(true)
+  Object.assign(state.radio, { on: true, bar: 0, beat: 3, beatPhase: .99 })
+  stepParty()
+  const guests = scene.children.filter(o => o.userData.clubPose)
+  assert.equal(guests.length, 6)
+  const poses = guests.map(o => o.userData.clubPose)
+  const steps = poses.map(p => p.step)
+  const spots = guests.map(o => o.position.clone())
+  Object.assign(state.radio, { bar: 1, beat: 0, beatPhase: .01 })
+  stepParty()
+  for (const [i, pose] of poses.entries()) {
+    const delta = pose.step - steps[i]
+    assert.ok(delta > 0 && delta < .08, 'guest ' + i + ' snapped by ' + delta + ' radians')
+    const { x, z } = spots[i]
+    assert.ok(Math.abs(x - BOOTH.x) > 1 && z > 106.2 && z < 110)
+    assert.ok(spots.slice(i + 1).every(other => other.distanceTo(spots[i]) > 1))
+  }
+  assert.deepEqual(guests.map(o => o.position), spots)
+  const depths = spots.map(p => p.z)
+  assert.ok(Math.max(...depths) - Math.min(...depths) > 1, 'guests stand in a straight line')
+  assert.ok(new Set(poses.map(p => p.energy)).size >= 3, 'every guest moves at full strength together')
 })
 
 test('the suppressed radio gives way to the band, then the decks. A walk-off keeps the set open for a retry', async t => {

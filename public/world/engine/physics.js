@@ -30,6 +30,18 @@ export class CollisionWorld {
   add(collider) {
     if (!collider) return
     this.all.push(collider)
+    this._index(collider, true)
+  }
+
+  /** Retire a temporary solid without rebuilding or reordering the street. */
+  remove(collider) {
+    const index = this.all.indexOf(collider)
+    if (index < 0) return
+    this.all.splice(index, 1)
+    this._index(collider, false)
+  }
+
+  _index(collider, adding) {
     let minX, maxX, minZ, maxZ
     if (collider.type === 'circle') {
       minX = collider.x - collider.r; maxX = collider.x + collider.r
@@ -52,8 +64,14 @@ export class CollisionWorld {
       for (let cz = z0; cz <= z1; cz++) {
         const k = this._key(cx, cz)
         let list = this.cells.get(k)
-        if (!list) { list = []; this.cells.set(k, list) }
-        list.push(collider)
+        if (adding) {
+          if (!list) { list = []; this.cells.set(k, list) }
+          list.push(collider)
+        } else if (list) {
+          const index = list.indexOf(collider)
+          if (index >= 0) list.splice(index, 1)
+          if (!list.length) this.cells.delete(k)
+        }
       }
     }
   }
