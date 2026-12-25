@@ -6,6 +6,9 @@
  * that, the records you have dug upstate, and a fresh cut.
  */
 
+/** Where people dance. The two at the ends only come for the light models. */
+export const DANCERS = [[-1.6, -1.2], [1.7, -1.0], [-3.2, 0.2], [3.1, 0.4], [-1.4, 1.5], [1.5, 1.7], [-4.6, 1.8], [4.4, 2.0]]
+
 export const GIG = {
   minSeconds: 60,     // shorter than this is a soundcheck, not a set
   payBase: 40,

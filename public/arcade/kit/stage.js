@@ -30,6 +30,23 @@ globalThis.willowMove = function (from, to, u, throughGlass = false) {
     focus: from.focus + (to.focus - from.focus) * t, yaw };
 };
 
+// Where to stand for a drink, in the counter's own frame. The coaster sits
+// just above the order card on every screen, with the taps in view while a
+// glass fills. Then lean in on the glass.
+globalThis.willowCounter = function (width, height, fov, close = false) {
+  const card = height < 384 ? 88 : 190, half = Math.tan(fov * Math.PI / 360);
+  const foot = 2 * card / height - 1;
+  const y = close ? 1.25 : 1.4;
+  const [top, topZ, limit] = close ? [1.21, -3.172, .5] : [1.6, -3.374, .9];
+  let z = close ? width < height ? -2.76 : -2.66 : -2.5, pitch;
+  for (;; z += .03) {
+    pitch = Math.atan(-foot * half) - Math.atan((y - .982) / (z + 3.172));
+    const up = Math.atan((top - y) / (z - topZ)) - pitch;
+    if (z > -1.85 || Math.tan(up) / half <= limit) break;
+  }
+  return { x: 0, y, z, pitch, yaw: 0, focus: z + 3.172 };
+};
+
 // Removing a WebGL iframe can block the host until pending draws drain.
 // Poll once per animation frame, with a zero timeout, on software renderers.
 globalThis.willowFrameQueue = function (gl) {
@@ -73,7 +90,7 @@ globalThis.makeStage = function (canvas, catalog, api) {
   const lens = roomLens(T, renderer, scene, eye, compact, quality);
   const modelKit = arcadeGeometry(T, quality);
   const filtering = queue ? 1 : Math.min(4, renderer.capabilities.getMaxAnisotropy());
-  const art = roomArt(T, filtering),
+  const art = roomArt(T, filtering, api.drinks),
     plan = nightPlan(modelKit);
   const { locations, angles } = plan;
   const depth = 2.68,
@@ -556,8 +573,59 @@ globalThis.makeStage = function (canvas, catalog, api) {
     stop();
     selectedByBar = true;
     api.select(-1);
-    Object.assign(target, { x: 0, y: 1.54, z: innerWidth < innerHeight ? -3.85 : -4.95,
-      yaw: nearestAngle(0, cam.yaw), pitch: 0.03, focus: 3.16 });
+    // Look down a touch on wide screens, so the taps clear the order card.
+    const tall = innerWidth < innerHeight;
+    Object.assign(target, { x: 0, y: 1.54, z: tall ? -3.85 : -4.95,
+      yaw: nearestAngle(0, cam.yaw), pitch: tall ? 0.03 : -0.05, focus: 3.16 });
+  }
+  // The levers, the house bottles and the glass in front of you.
+  let drinks = null;
+  const counterZ = -1.89 - extra;
+  function counter(close) {
+    interrupt();
+    const pose = willowCounter(innerWidth, innerHeight, eye.fov, close);
+    Object.assign(target, pose, { z: pose.z + counterZ, yaw: nearestAngle(0, cam.yaw) });
+  }
+  function served(action, value) {
+    if (action === 'drink' && value.state === 'ready' && value.at === 'bar' && value.left === 1 &&
+      selectedByBar && focused) counter(true);
+    api.serve?.(action, value);
+  }
+  function openBar() {
+    drinks = willowBar.make(T, { scene, quality, drinks: api.drinks ?? [], z: counterZ, say: served,
+      build(name, draw) {
+        const group = new T.Group();
+        buildMeshes(group, drawing(name, plan.assemble(draw)));
+        return group;
+      } });
+  }
+  // The clear corner of each control deck, to the left of the player.
+  function ledge(id) {
+    const unit = [...units.values()].find((u) => u.p.id === id);
+    if (!unit) return null;
+    unit.group.updateWorldMatrix(true, false);
+    return unit.group.localToWorld(new T.Vector3(...willowBar.LEDGE));
+  }
+  function pour(drink) {
+    if (!drinks || !drink) return;
+    if (!selectedByBar || !focused) bar();
+    counter(false);
+    drinks.pour(drink);
+    dirty = true;
+  }
+  function sip() {
+    if (drinks?.sip(api.sips)) dirty = true;
+  }
+  function carry(id) {
+    const spot = ledge(id);
+    if (spot && drinks?.carry(id, spot)) dirty = true;
+  }
+  /** Puts back a glass from before a game, where it stood and as full as it was. */
+  function place(drink, left, at) {
+    const spot = at === 'bar' ? null : ledge(at);
+    if (!drinks || !drink || (at !== 'bar' && !spot)) return;
+    drinks.place(drink, left, at, spot);
+    dirty = true;
   }
   function resize() {
     const ratio = innerWidth / innerHeight;
@@ -576,6 +644,11 @@ globalThis.makeStage = function (canvas, catalog, api) {
     if (atEntrance && !trip) {
       home();
       Object.assign(cam, target);
+    }
+    if (selectedByBar && focused) {
+      const glass = drinks?.glass;
+      if (glass?.at === 'bar') counter(!glass.busy);
+      else bar();
     }
     dirty = reflected = true;
   }
@@ -596,6 +669,7 @@ globalThis.makeStage = function (canvas, catalog, api) {
       await Promise.all(opening);
       opening.length = 0;
       batchRoom();
+      openBar();
       ready = dirty = reflected = true;
     })
     .catch(graphicsFailure);
@@ -652,6 +726,8 @@ globalThis.makeStage = function (canvas, catalog, api) {
     if (Math.abs(dx) + Math.abs(dy) > 8) return;
     pointer.set((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2);
     ray.setFromCamera(pointer, eye);
+    const service = drinks?.hit(ray.ray, selectedByBar ? 'bar' : focused && !atEntrance ? items[selected]?.id : null);
+    if (service) return api.serve?.('service', service);
     const hit = ray.intersectObjects([...units.values()].map((u) => u.group))[0];
     if (!hit) {
       // Tap the lit bar at the back or a patch of floor in the aisle.
@@ -672,6 +748,16 @@ globalThis.makeStage = function (canvas, catalog, api) {
       }
   });
   function nearest(now) {
+    // Walking up to the counter is the same as asking for the bar.
+    if (cam.z < -0.9 - extra && Math.cos(cam.yaw) > 0.74) {
+      if (!selectedByBar) {
+        selectedByBar = true;
+        stop();
+        api.select(-1);
+      }
+      target.focus = clamp(cam.z + 3.1 + 1.89 + extra, 1.1, 4.25);
+      return;
+    }
     let best = Infinity,
       index = selected;
     for (const { spot: s } of units.values()) {
@@ -722,6 +808,7 @@ globalThis.makeStage = function (canvas, catalog, api) {
       cam[k] += reduced || Math.abs(delta) < 0.0001 ? delta : delta * (1 - Math.exp(-motionDt * 11));
       moved = true;
     }
+    if (drinks?.step(motionDt, cam, reduced)) dirty = true;
     if (dirty || moved) {
       populate(cam.z);
       lights();
@@ -746,7 +833,7 @@ globalThis.makeStage = function (canvas, catalog, api) {
     }
   }
   return {
-    seek, home, bar, play, reveal,
+    seek, home, bar, play, reveal, pour, sip, carry, place,
     record(i, line) {
       units.get(i)?.sign?.(line);
     },

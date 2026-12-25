@@ -31,6 +31,31 @@ export const CHANGE_KINDS: Record<ChangeKind, { mark: string; label: string }> =
 
 export const CHANGELOG: readonly ChangeDay[] = [
   {
+    date: "2026-12-25",
+    changes: [
+      { kind: "new", text: "The arcade bar pours. Three beers, three wines and an egg cream, each beer and wine named for a machine. Take a sip, or carry the glass over and set it by the screen.", open: "world" },
+      { kind: "new", text: "Raffi’s front door has a second way out: straight across the street to the arcade bar.", open: "room" },
+      { kind: "new", text: "Dre is in at Fresh Line Barbers and Pilar has the counter at Atlantic Ave Thrift. Both have opinions.", open: "world" },
+      { kind: "new", text: "The four stops on Deal Clock are real corners now: brownstone streets, a lit lobby behind each door and the address painted on the end wall. Up the block, windows come on one by one at dusk.", open: "world" },
+      { kind: "new", text: "Earl, Moss, Ida and Teo wait at those doors. They wave you in, and the envelope flies from your window to their hand. Come in hot and it lands on the sidewalk.", open: "world" },
+      { kind: "new", text: "Marisol is behind the bar at Casa Estrella, under cut paper and a star. Tacos are $3 until you play her patio. After that they’re on the house.", open: "world" },
+      { kind: "tweak", text: "A game you start on the arcade floor now hands you back to that machine. Back to city sits right beside it.", open: "world" },
+      { kind: "tweak", text: "On phones, the arcade’s start cards talk about the stick and the buttons, and Borough Grand Prix opens at its title when you hold the phone sideways.", open: "world" },
+      { kind: "tweak", text: "On phones, Dockyard’s crew orders sit under your thumbs and Dead Wax’s pause button is big enough to hit.", open: "world" },
+      { kind: "tweak", text: "Tire smoke is smoke now: soft, ragged, and as dark as the street it hangs over.", open: "world" },
+      { kind: "tweak", text: "When traffic boxes in a patrol car, an officer gets out and walks over to your window.", open: "world" },
+      { kind: "fix", text: "On a computer, job briefings are back in the full box at the foot of the screen, with a Continue button you can read.", open: "world" },
+      { kind: "fix", text: "No more black shape that could bloom over a street on the higher graphics settings.", open: "world" },
+      { kind: "fix", text: "The camera ducks under the lights outside Sunrise Deli and its neighbors, so nothing crosses your view at the door.", open: "world" },
+      { kind: "fix", text: "Clip a parked scooter or skateboard and it skids out of your way. It used to stop a car dead.", open: "world" },
+      { kind: "fix", text: "Wedged between two stopped cars? Keep your foot down and they roll out of your way.", open: "world" },
+      { kind: "fix", text: "On Blackout night, Lena steps out from behind the road sign, and a relay offers its button only once the patrol is off your tail.", open: "world" },
+      { kind: "fix", text: "Long texts in Raffi World show every word.", open: "world" },
+      { kind: "tweak", text: "On phones, tap anywhere on a story in News to open it, and links in Notes are easier to hit.", open: "news" },
+      { kind: "fix", text: "Downtown Dig’s start button and Minesweeper’s squares fit small phones held sideways.", open: "games" },
+    ],
+  },
+  {
     date: "2026-12-24",
     changes: [
       { kind: "tweak", text: "On a skateboard, tap to adjust your line or hold to carve. Raf leans into the turn and the camera follows the bend, even when you ride switch.", open: "world" },

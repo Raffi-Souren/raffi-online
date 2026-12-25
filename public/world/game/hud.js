@@ -166,7 +166,7 @@ export function setInteractionPrompt(action) {
   if (els.interactionKey) {
     els.interactionKey.textContent = device.touch
       ? action.kind === 'movement-hint' ? 'MOVE' : action.kind === 'loft-hint' ? action.key : 'TAP'
-      : action.key || 'SPACE'
+      : action.key || 'E'
   }
   if (els.interactionLabel) els.interactionLabel.textContent = action.prompt || action.label || 'INTERACT'
 }

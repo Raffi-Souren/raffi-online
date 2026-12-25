@@ -217,6 +217,26 @@ export function postSpot(spots, post, { taken = [], seen = () => false } = {}) {
   return best
 }
 
+/**
+ * The way on foot through stopped traffic: straight over while the next step
+ * or two are clear, otherwise along whatever is in the way, always round the
+ * same end of it. `clear(dx, dz, far)` says whether a direction is open.
+ */
+export function wayAround(dx, dz, gap, clear, side = 0) {
+  if (clear(dx, dz, Math.min(gap, 1.3))) return { dx, dz, side: 0 }
+  let best = null
+  for (const s of side ? [side] : [1, -1]) {
+    for (const turn of [.5, .9, 1.3, 1.6, 2, 2.6]) {
+      const cos = Math.cos(turn), sin = Math.sin(turn) * s
+      const x = dx * cos + dz * sin, z = dz * cos - dx * sin
+      if (!clear(x, z, .7)) continue
+      if (!best || turn < best.turn) best = { dx: x, dz: z, side: s, turn }
+      break
+    }
+  }
+  return best || { dx, dz, side: 0 }
+}
+
 /** Evenly spaced approach angles for multi-unit box attempts. */
 export const RAM = {
   tier: 3,        // below this they only follow

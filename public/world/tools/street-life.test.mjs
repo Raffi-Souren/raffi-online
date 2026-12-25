@@ -4,7 +4,7 @@ import test from 'node:test'
 import {
   LIFE_VERSION, MAX_CASH, SKILLS, addCash, addXp, canSprint, createGigRun, createStamina, emptyProfile, gigPay, gigSignal,
   gigUnlocked, levels, readProfile, receiveTexts, recordGig, skillLevel, skillProgress, spend, stepGigRun, stepStamina,
-  textsFor, unreadTexts,
+  textNotice, textsFor, unreadTexts,
 } from '../game/life-core.js'
 
 const read = (path) => JSON.parse(fs.readFileSync(new URL(path, import.meta.url), 'utf8'))
@@ -249,6 +249,16 @@ test('unread texts are the ones not opened yet', () => {
 })
 
 // ------------------------------------------------------------------- data
+
+test('a computer shows the whole text, long enough to read it, and a phone just says who', () => {
+  for (const text of life.texts) {
+    const wide = textNotice(text, false)
+    assert.ok(wide.message.endsWith(text.body), text.id + ' is cut short')
+    assert.ok(wide.message.length / wide.seconds <= 20, text.id + ' leaves too soon')
+    assert.ok(wide.seconds >= 5 && wide.seconds <= 9)
+    assert.deepEqual(textNotice(text, true), { message: `New text from ${text.from}`, seconds: 2.5 })
+  }
+})
 
 test('life.json is internally consistent', () => {
   assert.equal(thresholds.length, 5)

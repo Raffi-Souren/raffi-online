@@ -486,17 +486,21 @@ export default function BlockPartyBrawl() {
                     marginBottom: 16,
                   }}
                 >
-                  <div>
-                    <strong>Arrows / WASD</strong> move &nbsp; <strong>J</strong> punch
-                  </div>
-                  <div>
-                    <strong>Space</strong> jump &nbsp; <strong>K</strong> dodge
-                  </div>
-                  <div>Jump + punch for a kick. Avoid warning rings.</div>
+                  {!touch && (
+                    <>
+                      <div>
+                        <strong>Arrows / WASD</strong> move &nbsp; <strong>J</strong> punch
+                      </div>
+                      <div>
+                        <strong>Space</strong> jump &nbsp; <strong>K</strong> dodge
+                      </div>
+                    </>
+                  )}
+                  <div>Jump + punch for a kick. {touch ? "Dodge the" : "Avoid"} warning rings.</div>
                   <div>Grab health drops. Follow the arrows between blocks.</div>
                   <div>
                     {touch
-                      ? "Choose stick or arrows below; pause anytime to switch. Hold Punch for combos; combine with Jump for a kick."
+                      ? "Hold Punch for combos. Choose stick or arrows below; pause anytime to switch."
                       : "Hold J for punch combos. Esc pauses; R restarts."}
                   </div>
                 </HowToPlay>

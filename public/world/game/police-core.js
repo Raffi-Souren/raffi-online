@@ -24,6 +24,10 @@ export const POLICE = {
   // reaches a car's length further than its intercept radius.
   parkedSpeed: 1.5,
   pulledUpReach: 2.6,
+  // Boxed in where no car can pull up beside you: after `wait` seconds an
+  // officer gets out of the nearest one, if it has stopped this near, and
+  // comes over on foot. They give up `after` that long, or once you drive off.
+  walkUp: { wait: 3.5, near: 26, speed: 3, after: 22, lost: 0.8 },
   fine: { base: 50, perTier: 50 },
   // Losing a tier lets the Heat fall to where that tier starts.
 }
@@ -77,6 +81,18 @@ export function arrestReach({ kind, interceptRadius, unitSpeed = 0 }) {
   const radius = Number(interceptRadius) || 0
   if (radius <= 0) return 0
   return kind === 'vehicle' && Math.abs(Number(unitSpeed) || 0) < POLICE.parkedSpeed ? radius + POLICE.pulledUpReach : radius
+}
+
+/** The car somebody should get out of, once you have sat stopped and out of reach for `waited` seconds. Null while there is still a chance to drive up. */
+export function carToWalkFrom(cars, x, z, waited) {
+  if (waited < POLICE.walkUp.wait) return null
+  let best = null, nearest = POLICE.walkUp.near
+  for (const car of cars) {
+    const d = Math.hypot(car.x - x, car.z - z)
+    if (car.wrecked || Math.abs(Number(car.speed) || 0) >= POLICE.parkedSpeed || d >= nearest) continue
+    nearest = d; best = car
+  }
+  return best
 }
 
 /** The fine for an arrest at `tier`, never more than you have. */

@@ -7,10 +7,9 @@
  * Every word and picture here is made up for this street.
  */
 import * as THREE from 'three'
-import { makeRng } from '../engine/state.js'
 import { addStreetPower } from '../engine/city-power.js'
-import { brush } from './brush.js'
 import { MeshBuilder } from './builder.js'
+import { chewEdge, mix, paintSheetOf, paintTools } from './paint-kit.js'
 import { SHOP_FRONTS } from './shop-rooms.js'
 import { HUM } from '../game/odettes-core.js'
 
@@ -37,31 +36,7 @@ const INK = '#1f2b2b', BONE = '#f1e6cb', GOLD = '#e0a83c', RED = '#b03a29', TEAL
 const SCALE = [0, 0.5, 1, 1.5, 2, 3, 3.5, 4, 4.5, 5, 5.5, 6]
 export const HUMMED = [...new Set(HUM.map(({ note }) => 14 + Math.floor((note + 4) / 12) * 7 + SCALE[(note + 4) % 12]))]
 
-const mix = (a, b, t) => '#' + [1, 3, 5].map(i => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t).toString(16).padStart(2, '0')).join('')
-
-function tools(ctx, name) {
-  const [x, y, w, h] = cells[name], rng = makeRng('odettes-paint:' + name)
-  ctx.save()
-  ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip()
-  ctx.translate(x, y)
-  const fill = (color, ...box) => { ctx.fillStyle = color; ctx.fillRect(...box) }
-  const path = (points) => { ctx.beginPath(); points.forEach(([px, py], i) => ctx[i ? 'lineTo' : 'moveTo'](px, py)) }
-  return {
-    w, h, rng, fill,
-    disc: (color, cx, cy, rx, ry = rx, turn = 0) => { ctx.fillStyle = color; ctx.beginPath(); ctx.ellipse(cx, cy, rx, ry, turn, 0, Math.PI * 2); ctx.fill() },
-    ring: (color, width, cx, cy, r, from = 0, to = Math.PI * 2) => { ctx.strokeStyle = color; ctx.lineWidth = width; ctx.lineCap = 'round'; ctx.beginPath(); ctx.arc(cx, cy, r, from, to); ctx.stroke() },
-    poly: (color, points) => { ctx.fillStyle = color; path(points); ctx.closePath(); ctx.fill() },
-    line: (color, width, points) => { ctx.strokeStyle = color; ctx.lineWidth = width; ctx.lineCap = ctx.lineJoin = 'round'; path(points); ctx.stroke() },
-    curve: (color, width, [a, b, c, d], filled) => { ctx.beginPath(); ctx.moveTo(...a); ctx.bezierCurveTo(...b, ...c, ...d); if (filled) { ctx.fillStyle = color; ctx.fill() } else { ctx.strokeStyle = color; ctx.lineWidth = width; ctx.lineCap = 'round'; ctx.stroke() } },
-    frame: (color, width, inset) => { ctx.strokeStyle = color; ctx.lineWidth = width; ctx.strokeRect(inset, inset, w - inset * 2, h - inset * 2) },
-    say: (words, px, py, size, color, how) => brush(ctx, words, px, py, size, color, how),
-    /** Letters with weight behind them. */
-    raised: (words, px, py, size, color, shade, how, drop = size * 0.055) => { brush(ctx, words, px + drop, py + drop, size, shade, how); brush(ctx, words, px, py, size, color, how) },
-    /** Weather: flecks of what is underneath, a little of it running down. */
-    wear: (color, count, long = 1) => { ctx.fillStyle = color; for (let i = 0; i < count; i++) ctx.fillRect(rng.range(0, w), rng.range(0, h), rng.range(1, 4), rng.range(1, 3) * (rng.chance(0.14) ? 7 * long : 1)) },
-    done: () => ctx.restore(),
-  }
-}
+const tools = (ctx, name) => paintTools(ctx, cells[name], 'odettes-paint:' + name)
 const cell = (ctx, name, paint) => { const t = tools(ctx, name); paint(t); t.done() }
 
 // ---------------------------------------------------------------- the wall ---
@@ -149,14 +124,7 @@ function paintWall(ctx, fresh) {
     ctx.globalAlpha = 1
   })
   // Paint stops where the brush did. The canvas is empty past that edge.
-  const [x, y, w, h] = cells.wall, rng = makeRng('odettes-paint:edge')
-  ctx.save(); ctx.globalCompositeOperation = 'destination-out'
-  for (let i = 0; i < 420; i++) {
-    const deep = rng.range(1, fresh ? 7 : 15), along = rng.range(6, 60)
-    if (i % 4 < 2) ctx.fillRect(x + rng.range(0, w), y + (i % 2 ? 0 : h - deep), along, deep)
-    else ctx.fillRect(x + (i % 2 ? 0 : w - deep), y + rng.range(0, h), deep, along)
-  }
-  ctx.restore()
+  chewEdge(ctx, cells.wall, 'odettes-paint:edge', fresh ? 7 : 15)
 }
 
 /** Her own sign. It gets the last of the red. */
@@ -203,11 +171,11 @@ function paintSigns(ctx) {
     say('FLOWERS', 126, 62, 24, '#ece3cc', { weight: 0.17, fit: 176 }); say('APOLOGIES', 892, 62, 24, '#ece3cc', { weight: 0.16, fit: 190 })
     for (const [x, tint] of [[238, '#e8604a'], [264, '#f0b648'], [768, '#e8604a']]) { line('#8fb27a', 4, [[x, 52], [x + 2, 88]]); disc(tint, x - 6, 38, 8, 15, 0.3); disc(tint, x + 6, 38, 8, 15, -0.3); disc(tint, x, 40, 7, 14) }
   })
-  cell(ctx, 'works', ({ w, h, fill, raised, line, wear }) => {
+  cell(ctx, 'works', ({ w, h, fill, raised, say, line, wear }) => {
     fill('#e3d9c3', 0, 0, w, h); wear('#d5c9ae', 700)
     line(INK, 4, [[40, 12], [w - 40, 12]]); line(INK, 4, [[40, 95], [w - 40, 95]])
     raised('BEDFORD PIANO WORKS', w / 2, 80, 56, '#25443a', '#c79b4e', { weight: 0.23, nib: 0.65, wide: 1.25, gap: 0.5, fit: 1380 }, 4)
-    brush(ctx, 'TUNED', 164, 71, 30, '#8d3f31', { weight: 0.18, fit: 200 }); brush(ctx, 'MENDED', w - 164, 71, 30, '#8d3f31', { weight: 0.18, fit: 200 })
+    say('TUNED', 164, 71, 30, '#8d3f31', { weight: 0.18, fit: 200 }); say('MENDED', w - 164, 71, 30, '#8d3f31', { weight: 0.18, fit: 200 })
   })
   cell(ctx, 'dock', ({ w, h, fill, say, wear }) => {
     fill('#e3d9c3', 0, 0, w, h); wear('#d5c9ae', 260)
@@ -333,13 +301,7 @@ export function paintSheet(ctx, { repainted = false, only = false } = {}) {
 
 // ---------------------------------------------------------------- the mesh ---
 
-const INSET = 2
-/** Part of a cell, in fractions from its bottom left. */
-function rect(name, a = 0, b = 0, c = 1, d = 1) {
-  const [x, y, w, h] = cells[name], L = x + INSET, B = y + h - INSET, W = w - INSET * 2, H = h - INSET * 2
-  return { u0: (L + a * W) / SHEET_SIZE, u1: (L + c * W) / SHEET_SIZE, v0: 1 - (B - b * H) / SHEET_SIZE, v1: 1 - (B - d * H) / SHEET_SIZE }
-}
-const sheet = { uv: name => rect(name), uvAt: (r, u, v, su = 1, sv = 1) => [r.u0 + (r.u1 - r.u0) * u * su, r.v0 + (r.v1 - r.v0) * v * sv] }
+const { rect, sheet } = paintSheetOf(cells, SHEET_SIZE)
 
 /**
  * The quads, in three runs: the truck's side (day only), what is always there,

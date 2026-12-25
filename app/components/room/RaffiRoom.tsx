@@ -10,6 +10,7 @@ import {
   Disc3,
   Images,
   Flame,
+  Gamepad2,
   Heart,
   PawPrint,
   SprayCan,
@@ -48,7 +49,7 @@ import RoomHoopsScore from "./RoomHoopsScore"
 import styles from "./room.module.css"
 
 export type RoomDestination =
-  | "hicks"
+  | "hicks" | "arcade"
   | "desktop" | "world" | "radio" | "ipod" | "studio" | "startup" | "about" | "projects" | "scores" | "research" | "articles"
 interface Props {
   desktop: RefObject<HTMLDivElement>
@@ -257,7 +258,7 @@ export default function RaffiRoom({ desktop, onLeave, fromWorld = false }: Props
   function leave(to: RoomDestination, picture?: HTMLCanvasElement) {
     if (leaving) return
     if (failed || !ready || !scene.current) return onLeave(to, fromWindow.current)
-    if (to === "world" || to === "hicks") {
+    if (to === "world" || to === "hicks" || to === "arcade") {
       // Fetch only the window shell during the door swing. The desktop owns
       // the World iframe and decides whether to resume it or start it once.
       void import("../RaffiWorldWindow").catch(() => undefined)
@@ -265,7 +266,7 @@ export default function RaffiRoom({ desktop, onLeave, fromWorld = false }: Props
     }
     setLeaving(true)
     if (picture) scene.current.enterTape(picture, () => onLeave(to))
-    else scene.current.move(to === "world" ? "outside" : "computer", () => onLeave(to, fromWindow.current))
+    else scene.current.move(to === "world" || to === "arcade" ? "outside" : "computer", () => onLeave(to, fromWindow.current))
   }
   function visit(next: Place, tape = false): void {
     if (leaving) return
@@ -748,6 +749,7 @@ export default function RaffiRoom({ desktop, onLeave, fromWorld = false }: Props
           <>
             {!failed && <button onClick={() => visit("keys")}>Car keys</button>}
             <button className={styles.play} onClick={() => leave("world")}><DoorOpen size={17} /> Enter Raffi World</button>
+            <button onClick={() => leave("arcade")}><Gamepad2 size={17} /> Arcade bar</button>
           </>
         )
       case "ipod":

@@ -404,7 +404,7 @@ body #hud:has(#touch:not(.hidden)) :is(#subtitle.caption, #toast, #job-slip, .po
 }
 #subtitle.chatting #subtitle-kicker { font-size: 11px; letter-spacing: .06em; }
 #subtitle.chatting #subtitle-speaker { font-size: 13px; letter-spacing: .04em; }
-#hud:has(#touch.hidden):has(#neighbor-replies:not([hidden])) #subtitle.chatting.show {
+#hud:has(#touch.hidden) #subtitle.chatting.show {
   top: auto; left: 50%; right: auto; transform: translateX(-50%);
   width: min(690px, calc(100% - 34px)); max-width: none;
   bottom: calc(100px + var(--safe-b));

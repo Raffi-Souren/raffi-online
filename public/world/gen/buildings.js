@@ -215,7 +215,7 @@ export function buildBuilding(set, atlas, lot, cfg, opts = {}) {
   const winStyle = m.windowStyle || (arch.windows?.tile?.includes('curtain') ? 'curtain' : 'recessed')
   if (winStyle !== 'none' && arch.cap?.type !== 'open-deck') {
     addWindowGrid(b, atlas, lot, {
-      shells, floors, fh, bays, totalH, rng, frameColor,
+      fine: set.detail || b, shells, floors, fh, bays, totalH, rng, frameColor,
       style: winStyle,
       skipGround: retail, raisedEntry: !!arch.stoop,
     })
@@ -363,7 +363,7 @@ function addPilasters(b, lot, s, color, rect, bays) {
 }
 
 function addWindowGrid(b, atlas, lot, ctx) {
-  const { shells, fh, bays, totalH, rng, frameColor, style, skipGround } = ctx
+  const { fine, shells, fh, bays, totalH, rng, frameColor, style, skipGround } = ctx
   const darkPane = style === 'curtain' ? '#a5b6c4' : '#d5d1c5'
   const paneRect = atlas.uv('window-reflection')
   const white = atlas.uv('white')
@@ -453,11 +453,12 @@ function addWindowGrid(b, atlas, lot, ctx) {
           })
 
           // Recess reveals, sill and slender mullions catch real light around
-          // street windows. They share the city mesh and use no extra material.
+          // street windows. They share the city material. Down the block they
+          // are thinner than a pixel, so they go in the batch that stops there.
           if (style !== 'curtain' && y < 22) {
             const axis = { x: Math.cos(ry), z: Math.sin(ry) }
             const outward = { x: -Math.sin(ry), z: Math.cos(ry) }
-            const edge = (along, vertical, width, height, depth, tint) => b.box({
+            const edge = (along, vertical, width, height, depth, tint) => fine.box({
               x: p.x + axis.x * along + outward.x * 0.035,
               y: y + vertical,
               z: p.z + axis.z * along + outward.z * 0.035,
@@ -477,7 +478,7 @@ function addWindowGrid(b, atlas, lot, ctx) {
             const lip = 0.08
             const flz = face.sign * (s.d / 2 + 0.03)
             const fp = lotPoint(lot, localX, flz)
-            b.box({
+            fine.box({
               x: fp.x, y: y + winH * 0.5 + lip * 0.5, z: fp.z,
               w: winW + lip * 2, h: lip, d: 0.1,
               ry, color: frameColor, rect: white, faces: ['up', 'south', 'down'],

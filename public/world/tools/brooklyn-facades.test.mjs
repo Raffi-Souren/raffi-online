@@ -88,3 +88,22 @@ test('Willow Place and Bedford maintenance decks are wall braced above the awnin
     assert.ok(hit && hit.point.y >= deck.y && hit.point.y <= deck.y + deck.height)
   }
 })
+
+test('the walking camera stays under every strip light hung below a shop awning', () => {
+  const rows = data('world').landmarks.flatMap(l => l.frontage?.rows || l.rows || [])
+  let strips = 0
+  for (const row of rows) {
+    const set = makeBuilderSet({}, atlas), lit = [], box = set.emissive.box
+    set.emissive.box = function (o) { lit.push(o); return box.call(this, o) }
+    const walls = buildBrownstoneRow(set, atlas, row)
+    for (const o of lit) {
+      if (o.w < 2 || o.y < 2.3 || o.y > 2.8) continue
+      strips++
+      // Backed against a shop, the lens climbs from the walker's shoulder.
+      const at = y => ({ x: o.x, y, z: o.z })
+      const stop = 1.7 + 1.5 * cameraBoomFraction(at(1.7), at(3.2), walls, .2)
+      assert.ok(stop < o.y - .15, (row.shops || row.identity) + ': the lens climbs to ' + stop.toFixed(2) + ' through a light at ' + o.y)
+    }
+  }
+  assert.ok(strips >= 3, 'records, club and deli')
+})

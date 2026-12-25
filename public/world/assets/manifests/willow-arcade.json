@@ -11,6 +11,14 @@
   "provenance": "Original art created for Raffi World is offered under MIT. The room uses the MIT renderer and lighting with CC0 material scans. No external game assets, clips, audio, sample projects or poster archives are included.",
   "sources": [
     {
+      "path": "arcade/drinks.js",
+      "author": "Original Willow Place artwork",
+      "license": "MIT",
+      "notes": "Original drinks, names and tasting notes for the Willow Place counter.",
+      "bytes": 3987,
+      "sha256": "ee32ea67a53bac19e7ad83d71d34eac43bb7cff5d165c9cb410008e51ae412a3"
+    },
+    {
       "path": "arcade/kit/RoundedBoxGeometry.js",
       "author": "Three.js authors",
       "license": "MIT",
@@ -23,8 +31,8 @@
       "author": "Playable Portfolio at 3b870e0e798f6abee550a0c4e09019917151d820",
       "license": "MIT",
       "notes": "Room construction and materials adapted for Willow Place. See arcade/kit/LICENSE.txt",
-      "bytes": 28589,
-      "sha256": "f731c03f27b2a67391d341d85cf5689240e5f91b9833cb7899cb9071e313709e"
+      "bytes": 31347,
+      "sha256": "302c69decb13e590f58a0261c3559a8e0c629a170d13f5b1d7c9a7de1c09bac5"
     },
     {
       "path": "arcade/kit/design.js",
@@ -71,8 +79,8 @@
       "author": "Playable Portfolio at 3b870e0e798f6abee550a0c4e09019917151d820",
       "license": "MIT",
       "notes": "Room construction and materials adapted for Willow Place. See arcade/kit/LICENSE.txt",
-      "bytes": 51252,
-      "sha256": "b249ea4227a33fca121745a2d407fa3dd6f96ea9262a5ac2323131938729e25f"
+      "bytes": 51059,
+      "sha256": "7f71ee43276bee66e298203f40a85a178aeb50c0468513dc0856c174cea2d3e5"
     },
     {
       "path": "arcade/kit/shop.js",
@@ -87,8 +95,16 @@
       "author": "Playable Portfolio at 3b870e0e798f6abee550a0c4e09019917151d820",
       "license": "MIT",
       "notes": "Room construction and materials adapted for Willow Place. See arcade/kit/LICENSE.txt",
-      "bytes": 28163,
-      "sha256": "76d590849dedfb979b1a9d46cfeb27c67fa1da816122ef6bc4ced8cb5ee9008d"
+      "bytes": 31664,
+      "sha256": "d7e126bc2bf394f0566b17ee50c4cd73a61d954b1d6b63aeb30f31e15fc39787"
+    },
+    {
+      "path": "arcade/kit/taps.js",
+      "author": "Original Willow Place artwork",
+      "license": "MIT",
+      "notes": "Original glasses, taps, bottles and pours for the Willow Place counter.",
+      "bytes": 30613,
+      "sha256": "30211a838df017c9c9c389c74fefb2f9cc1a6f4ceb3dab789ac4cbfc25a9f777"
     },
     {
       "path": "arcade/screens/block-party-brawl.mp4",
@@ -363,20 +379,20 @@
       "sha256": "8cbdab8dc5b64f02a43e49368ba8f2090ecae60ef9b73baadb7c467c85e0befa"
     },
     {
-      "path": "world/game/arcade.js",
-      "author": "Original Willow Place artwork",
-      "license": "MIT",
-      "notes": "Original Spin Cycle door and signage. License applies to the new artwork only.",
-      "bytes": 5315,
-      "sha256": "ba8be4dd22067bc39eafb7c56fae856a837f49134ae285f3e6bd33dd2cacbf8d"
-    },
-    {
       "path": "world/game/arcade-front.js",
       "author": "Original Willow Place artwork",
       "license": "MIT",
       "notes": "Original Spin Cycle door and signage. License applies to the new artwork only.",
       "bytes": 3716,
       "sha256": "ce8a2ad36fee86210b430224fcce40cca365786a16a39f3a78580c863659d36f"
+    },
+    {
+      "path": "world/game/arcade.js",
+      "author": "Original Willow Place artwork",
+      "license": "MIT",
+      "notes": "Original Spin Cycle door and signage. License applies to the new artwork only.",
+      "bytes": 5315,
+      "sha256": "ba8be4dd22067bc39eafb7c56fae856a837f49134ae285f3e6bd33dd2cacbf8d"
     }
   ]
 }

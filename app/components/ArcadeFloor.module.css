@@ -46,6 +46,7 @@
 .room svg { width: 18px; height: 18px; }
 .room button:hover { filter: brightness(1.2); }
 .room button:focus-visible { outline: 3px solid #fff5ad; outline-offset: -4px; }
+.room button:disabled { opacity: .6; }
 .top {
   position: absolute;
   inset: 12px 12px auto;
@@ -71,6 +72,7 @@
   width: min(245px, 100% - 104px);
   line-height: 1.15;
 }
+.selector[data-glass=true] .start { width: min(245px, 100% - 156px); }
 .special {
   width: min(380px, 100%);
   margin: auto;
@@ -82,6 +84,16 @@
 }
 .special span { display: block; margin: 6px 0 12px; font-size: 13px; color: #fbf8f2; }
 .special button + button { margin-left: 6px; }
+.special button i { font-style: normal; }
+.special .short { display: none; }
+/* Keep both buttons on one row, so the card stays clear of the glass. */
+@container (width < 440px) {
+  .special .full { display: none; }
+  .special .short { display: inline; }
+}
+.sips { display: inline-flex; gap: 4px; margin-left: 6px; vertical-align: 1px; }
+.sips b { width: 7px; height: 7px; border-radius: 50%; border: 1px solid currentColor; }
+.sips b[data-left=true] { background: currentColor; }
 .strip {
   position: absolute;
   inset: auto 0 0;
@@ -102,10 +114,12 @@
   padding-inline: 15px;
 }
 .strip button[aria-current=true] { background: #ffffff10; box-shadow: inset 0 2px; }
+.strip small { display: none; }
 @container (width < 900px) {
-  .strip button { flex: 1 1 0; padding: 0; }
+  .strip button { flex: 1 1 0; flex-direction: column; gap: 2px; padding: 0; }
   .strip span { display: none; }
-  .strip svg { width: 21px; height: 21px; }
+  .strip small { display: block; font-size: 10.5px; line-height: 1; }
+  .strip svg { width: 20px; height: 20px; }
 }
 .directory {
   position: absolute;

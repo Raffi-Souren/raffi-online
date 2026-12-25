@@ -1135,6 +1135,112 @@
           "z": -145
         }
       ]
+    },
+    {
+      "id": "smith-300",
+      "district": "downtown",
+      "type": "lobby-row",
+      "name": "300 Smith St",
+      "$comment": "The first Deal Clock address: an apartment house in a row of brownstones along the bare east side of Smith St. Like the other three it has no keepout, so no road or lot moves. Its lobby is gen/shop-rooms.js, its door gen/lobbies.js.",
+      "at": {"x": 226, "z": -300},
+      "frontage": {
+        "rows": [
+          {"x": 236.7, "z": -306.2, "yaw": 1.5707963267948966, "bayWidth": 7.2, "count": 1, "first": 1, "depth": 10, "floors": 4, "facades": ["brick-brown", "brick-red", "brick-brown", "brownstone-tan"]},
+          {"x": 236.7, "z": -299.0, "yaw": 1.5707963267948966, "bayWidth": 7.2, "count": 1, "first": 2, "depth": 10, "floors": 6, "retail": true, "shops": ["smith"], "facades": ["brownstone-tan"]},
+          {"x": 236.7, "z": -277.4, "yaw": 1.5707963267948966, "bayWidth": 7.2, "count": 5, "first": 3, "depth": 10, "floors": 4, "facades": ["brick-brown", "brick-red", "brownstone-tan", "brick-red"]}
+        ],
+        "paving": [
+          {"x": 230.45, "z": -284.6, "w": 2.5, "d": 50.4}
+        ],
+        "trees": [
+          {"x": 226.3, "z": -308.4},
+          {"x": 226.3, "z": -266},
+          {"x": 213.7, "z": -304},
+          {"x": 213.7, "z": -266.5}
+        ],
+        "lobby": {"cover": "canopy", "wall": 2, "marks": [{"x": 222.6, "z": -279, "yaw": 3.141592653589793}]}
+      }
+    },
+    {
+      "id": "montague-sound",
+      "district": "downtown",
+      "type": "lobby-row",
+      "name": "Montague Sound",
+      "$comment": "The second address: a recording studio on the north side of Montague St, in front of the tower, with brownstones facing it across the street.",
+      "at": {"x": 62, "z": -388},
+      "frontage": {
+        "rows": [
+          {"x": 49.25, "z": -398.4, "yaw": 0, "bayWidth": 7.2, "count": 2, "first": 5, "depth": 8.2, "floors": 4, "facades": ["brick-red", "brick-brown", "brownstone-tan", "brick-brown"]},
+          {"x": 60.05, "z": -398.4, "yaw": 0, "bayWidth": 7.2, "count": 1, "first": 2, "depth": 8.2, "floors": 4, "retail": true, "shops": ["studio"], "facades": ["brick-grey"]},
+          {"x": 74.45, "z": -398.4, "yaw": 0, "bayWidth": 7.2, "count": 3, "first": 7, "depth": 8.2, "floors": 4, "facades": ["brick-brown", "brownstone-tan", "brick-red", "brick-brown"]},
+          {"x": 70.4, "z": -360.7, "yaw": 3.141592653589793, "bayWidth": 7.2, "count": 6, "first": 1, "depth": 10, "floors": 4, "facades": ["brick-brown", "brick-red", "brownstone-tan", "brick-brown"]}
+        ],
+        "paving": [
+          {"x": 63.65, "z": -393.05, "w": 43.2, "d": 2.5},
+          {"x": 70.4, "z": -366.95, "w": 43.2, "d": 2.5}
+        ],
+        "trees": [
+          {"x": 46.4, "z": -388.9},
+          {"x": 83.6, "z": -388.9},
+          {"x": 53.8, "z": -371.1},
+          {"x": 68.2, "z": -371.1},
+          {"x": 82.6, "z": -371.1}
+        ],
+        "lobby": {"cover": "marquee", "wall": 2, "marks": [{"x": 78, "z": -383.9, "yaw": -1.5707963267948966}]}
+      }
+    },
+    {
+      "id": "court-reading-room",
+      "district": "downtown",
+      "type": "lobby-row",
+      "name": "Court St Reading Room",
+      "$comment": "The third address: a reading room on the corner where Fulton runs into Court St, and the houses you pass on the way down to it.",
+      "at": {"x": -107, "z": -243.5},
+      "frontage": {
+        "rows": [
+          {"x": -116.7, "z": -225.9, "yaw": -1.5707963267948966, "bayWidth": 7.2, "count": 2, "first": 3, "depth": 10, "floors": 4, "facades": ["brick-brown", "brick-red", "brownstone-tan", "brick-brown"]},
+          {"x": -116.7, "z": -236.7, "yaw": -1.5707963267948966, "bayWidth": 7.2, "count": 1, "first": 4, "depth": 10, "floors": 3, "retail": true, "shops": ["reading"], "facades": ["stone-cream"]},
+          {"x": -116.7, "z": -277.2, "yaw": -1.5707963267948966, "bayWidth": 7.2, "count": 5, "first": 5, "depth": 10, "floors": 4, "facades": ["brick-red", "brick-brown", "brownstone-tan", "brick-red"]}
+        ],
+        "paving": [
+          {"x": -110.45, "z": -229.5, "w": 2.5, "d": 21.6},
+          {"x": -110.45, "z": -277.2, "w": 2.5, "d": 36}
+        ],
+        "trees": [
+          {"x": -106.3, "z": -222.6},
+          {"x": -106.3, "z": -230.4},
+          {"x": -106.3, "z": -291},
+          {"x": -93.7, "z": -267},
+          {"x": -93.7, "z": -281}
+        ],
+        "lobby": {"cover": "portico", "wall": 1, "marks": [{"x": -102.6, "z": -272, "yaw": 0}]}
+      }
+    },
+    {
+      "id": "atlantic-hotel",
+      "district": "downtown",
+      "type": "lobby-row",
+      "name": "Atlantic Ave Hotel",
+      "$comment": "The last address: a small hotel on the south side of Atlantic Ave, in a row that runs most of the block.",
+      "at": {"x": -40, "z": -112.8},
+      "frontage": {
+        "rows": [
+          {"x": -21.55, "z": -103.3, "yaw": 3.141592653589793, "bayWidth": 7.2, "count": 4, "first": 1, "depth": 10, "floors": 4, "facades": ["brick-red", "brick-brown", "brownstone-tan", "brick-brown"]},
+          {"x": -39.55, "z": -103.3, "yaw": 3.141592653589793, "bayWidth": 7.2, "count": 1, "first": 4, "depth": 10, "floors": 5, "retail": true, "shops": ["hotel"], "facades": ["brick-red"]},
+          {"x": -61.15, "z": -103.3, "yaw": 3.141592653589793, "bayWidth": 7.2, "count": 5, "first": 6, "depth": 10, "floors": 4, "facades": ["brick-brown", "brownstone-tan", "brick-red", "brick-brown"]}
+        ],
+        "paving": [
+          {"x": -43.15, "z": -109.55, "w": 72, "d": 2.5}
+        ],
+        "trees": [
+          {"x": -26.4, "z": -113.7},
+          {"x": -12, "z": -113.7},
+          {"x": -72, "z": -126.3},
+          {"x": -53, "z": -126.3},
+          {"x": -34, "z": -126.3}
+        ],
+        "lobby": {"cover": "hotel", "wall": 2, "marks": [{"x": -61, "z": -117.4, "yaw": 1.5707963267948966}]}
+      }
     }
   ],
   "$interiorComment": "Interiors are separate small scenes swapped in at a door trigger. THE MAINFRAME disables fog entirely \u2014 that contrast is deliberate.",
