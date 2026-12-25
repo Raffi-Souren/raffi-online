@@ -4,6 +4,31 @@ import * as THREE from "three"
 import { createRing } from "./stoop-ring"
 import { createStoop, stepStoop, stoopFinishFrame, STOOP_CAST, STOOP_IDLE, STOOP_RIVALS } from "./stoop-fighter-engine"
 
+test("the arcade face-off brings both fighters close with space above their heads, then restores match positions", () => {
+  for (let pick=0; pick<STOOP_CAST.length; pick++) {
+    const s = createStoop(pick)
+    const ring = createRing(0,pick,s.rival)
+    ring.pose(s,true)
+    const close = ring.camera.position.z
+    for (const name of ["player","rival"]) {
+      const fighter = ring.scene.getObjectByName(name)!
+      for (const fist of [fighter.children[2],fighter.children[8]]) {
+        assert.ok(fist.position.y < 1.37, "keep the selection guard below the face")
+      }
+      const bounds = new THREE.Box3().setFromObject(fighter,true)
+      const top = new THREE.Vector3(fighter.position.x,bounds.max.y,0).project(ring.camera)
+      const base = fighter.position.clone().project(ring.camera)
+      assert.ok(top.y < .94 && top.y-base.y > 1.95, `${pick} ${name} height ${top.y-base.y} top ${top.y}`)
+      assert.ok(Math.abs(top.x) > .32 && Math.abs(top.x) < .72)
+    }
+    ring.pose(s)
+    assert.ok(ring.camera.position.z > close)
+    assert.equal(ring.scene.getObjectByName("player")!.position.x,(s.player.x-320)/75)
+    assert.equal(ring.scene.getObjectByName("rival")!.position.x,(s.cpu.x-320)/75)
+    ring.dispose()
+  }
+})
+
 test("the finish camera comes down to the mat while keeping the winner and the fall in frame", () => {
   const ring = createRing(0)
   for (const left of [true,false]) {

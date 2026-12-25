@@ -1,4 +1,4 @@
-import { moveReach, windup, STOOP_MOVES, STOOP_CAST, type StoopAttack, type StoopFighter, type StoopState } from "./stoop-fighter-engine"
+import { moveReach, rivalFor, windup, STOOP_MOVES, STOOP_CAST, STOOP_LADDER, type StoopAttack, type StoopFighter, type StoopState } from "./stoop-fighter-engine"
 
 type Canvas = CanvasRenderingContext2D
 type Point = [number, number]
@@ -436,7 +436,22 @@ export function createStoopScene(canvas: HTMLCanvasElement) {
       oval(c,cream,x,y,size*.33)
     }
     c.restore()
-    if (!ready) {
+    if (ready) {
+      // Keep the route on the face-off card. Only health, rounds and the
+      // clock stay on screen once the bell rings.
+      shape(c,"#131029da",[[0,261],[640,261],[640,360],[0,360]])
+      shape(c,"#6be7c4",[[0,259],[298,259],[295,264],[0,264]])
+      shape(c,"#ff995e",[[342,259],[640,259],[640,264],[339,264]])
+      caption(c,STOOP_CAST[s.pick].name.toUpperCase(),157,299,34,"#92ffe8")
+      caption(c,STOOP_CAST[s.rival].name.toUpperCase(),483,299,34,"#ffb776")
+      caption(c,"VS",320,292,43,"#ffe378")
+      STOOP_LADDER.forEach((_,i) => {
+        const x = 160*i
+        shape(c,i===0?"#ffd078":"#514462",[[x+12,313],[x+157,313],[x+148,350],[x+3,350]])
+        const name = STOOP_CAST[rivalFor(s.pick,i)].name
+        caption(c,`${i+1}  ${name}`,x+80,339,21,cream)
+      })
+    } else {
       for(const left of [true,false]) {
         const f = left ? s.player : s.cpu
         c.save()
@@ -461,7 +476,10 @@ export function createStoopScene(canvas: HTMLCanvasElement) {
         caption(c,STOOP_CAST[left ? s.pick : s.rival].name.toUpperCase(),left?20:620,56,22,cream,left?"left":"right")
       }
       caption(c,String(s.seconds),320,45,42,s.seconds<=10?"#ff865a":cream)
-      if(s.phase==="intro") caption(c,s.prompt.toUpperCase(),320,130,41,"#ffe36f")
+      if(s.phase==="intro") {
+        if (s.round===1) caption(c,STOOP_LADDER[s.stage].title.toUpperCase(),320,86,22)
+        caption(c,s.prompt.toUpperCase(),320,130,41,"#ffe36f")
+      }
       else if(s.winner && (!s.player.hp || !s.cpu.hp) && s.phaseFrame>=5 && s.phaseFrame<55) {
         caption(c,s.winner==="draw" ? "DOUBLE K.O." : "K.O.",320,91,36,"#ffe36f")
       }

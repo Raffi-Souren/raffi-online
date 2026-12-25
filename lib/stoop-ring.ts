@@ -31,7 +31,7 @@ function reach(limb: {upper: THREE.Group; lower: THREE.Group},
   bone(limb.lower,joint,b)
 }
 
-function stance(model: Model, f: StoopFighter, opponent: StoopFighter, frame: number, style: number, perk: number) {
+function stance(model: Model, f: StoopFighter, opponent: StoopFighter, frame: number, style: number, perk: number, select: boolean) {
   const { root, body, head } = model
   const { action, actionFrame: t, height, facing } = f
   const attack = STOOP_MOVES[action as StoopAttack]
@@ -161,6 +161,11 @@ function stance(model: Model, f: StoopFighter, opponent: StoopFighter, frame: nu
     const hand = shoulder.clone().add(vec((i ? .275 : .32)+(guard ? -.045 : .03*breath),
       high + side*.04 + .03*breath,-side*.04))
     if (guard) hand.x = head.position.x + (i ? .25 : .16)
+    if (select) {
+      // Relax the near glove across the chest so the player sees the face.
+      hand.y = shoulder.y - (side === facing ? .23 : .11) + .024*breath
+      hand.z += side*.055
+    }
     if (walking) {
       hand.x += i ? -.07 : .045*swing*lift
       hand.y += i ? .135 : .065
@@ -223,11 +228,15 @@ export function createRing(stage: number, pick = 0, rival = stage+1) {
 
   function pose(s: StoopState, select = false) {
     const { player:a, cpu:b } = s
-    stance(models[0],a,b,s.frame,pick,s.pick)
-    stance(models[1],b,a,s.frame,rival,0)
+    stance(models[0],a,b,s.frame,pick,s.pick,select)
+    stance(models[1],b,a,s.frame,rival,0,select)
     if (select) {
-      models[0].root.rotation.y -= .62
-      models[1].root.rotation.y += .62
+      // A close face-off for selection only. Stance resets both transforms
+      // from the simulation as soon as the first round starts.
+      models[0].root.position.x = -.8
+      models[1].root.position.x = .8
+      models[0].root.rotation.y -= .86
+      models[1].root.rotation.y += .86
     }
     for(let i=0;i<2;i++) {
       const pos = models[i].root.position
@@ -249,8 +258,13 @@ export function createRing(stage: number, pick = 0, rival = stage+1) {
     const depth = Math.max(a.depth,b.depth)/units
     const radius = Math.max(4.22+air*1.84-.32*finish, (Math.abs(a.x-b.x)/units+2.33)*.934) + depth*.65
     const orbit = .115*Math.sin(s.frame/270+stage) - .06 + .23*follow
-    camera.position.set(center+orbit*radius,1.13+air*.55-.47*finish,radius)
-    camera.lookAt(center,1.03+air*.5-.08*finish,depth*.5)
+    if (select) {
+      camera.position.set(0,1.29,2.48)
+      camera.lookAt(0,1.29,0)
+    } else {
+      camera.position.set(center+orbit*radius,1.13+air*.55-.47*finish,radius)
+      camera.lookAt(center,1.03+air*.5-.08*finish,depth*.5)
+    }
     if (s.impact) {
       const {x,y,age,blocked} = s.impact
       flash.position.set((x-320)/units,(300-y)/units,.4+impactDepth(s,x))

@@ -484,6 +484,7 @@ try {
       await tap("Stripes")
       const bout = world.locator("[data-stoop-phase]")
       assert.equal(await bout.getAttribute("data-pick"), "Stripes")
+      await bout.getByLabel("Stripes · Arcade ladder: Vega, Knox, Jet, Circuit", { exact: true }).waitFor()
       await capture("select")
       await tap("Roar")
       await tap("Fight")

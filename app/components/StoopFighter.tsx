@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState, type PointerEvent } from "rea
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Pause, Volume2, VolumeX, X } from "lucide-react"
 import { useTouchControls } from "@/components/ui/useTouchControls"
 import { readGameStorage, writeGameStorage } from "@/lib/game-utils"
-import { advanceStoop, createStoop, stepStoop, stoopFinishFrame, STOOP_FINISH_FRAMES, STOOP_IDLE, STOOP_CAST, type StoopInput } from "@/lib/stoop-fighter-engine"
+import { advanceStoop, createStoop, rivalFor, stepStoop, stoopFinishFrame, STOOP_FINISH_FRAMES, STOOP_IDLE, STOOP_CAST, STOOP_LADDER, type StoopInput } from "@/lib/stoop-fighter-engine"
 import { createStoopScene, VENUES } from "@/lib/stoop-fighter-scene"
 import { createRingView } from "@/lib/stoop-ring"
 import { createStoopSound } from "@/lib/stoop-sound"
@@ -240,6 +240,9 @@ export default function StoopFighter({ active = true, onClose }: { active?: bool
   const started = panel === "playing"
   const player = STOOP_CAST[match.pick]
   const rival = STOOP_CAST[match.rival]
+  const stageInfo = STOOP_LADDER[match.stage]
+  const next = phase === "match" ? STOOP_LADDER[match.stage+1] : null
+  const upNext = next && STOOP_CAST[rivalFor(match.pick,match.stage+1)]
   const title = panel === "paused" ? "Paused"
     : phase === "won" ? "Block champion!" : phase === "lost" ? "Match lost" : phase === "match" ? "Match won" : match.prompt
   const button = panel === "ready" ? "Fight" : panel === "paused" ? "Resume" : phase === "lost" ? "Rematch"
@@ -248,14 +251,16 @@ export default function StoopFighter({ active = true, onClose }: { active?: bool
   return <section role="dialog" aria-modal="true" aria-label="Stoop Fighter" data-stoop-phase={started ? phase : panel} data-view={fallback ? "illustrated" : "3d"}
     data-pick={player.name} className={styles.cabinet}>
     <div className={styles.top}>
-      <span>{panel === "ready" ? "Stoop Fighter / Pick your fighter" : `${match.stage+1}/4 · ${VENUES[match.stage]}`}</span>
+      <span>{panel === "ready" ? "Stoop Fighter · Arcade mode" : `${match.stage+1}/${STOOP_LADDER.length} · ${stageInfo.title} · ${VENUES[match.stage]}`}</span>
       <button onClick={flipMute} aria-label={muted ? "Turn fight sound on" : "Mute fight"}>{muted ? <VolumeX/> : <Volume2/>}</button>
       {started ? <button onClick={pause} aria-label="Pause fight"><Pause/></button>
         : <button onClick={onClose} aria-label="Leave fight"><X/></button>}
     </div>
     <div className={styles.arena}>
       {!fallback && <canvas ref={stage} width={960} height={540} aria-hidden="true" />}
-      <canvas ref={canvas} tabIndex={-1} width={1280} height={720} aria-label={`${player.name} versus ${rival.name}`}/>
+      <canvas ref={canvas} tabIndex={-1} width={1280} height={720} aria-label={panel === "ready"
+        ? `${player.name} · Arcade ladder: ${STOOP_LADDER.map((_,i)=>STOOP_CAST[rivalFor(match.pick,i)].name).join(", ")}`
+        : `${player.name} versus ${rival.name}`}/>
     </div>
     {panel === "ready" ? <div className={styles.select}>
       <div className={styles.roster} role="group" aria-label="Choose your fighter">
@@ -273,8 +278,8 @@ export default function StoopFighter({ active = true, onClose }: { active?: bool
     </div> : !started && panel !== "finishing" ? <div className={styles.menu}>
       <div className={styles.rules}>
         <h2 aria-live="polite">{title}</h2>
-        <b>{match.score} pts · {rival.name} · {rival.style}</b>
-        <p>{panel === "result" ? rival.tip : touch ? "Punch → Kick → Punch to juggle. Hold Guard and tap ↑ to sidestep. Double-tap away to dash back. Hold ↓ for lows." :
+        <b>{match.score} pts · {next && upNext ? `${next.title} vs ${upNext.name}` : `${rival.name} · ${rival.style}`}</b>
+        <p>{panel === "result" ? (phase === "won" ? `${player.name} cleared all four matches.` : (next ?? stageInfo).tip) : touch ? "Punch → Kick → Punch to juggle. Hold Guard and tap ↑ to sidestep. Double-tap away to dash back. Hold ↓ for lows." :
           "Arrows move. J punch · K kick · L guard · P pause. J → K → J to juggle. L + ↑ to sidestep. Double-tap away to dash back."}</p>
       </div>
       <button ref={primary} onClick={go}>{button}</button>

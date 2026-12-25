@@ -35,7 +35,7 @@ export const STOOP_CAST = [
 
 // A challenger inherits the rhythm of that venue. Raf's original four are
 // unchanged. The two alternate cards cover the rest of the roster.
-function rivalFor(pick: number, stage: number) {
+export function rivalFor(pick: number, stage: number) {
   if (!pick) return stage + 1
   const local = [5, 6, 7, pick === 4 ? 0 : 4][stage]
   const visitor = [10, 9, 8, 11][stage]
@@ -358,40 +358,55 @@ function wall(s: StoopState, f: StoopFighter) {
   s.calloutTime = 31
 }
 
-// A fixed sequence gives each opponent a learnable rhythm. They react to
-// positions and visible poses only, never to a button the player has pressed.
-const PATTERNS: StoopAttack[][] = [
-  ["jab", "low", "jab", "jab", "sweep"],
-  ["kick", "kick", "sweep", "kick"],
-  ["airKick", "sweep", "airPunch", "low"],
-  ["low", "kick", "jab", "sweep", "kick"],
-]
+// All rivals use the same move timings and health. Climb by learning each
+// venue's rhythm, then spotting which openings the next opponent closes.
+export const STOOP_LADDER = [
+  { title: "Opener", tip: "Duck the jab and sweep on the way in.",
+    rest: 62, reaction: 16, plan: ["jab", "low", "jab", "jab", "sweep"] },
+  { title: "Quarterfinal", tip: "Let the long kick miss, then close in.",
+    rest: 59, reaction: 10, plan: ["kick", "kick", "sweep", "kick"] },
+  { title: "Semifinal", tip: "Block jump-ins high, then watch for the sweep.",
+    rest: 44, reaction: 8, plan: ["airKick", "sweep", "airPunch", "jab"] },
+  { title: "Final", tip: "Bait a counter. Block the jab to stop the launch.",
+    rest: 36, reaction: 6, plan: ["low", "sweep", "jab", "kick"] },
+] as const
 
 function rivalInput(s: StoopState): StoopInput {
   const a = s.cpu, p = s.player
-  const plan = PATTERNS[s.stage]
+  const { plan, rest, reaction } = STOOP_LADDER[s.stage]
   const next = plan[s.aiBeat % plan.length]
   const gap = Math.abs(a.x - p.x)
   const forward = { ...STOOP_IDLE, left: a.facing < 0, right: a.facing > 0 }
   if (s.aiWait > 0) s.aiWait--
   if (a.duration) {
-    if (s.stage === 3 && a.action === "jab" && a.contact === "hit") return { ...STOOP_IDLE, kick: true }
+    // Late rivals get the player's same cancel windows and only commit
+    // to the next move once their last strike has actually connected.
+    if (a.contact === "hit" && s.stage >= 2) {
+      if (a.action === "jab" && a.actionFrame >= 7) return { ...STOOP_IDLE, kick: true }
+      if (s.stage === 3 && a.launcher && a.actionFrame >= 11) return { ...STOOP_IDLE, punch: true }
+    }
+    if (s.stage >= 2 && a.action === "block" && a.actionFrame === a.duration - 1 && gap <= STOOP_MOVES.kick.reach) {
+      // Counter from guard on the first legal frame, leaving a gap after it.
+      s.aiWait = rest
+      const close = gap <= STOOP_MOVES.jab.reach
+      return { ...STOOP_IDLE, punch: close, kick: !close, down: p.crouching }
+    }
     return STOOP_IDLE
   }
   if (a.height) {
+    if (next !== "airKick" && next !== "airPunch") return STOOP_IDLE
     if (a.vy > 1 || gap > 122) return gap > 95 ? forward : STOOP_IDLE
   } else {
     if (gap > 180) return forward
-    // Reading a wind-up takes time. A jab is too fast to react to, and
-    // the later opponents can check a sweep then punish its long recovery.
-    if (isAttack(p.action) && p.actionFrame >= [16, 11, 9, 6][s.stage] &&
-        p.actionFrame <= STOOP_MOVES[p.action].start && gap <= STOOP_MOVES[p.action].reach) {
+    // React to the previous tick's visible wind-up, never the current
+    // input. A jab lands before even the last opponent can see it.
+    if (isAttack(p.action) && p.actionFrame >= reaction &&
+        p.actionFrame < windup(s.pick, p.action) + STOOP_MOVES[p.action].active &&
+        gap <= moveReach(s.pick, p.action)) {
       return { ...STOOP_IDLE, guard: true, down: p.crouching }
     }
     if (s.aiWait) {
-      if (s.stage === 3 && gap < 140 && (isAttack(p.action) || s.aiWait > 13)) {
-        return { ...STOOP_IDLE, guard: true, down: p.crouching && s.aiBeat % 3 === 1 }
-      }
+      if (s.stage === 3 && s.aiBeat && gap < 140 && s.aiWait > 12) return { ...STOOP_IDLE, guard: true }
       if (s.stage === 1 && gap < 82 && s.aiWait > 15) return { ...STOOP_IDLE, left: forward.right, right: forward.left }
       return STOOP_IDLE
     }
@@ -399,7 +414,7 @@ function rivalInput(s: StoopState): StoopInput {
     if (gap > STOOP_MOVES[next].reach - 4) return forward
   }
   s.aiBeat++
-  s.aiWait = [52, 68, 62, 45][s.stage] + (s.aiBeat % 3) * 5
+  s.aiWait = rest + (s.aiBeat % 3) * 5
   const kick = next === "kick" || next === "sweep" || next === "airKick"
   return { ...STOOP_IDLE, down: next === "low" || next === "sweep", kick, punch: !kick }
 }

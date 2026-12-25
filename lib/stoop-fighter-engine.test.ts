@@ -2,7 +2,7 @@ import { test } from "node:test"
 import assert from "node:assert/strict"
 import {
   STOOP_CAST, STOOP_IDLE, STOOP_MOVES, STOOP_RIVALS, advanceStoop, createStoop, stepStoop,
-  STOOP_FINISH_FRAMES, stoopFinishFrame,
+  STOOP_FINISH_FRAMES, STOOP_LADDER, stoopFinishFrame,
   type StoopInput, type StoopState,
 } from "./stoop-fighter-engine"
 
@@ -257,6 +257,79 @@ test("the four deterministic challengers can all close, land hits and take a rou
     return first.attacks.join(",")
   })
   assert.equal(new Set(styles).size, STOOP_RIVALS.length)
+})
+
+function arcadeRound(pick: number, stage: number) {
+  const s = createStoop(pick)
+  for (let j = 0; j < stage; j++) {
+    s.phase = "match"
+    advanceStoop(s)
+  }
+  return s
+}
+
+test("the arcade ladder shortens the time to a knockout for every pick with no health advantage", () => {
+  assert.equal(STOOP_LADDER.length, STOOP_RIVALS.length)
+  assert.equal(new Set(STOOP_LADDER.map(rung => rung.title)).size, 4)
+  for (let i = 0; i < STOOP_CAST.length; i++) {
+    let previous = Infinity
+    for (const [stage, rung] of STOOP_LADDER.entries()) {
+      const s = arcadeRound(i, stage)
+      assert.equal(s.player.hp, s.cpu.hp)
+      for (let t = 0; !s.winner && t < 60 * 60; t++) stepStoop(s, STOOP_IDLE)
+      assert.equal(s.winner, "cpu")
+      assert.ok(previous - s.frame >= 45, `${STOOP_CAST[i].name} · ${rung.title} · ${previous} to ${s.frame}`)
+      previous = s.frame
+    }
+  }
+})
+
+test("a repeated standing kick works in the opener and becomes less effective at each venue", () => {
+  const kicks = { ...STOOP_IDLE, kick: true }
+  const margins = STOOP_RIVALS.map((_, stage) => {
+    // Different picks have armour, reach or faster attacks. Compare the whole cast.
+    return STOOP_CAST.reduce((sum, _, pick) => {
+      const s = arcadeRound(pick, stage)
+      for (let t = 0; !s.winner && t < 62 * 60; t++) stepStoop(s, kicks)
+      return sum + s.player.hp - s.cpu.hp
+    }, 0)
+  })
+  assert.ok(margins[0] > 0 && margins[3] < 0)
+  for (let i = 1; i < margins.length; i++) assert.ok(margins[i] < margins[i - 1], margins.join(", "))
+})
+
+test("later rounds read slow attacks, hold guard through contact and take their turn on recovery", () => {
+  const s = bout()
+  s.stage = 3
+  const kick = { ...STOOP_IDLE, kick: true }
+  for (let t = 0; t < 6; t++) {
+    stepStoop(s, kick)
+    assert.notEqual(s.cpu.action, "guard", "no instant response to an unseen button")
+  }
+  for (let t = 6; t <= STOOP_MOVES.kick.start; t++) stepStoop(s, kick)
+  assert.equal(s.cpu.action, "block")
+  assert.equal(s.cpu.hp, 100)
+  for (let t = 0; t < 18; t++) stepStoop(s, STOOP_IDLE)
+  assert.ok(s.player.hp < 100, "an exposed kick should invite a punish")
+  const first = bout()
+  for (let i = 0; i < 12; i++) stepStoop(first, kick)
+  assert.equal(first.cpu.hp, 100 - STOOP_MOVES.kick.damage)
+})
+
+test("the final opponent converts a confirmed jab into a launcher and a juggle, but never on block", () => {
+  for (const guard of [false, true]) {
+    const s = bout()
+    s.stage = 3
+    s.aiWait = 0
+    s.aiBeat = 2
+    let combo = 0
+    for (let i = 0; i < 36; i++) {
+      stepStoop(s, { ...STOOP_IDLE, guard })
+      combo = Math.max(combo, s.cpu.combo)
+    }
+    assert.equal(combo, guard ? 0 : 3)
+    if (guard) assert.equal(s.player.hp, 100)
+  }
 })
 
 test("air kicks have a short landing recovery, then both feet can move again", () => {

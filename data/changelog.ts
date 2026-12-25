@@ -33,6 +33,7 @@ export const CHANGELOG: readonly ChangeDay[] = [
   {
     date: "2026-12-25",
     changes: [
+      { kind: "tweak", text: "Stoop Fighter has a four-match Arcade ladder. Pick a fighter, size up the next rival and work up to the final. Stripes and Roar have new faces and all twelve have new fight gear.", open: "world" },
       { kind: "new", text: "At Willow Place Arcade, pick one of 12 Stoop Fighters, shuffle in and land a knockout. Try Super Mash Bros, Pocket Prizes, the Five Borough Cup, new Block Party rivals, coffee in Dead Wax and survival in Alien vs Predator.", open: "world" },
       { kind: "new", text: "The arcade bar pours. Three beers, three wines and an egg cream, each beer and wine named for a machine. Take a sip, or carry the glass over and set it by the screen.", open: "world" },
       { kind: "new", text: "Raffi’s front door has a second way out: straight across the street to the arcade bar.", open: "room" },
