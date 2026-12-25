@@ -341,3 +341,14 @@ test('local street repairs stay flush and preserve the drivable road graph', () 
   assertUnitNormals(set.opaque)
   for (let i=1;i<set.opaque.pos.length;i+=3) assert.ok(set.opaque.pos[i] <= world.roadGraph.curbHeight+0.0031)
 })
+
+test('a wall with no slope to measure keeps its own direction', async () => {
+  const { steadyBump } = await import('../engine/render.js')
+  const line = 'return normalize( abs( fDet ) * surf_norm - vGrad );'
+  assert.ok(THREE.ShaderChunk.bumpmap_pars_fragment.includes(line), 'three changed the bump sum: look again at steadyBump')
+  for (const shader of [THREE.ShaderLib.standard, { fragmentShader: '#include <bumpmap_pars_fragment>' }].map(({ fragmentShader }) => ({ fragmentShader }))) {
+    steadyBump(shader)
+    assert.ok(!shader.fragmentShader.includes('#include <bumpmap_pars_fragment>') && !shader.fragmentShader.includes(line))
+    assert.match(shader.fragmentShader, /return size > 1e-12 && size < 1e12 \? bent \* inversesqrt\( size \) : surf_norm;/)
+  }
+})
