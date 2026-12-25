@@ -16,7 +16,7 @@ const TURNS = {
   'deal-clock': [[98, -256], [218, -286], [220, -300], [220, -306], [220, -380], [60, -380], [-100, -380], [-100, -244], [-100, -120], [-40, -120]],
   'yard-run': [[380, 68], [380, 120], [442, 116], [548, 146], [558, 142], [560, 140], [610, 260], [540, 300], [470, 330], [444, 300], [380, 300], [380, 220], [450, 138], [484, 88], [520, 40]],
   escort: [[543, 17], [525, 20], [-400, 20], [-400, -190], [-450, -190]],
-  blackout: [[-355, -380], [220, -380], [220, -300], [220, 20], [540, 20], [540, 110], [560, 140], [569, 170], [540, 244], [540, 300], [220, 300], [-260, 300], [-260, 268], [-260, -380], [-410, -380], [-420, -396], [-410, -380], [-106, -380], [-100, -374], [-100, 96], [-94, 102], [-60, 104]],
+  blackout: [[-355, -380], [-260, -380], [-260, 268], [-260, 300], [220, 300], [540, 300], [540, 244], [569, 170], [560, 140], [540, 110], [540, 20], [220, 20], [220, -300], [220, -380], [-410, -380], [-420, -396], [-410, -380], [-106, -380], [-100, -374], [-100, 96], [-94, 102], [-60, 104]],
 }
 /** The part of a known route from the car to a stop. */
 function legTo(turns, from, stop) {
@@ -151,7 +151,8 @@ export const jobs = {
   async blackout(c, s) {
     await run(c, () => __bot.frame(60)); await shot(c, 'dark'); await mount(c, s)
     let from = 0
-    const stops = s.objectives.find((o) => o.kind === 'goto').points
+    // Any order. The Bowl goes first: its handles hold still for the first relay of the night.
+    const all = s.objectives.find((o) => o.kind === 'goto').points, order = ['bowl', 'strip', 'yards', 'downtown'], stops = [...order.map((id) => all.find((p) => p.relay === id)), ...all.filter((p) => !order.includes(p.relay))].filter(Boolean)
     for (const [i, p] of stops.entries()) {
       const last = i === stops.length - 1, goal = last ? [-60, 104] : [p.x, p.z]
       const leg = legTo(TURNS.blackout.slice(from), 0, goal), turns = leg.turns; from += leg.next

@@ -1,19 +1,18 @@
 [
  { "name": "looks-day", "run": "play/scenery.mjs looks 14 medium radio" },
- { "name": "looks-night", "run": "play/scenery.mjs looks 21 medium radio" },
- { "name": "looks-high", "run": "play/scenery.mjs looks 14 high" },
+ { "name": "looks-night", "run": "play/scenery.mjs looks 21 medium" },
+ { "name": "looks-high", "run": "play/scenery.mjs looks 21 high" },
  { "name": "looks-low", "run": "play/scenery.mjs looks 14 low" },
- { "name": "looks-phone", "run": "play/scenery.mjs looks 14 low phone" },
+ { "name": "looks-phone", "run": "play/scenery.mjs looks 21 low phone" },
  { "name": "walks", "run": "play/scenery.mjs walks 14 medium" },
  { "name": "drive-low", "run": "play/scenery.mjs drive 14 low" },
  { "name": "drive-low-night", "run": "play/scenery.mjs drive 21 low" },
- { "name": "drive-high", "run": "play/scenery.mjs drive 14 high" },
+ { "name": "drive-medium", "run": "play/scenery.mjs drive 17 medium" },
  { "name": "stops-low", "run": "play/stops.mjs 14 low drive" },
- { "name": "campaign", "run": "play/campaign.mjs" },
- { "name": "job-shootout", "run": "play/job.mjs shootout" },
+ { "name": "job-deal-clock", "run": "play/job.mjs deal-clock" },
+ { "name": "job-crate-dig", "run": "play/job.mjs crate-dig" },
  { "name": "job-yard-run", "run": "play/job.mjs yard-run" },
+ { "name": "job-escort", "run": "play/job.mjs escort" },
  { "name": "job-blackout", "run": "play/job.mjs blackout" },
- { "name": "side-town", "run": "play/sides.mjs town" },
- { "name": "side-gigs-south", "run": "play/sides.mjs gigs-south" },
- { "name": "side-races", "run": "play/sides.mjs races" }
+ { "name": "side-town", "run": "play/sides.mjs town" }
 ]

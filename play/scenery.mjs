@@ -10,16 +10,16 @@ const LOOKS = {
   'dt-row-court': [[-96.5, -226], [-84, -240]], 'dt-row-smith': [[216, -304], [207, -322]], 'dt-row-mont': [[110, -384], [124, -396]], 'dt-fulton': [[-62, -252], [0, -250]], 'dt-fulton-e': [[206, -254], [140, -252]],
   'dt-mini': [[121, -103], [140, -96], 0.36], 'dt-hand': [[-148, -99], [-136, -94]], 'dt-dogs': [[-92, -336], [-70, -340]], 'dt-picnic': [[-90, -300], [-70, -322]], 'dt-smith-e': [[227.6, -170], [262, -196]],
   'dt-pigeon': [[-12, -262], [-16, -244], 0.02], 'dt-court-n': [[-97, -160], [-97, -200]], 'dt-mont': [[-60, -372], [40, -376]], 'dt-smith': [[227, -180], [222, -240]],
-  'shop-barber': [[-336, -119], [-330, -131]], 'shop-thrift': [[-190, -116], [-180, -131], 0.04], 'shop-station': [[156, -108], [160, -130], 0.02], 'shop-casa': [[-26, 20], [-18, 34], 0.04], 'shop-patio': [[-35, 35.6], [-20, 40]],
-  'rh-start': [[362, 40], [400, 44]], 'rh-mural': [[394, 44], [430, 46], 0.04], 'rh-trucks': [[474, 17], [480, 34]], 'rh-canyon': [[512, 70], [470, 40]], 'rh-farm': [[459.5, 205], [460, 236], 0.3], 'rh-silos': [[590, 240], [622, 262], 0.02], 'rh-silos-far': [[545, 190], [640, 270], 0.04], 'rh-piers': [[612, 190], [660, 90], 0.06], 'rh-ship': [[632, 60], [690, 70], 0], 'rh-field': [[448, 6], [490, -36], 0.3], 'rh-bergen': [[430, 25], [500, 25]],
-  'md-gate': [[-420, 64], [-420, 121], 0], 'md-walk': [[-420, 32], [-420, 110], 0.08], 'md-pub': [[-430, 28], [-446, 48], 0.06], 'md-court': [[-306, 36], [-289, 60], 0.3], 'md-tail': [[-250, 40], [-222, 76]], 'md-henry': [[-402.6, -20], [-412, 60], 0.06], 'md-ring': [[-535, 130], [-500, 170], 0.02], 'md-clinton': [[-267, 40], [-262, 100]],
+  'shop-barber': [[-336, -119], [-330, -131]], 'shop-thrift': [[-190, -116], [-180, -131], 0.04], 'shop-station': [[156, -108], [160, -130], 0.02], 'shop-casa': [[-26, 20], [-18, 34], 0.04], 'shop-patio': [[-5.5, 26.4], [-5.5, 38], 0.1], 'shop-cards': [[-36, 30], [-28, 38], 0.02],
+  'rh-start': [[362, 40], [400, 44]], 'rh-mural': [[394, 44], [430, 46], 0.04], 'rh-trucks': [[474, 17], [480, 34]], 'rh-canyon': [[512, 70], [470, 40]], 'rh-farm': [[459.5, 205], [460, 236], 0.3], 'rh-silos': [[590, 240], [622, 262], 0.02], 'rh-silos-far': [[545, 190], [640, 270], 0.04], 'rh-piers': [[612, 190], [660, 90], 0.06], 'rh-ship': [[655, 60], [690, 60], 0.02], 'rh-waves': [[578, 236], [640, 268], 0.16], 'rh-seats': [[617, 250], [650, 262], -0.06], 'rh-field': [[448, 6], [490, -36], 0.3], 'rh-bergen': [[430, 25], [500, 25]],
+  'md-gate': [[-420, 64], [-420, 121], 0], 'md-walk': [[-420, 32], [-420, 110], 0.08], 'md-pub': [[-430, 28], [-446, 48], 0.06], 'md-court': [[-306, 36], [-289, 60], 0.3], 'md-tail': [[-250, 40], [-222, 76]], 'md-crest': [[-242, 72], [-231, 65], 0.4], 'md-henry': [[-402.6, -20], [-412, 60], 0.06], 'md-ring': [[-535, 130], [-500, 170], 0.02], 'md-clinton': [[-267, 40], [-262, 100]],
 }
 // Rooms you should be able to stroll through without touching a rail.
 const WALKS = {
   market: [[-26, -374], [-39.6, -358], [-39.6, -334], [-26, -322], [-12, -334], [-12, -358], [-26, -374]],
   green: [[128, -371], [120, -350], [115, -334], [116, -345], [140, -345], [141, -334], [136, -350], [128, -371]],
   cinema: [[219, -190], [205, -193.4], [180, -193.4], [160, -193.4]],
-  patio: [[-20, 21], [-34.6, 29], [-34.6, 36.6]],
+  patio: [[-5.5, 21], [-5.5, 30], [-5.5, 36.4], [-9.4, 36.4], [-5.5, 36.4], [-5.5, 28]],
   'red hook': [[420, 25], [470, 25], [480, 28], [512, 40], [512, 70], [508, 110]],
   'match day': [[-420, 24], [-420, 60], [-420, 100], [-420, 112]],
 }
@@ -55,10 +55,17 @@ try {
   if (part === 'drive') {
     await walk(c, [[-460, -151], [-460, -148.3]], { near: 0.5, max: 1500 }); say(c, 'took', await run(c, () => __bot.board()))
     for (const [tag, x, z] of DRIVES) {
-      await run(c, ([x, z]) => { __bot.read(); RAFFI_WORLD.setWaypoint({ x, z }, 'TOUR') }, [x, z])
-      const was = await run(c, () => ({ ...__bot.m })), r = await drive(c, 'pin', { near: 9, limit: 17, max: 7200 }, tag.replace(' ', '-')), now = await run(c, () => ({ ...__bot.m }))
-      say(c, 'DRIVE', tag, r, { metres: Math.round(now.drive - was.drive), knocks: now.hits - was.hits, stuck: now.stuck - was.stuck }, await where(c)); await cost(tag)
-      if (!(await run(c, () => !!__M.player.vehicle))) say(c, 'back in', await run(c, () => __bot.board()))
+      const was = await run(c, () => ({ ...__bot.m })); let r = '', far = 1e9
+      // Heat moves the pin to a repaint shop. Lose them or not, the tour goes on: tap the map again.
+      for (let n = 0; n < 4 && far > 14; n++) {
+        await run(c, ([x, z]) => { __bot.read(); RAFFI_WORLD.setWaypoint({ x, z }, 'TOUR') }, [x, z])
+        r = await drive(c, 'pin', { near: 9, limit: 17, max: 7200 }, tag.replace(' ', '-')); const p = await where(c); far = Math.hypot(p.x - x, p.z - z)
+        if (far > 14) say(c, 'again', tag, r, Math.round(far), p)
+        if (!(await run(c, () => !!__M.player.vehicle))) say(c, 'back in', await run(c, () => __bot.board()))
+      }
+      const now = await run(c, () => ({ ...__bot.m }))
+      say(c, 'DRIVE', tag, far > 14 ? 'NOT REACHED' : 'reached', r, { metres: Math.round(now.drive - was.drive), knocks: now.hits - was.hits, stuck: now.stuck - was.stuck }, await where(c)); await cost(tag)
+      if (far > 14 || (await run(c, () => (__M.player.vehicle?.damage ?? 0) > 0.9))) { say(c, 'SHORTCUT: set down by the start with a fresh car'); await run(c, () => { if (__M.player.vehicle) __bot.leave() }); await drop([-460, -151]); await walk(c, [[-460, -148.3]], { near: 0.5, max: 1500 }); say(c, 'took', await run(c, () => __bot.board())) }
     }
   }
 } catch (e) { if (c) say(c, 'STOPPED', e.message.split('\n').slice(0, 3).join(' | ')); v.report.problems.push('stopped: ' + e.message.slice(0, 400)); await v.shot('stopped').catch(() => {}) }
