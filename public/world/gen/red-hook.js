@@ -6,11 +6,33 @@
  *
  * Every position is here, in the city's own metres. What is painted hangs from
  * the same numbers (grounds-paint.js), and the tests drive the Yard Run through
- * it (tools/red-hook.test.mjs).
+ * it (tools/grounds.test.mjs).
  */
 import { makeRng } from '../engine/state.js'
-import { BOX, buildStore, groundKit, stack } from './grounds.js'
+import { BOX, PAINT, buildStore, groundKit, stack } from './grounds.js'
 import { emitProp } from './props.js'
+
+/**
+ * The old dock railroad, still in the stones. It calls at every stop of the
+ * Yard Run, in order, so the rails lead to the next one. First the line round
+ * the yards, then the way back up to Bergen, then the siding the boxcar is on.
+ */
+export const RAILS = [
+  [[364, 24], [380, 120], [405, 143], [567, 143], [611, 262], [470, 331], [374, 219], [430, 143], [446, 143]],
+  [[440, 143], [456, 143], [520, 40], [529, 26]],
+  [[462, 143], [474, 143], [486, 146.6], [512, 146.6]],
+]
+/** The same line with its corners eased, a point every few metres: what the rails are laid along. */
+export function eased(points, r = 24) {
+  const line = [points[0]]
+  for (let i = 1; i < points.length - 1; i++) {
+    const [p, c, q] = [points[i - 1], points[i], points[i + 1]], a = Math.hypot(p[0] - c[0], p[1] - c[1]), b = Math.hypot(q[0] - c[0], q[1] - c[1])
+    const u = [(p[0] - c[0]) / a, (p[1] - c[1]) / a], v = [(q[0] - c[0]) / b, (q[1] - c[1]) / b], cut = Math.min(r, a * 0.45, b * 0.45)
+    for (let j = 0; j <= 7; j++) { const t = j / 7, m = (1 - t) ** 2, n = t * t; line.push([c[0] + cut * (u[0] * m + v[0] * n), c[1] + cut * (u[1] * m + v[1] * n)]) }
+  }
+  line.push(points.at(-1))
+  return line.flatMap((p, i) => { const q = line[i + 1]; if (!q) return [p]; const n = Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / 40); return Array.from({ length: n }, (_, j) => [p[0] + (q[0] - p[0]) * j / n, p[1] + (q[1] - p[1]) * j / n]) })
+}
 
 /** Two boxes long and four high, facing the start of the Yard Run. */
 export const MURAL = { x: 426.4, z: 46.6, w: BOX.long * 2, h: BOX.high * 4 }
@@ -268,6 +290,16 @@ function waves(k) {
   for (const p of ends) k.bulbs({ ...p, y: 4.8 }, { ...mid, y: 4.8 }, { count: 9, sag: 0.9, colors: ['#ffe2a6', '#8fd6c6', '#ffe2a6', '#ffb469'] })
 }
 
+/** Rails flush with the stones and the worn strip between them. Nothing stands up, so nothing is in a van's way. */
+function rails(k) {
+  for (const path of RAILS) {
+    const line = eased(path), side = line.map((p, i) => { const a = line[i - 1] || p, b = line[i + 1] || p, long = Math.hypot(b[0] - a[0], b[1] - a[1]); return [-(b[1] - a[1]) / long, (b[0] - a[0]) / long] })
+    const strip = (from, to, y, color) => { for (let i = 0; i < line.length - 1; i++) k.set.opaque.quad([[i, to], [i + 1, to], [i + 1, from], [i, from]].map(([j, u]) => ({ x: line[j][0] + side[j][0] * u, y, z: line[j][1] + side[j][1] * u })), color, k.white) }
+    strip(-1.25, 1.25, PAINT + 0.006, '#4b4843')
+    for (const s of [-1, 1]) strip(s * 0.72 - 0.08, s * 0.72 + 0.08, PAINT + 0.014, '#9c968a')
+  }
+}
+
 /** Belgian block, crane rails and things waiting for a boat that is late. */
 function piers(k, props, rng) {
   for (const x of [594.4, 605.6]) for (let z = -36; z < 200; z += 40) k.slab({ x, y: 0.045, z: z + 20, w: 0.12, h: 0.05, d: 40, color: '#5d5148', faces: ['up', 'east', 'west'] })
@@ -332,7 +364,7 @@ function greens(k, props, rng) {
 
 export function buildHarborYard(set, atlas, props) {
   const k = groundKit(set, atlas), rng = makeRng('red-hook')
-  field(k); stands(k, props, rng); market(k); terminal(k, props, rng); farm(k, props, rng); silos(k); waves(k); piers(k, props, rng); ship(k); greens(k, props, rng)
+  field(k); stands(k, props, rng); market(k); terminal(k, props, rng); farm(k, props, rng); silos(k); waves(k); rails(k); piers(k, props, rng); ship(k); greens(k, props, rng)
   // Yard around the stores: stone up to their doors.
   k.lay('cobble', { x0: 440, x1: 530.4, z0: 169.6, z1: 206 }, { color: '#cfc6b8', span: 12 })
   for (const store of STORES) buildStore(k, store)

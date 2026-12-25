@@ -36,6 +36,7 @@ export const CHANGELOG: readonly ChangeDay[] = [
       { kind: "new", text: "Downtown has a street life: a greenmarket on Montague, shops along the bottoms of the towers, a dog run, a square with a record for a fountain, and a garage dressed as a cassette. Its spools turn while your radio plays.", open: "world" },
       { kind: "new", text: "Sundown Pictures shows a film on the wall on Smith after dark. It stars Marni. Bring a chair or borrow one.", open: "world" },
       { kind: "new", text: "Red Hook is a working waterfront again: a freighter at the dock, brick stores, food trucks, a farm, a ball field, and ten silos that light up to whatever you have on the radio. There are benches.", open: "world" },
+      { kind: "new", text: "The old dock railroad shows through the stones in Red Hook. On Yard Run, trust the rails: they lead from one stop to the next.", open: "world" },
       { kind: "new", text: "It’s match day every day in the Stadium District: a beer garden, a gate you can walk up to, scarves on the fence and murals round the ground.", open: "world" },
       { kind: "new", text: "The shops look like themselves now. The barber’s has a face and a flat top, the thrift store hangs a coat the size of a van, Casa Estrella has its patio and a wall of cards with Marni on one, and Atlantic Terminal’s clock is right.", open: "world" },
       { kind: "new", text: "The arcade bar pours. Three beers, three wines and an egg cream, each beer and wine named for a machine. Take a sip, or carry the glass over and set it by the screen.", open: "world" },

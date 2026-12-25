@@ -15,7 +15,7 @@ const { buildRoadGraph } = await import('../gen/roads.js')
 const { layoutAllLots } = await import('../gen/blocks.js')
 const { buildDistrict } = await import('../gen/world.js')
 const { cutOut, storeLayout } = await import('../gen/grounds.js')
-const { buildHarborYard, FARM, FIELD, MURAL, SHIP, SILOS, STORES, TRUCKS, siloAt } = await import('../gen/red-hook.js')
+const { RAILS, buildHarborYard, eased, FARM, FIELD, MURAL, SHIP, SILOS, STORES, TRUCKS, siloAt } = await import('../gen/red-hook.js')
 const { buildMatchDay, GATE, PUB, RING, SOCIAL, standAt } = await import('../gen/match-day.js')
 const { SHEET_SIZE, buildGroundsPaint, cells, matchDayPaint, paintSheet, redHookPaint, underBand } = await import('../gen/grounds-paint.js')
 const { CollisionWorld, moveCircle } = await import('../engine/physics.js')
@@ -94,6 +94,20 @@ test('the Yard Run can be driven straight from stop to stop, as wide as it ever 
   assert.ok(clear > 600, String(clear))
 })
 
+test('the old rails lead from stop to stop, and never into a wall', () => {
+  const run = data.missions.missions.find(({ id }) => id === 'yard-run'), { points } = run.objectives.find(o => o.points?.length > 3)
+  const lines = RAILS.map(path => eased(path)), [loop, up, siding] = lines
+  const near = (line, { x, z }) => Math.min(...line.slice(1).map((b, i) => { const a = line[i], dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz))); return Math.hypot(a[0] + dx * t - x, a[1] + dz * t - z) }))
+  for (const p of [run.startVehicle.at, ...points.slice(0, 5)]) assert.ok(near(loop, p) < 8, `${p.x}, ${p.z} is ${near(loop, p).toFixed(1)} from the line`)
+  assert.ok(near(up, points[5]) < 8)
+  assert.ok(near(siding, hook.solids.find(c => c.tag === 'boxcar')) < 0.1, 'the boxcar is off its rails')
+  const standing = hook.after.colliders.filter(c => c.tag !== 'pavement' && c.type !== 'ramp' && c.tag !== 'boxcar')
+  for (const line of lines) for (let i = 1; i < line.length; i++) for (let t = 0; t <= 1; t += 1 / 24) {
+    const x = line[i - 1][0] + (line[i][0] - line[i - 1][0]) * t, z = line[i - 1][1] + (line[i][1] - line[i - 1][1]) * t
+    for (const c of standing) assert.ok(inside(c, x, z) < -1.3, `${c.tag} at ${c.x.toFixed(1)}, ${c.z.toFixed(1)} is ${(-inside(c, x, z)).toFixed(1)} from the rails at ${x.toFixed()}, ${z.toFixed()}`)
+  }
+})
+
 test('new solids keep out of the ones that were there, and everything old is still where it was', () => {
   for (const { solids, before, after, landmark } of places) {
     const replaced = new Set(world.landmarks.find(l => l.id === landmark).replaces)
@@ -151,7 +165,7 @@ test('paving is flush: you can drive onto all of it', () => {
 })
 
 test('triangles face out, every number is a number, and each neighborhood keeps to its share', () => {
-  for (const [{ set, atlas, landmark }, cap] of [[hook, 39000], [bowl, 24000]]) {
+  for (const [{ set, atlas, landmark }, cap] of [[hook, 40000], [bowl, 24000]]) {
     for (const key of ['opaque', 'detail', 'emissive', 'alpha']) {
       const { pos, normals } = set[key]
       assert.ok(pos.every(Number.isFinite), `${landmark} ${key}`)
