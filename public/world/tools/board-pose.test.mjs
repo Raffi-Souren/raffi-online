@@ -65,3 +65,32 @@ test('the trailing foot kicks off, both ankles follow the incline and a grab bri
   assert.ok(release.arm.angleTo(neutral.arm) < .001)
   assert.ok(release.rear.distanceTo(neutral.rear) < .001)
 })
+
+test('carving loads the hips, opens the arms and restores the stance before a trick', () => {
+  const { model, pelvis, arm } = skater()
+  const pose = createBoardPose(model)
+  const shoulders = model.getObjectByName('spine_03')
+  const deck = new THREE.Group()
+  deck.rotation.y = -Math.PI / 2
+  const frame = (carve, reduced = false) => {
+    pose.restore()
+    pose.update({ carve }, 9, { deck, reduced })
+    return { hips: pelvis.position.clone(), chest: shoulders.quaternion.clone(), hand: arm.quaternion.clone() }
+  }
+  const straight = frame(0)
+  const left = frame(-.26)
+  const right = frame(.26)
+  assert.ok(left.hips.y < straight.hips.y - .02)
+  assert.ok(right.hips.y < straight.hips.y - .02)
+  assert.ok(left.chest.angleTo(right.chest) > .08)
+  assert.ok(left.hand.angleTo(right.hand) > .10)
+  assert.ok(frame(-.26, true).hips.y > left.hips.y)
+  for (let i = 0; i < 180; i++) frame(i % 2 ? .26 : -.26)
+  const again = frame(0)
+  assert.ok(again.hips.distanceTo(straight.hips) < 1e-6)
+  assert.ok(again.chest.angleTo(straight.chest) < .001)
+  assert.ok(again.hand.angleTo(straight.hand) < .001)
+  pose.restore()
+  pose.update({ airborne: true, grab: 'INDY' }, 9)
+  assert.ok(shoulders.quaternion.angleTo(new THREE.Quaternion()) < .001)
+})

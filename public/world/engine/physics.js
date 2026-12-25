@@ -12,7 +12,7 @@
  */
 
 import { settleChassis, settleScooter, surfaceHeight } from './ground-support.js'
-import { stepBoardPush } from './board-ride-core.js'
+import { stepBoardCarve, stepBoardPush } from './board-ride-core.js'
 import { clamp } from './state.js'
 import { integrateCar, bumperResponse } from './handling-core.js'
 export { carYawTarget } from './handling-core.js'
@@ -472,41 +472,6 @@ function stepScooter(v, h, throttle, brake, steer, dt) {
   v.brakePressure = brake
 }
 
-/** Boards pivot and can kick off in either direction. */
-function stepRide(v, h, throttle, brake, steer, handbrake, dt) {
-  stepBoardPush(v, h, throttle, brake, steer, handbrake, dt)
-  const top = Math.max(h.topSpeed, 1)
-
-  // Boards: a turn-rate model that can pivot from a standstill, as a rider
-  // can, with authority falling off toward top speed.
-  const speedFrac = Math.min(1, Math.abs(v.speed) / top)
-  const authority = 1 - h.steerFalloff * speedFrac
-  // Blend the steering sign across the zero-speed band rather than flipping
-  // it, with a small forward-signed floor for the standing pivot.
-  const dir = clamp(v.speed / 0.5, -1, 1)
-  const dirSign = Math.abs(dir) < 0.15 ? 0.15 : dir
-  const steerSpeed = h.steerSpeed || 3.2
-  const minAuthority = h.minSteerAuthority ?? 0.55
-  const speedFactor = Math.abs(steer) > 0.05
-    ? Math.max(minAuthority, Math.min(1, Math.abs(v.speed) / steerSpeed))
-    : Math.min(1, Math.abs(v.speed) / steerSpeed)
-  const targetAngular = steer * h.steerRate * authority * speedFactor * dirSign
-  const yawLerp = Math.abs(v.speed) < 6 ? 14 : 9
-  v.angularVel += (targetAngular - v.angularVel) * Math.min(1, dt * yawLerp)
-  v.yaw += v.angularVel * dt
-
-  v.lean = clamp(-v.speed * v.angularVel * .08, -.32, .32)
-  const grip = v.powerslide ? h.powerslideGrip : h.grip
-  // The tail is thrown out by -angularVel*speed. In reverse that term made the
-  // rear swing violently (a big lateral slide when backing up and turning),
-  // which read as unpredictable. Damp lateral build-up while reversing so a
-  // back-up-and-turn stays controllable.
-  const latGain = v.speed < 0 ? 0.4 : 1
-  v.lateral += -v.angularVel * v.speed * dt * latGain
-  v.lateral -= v.lateral * Math.min(1, grip * dt)
-  v.slip = Math.min(1, Math.abs(v.lateral) / 6)
-}
-
 /**
  * Advance a vehicle and resolve contact once against the current city.
  * @param v   vehicle state {x,z,yaw,speed,lateral,angularVel,wheel}
@@ -551,7 +516,13 @@ export function stepVehicle(v, h, ctl, dt, world, bodies = []) {
     if (v.kind === 'scooter') stepScooter(v, h, throttle, brake, steer, dt)
     // A popped deck can turn under the rider, but has no traction to
     // redirect the rider's flight. Keep sweeping that path for collisions.
-    else if (!ctl.boardAirborne) stepRide(v, h, throttle, brake, steer, ctl.handbrake, dt)
+    else if (ctl.boardAirborne) {
+      // Leave the trucks unloaded, so the last turn cannot resume on landing.
+      v.angularVel = v.lean = 0
+    } else {
+      stepBoardPush(v, h, throttle, brake, steer, ctl.handbrake, dt)
+      stepBoardCarve(v, h, steer, dt)
+    }
     const fx = Math.sin(v.yaw), fz = Math.cos(v.yaw)
     nx = v.x + (fx * v.speed + fz * v.lateral) * dt
     nz = v.z + (fz * v.speed - fx * v.lateral) * dt

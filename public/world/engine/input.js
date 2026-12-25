@@ -547,6 +547,11 @@ export function updateInput(mode, vehicleKind = null) {
   // The right stick looks around, like dragging the view.
   if (pad.look.x || pad.look.y) { input.look.x += pad.look.x * 16; input.look.y += pad.look.y * 10 }
 
+  // Keep the stick round for carves. A diagonal can still tighten into
+  // a full turn. Read before normalization so W + A/D retains full lock.
+  if (vehicleKind === 'skateboard') {
+    input.board.carve = Math.sign(mx) * Math.min(1, Math.abs(mx)) ** 1.35
+  }
   const len = Math.hypot(mx, my)
   if (len > 1) { mx /= len; my /= len }
   input.move.x = mx
@@ -589,6 +594,7 @@ export function updateInput(mode, vehicleKind = null) {
 export function updateBoardInput(enabled) {
   const b = input.board
   if (!enabled) {
+    b.carve = undefined
     b.hold = b.pop = b.flip = b.grab = b.grabbing = b.manual = false
     b.cancel = true
     return

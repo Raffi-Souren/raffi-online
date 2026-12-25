@@ -320,11 +320,19 @@ export function updateCamera(dt, focus, velocity, aspect, collisionWorld = null,
       // Driving: trail the car a touch through turns, so a corner reads as the
       // car turning rather than the whole street spinning. Steering belongs to
       // the car, so a lagging lens never changes what a key does.
-      const behind = (drive?.yaw ?? state.player.yaw ?? 0) + Math.PI + (drive?.yawLead ?? 0)
+      const board = ride === 'skateboard'
+      const behind = (board ? yaw : drive?.yaw ?? state.player.yaw ?? 0) + Math.PI + (drive?.yawLead ?? 0)
       let dy = behind - cam.desiredYaw
       while (dy > Math.PI) dy -= Math.PI * 2
       while (dy < -Math.PI) dy += Math.PI * 2
-      cam.desiredYaw += dy * (1 - Math.exp(-(drive ? CHASE_TURN : 4.5) * dt))
+      // Stay close to the displayed board's line through linked carves.
+      // Bound the catch-up after a manual look or a quarterpipe reversal.
+      if (board) {
+        // Soften the onset for reduced motion without falling behind
+        // the rider's sustained turn rate.
+        const rate = cam.reducedMotion ? 13 : 14
+        cam.desiredYaw += clamp(damp(0, dy, rate, dt), -3.2 * dt, 3.2 * dt)
+      } else cam.desiredYaw += damp(0, dy, drive ? CHASE_TURN : 4.5, dt)
       cam.desiredPitch = drive?.pitch ?? 0.38
     } else {
       // Once stopped, ease the rest of the way behind the walker.

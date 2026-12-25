@@ -29,3 +29,27 @@ export function stepBoardPush(v, h, throttle, brake, steer, slide, dt) {
   v.pushPhase = push ? (t + dt) % CYCLE : t && t + dt < CYCLE ? t + dt : 0
   v.speed = clamp(v.speed * (1 - h.drag * .12 * dt), -h.reverse, h.topSpeed)
 }
+
+/** The trucks turn with travel. Ease onto an edge, unload it more
+ * quickly, and open up the radius as the rider gains speed. */
+export function stepBoardCarve(v, h, steer, dt) {
+  const speed = Math.abs(v.speed)
+  const rolling = v.speed / Math.hypot(v.speed, 1.5 * h.steerSpeed)
+  const limit = h.steerRate / (1 + h.steerFalloff * speed / 3)
+  const target = steer * rolling * limit
+  const unloading = target * v.angularVel <= 0 || Math.abs(target) < Math.abs(v.angularVel)
+  v.angularVel += (target - v.angularVel) * (1 - Math.exp(-(unloading ? 22 : 12) * dt))
+  v.yaw += v.angularVel * dt
+
+  // Weight follows cornering load. Even at speed a small correction
+  // shouldn't put the rider at the limit of their lean.
+  const load = v.speed * v.angularVel
+  const bank = -.32 * Math.tanh(load / 16)
+  const lean = v.lean || 0
+  v.lean = lean + (bank - lean) * (1 - Math.exp(-18 * dt))
+
+  // Rolling wheels track the deck. Only a deliberate slide kicks the tail out.
+  if (v.powerslide) v.lateral -= load * dt * (v.speed < 0 ? .4 : 1)
+  v.lateral *= Math.exp(-(v.powerslide ? h.powerslideGrip : h.grip) * dt)
+  v.slip = Math.min(1, Math.abs(v.lateral) / 6)
+}
