@@ -3,7 +3,7 @@
  *
  * Someone broke into Raf's Records and took a one-of-one test pressing.
  * Four tracks of rain, crates and bootleggers to get it back. Side-on:
- * walk, crouch behind crates, fire an eight-round clip, and dive. A dive
+ * jump across crates, crouch, fire an eight-round clip, and dive. A dive
  * slows the world while the meter lasts, so the hero moves at nearly full
  * speed through everyone else's half-speed night.
  *
@@ -28,6 +28,11 @@ export const DW_CRATE_TOP = 108
 const CRATE_HALF = 7
 const BODY_HALF = 4
 const WALK = 42
+const CRATE_HEIGHT = DW_FLOOR - DW_CRATE_TOP
+const JUMP_SPEED = 126
+const AIR_SPEED = 58
+const GRAVITY = 352
+const COFFEE_HP = 35
 const DIVE_SPEED = 95
 const DIVE_TIME = 0.55
 const PRONE_TIME = 0.35
@@ -91,6 +96,7 @@ export interface DwBullet {
   x: number
   y: number
   vx: number
+  vy?: number
   owner: "player" | "enemy"
   damage: number
   life: number
@@ -105,6 +111,8 @@ export interface DwSpark {
 export interface DwInput {
   /** -1 left … 1 right. */
   move: number
+  /** One press: jump. Hold crouch in the air for a quick landing. */
+  jump: boolean
   crouch: boolean
   /** Held: fires at the gun's own pace. */
   fire: boolean
@@ -116,7 +124,12 @@ export interface DwInput {
   reload: boolean
 }
 
-export const DW_IDLE: DwInput = { move: 0, crouch: false, fire: false, dive: false, slow: false, reload: false }
+/** Slide across the whole pad with one thumb, leaving the other free to fire. */
+export function dwPad(x: number, y: number) {
+  return { move: x < 1 / 3 ? -1 : x > 2 / 3 ? 1 : 0, jump: y < 0.32, crouch: y > 0.68 }
+}
+
+export const DW_IDLE: DwInput = { move: 0, jump: false, crouch: false, fire: false, dive: false, slow: false, reload: false }
 
 export interface DwState {
   phase: DwPhase
@@ -128,6 +141,10 @@ export interface DwState {
   phaseTime: number
   x: number
   facing: 1 | -1
+  /** Foot height above the pavement, in screen pixels. */
+  lift: number
+  rise: number
+  stride: number
   posture: DwPosture
   diveDir: 1 | -1
   postureTime: number
@@ -142,6 +159,8 @@ export interface DwState {
   cam: number
   crates: number[]
   coffee: { x: number; taken: boolean }[]
+  coffeeGain: number
+  coffeeTime: number
   record: { x: number; found: boolean }
   enemies: DwEnemy[]
   bullets: DwBullet[]
@@ -261,6 +280,9 @@ export function createDeadWax(): DwState {
     phaseTime: 0,
     x: 24,
     facing: 1,
+    lift: 0,
+    rise: 0,
+    stride: 0,
     posture: "stand",
     diveDir: 1,
     postureTime: 0,
@@ -275,6 +297,8 @@ export function createDeadWax(): DwState {
     cam: 0,
     crates: [],
     coffee: [],
+    coffeeGain: 0,
+    coffeeTime: 0,
     record: { x: 0, found: false },
     enemies: [],
     bullets: [],
@@ -333,6 +357,8 @@ export function loadChapter(s: DwState, index: number) {
   s.chapter = index
   s.length = chapter.length
   s.crates = [...chapter.crates]
+  s.coffeeGain = s.coffeeTime = 0
+  s.lift = s.rise = s.stride = 0
   s.coffee = chapter.coffee.map((x) => ({ x, taken: false }))
   s.record = { x: chapter.record, found: s.records[index] }
   s.enemies = []
@@ -418,7 +444,20 @@ function fire(s: DwState) {
   s.clip -= 1
   s.cooldown = FIRE_GAP
   s.shots += 1
-  s.bullets.push({ x: s.x + s.facing * 6, y: muzzle(s.posture), vx: s.facing * PLAYER_BULLET, owner: "player", damage: 1, life: 0.75 })
+  const x = s.x + s.facing * 6
+  const y = muzzle(s.posture) - s.lift
+  // A shot from above cover angles down the street. Pick a slope once
+  // on firing, so a runner can still move out of the way.
+  let vy = 0
+  if (y < DW_HIGH) {
+    let range = Infinity
+    for (const enemy of s.enemies) {
+      const ahead = (enemy.x - x) * s.facing
+      if (enemy.down < 0 && ahead > 0 && ahead < range) range = ahead
+    }
+    vy = PLAYER_BULLET * (DW_HIGH - y) / Math.max(12, range)
+  }
+  s.bullets.push({ x, y, vx: s.facing * PLAYER_BULLET, vy, owner: "player", damage: 1, life: 0.75 })
   if (s.clip === 0) {
     s.reload = RELOAD
     say(s, "RELOADING", 1)
@@ -441,6 +480,7 @@ function hurtPlayer(s: DwState, damage: number) {
     s.phase = "dying"
     s.phaseTime = 0
     s.posture = "prone"
+    s.lift = s.rise = 0
     s.bullets = []
   }
 }
@@ -480,7 +520,7 @@ function updateEnemy(s: DwState, enemy: DwEnemy, dt: number) {
       return
     }
     enemy.x += Math.sign(dx) * 58 * dt
-    if (distance < 8 && s.posture !== "dive") {
+    if (distance < 8 && s.lift < CRATE_HEIGHT && s.posture !== "dive") {
       hurtPlayer(s, 18)
       enemy.mode = "stagger"
       enemy.timer = 0.9
@@ -552,10 +592,11 @@ function updateBullets(s: DwState, heroDt: number, worldDt: number) {
     const from = bullet.x,
       to = bullet.x + bullet.vx * dt
     bullet.life -= dt
+    bullet.y += (bullet.vy || 0) * dt
     const crate = crateBetween(s, from, to, bullet.y)
     if (bullet.owner === "enemy") {
       const crossesHero = Math.min(from, to) <= s.x + BODY_HALF && Math.max(from, to) >= s.x - BODY_HALF
-      const hitsHero = crossesHero && bullet.y >= top && bullet.y <= bottom
+      const hitsHero = crossesHero && bullet.y >= top - s.lift && bullet.y <= bottom - s.lift
       if (crate !== undefined && (!hitsHero || Math.abs(crate - from) < Math.abs(s.x - from))) {
         s.sparks.push({ x: crate - Math.sign(bullet.vx) * CRATE_HALF, y: bullet.y, t: 0 })
         bullet.life = 0
@@ -589,9 +630,15 @@ function updateBullets(s: DwState, heroDt: number, worldDt: number) {
   s.bullets = s.bullets.filter((bullet) => bullet.life > 0)
 }
 
+function grounded(s: DwState) {
+  return !s.rise && (s.lift === 0 || s.lift === CRATE_HEIGHT)
+}
+
 function moveHero(s: DwState, input: DwInput, dt: number) {
+  const before = s.x
   const direction = Math.abs(input.move) > 0.2 ? (Math.sign(input.move) as 1 | -1) : 0
   if (s.posture === "dive") {
+    s.lift = Math.max(0, s.lift - 45 * dt)
     s.postureTime -= dt
     s.x += s.diveDir * DIVE_SPEED * dt
     if (s.postureTime <= 0) {
@@ -604,24 +651,34 @@ function moveHero(s: DwState, input: DwInput, dt: number) {
   } else if (s.posture === "prone") {
     s.postureTime -= dt
     if (s.postureTime <= 0) s.posture = "stand"
-  } else if (input.dive) {
+  } else if (input.dive && grounded(s)) {
     s.posture = "dive"
     s.diveDir = direction || s.facing
     s.facing = s.diveDir
     s.postureTime = DIVE_TIME
-  } else if (input.crouch) {
-    s.posture = "crouch"
-    if (direction) s.facing = direction
   } else {
-    s.posture = "stand"
+    if (input.jump && grounded(s)) s.rise = JUMP_SPEED
     if (direction) {
       s.facing = direction
-      const next = s.x + direction * WALK * dt
-      const crate = crateAt(s, next, BODY_HALF)
+      const speed = s.rise ? AIR_SPEED : input.crouch ? WALK / 2 : WALK
+      const next = s.x + direction * speed * dt
+      const crate = s.lift < CRATE_HEIGHT ? crateAt(s, next, BODY_HALF) : undefined
       s.x = crate === undefined ? next : crate - direction * (CRATE_HALF + BODY_HALF)
     }
+    // Feet can land on record crates, or clear the far edge entirely.
+    const support = s.lift >= CRATE_HEIGHT && crateAt(s, s.x, BODY_HALF) !== undefined ? CRATE_HEIGHT : 0
+    if (input.crouch && s.lift > support) s.rise = Math.min(s.rise, -100)
+    s.lift += (s.rise - GRAVITY * dt / 2) * dt
+    s.rise -= GRAVITY * dt
+    if (s.lift <= support) {
+      s.lift = support
+      s.rise = 0
+    }
+    s.posture = input.crouch && !s.rise ? "crouch" : "stand"
   }
   s.x = Math.max(6, Math.min(s.length - 6, s.x))
+  const distance = Math.abs(s.x - before)
+  s.stride = !s.rise && distance ? (s.stride + distance) % 12 : 0
 }
 
 export function stepDeadWax(s: DwState, input: DwInput, seconds: number) {
@@ -655,7 +712,7 @@ export function stepDeadWax(s: DwState, input: DwInput, seconds: number) {
   if (s.phase !== "playing") return
 
   // The meter: held, or any dive while it lasts, slows everyone but the hero.
-  const wantsSlow = input.slow || s.posture === "dive" || input.dive
+  const wantsSlow = input.slow || s.posture === "dive" || (input.dive && grounded(s))
   s.slowed = wantsSlow && s.meter > 0
   if (s.slowed) s.meter = Math.max(0, s.meter - METER_DRAIN * dt)
   else s.meter = Math.min(100, s.meter + METER_REFILL * dt)
@@ -683,11 +740,16 @@ export function stepDeadWax(s: DwState, input: DwInput, seconds: number) {
   for (const spark of s.sparks) spark.t += dt
   s.sparks = s.sparks.filter((spark) => spark.t < 0.3)
 
-  for (const cup of s.coffee) {
-    if (cup.taken || Math.abs(cup.x - s.x) > 8 || s.health >= 100) continue
-    cup.taken = true
-    s.health = Math.min(100, s.health + 35)
-    say(s, "HOT COFFEE +35", 1.2)
+  if (s.phase !== "playing") return
+  s.coffeeTime = Math.max(0, s.coffeeTime - dt)
+  if (s.lift <= 6 && s.health < 100) {
+    const cup = s.coffee.find(c => !c.taken && Math.abs(c.x - s.x) <= 8)
+    if (cup) {
+      cup.taken = true
+      s.coffeeGain = Math.min(100 - s.health, COFFEE_HP)
+      s.health += s.coffeeGain
+      s.coffeeTime = 1.6
+    }
   }
   if (!s.record.found && Math.abs(s.record.x - s.x) < 8) {
     s.record.found = true
@@ -711,6 +773,14 @@ export function stepDeadWax(s: DwState, input: DwInput, seconds: number) {
       s.bullets = []
     }
   }
+}
+
+/** A separate street-level caption survives reload and score messages. */
+export function dwCoffeeHint(s: DwState) {
+  if (s.phase !== "playing") return ""
+  if (s.coffeeTime > 0) return `COFFEE +${s.coffeeGain} HP`
+  if (!s.coffee.some(c => !c.taken && Math.abs(c.x - s.x) <= 50)) return ""
+  return s.health >= 100 ? "HEALTH FULL - COFFEE STAYS" : `WALK OVER COFFEE +${Math.min(100 - s.health, COFFEE_HP)} HP`
 }
 
 export function dwRecordsFound(s: DwState) {

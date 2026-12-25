@@ -22,7 +22,7 @@ const cabinets = {
   "borough-gp": dynamic(() => import("./KartGame"), { loading }),
   overtime: dynamic(() => import("./OvertimeGame"), { loading }),
   "block-party-brawl": dynamic(() => import("./BlockPartyBrawl"), { loading }),
-  dockyard: dynamic(() => import("./DockyardGame"), { loading }),
+  dockyard: dynamic(() => import("./MashCabinet"), { loading }),
   "signal-lost": dynamic(() => import("./SignalLostGame"), { loading }),
   "dead-wax": dynamic(() => import("./DeadWaxGame"), { loading }),
 }

@@ -12,6 +12,7 @@ import {
   type SignalState,
 } from "@/lib/signal-lost"
 import { createSignalArt, renderSignal } from "@/lib/signal-lost-render"
+import { readGameStorage, writeGameStorage } from "@/lib/game-utils"
 import ScoreEntry from "./ScoreEntry"
 import PersonalBestLine from "./PersonalBestLine"
 import { useWindowActivity } from "../../components/ui/WindowShell"
@@ -19,6 +20,11 @@ import GameJoystick from "../../components/ui/GameJoystick"
 import GameControlChoice, { useGameControlMode } from "../../components/ui/GameControlChoice"
 
 const EMPTY_INPUT: SignalInput = { forward: 0, strafe: 0, turn: 0, sprint: false, fire: false }
+const SURVIVAL_KEY = "willow:signal-lost:survival:v1"
+function readSurvivalBest() {
+  const wave = Number(readGameStorage(SURVIVAL_KEY))
+  return Number.isSafeInteger(wave) && wave > 0 ? wave : 0
+}
 const panel: CSSProperties = { background: "rgba(18,31,41,.9)", border: "1px solid #63736f", color: "#ecdfbd" }
 const button: CSSProperties = {
   ...panel,
@@ -36,6 +42,8 @@ const button: CSSProperties = {
 
 function readHud(s: SignalState) {
   return {
+    mode: s.mode,
+    countdown: Math.ceil(s.waveDelay),
     phase: s.phase,
     x: s.x,
     y: s.y,
@@ -72,6 +80,14 @@ export default function SignalLostGame() {
     [touch, setTouch] = useState(false),
     [compact, setCompact] = useState(false)
   const [runId, setRunId] = useState(0)
+  const [bestWave, setBestWave] = useState(readSurvivalBest)
+  const survival = hud.mode === "survival"
+  useEffect(() => {
+    if (!survival || !hud.wave) return
+    const saved = readSurvivalBest()
+    if (hud.wave > saved) writeGameStorage(SURVIVAL_KEY, String(hud.wave))
+    setBestWave(previous => Math.max(previous, saved, hud.wave))
+  }, [survival, hud.wave])
 
   const tone = useCallback((frequency: number, duration: number, type: OscillatorType = "triangle") => {
     if (!audio.current || muted.current || audio.current.state !== "running") return
@@ -118,9 +134,9 @@ export default function SignalLostGame() {
     }
   }, [windowActive, releaseInput, pause])
 
-  const play = (restart = false) => {
+  const play = (restart = false, mode = state.current.mode) => {
     if (restart || state.current.phase === "ready" || state.current.phase === "won" || state.current.phase === "lost") {
-      state.current = createSignalState()
+      state.current = createSignalState(mode)
       startSignal(state.current)
       setRunId((id) => id + 1)
     } else state.current.phase = "playing"
@@ -356,6 +372,7 @@ export default function SignalLostGame() {
     <div
       ref={root}
       data-game="signal-lost"
+      data-mode={hud.mode}
       data-phase={hud.phase}
       data-player-x={hud.x.toFixed(3)}
       data-player-y={hud.y.toFixed(3)}
@@ -376,7 +393,7 @@ export default function SignalLostGame() {
       <canvas
         ref={canvas}
         tabIndex={0}
-        aria-label="Signal Lost first-person view. WASD moves, arrows turn, Space fires, P pauses."
+        aria-label="Alien vs Predator first-person view. WASD moves, arrows turn, Space fires, P pauses."
         style={{
           display: "block",
           width: "100%",
@@ -407,12 +424,14 @@ export default function SignalLostGame() {
         }}
       />
       <div style={{ position: "absolute", top: 14, left: 16, pointerEvents: "none", textShadow: "0 2px 6px #000" }}>
-        <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: 2 }}>SIGNAL LOST</div>
+        <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: 1 }}>Alien vs Predator</div>
         <div style={{ marginTop: 6, fontSize: 11, color: "#d4c8ae" }}>
-          {hud.wave
+          {survival
+            ? hud.countdown ? `Wave ${hud.wave + 1} in ${hud.countdown}…` : `Survival · Wave ${hud.wave} · ${hud.enemies} left`
+            : hud.wave
             ? hud.wave === SIGNAL_WAVES && !hud.enemies
               ? "Reach the green exit on your map"
-              : `${hud.wave}/${SIGNAL_WAVES} · ${SIGNAL_LEVELS[hud.wave - 1]} · ${hud.enemies} signals`
+              : `${hud.wave}/${SIGNAL_WAVES} · ${SIGNAL_LEVELS[hud.wave - 1]} · ${hud.enemies} ${hud.enemies === 1 ? "hunter" : "hunters"}`
             : "East Side / Substation 04"}
         </div>
       </div>
@@ -429,7 +448,7 @@ export default function SignalLostGame() {
           {sound ? <Volume2 size={15} /> : <VolumeX size={15} />}
         </button>
         {active && (
-          <button type="button" style={button} onClick={pause} aria-label="Pause Signal Lost">
+          <button type="button" style={button} onClick={pause} aria-label="Pause Alien vs Predator">
             <Pause size={15} />
           </button>
         )}
@@ -576,28 +595,24 @@ export default function SignalLostGame() {
             <div style={{ color: "#cba36f", fontSize: 12, marginBottom: 10 }}>
               {hud.phase === "ready"
                 ? "After hours at Substation 04"
+                : survival
+                  ? `Survival · Wave ${hud.wave} · ${hud.kills} cleared · Best wave ${bestWave}`
                 : hud.phase === "paused"
                   ? "The city can wait."
-                  : `${hud.kills} signals cleared · ${hud.time}s underground`}
+                  : `${hud.kills} ${hud.kills === 1 ? "hunter" : "hunters"} cleared · ${hud.time}s underground`}
             </div>
             <h2
               style={{
                 margin: 0,
                 fontFamily: "Impact, Arial Narrow, sans-serif",
-                fontSize: compact ? 42 : "clamp(42px, 7vw, 78px)",
+                fontSize: compact ? "clamp(23px, 5vw, 41px)" : "clamp(34px, 9vw, 62px)",
                 lineHeight: 0.98,
                 fontWeight: 400,
                 letterSpacing: -1,
               }}
             >
-              {hud.phase === "ready" && compact ? (
-                "SIGNAL LOST"
-              ) : hud.phase === "ready" ? (
-                <>
-                  SIGNAL
-                  <br />
-                  LOST
-                </>
+              {hud.phase === "ready" ? (
+                <span style={{textTransform: "uppercase"}}>Alien vs Predator</span>
               ) : hud.phase === "paused" ? (
                 "TAKE A BREATH."
               ) : hud.phase === "won" ? (
@@ -615,14 +630,14 @@ export default function SignalLostGame() {
               }}
             >
               {hud.phase === "ready"
-                ? "The sound system has gone rogue. Clear five sectors of speaker drones, then find the green exit. Amber cones mean an incoming shot: strafe out of the way."
+                ? "Something answered the last broadcast. Clear five sectors of alien hunters and find the green exit. When they glow amber, shoot to interrupt or sidestep."
                 : hud.phase === "paused"
-                  ? "Line up the crosshair. Fire in short bursts. Service packs restore integrity and cool your blaster."
+                  ? "Amber arrows point to charging hunters. Sprint sideways to dodge. Service packs restore integrity and cool your blaster."
                   : hud.phase === "won"
                     ? "The substation is quiet. The neighborhood has its signal back."
-                    : "Keep moving when a speaker glows amber. Use corners for cover, and let the coil cool between bursts."}
+                    : "An amber glow warns of a shot. Crowned hunters fire three at once. Take cover while the coil cools."}
             </p>
-            {(hud.phase === "won" || hud.phase === "lost") && (
+            {!survival && (hud.phase === "won" || hud.phase === "lost") && (
               <PersonalBestLine
                 key={`signal-best-${runId}`}
                 id="signal-lost"
@@ -630,7 +645,7 @@ export default function SignalLostGame() {
                 color="#e8e27a"
               />
             )}
-            {(hud.phase === "won" || hud.phase === "lost") && (
+            {!survival && (hud.phase === "won" || hud.phase === "lost") && (
               <ScoreEntry
                 key={`signal-lost-${runId}`}
                 gameName="signal-lost"
@@ -667,7 +682,17 @@ export default function SignalLostGame() {
                 Restart
               </button>
             )}
-            <p style={{ fontSize: 10, lineHeight: 1.6, color: "#a2b1b8", margin: "16px 0 0" }}>
+            <div style={{ marginTop: 10 }}>
+              <button type="button" style={button} onClick={() => play(true, survival ? "campaign" : "survival")}>
+                {survival ? "Start campaign" : "Start survival"}
+              </button>
+              <p style={{ fontSize: 12, color: "#e0cfaa", lineHeight: 1.45, margin: "5px 0 0" }}>
+                {survival ? "Five sectors and a green exit." :
+                  `Endless waves · 4s to resupply${bestWave ? " · Best wave " + bestWave : ""}`}
+                {hud.phase === "paused" && " Switching ends this run."}
+              </p>
+            </div>
+            <p style={{ fontSize: 11, lineHeight: 1.6, color: "#a2b1b8", margin: "16px 0 0" }}>
               {touch
                 ? "Choose a stick or arrows to move. Drag the view to aim. Hold Fire for bursts; Sprint to move faster."
                 : "WASD moves · Mouse / arrows aim · Click / Space fires · Shift sprints · P pauses"}

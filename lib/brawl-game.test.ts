@@ -126,3 +126,82 @@ test("record crates require an in-range punch and reward discovery only once", (
     false,
   )
 })
+
+test("the five crews field distinct fighters and two one-off headliners", () => {
+  const game = createBrawl()
+  game.status = "playing"
+  const cast = new Set<string>()
+  const bosses: string[] = []
+  for (let wave = 0; wave < 5; wave++) {
+    if (wave) {
+      game.enemies = []
+      game.player.x = 920 + 880 * (wave - 1)
+      advance(game, idle, 1.3)
+    }
+    const crew = game.enemies
+    assert.equal(game.wave, wave)
+    assert.equal(crew.length, [3, 4, 4, 6, 5][wave])
+    assert.equal(new Set(crew.map((e) => e.rival)).size, crew.length)
+    for (const e of crew) {
+      cast.add(e.rival)
+      if (e.boss) bosses.push(e.rival)
+    }
+  }
+  assert.equal(cast.size, 8)
+  assert.deepEqual(bosses, ["gantry", "sunny"])
+})
+
+test("fighters plant their feet when idle and commit to the lane and direction they show", () => {
+  const game = createBrawl()
+  game.status = "playing"
+  const rival = game.enemies[0]
+  game.enemies = [rival]
+  Object.assign(rival, { x: game.player.x + 40, y: game.player.y, cooldown: 0 })
+  const phase = game.player.stride
+  advance(game, idle, 0.2)
+  assert.equal(game.player.stride, phase)
+  assert.equal(rival.facing, -1)
+  const feet = [rival.x, rival.y]
+  advance(game, { ...idle, x: 1 }, 0.5)
+  assert.ok(game.player.stride > phase)
+  assert.equal(rival.facing, -1)
+  assert.deepEqual([rival.x, rival.y], feet)
+  assert.ok(rival.attacking > 0)
+  assert.equal(game.player.health, 100, "a jab cannot turn around mid-swing")
+})
+
+test("a low sweep catches the second lane while a straight punch can be sidestepped", () => {
+  for (const index of [0, 1]) {
+    const game = createBrawl()
+    game.status = "playing"
+    const rival = game.enemies[index]
+    game.enemies = [rival]
+    Object.assign(rival, { x: game.player.x + 41, y: game.player.y - 42, windup: 0.02 })
+    advance(game, idle, 0.1)
+    assert.equal(game.player.health, index === 0 ? 100 : 91)
+  }
+})
+
+test("rivals step back into stance after the player slips onto their feet", () => {
+  const game = createBrawl()
+  game.status = "playing"
+  const rival = game.enemies[0]
+  game.enemies = [rival]
+  Object.assign(rival, { x: game.player.x - 2, y: game.player.y, cooldown: 1 })
+  advance(game, idle, 0.6)
+  assert.ok(game.player.x - rival.x > 32)
+  assert.equal(rival.moving, false)
+})
+
+test("Gantry’s slam hits behind him while Sunny commits to her forward kick", () => {
+  for (const name of ["gantry", "sunny"]) {
+    const game = createBrawl()
+    game.status = "playing"
+    const rival = game.enemies[0]
+    game.enemies = [rival]
+    Object.assign(rival, { rival: name, boss: true, x: game.player.x - 65, y: game.player.y, facing: -1, windup: 0.01 })
+    stepBrawl(game, idle, 1 / 60)
+    assert.equal(game.player.health, name === "gantry" ? 81 : 100)
+    assert.ok(game.player.x >= 160, "the ground impact pushes away from the centre")
+  }
+})

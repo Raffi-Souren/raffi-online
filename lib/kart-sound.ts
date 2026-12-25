@@ -1,4 +1,4 @@
-import { DRAFT_TIME, SPRINT_COUNTDOWN, type SprintState } from "./kart-race"
+import { DRAFT_TIME, SPRINT_COUNTDOWN, type RaceState, type SprintState } from "./kart-race"
 
 // Small synthesized sound for the waterfront sprint: engine, tires, wind and a
 // handful of cues. It runs on its own audio context at a low level, so the
@@ -25,7 +25,7 @@ export function storeSprintSoundMuted(muted: boolean) {
 export interface KartSound {
   /** Call from a tap or key press: browsers only start audio after one. */
   unlock(): void
-  update(race: SprintState, active: boolean): void
+  update(race: SprintState | RaceState, active: boolean): void
   setMuted(muted: boolean): void
   dispose(): void
 }
@@ -42,6 +42,7 @@ export function createKartSound(): KartSound {
   let noise: AudioBuffer | null = null
   let muted = readSprintSoundMuted()
   let lastTick = 0
+  let hadDrop = false
   let disposed = false
 
   function build() {
@@ -162,12 +163,22 @@ export function createKartSound(): KartSound {
       const live = active && !muted && (race.status === "racing" || race.status === "countdown")
       set(master.gain, live ? 0.55 : 0, live ? 0.05 : 0.08)
       if (!live) return
+      const sprint = "events" in race
       if (race.status === "countdown") {
-        const tick = Math.ceil(race.countdown / (SPRINT_COUNTDOWN / 3))
+        const tick = Math.ceil(race.countdown / (sprint ? SPRINT_COUNTDOWN / 3 : 1))
         if (tick !== lastTick && tick > 0) tone(494, 0.16, "square", 0.05)
         lastTick = tick
-      } else lastTick = 0
-      for (const event of race.events) cue(event)
+      } else {
+        if (!sprint && lastTick) tone(880, 0.21, "sine", 0.09)
+        lastTick = 0
+      }
+      if (sprint) {
+        for (const event of race.events) cue(event)
+      } else {
+        if (race.cup?.held && !hadDrop) tone(740, 0.12, "triangle", 0.09)
+        if (race.cup?.pulse && hadDrop) tone(86, 0.3, "triangle", 0.17)
+        hadDrop = !!race.cup?.held
+      }
       const speed = race.speed
       const boosting = race.boost > 0
       set(engine.osc.frequency, 52 + speed * 2.5 + (boosting ? 26 : 0))
@@ -179,11 +190,13 @@ export function createKartSound(): KartSound {
       set(tires.filter.frequency, race.wasDrifting ? 1500 + race.driftCharge * 500 : 800)
       // The wind drops out behind Tess: that hush is the slipstream.
       const rush = (speed / 63) ** 2 * 0.09
-      set(wind.gain.gain, race.inWake || race.draftReady ? rush * 0.25 : rush, 0.12)
+      const ready = sprint && race.draftReady
+      const inWake = sprint ? race.inWake : race.draftTarget >= 0
+      set(wind.gain.gain, inWake || ready ? rush * 0.25 : rush, 0.12)
       set(wind.filter.frequency, 500 + speed * 18)
-      const charging = race.draftCharge > 0 && !race.draftReady
-      set(tow.gain.gain, race.draftReady ? 0.03 + 0.02 * Math.sin(race.elapsed * 18) : charging ? 0.022 : 0, 0.03)
-      set(tow.osc.frequency, race.draftReady ? 1180 : 620 + (race.draftCharge / DRAFT_TIME) * 480)
+      const charging = race.draftCharge > 0 && !ready
+      set(tow.gain.gain, ready ? 0.03 + 0.02 * Math.sin(race.elapsed * 18) : charging ? 0.022 : 0, 0.03)
+      set(tow.osc.frequency, ready ? 1180 : 620 + (race.draftCharge / DRAFT_TIME) * 480)
     },
     setMuted(value) {
       muted = value

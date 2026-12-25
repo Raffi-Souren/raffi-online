@@ -51,7 +51,7 @@ window.roomArt = function (T, anisotropy = 4, drinks = []) {
   function type(c, msg, x, y, size, max, color, italic = false) {
     c.textAlign = 'center';
     c.textBaseline = 'middle';
-    c.font = (italic ? 'italic ' : '') + '1000 ' + size + 'px "Arial Black",Impact,Arial,sans-serif';
+    c.font = (italic ? 'italic ' : '') + '900 ' + size + 'px "Arial Black",Impact,Arial,sans-serif';
     c.fillStyle = color;
     c.fillText(msg, x, y, max);
   }
@@ -288,14 +288,16 @@ window.roomArt = function (T, anisotropy = 4, drinks = []) {
       }
       const race = p.id === 'borough-gp',
         party = p.id === 'block-party-brawl',
-        yard = p.id === 'dockyard',
-        radio = p.id === 'signal-lost',
+        mash = p.id === 'dockyard',
+        hunters = p.id === 'signal-lost',
         vinyl = p.id === 'dead-wax';
-      const bg = race ? '#08142d' : party ? '#3a1a27' : yard ? '#163341' : d.dark;
-      const bright = race ? '#e4fcff' : radio ? '#fff1fd' : vinyl ? '#dfffa5' : pale;
+      const bg = race ? '#08142d' : party ? '#3a1a27' : mash ? '#261841' : d.dark;
+      const bright = race ? '#e4fcff' : hunters ? '#fff1fd' : vinyl ? '#dfffa5' : pale;
       rect(c, gradient(c, h, cabinetStudio.blend(d.paint, bg, 0.48), bg, bg), 0, 0, w, h);
       const [top, bottom] = race ? ['BOROUGH', 'GRAND PRIX']
-        : party ? ['BLOCK PARTY', 'BRAWL'] : ['', p.title.toUpperCase()];
+        : party ? ['BLOCK PARTY', 'BRAWL']
+        : mash ? ['SUPER', 'MASH BROS']
+        : hunters ? ['ALIEN VS', 'PREDATOR'] : ['', p.title.toUpperCase()];
       for (const side of [1, -1]) {
         c.save();
         if (side < 0) { c.translate(w, 0); c.scale(-1, 1); }
@@ -309,17 +311,33 @@ window.roomArt = function (T, anisotropy = 4, drinks = []) {
         } else if (party) {
           for (const y of [36, 92, 146, 201])
             line(c, '#cf423f', 20, 0, y + 22, 248, y - 23);
-          for (const r of [98, 85, 69, 66, 47, 39, 29])
-            disk(c, [98, 69, 39].includes(r) ? d.accent : r === 66 ? '#462728' : '#130f19', 128, h / 2, r);
-        } else if (yard) {
-          for (let k = 0; k < 5; k++)
-            line(c, d.accent, 26, 0, k * 67, 123, k * 67 - 123);
-          rect(c, '#071121', 125, 0, 19, h);
-          for (const y of [32, h - 32]) disk(c, '#f99159', 134, y, 6);
-        } else if (radio) {
-          for (let j = 0; j < 9; j++) {
-            const height = 45 + 103 * Math.sin(j * 1.41) ** 2 + 28 * d.bands[j];
-            rect(c, j % 2 ? d.accent : '#82ede0', j * 16, (h - height) / 2, 11, height);
+          c.beginPath();
+          c.moveTo(136, 14);
+          for (const [x, y] of [[222, 14], [143, 96], [207, 96], [46, 226], [101, 133], [42, 133]]) c.lineTo(x, y);
+          c.closePath();
+          c.strokeStyle = ink;
+          c.lineWidth = 16;
+          c.stroke();
+          c.fillStyle = d.accent;
+          c.fill();
+        } else if (mash) {
+          disk(c, '#ff9578', 66, 109, 91);
+          for (let j = 0; j < 7; j++) rect(c, '#ac5f9c', 0, 106 + j * 13, 157, j + 2);
+          for (const [x, y, color] of [[0, 98, '#ff4cb2'], [44, 149, '#bdff54'], [88, 121, '#64f3fe'], [132, 183, '#ff4cb2']]) {
+            rect(c, '#261841', x, y, 44, h - y);
+            rect(c, color, x, y, 44, 7);
+            for (let row = y + 17; row < h; row += 19) rect(c, color, x + 10, row, 11, 6);
+          }
+        } else if (hunters) {
+          glow(c, 86, h / 2, 141, '#cb2382', 0.78);
+          for (let j = 0; j < 3; j++) {
+            const x = 109 + j * 36;
+            c.beginPath();
+            c.moveTo(x, 6);
+            c.quadraticCurveTo(x - 95, 62, x - 111, 229);
+            c.quadraticCurveTo(x - 72, 109, x, 6);
+            c.fillStyle = j === 1 ? '#fff6c3' : '#82ede0';
+            c.fill();
           }
         } else if (vinyl) {
           disk(c, '#090b12', 6, h / 2, 162);
@@ -355,7 +373,7 @@ window.roomArt = function (T, anisotropy = 4, drinks = []) {
         c.lineWidth = 9;
         c.strokeStyle = '#100c18';
         c.strokeText(bottom, 0, 0, span);
-        c.fillStyle = radio ? '#ff3c97' : race ? '#1560ac' : party ? '#d43b29' : '#070b0d';
+        c.fillStyle = hunters || mash ? '#ff3c97' : race ? '#1560ac' : party ? '#d43b29' : '#070b0d';
         c.fillText(bottom, 0, 8, span);
         c.fillStyle = bright;
         c.fillText(bottom, 0, 0, span);
@@ -496,6 +514,7 @@ window.roomArt = function (T, anisotropy = 4, drinks = []) {
     rail: ['WILLOW PL    11201', '#265044', '#dbc997'],
     hobby: ['THE TOY WINDOW   •   BKLYN', '#eef0d4', '#203465'],
     price: ['DISPLAY ONLY', '#f7dd99', '#af2c16'],
+    prize: ['FREE PLAY', '#f7dd99', '#af2c16'],
     gacha: ['★   POCKET PRIZES   ★', '#c02419', '#ffe8be'],
     monitor: [
       'POWER     ▪     RGB      MONITOR    15.7 kHz          ◉   HOLD        ◉   COLOR',

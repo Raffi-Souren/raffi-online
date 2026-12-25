@@ -10,6 +10,8 @@ import {
   advanceStory,
   createDeadWax,
   dwAlive,
+  dwCoffeeHint,
+  dwPad,
   loadChapter,
   retryChapter,
   skipStory,
@@ -248,4 +250,98 @@ test("every track can be finished, and the ending plays before the credits", () 
   }
   assert.equal(s.phase, "won", `stuck in ${s.phase} on track ${s.chapter + 1} at x=${s.x.toFixed(1)} with ${dwAlive(s).length} left`)
   assert.ok(s.kills >= DW_CHAPTERS.reduce((sum, chapter) => sum + chapter.enemies.length, 0))
+})
+
+test("coffee explains full health, waits on the street and reports only what it restored", () => {
+  const s = room()
+  s.coffee = [{ x: 24, taken: false }]
+  run(s, {}, 0.25)
+  assert.match(dwCoffeeHint(s), /FULL/)
+  assert.equal(s.coffee[0].taken, false)
+  s.x = 58
+  s.health = 82
+  assert.match(dwCoffeeHint(s), /WALK OVER COFFEE/)
+  run(s, { move: -1 }, 0.7)
+  assert.equal(s.coffee[0].taken, true)
+  assert.equal(s.health, 100)
+  assert.match(dwCoffeeHint(s), /COFFEE \+18 HP/)
+  s.health = 50
+  run(s, {}, 2)
+  assert.equal(s.health, 50)
+  assert.equal(dwCoffeeHint(s), "")
+  loadChapter(s, 1)
+  assert.equal(dwCoffeeHint(s), "")
+})
+
+test("a jump clears a crate from a standing start on either side, at each frame rate", () => {
+  for (const hz of [20, 30, 60, 120]) for (const move of [-1, 1]) {
+    const s = room([100])
+    s.x = 100 - move * 11
+    let peak = 0
+    for (let i = 0; i < hz; i++) {
+      stepDeadWax(s, { ...DW_IDLE, jump: i === 0, move }, 1 / hz)
+      peak = Math.max(peak, s.lift)
+    }
+    assert.ok(peak > 20 && peak < 24)
+    assert.equal(s.lift, 0)
+    assert.ok((s.x - 100) * move > 12, "stuck in the crate")
+  }
+})
+
+test("airborne shots angle back down, a jump clears a sweep, and down lands early into a moving crouch", () => {
+  const s = room([], [["lookout", 86]])
+  s.enemies[0].timer = 10
+  stepDeadWax(s, { ...DW_IDLE, jump: true }, STEP)
+  run(s, {}, 0.22)
+  assert.ok(s.lift > 16)
+  s.bullets.push({ x: s.x + 6, vx: -120, y: 118, owner: "enemy", damage: 12, life: 1 })
+  stepDeadWax(s, { ...DW_IDLE, fire: true, jump: true }, STEP)
+  assert.ok(s.bullets.some((b) => b.owner === "player" && b.y < DW_HIGH - 10))
+  run(s, { crouch: true, move: 1 }, 0.28)
+  assert.equal(s.enemies[0].hp, 1)
+  assert.equal(s.health, 100)
+  assert.equal(s.posture, "crouch")
+  assert.equal(s.lift, 0)
+  const x = s.x
+  run(s, { crouch: true, move: 1 }, 0.25)
+  assert.ok(s.x > x && s.x - x < 8)
+})
+
+test("land on a crate, step off its far edge and leave the cup below a jump", () => {
+  const s = room([60])
+  s.health = 40
+  s.coffee = [{ x: 40, taken: false }]
+  stepDeadWax(s, { ...DW_IDLE, jump: true, move: 1 }, STEP)
+  run(s, { move: 1 }, 0.6)
+  run(s, {}, 0.35)
+  assert.equal(s.lift, 12)
+  assert.equal(s.coffee[0].taken, false)
+  run(s, { move: 1 }, 0.75)
+  assert.equal(s.lift, 0)
+  assert.ok(s.x > 71)
+  stepDeadWax(s, { ...DW_IDLE, jump: true }, STEP)
+  s.phase = "paused"
+  const paused = structuredClone(s)
+  run(s, { move: 1, crouch: true }, 1)
+  assert.deepEqual(s, paused)
+  loadChapter(s, 1)
+  assert.equal(s.lift, 0)
+})
+
+test("a fatal hit cannot collect coffee in the same frame", () => {
+  const s = room()
+  s.health = 1
+  s.coffee = [{ x: s.x, taken: false }]
+  s.bullets.push({ x: s.x, vx: -100, owner: "enemy", y: DW_HIGH, damage: 10, life: 1 })
+  stepDeadWax(s, DW_IDLE, STEP)
+  assert.equal(s.phase, "dying")
+  assert.equal(s.health, 0)
+  assert.equal(s.coffee[0].taken, false)
+})
+
+test("sliding a thumb diagonally combines horizontal movement with jump or crouch", () => {
+  assert.deepEqual(dwPad(0.12, 0.48), { move: -1, jump: false, crouch: false })
+  assert.deepEqual(dwPad(0.88, 0.13), { move: 1, jump: true, crouch: false })
+  assert.deepEqual(dwPad(0.18, 0.85), { move: -1, jump: false, crouch: true })
+  assert.deepEqual(dwPad(0.5, 0.22), { move: 0, jump: true, crouch: false })
 })
