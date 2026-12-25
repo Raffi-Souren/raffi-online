@@ -22,7 +22,7 @@ export const STOOP_RIVALS = [
 ] as const
 
 export const STOOP_CAST = [
-  { name: "Raf", style: "All-rounder", perk: "Balanced • launcher combos", tip: "Duck the jab to stop his launch. Watch for low kicks." },
+  { name: "Sonny Wax", style: "All-rounder", perk: "Balanced • launcher combos", tip: "Duck the jab to stop his launch. Watch for low kicks." },
   ...STOOP_RIVALS,
   { name: "Kit", style: "Bike messenger", perk: "25% faster footwork", tip: "Check the quick jab, then catch Kit with a low kick." },
   { name: "Roar", style: "Lion power", perk: "Kicks deal +3 damage", tip: "Back off as he kicks. Close the gap while he recovers." },
@@ -33,7 +33,7 @@ export const STOOP_CAST = [
   { name: "Circuit", style: "Road racer", perk: "Recover sooner after a block", tip: "Draw out the counter, then sweep under the guard." },
 ] as const
 
-// A challenger inherits the rhythm of that venue. Raf's original four are
+// A challenger inherits the rhythm of that venue. Sonny's original four are
 // unchanged. The two alternate cards cover the rest of the roster.
 export function rivalFor(pick: number, stage: number) {
   if (!pick) return stage + 1

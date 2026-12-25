@@ -44,7 +44,7 @@ def strand(owner, name, tint, radius, controls, closed=False, steps=3):
     parts[owner].append((tint, obj))
 
 
-# The upper sweep starts behind Raf's part. The temple curls sit above
+# The upper sweep starts behind Sonny's part. The temple curls sit above
 # the round frames, with separate copper pins and slim acetate arms.
 for side in (-1, 1):
     ring = [(116-11*math.cos(i*math.pi/4),144+34*math.sin(i*math.pi/4),
