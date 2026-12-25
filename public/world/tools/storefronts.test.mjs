@@ -2,13 +2,15 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import test from 'node:test'
 import * as THREE from 'three'
-import { postAt } from '../game/regulars-core.js'
+import { DANCERS } from '../game/dj-gig-core.js'
+import { offerFrom, postAt, talkTo, emptyMemory } from '../game/regulars-core.js'
 
 globalThis.location = { search: '' }
 globalThis.matchMedia = () => ({ matches: false })
 globalThis.window = { devicePixelRatio: 1 }
 globalThis.screen = { width: 1280, height: 720 }
 const { buildInterior } = await import('../gen/interiors.js')
+const { casaBar } = await import('../gen/casa.js')
 const read = (name) => JSON.parse(fs.readFileSync(new URL(`../data/${name}.json`, import.meta.url), 'utf8'))
 const world = JSON.parse(fs.readFileSync(new URL('../data/world.json', import.meta.url), 'utf8'))
 const looks = JSON.parse(fs.readFileSync(new URL('../data/looks.json', import.meta.url), 'utf8'))
@@ -60,19 +62,45 @@ test('the shops that talk to you have somebody in them, clear of the furniture, 
   const atlas = { uv: () => [0, 0, 1, 1], uvAt: (_rect, u, v) => [u, v] }
   const material = new THREE.MeshBasicMaterial()
   const materials = { opaque: material, emissive: material, alpha: material, actor: material }
-  for (const [id, name] of [['barber', 'DRE'], ['thrift', 'PILAR']]) {
+  for (const [id, name] of [['barber', 'DRE'], ['thrift', 'PILAR'], ['venue', 'MARISOL']]) {
     const room = rooms.get(id), who = people.find((person) => person.name === name)
     assert.ok(who, name + ' works at ' + id)
     // The door is never locked, so there is always somebody to open it for.
     for (let hour = 0; hour < 24; hour++) assert.equal(postAt(who, hour)?.room, id, name + ' at ' + hour)
     const post = postAt(who, 12), away = (at) => Math.hypot(at.x - post.x, at.z - post.z)
     assert.ok(away(room.spawn) > talkRadius + 1, name + ' leaves you the door')
-    for (const spot of room.spots) assert.ok(away(spot) > 0.9, name + ' keeps clear of ' + spot.prompt)
+    for (const spot of room.spots || []) assert.ok(away(spot) > 0.9, name + ' keeps clear of ' + spot.prompt)
     const { colliders } = buildInterior(room, atlas, materials, read('props'), read('blocks').vertexLighting)
     for (const c of colliders) {
       const gap = c.type === 'circle' ? Math.hypot(post.x - c.x, post.z - c.z) - c.r
         : Math.hypot(Math.max(0, Math.abs(post.x - c.x) - c.hx), Math.max(0, Math.abs(post.z - c.z) - c.hz))
       assert.ok(gap > 0.24, `${name} stands ${gap.toFixed(2)} m from the ${c.tag}`)
     }
+  }
+})
+
+test('Casa Estrella keeps the floor clear to dance, and you order across the bar', () => {
+  const room = rooms.get('venue'), { people, talkRadius } = read('regulars'), her = postAt(people.find((p) => p.id === 'marisol'), 12)
+  const atlas = { uv: () => [0, 0, 1, 1], uvAt: (_rect, u, v) => [u, v] }, material = new THREE.MeshBasicMaterial()
+  const built = buildInterior(room, atlas, { opaque: material, emissive: material, alpha: material, actor: material }, read('props'), read('blocks').vertexLighting)
+  const gap = (x, z) => Math.min(...built.colliders.map((c) => c.type === 'circle' ? Math.hypot(x - c.x, z - c.z) - c.r : Math.hypot(Math.max(0, Math.abs(x - c.x) - c.hx), Math.max(0, Math.abs(z - c.z) - c.hz))))
+  for (const [x, z] of DANCERS) assert.ok(gap(x, z) > 0.4, `the dancer at ${x}, ${z} has ${gap(x, z).toFixed(2)} m`)
+  // From the door to the decks, and from the door to the bar.
+  const order = { x: casaBar(room.bounds).stool, z: her.z }
+  assert.ok(Math.hypot(order.x - her.x, order.z - her.z) < talkRadius - 0.5, 'close enough to order')
+  for (const to of [{ x: 0, z: room.booth.z + 1.25 }, order]) for (let t = 0; t <= 1; t += 0.05) {
+    const x = room.spawn.x + (to.x - room.spawn.x) * t, z = room.spawn.z + (to.z - room.spawn.z) * t
+    assert.ok(gap(x, z) > 0.35, `the way is ${gap(x, z).toFixed(2)} m wide at ${x.toFixed(1)}, ${z.toFixed(1)}`)
+  }
+  assert.ok(built.triangles < 16_000, `${built.triangles} triangles`)
+})
+
+test('a taco has a price until you have played the patio, then never again', () => {
+  const marisol = read('regulars').people.find((p) => p.id === 'marisol')
+  for (const sets of [0, 1]) {
+    const facts = { day: 'today', patioSets: sets }
+    assert.equal(offerFrom(emptyMemory(), marisol, facts), null, 'a word first')
+    const met = talkTo(emptyMemory(), marisol, facts).memory
+    assert.equal(offerFrom(met, marisol, facts).prompt, sets ? 'TACO · ON THE HOUSE' : `TACO · $${read('life').prices.taco}`)
   }
 })

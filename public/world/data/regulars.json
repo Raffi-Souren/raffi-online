@@ -195,6 +195,25 @@
       ]
     },
     {
+      "id": "marisol", "name": "MARISOL", "accent": "#FFC27A", "archetype": "commuter", "look": "mae",
+      "outfit": { "dye": [1.16, 0.74, 0.58] },
+      "posts": [{ "from": 0, "to": 24, "room": "venue", "x": 6.98, "z": 1, "yaw": -1.5708 }],
+      "offers": [
+        { "kind": "taco", "label": "TACO", "prompt": "TACO · ON THE HOUSE", "when": { "playedPatio": true } },
+        { "kind": "taco", "label": "TACO", "prompt": "TACO · $3", "when": { "playedPatio": false } }
+      ],
+      "lines": [
+        { "id": "chase", "when": { "heat": 2 }, "say": ["Sit at the end, by the plant. If anybody asks, you wash the dishes."] },
+        { "id": "after-blackout", "when": { "done": "blackout" }, "say": ["The night the lights went, the grill kept going. I fed the whole block by candle.", "Nobody paid. Next day they all came back and paid twice."] },
+        { "id": "packed", "when": { "playedPatio": true }, "say": ["Somebody danced on that blue table. It still wobbles. I’m leaving it that way.", "Your tacos are on the house. I said forever, so eat slowly."] },
+        { "id": "hello", "when": { "met": 0 }, "say": ["There you are. Marisol. The decks are under the star. Everybody finds the star.", "Our DJ cancelled by text. One letter. K."] },
+        { "id": "devil", "say": ["The devil on the wall was my daughter’s school project. He got a B plus.", "Look at that face. He’s still upset about it."] },
+        { "id": "easy", "again": true, "say": ["My uncle built the grill out of a washing machine motor. It only turns one way. So did he."] },
+        { "id": "late", "again": true, "when": { "night": true }, "say": ["After eleven, everybody’s a singer."] },
+        { "id": "easy-2", "again": true, "say": ["No two stools match. That’s how you know we were busy the year we opened."] }
+      ]
+    },
+    {
       "id": "pilar", "name": "PILAR", "accent": "#7FD0C8", "archetype": "commuter", "look": "rosa",
       "outfit": { "dye": [1.18, 0.7, 0.86] },
       "posts": [{ "from": 0, "to": 24, "room": "thrift", "x": -6.1, "z": 5.6, "yaw": 3.1416 }],

@@ -9,6 +9,7 @@ import { furnishClub } from './club.js'
 import { makeBuilderSet, meshesFrom } from './builder.js'
 import { EXIT_SIGN, furnishMainframe, marquee } from './mainframe.js'
 import { buildBSide } from './b-side.js'
+import { furnishCasa } from './casa.js'
 import { makeRng } from '../engine/state.js'
 import { CollisionWorld } from '../engine/physics.js'
 
@@ -282,6 +283,8 @@ function buildVenue(spec, atlas, materials, props, lighting) {
   const colliders = shell(set, atlas, b, {
     wallH: 3.8, wall: '#9a5a2e', trim: '#5a3018',
     floor: () => {
+      // Dark between the boards, or the sky shows up through them.
+      set.opaque.plane({ x: (b.minX + b.maxX) / 2, y: 0, z: (b.minZ + b.maxZ) / 2, w: b.maxX - b.minX, d: b.maxZ - b.minZ, color: '#17100c', rect: white })
       for (let z = b.minZ, i = 0; z < b.maxZ; z += 0.5, i++) set.opaque.plane({ x: (b.minX + b.maxX) / 2, y: 0.02, z: z + 0.25, w: b.maxX - b.minX, d: 0.48, color: i % 2 ? '#3a2a20' : '#433023', rect: white })
     },
   })
@@ -294,28 +297,7 @@ function buildVenue(spec, atlas, materials, props, lighting) {
   // Mullions read as the wood between the panes (the wall colour), so add the thick frames.
   set.opaque.box({ x: b.minX + 5.1, y: 2.85, z: b.minZ + 0.42, w: 7.6, h: 0.14, d: 0.06, color: '#6b3a1c', rect: white, faces: ['south'] })
   set.opaque.box({ x: b.minX + 5.1, y: 0.78, z: b.minZ + 0.42, w: 7.6, h: 0.14, d: 0.06, color: '#6b3a1c', rect: white, faces: ['south'] })
-  // String lights: little warm stars swagged across the ceiling.
-  for (let line = 0; line < 4; line++) {
-    const z0 = b.minZ + 2 + line * 2.4
-    for (let i = 0; i <= 18; i++) {
-      const u = i / 18, x = b.minX + 1 + u * (b.maxX - b.minX - 2)
-      const y = 3.55 - Math.sin(u * Math.PI) * 0.45
-      set.emissive.box({ x, y, z: z0, w: 0.09, h: 0.09, d: 0.09, color: '#ffe6a8', rect: white, emissive: true })
-    }
-  }
-  // The DJ table: a pale green top with an orange edge, the two-deck controller on it.
-  const dj = spec.booth || { x: 0, z: b.minZ + 3 }
-  set.opaque.box({ x: dj.x, y: 0.42, z: dj.z, w: 2.0, h: 0.84, d: 0.9, color: '#c96a2c', rect: white })
-  set.opaque.box({ x: dj.x, y: 0.86, z: dj.z, w: 2.04, h: 0.05, d: 0.94, color: '#b8d1a9', rect: white })
-  set.opaque.box({ x: dj.x, y: 0.93, z: dj.z, w: 1.5, h: 0.09, d: 0.6, color: '#151517', rect: white })
-  for (const dx of [-0.48, 0.48]) set.opaque.cylinder({ x: dj.x + dx, y: 0.99, z: dj.z + 0.04, r: 0.19, h: 0.03, seg: 16, color: '#2a2b2f' })
-  for (let i = 0; i < 8; i++) set.emissive.box({ x: dj.x - 0.14 + (i % 4) * 0.09, y: 0.985, z: dj.z - 0.12 + Math.floor(i / 4) * 0.12, w: 0.05, h: 0.01, d: 0.05, color: i % 3 ? '#e7e4dc' : '#3d7bff', rect: white, emissive: true })
-  colliders.push({ type: 'box', x: dj.x, z: dj.z, hx: 1.0, hz: 0.45, tag: 'dj-table' })
-  // A painted devil on the wall by the exit, and the bar along the east side.
-  set.emissive.box({ x: b.maxX - 0.45, y: 2.1, z: b.maxZ - 3, w: 0.04, h: 2.2, d: 1.1, color: '#e2552a', rect: white, emissive: true, faces: ['west'] })
-  set.opaque.box({ x: b.maxX - 1.2, y: 0.55, z: 0, w: 0.8, h: 1.1, d: 6, color: '#5a3018', rect: white })
-  set.opaque.box({ x: b.maxX - 1.2, y: 1.12, z: 0, w: 0.9, h: 0.05, d: 6.1, color: '#2a1a10', rect: white })
-  colliders.push({ type: 'box', x: b.maxX - 1.2, z: 0, hx: 0.45, hz: 3, tag: 'bar' })
+  furnishCasa(set, atlas, colliders, spec)
   doorway(set, atlas, b, '#5a3018')
   const group = meshesFrom(set, materials, 'interior:venue')
   return { group, colliders, triangles: set.triangleCount }

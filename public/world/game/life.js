@@ -229,16 +229,29 @@ export function coffeeContext() {
   return best && { x: best.x, z: best.z, radius, kind: 'coffee', key: 'E', label: 'COFFEE', prompt: `COFFEE · $${config().prices.coffee}`, target: best }
 }
 
-export function buyCoffee() {
-  if (!pay(config().prices.coffee, 'Coffee')) return false
+function refuel() {
   stamina.value = 1
   stamina.winded = false
-  wiredUntil = state.time + config().coffee.wiredSeconds
+  wiredUntil = Math.max(wiredUntil, state.time + config().coffee.wiredSeconds)
+}
+
+export function buyCoffee() {
+  if (!pay(config().prices.coffee, 'Coffee')) return false
+  refuel()
   profile.coffees++
   toast(`COFFEE · sprint is free for ${config().coffee.wiredSeconds} s`, 3.5)
   bus.emit('sfx', 'pickup')
   lifeEvent({ type: 'coffee', count: profile.coffees })
   touch(true)
+  return true
+}
+
+/** One of Marisol's. On the house once you have played her patio (dj-gig.js). */
+export function eatTaco(free) {
+  if (!free && !pay(config().prices.taco, 'Taco')) return false
+  refuel()
+  toast(`TACO · sprint is free for ${config().coffee.wiredSeconds} s`, 3.5)
+  bus.emit('sfx', 'pickup')
   return true
 }
 

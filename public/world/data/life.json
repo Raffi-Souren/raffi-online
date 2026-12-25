@@ -20,7 +20,7 @@
     "hustle": { "name": "Hustle", "grows": "Finishing gigs", "perk": "Opens bigger gigs", "xpPerGig": 25, "xpPerBest": 10 }
   },
 
-  "prices": { "coffee": 4, "valet": 20, "tapeTip": 25 },
+  "prices": { "coffee": 4, "taco": 3, "valet": 20, "tapeTip": 25 },
   "coffee": { "wiredSeconds": 60, "radius": 3.2 },
   "valet": { "vehicle": "compact", "label": "Your ride" },
 
