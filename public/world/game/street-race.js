@@ -6,6 +6,7 @@ import { animateVehicle, paintVehicle } from '../gen/vehicles.js'
 import { ROAD_Y } from '../gen/roads.js'
 import { player, spawnVehicle } from './player.js'
 import { bendCar, crash, repairBody, touchPoint } from './crashes.js'
+import { repairCar } from './car-damage.js'
 import { holdsCar, pushLight } from './light-rides.js'
 import { beaten } from './crumple-core.js'
 import { earn } from './life.js'
@@ -136,6 +137,7 @@ export function initStreetRaces({ scene, graph, vehicles, materials, atlas, coll
     setWaypoint(gate, 'GATE ' + (run.splits.length + 1) + '/' + gates.length, 'race')
   }
   function retire() {
+    delete car.raceProtection
     clearBeacon()
     for (const rival of rivals) rival.mesh.visible = false
     rivals = []
@@ -247,6 +249,9 @@ export function initStreetRaces({ scene, graph, vehicles, materials, atlas, coll
       if (previousPin.x === at.x && previousPin.z === at.z) previousPin = null
     }
     car = ride
+    // Same service as Retry, only once the grid is confirmed.
+    repairCar(car)
+    car.raceProtection = true
     mount(car, grid.player)
     run = startStreet(course, grid)
     rivals = fleet.slice(0, count)

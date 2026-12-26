@@ -2033,7 +2033,7 @@
         "temper": "clean",
         "lines": { "rub": ["Hey. New paint.", "I left you room!"], "pass": ["Catch you at the lights.", "Don’t wait up."], "beaten": ["Okay. That was clean."] },
         "paint": "#E16032",
-        "pace": 20,
+        "pace": 27,
         "prize": 22,
         "nodes": ["-560|-250", "-400|-250", "-260|-250", "-260|-380", "-100|-380"]
       },
@@ -2045,7 +2045,7 @@
         "lines": { "rub": ["That was the gap I closed.", "Rude."], "pass": ["This lane’s taken.", "Mirror, signal, bye."], "beaten": ["Fine. Which side did you go?"] },
         "goldLanes": { "1": 1, "4": -1, "7": 1 },
         "paint": "#B87BEB",
-        "pace": 22,
+        "pace": 28,
         "prize": 38,
         "nodes": ["220|300", "220|160", "220|20", "380|20", "380|160", "540|160", "540|300", "380|300", "220|300", "220|160"],
         "loop": true
@@ -2057,7 +2057,7 @@
         "temper": "rough",
         "lines": { "rub": ["There you are.", "Buys me a new door."], "pass": ["Lean on something, kid.", "Heavy car. Heavy foot."], "beaten": ["Good elbows. Respect."] },
         "paint": "#E6B323",
-        "pace": 30,
+        "pace": 38,
         "prize": 58,
         "nodes": ["-560|20", "-400|20", "-260|20", "-100|20", "60|20", "220|20", "220|-120", "220|-250", "220|-380", "60|-380", "-100|-380"]
       }

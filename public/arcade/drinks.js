@@ -1,16 +1,15 @@
 // What the bar serves. The page and the 3D room read this one list, so what
-// you order is what gets poured. Every name belongs to this block, and each
-// beer and wine goes with one machine on the floor.
+// you order is what gets poured. Keep the original IDs for carried glasses.
 export const DRINKS = [
-  { id: 'scrapheap-amber', name: 'Scrapheap Amber', short: 'Amber', kind: 'beer', style: 'Amber ale',
-    note: 'Toasty, with a little rust on the finish.', game: 'dockyard',
-    color: '#ff9a55', serve: 'tap', tap: 0, glass: 'pint', liquid: ['#7c2c08', '#e5842f'], foam: '#f7dfb7', head: .019, fizz: 20 },
-  { id: 'last-lap-lager', name: 'Last Lap Lager', short: 'Lager', kind: 'beer', style: 'Lager',
-    note: 'Cold, quick and gone by the second corner.', game: 'borough-gp',
-    color: '#ffc64d', serve: 'tap', tap: 1, glass: 'pint', liquid: ['#a55d0a', '#ffc043'], foam: '#fff2d6', head: .021, fizz: 34 },
-  { id: 'low-signal-haze', name: 'Low Signal Haze', short: 'Haze', kind: 'beer', style: 'Hazy pale ale',
-    note: 'Cloudy on purpose. Nothing is wrong with your set.', game: 'signal-lost',
-    color: '#8fdc9f', serve: 'tap', tap: 2, glass: 'pint', liquid: ['#b8752a', '#f4bd63'], foam: '#fff0cf', head: .018, fizz: 14 },
+  { id: 'scrapheap-amber', name: 'Dogfish Head 60 Minute IPA', short: 'Dogfish', kind: 'beer', style: 'India pale ale',
+    note: 'Citrus and pine, with a long hop finish.', game: 'dockyard',
+    color: '#ff9a55', serve: 'tap', tap: 0, glass: 'pint', liquid: ['#863b09', '#efa230'], foam: '#fff1d0', head: .019, fizz: 24 },
+  { id: 'low-signal-haze', name: 'Guinness Draught', short: 'Guinness', kind: 'beer', style: 'Irish stout',
+    note: 'Roasted barley under a creamy head.', game: 'signal-lost',
+    color: '#ffd481', serve: 'tap', tap: 1, glass: 'pint', liquid: ['#100605', '#38160d'], foam: '#f6e2b9', head: .021, fizz: 4 },
+  { id: 'last-lap-lager', name: 'Peroni Nastro Azzurro', short: 'Peroni', kind: 'beer', style: 'Italian lager',
+    note: 'Pale gold with a crisp, dry finish.', game: 'borough-gp',
+    color: '#8fdc9f', serve: 'tap', tap: 2, glass: 'pint', liquid: ['#ae680c', '#ffce51'], foam: '#fff8e7', head: .017, fizz: 34 },
   { id: 'test-pressing', name: 'Test Pressing', short: 'Red', kind: 'wine', style: 'Red wine',
     note: 'Only a few were made. Hold it by the edges.', game: 'dead-wax',
     color: '#f0637c', serve: 'bottle', glass: 'wine', liquid: ['#1c0208', '#7c0e26'], foam: '#c34a62', head: 0, fizz: 0,

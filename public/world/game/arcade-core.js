@@ -1,6 +1,6 @@
 /** The coordinates mark the walking space in front of each cabinet. */
 export const ARCADE = [
-  { id: 'borough-gp', name: 'Borough Grand Prix', street: 'Crib Garage', x: -459.5, z: -152.4, description: 'Race Tess for a record or drift through the Five Borough Cup.', color: '#61e4ee' },
+  { id: 'borough-gp', name: 'Borough Grand Prix', street: 'Crib Garage', x: -459.5, z: -152.4, description: 'Six karts, five boroughs. Drift for a boost or race Tess for a record.', color: '#61e4ee' },
   { id: 'overtime', name: 'Overtime', street: 'Willow Place', x: -444, z: -152.4, description: 'Boost past the keeper in a rooftop car soccer match.', color: '#7eacff' },
   { id: 'block-party-brawl', name: 'Block Party Brawl', street: 'Brownstone Row', x: -432, z: -152.4, description: 'Fight eight rivals across five blocks to win back the sound system.', color: '#ffbd54' },
   { id: 'dockyard', name: 'Super Mash Bros', street: 'Willow Place East', x: -418, z: -152.4, description: 'Launch both DJs off the roof. Bring your own mix.', color: '#ff9068' },

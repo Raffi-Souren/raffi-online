@@ -5,7 +5,7 @@ import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Pause, Volume2, Volu
 import { useTouchControls } from "@/components/ui/useTouchControls"
 import { readGameStorage, writeGameStorage } from "@/lib/game-utils"
 import { advanceBout, advanceStoop, boutResult, createBout, createStoop, rivalFor, stepStoop, stoopFinishFrame, STOOP_FINISH_FRAMES, STOOP_IDLE, STOOP_CAST, STOOP_LADDER, type StoopInput } from "@/lib/stoop-fighter-engine"
-import { createStoopScene, loadStoopPictures, type StoopPictures, VENUES } from "@/lib/stoop-fighter-scene"
+import { createStoopScene, loadStoopPictures, stoopScore, type StoopPictures, VENUES } from "@/lib/stoop-fighter-scene"
 import { fetchStoopFile } from "@/lib/stoop-fighter-model"
 import { createRingView } from "@/lib/stoop-ring"
 import { createStoopSound } from "@/lib/stoop-sound"
@@ -33,6 +33,24 @@ type Props = {
   bout?: { seed: number; onDone: (won: boolean) => void }
 }
 
+function Health({ name, value }: { name: string; value: ReturnType<typeof stoopScore>["player"] }) {
+  const { hp, worn, wins } = value
+  return <div className={styles.side}>
+    <div className={styles.rail} role="meter" aria-label={name + " health"}
+      aria-valuemin={0} aria-valuemax={100} aria-valuenow={hp}>
+      <i style={{ width: worn + "%" }} />
+      <b style={{ width: hp + "%" }} data-low={hp <= 25} />
+    </div>
+    <div className={styles.plate}>
+      <strong>{name}</strong>
+      <span>{hp}%</span>
+      <span className={styles.rounds} role="img" aria-label={name + " rounds won: " + wins}>
+        <i data-won={wins >= 1}/><i data-won={wins >= 2}/>
+      </span>
+    </div>
+  </div>
+}
+
 export default function StoopFighter({ active = true, onClose, bout }: Props) {
   const touch = useTouchControls()
   const canvas = useRef<HTMLCanvasElement>(null)
@@ -46,6 +64,7 @@ export default function StoopFighter({ active = true, onClose, bout }: Props) {
   const [retry, setRetry] = useState(0)
   const primary = useRef<HTMLButtonElement>(null)
   const [match, setMatch] = useState(() => bout ? createBout(bout.seed) : createStoop())
+  const [score, setScore] = useState(() => stoopScore(match))
   const { pick, rival: opponent, stage: venue } = match
   const pairing = [fallback, pick, opponent, venue].join("-")
   const arriving = painted !== pairing
@@ -142,9 +161,15 @@ export default function StoopFighter({ active = true, onClose, bout }: Props) {
   useEffect(() => {
     if (!active || !canvas.current || (fallback ? !pair : !view.current)) return
     const overlay = createStoopScene(canvas.current, pair)
+    let lastScore: ReturnType<typeof stoopScore> | undefined
     function draw(state = match) {
       const ring = view.current
       const facing = panel === "ready"
+      if (!facing) {
+        const next = stoopScore(state, lastScore)
+        if (next !== lastScore) setScore(next)
+        lastScore = next
+      }
       const projection = ring ? { impact: ring.paint(state,facing) } : undefined
       overlay(state, facing && bout ? "bout" : facing, projection)
       if (!ring || ring.ready(state)) setPainted(pairing)
@@ -315,6 +340,14 @@ export default function StoopFighter({ active = true, onClose, bout }: Props) {
       <canvas ref={canvas} tabIndex={-1} width={1280} height={720} aria-label={panel === "ready" && !bout
         ? `${player.name} · Arcade ladder: ${STOOP_LADDER.map((_,i)=>STOOP_CAST[rivalFor(match.pick,i)].name).join(", ")}`
         : `${player.name} versus ${rival.name}`}/>
+      {panel !== "ready" && !arriving && <div className={styles.score} role="group" aria-label="Fight score">
+        <Health name={player.name} value={score.player}/>
+        <div className={styles.clock} data-urgent={score.seconds <= 10}>
+          <span role="timer" aria-label="Seconds remaining">{score.seconds}</span>
+          <small>R{score.round}</small>
+        </div>
+        <Health name={rival.name} value={score.cpu}/>
+      </div>}
       {arriving && (failed
         ? <button className={styles.retry} onClick={() => setRetry(n => n + 1)}>Retry loading fighters</button>
         : <div className={styles.arriving} role="status">Fighters stepping up…</div>)}

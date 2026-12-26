@@ -5,6 +5,11 @@ import { trafficBodiesOverlap, trafficNetwork, trafficPath, trafficPose } from '
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n))
 const GRID = 26
 const PASS = 3.6
+// Pull away hard but leave the stock tourer room to win the launch.
+// The faster straights need an earlier lift for a square city corner.
+const ACCEL = 8.25
+const BRAKING = 8
+const TURN_SPEED = 8
 // Half a car and a coat of paint, kept between the rival and the kerb.
 const SKIRT = 1
 /**
@@ -199,7 +204,7 @@ function raceRival(run, r, dt, blocked, car) {
   const peak = r.targetSpeed * (1 + tow) * r.pace
   const leg = course.legs[r.splits.length - 1]
   const corner = leg && leg.end > r.distance && turning(course.gates[r.splits.length - 1])
-  let target = corner ? 9 : turning(gate) ? Math.min(peak, Math.sqrt(81 + 22 * gap)) : peak
+  let target = corner ? TURN_SPEED : turning(gate) ? Math.min(peak, Math.sqrt(TURN_SPEED ** 2 + 2 * BRAKING * gap)) : peak
   if (r.pace <= 0) target = 0
   const near = (offset, apartFromYou = false) => {
     for (const a of [5, 11, 17]) {
@@ -213,12 +218,17 @@ function raceRival(run, r, dt, blocked, car) {
   const verge = corner ? .6 : Math.max(.6, course.gates[r.splits.length].halfWidth - PASS / 2 - SKIRT)
   // You are not in the way of someone who is coming over on you.
   const shut = near(lane, r.leaning)
-  const catching = shut && (!shut.pack || shut.speed + .5 < target)
+  // A player pulling away in the same lane isn't a parked obstacle.
+  // Compare forward speeds so oncoming cars still force evasive action.
+  const following = shut?.racer ? (car.speed || 0) * Math.cos(car.yaw - r.yaw) : 0
+  const catching = shut && (shut.pack ? shut.speed + .5 < target : following < target)
   r.lane = (!corner || r.speed < 2) && catching && !near(PASS - lane) &&
     !blocked(streetPose(course, r.distance, PASS - lane)) ? PASS - lane : lane
-  // Match the pace of a car in the pack until a passing lane opens.
+  // Keep the grid's eight-metre spacing until a passing lane opens.
   if (shut && r.lane === lane) {
-    const pace = shut.pack ? shut.speed + clamp((shut.distance - r.distance - 9) * .75, -5, 3) : 6
+    const pace = shut.pack
+      ? shut.speed + clamp((shut.distance - r.distance - 8) * .75, -5, 3)
+      : Math.max(6, following)
     target = Math.min(target, Math.max(0, pace))
   }
   // There is no steering out of a slide until it has scrubbed off.
@@ -241,7 +251,7 @@ function raceRival(run, r, dt, blocked, car) {
     }
   }
   if (r.leaning && (Math.abs(r.distance - run.distance) > 4 || run.elapsed <= r.grudgeAt)) { r.leaning = false; r.lane = r.offset > PASS / 2 ? PASS : 0 }
-  const speed = r.speed + clamp(target - r.speed, -12 * dt, 7.5 * dt)
+  const speed = r.speed + clamp(target - r.speed, -12 * dt, ACCEL * dt)
   const distance = r.distance + speed * dt
   const offset = clamp(r.offset + r.slide * dt + clamp(r.lane - r.offset, -rate * dt, rate * dt), -verge, PASS + verge)
   const pose = streetPose(course, distance, offset)

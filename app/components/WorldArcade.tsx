@@ -44,6 +44,7 @@ interface WorldArcadeProps {
   /** Your glass and your count at the bar, kept while a game is on. */
   tab: MutableRefObject<BarTab>
   onPlay: (id: ArcadeId) => void
+  fromFloor: boolean
   /** Tess's challenge from the city, when the race was asked for there. */
   raceChallenge?: SprintChallenge | null
   onRaceResult?: (result: SprintResult) => void
@@ -52,7 +53,7 @@ interface WorldArcadeProps {
   exitLabel?: string
 }
 
-export default function WorldArcade({ active, entry, game, tab, onPlay, raceChallenge = null, onRaceResult, onExit, exitLabel }: WorldArcadeProps) {
+export default function WorldArcade({ active, entry, game, tab, onPlay, fromFloor, raceChallenge = null, onRaceResult, onExit, exitLabel }: WorldArcadeProps) {
   const surface = useRef<HTMLDivElement>(null)
   useEffect(() => {
     surface.current?.focus({ preventScroll: true })
@@ -64,7 +65,7 @@ export default function WorldArcade({ active, entry, game, tab, onPlay, raceChal
       display: "flex", flexDirection: "column", flex: "1 1 auto", minHeight: 0,
       position: "relative", overflowY: "auto", outline: "none", background: "#10171d", color: "#f9f2df",
     }}>
-      {game === "borough-gp" ? <Kart challenge={raceChallenge} onResult={onRaceResult} onExit={onExit} exitLabel={exitLabel} /> : Game ? <Game /> : (
+      {game === "borough-gp" ? <Kart fromFloor={fromFloor} challenge={raceChallenge} onResult={onRaceResult} onExit={onExit} exitLabel={exitLabel} /> : Game ? <Game /> : (
         <ArcadeFloor active={active} entry={entry} tab={tab} onPlay={onPlay} />
       )}
     </div>

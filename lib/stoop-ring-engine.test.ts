@@ -1,4 +1,4 @@
-import { loadStoopPictures } from "./stoop-fighter-scene"
+import { loadStoopPictures, stoopScore } from "./stoop-fighter-scene"
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import * as THREE from "three"
@@ -7,7 +7,7 @@ import { gunzipSync } from "node:zlib"
 import { readStoopFile, STOOP_FILES, type StoopFile } from "./stoop-fighter-file"
 import { keepStoopFile } from "./stoop-fighter-model"
 import { createRing as buildRing } from "./stoop-ring"
-import { createStoop, stepStoop, stoopFinishFrame, STOOP_CAST, STOOP_IDLE, STOOP_RIVALS } from "./stoop-fighter-engine"
+import { STOOP_FINISH_FRAMES, advanceStoop, createStoop, stepStoop, stoopFinishFrame, STOOP_CAST, STOOP_IDLE, STOOP_RIVALS } from "./stoop-fighter-engine"
 
 // The same files the browser downloads.
 const files = new Map<number, StoopFile>()
@@ -315,4 +315,38 @@ test("the illustrated bell waits for both pictures and ignores abandoned selecti
   } finally {
     globalThis.Image = previous
   }
+})
+
+test("the HTML score stays current without a canvas and doesn't follow later mutations", () => {
+  const s = createStoop()
+  const opening = stoopScore(s)
+  assert.deepEqual(opening, {
+    player: { hp: 100, worn: 100, wins: 0 }, cpu: { hp: 100, worn: 100, wins: 0 },
+    seconds: 60, round: 1,
+  })
+  for (let i=0; i<150; i++) stepStoop(s,STOOP_IDLE,STOOP_IDLE)
+  assert.equal(stoopScore(s).seconds,59)
+  s.player.x = 280
+  s.cpu.x = 360
+  s.cpu.hp = s.cpu.worn = 14
+  for (let i=0; i<7; i++) stepStoop(s,{ ...STOOP_IDLE, punch:true },STOOP_IDLE)
+  const hit = stoopScore(s)
+  assert.equal(hit.player.hp,100)
+  assert.equal(hit.cpu.hp,s.cpu.hp)
+  assert.ok(hit.cpu.hp < hit.cpu.worn)
+  assert.equal(opening.cpu.hp,100)
+  assert.equal(opening.seconds,60)
+  assert.equal(stoopScore(s,hit),hit)
+  // The jab leaves the opponent within kick range.
+  for (let i=0; !s.winner && i<90; i++) stepStoop(s,{ ...STOOP_IDLE, kick:true },STOOP_IDLE)
+  const end = stoopScore(stoopFinishFrame(s,STOOP_FINISH_FRAMES))
+  assert.equal(end.player.wins,1)
+  assert.equal(end.cpu.hp,0)
+  assert.equal(end.cpu.worn,0)
+  advanceStoop(s)
+  const again = stoopScore(s)
+  assert.equal(again.round,2)
+  assert.equal(again.seconds,60)
+  assert.equal(again.cpu.hp,100)
+  assert.equal(again.player.wins,1)
 })

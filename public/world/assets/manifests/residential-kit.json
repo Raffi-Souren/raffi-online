@@ -33,7 +33,7 @@
     {
       "path": "data/world.json",
       "bytes": 56438,
-      "sha256": "27e84c7db08c2de137f6e4cd5ef0e8c8fa11d6e47e836d5dad221d24ab67ecdc"
+      "sha256": "b4ef78dd7bd33001bd77a4db869baa42b264250787a31351a70f9da5cea1387b"
     },
     {
       "path": "data/blocks.json",
