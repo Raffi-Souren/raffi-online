@@ -402,6 +402,43 @@ export function stepMix(mix, beat) {
   return null
 }
 
+// ------------------------------------------------------------ Bea’s beat desk ---
+
+export const CUT_DRUMS = ['kick', 'snare', 'hat']
+export const CUT_KEY = 'raffi-world:booth-cut:v1'
+
+/** One local pressing, separate from both the campaign save and the player's crate. */
+export function readCut(raw) {
+  let saved
+  try { if (typeof raw === 'string' && raw.length <= 256) saved = JSON.parse(raw) } catch {}
+  const bass = saved?.bass
+  if (!Array.isArray(bass) || bass.length !== 4 || !bass.every(n => Number.isInteger(n) && n >= 0 && n < 4) ||
+      !CUT_DRUMS.every(key => typeof saved[key] === 'string' && /^[01]{8}$/.test(saved[key]))) {
+    return { bass: [0, 1, 2, 3], kick: '10000100', snare: '00100010', hat: '11111111' }
+  }
+  return { bass, kick: saved.kick, snare: saved.snare, hat: saved.hat }
+}
+
+export const cutStep = beat => beat < 0 ? -1 : Math.floor(beat * 2) % 8
+
+/** Reorder whole beats within each bar so the bass keeps Ray's timing and chord changes. */
+export function cutLoop(cut, index, answer) {
+  if (index === 0) {
+    const bass = partLoop(0)
+    return [0, 4, 8, 12].flatMap(bar => cut.bass.flatMap((source, slot) => bass
+      .filter(note => Math.floor(note.beat) === bar + source)
+      .map(note => ({ ...note, beat: note.beat - source + slot }))))
+  }
+  if (index !== 2) return partLoop(index, answer)
+  const drums = []
+  for (let step = 0; step < LOOP.beats * 2; step++) {
+    for (const part of CUT_DRUMS) {
+      if (cut[part][step % 8] === '1') drums.push({ beat: step / 2, part, gain: part === 'hat' && step % 2 ? 0.4 : 0.8, hz: [null] })
+    }
+  }
+  return drums
+}
+
 // ----------------------------------------------------- what you take home ---
 
 export const CRATE_KEY = 'raffi-world:crate:v1'

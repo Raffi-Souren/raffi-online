@@ -5,6 +5,7 @@
  */
 import { loopBeat, playSfx, setLoopLevel, setLoopPart, startDrone } from '../engine/audio.js'
 import { B_SIDES, createMix, createTuner, DIG_INSTRUMENTS, dropMix, HOLD, instrumentsFor, PART_NAMES, partLoop, REEDS, stepMix, stepTuner, toggleMix, TRUE_WITHIN, tunerGreeting, wobble } from './dig-core.js'
+import { beatDesk } from './dig-desk.js'
 import { lensAt, panelButton, panelStick } from './panel.js'
 import { digPanel, el, fill, lines } from './dig-kit.js'
 
@@ -122,11 +123,14 @@ export function openBooth(crate, flip, done) {
   const panel = shown = digPanel({
     id: 'dig-booth', place: 'B-SIDE RECORDS · THE BOOTH', title: 'Flip it over', exit: 'Leave', done,
     onKey(event, down) {
+      if (sampler.key(event, down)) return true
       const part = FADERS[event.code]
       if (part === undefined) return false
       if (down && !event.repeat) turn(part)
       return true
     },
+    onPad: (name, down) => sampler.move(name, down),
+    update: () => sampler.update(loopBeat()),
     onClose: () => { shown = null },
   })
   const desk = el('div', 'mixer booth', '<div class="mixer-faders"></div>')
@@ -149,6 +153,8 @@ export function openBooth(crate, flip, done) {
   PART_NAMES.forEach((_, part) => play(part))
   paint()
   panel.say(crate.sides.length ? say.listen : say.none)
+  const sampler = beatDesk(panel, desk, () => instrumentsFor(flips, DIG_INSTRUMENTS))
+  sampler.entrance()
 }
 
 // -------------------------------------------------------------------- Bea ---
@@ -165,12 +171,14 @@ export function openMix(stop, done) {
   const panel = shown = digPanel({
     id: 'dig-mix', place: 'B-SIDE RECORDS · BEA', title: 'All six', done,
     onKey(event, down) {
+      if (sampler.key(event, down)) return true
       const part = FADERS[event.code]
       if (part === undefined) return false
       if (down && !event.repeat) push(part)
       return true
     },
     onPad(name, down) {
+      if (mix.done) return sampler.move(name, down)
       if (!down || mix.step === 'ready' || mix.step === 'party') return false
       if (name === 'left' || name === 'right') { at = (at + (name === 'left' ? 5 : 1)) % 6; faders[at].focus(); return true }
       return false
@@ -183,6 +191,10 @@ export function openMix(stop, done) {
   const faders = PART_NAMES.map((name, part) => panelButton({ html: `<i></i><b>${name.split(' ').at(-1)}</b><small>${name.split(' ').slice(0, -1).join(' ')}</small>`, label: name, pressed: false, onPress: () => push(part) }))
   desk.firstChild.append(...faders)
   panel.stage.append(desk)
+  const sampler = beatDesk(panel, desk, () => DIG_INSTRUMENTS, {
+    id: 'dig-take', label: 'Hear it at the club', primary: true,
+    onPress: () => panel.answer({ mix: true, clean: landed.onTheOne, tries: 1 }),
+  })
   const counts = [...desk.querySelectorAll('.mixer-count i')]
   // Everyone is playing from the start. A fader only decides who you hear, so they always come in together.
   PART_NAMES.forEach((_, part) => { setLoopPart(part, partLoop(part, stop?.answer)); setLoopLevel(part, 0) })
@@ -211,6 +223,7 @@ export function openMix(stop, done) {
   }
   function update() {
     const beat = loopBeat()
+    if (mix.done) sampler.update(beat)
     counts.forEach((light, i) => light.classList.toggle('on', Math.floor(((beat % 4) + 4) % 4) === i))
     const event = stepMix(mix, beat)
     if (event === 'ready') {
@@ -218,7 +231,7 @@ export function openMix(stop, done) {
       panel.buttons([{ id: 'mix-drop', label: 'Everybody back in', primary: true, onPress: drop }]) ['mix-drop'].focus()
     } else if (event === 'done') {
       panel.say(say.won)
-      panel.buttons([{ id: 'dig-take', label: 'Hear it at the club', primary: true, onPress: () => panel.answer({ mix: true, clean: landed.onTheOne, tries: 1 }) }])
+      sampler.entrance()['dig-take'].focus({ preventScroll: true })
     }
   }
 }

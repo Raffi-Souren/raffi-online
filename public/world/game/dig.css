@@ -224,3 +224,56 @@
   .dig:has(.crate) .panel-buttons button { flex-basis: 0; font-size: 13px; }
   .dig:has(.crate) .panel-buttons :is(#crate-prev, #crate-next) { flex-basis: 48px; }
 }
+
+/* The same four chops and eight steps at the counter and in the booth. */
+.dig:is(#dig-mix, #dig-booth) .panel-stage { min-height: 0; }
+.dig:is(#dig-mix, #dig-booth) .panel-buttons button { padding-inline: 6px; font-weight: 700; }
+.beat-desk {
+  position: absolute; inset: 0; margin: auto; max-width: 600px; max-height: 476px;
+  display: grid; grid-template-rows: auto 1.1fr .92fr 2fr; gap: clamp(4px, 2cqh, 12px);
+  padding: clamp(5px, 3cqh, 16px); border: 1px solid #526175; border-radius: 14px;
+  background: linear-gradient(150deg, #35475a, #152031 80%); box-shadow: inset 0 2px #fff2, 0 8px 24px #0005;
+}
+.cut-label { display: flex; justify-content: space-between; color: #c8d5e2; font: 700 clamp(11px, 3cqw, 14px)/1.1 ui-monospace, monospace; letter-spacing: .05em; }
+.cut-label b { color: #8dead4; }
+.beat-desk > :is(.cut-slices, .cut-grid, .cut-bank) { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(4px, 1.5cqh, 9px); }
+.beat-desk > .cut-bank { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.panel .beat-desk button {
+  min-width: 0; min-height: 0; padding: 3px; color: #d6e0eb; background: #263547;
+  font-size: clamp(14px, 3.6cqw, 18px); line-height: 1; border: 1px solid #51627a; box-shadow: inset 0 1px #fff2, 0 2px 0 #080f1d;
+  display: grid; place-items: center; align-content: center; gap: clamp(3px, 1.6cqh, 8px);
+}
+.panel .cut-slices button { background: #102e33; border-color: #477478; color: #87e7cf; }
+.cut-slices svg { width: 86%; height: clamp(11px, 9cqh, 42px); }
+.cut-bank button:nth-child(1), .cut-grid[data-voice="kick"] { --pad: #ff9678; }
+.cut-bank button:nth-child(2), .cut-grid[data-voice="snare"] { --pad: #fbd071; }
+.cut-bank button:nth-child(3), .cut-grid[data-voice="hat"] { --pad: #a1cdff; }
+.panel .beat-desk button[aria-pressed="true"] { background: var(--pad); color: #162033; border-color: #fffa; }
+.cut-bank span { display: flex; gap: 2px; width: 80%; }
+.cut-bank i { height: 5px; flex: 1; background: currentColor; opacity: .2; }
+.cut-bank .lit { opacity: 1; }
+.cut-grid button b { font-size: clamp(15px, 5cqh, 22px); }
+.cut-grid i { width: 36%; height: 4px; background: currentColor; opacity: .25; border-radius: 3px; }
+.panel .beat-desk button:focus-visible { outline-width: 2px; outline-offset: 0; }
+.panel .beat-desk button.playing { border-color: #afffed; box-shadow: inset 0 -4px 0 #96f5df, 0 2px 0 #080f1d; }
+.cut-grid .playing i { opacity: 1; }
+@container (max-height: 240px) {
+  .beat-desk { grid-template-rows: 1fr 1fr 2fr; }
+  .beat-desk .cut-label { display: none; }
+  .panel .beat-desk button { gap: 3px; }
+  .cut-slices svg { height: 11px; }
+}
+@media (max-height: 430px) {
+  .panel.dig:is(#dig-mix, #dig-booth) { padding-block: calc(5px + var(--safe-t)) calc(5px + var(--safe-b)); gap: 6px; }
+  .dig:is(#dig-mix, #dig-booth) footer { gap: 4px; }
+  .dig:is(#dig-mix, #dig-booth) .panel-say { min-height: 0; }
+}
+/* Keep the three-by-two deck when the footer appears in a narrow window. */
+@container (max-width: 360px) {
+  .mixer-faders { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .mixer-faders small { min-height: 0; }
+  .mixer-faders i { width: 32%; max-height: 19cqh; margin-bottom: 5px; }
+  .mixer-faders button[aria-pressed="true"] i { transform: translateY(-4cqh); }
+  .panel .mixer-faders button { padding-bottom: 5px; }
+  .mixer { gap: 6px; }
+}
