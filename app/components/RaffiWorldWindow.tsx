@@ -613,7 +613,7 @@ export default function RaffiWorldWindow({ isOpen, onClose, onOpenShelf, cheatRe
         )}
       </div>
       {arcade && (
-        <WorldArcade entry={entry} active={isOpen && active} game={arcade} tab={barTab} onPlay={playArcade} raceChallenge={raceChallenge} onRaceResult={sendRaceResult} onExit={back} exitLabel={toFloor ? "Back to the arcade" : undefined} />
+        <WorldArcade entry={entry} active={isOpen && active} game={arcade} tab={barTab} onPlay={playArcade} fromFloor={toFloor} raceChallenge={raceChallenge} onRaceResult={sendRaceResult} onExit={back} exitLabel={toFloor ? "Back to the arcade" : undefined} />
       )}
       {questOpen && (
         <div

@@ -14,9 +14,9 @@
       "path": "arcade/drinks.js",
       "author": "Original Willow Place artwork",
       "license": "MIT",
-      "notes": "Original drinks, names and tasting notes for the Willow Place counter.",
-      "bytes": 3987,
-      "sha256": "ee32ea67a53bac19e7ad83d71d34eac43bb7cff5d165c9cb410008e51ae412a3"
+      "notes": "Willow Place pours and tasting notes. Beer names identify the drinks on tap and belong to their respective owners.",
+      "bytes": 3947,
+      "sha256": "3f5a6d313e85841da30a3b71e25815a1a2cf2a29dbe4a93a7de9eb1ce7c80645"
     },
     {
       "path": "arcade/kit/RoundedBoxGeometry.js",

@@ -31,6 +31,14 @@ export const CHANGE_KINDS: Record<ChangeKind, { mark: string; label: string }> =
 
 export const CHANGELOG: readonly ChangeDay[] = [
   {
+    date: "2026-12-26",
+    changes: [
+      { kind: "tweak", text: "East River rivals run faster. Start with a fresh engine and keep driving through hard hits all the way to the flag.", open: "world" },
+      { kind: "fix", text: "Both fighters’ health bars and the clock stay in sight on phones, including when you play Stoop Fighter from Mash.", open: "world" },
+      { kind: "tweak", text: "Borough Grand Prix opens on the Five Borough Cup. Willow Place now pours Dogfish Head 60 Minute IPA, Guinness Draught and Peroni Nastro Azzurro.", open: "world" },
+    ],
+  },
+  {
     date: "2026-12-25",
     changes: [
       { kind: "fix", text: "The bell waits for both fighters, even on a slow connection. Win downstairs and you get room to land on the roof with your sound settings intact.", open: "world" },

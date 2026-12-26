@@ -347,3 +347,16 @@ test('all six control decks have a flat, empty corner for a glass', () => {
     }
   }
 })
+
+test('the tap board, orders and carried pints use the same three beers in tap order', () => {
+  const taps = DRINKS.filter(d => d.serve === 'tap')
+  assert.deepEqual(taps.map(d => d.name), ['Dogfish Head 60 Minute IPA', 'Guinness Draught', 'Peroni Nastro Azzurro'])
+  assert.deepEqual(taps.map(d => d.short), ['Dogfish', 'Guinness', 'Peroni'])
+  for (const [index, drink] of taps.entries()) {
+    assert.equal(drink.tap, index)
+    assert.equal(pourFor(drink.id), drink)
+    assert.equal(drinkById(readGlass({ id: drink.id }).id).name, drink.name)
+  }
+  assert.equal(drinkById('last-lap-lager').name, 'Peroni Nastro Azzurro')
+  assert.ok(taps[1].head > taps[2].head && taps[1].fizz < taps[2].fizz)
+})

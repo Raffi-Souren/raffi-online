@@ -1183,6 +1183,12 @@ export interface SprintChallenge {
   crate: string[]
 }
 
+// The arcade also asks for Tess’s crate, which can arrive before the game mounts.
+// Only a direct phone or street challenge should open the sprint over the Cup.
+export function initialKartMode(challenge: SprintChallenge | null, fromFloor: boolean) {
+  return challenge && (challenge.start || !fromFloor) ? "sprint" : "cup"
+}
+
 export function validateSprintChallenge(raw: unknown): SprintChallenge | null {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null
   const value = raw as Record<string, unknown>

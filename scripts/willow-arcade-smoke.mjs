@@ -164,7 +164,7 @@ try {
     await page.goto(base + "/?app=world&arcade=1&tier=performance", { waitUntil: "domcontentloaded" })
     const world = page.locator('[data-window-id="world"][role="dialog"]')
     await world.getByRole("button", { name: "Bar", exact: true }).click()
-    await world.getByRole("button", { name: /^Order Low Signal Haze/ }).click()
+    await world.getByRole("button", { name: /^Order Guinness Draught/ }).click()
     await world.getByText("Coming right up.").waitFor()
     await page.screenshot({ path: out + "/pour.png" })
     await world.getByRole("button", { name: "Take a sip", exact: true }).click()

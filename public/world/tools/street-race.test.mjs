@@ -394,6 +394,40 @@ async function trials(t, available = () => true) {
   return { hicks, initHicks, args, car, panel, player, records, key, before }
 }
 
+test('East River keeps the engine pulling after repeated hard hits, then returns the car to street rules', async t => {
+  const { hicks, car, args } = await trials(t)
+  const { state } = await import('../engine/state.js')
+  const { debugCrashCar } = await import('../game/car-damage.js')
+  const { damagePerformance } = await import('../game/car-damage-core.js')
+  const { initCrashes, crash } = await import('../game/crashes.js')
+  initCrashes(args)
+  const time = state.time
+  t.after(() => { state.time = time })
+  for (const entry of [hicks.streets.list()[2], hicks.streets.events()[0]]) {
+    car.damage = .85
+    assert.ok(entry.start())
+    car.pedal = 1
+    hicks.update(dt)
+    const rival = hicks.streets.rivalCar()
+    for (let i = 0; i < 6; i++) {
+      state.time += 1
+      debugCrashCar(40)
+      hicks.update(dt)
+    }
+    assert.equal(hicks.streets.snapshot().stage, 'racing', 'the engine survives six head-on impacts')
+    assert.ok(car.damage > 0 && car.damage <= .45)
+    assert.ok(damagePerformance(car.damage).topSpeed > .9)
+    assert.ok(damagePerformance(car.damage).accel > .9)
+    const blow = crash(rival, car.mesh, { point: { x: car.x, z: car.z }, normal: { x: 0, z: 1 }, closing: 42, by: 'rival' })
+    assert.ok(blow && car.loose > 0, 'a rival can still shove you')
+    assert.ok(car.damage <= .45, 'the shunt cannot strand you either')
+    hicks.clear()
+    state.time += 1
+    debugCrashCar(40)
+    assert.equal(car.damage, 1, 'normal crash damage once you leave')
+  }
+})
+
 test('result buttons retry the wreck and leave the race independently of the garage shortcut', async t => {
   const { hicks, car, panel } = await trials(t)
   hicks.streets.list()[2].start()

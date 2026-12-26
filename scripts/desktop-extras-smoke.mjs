@@ -491,6 +491,17 @@ try {
       assert.equal(await roster.getByRole("button").count(), 12)
       await tap("Stripes")
       const bout = world.locator("[data-stoop-phase]")
+      const bars = bout.getByRole("meter")
+      async function checkScore(left, right) {
+        assert.equal(await bars.count(), 2)
+        for (const name of [left, right]) {
+          const meter = bout.getByRole("meter", { name: name + " health", exact: true })
+          assert.ok(await meter.isVisible(), name + " health missing")
+          const box = await meter.boundingBox()
+          assert.ok(box.width >= 100 && box.height >= 9, name + " health too small")
+        }
+        assert.ok(await bout.getByRole("timer").isVisible(), "missing clock")
+      }
       assert.equal(await bout.getAttribute("data-pick"), "Stripes")
       await bout.getByLabel("Stripes · Arcade ladder: Vega, Knox, Jet, Circuit", { exact: true }).waitFor()
       // Fighters arrive one file each. The bell waits until both have.
@@ -506,6 +517,7 @@ try {
       const fightView = await world.locator("[data-stoop-phase]").getAttribute("data-view")
       assert.match(fightView, /^(3d|illustrated)$/)
       check("phone arcade: Stoop Fighter rendering in " + fightView)
+      await checkScore("Roar", "Vega")
       await tap("Punch")
       await capture("stoop")
       await tap("Pause fight")
@@ -514,6 +526,10 @@ try {
       check("phone arcade: stop the red crank, throw a punch, leave both extras and restore the launcher focus")
 
       await tap("Play Borough Grand Prix")
+      await world.locator('[data-game="borough-gp"][data-mode="cup"][data-round="1"][data-phase="ready"]').waitFor()
+      await button("Start race").tap({ trial: true })
+      await capture("cup-menu")
+      await tap("Waterfront sprint against Tess")
       await tap("Five Borough Cup")
       await tap("Start race")
       await world.locator('[data-game="borough-gp"][data-mode="cup"][data-round="1"][data-phase="racing"]').waitFor()
@@ -558,6 +574,18 @@ try {
       // after falling off the roof. Fall by walking off, fight the real round.
       await tap("Play Stoop Fighter")
       await roster.waitFor()
+      assert.equal(await bars.count(), 0, "keep health off the face-off")
+      await tap("Fight")
+      await world.locator('[data-stoop-phase="fight"]').waitFor()
+      // Reproduce the phone report: the transparent effects canvas is invisible.
+      const effects = bout.getByLabel("Sonny Wax versus Tempo Lin", { exact: true })
+      if (await bout.getAttribute("data-view") === "3d") await effects.evaluate(canvas => { canvas.style.visibility = "hidden" })
+      await checkScore("Sonny Wax", "Tempo Lin")
+      await capture("stoop-mash-health")
+      await effects.evaluate(canvas => { canvas.style.visibility = "" })
+      await bout.locator('[role="meter"]:not([aria-valuenow="100"])').first().waitFor()
+      await tap("Pause fight")
+      await checkScore("Sonny Wax", "Tempo Lin")
       await tap("Leave fight")
       await world.locator('button[aria-label="Play Stoop Fighter"]:focus').waitFor()
       await capture("mash-menu")
@@ -582,6 +610,7 @@ try {
         await page.keyboard.press("k", { delay: 60 })
         await page.keyboard.press("j", { delay: 60 })
       }
+      assert.equal(await bars.count(), 2)
       await capture("stoop-settled")
       if (await climb.count()) {
         await climb.tap()
@@ -643,6 +672,8 @@ try {
       release()
       assert.ok((await response).ok(), "Tempo’s illustrated sheet must load")
       await world.locator('[data-view="illustrated"][data-fighters="ready"][data-stoop-phase="fight"]').waitFor()
+      assert.equal(await illustrated.getByRole("meter").count(), 2)
+      assert.ok(await illustrated.getByRole("timer").isVisible())
       await tap("Punch")
       check(`phone arcade: ${blocked ? "missing fighter model" : "3D unavailable"}, illustrated combat waits for both fighters`)
     } finally {

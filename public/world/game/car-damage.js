@@ -57,11 +57,23 @@ function hit(vehicle, speed, debug = false) {
     // cooldown. A fresh blow to a different face can still count in a corner.
     if (previous.touching && vehicle.stuckFrames > 1 && Math.abs(previous.face - face) < .5) return
   }
-  const { damage, added } = addImpactDamage(vehicle.damage, speed, vehicle, face, struckMass)
-  if (!added) return
+  const before = vehicle.damage || 0
+  const impact = addImpactDamage(before, speed, vehicle, face, struckMass)
+  const damage = protectedDamage(vehicle, impact.damage)
+  const added = damage - before
+  if (!(added > 0)) return
   impacts.set(vehicle, { time: state.time, touching: !debug, speed, face, struckMass, added })
   vehicle.damage = damage
   announce(damage)
+}
+
+// Street race roll cage. Absorb three quarters of each hit and keep a
+// running engine even in the last lap. The collision still costs time,
+// bends the body and knocks the car off line.
+export function protectedDamage(vehicle, next) {
+  if (!vehicle.raceProtection) return next
+  const before = vehicle.damage || 0
+  return Math.max(before, Math.min(.45, before + (next - before) * .25))
 }
 
 /** Another car did this to the one you are in. */

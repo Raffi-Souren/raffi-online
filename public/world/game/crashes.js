@@ -15,7 +15,7 @@ import { trafficBodiesOverlap } from './traffic-core.js'
 import { damageStage } from './car-damage-core.js'
 import { beaten, carCrash, carFrame, crumple, freshBody, throwHubcap } from './crumple-core.js'
 import { feelCarImpact } from './feel.js'
-import { takeBlow } from './car-damage.js'
+import { protectedDamage, takeBlow } from './car-damage.js'
 
 const REPEAT = .35 // seconds before the same two cars can crash again
 let deps = null
@@ -123,7 +123,7 @@ export function crash(hitter, mesh, { point, normal, closing, by = null }) {
   const blow = carCrash({ hitter: { mass: hitter.mesh.userData.handling?.mass }, struck, point, normal, closing })
   bendCar(mesh, struck, point, closing)
   const mine = ride && ride === player.vehicle
-  if (owner) owner.damage = mine ? blow.struckDamage : beaten(owner.damage, closing, by === 'shunt' ? .6 : 1)
+  if (owner) owner.damage = mine ? protectedDamage(owner, blow.struckDamage) : beaten(owner.damage, closing, by === 'shunt' ? .6 : 1)
   if (mine) {
     shoveDriven(ride, blow.push, blow.spin)
     feelCarImpact(closing, ride, true, normal)

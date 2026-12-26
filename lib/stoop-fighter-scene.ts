@@ -72,54 +72,27 @@ function slam(c: Canvas, text: string, t: number, size: number, colors: string[]
   c.fillText(text,0,0,600)
   c.restore()
 }
-// The bars. Health sits against the clock and empties towards the edge of the
-// screen, so both fighters are read in one glance at the middle. Red is gone
-// for good, yellow is what the last combo took.
-function scoreboard(c: Canvas, s: StoopState) {
-  const BAR = 272, L = 14, T = 21, H = 17
-  const heat = s.phase==="fight" && s.seconds<=10
+// Combat mutates fighters in place. Publish only the values the HTML display
+// uses, including the last bit of damage that drains during the knockout.
+type Vital = Pick<StoopFighter, "hp" | "worn" | "wins">
+type Score = { player: Vital; cpu: Vital; round: number; seconds: number }
+
+function vital({ hp, worn, wins }: StoopFighter, previous?: Vital): Vital {
+  return previous && previous.hp === hp && previous.worn === worn && previous.wins === wins
+    ? previous : { hp, worn, wins }
+}
+
+export function stoopScore(s: StoopState, previous?: Score): Score {
+  const player = vital(s.player, previous?.player), cpu = vital(s.cpu, previous?.cpu)
+  if (previous && previous.player === player && previous.cpu === cpu &&
+      previous.round === s.round && previous.seconds === s.seconds) return previous
+  return { player, cpu, round: s.round, seconds: s.seconds }
+}
+
+function combos(c: Canvas, s: StoopState) {
   for (const left of [true,false]) {
     const f = left ? s.player : s.cpu
-    c.save()
-    if (!left) { c.translate(640,0); c.scale(-1,1) }
-    // Steel rail with a collar at each end
-    c.fillStyle = fade(c,T-4,T+H+4,"#f4f7ff","#7e879c","#2f3446","#a9b2c6")
-    c.fillRect(L-3,T-3,BAR+6,H+6)
-    rect(c,"#0c0a16",L-1,T-1,BAR+2,H+2)
-    c.fillStyle = fade(c,T,T+H,"#ff6a4d","#e3182a","#7d0716")
-    c.fillRect(L,T,BAR,H)
-    const end = L+BAR, health = f.hp/100*BAR, worn = f.worn/100*BAR
-    if (worn>health) {
-      c.fillStyle = fade(c,T,T+H,"#fffef0","#ffe14a","#e89a12")
-      c.fillRect(end-worn,T,worn-health,H)
-    }
-    if (health>0) {
-      // The last quarter breathes, so a match point is felt, not just read.
-      const low = f.hp<=25 && Math.sin(s.frame*.16)>0
-      c.fillStyle = low ? fade(c,T,T+H,"#ffffff","#c9fff6","#4cc9c4") : fade(c,T,T+H,"#e2fffb","#38dcd0","#0b7f8d")
-      c.fillRect(end-health,T,health,H)
-      rect(c,"#ffffff",end-health,T,1.6,H)
-    }
-    rect(c,"#ffffff59",L,T+2,BAR,2.6)
-    for (const x of [L-4.5,end+.5]) {
-      c.fillStyle = fade(c,T-6,T+H+6,"#ffffff","#98a2b8","#3a4054","#cfd6e6")
-      c.fillRect(x,T-5.5,4,H+11)
-    }
-    // Name plate
-    shape(c,left?"#0f8f86":"#c4511d",[[L-4,57],[L+121,57],[L+111,65],[L-4,65]])
-    // Rounds are records: black until you win one, gold after
-    for (let i=0;i<2;i++) {
-      const x = end-13-i*21, won = f.wins>i
-      oval(c,"#d6dbe8",x,54,9.2)
-      oval(c,won?"#ffcf3f":"#17141f",x,54,7.8)
-      oval(c,won?"#c98410":"#3a3548",x,54,5.2)
-      oval(c,won?"#ffcf3f":"#17141f",x,54,4.2)
-      oval(c,won?"#a3122c":"#6c657d",x,54,2.5)
-    }
-    c.restore()
-    const x = left ? L : 640-L, side = left ? "left" : "right"
-    caption(c,STOOP_CAST[left ? s.pick : s.rival].name.toUpperCase(),x,62,19,cream,side)
-    caption(c,left ? `STAGE ${s.stage+1}  ${VENUES[s.stage]}`.toUpperCase() : `ROUND ${s.round}  ${STOOP_LADDER[s.stage].title}`.toUpperCase(),x,15,13,left?"#ff9d4d":"#ffd84f",side)
+    const side = left ? "left" : "right"
     if (f.combo>1) {
       // Counts itself in on every new hit, then leaves with the combo
       const k = 1+.5*ease(f.comboTime,38,46)
@@ -132,29 +105,6 @@ function scoreboard(c: Canvas, s: StoopState) {
       c.restore()
     }
   }
-  // The clock is a record on the platter
-  oval(c,"#d6dbe8",320,33,30.5)
-  oval(c,"#100d18",320,33,28.8)
-  c.save()
-  c.translate(320,33)
-  c.rotate(s.frame*.02)
-  for (const r of [26,23,20]) {
-    c.beginPath()
-    c.ellipse(0,0,r,r,0,0,Math.PI*2)
-    c.strokeStyle = "#ffffff1c"
-    c.lineWidth = 1
-    c.stroke()
-  }
-  for (const a of [0,Math.PI]) {
-    c.beginPath()
-    c.ellipse(0,0,24,24,0,a,a+.5)
-    c.strokeStyle = "#ffffff3d"
-    c.lineWidth = 7
-    c.stroke()
-  }
-  c.restore()
-  oval(c,heat?"#8f0d1c":"#2b2340",320,33,18)
-  caption(c,String(s.seconds),320,47,40,heat && Math.sin(s.frame*.2)>0?"#ffde4d":"#fff")
 }
 
 // Static print behind the moving fighters. Cached once per venue, at the same
@@ -318,21 +268,26 @@ export function loadStoopPictures(pick: number, rival: number, loaded: (pair: St
 }
 
 export function createStoopScene(canvas: HTMLCanvasElement, pictures: StoopPictures | null) {
-  const c = canvas.getContext("2d")!
-  const yard = document.createElement("canvas")
-  yard.width = canvas.width
-  yard.height = canvas.height
-  const bg = yard.getContext("2d")!
-  bg.scale(canvas.width/640,canvas.height/360)
+  const context = canvas.getContext("2d")
+  // No offscreen skyline is needed over a WebGL ring. A phone can also
+  // refuse the effects surface while the ring itself is still running.
+  if (!context) return () => {}
+  const c = context
+  let yard: HTMLCanvasElement | undefined
   let venue = -1
   return function draw(s: StoopState, ready: boolean | "bout" = false, ring?: { impact: {x: number; y: number} | null }) {
     c.save()
     c.lineCap = c.lineJoin = "round"
     c.clearRect(0,0,canvas.width,canvas.height)
     if (!ring && pictures) {
-      if (s.stage !== venue) {
+      if (!yard || s.stage !== venue) {
+        yard = document.createElement("canvas")
+        yard.width = canvas.width
+        yard.height = canvas.height
+        const bg = yard.getContext("2d")!
+        bg.scale(canvas.width/640,canvas.height/360)
         paintYard(bg,s.stage)
-        venue=s.stage
+        venue = s.stage
       }
       c.drawImage(yard,0,0)
       c.scale(canvas.width/640,canvas.height/360)
@@ -385,7 +340,7 @@ export function createStoopScene(canvas: HTMLCanvasElement, pictures: StoopPictu
         caption(c,`${i+1}  ${name}`,x+80,339,21,cream)
       })
     } else {
-      scoreboard(c,s)
+      combos(c,s)
       if(s.phase==="intro") {
         const t = s.phaseFrame < 60 ? s.phaseFrame : s.phaseFrame-60
         slam(c,s.prompt.toUpperCase(),t,s.phaseFrame < 60 ? 58 : 82,["#fff9d8","#ffc93d","#e2701c"])

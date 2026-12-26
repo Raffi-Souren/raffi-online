@@ -15,6 +15,7 @@ import {
   createRace,
   createSprint,
   ghostAt,
+  initialKartMode,
   racePosition,
   rivalPlan,
   sectorDurations,
@@ -745,6 +746,16 @@ test("personal bests and ghosts are checked before they are used", () => {
 })
 
 const challenge = { id: "c-0123456789ab", start: true, stake: "four-tet-insect-near-piha-beach", crate: ["four-tet-insect-near-piha-beach", "habibi-funk-beirut", "mos-def-auditorium-2"] }
+
+test("the arcade opens the Cup even when Tess has already sent her crate", () => {
+  const offer = { ...challenge, start: false }
+  assert.equal(initialKartMode(null, false), "cup", "standalone")
+  assert.equal(initialKartMode(null, true), "cup", "arcade, city still loading")
+  assert.equal(initialKartMode(offer, true), "cup", "arcade with an optional stake")
+  assert.equal(initialKartMode(offer, false), "sprint", "the phone opens Tess’s card")
+  assert.equal(initialKartMode(challenge, false), "sprint", "walking up to Tess starts a race")
+  assert.equal(initialKartMode(challenge, true), "sprint", "an explicit challenge takes priority")
+})
 
 test("a challenge from the city is checked field by field", () => {
   assert.deepEqual(validateSprintChallenge(challenge), challenge)
