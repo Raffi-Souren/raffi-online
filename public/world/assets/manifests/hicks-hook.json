@@ -39,8 +39,8 @@
     {
       "path": "game/street-race.js",
       "art": "Gold lane surface lights and approach chevrons",
-      "bytes": 19283,
-      "sha256": "e916a611ceab019e26fa3fef872ba80582351d5db87d38bfe93a4519b77aa774"
+      "bytes": 19765,
+      "sha256": "3d263777f385e71f2c3568a5b5d4df7b22216eb3c06a3a43f1d1060b25150171"
     }
   ],
   "crosswalk": {

@@ -284,15 +284,17 @@ export function updateCamera(dt, focus, velocity, aspect, collisionWorld = null,
   const ride = state.player.vehicle
   const speed = Math.abs(state.player.speed || 0)
   const car = mounted && ride && ride !== 'skateboard' && ride !== 'scooter'
+  const chase = car && mode.id === 'chase' && cam.drivingView === 'chase' && !cam.orbitHold && !cam.reducedMotion && cam.feelIntensity > 0
   cam.driveFov = car && persp && !cam.reducedMotion
-    ? driveFov(cam.driveFov, speed, velocity.boosting, dt, cam.feelIntensity) : 0
+    ? driveFov(cam.driveFov, speed, velocity.boosting, dt, cam.feelIntensity, chase && velocity.racing) : 0
   const yaw = focus.yaw ?? state.player.yaw
-  const drive = car && mode.id === 'chase' && cam.drivingView === 'chase' && !cam.orbitHold && !cam.reducedMotion && cam.feelIntensity > 0
+  const drive = chase
     ? driveFrame(cam.drive, {
       vehicle: ride, x: focus.x, z: focus.z, yaw, speed,
+      length: velocity.racing ? data.vehicles?.archetypes?.[ride]?.silhouette?.length : 0,
       vx: velocity.x + (velocity.lateral || 0) * Math.cos(yaw),
       vz: velocity.z - (velocity.lateral || 0) * Math.sin(yaw),
-      slip: velocity.slip, boosting: velocity.boosting,
+      slip: velocity.slip, boosting: velocity.boosting, racing: velocity.racing, wheel: velocity.wheel,
     }, dt, aspect, cam.feelIntensity) : null
   cam.drive = drive
   const distance = drive ? drive.distance : mounted
@@ -309,7 +311,7 @@ export function updateCamera(dt, focus, velocity, aspect, collisionWorld = null,
   // Chase/free: almost no look-ahead — big look-ahead shoved the focus past the
   // car and parked the ride under the bottom of the frame ("behind the screen").
   let laScale = mounted ? c.lookAheadVehicle : c.lookAheadFoot
-  if (persp) laScale = mounted ? 0.07 : 0.12
+  if (persp) laScale = mounted ? (drive?.lookAhead ?? 0.07) : 0.12
   const ax = clamp(velocity.x * laScale + (frame?.x ?? drive?.offsetX ?? 0), -c.lookAheadMax, c.lookAheadMax)
   const az = clamp(velocity.z * laScale + (frame?.z ?? drive?.offsetZ ?? 0), -c.lookAheadMax, c.lookAheadMax)
 

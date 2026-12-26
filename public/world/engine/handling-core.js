@@ -27,12 +27,25 @@ export function carYawTarget(h, speed, wheel, handbrake = false) {
   }
 }
 
+// The event supplies gearing, brakes and tyres. Keep the garage tune intact.
+// Even a modified car on nitro must stay below the timing beam's 75 m/s guard.
+export function streetTop(speed) {
+  return Math.min(57, speed * 1.17)
+}
+
+function raceSetup(h) {
+  return { ...h, topSpeed: streetTop(h.topSpeed), accel: h.accel * 1.12,
+    brake: h.brake * 1.36, lateralGrip: (h.lateralGrip ?? h.grip * 1.3) * 1.38,
+    steerIn: (h.steerIn ?? (h.steerRate ?? 2.5) * 2) * 1.18, steerOut: (h.steerOut ?? 8) * 1.25 }
+}
+
 /**
  * Advance the free car before sweeping its hull. The city and the four
  * supports are still queried only once per simulation tick. Substeps keep
  * short steering inputs, tyre slip and braking repeatable at 30/60/120 Hz.
  */
 export function integrateCar(v, h, ctl, dt) {
+  if (v.raceProtection) h = raceSetup(h)
   let { speed, yaw, angularVel, lateral } = v
   let wheel = v.wheel || 0, pressure = v.brakePressure || 0
   let rearLock = v.rearLock || 0

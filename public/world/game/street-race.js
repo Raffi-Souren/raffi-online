@@ -99,12 +99,12 @@ export function streetBeacon({ x, z, fx, fz, halfWidth, turn, gold }) {
 /** A rival is a physical actor. It sees the player, walkers and traffic
  * before accepting its next step, and is a solid to all three in return. */
 function rivalBlocker(scene, ride) {
-  const bodies = actorCollisionBodies(scene.children, ride.x, ride.z, ride.mesh, 26).filter(holdsCar)
+  const bodies = actorCollisionBodies(scene.children, ride.x, ride.z, ride.mesh, Math.max(26, ride.speed + 12)).filter(holdsCar)
   // The pure planner compares rivals as they move. Don't also collide
   // against their stale rendered positions from the previous tick.
   const cars = bodies.filter(o => !o.source?.userData.raceRival).map(o => ({ body: o, racer: !!o.source && o.source === player.vehicle?.mesh, speed: Math.hypot(o.vx || 0, o.vz || 0), x: o.x, z: o.z, yaw: -(o.ry || 0), width: 2 * (o.hx || o.r), length: 2 * (o.hz || o.r) }))
-  return pose => cars.find(c => Math.abs(c.x - pose.x) < 10 && Math.abs(c.z - pose.z) < 10 &&
-    trafficBodiesOverlap({ ...pose, mesh: ride.mesh }, c, .1))
+  return (pose, playerClearance = .1) => cars.find(c => Math.abs(c.x - pose.x) < 10 && Math.abs(c.z - pose.z) < 10 &&
+    trafficBodiesOverlap({ ...pose, mesh: ride.mesh }, c, c.racer ? playerClearance : .1))
 }
 
 export function initStreetRaces({ scene, graph, vehicles, materials, atlas, collision, available, reset, mount, hud, title, hint, clock, split, showLine }) {
@@ -322,7 +322,12 @@ export function initStreetRaces({ scene, graph, vehicles, materials, atlas, coll
   function moveRival(index, dt) {
     const rival = rivals[index], driver = run.rivals[index]
     const { x, z, speed } = driver
-    const yaw = driver.yaw + (driver.twist || 0)
+    // Aim the nose into a pass and let it settle as the car finds its lane.
+    const across = dt > 0 ? (driver.offset - rival.offset) / dt - driver.slide : 0
+    const angle = Math.max(-.23, Math.min(.23, Math.atan2(across, Math.max(18, speed))))
+    rival.offset = driver.offset
+    rival.turnIn = dt > 0 ? angle + (rival.turnIn - angle) * Math.exp(-11 * dt) : 0
+    const yaw = driver.yaw + (driver.twist || 0) + rival.turnIn
     const steering = Math.sin(yaw - rival.yaw) * 10
     const braking = speed < rival.speed
     Object.assign(rival, { x, z, yaw, speed })
@@ -345,7 +350,7 @@ export function initStreetRaces({ scene, graph, vehicles, materials, atlas, coll
     const gold = run.gold
     const place = run.place
     const look = rivals.map(ride => rivalBlocker(scene, ride))
-    stepStreet(run, car, dt, (pose, i) => look[i](pose), car.lastPersonAt === state.time)
+    stepStreet(run, car, dt, (pose, i, clearance) => look[i](pose, clearance), car.lastPersonAt === state.time)
     if (run.gold > gold) car.nitro = Math.min(1, (car.nitro ?? 1) + .30)
     for (const [index, driver] of run.rivals.entries()) {
       if (driver.hit && run.stage !== 'miss') rivalHits(index, driver.hit)

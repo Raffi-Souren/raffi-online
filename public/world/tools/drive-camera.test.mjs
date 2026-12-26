@@ -174,3 +174,90 @@ test('Hicks wheel paths use the authored circle, only on physical asphalt, befor
     }
   }
 })
+
+test('race chase sees the steering rack before yaw, settles on release and forgets it off the course', () => {
+  const pose = { vehicle: 'grand-tourer', x: 0, z: 0, yaw: 0, speed: 30, vx: 0, vz: 30, racing: true }
+  const step = (last, change = {}) => driveFrame(last, { ...pose, ...change }, 1 / 60, phone, 1)
+  const straight = step(null)
+  const preview = step(straight, { wheel: .8 })
+  assert.ok(preview.yawLead > 0 && preview.yawLead < .02)
+  assert.equal(step(straight, { wheel: -.8 }).yawLead, -preview.yawLead)
+  assert.ok(step(preview).yawLead > 0 && step(preview).yawLead < preview.yawLead)
+  for (const change of [{ racing: false }, { vz: -30 }, { speed: 0, vz: 0 }]) {
+    assert.equal(step(straight, { ...change, wheel: .8 }).yawLead, 0)
+  }
+  assert.deepEqual(step(preview, { racing: false }), step(null, { racing: false }))
+  const pulling = step(straight, { speed: 32 })
+  assert.ok(pulling.pitch < straight.pitch && pulling.distance > straight.distance)
+  const braking = step(straight, { speed: 28 })
+  assert.ok(braking.pitch > straight.pitch && braking.distance > straight.distance)
+})
+
+function raceChase(aspect, hz, speed, vehicle = 'grand-tourer') {
+  const p = Object.assign(state.player, { vehicle, x: 0, z: 0, y: 0, speed, yaw: 0 })
+  state.mode = 'vehicle'
+  initCamera(aspect)
+  setCameraMode('chase')
+  const tick = (options = {}) => {
+    const x = p.speed * Math.sin(p.yaw), z = p.speed * Math.cos(p.yaw)
+    p.x += x / hz
+    p.z += z / hz
+    updateCamera(1 / hz, p, { x, z, racing: true, ...options }, aspect)
+    cam.camera.updateMatrixWorld(true)
+  }
+  for (let i = 0; i < 3 * hz; i++) tick()
+  return { p, tick }
+}
+
+test('the race lens opens beyond 44 m/s without losing the rear bumper or snapping on nitro', () => {
+  for (const aspect of [phone, 375 / 507, 1280 / 720]) for (const hz of [30, 60, 120]) {
+    const { p, tick } = raceChase(aspect, hz, 44)
+    const cruise = cam.camera.fov
+    p.speed = 51
+    for (let i = 0; i < hz; i++) tick()
+    const fast = cam.camera.fov
+    assert.ok(fast > cruise + 1)
+    const rear = new THREE.Vector3(1.05, 0, p.z - 2.5).project(cam.camera)
+    assert.ok(Math.abs(rear.x) > .13 && Math.abs(rear.x) < .55)
+    assert.ok(rear.y < -.26 && rear.y > -.8)
+    assert.ok(cam.camera.position.y > 2.8 && cam.camera.position.y < 4)
+    tick({ boosting: true })
+    assert.ok(cam.camera.fov > fast && cam.camera.fov < fast + 1.5)
+    p.speed = 63
+    for (let i = 0; i < hz; i++) tick({ boosting: true })
+    assert.ok(cam.camera.fov > fast + 4 && cam.driveFov <= 18)
+    setReducedMotion(true)
+    tick({ boosting: true, wheel: 1 })
+    assert.equal(cam.drive, null)
+    assert.equal(cam.driveFov, 0)
+    setReducedMotion(false)
+  }
+})
+
+test('race chase keeps the next gate and all four tyres in view through a 20 m radius corner', () => {
+  for (const aspect of [phone, 375 / 507, desktop]) for (const hz of [30, 60, 120]) for (const sign of [-1, 1]) {
+    const { p, tick } = raceChase(aspect, hz, 20)
+    for (let i = 0; i < hz * 1.5; i++) {
+      p.yaw += sign / hz
+      tick({ wheel: sign * .75 })
+      const s = Math.sin(p.yaw), c = Math.cos(p.yaw)
+      const ahead = p.yaw + sign * .75
+      const gate = new THREE.Vector3(p.x + sign * 20 * (c - Math.cos(ahead)), 0, p.z + sign * 20 * (Math.sin(ahead) - s)).project(cam.camera)
+      assert.ok(Math.abs(gate.x) < .88 && Math.abs(gate.y) < 1 && Math.abs(gate.z) < 1)
+      for (const dx of [-1.1, 1.1]) for (const dz of [-2.65, 2.65]) {
+        const tyre = new THREE.Vector3(p.x + dx * c + dz * s, 0, p.z - dx * s + dz * c).project(cam.camera)
+        assert.ok(Math.abs(tyre.x) < .82 && Math.abs(tyre.y) < .85 && Math.abs(tyre.z) < 1)
+      }
+    }
+  }
+})
+
+test('a long borrowed ride still fits in race chase on the grid', () => {
+  data.vehicles = JSON.parse(fs.readFileSync(new URL('../data/vehicles.json', import.meta.url)))
+  for (const id of ['box-truck', 'bus']) {
+    const { p } = raceChase(desktop, 60, 0, id)
+    const { length, width } = data.vehicles.archetypes[id].silhouette
+    const rear = new THREE.Vector3(p.x + width / 2, 0, p.z - length / 2).project(cam.camera)
+    assert.ok(rear.y > -.85, id)
+  }
+})

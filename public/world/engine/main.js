@@ -2108,6 +2108,7 @@ function loop(now) {
     const vel = flying ? { x: 0, z: 0 } : {
       x: state.player.vx, z: state.player.vz,
       lateral: player.vehicle?.lateral, slip: player.vehicle?.slip, boosting: player.vehicle?.boosting,
+      racing: player.vehicle?.raceProtection, wheel: player.vehicle?.wheel,
     }
     updateCamera(dt, focus, vel, aspect, flying ? null : world.collision, flying ? null : input.move)
     updatePropWobble(feelState.wobbles)

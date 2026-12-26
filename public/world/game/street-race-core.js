@@ -5,11 +5,10 @@ import { trafficBodiesOverlap, trafficNetwork, trafficPath, trafficPose } from '
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n))
 const GRID = 26
 const PASS = 3.6
-// Pull away hard but leave the stock tourer room to win the launch.
-// The faster straights need an earlier lift for a square city corner.
-const ACCEL = 8.25
-const BRAKING = 8
-const TURN_SPEED = 8
+// The front row has an eight-metre head start. Feather first gear there,
+// then open the throttle as the cars fan out.
+const LAUNCH = 8.25
+const SURGE = 14
 // Half a car and a coat of paint, kept between the rival and the kerb.
 const SKIRT = 1
 /**
@@ -83,7 +82,15 @@ export function streetEvent(graph, traffic, route) {
 /** Geometry is shared with local traffic, including the eased turns. */
 export function streetPose(course, distance, offset = 0) {
   const leg = course.legs.find(l => l.end >= distance) || course.legs.at(-1)
-  const p = trafficPose(leg.path, distance - leg.start)
+  const at = distance - leg.start
+  const p = trafficPose(leg.path, at)
+  // A lane offset amplifies every small jump in the sampled turn tangent.
+  // Steer along a short chord through the bend instead.
+  if (at > leg.path.entry - 1 && turning(leg.path)) {
+    const a = trafficPose(leg.path, at - 1)
+    const b = trafficPose(leg.path, at + 1)
+    p.yaw = Math.atan2(b.x - a.x, b.z - a.z)
+  }
   p.x += offset * Math.cos(p.yaw)
   p.z -= offset * Math.sin(p.yaw)
   return p
@@ -131,7 +138,8 @@ export function startStreet(course, grid) {
     // Keep the launch lane open before Mina can cover or Gus can lean.
     grudgeAt: course.cars > 2 ? 2 : 0,
     temper: [course.temper, 'clean', 'cover', 'clean'][i],
-    targetSpeed: course.pace * [1, .92, 1.04, .97][i],
+    launch: start.distance > GRID ? LAUNCH : 11.5,
+    targetSpeed: (course.pace + 12) * [1, .92, 1.04, .97][i],
   }))
   return {
     gold: 0, lane: null, refillAt: -Infinity,
@@ -157,7 +165,7 @@ function sideOf(course, distance, car) {
 export function shoveRival(run, push, spin = 0, index = 0) {
   const r = run.rivals[index]
   const sin = Math.sin(r.yaw), cos = Math.cos(r.yaw)
-  r.speed = clamp(r.speed + push.x * sin + push.z * cos, 0, 46)
+  r.speed = clamp(r.speed + push.x * sin + push.z * cos, 0, 56)
   r.slide = clamp(r.slide + push.x * cos - push.z * sin, -7, 7)
   r.twist = clamp(r.twist + spin * .3, -.55, .55)
   r.lane = null
@@ -200,14 +208,24 @@ function raceRival(run, r, dt, blocked, car) {
     return
   }
   const gap = gate.distance - r.distance
-  const tow = clamp((run.distance - r.distance) / 500, -.12, .12)
-  const peak = r.targetSpeed * (1 + tow) * r.pace
+  // Chase a breakaway on the straights. With clear air ahead take a
+  // conservative line into a junction, leaving room for a late pass.
+  const margin = run.distance - r.distance
+  const pack = course.cars > 2
+  const pressure = clamp((margin - 12) / 28, 0, 1)
+  const attack = pack ? .72 + .28 * pressure : pressure
+  const apex = 7 + 5 * attack
+  const braking = 7 + 8 * attack
+  const tow = clamp(margin / 115, -.12, .12)
+  const cruise = course.pace + (pack ? 1 : -4)
+  const chase = Math.max(cruise, (car.speed || 0) + (pack ? 1 : -2)) + 8 * pressure
+  const peak = Math.min(r.targetSpeed * (1 + tow), chase) * r.pace
   const leg = course.legs[r.splits.length - 1]
   const corner = leg && leg.end > r.distance && turning(course.gates[r.splits.length - 1])
-  let target = corner ? TURN_SPEED : turning(gate) ? Math.min(peak, Math.sqrt(TURN_SPEED ** 2 + 2 * BRAKING * gap)) : peak
+  let target = corner ? apex : turning(gate) ? Math.min(peak, Math.sqrt(apex ** 2 + 2 * braking * gap)) : peak
   if (r.pace <= 0) target = 0
   const near = (offset, apartFromYou = false) => {
-    for (const a of [5, 11, 17]) {
+    for (let a = 5; a <= Math.max(17, r.speed + 5); a += 4) {
       const met = blocked(streetPose(course, r.distance + a, offset))
       if (met && !(apartFromYou && met.racer)) return met
     }
@@ -251,11 +269,21 @@ function raceRival(run, r, dt, blocked, car) {
     }
   }
   if (r.leaning && (Math.abs(r.distance - run.distance) > 4 || run.elapsed <= r.grudgeAt)) { r.leaning = false; r.lane = r.offset > PASS / 2 ? PASS : 0 }
-  const speed = r.speed + clamp(target - r.speed, -12 * dt, ACCEL * dt)
+  const accel = run.elapsed < 2 ? r.launch : 8 + (SURGE - 8) * Math.max(attack, clamp(((car.speed || 0) - 19) / 13, 0, 1))
+  const speed = r.speed + clamp(target - r.speed, -18 * dt, accel * dt)
   const distance = r.distance + speed * dt
   const offset = clamp(r.offset + r.slide * dt + clamp(r.lane - r.offset, -rate * dt, rate * dt), -verge, PASS + verge)
   const pose = streetPose(course, distance, offset)
-  const met = blocked(pose)
+  let met = blocked(pose)
+  if (met?.racer) {
+    // The safety margin can overlap a bumper even after the chassis have
+    // separated. Let a leader pull away only if its actual hull clears
+    // the player. Recheck traffic, pedestrians and the rest of the pack.
+    const ahead = (r.x - car.x) * Math.sin(r.yaw) + (r.z - car.z) * Math.cos(r.yaw)
+    if (ahead > 2 && Math.hypot(pose.x - car.x, pose.z - car.z) > Math.hypot(r.x - car.x, r.z - car.z)) {
+      met = blocked(pose, 0)
+    }
+  }
   if (met?.racer) {
     // Touching you: they rub along at your pace, they don't park.
     r.hit = playerContact(r, pose, car, dt)
@@ -285,8 +313,8 @@ function raceRival(run, r, dt, blocked, car) {
 function stepField(run, car, dt, blocked) {
   for (const [index, r] of run.rivals.entries()) {
     r.hit = null
-    raceRival(run, r, dt, pose => {
-      const actor = blocked(pose, index)
+    raceRival(run, r, dt, (pose, playerClearance) => {
+      const actor = blocked(pose, index, playerClearance)
       if (actor) return actor
       for (const other of run.rivals) {
         if (other === r || Math.abs(other.x - pose.x) > 7 || Math.abs(other.z - pose.z) > 7) continue
@@ -375,7 +403,8 @@ export function streetCue(run, car) {
   if (previous && turning(previous) && Math.hypot(previous.x - car.x, previous.z - car.z) < 12) {
     return { turn: previous.turn, distance: 0 }
   }
-  const stopping = Math.max(0, car.speed ** 2 - 81) / (2 * Math.max(6, car.handling?.grip || 9))
+  const grip = Math.max(6, car.handling?.grip || 9)
+  const stopping = Math.max(0, car.speed ** 2 - 81) / (2 * grip * (car.raceProtection ? 1.38 : 1))
   const brake = turning(gate) && car.speed > 11 && distance < stopping + car.speed * .38
   return { turn: gate.turn, distance, brake }
 }
