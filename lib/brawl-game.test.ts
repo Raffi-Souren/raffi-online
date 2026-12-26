@@ -205,3 +205,123 @@ test("Gantry’s slam hits behind him while Sunny commits to her forward kick", 
     assert.ok(game.player.x >= 160, "the ground impact pushes away from the centre")
   }
 })
+
+test("an outside runner takes the open lane around a stationary player and telegraphs from behind", () => {
+  const game = createBrawl()
+  game.status = "playing"
+  const p = game.player
+  let crossed = false, warned = false
+  for (let i = 0; i < 7 * 60; i++) {
+    stepBrawl(game, idle, 1 / 60)
+    for (const e of game.enemies) {
+      if (Math.abs(e.x - p.x) < 10 && Math.abs(e.y - p.y) > 38) crossed = true
+      if (e.x < p.x && e.facing === 1 && e.windup > 0 && game.enemies.some(other => other.x > p.x)) warned = true
+    }
+  }
+  assert.ok(crossed, "a rival should go around without walking through Raf")
+  assert.ok(warned, "one fighter on either side, with a visible warning")
+})
+
+test("charging on the move sets up one outward pulse, then a cooldown", () => {
+  const game = createBrawl()
+  game.status = "playing"
+  const p = game.player
+  const hold = { ...idle, pulse: true }
+  advance(game, { ...hold, x: 1, y: -1 }, .9)
+  assert.ok(p.x > 300 && p.y < 350)
+  const [front, rear, far] = game.enemies
+  for (const [i, e] of game.enemies.entries()) {
+    Object.assign(e, { x: p.x + [70, -85, 250][i], y: p.y + 55, windup: .2 })
+    assert.equal(e.health, e.maxHealth, "no automatic blast while held")
+  }
+  stepBrawl(game, idle, 1 / 60)
+  assert.ok(front.health < front.maxHealth && rear.health < rear.maxHealth)
+  assert.equal(far.health, far.maxHealth)
+  assert.equal(front.windup + rear.windup, 0)
+  assert.equal(game.score, 20)
+  const x = front.x, otherX = rear.x
+  advance(game, idle, .15)
+  assert.ok(front.x > x + 20 && rear.x < otherX - 20, "both sides travel away from the centre")
+  advance(game, hold, .85)
+  stepBrawl(game, idle, 1 / 60)
+  assert.equal(game.score, 20)
+})
+
+test("a quick pulse tap does not fire or spend the next charge", () => {
+  const game = createBrawl()
+  game.status = "playing"
+  const enemy = game.enemies[0]
+  game.enemies = [enemy]
+  Object.assign(enemy, { x: 240, y: game.player.y, cooldown: 5 })
+  const hold = { ...idle, pulse: true }
+  advance(game, hold, .1)
+  stepBrawl(game, idle, 1 / 60)
+  assert.equal(enemy.health, enemy.maxHealth)
+  advance(game, hold, .85)
+  stepBrawl(game, idle, 1 / 60)
+  assert.ok(enemy.health < enemy.maxHealth)
+})
+
+test("a jump kick launches rivals progressively without kicking them through the gate", () => {
+  for (const x of [270, 911]) {
+    const game = createBrawl()
+    game.status = "playing"
+    const e = game.enemies[0]
+    game.enemies = [e]
+    Object.assign(game.player, { x: x - 60 })
+    Object.assign(e, { x, y: game.player.y })
+    game.jumpHeight = 40
+    stepBrawl(game, { ...idle, attack: true }, 1 / 60)
+    assert.ok(e.x > x && e.x < x + 10, "move over several ticks")
+    advance(game, idle, .22)
+    assert.ok(e.x > x + Math.min(30, (920 - x) / 2))
+    assert.ok(e.x <= 920)
+  }
+})
+
+test("a full Pulse hold and its recovery respect their boundaries at low and high refresh rates", () => {
+  for (const fps of [20, 30, 60, 120]) {
+    const game = createBrawl()
+    game.status = "playing"
+    const hold = { ...idle, pulse: true }
+    for (let i = 0; i < fps * .7; i++) stepBrawl(game, hold, 1 / fps)
+    assert.equal(game.charge, 1, `fully charged at ${fps} fps`)
+    stepBrawl(game, idle, 1 / fps)
+    assert.ok(game.pulse, `released at ${fps} fps`)
+    for (let i = 0; i < fps * 2.8; i++) stepBrawl(game, idle, 1 / fps)
+    assert.equal(game.pulseCooldown, 0, `recovered at ${fps} fps`)
+  }
+})
+
+test("a Pulse knockout gives one defeat bonus and one drop even if punched in midair", () => {
+  const game = createBrawl()
+  game.status = "playing"
+  const e = game.enemies[0]
+  game.enemies = [e]
+  Object.assign(e, { x: game.player.x + 55, y: game.player.y, health: 40, cooldown: 5 })
+  advance(game, { ...idle, pulse: true }, .8)
+  stepBrawl(game, idle, 1 / 60)
+  assert.ok(e.launch)
+  assert.ok(e.health <= 0)
+  assert.equal(game.score, 10)
+  advance(game, { ...idle, x: 1, attack: true }, .5)
+  assert.equal(game.score, 160)
+  assert.equal(game.enemies.length, 0)
+  assert.equal(game.healthDrops.length, 1)
+  assert.equal(game.healthDrops[0].x, e.x)
+})
+
+test("a boss committed to a warned lane takes Pulse damage without sliding its impact zone", () => {
+  const game = createBrawl()
+  game.status = "playing"
+  const e = game.enemies[0]
+  game.enemies = [e]
+  Object.assign(e, { rival: "gantry", boss: true, health: 230, x: 220, y: game.player.y, windup: 1 })
+  advance(game, { ...idle, pulse: true }, .8)
+  stepBrawl(game, idle, 1 / 60)
+  assert.equal(e.health, 186)
+  assert.ok(e.windup > 0)
+  advance(game, idle, .3)
+  assert.equal(e.x, 220)
+  assert.ok(game.player.health < 100)
+})

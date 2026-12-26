@@ -291,6 +291,28 @@ async function runGame(page, cdp, profileName, target, touch, result) {
   })
   result.checks.push({ check: "no game over within 3s of idle", pass: !lostEarly, detail: lostEarly ? "game ended before any input" : "" })
 
+  if (target.id === "block-party-brawl") {
+    // The charge runs on the game's clock. A busy phone can take more
+    // than 700 ms of wall time to show the gold release cue.
+    const brawl = host.locator('[data-game="block-party-brawl"]')
+    if (touch) {
+      const box = await brawl.getByRole("button", { name: "Pulse", exact: true }).boundingBox()
+      const point = { x: box.x + box.width / 2, y: box.y + box.height / 2, id: 8 }
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] })
+    } else await page.keyboard.down("l")
+    try {
+      await host.locator('[data-game="block-party-brawl"][data-pulse="ready"]').waitFor()
+      await brawl.getByText("Release!", { exact: true }).waitFor()
+      await page.screenshot({ path: path.join(OUT, profileName, "brawl-charged.png") })
+    } finally {
+      if (touch) await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
+      else await page.keyboard.up("l")
+    }
+    await host.locator('[data-game="block-party-brawl"][data-pulse="recharging"]').waitFor()
+    await host.locator('[data-game="block-party-brawl"][data-pulse="idle"]').waitFor()
+    result.checks.push({ check: "hold Bass Pulse to gold, release and recover", pass: true, detail: touch ? "touch" : "keyboard" })
+  }
+
   if (target.touchProbe && touch) {
     // Ambient animation (stars, pulsing blocks, the passing train) changes a few pixels on its
     // own, so compare how much of the frame changes while idle with how much changes while

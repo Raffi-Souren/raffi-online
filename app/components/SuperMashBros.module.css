@@ -82,6 +82,7 @@
 .pad button:active span { transform: translateY(2px); box-shadow: inset 0 3px #15102d45; }
 .pad [data-action=jump] span { color: #15102d; background: #45eeff; }
 .pad [data-action=mash] span { color: #15102d; background: #ff5879; }
+.pad [data-cue=true] span { box-shadow: inset 0 0 0 4px #ffda56, inset 0 0 0 6px #15102d; }
 .pad [data-ready=true] span { color: #15102d; background: #ffda56; }
 .cabinet[data-tall=true] .pad {
   grid-template-columns: repeat(4, 1fr);

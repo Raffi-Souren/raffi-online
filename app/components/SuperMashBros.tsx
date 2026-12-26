@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties, type Reac
 import { ArrowDown, ArrowLeft, ArrowRight, Pause, Play, Volume2, VolumeX } from "lucide-react"
 import { useTouchControls } from "../../components/ui/useTouchControls"
 import { useWindowActivity } from "../../components/ui/WindowShell"
-import { canClimb, climbBack, createMash, MASH_DECKS, stepMash, type MashInput, type MashState } from "@/lib/mash-engine"
+import { canClimb, climbBack, createMash, MASH_DECKS, mashRecoveryHint, stepMash, type MashInput, type MashState } from "@/lib/mash-engine"
 import { drawMash, drawMashLineup } from "@/lib/mash-scene"
 import { createMashSound } from "@/lib/mash-sound"
 import styles from "./SuperMashBros.module.css"
@@ -42,10 +42,11 @@ function guide(game: MashState) {
   const you = game.players[0]
   const roof = MASH_DECKS[0]
   if (you.respawn) return "Back on the roof in 1…"
+  if (you.grip) return "Mash to counter · Jump to vault"
+  if (you.follow) return "Jump now for an uppercut!"
+  if (you.stun) return you.vx < 0 ? "Steer right to slow the hit" : "Steer left to slow the hit"
   if (you.deck === -1 && (you.x < roof.x || you.x > roof.right || you.y > roof.y)) {
-    const dir = you.x < 360 ? "right" : "left"
-    if (you.airJump) return `Jump and steer ${dir}!`
-    return you.charge === 100 ? "Mix to lift yourself back up!" : `Steer ${dir} to recover!`
+    return mashRecoveryHint(you)
   }
   if (you.charge === 100) return "Mix ready · Blast both sides!"
   if (you.shield) return "Shield up until you attack"
@@ -56,6 +57,7 @@ function guide(game: MashState) {
 
 function readout(s: MashState) {
   return {
+    cue: s.players[0].grip ? "mash" : s.players[0].follow ? "jump" : null,
     hint: guide(s), seconds: Math.ceil(s.remaining / 60),
     players: s.players.slice(0, s.duel ? 2 : 3).map(({ name, damage, charge, stocks }) => ({ name, damage, charge, stocks })),
   }
@@ -296,7 +298,7 @@ export default function SuperMashBros({ covered = false, extras, onFall, onPlayi
             {controls.map(([action, label, child]) => (
               <button
                 key={action} type="button" aria-label={label}
-                data-action={action} data-ready={action === "mix" && charge === 100}
+                data-action={action} data-cue={action === hud.cue} data-ready={action === "mix" && charge === 100}
                 onContextMenu={event => event.preventDefault()}
                 onPointerDown={event => {
                   event.preventDefault()
@@ -352,8 +354,8 @@ export default function SuperMashBros({ covered = false, extras, onFall, onPlayi
                 ? falling ? <p>You landed on somebody’s stoop. Win one round there and climb back up with a life.</p> : <p>{you.hits} {you.hits === 1 ? "hit" : "hits"} · {you.stocks} {you.stocks === 1 ? "life" : "lives"} left · {Math.ceil(game.current.tick / 60)}s played</p>
                 : <p>You’re <strong style={{ color: pink }}>red</strong>. {duel ? "Knock Pip off the roof." : "Knock both DJs off the roof."} Higher damage sends them farther.</p>}
               <p className={styles.moves}>{touch
-                ? "Hold Mash to hit. Jump twice to recover. Mash in the air to kick or hold ↓ + Mash to slam."
-                : "← → move · ↑ jump twice · ↓ drop · J punch or air kick · ↓ + J slam · K Mix · P pause"}</p>
+                ? "Hit with Mash, then Jump for an uppercut. Jump twice to recover or Mash from a ledge. ↓ + Mash slams."
+                : "← → move · ↑ double jump · J punch, kick or ledge counter · J then ↑ uppercut · ↓ + J slam · K Mix · P pause"}</p>
               <p>Land hits or grab gold vinyl for a <strong style={{ color: yellow }}>Mix</strong> blast.</p>
               {extras}
             </div>

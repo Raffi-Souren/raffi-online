@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { canClimb, climbBack, createMash, MASH_DECKS, stepMash, type MashInput, type MashState } from "./mash-engine"
+import { canClimb, climbBack, createMash, MASH_DECKS, mashRecoveryHint, stepMash, type MashInput, type MashState } from "./mash-engine"
 
 function advance(game: MashState, ticks: number, keys: MashInput = {}) {
   for (let i = 0; i < ticks; i++) stepMash(game, keys)
@@ -335,4 +335,131 @@ test("the climb leaves a visible gap when the other DJs hold the centre", () => 
     assert.equal(sonny.charge, 100)
     assert.equal(sonny.deck, 0)
   }
+})
+
+function nearLip(left = true) {
+  const game = createMash(true)
+  const roof = MASH_DECKS[0]
+  const x = left ? roof.x - 23 : roof.right + 23
+  Object.assign(game.players[0], { deck: -1, x, y: roof.y + 45, vy: 4, airJump: false })
+  game.disc.wait = 200
+  return game
+}
+
+test("catch either lip after spending the air jump and vault back onto the roof", () => {
+  for (const left of [true, false]) {
+    const game = nearLip(left)
+    const [sonny, pip] = game.players
+    pip.x = 360
+    stepMash(game, { right: left, left: !left })
+    const holdY = sonny.y
+    advance(game, 8)
+    assert.equal(sonny.y, holdY)
+    assert.equal(sonny.vy, 0)
+    assert.ok(sonny.shield > 0)
+    stepMash(game, { jump: true })
+    assert.ok(sonny.vy < -8)
+    advance(game, 40, { right: left, left: !left })
+    assert.equal(sonny.deck, 0)
+    assert.equal(sonny.stocks, 3)
+  }
+})
+
+test("a ledge counter rises over a waiting rival and hits only once", () => {
+  const game = nearLip()
+  const [sonny, pip] = game.players
+  pip.x = MASH_DECKS[0].x + 30
+  stepMash(game, { right: true })
+  stepMash(game, { mash: true })
+  advance(game, 12)
+  assert.ok(sonny.y < MASH_DECKS[0].y)
+  assert.equal(sonny.hits, 1)
+  assert.ok(pip.vy < -4)
+})
+
+test("dropping, diving, missing and walking away never grant an endless ledge save", () => {
+  for (const kind of ["hold", "release", "dive", "away", "miss"]) {
+    const game = nearLip()
+    const [sonny] = game.players
+    if (kind === "miss") sonny.x = 34
+    if (kind === "dive") stepMash(game, { down: true, mash: true })
+    if (kind === "release") {
+      stepMash(game, {})
+      stepMash(game, { down: true })
+    }
+    advance(game, 95, { left: kind === "away" })
+    assert.equal(sonny.stocks, 2, kind)
+  }
+})
+
+test("steering against a launch softens the drift without cancelling the hit", () => {
+  const distance = (right: boolean) => {
+    const game = createMash()
+    const [p] = game.players
+    Object.assign(p, { deck: -1, stun: 16, vx: -10, vy: -6 })
+    advance(game, 10, { right })
+    assert.ok(p.vx < -4)
+    assert.equal(p.stun, 6)
+    return p.x
+  }
+  assert.ok(distance(true) > distance(false) + 6)
+})
+
+test("a jump after a connecting punch cuts recovery into a vertical second hit, never on a miss", () => {
+  for (const close of [true, false]) {
+    const game = createMash(true)
+    const [sonny, pip] = game.players
+    if (close) pip.x = sonny.x + 42
+    advance(game, 6, { mash: true })
+    stepMash(game, { jump: true })
+    advance(game, 7)
+    assert.equal(sonny.hits, close ? 2 : 0)
+    if (close) {
+      assert.ok(pip.vy < -7)
+      assert.ok(game.sparks.some(fx => fx.label.includes("2×")))
+    }
+  }
+})
+
+test("Pip can catch a low ledge without an air jump and climb back to pursue", () => {
+  const game = createMash(true)
+  const [, pip] = game.players
+  Object.assign(pip, { deck: -1, x: 77, y: 364, vy: 4, airJump: false })
+  game.disc.wait = 120
+  advance(game, 55)
+  assert.equal(pip.stocks, 3)
+  assert.equal(pip.deck, 0)
+})
+
+test("hands must reach the lip before grabbing it, without dropping a whole body length in one tick", () => {
+  const game = nearLip()
+  const [sonny] = game.players
+  sonny.y = MASH_DECKS[0].y + 6
+  for (let i = 0; i < 15 && !sonny.grip; i++) {
+    const previous = sonny.y
+    stepMash(game, {})
+    assert.ok(sonny.y - previous <= 21)
+  }
+  assert.ok(sonny.grip)
+})
+
+test("steering straight back from just below the surface catches the edge instead of passing under the roof", () => {
+  const game = nearLip()
+  const [sonny] = game.players
+  Object.assign(sonny, { x: 94, y: 320, vy: 2 })
+  advance(game, 12, { right: true })
+  assert.ok(sonny.grip)
+})
+
+test("the guide stops offering a spent or out-of-reach ledge grab", () => {
+  const you = createMash().players[0]
+  Object.assign(you, { deck: -1, x: 84, y: 358, airJump: false, charge: 0 })
+  assert.match(mashRecoveryHint(you), /grab the edge/)
+  you.caught = true
+  assert.doesNotMatch(mashRecoveryHint(you), /grab the edge/)
+  you.caught = false
+  you.y = MASH_DECKS[0].y + 70
+  assert.doesNotMatch(mashRecoveryHint(you), /grab the edge/)
+  you.charge = 100
+  assert.match(mashRecoveryHint(you), /Mix/)
 })
