@@ -383,6 +383,16 @@ try {
     }
     const { said, take } = await playDig(page, point.station, { touch: MOBILE })
     await page.screenshot({ path: `${OUT}/crate-dig-${point.station}.png` })
+    if (point.station === 'mix') {
+      const press = selector => page.locator(selector)[MOBILE ? 'tap' : 'click']()
+      assert.equal(await page.evaluate(() => document.activeElement?.id), 'dig-take', 'Enter should finish the mix, not step away')
+      await press('#cut-open')
+      await press('#cut-bass-1')
+      await press('#cut-step-4')
+      await page.screenshot({ path: `${OUT}/crate-dig-cut.png` })
+      await press('#cut-back')
+      assert.equal((await page.textContent('#dig-mix .panel-say')).trim(), said)
+    }
     await take()
     await page.waitForFunction(done, key, { timeout: 15_000 })
     await finishDialogue(page)
