@@ -1,204 +1,64 @@
 import * as THREE from "three"
-import { STOOP_MOVES, moveReach, windup, type StoopAttack, type StoopFighter, type StoopState } from "./stoop-fighter-engine"
-import { createStoopModel } from "./stoop-model"
+import type { StoopFighter, StoopState } from "./stoop-fighter-engine"
+import { createStoopModel, disposeStoopSheets, fetchStoopFile, readStoopSheets, stoopFile, type StoopModel, type StoopSheets } from "./stoop-fighter-model"
+import { canUnzip, type StoopFile } from "./stoop-fighter-file"
+import { strike, UNITS as units } from "./stoop-pose"
 import { createStoopVenue } from "./stoop-venue"
 
-const { clamp, lerp, smoothstep } = THREE.MathUtils
+const { clamp, smoothstep } = THREE.MathUtils
 const vec = (x=0,y=0,z=0) => new THREE.Vector3(x,y,z)
-const down = vec(0,-1,0)
-const units = 75
-type Model = ReturnType<typeof createStoopModel>
 
-// Anchor a sleeve or trouser leg to the joint above it. Each rigid piece
-// has a unit length, so cuffs follow the wrist and ankle through rotations.
-function bone(group: THREE.Group, a: THREE.Vector3, b: THREE.Vector3) {
-  group.position.copy(a)
-  const axis = b.clone().sub(a)
-  group.scale.y = axis.length()
-  group.quaternion.setFromUnitVectors(down, axis.normalize())
+// The scenery is painted, but the fighters are lit: each venue has its own
+// key light, two rims from behind and a small room of colours to reflect.
+const weather = [
+  { key:0xffe0b4, power:3.1, rim:0xff8a3c, back:0x7a6cff, sky:[0x6a5a9c,0xffa873,0x5a3547], glow:0xffc27a, exposure:1.02 },
+  { key:0xfff4dc, power:3.4, rim:0xffffff, back:0x58c8ff, sky:[0x4d94cc,0xffe9c4,0x3f5f6e], glow:0xfff2d2, exposure:.96 },
+  { key:0xffd9c2, power:2.8, rim:0xff5f7e, back:0x6f7dff, sky:[0x443a86,0xff8b72,0x3a2546], glow:0xffb866, exposure:1.05 },
+  { key:0xf4dcff, power:2.7, rim:0xffa250, back:0x4f8cff, sky:[0x1b2358,0x8b6196,0x1b1a36], glow:0xffd391, exposure:1.12 },
+]
+
+/** What polished leather, gold and visors see: sky, street and studio lamps. */
+function reflections(stage: number) {
+  const w = weather[stage], room = new THREE.Scene()
+  const dome = new THREE.SphereGeometry(20,24,16)
+  const [top,mid,low] = w.sky.map(x=>new THREE.Color(x)), at = dome.attributes.position
+  const tints = new Float32Array(at.count*3), c = new THREE.Color()
+  for (let i=0;i<at.count;i++) {
+    const h = at.getY(i)/20
+    c.copy(mid).lerp(h>0?top:low,smoothstep(Math.abs(h),.04,.62)).multiplyScalar(h>0?.62:.4).toArray(tints,i*3)
+  }
+  dome.setAttribute("color",new THREE.BufferAttribute(tints,3))
+  room.add(new THREE.Mesh(dome,new THREE.MeshBasicMaterial({ vertexColors:true, side:THREE.BackSide, toneMapped:false })))
+  // Long softboxes read as clean streaks along a helmet or a boot.
+  const lamps: [number,number,number,number,number,number,number][] = [
+    [-7,7,7,4.4,5,w.key,7], [8,4,7,3,6,0xbfd0ff,1.5], [6.5,5,-7,1.6,7,w.rim,8], [-7,4,-7,1.6,7,w.back,7], [0,12,0,7,3,w.glow,2.2],
+  ]
+  for (const [x,y,z,width,height,color,power] of lamps) {
+    const lamp = new THREE.Mesh(new THREE.PlaneGeometry(width,height),
+      new THREE.MeshBasicMaterial({ color:new THREE.Color(color).multiplyScalar(power), side:THREE.DoubleSide, toneMapped:false }))
+    lamp.position.set(x,y,z)
+    lamp.lookAt(0,1,0)
+    room.add(lamp)
+  }
+  return room
 }
 
-function reach(limb: {upper: THREE.Group; lower: THREE.Group},
-  a: THREE.Vector3, b: THREE.Vector3, pole: THREE.Vector3, length: number) {
-  const axis = b.clone().sub(a)
-  const d = axis.length()
-  axis.normalize()
-  const height = Math.sqrt(Math.max(.0009,length*length - d*d*.25))
-  // Project the knee or elbow direction onto the bend plane.
-  pole.addScaledVector(axis,-pole.dot(axis)).normalize()
-  const joint = a.clone().lerp(b,.5).addScaledVector(pole,height)
-  bone(limb.upper,a,joint)
-  bone(limb.lower,joint,b)
-}
-
-function stance(model: Model, f: StoopFighter, opponent: StoopFighter, frame: number, style: number, perk: number, select: boolean) {
-  const { root, body, head } = model
-  const { action, actionFrame: t, height, facing } = f
-  const attack = STOOP_MOVES[action as StoopAttack]
-  const kick = action === "kick" || action === "sweep" || action === "airKick"
-  const jab = action === "jab" || action === "airPunch" || action === "low"
-  const guard = action === "guard" || action === "block"
-  const sweep = action === "sweep"
-  const low = action === "low"
-  const hurt = action === "hurt" ? Math.sin(Math.PI*Math.min(.95,(t+4)/20)) : 0
-  const fall = action === "down" ? smoothstep(t+1,0,11) * (f.hp ? 1-smoothstep(t,21,32) : 1) : 0
-  const breath = Math.sin(frame * (.114+style*.005) + style*2)
-  // At the minimum gap the engine shares movement between fighters. Two
-  // equally matched advances (or a corner) should leave both shoes set.
-  let pace = action === "walk" && f.x > 40 && f.x < 600 ? f.vx : 0
-  if (pace && Math.abs(opponent.x-f.x) <= 56 && opponent.height < 84) {
-    pace = opponent.x === 40 || opponent.x === 600 ? 0 : (pace+opponent.vx)*.5
-  }
-  const walking = pace !== 0
-  // Start in mid-stride, probing with the lead foot or retreating with
-  // the back one. Kit covers the same distance in fewer frames.
-  const beat = perk === 5 ? 6 : 7.5
-  const phase = (t/beat + .5) % 2
-  const step = phase % 1
-  const opening = phase < 1 ? 1 : -1
-  const travel = Math.sign(pace*facing)
-  const swing = travel*opening
-  const lift = walking ? Math.sin(Math.PI*step) : 0
-  const transfer = walking ? smoothstep(step,0,1) : 0
-  const slip = f.depth / 48
-  const dash = action === "backdash" ? 1-smoothstep(t,6,21) : 0
-  const recoil = action === "wall" ? (.5+.5*smoothstep(t,0,4))*(1-smoothstep(t,4,14)) : 0
-  const slump = action === "wall" ? smoothstep(t,5,14)*(1-smoothstep(t,15,31)) : 0
-  const air = smoothstep(height,0,48)
-  const crouch = f.crouching ? 1 : 0
-  // Chamber, contact and recovery all read the same frame data as the hit test.
-  const start = attack ? windup(perk,action as StoopAttack) : 0
-  const extend = attack ? smoothstep(t,0,start) *
-    (1-smoothstep(t,start+attack.active,attack.duration)) : 0
-  const chamber = Math.sin(extend*Math.PI)
-  const punching = jab ? extend : 0
-  const kicking = kick ? extend : 0
-  const wind = action === "block" ? (1 - t/f.duration)*.065 : 0
-  const gap = Math.abs(opponent.x-f.x)/units
-  const target = attack ? Math.min(moveReach(perk,action as StoopAttack)/units, gap + (f.contact ? .015 : .14)) : 0
-  const track = attack && (sweep || attack.level === "overhead")
-    ? clamp((opponent.depth-f.depth)/units*facing,-.52,.52) : 0
-  // The long kick gets its reach from the supporting leg and hip, rather
-  // than stretching the striking leg alone.
-  const drive = kick ? Math.max(0,target-1.26)*.8*kicking : Math.max(0,target-1)*.44*punching
-  root.position.set((f.x-320)/units,height/units,f.depth/units)
-  root.rotation.y = facing === 1 ? 0 : Math.PI
-
-  const hip = vec(.035*breath + .09*punching + .16*kicking - .16*fall,
-    .865 + .022*breath - .39*crouch + .06*kicking,0)
-  if (walking) {
-    // Stay low at full extension and shift weight over the planted leg.
-    hip.x = -.01 + .025*travel*lift
-    hip.y = .771 + .009*breath - .092*opening*(transfer-.5)
-    hip.z -= .041*swing*lift
-  }
-  hip.x += drive - .09*dash - .08*recoil + .04*slump
-  hip.y -= .105*slip + .115*dash + .17*slump
-  // Lower the pelvis before rotating the spine onto the mat.
-  hip.y = lerp(hip.y,.181,fall)
-  const roll = -.105 - .23*punching + (sweep ? .66 : .42)*kicking + .4*hurt + wind
-  const lean = roll + .42*recoil - .39*slump - .175*dash - .13*slip
-  body.position.copy(hip)
-  body.rotation.set(.18*slip*facing, -.43 + .96*punching - .3*kicking - .05*breath + .37*slip*facing, lerp(lean,1.49,fall), "ZYX")
-  const onBody = (x: number,y: number,z: number) => vec(x,y,z).applyQuaternion(body.quaternion).add(hip)
-  head.position.copy(onBody(.02,.58,0))
-  // Tuck the chin so the ponytail and long waves clear the mat.
-  if (style === 1 || style === 10) head.position.y += .105*fall
-  head.rotation.set(.09*slip*facing,-.08+.04*breath+.47*slip*facing,
-    lerp(-.11-.1*punching+.38*hurt+.58*recoil-.44*slump,1.44,fall),"ZYX")
-  for (let i=0;i<2;i++) {
-    const side = i === 0 ? 1 : -1
-    const leg = model.legs[i]
-    const thigh = hip.clone().add(vec(0,0,side*.105).applyQuaternion(body.quaternion))
-    const stride = side>0 ? .32 : -.34
-    const foot = vec(stride+side*.07*crouch,.085+air*(side>0?.43:.18),side*.164)
-    foot.x += air*(side>0?.06:-.16) + drive*.78 + side*.055*slump
-    if (walking) {
-      // Cancel root motion exactly under the planted shoe. Its partner
-      // covers both steps in one low arc, easing to rest at contact.
-      const distance = Math.abs(pace)*beat/units
-      const offset = side === swing ? 2*transfer-step : step
-      foot.x += side*(.04 + opening*distance*(offset-.5))
-      if (side === swing) foot.y += .068*lift
-    }
-    // The outside foot initiates the lateral step, then the inside foot
-    // catches up. Reverse the order to return to the sparring line.
-    if (action === "sidestep") {
-      const outside = side === facing
-      const out = smoothstep(t,outside ? 0 : 2,outside ? 5 : 9)
-      const back = smoothstep(t,outside ? 14 : 11,outside ? 21 : 18)
-      foot.z += ((out-back)*48-f.depth)/units*facing
-      foot.y += .067*Math.sin(Math.PI*(out-back))
-      foot.x += .05*side*slip
-    }
-    if (action === "backdash") {
-      const shuffle = smoothstep(t,i ? 0 : 3,i ? 8 : 12)
-      foot.x += dash * (i ? -.15 : .21) * (1-shuffle)
-      foot.y += .092*Math.sin(Math.PI*shuffle)
-    }
-    if (i === 0 && kick) {
-      const y = sweep ? .18 : action === "airKick" ? .45 : 1.24
-      foot.lerp(vec(Math.max(.54,target-.29),y,.02+track),kicking)
-      foot.y += chamber*.42
-      foot.x -= chamber*.15
-    }
-    if (i === 1 && kick) foot.x += .19*kicking
-    foot.lerp(vec(.48+side*.16,.09+Math.max(side,0)*.05,side*.13),fall)
-    // Fold the knees as the hips turn over, then let the heels come down.
-    const tuck = fall*smoothstep(height,0,18)
-    foot.y += (i ? .31 : .49)*tuck
-    foot.x -= .14*tuck
-    const pole = vec(1,.08,.27*side)
-    if (kick && i === 0) pole.lerp(vec(.1,1,side*.26),kicking)
-    pole.lerp(vec(0,1,side*.25),fall)
-    reach(leg,thigh,foot,pole,.454)
-    leg.shoe.position.copy(foot)
-    leg.shoe.rotation.set(0, i ? .58+.55*kicking : -.12, (i ? -.24*air : .9*kicking)+.76*tuck, "ZYX")
-
-    const arm = model.arms[i]
-    const shoulder = onBody(0,.5,side*.19)
-    const high = guard ? .19 : style === 4 ? .095 : .045
-    const hand = shoulder.clone().add(vec((i ? .275 : .32)+(guard ? -.045 : .03*breath),
-      high + side*.04 + .03*breath,-side*.04))
-    if (guard) hand.x = head.position.x + (i ? .25 : .16)
-    if (select) {
-      // Relax the near glove across the chest so the player sees the face.
-      hand.y = shoulder.y - (side === facing ? .23 : .11) + .024*breath
-      hand.z += side*.055
-    }
-    if (walking) {
-      hand.x += i ? -.07 : .045*swing*lift
-      hand.y += i ? .135 : .065
-    }
-    if (i === 0 && jab) {
-      hand.lerp(vec(Math.max(.43,target-.15),low?.56:action==="airPunch"?.74:1.3,.012+track),punching)
-    }
-    if (i === 0 && kick) hand.lerp(shoulder.clone().add(vec(-.4,-.4,.08)),kicking)
-    hand.x -= .09*slip + .06*dash + .19*recoil
-    hand.y += .105*slip + .075*dash - hurt*.33 - wind - .34*recoil - .42*slump
-    hand.z += side*(.21*recoil+.08*slump)
-    hand.lerp(hip.clone().add(vec(-.34,.14,side*.31)),fall)
-    const elbow = vec(-.3,-1,side*.4)
-    elbow.lerp(vec(-.24,.1,side),fall)
-    if (i===0 && kick) elbow.lerp(vec(-1,.1,side*.28),kicking)
-    reach(arm,shoulder,hand,elbow,.312)
-    arm.fist.position.copy(hand)
-    arm.fist.rotation.set(side*.2,side*.28,.53-.58*punching)
-  }
-}
-
-// Several soft bands underneath each fighter ground jumps and moving feet.
-// No shadow-map pass or readback on the phone.
+// A soft pool under the body and a tighter one under each shoe ground jumps
+// and moving feet, with or without a cast shadow.
 function contactShadow() {
   const group = new THREE.Group()
-  const geo = new THREE.CircleGeometry(1,28)
-  geo.rotateX(-Math.PI/2)
-  for (let i=0;i<4;i++) {
+  const geo = new THREE.CircleGeometry(1,28).rotateX(-Math.PI/2)
+  const colors = new Float32Array(geo.attributes.position.count*4)
+  for (let i=0;i<geo.attributes.position.count;i++) {
+    const r = Math.hypot(geo.attributes.position.getX(i),geo.attributes.position.getZ(i))
+    colors.set([1,1,1,r<.5?1:0],i*4)
+  }
+  geo.setAttribute("color",new THREE.BufferAttribute(colors,4))
+  for (let i=0;i<3;i++) {
     const blob = new THREE.Mesh(geo,new THREE.MeshBasicMaterial({
-      color:0x160e28, transparent:true, depthWrite:false, opacity:.15,
+      color:0x120a20, transparent:true, depthWrite:false, vertexColors:true, toneMapped:false, opacity:i?.62:.6,
     }))
-    blob.scale.set(.69-i*.087,1,.26-i*.04)
-    blob.position.y = .008+i*.0005
+    blob.position.y = .008+i*.0006
     group.add(blob)
   }
   return group
@@ -209,42 +69,127 @@ function impactDepth(s: StoopState, x: number) {
   return (Math.abs(x-a.x) < Math.abs(x-b.x) ? a.depth : b.depth)/units
 }
 
+function free(root: THREE.Object3D) {
+  const geometries = new Set<THREE.BufferGeometry>()
+  const materials = new Set<THREE.Material>()
+  root.traverse(obj => {
+    if (!(obj instanceof THREE.Mesh || obj instanceof THREE.Line)) return
+    geometries.add(obj.geometry)
+    if (Array.isArray(obj.material)) obj.material.forEach(m=>materials.add(m))
+    else materials.add(obj.material)
+  })
+  geometries.forEach(g=>g.dispose())
+  materials.forEach(m=>{
+    if ("map" in m && m.map instanceof THREE.Texture) m.map.dispose()
+    m.dispose()
+  })
+}
+
 export function createRing(stage: number, pick = 0, rival = stage+1) {
   const scene = new THREE.Scene()
   const camera = new THREE.PerspectiveCamera(36,16/9,.05,150)
   const venue = createStoopVenue(stage,scene)
   scene.add(venue)
-  const models = [createStoopModel(pick),createStoopModel(rival)]
-  models[0].root.name = "player"
-  models[1].root.name = "rival"
+  const w = weather[stage] ?? weather[0]
   const shadows = [contactShadow(),contactShadow()]
-  const key = new THREE.DirectionalLight(stage===3?0xffdfda:0xffe4bc,2.35)
-  key.position.set(-3,6,4)
-  const rim = new THREE.DirectionalLight([0xff9f61,0xbdefff,0xff778c,0x8baaff][stage],3.25)
-  rim.position.set(1,3,-4)
-  const flash = new THREE.PointLight(0xffd55a,0,1.8)
-  scene.add(new THREE.HemisphereLight(0xfffaff,0xefaaa1,1.5),key,rim,flash)
-  for(let i=0;i<2;i++) scene.add(shadows[i],models[i].root)
+  const key = new THREE.DirectionalLight(w.key,w.power)
+  const rims = [new THREE.DirectionalLight(w.rim,3.4),new THREE.DirectionalLight(w.back,2.6)]
+  const flash = new THREE.PointLight(0xffd55a,0,2.6,1.4)
+  key.shadow.mapSize.set(1536,1536)
+  key.shadow.camera.near = 1
+  key.shadow.camera.far = 14
+  key.shadow.bias = -.0006
+  key.shadow.normalBias = .012
+  key.shadow.radius = 2.2
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(18,7).rotateX(-Math.PI/2),new THREE.ShadowMaterial({ color:0x120a20, opacity:.42, toneMapped:false }))
+  floor.position.set(0,.005,-.6)
+  floor.receiveShadow = true
+  floor.visible = false
+  scene.add(new THREE.HemisphereLight(0xffffff,w.sky[2],.35),key,key.target,...rims,rims[0].target,rims[1].target,flash,floor)
+  scene.add(...shadows)
+
+  const ids = [pick,rival]
+  const fighters: (StoopModel | null)[] = [null,null]
+  const seen = [-1,-1]
+  /** Bring somebody into the ring, or clear a side. */
+  function join(side: 0 | 1, id: number, file: StoopFile | null, sheets: StoopSheets = []) {
+    const old = fighters[side]
+    if (old) {
+      scene.remove(old.skeleton.root)
+      old.dispose()
+    }
+    ids[side] = id
+    seen[side] = -1
+    fighters[side] = file ? createStoopModel(id,file,sheets) : null
+    const model = fighters[side]
+    if (model) {
+      model.skeleton.root.name = side ? "rival" : "player"
+      scene.add(model.skeleton.root)
+    }
+    shadows[side].visible = !!model
+    return model
+  }
+  for (const side of [0,1] as const) join(side,ids[side],stoopFile(ids[side]) ?? null)
+
+  /** Cast shadows, or only the soft pools under each fighter. */
+  function shade(on: boolean) {
+    key.castShadow = floor.visible = on
+  }
+
+  function place(side: number, f: StoopFighter, opponent: StoopFighter, s: StoopState, select: boolean, clock: number, perk: number) {
+    const model = fighters[side]
+    if (!model) return
+    const { skeleton } = model, { root } = skeleton
+    // They hold a pose on the way in and once the fight is won.
+    const finished = s.phase !== "intro" && s.phase !== "fight"
+    const show = select ? 1 : s.phase === "intro" ? 1-smoothstep(s.phaseFrame,18,66)
+      : finished && f.hp > opponent.hp && f.action === "idle" ? smoothstep(s.phaseFrame,26,52) : 0
+    skeleton.place(strike(skeleton,f,opponent,clock,model.id,perk,show),f.facing < 0)
+    root.position.set((f.x-320)/units,f.height/units,f.depth/units)
+    root.rotation.y = f.facing > 0 ? 0 : Math.PI
+    const steps = seen[side] < 0 || clock < seen[side] || clock-seen[side] > 12 ? 0 : clock-seen[side]
+    if (steps || seen[side] !== clock) skeleton.swing(steps,clock/60,smoothstep(f.height,0,40)*(f.action === "down" ? 0 : 1))
+    seen[side] = clock
+    model.look.time.value = clock/60
+    // Whatever is lowest rests on the ground: a shoe, a hand, or a back.
+    const low = model.sole(f.action === "down")
+    const settled = f.action === "down" ? smoothstep(f.actionFrame,0,8)*(1-smoothstep(f.actionFrame,21,32)*(f.hp ? 1 : 0)) : 0
+    if (low+root.position.y < 0) root.position.y = -low
+    else if (settled) root.position.y -= Math.max(0,low)*settled
+  }
 
   function pose(s: StoopState, select = false) {
     const { player:a, cpu:b } = s
-    stance(models[0],a,b,s.frame,pick,s.pick,select)
-    stance(models[1],b,a,s.frame,rival,0,select)
-    if (select) {
-      // A close face-off for selection only. Stance resets both transforms
-      // from the simulation as soon as the first round starts.
-      models[0].root.position.x = -.8
-      models[1].root.position.x = .8
-      models[0].root.rotation.y -= .86
-      models[1].root.rotation.y += .86
-    }
-    for(let i=0;i<2;i++) {
-      const pos = models[i].root.position
-      const fighter = i ? b : a
-      const prone = fighter.action === "down" ? smoothstep(fighter.actionFrame,0,11)*(1-smoothstep(fighter.actionFrame,21,32)) : 0
-      shadows[i].position.set(pos.x-.21*prone*fighter.facing,0,pos.z)
-      const size = 1-.26*pos.y
-      shadows[i].scale.set(size*(1+.52*prone),1,size*(1+.18*prone))
+    const clock = s.frame + (s.phase === "intro" || s.phase === "fight" ? 0 : s.phaseFrame)
+    place(0,a,b,s,select,clock,s.pick)
+    place(1,b,a,s,select,clock,0)
+    for (let i=0;i<2;i++) {
+      const model = fighters[i]
+      if (!model) continue
+      const { root } = model.skeleton
+      if (select) {
+        // A close face-off for selection only. The next pose takes both
+        // transforms from the simulation again.
+        root.position.x = i ? .8 : -.8
+        root.rotation.y += i ? .42 : -.42
+      }
+      const f = i ? b : a
+      const prone = f.action === "down" ? smoothstep(f.actionFrame,0,11)*(1-smoothstep(f.actionFrame,21,32)*(f.hp ? 1 : 0)) : 0
+      const height = f.height/units, fade = 1/(1+height*1.6)
+      shadows[i].position.set(root.position.x,0,root.position.z)
+      shadows[i].rotation.y = root.rotation.y
+      const [body,...feet] = shadows[i].children as THREE.Mesh<THREE.BufferGeometry,THREE.MeshBasicMaterial>[]
+      body.position.x = -.21*prone
+      body.scale.set((.74+.4*prone)*(1-.2*height),1,(.44+.1*prone)*(1-.2*height))
+      body.material.opacity = .6*fade
+      feet.forEach((shoe,k) => {
+        const ankle = root.children[k ? 11 : 5].position
+        const clear = Math.max(0,ankle.y+root.position.y-.085)
+        shoe.position.x = ankle.x+.02
+        shoe.position.z = ankle.z
+        shoe.scale.set(.25+clear*.2,1,.13+clear*.15)
+        shoe.material.opacity = .62*clamp(1-clear*2.4,0,1)
+      })
     }
     // Frame both players, even when one crosses over the other. A gentle
     // oblique view reveals the leading foot without hiding a low attack.
@@ -265,52 +210,150 @@ export function createRing(stage: number, pick = 0, rival = stage+1) {
       camera.position.set(center+orbit*radius,1.13+air*.55-.47*finish,radius)
       camera.lookAt(center,1.03+air*.5-.08*finish,depth*.5)
     }
+    // The lamps travel with the fight, so a corner is as well lit as the middle.
+    const reach = select ? 1.9 : Math.max(2.3,Math.abs(a.x-b.x)/units*.5+1.6)
+    key.target.position.set(center,.9,0)
+    key.position.set(center-2.6,5.4,4.6)
+    rims.forEach((rim,i) => {
+      rim.target.position.set(center,1,0)
+      rim.position.set(center+(i ? -3.6 : 3.4),i ? 2.4 : 3.4,-3.6)
+    })
+    const box = key.shadow.camera
+    if (box.right !== reach) {
+      box.left = -reach
+      box.right = reach
+      box.top = 1.75
+      box.bottom = -1.75
+      box.updateProjectionMatrix()
+    }
     if (s.impact) {
       const {x,y,age,blocked} = s.impact
-      flash.position.set((x-320)/units,(300-y)/units,.4+impactDepth(s,x))
+      flash.position.set((x-320)/units,(300-y)/units,.45+impactDepth(s,x))
       flash.color.setHex(blocked ? 0x75f9ff : 0xffc454)
-      flash.intensity = Math.max(0,1-age/7)*1.25
+      flash.intensity = Math.max(0,1-age/7)*7
     } else flash.intensity = 0
     camera.updateMatrixWorld()
     scene.updateMatrixWorld()
   }
 
   function dispose() {
-    const geometries = new Set<THREE.BufferGeometry>()
-    const materials = new Set<THREE.Material>()
-    scene.traverse(obj => {
-      if (obj instanceof THREE.Mesh || obj instanceof THREE.Line) {
-        geometries.add(obj.geometry)
-        if (Array.isArray(obj.material)) obj.material.forEach(m=>materials.add(m))
-        else materials.add(obj.material)
-        if (obj instanceof THREE.InstancedMesh) obj.dispose()
-      }
+    fighters.forEach(model => {
+      if (!model) return
+      scene.remove(model.skeleton.root)
+      model.dispose()
     })
-    geometries.forEach(g=>g.dispose())
-    materials.forEach(m=>{
-      if ("map" in m && m.map instanceof THREE.Texture) m.map.dispose()
-      m.dispose()
-    })
+    key.shadow.map?.dispose()
+    free(scene)
     if (scene.background instanceof THREE.Texture) scene.background.dispose()
+    // The PMREM target owns both the texture and its framebuffer.
+    scene.environment?.renderTarget?.dispose()
   }
-  return {scene,camera,pose,dispose}
+  return {scene,camera,pose,join,shade,dispose}
 }
 
+export type Ring = ReturnType<typeof createRing>
+
+/** The room is small, so its reflections cost a few milliseconds once per venue. */
+export function lightRing(renderer: THREE.WebGLRenderer, ring: Ring, stage: number) {
+  const w = weather[stage] ?? weather[0]
+  const room = reflections(stage), maker = new THREE.PMREMGenerator(renderer)
+  const mapping = renderer.toneMapping
+  renderer.toneMapping = THREE.NoToneMapping
+  ring.scene.environment = maker.fromScene(room,.02,.1,60,{ size:64 }).texture
+  renderer.toneMapping = mapping
+  ring.scene.environmentIntensity = .8
+  maker.dispose()
+  free(room)
+  renderer.toneMappingExposure = w.exposure
+}
+
+// Sharp where the device keeps up; a slow one drops shadows, then pixels.
+const steps = [{ scale:1, shadows:true }, { scale:.8, shadows:true }, { scale:.8, shadows:false }, { scale:.6, shadows:false }]
+
 export function createRingView(surface: HTMLCanvasElement) {
+  if (!canUnzip() || !("createImageBitmap" in globalThis)) return null
   const context = surface.getContext("webgl2", { antialias:true, alpha:false, powerPreference:"low-power" })
   if (!context) return null
   const renderer = new THREE.WebGLRenderer({ canvas:surface, context })
-  let arena: ReturnType<typeof createRing> | undefined
-  let stage = -1, pick = -1, rival = -1
-  return {
+  renderer.toneMapping = THREE.ACESFilmicToneMapping
+  renderer.shadowMap.enabled = true
+  renderer.shadowMap.type = THREE.PCFShadowMap
+  let arena: Ring | undefined
+  let stage = -1, step = 0, slow = 0, last = 0, wide = 0
+  const wanted = [-1,-1]
+  const requests = [0,0]
+  const present = [-1,-1]
+  let closed = false, failed: ((reason: unknown) => void) | undefined
+  const broken = new Promise<never>((_,reject) => { failed = reject })
+  broken.catch(() => {})
+
+  async function seat(side: 0 | 1, id: number) {
+    // A quick switch away and back can request the same fighter twice.
+    const request = ++requests[side]
+    const current = () => !closed && requests[side] === request
+    let sheets: StoopSheets | undefined
+    try {
+      const file = await fetchStoopFile(id)
+      if (!current()) return
+      sheets = await readStoopSheets(file)
+      if (!current() || !arena) return
+      sheets.forEach(x => x && renderer.initTexture(x))
+      arena.join(side,id,file,sheets)
+      sheets = undefined // The seated model now owns its sheets.
+      present[side] = id
+      view.arrived?.()
+    } catch (reason) {
+      if (current()) failed?.(reason)
+    } finally {
+      if (sheets) disposeStoopSheets(sheets)
+    }
+  }
+
+  function fit() {
+    // The picture keeps its shape inside whatever room the window gives it.
+    const box = Math.min(surface.clientWidth || surface.width,(surface.clientHeight || surface.height)*16/9)
+    const width = Math.round(Math.min(box*Math.min(devicePixelRatio || 1,2),1600)*steps[step].scale/16)*16
+    if (width === wide || !width) return
+    wide = width
+    renderer.setSize(width,width*9/16,false)
+  }
+
+  const view = {
+    /** Called when somebody has stepped into the ring. */
+    arrived: null as (() => void) | null,
+    /** Settles only if a fighter cannot be loaded or unpacked. */
+    broken,
+    ready: (s: StoopState) => present[0] === s.pick && present[1] === s.rival && stage === s.stage,
     paint(s: StoopState, select = false) {
-      if (!arena || stage !== s.stage || pick !== s.pick || rival !== s.rival) {
+      if (!arena || stage !== s.stage) {
         arena?.dispose()
         stage = s.stage
-        pick = s.pick
-        rival = s.rival
-        arena = createRing(stage,pick,rival)
+        arena = createRing(stage,-1,-1)
+        lightRing(renderer,arena,stage)
+        arena.shade(steps[step].shadows)
+        wanted.fill(-1)
+        present.fill(-1)
       }
+      ;([s.pick,s.rival] as const).forEach((id,i) => {
+        const side = i as 0 | 1
+        if (wanted[side] === id) return
+        wanted[side] = id
+        if (present[side] >= 0) arena!.join(side,id,null)
+        present[side] = -1
+        void seat(side,id)
+      })
+      // Judge speed on the fight itself, over a second at a time.
+      const now = performance.now(), gap = now-last
+      last = now
+      if (!select && s.phase === "fight" && gap < 200) {
+        slow = slow*.97+gap*.03
+        if (slow > 25 && step < steps.length-1) {
+          step++
+          slow = 16
+          arena.shade(steps[step].shadows)
+        }
+      }
+      fit()
       arena.pose(s, select)
       renderer.render(arena.scene,arena.camera)
       if (!s.impact) return null
@@ -318,8 +361,10 @@ export function createRingView(surface: HTMLCanvasElement) {
       return { x:320*(1+point.x), y:180*(1-point.y) }
     },
     dispose() {
+      closed = true
       arena?.dispose()
       renderer.dispose()
     },
   }
+  return view
 }

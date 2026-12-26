@@ -4,14 +4,20 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties, type Reac
 import { ArrowDown, ArrowLeft, ArrowRight, Pause, Play, Volume2, VolumeX } from "lucide-react"
 import { useTouchControls } from "../../components/ui/useTouchControls"
 import { useWindowActivity } from "../../components/ui/WindowShell"
-import { createMash, MASH_DECKS, stepMash, type MashInput, type MashState } from "@/lib/mash-engine"
+import { canClimb, climbBack, createMash, MASH_DECKS, stepMash, type MashInput, type MashState } from "@/lib/mash-engine"
 import { drawMash, drawMashLineup } from "@/lib/mash-scene"
 import { createMashSound } from "@/lib/mash-sound"
 import styles from "./SuperMashBros.module.css"
 
 type Phase = "ready" | "playing" | "paused" | "finish" | "result"
 type Action = keyof MashInput
-type Props = { extras?: ReactNode; onPlayingChange?: (playing: boolean) => void }
+type Props = {
+  covered?: boolean
+  extras?: ReactNode
+  /** Fight one round downstairs for a way back up. */
+  onFall?: (seed: number, done: (won: boolean) => void) => void
+  onPlayingChange?: (playing: boolean) => void
+}
 
 const ink = "#15102d"
 const yellow = "#ffda56"
@@ -64,11 +70,12 @@ function Lineup() {
   return <canvas className={styles.banner} width={720} height={200} ref={banner} aria-hidden="true" />
 }
 
-export default function SuperMashBros({ extras, onPlayingChange }: Props = {}) {
+export default function SuperMashBros({ covered = false, extras, onFall, onPlayingChange }: Props = {}) {
   const { active, minimized } = useWindowActivity()
   const touch = useTouchControls()
   const canvas = useRef<HTMLCanvasElement>(null)
   const root = useRef<HTMLDivElement>(null)
+  const rematch = useRef<HTMLButtonElement>(null)
   const [initial] = useState(createMash)
   const game = useRef(initial)
   const sound = useRef<ReturnType<typeof createMashSound> | null>(null)
@@ -97,16 +104,41 @@ export default function SuperMashBros({ extras, onPlayingChange }: Props = {}) {
     if (current.current === "playing") transition("paused")
   }, [transition])
 
-  const play = useCallback((duel = game.current.duel) => {
-    if (current.current !== "paused") game.current = createMash(duel)
+  // The stoop covers this cabinet without unmounting the match. Restore
+  // keyboard control only once the controls underneath can take focus again.
+  useEffect(() => {
+    if (root.current) root.current.inert = covered
+    if (covered || !active || minimized) return
+    if (phase === "playing") canvas.current?.focus({ preventScroll: true })
+    else if (phase === "result" && game.current.climbed) rematch.current?.focus({ preventScroll: true })
+  }, [covered, active, minimized, phase])
+
+  function resume() {
     setHud(readout(game.current))
     if (effects) {
       sound.current ??= createMashSound()
       sound.current.unlock()
     }
     transition("playing")
-    canvas.current?.focus({ preventScroll: true })
-  }, [transition, effects])
+  }
+
+  function play(duel = game.current.duel) {
+    if (current.current !== "paused") game.current = createMash(duel)
+    resume()
+  }
+
+  function goDown() {
+    const s = game.current
+    onFall?.(s.tick, won => {
+      if (!won) {
+        s.climbed = true
+        setHud(readout(s))
+        return
+      }
+      climbBack(s)
+      resume()
+    })
+  }
 
   useEffect(() => {
     // Let the last hit land before putting menu actions under busy thumbs.
@@ -195,7 +227,8 @@ export default function SuperMashBros({ extras, onPlayingChange }: Props = {}) {
   }
 
   const playing = phase === "playing"
-  const { duel, players: [raf] } = game.current
+  const falling = phase === "result" && !!onFall && canClimb(game.current)
+  const { duel, players: [you] } = game.current
   return (
     <div
       ref={root} className={styles.cabinet}
@@ -213,7 +246,7 @@ export default function SuperMashBros({ extras, onPlayingChange }: Props = {}) {
         pause()
       }}
       onKeyDown={event => {
-        if (!active || minimized || event.target !== canvas.current) return
+        if (covered || !active || minimized || event.target !== canvas.current) return
         const action = keys[event.code]
         if (event.code === "Escape" || event.code === "KeyP") {
           event.preventDefault()
@@ -301,8 +334,11 @@ export default function SuperMashBros({ extras, onPlayingChange }: Props = {}) {
               <div className={styles.label}>Roof FM · Brooklyn</div>
               <h2 aria-live="polite">{phase === "paused" ? "Mix paused" : phase === "result" ? result : "Super Mash Bros"}</h2>
               <div className={styles.actions}>
-                <button type="button" onClick={() => play()} style={button}>
-                  <Play size={17} fill={ink} />
+                {falling && <button type="button" onClick={goDown} style={button}>
+                  <ArrowDown size={17} /> Fight on the stoop
+                </button>}
+                <button ref={rematch} type="button" onClick={() => play()} style={falling ? { ...button, color: "#fff4d7", background: "#403364" } : button}>
+                  <Play size={17} fill="currentColor" />
                   {phase === "paused" ? "Resume" : phase === "result" ? "Rematch" : "Start a mix"}
                 </button>
                 {phase !== "paused" && <button type="button" onClick={() => play(!duel)}
@@ -313,7 +349,7 @@ export default function SuperMashBros({ extras, onPlayingChange }: Props = {}) {
                 </button>
               </div>
               {phase === "result"
-                ? <p>{raf.hits} {raf.hits === 1 ? "hit" : "hits"} · {raf.stocks} {raf.stocks === 1 ? "life" : "lives"} left · {Math.ceil(game.current.tick / 60)}s played</p>
+                ? falling ? <p>You landed on somebody’s stoop. Win one round there and climb back up with a life.</p> : <p>{you.hits} {you.hits === 1 ? "hit" : "hits"} · {you.stocks} {you.stocks === 1 ? "life" : "lives"} left · {Math.ceil(game.current.tick / 60)}s played</p>
                 : <p>You’re <strong style={{ color: pink }}>red</strong>. {duel ? "Knock Pip off the roof." : "Knock both DJs off the roof."} Higher damage sends them farther.</p>}
               <p className={styles.moves}>{touch
                 ? "Hold Mash to hit. Jump twice to recover. Mash in the air to kick or hold ↓ + Mash to slam."

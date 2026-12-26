@@ -22,7 +22,7 @@ export const STOOP_RIVALS = [
 ] as const
 
 export const STOOP_CAST = [
-  { name: "Raf", style: "All-rounder", perk: "Balanced • launcher combos", tip: "Duck the jab to stop his launch. Watch for low kicks." },
+  { name: "Sonny Wax", style: "All-rounder", perk: "Balanced • launcher combos", tip: "Duck the jab to stop his launch. Watch for low kicks." },
   ...STOOP_RIVALS,
   { name: "Kit", style: "Bike messenger", perk: "25% faster footwork", tip: "Check the quick jab, then catch Kit with a low kick." },
   { name: "Roar", style: "Lion power", perk: "Kicks deal +3 damage", tip: "Back off as he kicks. Close the gap while he recovers." },
@@ -33,7 +33,7 @@ export const STOOP_CAST = [
   { name: "Circuit", style: "Road racer", perk: "Recover sooner after a block", tip: "Draw out the counter, then sweep under the guard." },
 ] as const
 
-// A challenger inherits the rhythm of that venue. Raf's original four are
+// A challenger inherits the rhythm of that venue. Sonny's original four are
 // unchanged. The two alternate cards cover the rest of the roster.
 export function rivalFor(pick: number, stage: number) {
   if (!pick) return stage + 1
@@ -66,6 +66,9 @@ export interface StoopFighter {
   vy: number
   facing: 1 | -1
   hp: number
+  /** Health still lit as just lost. A combo adds to it before it drains. */
+  worn: number
+  wornTime: number
   wins: number
   combo: number
   comboTime: number
@@ -108,7 +111,7 @@ export interface StoopState {
 
 function fighter(x: number, facing: 1 | -1, wins = 0): StoopFighter {
   return {
-    x, facing, wins, depth: 0, backWindow: 0, wallPush: false, hp: 100, height: 0, vx: 0, vy: 0, combo: 0, comboTime: 0,
+    x, facing, wins, depth: 0, backWindow: 0, wallPush: false, hp: 100, worn: 100, wornTime: 0, height: 0, vx: 0, vy: 0, combo: 0, comboTime: 0,
     action: "idle", actionFrame: 0, duration: 0, crouching: false,
     launcher: false, contact: null, queued: null, queueTime: 0, last: STOOP_IDLE,
   }
@@ -146,6 +149,26 @@ export function advanceStoop(s: StoopState) {
   Object.assign(s, next)
 }
 
+/** Knocked off the roof next door in Super Mash Bros, Sonny lands on somebody's
+ * stoop. One round decides whether he climbs back up. */
+export function createBout(seed: number): StoopState {
+  const s = createStoop(0)
+  s.rival = 1 + Math.abs(Math.trunc(seed)) % (STOOP_CAST.length - 1)
+  s.stage = Math.abs(Math.trunc(seed / 3)) % 3
+  return s
+}
+
+export function boutResult(s: StoopState): "won" | "lost" | null {
+  if (s.phase === "intro" || s.phase === "fight" || s.winner === "draw" || !s.winner) return null
+  return s.winner === "player" ? "won" : "lost"
+}
+
+/** A draw goes again on the same stoop. */
+export function advanceBout(s: StoopState) {
+  const { rival, stage, frame } = s
+  Object.assign(s, createStoop(0), { rival, stage, frame })
+}
+
 function isAttack(action: StoopAction): action is StoopAttack {
   return action in STOOP_MOVES
 }
@@ -170,6 +193,8 @@ function attack(f: StoopFighter, move: StoopAttack, launcher = false) {
 
 function move(f: StoopFighter, input: StoopInput, pick: number) {
   if (f.comboTime && !--f.comboTime) f.combo = 0
+  if (f.wornTime) f.wornTime--
+  else if (f.worn > f.hp) f.worn = Math.max(f.hp, f.worn - 1)
   f.actionFrame++
   // Recovering from a sweep leaves the chest open before the leg comes back.
   releaseSweep(f)
@@ -335,6 +360,7 @@ function strike(s: StoopState, a: StoopFighter, d: StoopFighter, hit: NonNullabl
   a.comboTime = 46
   d.combo = d.comboTime = 0
   d.hp = Math.max(0, d.hp - damage)
+  d.wornTime = 30
   d.crouching = false
   if (player) s.score += damage * 10 + (a.combo - 1) * 50
   const down = !d.hp || attack === "sweep" || follow
@@ -428,6 +454,8 @@ function settle(s: StoopState) {
   s.prompt = s.winner === "draw" ? "Draw" : s.winner === "player" ? "Round won" : "Round lost"
   s.phaseFrame = 0
   s.callout = ""
+  // A knockout drains its last chunk during the finish. The clock has none.
+  if (s.player.hp && s.cpu.hp) for (const f of [s.player, s.cpu]) f.worn = f.hp
 }
 
 // Project the last hit from a frozen result. Only the presentation clock
@@ -439,7 +467,7 @@ export function stoopFinishFrame(s: StoopState, elapsed: number): StoopState {
   const phaseFrame = Math.min(STOOP_FINISH_FRAMES, elapsed)
   const t = Math.max(0,phaseFrame-4)
   function release(f: StoopFighter): StoopFighter {
-    const pose = { ...f, depth:f.depth*Math.max(0,1-t/18) }
+    const pose = { ...f, depth:f.depth*Math.max(0,1-t/18), worn:Math.max(f.hp,f.worn-Math.max(0,phaseFrame-18)*2.5) }
     if (f.hp) {
       pose.actionFrame += t
       releaseSweep(pose)

@@ -47,7 +47,7 @@ export default function AboutWindow({ isOpen, onClose }: AboutWindowProps) {
           </h2>
           {/* Short on purpose: the work, then the music, then this desktop. */}
           <p className="text-gray-700 leading-relaxed">
-            I’m driven by making tech invisible, so it becomes a daily driver for enterprise clients.
+            I’m driven by making tech invisible, so it becomes a daily driver for people.
           </p>
           <p style={{ color: "#374151", lineHeight: 1.625, marginTop: 12 }}>
             Music runs through the rest: I&nbsp;co&#8209;founded indify and BADCOMPANY. I advise startups too.

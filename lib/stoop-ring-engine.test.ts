@@ -1,20 +1,58 @@
+import { loadStoopPictures } from "./stoop-fighter-scene"
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import * as THREE from "three"
-import { createRing } from "./stoop-ring"
+import { readFileSync } from "node:fs"
+import { gunzipSync } from "node:zlib"
+import { readStoopFile, STOOP_FILES, type StoopFile } from "./stoop-fighter-file"
+import { keepStoopFile } from "./stoop-fighter-model"
+import { createRing as buildRing } from "./stoop-ring"
 import { createStoop, stepStoop, stoopFinishFrame, STOOP_CAST, STOOP_IDLE, STOOP_RIVALS } from "./stoop-fighter-engine"
 
+// The same files the browser downloads.
+const files = new Map<number, StoopFile>()
+function fighterFile(id: number) {
+  let file = files.get(id)
+  if (!file) {
+    const raw = gunzipSync(readFileSync(`public/arcade/stoop/${STOOP_FILES[id]}.bin`))
+    files.set(id, file = readStoopFile(raw.buffer.slice(raw.byteOffset, raw.byteOffset+raw.byteLength) as ArrayBuffer))
+  }
+  return file
+}
+function createRing(stage: number, pick = 0, rival = stage+1) {
+  for (const id of [pick,rival]) keepStoopFile(id,fighterFile(id))
+  return buildRing(stage,pick,rival)
+}
+/** Every drawn point, after the skeleton has moved it. */
+function eachPoint(mesh: THREE.Mesh, visit: (p: THREE.Vector3) => void) {
+  const point = new THREE.Vector3(), count = mesh.geometry.attributes.position.count
+  for (let i=0;i<count;i++) visit(mesh.getVertexPosition(i,point).applyMatrix4(mesh.matrixWorld))
+}
+
 test("the arcade face-off brings both fighters close with space above their heads, then restores match positions", () => {
-  for (let pick=0; pick<STOOP_CAST.length; pick++) {
+  // Check the still preview and the point where Pia's raised hand swings closest to her face.
+  for (let pick=0; pick<STOOP_CAST.length; pick++) for (const frame of [0,36]) {
     const s = createStoop(pick)
+    s.frame = frame
     const ring = createRing(0,pick,s.rival)
     ring.pose(s,true)
     const close = ring.camera.position.z
     for (const name of ["player","rival"]) {
       const fighter = ring.scene.getObjectByName(name)!
-      for (const fist of [fighter.children[2],fighter.children[8]]) {
-        assert.ok(fist.position.y < 1.37, "keep the selection guard below the face")
-      }
+      // Everybody holds a pose of their own here, some with a hand up high,
+      // so check what the player sees: no glove or sleeve across the face.
+      const face = fighter.children[13].localToWorld(new THREE.Vector3(.08,.06,0)).project(ring.camera)
+      const mesh = fighter.getObjectByProperty("type","SkinnedMesh") as THREE.SkinnedMesh
+      const { skinIndex, skinWeight } = mesh.geometry.attributes
+      let closest = Infinity, i = -1
+      eachPoint(mesh,p => {
+        i++
+        const bone = mesh.skeleton.bones[skinIndex.getX(i)].name
+        if (skinWeight.getX(i) < .5 || !/^(hand|fore|elbow)/.test(bone)) return
+        p.project(ring.camera)
+        closest = Math.min(closest,Math.hypot((p.x-face.x)*16/9,p.y-face.y))
+      })
+      assert.ok(Number.isFinite(closest) && closest > .09, `${name} ${pick} frame ${frame}: arm clearance ${closest}`)
       const bounds = new THREE.Box3().setFromObject(fighter,true)
       const top = new THREE.Vector3(fighter.position.x,bounds.max.y,0).project(ring.camera)
       const base = fighter.position.clone().project(ring.camera)
@@ -58,7 +96,6 @@ test("the finish camera comes down to the mat while keeping the winner and the f
 })
 
 test("a long kick leaves room for Knox's horn and a finishing sweep rises off the floor", () => {
-  const point = new THREE.Vector3()
   for (const sweep of [true, false]) {
     const s = createStoop(6)
     s.phase = "fight"
@@ -77,12 +114,10 @@ test("a long kick leaves room for Knox's horn and a finishing sweep rises off th
       ring.pose(stoopFinishFrame(s,tick))
       fighter.traverse(mesh => {
         if (!(mesh instanceof THREE.Mesh)) return
-        const pos = mesh.geometry.attributes.position
-        for (let i=0;i<pos.count;i++) {
-          point.fromBufferAttribute(pos,i).applyMatrix4(mesh.matrixWorld)
-          floor = Math.min(floor,point.y)
-          edge = Math.max(edge,Math.abs(point.project(ring.camera).x))
-        }
+        eachPoint(mesh,p => {
+          floor = Math.min(floor,p.y)
+          edge = Math.max(edge,Math.abs(p.project(ring.camera).x))
+        })
       })
     }
     ring.dispose()
@@ -105,7 +140,12 @@ test("the 3D ladder stays within budget and changing a pose cannot alter a hit",
       triangles += (g.index?.count ?? g.attributes.position.count) / 3 *
         (mesh instanceof THREE.InstancedMesh ? mesh.count : 1)
     })
-    assert.ok(draws > 25 && draws < 250, `stage ${stage} costs ${draws} draws`)
+    // Each fighter is a single skinned model in up to three layers.
+    for (const name of ["player","rival"]) {
+      const mesh = ring.scene.getObjectByName(name)!.getObjectByProperty("type","SkinnedMesh") as THREE.SkinnedMesh
+      assert.ok(mesh.geometry.index!.count/3 > 20000 && mesh.geometry.groups.length >= 2, name)
+    }
+    assert.ok(draws > 10 && draws < 40, `stage ${stage} costs ${draws} draws`)
     assert.ok(triangles > 10000 && triangles < 150000, `stage ${stage} costs ${triangles} triangles`)
     for (let i=0; i<250; i++) {
       stepStoop(s, { ...STOOP_IDLE, right:i<125, up:i===150, kick:i%41===0, punch:i%24===0, down:i>205 })
@@ -168,7 +208,6 @@ test("every fighter can step into depth with a complete model and shadow inside 
 })
 
 test("fallen shoulders, gloves and hair settle on the mat for all twelve fighters", () => {
-  const point = new THREE.Vector3()
   STOOP_CAST.forEach(({name}, pick) => {
     const s = createStoop(pick)
     const ring = createRing(s.stage, pick, s.rival)
@@ -183,11 +222,7 @@ test("fallen shoulders, gloves and hair settle on the mat for all twelve fighter
       let floor = Infinity
       player.traverse(o => {
         if (!(o instanceof THREE.Mesh)) return
-        const positions = o.geometry.attributes.position
-        for (let i = 0; i < positions.count; i++) {
-          point.fromBufferAttribute(positions, i).applyMatrix4(o.matrixWorld)
-          floor = Math.min(floor, point.y)
-        }
+        eachPoint(o,p => { floor = Math.min(floor,p.y) })
       })
       assert.ok(floor >= -.001 && floor < .01, name + " landed at " + floor)
     }
@@ -196,7 +231,7 @@ test("fallen shoulders, gloves and hair settle on the mat for all twelve fighter
 })
 
 test("a shuffle leads with the travelling foot and plants the other shoe in the yard", () => {
-  for (const pick of [0,5]) {
+  for (let pick=0;pick<STOOP_CAST.length;pick++) {
     const ring = createRing(0,pick)
     const player = ring.scene.getObjectByName("player")!
     for (const facing of [1,-1] as const) for (const travel of [1,-1]) {
@@ -212,8 +247,8 @@ test("a shuffle leads with the travelling foot and plants the other shoe in the 
         stepStoop(s,{ ...STOOP_IDLE,right,left:!right },STOOP_IDLE)
         ring.pose(s)
         const feet = player.children.filter(bone => bone.position.y < .24)
-          .sort((a,b) => b.position.z - a.position.z)
           .map(shoe => shoe.getWorldPosition(new THREE.Vector3()))
+          .sort((a,b) => (b.x-a.x)*facing)
         assert.equal(feet.length,2)
         assert.ok((feet[0].x-feet[1].x)*facing > .35, "keep a fighting stance")
         assert.ok(Math.min(...feet.map(p=>p.y)) <= .086, "one sole stays grounded")
@@ -247,4 +282,37 @@ test("holding a direction against a corner or another advancing fighter never ma
     }
   }
   ring.dispose()
+})
+
+test("the illustrated bell waits for both pictures and ignores abandoned selections", () => {
+  const images: Picture[] = []
+  class Picture {
+    src = ""
+    onload: (() => void) | null = null
+    onerror: (() => void) | null = null
+    constructor() { images.push(this) }
+  }
+  const previous = globalThis.Image
+  const events: string[] = []
+  try {
+    globalThis.Image = Picture as unknown as typeof Image
+    const start = (id: number) => loadStoopPictures(id, 10,
+      pair => events.push(pair.player.src, pair.cpu.src), () => events.push("failed"))
+    const cancel = start(7)
+    images[1].onload?.()
+    assert.deepEqual(events, [])
+    cancel()
+    start(6)
+    images[2].onload?.()
+    assert.deepEqual(events, [])
+    images[3].onload?.()
+    images[0].onload?.()
+    assert.deepEqual(events, ["/arcade/stoop/roar.webp", "/arcade/stoop/vega.webp"])
+    start(0)
+    images[4].onerror?.()
+    images[5].onload?.()
+    assert.equal(events.at(-1), "failed")
+  } finally {
+    globalThis.Image = previous
+  }
 })

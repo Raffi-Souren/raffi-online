@@ -33,6 +33,10 @@ export const CHANGELOG: readonly ChangeDay[] = [
   {
     date: "2026-12-25",
     changes: [
+      { kind: "fix", text: "The bell waits for both fighters, even on a slow connection. Win downstairs and you get room to land on the roof with your sound settings intact.", open: "world" },
+      { kind: "new", text: "Super Mash Bros and Stoop Fighter are one building now. Pick the roof or the stoop from the same cabinet. Get knocked off the roof and you land on somebody's stoop: win one round and you climb back up with a life.", open: "world" },
+      { kind: "new", text: "All twelve Stoop Fighters are rebuilt from the ground up: a selector in a satin robe, a courier samurai, a lion king, a gold-cracked rhino. Real cloth, moving hair and their own stances. The old corny ones are gone.", open: "world" },
+      { kind: "new", text: "Stoop Fighter has proper health bars: they empty away from the clock, light up what the last combo took and leave the rest red. Rounds are gold 45s, combos are counted and a knockout says so.", open: "world" },
       { kind: "fix", text: "Old saves can get back on the road by the stadium. The gold line steers around the tailgate, and the map lists red smoke races first.", open: "world" },
       { kind: "new", text: "Downtown has a street life: a greenmarket on Montague, shops along the bottoms of the towers, a dog run, a square with a record for a fountain, and a garage dressed as a cassette. Its spools turn while your radio plays.", open: "world" },
       { kind: "new", text: "Sundown Pictures shows a film on the wall on Smith after dark. It stars Marni. Bring a chair or borrow one.", open: "world" },

@@ -7,7 +7,7 @@ import { storySnapshot, restoreStory, focusStory } from './story.js'
 import { resetInput } from '../engine/input.js'
 import { cam, getCameraMode, updateCamera } from '../engine/camera.js'
 import { applyGrade } from '../engine/render.js'
-import { resolveCircle } from '../engine/physics.js'
+import { moveCircle, resolveCircle } from '../engine/physics.js'
 import { waysOn } from './route.js'
 import { trafficBodiesOverlap, trafficEnvelope } from './traffic-core.js'
 import { player, teleportPlayer, restoreLoftSurface, spawnVehicle, enterVehicle } from './player.js'
@@ -160,13 +160,34 @@ export function saveSlots() {
   })
 }
 
+/**
+ * Is there a way to leave this spot on foot? A gap someone saved in can be
+ * walled in by later building. Low things don't count: they can be vaulted.
+ */
+function canWalkOut(collision, from) {
+  const walls = { query: (x, z, r) => collision.query(x, z, r).filter(c => (c.baseHeight || 0) + (c.vaultHeight ?? c.height ?? Infinity) > 1.25) }
+  const seen = new Set(), todo = [from]
+  while (todo.length) {
+    const p = todo.pop()
+    if (Math.hypot(p.x - from.x, p.z - from.z) > 20) return true
+    for (let i = 0; i < 8; i++) {
+      const next = moveCircle(walls, p.x, p.z, Math.cos(i * Math.PI / 4) * .4, Math.sin(i * Math.PI / 4) * .4, .45)
+      const key = Math.round(next.x / .4) + ',' + Math.round(next.z / .4)
+      if (seen.has(key)) continue
+      seen.add(key)
+      todo.push(next)
+    }
+  }
+  return false
+}
+
 export function restoreSavedPose({ player: pose, vehicle }) {
   const radius = vehicle ? 2 : 0.45
   const collision = deps.collision || deps.world?.collision
   if (!collision) return pose
   const resolved = resolveCircle(collision, pose.x, pose.z, radius, 14)
   if (Math.hypot(resolved.x - pose.x, resolved.z - pose.z) <= 12 &&
-      (!vehicle || !resolved.hit || !resolveCircle(collision, resolved.x, resolved.z, radius - .01, 1).hit)) {
+      (vehicle ? !resolved.hit || !resolveCircle(collision, resolved.x, resolved.z, radius - .01, 1).hit : canWalkOut(collision, resolved))) {
     return { ...pose, x: resolved.x, z: resolved.z }
   }
   // A new building or a row of tables can trap an older save between

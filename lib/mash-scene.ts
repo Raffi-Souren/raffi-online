@@ -314,7 +314,7 @@ function performer(c: Ctx, p: MashDJ, tick: number, lineup = false) {
     let gloveX = side * (dive ? 22 : 17 + 8 * brace + 5 * kick) + reach
     let gloveY = p.move === "mix" || dive ? -52 : (side > 0 ? -34 : -24) + 10 * brace - 8 * kick
     if (lineup) {
-      // Pip pumps a fist, Raf cues his headphones and Rue holds up the record.
+      // Pip pumps a fist, Sonny cues his headphones and Rue holds up the record.
       gloveX = side < 0 ? [-20, -31, -33][id] : [23, 17, 20][id]
       gloveY = side < 0 ? [-47, -55, -43][id] : [-24, -31, -32][id]
     }
