@@ -1,4 +1,5 @@
 import { moveReach, rivalFor, windup, STOOP_MOVES, STOOP_CAST, STOOP_LADDER, type StoopAttack, type StoopFighter, type StoopState } from "./stoop-fighter-engine"
+import { COURT_SHEET, COURT_ZOOM, printCourt, stampCourt } from "./stoop-ball-art"
 import { STOOP_FILES } from "./stoop-fighter-file"
 
 type Canvas = CanvasRenderingContext2D
@@ -273,7 +274,7 @@ export function createStoopScene(canvas: HTMLCanvasElement, pictures: StoopPictu
   // refuse the effects surface while the ring itself is still running.
   if (!context) return () => {}
   const c = context
-  let yard: HTMLCanvasElement | undefined
+  let yard: HTMLCanvasElement | undefined, court: HTMLCanvasElement | undefined
   let venue = -1
   return function draw(s: StoopState, ready: boolean | "bout" = false, ring?: { impact: {x: number; y: number} | null }) {
     c.save()
@@ -293,7 +294,7 @@ export function createStoopScene(canvas: HTMLCanvasElement, pictures: StoopPictu
       c.scale(canvas.width/640,canvas.height/360)
       c.save()
       const a = s.player, b = s.cpu
-      const zoom = Math.min(1.3,Math.max(1,510/(Math.abs(a.x-b.x)+105)),238/(149+Math.max(a.height,b.height)))
+      const zoom = s.ball ? COURT_ZOOM : Math.min(1.3,Math.max(1,510/(Math.abs(a.x-b.x)+105)),238/(149+Math.max(a.height,b.height)))
       const mid = zoom<=1 ? 320 : Math.max(320/zoom,Math.min(640-320/zoom,(a.x+b.x)*.5))
       c.translate(320,300)
       c.scale(zoom,zoom)
@@ -305,6 +306,17 @@ export function createStoopScene(canvas: HTMLCanvasElement, pictures: StoopPictu
       for(const f of order) {
         const show = !!ready || s.phase==="intro" && s.phaseFrame<50 || s.phase!=="fight" && s.phaseFrame>30 && f.hp>(f===a ? b : a).hp
         drawFighter(c,f===a ? pictures.player : pictures.cpu,f,s.frame+(f===a ? 0 : 9),f===a ? s.pick : 0,show)
+      }
+      if (s.ball) {
+        const sheet = court ??= printCourt(), { scale } = COURT_SHEET
+        stampCourt(s.ball, ([u,v,w,h],x,y,angle,sx,sy) => {
+          c.save()
+          c.translate(x,y)
+          c.rotate(angle)
+          c.scale(sx,sy)
+          c.drawImage(sheet,u*scale,v*scale,w*scale,h*scale,-w/2,-h/2,w,h)
+          c.restore()
+        })
       }
     } else {
       c.scale(canvas.width/640,canvas.height/360)
@@ -323,7 +335,7 @@ export function createStoopScene(canvas: HTMLCanvasElement, pictures: StoopPictu
       oval(c,cream,x,y,size*.33)
     }
     c.restore()
-    if (ready) {
+    if (ready && !s.ball) {
       // Keep the route on the face-off card. Only health, rounds and the
       // clock stay on screen once the bell rings.
       shape(c,"#131029da",[[0,261],[640,261],[640,360],[0,360]])
@@ -339,10 +351,10 @@ export function createStoopScene(canvas: HTMLCanvasElement, pictures: StoopPictu
         const name = STOOP_CAST[rivalFor(s.pick,i)].name
         caption(c,`${i+1}  ${name}`,x+80,339,21,cream)
       })
-    } else {
-      combos(c,s)
+    } else if (!ready) {
+      if (!s.ball) combos(c,s)
       if(s.phase==="intro") {
-        const t = s.phaseFrame < 60 ? s.phaseFrame : s.phaseFrame-60
+        const t = s.ball ? s.phaseFrame % 30 : s.phaseFrame < 60 ? s.phaseFrame : s.phaseFrame-60
         slam(c,s.prompt.toUpperCase(),t,s.phaseFrame < 60 ? 58 : 82,["#fff9d8","#ffc93d","#e2701c"])
       }
       else if(s.winner && (!s.player.hp || !s.cpu.hp) && s.phaseFrame>=5 && s.phaseFrame<55) {

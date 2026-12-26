@@ -6,6 +6,12 @@
 
 Use the in-app browser and reuse its signed-in tabs. Do not open or control an external browser, use shell browser commands, or access browser profiles, cookies, or credentials as a fallback. If the in-app browser is unavailable, report the limitation. Purpose-built connected APIs remain appropriate.
 
+## Gameplay video references in Cloud Codex
+
+If an upload fails or a player won't load, look for independent footage of the same game, version and mode before asking Raffi to upload again. Try publisher clips or an indexed longplay. For example, Internet Archive's public metadata for `PSX_Longplay_063_Tekken_3` identifies Ball at 11:00. A useful rally runs from 11:29.74 to 11:39.75.
+
+For publicly downloadable material, use the host's metadata, chapter times and video-only stream or video sample ranges to inspect 8–12 seconds. Verify duration and frame rate with ffprobe. Play the silent segment in the in-app browser and check time-stamped frames with Video Understanding or ffmpeg, especially around contacts and recoveries. Respect access controls, keep reference media outside the repo, and report the source, time range, what you actually saw and how it affected the design.
+
 ## Project Overview
 
 Windows XP-themed personal portfolio site for Raffi Khatchadourian — Field CTO, DJ, and entrepreneur based in Brooklyn, NY. Live at [raffi.computer](https://raffi.computer).
