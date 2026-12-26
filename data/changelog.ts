@@ -33,6 +33,7 @@ export const CHANGELOG: readonly ChangeDay[] = [
   {
     date: "2026-12-26",
     changes: [
+      { kind: "tweak", text: "East River racers pull harder through the gears and swing out to pass. Your car gets sharper steering, stronger brakes and a closer chase camera that looks into turns.", open: "world" },
       { kind: "new", text: "Pick any fighter in Stoop Fighter and play Stoop Ball on Red Hook Pier. Guard to set up a jump smash or sneak a low shot over the line.", open: "world" },
       { kind: "new", text: "After Bea’s last drop, chop Ray’s bass and tap in your own drums. Save a cut to play again at the B-Side listening booth.", open: "world" },
       { kind: "tweak", text: "East River rivals run faster. Start with a fresh engine and keep driving through hard hits all the way to the flag.", open: "world" },

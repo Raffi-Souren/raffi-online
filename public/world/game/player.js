@@ -25,6 +25,7 @@ import { bumpReaction, startScrap, temperament } from './scrap-core.js'
 import { KNOCKDOWN, shouldKnockDown, startKnockdown, knockdownEnds } from './knockdown-core.js'
 import { feelBump, feelCarImpact, feelProp } from './feel.js'
 import { CAR_HIT, carHitsPeople, canRunOver, sweptCarContact, planCarNudge, carSidestep, planCarHit, carHitLine } from './car-hit-core.js'
+import { streetTop } from '../engine/handling-core.js'
 import { damagedHandling as handlingWhenDamaged, damagedControls } from './car-damage-core.js'
 import { startDrive, openNitro, stepDriveBonus } from './drive-bonus-core.js'
 
@@ -699,7 +700,9 @@ function updateDriving(dt, input, world, beatPhase = 0, traffic) {
 function damagedHandling(v) {
   const damage = v.damage || 0
   if (!(damage > 0)) return v.handling
-  const handling = handlingWhenDamaged(v.handling, damage, v.speed)
+  // Compare the engine cut-off in the same gearing the race is using.
+  const speed = v.raceProtection ? v.speed * v.handling.topSpeed / streetTop(v.handling.topSpeed) : v.speed
+  const handling = handlingWhenDamaged(v.handling, damage, speed)
   const cache = v.damagedHandling?.damage === damage ? v.damagedHandling : (v.damagedHandling = { damage })
   const key = handling.accel === 0 ? 'coasting' : 'pulling'
   return cache[key] || (cache[key] = handling)
