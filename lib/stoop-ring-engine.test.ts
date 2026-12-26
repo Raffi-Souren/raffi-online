@@ -67,6 +67,42 @@ test("the arcade face-off brings both fighters close with space above their head
   }
 })
 
+test("Stoop Ball previews the whole court and keeps both corners and the high return under the score", () => {
+  const s = Object.assign(createStoop(), {
+    stage: 1, ball: {x:320,height:125,vx:0,vy:0,gravity:.2,charge:0,rally:0,best:0,serve:30,landing:320},
+  })
+  const ring = createRing(s.stage,s.pick,s.rival)
+  let cool = 0
+  for (const [a,b,frame] of [[125,515,0],[40,600,270],[270,370,600]]) {
+    s.player.x = a
+    s.cpu.x = b
+    s.frame = frame
+    if (frame) Object.assign(s.ball,{serve:0, vx:-4, x:a, height:225, landing:120, charge:frame===270 ? 64 : 65})
+    ring.pose(s,frame===0)
+    assert.equal(ring.scene.getObjectByName("player")!.position.x,(a-320)/75)
+    const mesh = ring.scene.getObjectByName("Stoop Ball") as THREE.Mesh
+    assert.ok(mesh.visible, "the ball is drawn in the 3D scene even without an effects overlay")
+    const g = mesh.geometry
+    assert.equal(g.drawRange.count, frame ? 36 : 24, "trail and landing marker appear on serve")
+    // The fourth stamp is the tail. Its colour changes at the guard threshold.
+    if (frame===270) cool = g.attributes.uv.getY(12)
+    if (frame===600) assert.notEqual(g.attributes.uv.getY(12),cool)
+    const last = g.drawRange.count/6*4-1
+    const center = mesh.getVertexPosition(last,new THREE.Vector3())
+      .lerp(mesh.getVertexPosition(last-2,new THREE.Vector3()),.5).project(ring.camera)
+    assert.ok(Math.abs(320*center.x-(s.ball.x-320)*.89)<.01)
+    assert.ok(Math.abs(180*(1-center.y)-(300-s.ball.height*.89))<.01)
+    for (const x of [-26,0,320,640,666]) for (const height of [0,125,251]) {
+      const p = new THREE.Vector3((x-320)/75,height/75,0).project(ring.camera)
+      const y = 180*(1-p.y)
+      assert.ok(Math.abs(p.x)<1 && y>76 && y<=301, "the ball clears the HUD and side edges")
+      assert.ok(Math.abs(320*p.x-(x-320)*.89)<.01 && Math.abs(y-(300-height*.89))<.01,
+        "the 3D strike and illustrated ball use the same projection")
+    }
+  }
+  ring.dispose()
+})
+
 test("the finish camera comes down to the mat while keeping the winner and the fall in frame", () => {
   const ring = createRing(0)
   for (const left of [true,false]) {

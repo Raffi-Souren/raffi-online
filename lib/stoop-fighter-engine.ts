@@ -84,7 +84,22 @@ export interface StoopFighter {
   last: StoopInput
 }
 
+export interface StoopBall {
+  x: number
+  height: number
+  vx: number
+  vy: number
+  gravity: number
+  setTicks?: number
+  charge: number
+  rally: number
+  best: number
+  serve: number
+  landing: number
+}
+
 export interface StoopState {
+  ball?: StoopBall
   phase: StoopPhase
   frame: number
   phaseFrame: number
@@ -168,6 +183,8 @@ export function advanceBout(s: StoopState) {
   const { rival, stage, frame } = s
   Object.assign(s, createStoop(0), { rival, stage, frame })
 }
+
+export { move as moveStoopFighter, begin as beginStoopAction }
 
 function isAttack(action: StoopAction): action is StoopAttack {
   return action in STOOP_MOVES

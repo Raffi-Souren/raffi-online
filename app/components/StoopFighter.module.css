@@ -123,6 +123,39 @@
 .rules h2 { color: #ffce6a; font-size: clamp(23px,7cqw,39px); font-style: italic; text-transform: uppercase; font-weight: 900; letter-spacing: -.05em; margin: 0; line-height: 1.15 }
 .rules p { margin: 4px 0 0; font-weight: 500; color: #dfd6f2 }
 .menu button { flex-shrink: 0; padding: 0 14px; border: 2px solid #ffe7a4; color: #201024; background: #ffbe56; box-shadow: 0 4px 0 #ab5134; width: min(90%, 250px); font-weight: 900 }
+.ballActions { display: flex; flex-shrink: 0; gap: 8px; width: min(100%, 375px) }
+.ballActions button { flex: 1; padding: 0 4px; font-size: clamp(12px, 3.8cqw, 16px) }
+.cabinet[data-stoop-mode="ball"] .rounds { display: none }
+.strip {
+  --fill: #64f1e0;
+  display: flex;
+  flex: none;
+  align-self: center;
+  align-items: center;
+  width: min(92%, 405px);
+  height: 26px;
+  gap: 8px;
+  pointer-events: none;
+  font-variant-numeric: tabular-nums;
+  font-size: clamp(11px, 3.3cqw, 14px);
+  font-weight: 900;
+  font-style: italic;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.strip[data-hot="true"] { --fill: #ff9157 }
+.strip span:last-child { color: var(--fill); text-align: right; min-width: 7em }
+.power {
+  flex: 1;
+  position: relative;
+  background: #30243e;
+  border: 1px solid #9786a4;
+  border-radius: 3px;
+  overflow: hidden;
+  height: 10px;
+}
+.power i { display: block; height: 100%; background: var(--fill) }
+.power b { position: absolute; inset: 0 auto 0; border-left: 2px solid #ffeccb }
 .keys { padding: 10px; text-align: center; font-size: 13px }
 /* Keep the playfield in place while the controls step out for a knockout. */
 .cabinet[data-stoop-phase="finishing"] :is(.pad, .keys) { visibility: hidden }
@@ -163,6 +196,9 @@
   .actions button { width: 44px }
   .arena { margin: 0 49px }
   .cabinet:has(.pad) .arena { margin: 0 102px 18px }
+  .cabinet:has(.pad) .strip { width: min(405px, 100% - 298px); font-size: 11px }
+  .cabinet:has(.strip) .arena { margin-bottom: 0 }
+  .ballActions button { font-size: 12px }
 }
 @container (max-width: 325px) {
   .pad { padding-inline: 3px }
@@ -209,10 +245,22 @@
 }
 .roster button[aria-pressed=true] { outline: 2px solid #ffcd53; outline-offset: 0; border-color: #fff8ba; z-index: 1 }
 .roster button[aria-pressed=true] span { background: #ffd353; color: #21142d; text-shadow: none; padding-top: 2px }
-.selection { display: flex; gap: 8px; align-items: center; width: min(100%, 76cqh, 460px); font-size: 12px }
+.selection { container-type: inline-size; display: flex; gap: 6px; align-items: center; width: min(100%, 76cqh, 460px); font-size: 12px }
 .selection div { flex: 1; color: #dbd0ef }
+.selection div span { display: block; line-height: 1.2 }
 .selection strong { font-size: 17px; color: #91f9e3; font-weight: 900; font-style: italic }
 .selection button { min-width: 84px; padding: 0 14px; background: #ffcb52; color: #201322; font-size: 17px; font-style: italic; font-weight: 900; text-transform: uppercase }
+.selection .ballButton {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 5px;
+  padding: 0 9px;
+  font-size: 14px;
+  line-height: 1;
+  background: linear-gradient(#78f9e2,#37ccc2);
+  border-color: #b2fff0;
+}
 .hint { font-size: 12px; color: #eee3d5; text-align: center }
 .menu button + button { background: #493849; border: 1px solid #af87ae; color: #fff4df; box-shadow: none }
 @container (min-aspect-ratio: 6/5) {
@@ -230,4 +278,16 @@
 }
 @container (max-height: 370px) {
   .hint { display: none }
+}
+
+@container (max-width: 342px) {
+  .selection .ballButton svg { display: none }
+  .selection button { min-width: 64px; padding: 0 8px; font-size: 14px }
+  .selection div { font-size: 11px }
+  .selection strong { font-size: 14px }
+}
+@container (max-width: 270px) {
+  .selection div span { display: none }
+  .selection button { padding: 0 4px; font-size: 12px; min-width: 48px }
+  .selection strong { font-size: 12px }
 }

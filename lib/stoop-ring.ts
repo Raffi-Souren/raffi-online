@@ -3,6 +3,7 @@ import type { StoopFighter, StoopState } from "./stoop-fighter-engine"
 import { createStoopModel, disposeStoopSheets, fetchStoopFile, readStoopSheets, stoopFile, type StoopModel, type StoopSheets } from "./stoop-fighter-model"
 import { canUnzip, type StoopFile } from "./stoop-fighter-file"
 import { strike, UNITS as units } from "./stoop-pose"
+import { COURT_SHEET, COURT_STAMPS, COURT_ZOOM, printCourt, stampCourt } from "./stoop-ball-art"
 import { createStoopVenue } from "./stoop-venue"
 
 const { clamp, smoothstep } = THREE.MathUtils
@@ -85,6 +86,44 @@ function free(root: THREE.Object3D) {
   })
 }
 
+// The court belongs to the ring itself. It stays playable when a browser
+// hides the separate effects canvas. Six quads share a single texture/draw.
+function createCourt(scene: THREE.Scene) {
+  const map = typeof document === "undefined" ? null : new THREE.CanvasTexture(printCourt())
+  if (map) map.colorSpace = THREE.SRGBColorSpace
+  const geometry = new THREE.BufferGeometry()
+  const position = new THREE.BufferAttribute(new Float32Array(COURT_STAMPS*12),3)
+  const uv = new THREE.BufferAttribute(new Float32Array(COURT_STAMPS*8),2)
+  const faces = []
+  for (let i=0;i<COURT_STAMPS*4;i+=4) faces.push(i,i+2,i+1,i,i+3,i+2)
+  geometry.setIndex(faces)
+  geometry.setAttribute("position",position)
+  geometry.setAttribute("uv",uv)
+  const mesh = new THREE.Mesh(geometry,new THREE.MeshBasicMaterial({
+    map, transparent:true, depthWrite:false, depthTest:false, toneMapped:false,
+  }))
+  mesh.name = "Stoop Ball"
+  mesh.renderOrder = 20
+  mesh.frustumCulled = false
+  scene.add(mesh)
+  return (ball: StoopState["ball"]) => {
+    mesh.visible = !!ball
+    if (!ball) return
+    let i = 0
+    stampCourt(ball, ([u,v,w,h],x,y,angle,sx,sy) => {
+      const cos = Math.cos(angle), sin = Math.sin(angle)
+      for (let corner=0;corner<4;corner++) {
+        const a = corner===1 || corner===2 ? 1 : 0, b = corner>=2 ? 1 : 0
+        const dx = (a-.5)*w*sx, dy = (b-.5)*h*sy
+        position.setXYZ(i,(x-320+dx*cos-dy*sin)/units,(300-y-dx*sin-dy*cos)/units,0)
+        uv.setXY(i++,(u+a*w)/COURT_SHEET.width,1-(v+b*h)/COURT_SHEET.height)
+      }
+    })
+    geometry.setDrawRange(0,i/4*6)
+    position.needsUpdate = uv.needsUpdate = true
+  }
+}
+
 export function createRing(stage: number, pick = 0, rival = stage+1) {
   const scene = new THREE.Scene()
   const camera = new THREE.PerspectiveCamera(36,16/9,.05,150)
@@ -158,7 +197,13 @@ export function createRing(stage: number, pick = 0, rival = stage+1) {
     else if (settled) root.position.y -= Math.max(0,low)*settled
   }
 
+  let court: ReturnType<typeof createCourt> | undefined
   function pose(s: StoopState, select = false) {
+    if (s.ball) {
+      select = false
+      court ??= createCourt(scene)
+    }
+    court?.(s.ball)
     const { player:a, cpu:b } = s
     const clock = s.frame + (s.phase === "intro" || s.phase === "fight" ? 0 : s.phaseFrame)
     place(0,a,b,s,select,clock,s.pick)
@@ -203,7 +248,13 @@ export function createRing(stage: number, pick = 0, rival = stage+1) {
     const depth = Math.max(a.depth,b.depth)/units
     const radius = Math.max(4.22+air*1.84-.32*finish, (Math.abs(a.x-b.x)/units+2.33)*.934) + depth*.65
     const orbit = .115*Math.sin(s.frame/270+stage) - .06 + .23*follow
-    if (select) {
+    if (s.ball) {
+      // Match the illustrated court exactly at z=0, with the floor at y=300.
+      const pixels = units*COURT_ZOOM
+      const y = 120/pixels
+      camera.position.set(0,y,180/(pixels*Math.tan(camera.fov*Math.PI/360)))
+      camera.lookAt(0,y,0)
+    } else if (select) {
       camera.position.set(0,1.29,2.48)
       camera.lookAt(0,1.29,0)
     } else {
@@ -357,7 +408,7 @@ export function createRingView(surface: HTMLCanvasElement) {
       arena.pose(s, select)
       renderer.render(arena.scene,arena.camera)
       if (!s.impact) return null
-      const point = vec((s.impact.x-320)/units,(300-s.impact.y)/units,.15+impactDepth(s,s.impact.x)).project(arena.camera)
+      const point = vec((s.impact.x-320)/units,(300-s.impact.y)/units,s.ball ? 0 : .15+impactDepth(s,s.impact.x)).project(arena.camera)
       return { x:320*(1+point.x), y:180*(1-point.y) }
     },
     dispose() {
