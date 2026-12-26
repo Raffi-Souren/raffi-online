@@ -38,6 +38,7 @@ export const CHANGELOG: readonly ChangeDay[] = [
       { kind: "new", text: "After Bea’s last drop, chop Ray’s bass and tap in your own drums. Save a cut to play again at the B-Side listening booth.", open: "world" },
       { kind: "tweak", text: "East River rivals run faster. Start with a fresh engine and keep driving through hard hits all the way to the flag.", open: "world" },
       { kind: "fix", text: "Both fighters’ health bars and the clock stay in sight on phones, including when you play Stoop Fighter from Mash.", open: "world" },
+      { kind: "new", text: "Catch the edge of the roof in Mash, then vault or counter. In Block Party Brawl, hold Pulse while moving and release on gold to send a crowd flying.", open: "world" },
       { kind: "tweak", text: "Borough Grand Prix opens on the Five Borough Cup. Willow Place now pours Dogfish Head 60 Minute IPA, Guinness Draught and Peroni Nastro Azzurro.", open: "world" },
     ],
   },

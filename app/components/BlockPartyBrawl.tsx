@@ -9,6 +9,7 @@ import {
   ArrowRight,
   ArrowUp,
   ChevronsRight,
+  Disc3,
   Heart,
   Pause,
   Play,
@@ -16,7 +17,7 @@ import {
   Zap,
 } from "lucide-react"
 import { useWindowActivity } from "../../components/ui/WindowShell"
-import { BRAWL_WAVES, createBrawl, stepBrawl, type BrawlStatus } from "../../lib/brawl-game"
+import { BASS_PULSE, BRAWL_WAVES, createBrawl, stepBrawl, type BrawlStatus } from "../../lib/brawl-game"
 import { drawBrawl } from "../../lib/brawl-scene"
 import ScoreEntry from "./ScoreEntry"
 import PersonalBestLine from "./PersonalBestLine"
@@ -24,7 +25,7 @@ import GameJoystick from "../../components/ui/GameJoystick"
 import GameControlChoice, { useGameControlMode } from "../../components/ui/GameControlChoice"
 import { useTouchControls } from "../../components/ui/useTouchControls"
 
-type Control = "left" | "right" | "up" | "down" | "attack" | "jump" | "dodge"
+type Control = "left" | "right" | "up" | "down" | "attack" | "jump" | "dodge" | "pulse"
 const KEYS: Record<string, Control> = {
   arrowleft: "left",
   a: "left",
@@ -37,6 +38,7 @@ const KEYS: Record<string, Control> = {
   j: "attack",
   " ": "jump",
   k: "dodge",
+  l: "pulse",
 }
 const buttonStyle: CSSProperties = {
   display: "inline-flex",
@@ -78,8 +80,9 @@ export default function BlockPartyBrawl() {
   const activeRef = useRef(active)
   const [status, setStatus] = useState<BrawlStatus>("ready")
   const [held, setHeld] = useState<Control[]>([])
-  const [hud, setHud] = useState({ x: 160, y: 375, health: 100, score: 0, wave: 0, enemies: 3, combo: 0, dodge: 0 })
+  const [hud, setHud] = useState({ x: 160, y: 375, health: 100, score: 0, wave: 0, enemies: 3, combo: 0, dodge: 0, charge: 0, pulseCooldown: 0 })
   const clearInput = useCallback(() => {
+    gameRef.current.charge = 0
     keysRef.current.clear()
     touchesRef.current.clear()
     stick.current = { x: 0, y: 0 }
@@ -146,6 +149,7 @@ export default function BlockPartyBrawl() {
             attack: down("attack"),
             jump: down("jump"),
             dodge: down("dodge"),
+            pulse: down("pulse"),
           },
           dt,
         )
@@ -165,9 +169,11 @@ export default function BlockPartyBrawl() {
           health: game.player.health,
           score: game.score,
           wave: game.wave,
-          enemies: game.enemies.length,
+          enemies: game.enemies.filter(e => e.health > 0).length,
           combo: game.combo,
           dodge: game.dodgeCooldown,
+          charge: game.charge,
+          pulseCooldown: game.pulseCooldown,
         })
       }
       frame = requestAnimationFrame(animate)
@@ -221,6 +227,39 @@ export default function BlockPartyBrawl() {
     }
   }, [clearInput, pause, resume, start])
 
+  const pulseState = hud.pulseCooldown > 0 ? "recharging" : hud.charge >= 1 ? "ready" : hud.charge > 0 ? "charging" : "idle"
+  const pulsePercent = Math.floor((hud.pulseCooldown > 0 ? 1 - hud.pulseCooldown / BASS_PULSE.cooldown : hud.charge) * 100)
+  const pulseColor = pulseState === "ready" ? "#ffca4c" : pulseState === "recharging" ? "#c7bfcb" : "#61f0db"
+  const pulseLabel = pulseState === "ready" ? "Release!"
+    : pulseState === "recharging" ? `Pulse · ${hud.pulseCooldown.toFixed(1)}s`
+    : pulseState === "charging" ? `Pulse · ${pulsePercent}%`
+    : touch ? "Hold Pulse" : "Hold L"
+  const pulseMeter = (
+    <div style={{ marginTop: landscape ? 0 : 5, width: landscape ? 120 : "100%" }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 5, color: pulseColor, fontSize: 11, fontWeight: 700 }}>
+        <Disc3 size={13} aria-hidden="true" /> {pulseLabel}
+      </div>
+      <div
+        role="progressbar"
+        aria-label="Bass Pulse"
+        aria-valuenow={pulsePercent}
+        aria-valuetext={pulseLabel}
+        style={{ height: 4, marginTop: 2, background: "#27253b", borderRadius: 2, overflow: "hidden" }}
+      >
+        <div style={{ width: `${pulsePercent}%`, height: "100%", background: pulseColor }} />
+      </div>
+    </div>
+  )
+  const cancelTouch = (pointer: number | string) => {
+    // A true pointer-up already removed this pointer. Losing capture early
+    // (or blurring an accessible control) should cancel, never fire a pulse.
+    if (touchesRef.current.get(pointer) === "pulse") {
+      gameRef.current.charge = 0
+      pendingRef.current.delete("pulse")
+    }
+    touchesRef.current.delete(pointer)
+    setHeld(Array.from(touchesRef.current.values()))
+  }
   const controlButton = (control: Control, label: string, icon: ReactNode, color?: string, shortcut?: string) => (
     <button
       type="button"
@@ -239,14 +278,8 @@ export default function BlockPartyBrawl() {
         touchesRef.current.delete(event.pointerId)
         setHeld(Array.from(touchesRef.current.values()))
       }}
-      onPointerCancel={(event) => {
-        touchesRef.current.delete(event.pointerId)
-        setHeld(Array.from(touchesRef.current.values()))
-      }}
-      onLostPointerCapture={(event) => {
-        touchesRef.current.delete(event.pointerId)
-        setHeld(Array.from(touchesRef.current.values()))
-      }}
+      onPointerCancel={(event) => cancelTouch(event.pointerId)}
+      onLostPointerCapture={(event) => cancelTouch(event.pointerId)}
       onKeyDown={(event) => {
         if (event.key === " " || event.key === "Enter") {
           event.preventDefault()
@@ -263,10 +296,7 @@ export default function BlockPartyBrawl() {
           setHeld(Array.from(touchesRef.current.values()))
         }
       }}
-      onBlur={() => {
-        touchesRef.current.delete(`key-${control}`)
-        setHeld(Array.from(touchesRef.current.values()))
-      }}
+      onBlur={() => cancelTouch(`key-${control}`)}
       onContextMenu={(event) => event.preventDefault()}
       className="game-touch active:translate-y-px focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300"
       style={{
@@ -274,16 +304,19 @@ export default function BlockPartyBrawl() {
         minWidth: 44,
         minHeight: 44,
         flex: 1,
-        flexDirection: !sideControls && (control === "attack" || control === "jump" || control === "dodge") ? "column" : "row",
+        flexDirection: "column",
         gap: 2,
-        padding: "7px 4px",
+        padding: "3px 1px",
+        fontSize: sideControls ? 10 : 12,
+        lineHeight: 1,
+        ...(control === "pulse" && { borderColor: pulseColor, color: pulseColor }),
         background: held.includes(control) ? "#383248" : color || "#625b72",
         touchAction: "none",
         userSelect: "none",
       }}
     >
       {icon}
-      <span className={control === "attack" || control === "jump" || control === "dodge" ? undefined : "hidden sm:inline"}>{label}</span>
+      {["attack", "jump", "dodge", "pulse"].includes(control) && <span>{label}</span>}
       {shortcut && (
         <kbd
           aria-hidden="true"
@@ -306,6 +339,7 @@ export default function BlockPartyBrawl() {
       aria-label="Block Party Brawl game"
       data-game="block-party-brawl"
       data-phase={status}
+      data-pulse={pulseState}
       data-player-x={hud.x.toFixed(3)}
       data-player-y={hud.y.toFixed(3)}
       className="game-touch"
@@ -337,6 +371,7 @@ export default function BlockPartyBrawl() {
         }}
       >
         <strong style={{ fontSize: 15 }}>Block Party Brawl</strong>
+        {landscape && pulseMeter}
         <div style={{ display: "flex", gap: 6 }}>
           <button
             type="button"
@@ -400,6 +435,7 @@ export default function BlockPartyBrawl() {
                 style={{ width: `${hud.health}%`, height: "100%", background: hud.health < 30 ? "#ef8b83" : "#aad5bb" }}
               />
             </div>
+            {!landscape && pulseMeter}
           </div>
           <div
             style={{ textAlign: "right", padding: "8px 10px", borderRadius: 6, background: "#383348dc", fontSize: 11 }}
@@ -417,9 +453,9 @@ export default function BlockPartyBrawl() {
             style={{
               position: "absolute",
               left: 20,
-              top: 80,
+              top: landscape ? 72 : 94,
               color: "#fff0bd",
-              fontSize: 25,
+              fontSize: landscape ? 17 : 25,
               fontWeight: 900,
               fontStyle: "italic",
               textShadow: "2px 2px #5c486a",
@@ -467,9 +503,9 @@ export default function BlockPartyBrawl() {
               </h2>
               <p style={{ fontSize: 13, margin: "0 0 15px", lineHeight: 1.5 }}>
                 {status === "ready"
-                  ? "Five crews stand between Raf and the rooftop decks. Sidestep Zip’s jab, jump Tempo’s sweep and take on Sunny for the last set."
+                  ? `Five crews guard the rooftop. Hold ${touch ? "Pulse" : "L"} on the move. Release on gold to blast rivals on both sides.`
                   : status === "paused"
-                    ? "Step out of the lit lane before the hit. Jump when Gantry raises both fists."
+                    ? `Dodge the lit lane. Hold ${touch ? "Pulse" : "L"} and release on gold when rivals surround you.`
                     : status === "won"
                       ? `All five blocks cleared. ${hud.score.toLocaleString()} points. The party is back.`
                       : `${hud.score.toLocaleString()} points. Watch the pavement light up, then jump or dodge.`}
@@ -501,7 +537,7 @@ export default function BlockPartyBrawl() {
                   <div>
                     {touch
                       ? "Hold Punch for combos. Choose stick or arrows below. Pause to switch."
-                      : "Hold J for punch combos. Esc pauses; R restarts."}
+                      : "Hold J for punch combos. Esc pauses. R restarts."}
                   </div>
                 </HowToPlay>
               )}
@@ -551,11 +587,12 @@ export default function BlockPartyBrawl() {
         )}
         {sideControls && status !== "playing" && <GameControlChoice value={controlMode} onChange={(mode) => { clearInput(); setControlMode(mode) }} />}
         </div>
-        <div style={{ gridColumn: 3, gridRow: 2, display: "flex", flexDirection: "column", justifyContent: "center", padding: sideControls ? 8 : 0, gap: 6, flex: 1, minWidth: 0 }}>
+        <div style={{ gridColumn: 3, gridRow: 2, display: "flex", flexDirection: "column", justifyContent: "center", padding: sideControls ? 6 : 0, gap: 6, flex: 1, minWidth: 0 }}>
           {!sideControls && status !== "playing" && <GameControlChoice value={controlMode} onChange={(mode) => { clearInput(); setControlMode(mode) }} />}
-          <div style={{ display: "flex", flexDirection: sideControls ? "column" : "row", gap: 5 }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(44px, 1fr))", gap: 4 }}>
             {controlButton("dodge", "Dodge", <ChevronsRight size={20} />, "#5c7890")}
             {controlButton("jump", "Jump", <ArrowUp size={20} />, "#817087")}
+            {controlButton("pulse", "Pulse", <Disc3 size={20} />, "#194551")}
             {controlButton("attack", "Punch", <Zap size={20} />, "#a65e7b")}
           </div>
           <span style={{ textAlign: "right", fontSize: 11, color: "#d8ceda" }}>
@@ -591,6 +628,9 @@ export default function BlockPartyBrawl() {
             </span>
             <span>
               <strong style={{ color: "#fcf1d6" }}>K</strong> dodge
+            </span>
+            <span>
+              Hold <strong style={{ color: "#fcf1d6" }}>L</strong> for Pulse
             </span>
             <span>
               <strong style={{ color: "#fcf1d6" }}>Esc</strong> pause

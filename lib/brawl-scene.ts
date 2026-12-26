@@ -1,5 +1,5 @@
-import { ARENA_END, BRAWL_CREW, BRAWL_WAVES, type BrawlState } from "./brawl-game"
-import { drawBrawler, drawWindup } from "./brawl-fighters"
+import { ARENA_END, BRAWL_CREW, BRAWL_WAVES, brawlLift, type BrawlState } from "./brawl-game"
+import { drawBrawler, drawPulse, drawWindup } from "./brawl-fighters"
 
 export function drawBrawl(ctx: CanvasRenderingContext2D, game: BrawlState, width: number, height: number) {
   // Keep fighters legible in a short, wide window while retaining every combat lane.
@@ -179,6 +179,7 @@ export function drawBrawl(ctx: CanvasRenderingContext2D, game: BrawlState, width
     rect(drop.x - 9, drop.y - 17 + bob, 18, 6, "#b95273")
   }
 
+  drawPulse(ctx, game)
   for (const enemy of game.enemies) drawWindup(ctx, enemy, game.wave)
   const sorted = [...game.enemies, null].sort((a, b) => (a?.y ?? game.player.y) - (b?.y ?? game.player.y))
   for (const enemy of sorted) drawBrawler(ctx, game, enemy ?? undefined)
@@ -188,8 +189,9 @@ export function drawBrawl(ctx: CanvasRenderingContext2D, game: BrawlState, width
   ctx.save()
   ctx.textAlign = "center"
   for (const enemy of game.enemies) {
+    if (enemy.health <= 0) continue
     const { name } = BRAWL_CREW[enemy.rival]
-    const x = enemy.x, y = enemy.y - (enemy.boss ? 157 : 130)
+    const x = enemy.x, y = enemy.y - brawlLift(enemy) - (enemy.boss ? 157 : 130)
     const warning = enemy.windup > 0
     const label = enemy.boss || warning || Math.abs(x - game.player.x) > 115
     const w = enemy.boss ? 72 : 54
@@ -200,7 +202,10 @@ export function drawBrawl(ctx: CanvasRenderingContext2D, game: BrawlState, width
   ctx.restore()
   for (const hit of game.hits) {
     ctx.globalAlpha = Math.min(1, hit.time * 2)
-    text(hit.text, hit.x - 15, hit.y - (0.7 - hit.time) * 45, 21, hit.text.startsWith("+") ? "#c6f2ba" : "#fff1bb")
+    const x = Math.max(camera + 3, Math.min(hit.x - 15, camera + worldWidth - hit.text.length * 12))
+    const y = hit.y - (0.7 - hit.time) * 45
+    text(hit.text, x + 2, y + 2, 21, "#191b39")
+    text(hit.text, x, y, 21, hit.text.startsWith("+") || hit.text === "Bass!" ? "#83ffe4" : "#fff1bb")
   }
   ctx.globalAlpha = 1
   if (game.enemies.length === 0 && game.status === "playing") {

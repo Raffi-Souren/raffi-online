@@ -1,4 +1,4 @@
-import { createMash, MASH_DECKS, type MashDJ, type MashState } from "./mash-engine"
+import { createMash, MASH_DECKS, MASH_HANG_TICKS, type MashDJ, type MashState } from "./mash-engine"
 
 type Ctx = CanvasRenderingContext2D
 const ink = "#15102d"
@@ -256,7 +256,8 @@ function performer(c: Ctx, p: MashDJ, tick: number, lineup = false) {
   const { id, x, y, facing } = p
   const color = neon[id]
   const coat = ["#bc2844", "#1963b7", "#7b369f"][id]
-  const walk = p.deck < 0 ? 6 : Math.sin(tick / 3) * Math.min(7, Math.abs(p.vx) * 2)
+  const uppercut = p.move === "rise" ? Math.max(0, Math.min(1, (p.frame + 1) / 5, (18 - p.frame) / 7)) : 0
+  const walk = p.grip ? -3 : p.deck < 0 ? 6 : Math.sin(tick / 3) * Math.min(7, Math.abs(p.vx) * 2)
   const hit = p.move === "mash" ? Math.max(0, 1 - Math.abs(4 - p.frame) / 5) : 0
   const kick = p.move === "kick" ? Math.max(0, Math.min(1, (p.frame + 1) / 5, (15 - p.frame) / 9)) : 0
   const dive = p.move === "drop" && !p.landed
@@ -284,12 +285,19 @@ function performer(c: Ctx, p: MashDJ, tick: number, lineup = false) {
   c.scale(facing, 1)
   if (p.shield) dot(c, 0, -33, 37 + Math.sin(tick / 6) * 2, "#d4f4ff60")
   if (p.stun) c.rotate(-Math.sign(p.vx) * facing * Math.min(.46, p.stun / 26))
+  if (uppercut) {
+    c.save()
+    c.globalAlpha = uppercut
+    shard(c, color, -11, 19, 31, -38, 20, -33, 33, -72, 2, -33, 11, -36)
+    line(c, cream, 3, 2, -10, 19, -31, 13, -29, 27, -59)
+    c.restore()
+  }
   if (p.move === "kick") sweep(c, p.frame, color)
   if (p.move === "drop" && p.landed) shockwave(c, p.frame, color)
   for (const side of [-1, 1]) {
     const lead = side > 0 ? kick : 0
     const heel = side * (dive ? 6 : 9 + walk + 11 * brace) + 38 * lead
-    const lift = dive ? 0 : Math.max(0, walk * side) + lead * 19 + (side < 0 ? kick * 6 : 0)
+    const lift = p.grip ? (side > 0 ? 14 : 2) : dive ? 0 : Math.max(0, walk * side) + lead * 19 + (side < 0 ? kick * 6 : 0)
     const leg = [side * 4, -24 + 8 * brace, heel + 3 - 27 * lead, -14 - lift, heel, -6 - lift]
     line(c, ink, 12, ...leg)
     line(c, "#48335d", 6, ...leg)
@@ -302,7 +310,7 @@ function performer(c: Ctx, p: MashDJ, tick: number, lineup = false) {
     c.restore()
   }
   // Counterbalance a side kick at the waist, then fold into a wide landing.
-  c.translate(3 * hit, (lineup ? 0 : Math.sin(tick / 6 + id) * 1.7) + 8 * brace - 24)
+  c.translate(3 * hit, (lineup || p.grip ? 0 : Math.sin(tick / 6 + id) * 1.7) + 8 * brace - 24)
   c.rotate(-.47 * kick + .22 * brace)
   c.translate(0, 24)
   line(c, ink, 27, 0, -35, -2, -25)
@@ -313,12 +321,21 @@ function performer(c: Ctx, p: MashDJ, tick: number, lineup = false) {
     const reach = side > 0 ? 38 * hit : 3 * walk / 4
     let gloveX = side * (dive ? 22 : 17 + 8 * brace + 5 * kick) + reach
     let gloveY = p.move === "mix" || dive ? -52 : (side > 0 ? -34 : -24) + 10 * brace - 8 * kick
+    if (p.grip) {
+      // Match the forward hand to the exact lip, feet tucked below the deck.
+      gloveX = side > 0 ? 18 : -16
+      gloveY = side > 0 ? -57 : -17
+    } else if (side > 0 && uppercut) {
+      gloveX += uppercut * 9
+      gloveY -= uppercut * 43
+    }
     if (lineup) {
       // Pip pumps a fist, Sonny cues his headphones and Rue holds up the record.
       gloveX = side < 0 ? [-20, -31, -33][id] : [23, 17, 20][id]
       gloveY = side < 0 ? [-47, -55, -43][id] : [-24, -31, -32][id]
     }
-    const arm = [side * 7, -35, side * 14 + reach / 2, -27 - 8 * hit - (dive ? 12 : 0), gloveX, gloveY]
+    const elbowY = side > 0 && (p.grip || uppercut) ? (gloveY - 35) / 2 : -27 - 8 * hit - (dive ? 12 : 0)
+    const arm = [side * 7, -35, side * 14 + reach / 2, elbowY, gloveX, gloveY]
     line(c, ink, 12, ...arm)
     line(c, id === 0 ? cream : color, 8, ...arm)
     dot(c, gloveX, gloveY, 9, ink)
@@ -358,7 +375,11 @@ function edgeCue(c: Ctx, p: MashDJ, tick: number, showScore: boolean) {
   const main = MASH_DECKS[0]
   const side = p.x < main.x ? -1 : p.x > main.right ? 1 : 0
   // Guide the player back to the nearest lip, even if the DJ is below it.
-  if (!p.id && side && p.y > main.y - 48) {
+  if (p.grip) {
+    const lip = side < 0 ? main.x : main.right
+    line(c, ink, 8, lip, main.y - 13, lip - side * 42, main.y - 13)
+    line(c, gold, 4, lip, main.y - 13, lip - side * 42 * p.grip / MASH_HANG_TICKS, main.y - 13)
+  } else if (!p.id && side && p.y > main.y - 48) {
     const x = (side < 0 ? main.x : main.right) + side * (12 + 3 * Math.sin(tick / 5))
     const y = main.y - 8
     line(c, ink, 10, x + 10 * side, y - 9, x, y, x + 10 * side, y + 9)

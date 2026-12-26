@@ -7,18 +7,29 @@ export const MASH_DECKS = [
 ]
 
 export type MashInput = Partial<Record<"left" | "right" | "down" | "jump" | "mash" | "mix", boolean>>
-type Move = "mash" | "mix" | "kick" | "drop"
+type Move = "mash" | "mix" | "kick" | "drop" | "rise"
+export const MASH_HANG_TICKS = 66
+const LIP_LIMIT = MASH_DECKS[0].y + 68
 
 function dj(id: number) {
   return {
     id, name: ["Sonny", "Pip", "Rue"][id], x: [360, 163, 557][id], y: MASH_DECKS[0].y,
     vx: 0, vy: 0, facing: id === 2 ? -1 : 1, deck: 0, airJump: true, jumping: false,
     stocks: 3, damage: 0, charge: 35, hits: 0, stun: 0, respawn: 0, shield: 0,
-    jumpBuffer: 0, mixBuffer: 0, edgeTicks: 0,
+    jumpBuffer: 0, mixBuffer: 0, edgeTicks: 0, grip: 0, caught: false,
+    follow: 0, target: -1,
     move: null as Move | null, frame: 0, landed: false,
   }
 }
 export type MashDJ = ReturnType<typeof dj>
+
+export function mashRecoveryHint(you: MashDJ) {
+  const dir = you.x < 360 ? "right" : "left"
+  if (you.airJump) return `Jump and steer ${dir}!`
+  if (you.charge === 100) return "Mix to lift yourself back up!"
+  if (you.caught || you.y > LIP_LIMIT) return `Steer ${dir} toward the roof`
+  return `Steer ${dir} to grab the edge!`
+}
 
 function pressing(deck: number) {
   const pad = MASH_DECKS[deck]
@@ -59,6 +70,11 @@ function nearest(s: MashState, p: MashDJ) {
 
 function cpu(s: MashState, p: MashDJ): MashInput {
   const main = MASH_DECKS[0]
+  if (p.grip) {
+    if (p.grip > MASH_HANG_TICKS - 14) return {}
+    const rival = nearest(s, p)
+    return rival && Math.abs(rival.x - p.x) < 85 ? { mash: true } : { jump: true }
+  }
   // Steer in and save the second jump for the descent.
   if (p.x < main.x + 9 || p.x > main.right - 9 || p.y > main.y) {
     return { right: p.x < 360, left: p.x > 360, jump: p.vy > 0 && p.y > main.y - 8 }
@@ -66,6 +82,7 @@ function cpu(s: MashState, p: MashDJ): MashInput {
   if (s.tick < 48) return {}
   const rival = nearest(s, p)
   const pip = p.id === 1
+  if (pip && p.follow === 9) return { jump: true }
   const dig = !s.disc.wait && p.charge < 90 && (!pip || Math.abs(s.disc.x - p.x) < 120)
   const target = dig ? s.disc : rival
   const dx = (target?.x ?? 360) - p.x
@@ -87,6 +104,43 @@ function spark(s: MashState, p: MashDJ, id: number, label: string) {
   s.sparks.push({ x: Math.min(676, Math.max(44, p.x)), y: Math.min(355, Math.max(107, p.y - 28)), age: 0, id, label })
 }
 
+function rise(s: MashState, p: MashDJ) {
+  p.move = "rise"
+  p.frame = p.follow = p.jumpBuffer = p.shield = 0
+  p.deck = -1
+  p.vx = p.facing * 6
+  p.vy = -11
+  if (!p.id) s.cues.push("jump")
+}
+
+// Only the two ends of the main roof have handholds. One grab until
+// landing, with a short safe window, so hanging cannot stall the match.
+function catchLip(p: MashDJ, dir: number) {
+  const roof = MASH_DECKS[0]
+  const side = p.x < 360 ? 1 : -1
+  const lip = side === 1 ? roof.x : roof.right
+  if (p.caught || p.stun || p.edgeTicks || p.move === "drop" || p.vy < 0 || dir === -side) return
+  const reach = side * (lip - p.x)
+  if (p.y <= roof.y || p.y > LIP_LIMIT || reach < -5 || reach > 30) return
+  if (p.y < roof.y + 43) {
+    // Keep an inward steer on the wall until the hands are level with the lip.
+    if (reach < 8) {
+      p.x = lip - side * 8
+      p.vx = 0
+    }
+    return
+  }
+  p.caught = true
+  p.grip = MASH_HANG_TICKS
+  p.shield = Math.max(16, p.shield)
+  p.x = lip - side * 18
+  p.y = roof.y + 57
+  p.facing = side
+  p.vx = p.vy = p.frame = p.follow = 0
+  p.target = -1
+  p.move = null
+}
+
 function move(s: MashState, p: MashDJ, input: MashInput) {
   if (p.shield) p.shield--
   if (p.move) {
@@ -98,13 +152,33 @@ function move(s: MashState, p: MashDJ, input: MashInput) {
   // consume a second jump, even during a long fall or a stun.
   if (input.jump && !p.jumping) p.jumpBuffer = 7
   if (input.mix && p.charge === 100) p.mixBuffer = 8
+  if (p.grip) {
+    const climb = dir === p.facing && p.grip <= MASH_HANG_TICKS - 12
+    p.jumping = !!input.jump
+    if (input.down || dir === -p.facing || !--p.grip) {
+      p.shield = 0
+    } else if (input.mash) {
+      rise(s, p)
+    } else if (climb || p.jumpBuffer || p.mixBuffer) {
+      p.vx = p.facing * 6.5
+      p.vy = -10.5
+      p.jumpBuffer = 0
+      if (!p.id) s.cues.push("jump")
+    } else return
+    p.grip = 0
+    return
+  }
+  if (p.follow && p.jumpBuffer && p.deck >= 0) rise(s, p)
+  if (p.follow) p.follow--
   if (p.stun) {
     p.stun--
     p.vx *= 0.98
+    // Lean against a launch to shorten it, without reversing a hit in midair.
+    if (p.vx * dir < 0) p.vx -= Math.sign(p.vx) * Math.min(Math.abs(p.vx), .18)
   } else {
     const speed = p.id === 0 ? 4.6 : p.id === 1 ? 3.25 : 2.95
     const steering = p.deck >= 0 ? 0.34 : p.id === 0 ? 0.2 : 0.12
-    p.vx += (dir * speed - p.vx) * steering
+    if (p.move !== "rise" || p.frame > 6) p.vx += (dir * speed - p.vx) * steering
     if (input.down && p.deck > 0 && p.move !== "drop") {
       p.deck = -1
       p.y += 2
@@ -125,7 +199,7 @@ function move(s: MashState, p: MashDJ, input: MashInput) {
         p.charge = 0
         if (p.deck < 0) p.vy = -8
       } else if (input.mash) {
-        p.move = p.deck >= 0 || p.id ? "mash" : input.down ? "drop" : "kick"
+        p.move = p.deck >= 0 || p.id === 1 ? "mash" : input.down ? "drop" : "kick"
         if (p.move === "drop") {
           p.vy = 10
           p.landed = false
@@ -159,41 +233,58 @@ function move(s: MashState, p: MashDJ, input: MashInput) {
     p.vy = 0
     p.deck = i
     p.airJump = true
+    p.caught = false
     if (p.move === "drop" && !p.landed) {
       p.landed = true
       p.frame = 0
     }
     break
   }
-  if (onDeck && p.deck < 0) p.edgeTicks = 5
+  if (onDeck && p.deck < 0) {
+    p.edgeTicks = 5
+    p.follow = 0
+  }
+  if (p.deck < 0 && !input.down) catchLip(p, dir)
 }
 
 function strike(s: MashState, p: MashDJ, rival: MashDJ, move: Move) {
   const wave = move === "mix"
+  const rising = move === "rise"
   const dx = rival.x - p.x
   const dy = rival.y - p.y
   if (wave) {
     if (Math.hypot(dx, dy) > 135) return
+  } else if (rising) {
+    if (dx * p.facing < -14 || Math.abs(dx) > 86 || dy < -84 || dy > 46) return
   } else if (move === "drop") {
     if (Math.abs(dx) > 96 || Math.abs(dy) > 45) return
   } else {
     const kick = move === "kick"
     if (dx * p.facing < -10 || Math.abs(dx) > (kick ? 81 : 69) || Math.abs(dy) > (kick ? 56 : 46)) return
   }
-  const damage = wave ? 22 : move === "drop" ? 16 : move === "kick" ? 14 : 12
+  const combo = rising && p.target === rival.id
+  if (move === "mash" && p.deck >= 0) {
+    p.follow = 14
+    p.target = rival.id
+  }
+  const damage = combo ? 9 : wave ? 22 : move === "drop" ? 16 : move === "kick" ? 14 : 12
   p.hits++
   rival.damage += damage
   rival.shield = 0
   rival.stun = Math.min(36, Math.round(8 + rival.damage * 0.22))
   rival.move = null
-  rival.edgeTicks = 0
+  rival.edgeTicks = rival.grip = rival.follow = 0
   rival.deck = -1
   rival.vx = (Math.sign(dx) || p.facing) * ((wave ? 8.4 : 3.2) + rival.damage * 0.102)
   rival.vy = (move === "drop" ? -9 : -4.5) - rival.damage * 0.06
-  s.cues.push(rival.damage >= 70 || wave ? "launch" : "hit")
+  if (rising) {
+    rival.vx *= .56
+    rival.vy = -10 - rival.damage * .055
+  }
+  s.cues.push(rival.damage >= 70 || wave || rising ? "launch" : "hit")
   if (!wave) p.charge = Math.min(100, p.charge + 24)
   rival.charge = Math.min(100, rival.charge + 13)
-  spark(s, rival, p.id, "+" + damage + "%")
+  spark(s, rival, p.id, (combo ? "2×  +" : "+") + damage + "%")
 }
 
 export function stepMash(s: MashState, input: MashInput) {

@@ -1,4 +1,4 @@
-import { BRAWL_CREW, brawlReach, brawlWindup, type Brawler, type BrawlState, type Rival } from "./brawl-game"
+import { BASS_PULSE, BRAWL_CREW, brawlLift, brawlReach, brawlWindup, type Brawler, type BrawlState, type Rival } from "./brawl-game"
 
 const ink = "#201c33"
 const white = "#fff1d5"
@@ -39,6 +39,47 @@ export function drawWindup(ctx: CanvasRenderingContext2D, e: Brawler, wave: numb
   ctx.restore()
 }
 
+// The mint groove outlines the exact playable footprint. The pulse stays on
+// the pavement where it was released, even if Raf dashes out of the circle.
+export function drawPulse(ctx: CanvasRenderingContext2D, game: BrawlState) {
+  if (!game.charge && !game.pulse) return
+  const { x, y } = game.pulse || game.player
+  const t = game.pulse ? game.pulse.time / BASS_PULSE.duration : 0
+  const ready = game.charge >= 1
+  ctx.save()
+  ctx.translate(x, y)
+  ctx.lineCap = "round"
+  function groove(radius: number, color: string, width: number, fraction = 1) {
+    ctx.beginPath()
+    ctx.ellipse(0, 0, BASS_PULSE.width * radius, BASS_PULSE.depth * radius, 0, -Math.PI / 2, Math.PI * (2 * fraction - .5))
+    ctx.strokeStyle = color
+    ctx.lineWidth = width
+    ctx.stroke()
+  }
+  if (game.pulse) {
+    ctx.globalAlpha = 1 - t
+    groove(1, mint, 5)
+    groove(.16 + .82 * (1 - (1 - t) ** 3), white, 6)
+    groove(.08 + .7 * t, gold, 3)
+    for (let i = 0; i < 24; i++) {
+      const angle = i * Math.PI / 12
+      const dx = Math.cos(angle) * BASS_PULSE.width
+      const dy = Math.sin(angle) * BASS_PULSE.depth
+      const r = .4 + t * .55
+      ctx.beginPath()
+      ctx.moveTo(dx * r, dy * r)
+      ctx.lineTo(dx * (r + .12), dy * (r + .12))
+      ctx.strokeStyle = i % 2 ? mint : gold
+      ctx.lineWidth = 3
+      ctx.stroke()
+    }
+  } else {
+    groove(1, "#15204088", 4)
+    groove(1, ready ? gold : mint, ready ? 4 : 3, game.charge)
+  }
+  ctx.restore()
+}
+
 /** Side-on poses, in local coordinates facing right. Feet sit at y = 0. */
 export function drawBrawler(ctx: CanvasRenderingContext2D, game: BrawlState, enemy?: Brawler) {
   const who = enemy?.rival || "raf"
@@ -51,12 +92,14 @@ export function drawBrawler(ctx: CanvasRenderingContext2D, game: BrawlState, ene
   const extend = Math.sin(Math.PI * Math.min(1, strike * .72))
   const kicking = move === "sweep" || move === "kick" || move === "wheel"
   const slam = move === "slam"
-  const airborne = enemy ? 0 : game.jumpHeight
+  const airborne = enemy ? brawlLift(enemy) : game.jumpHeight
+  const charging = enemy ? 0 : game.charge
+  const blasting = enemy || !game.pulse ? 0 : Math.max(0, 1 - game.pulse.time / .22)
   const knocked = enemy ? enemy.hurt / .2 : Math.max(0, (actor.hurt - .52) / .18)
   const step = actor.moving && !strike && !airborne ? Math.sin(actor.stride) : 0
   const breath = Math.sin(game.elapsed * 4.5 + (enemy?.id || 0))
   const lift = Math.abs(step) * 3 + breath * 1.2 - crouch * (slam ? -4 : 8) - (slam ? 18 * extend : 0)
-  const lean = step * .04 - crouch * .18 + extend * (kicking ? -.36 : .3) - knocked * .28
+  const lean = step * .04 - crouch * .18 + extend * (kicking ? -.36 : .3) - knocked * .28 - (enemy ? airborne * .012 : charging * .11)
   const glove = who === "paint" || who === "zip" ? ink : who === "brick" || enemy?.boss ? trim : skin
 
   function oval(x: number, y: number, rx: number, ry: number, color: string, outline = 0) {
@@ -90,6 +133,12 @@ export function drawBrawler(ctx: CanvasRenderingContext2D, game: BrawlState, ene
   ctx.translate(actor.x, actor.y)
   oval(0, 0, 28 * size, 6 * size, "#16152d65")
   ctx.translate(0, -airborne)
+  if (enemy?.launch && enemy.launch.peak && airborne > 5) {
+    const direction = Math.sign(enemy.launch.to - enemy.launch.from)
+    for (let i = -1; i <= 1; i++) {
+      line(i ? white : gold, 3, -direction * 22, -50 + i * 10, -direction * (i ? 40 : 55), -47 + i * 10)
+    }
+  }
   ctx.scale(actor.facing * size, size)
   if (!enemy && game.dodge > 0) {
     ctx.translate(0, -32)
@@ -123,11 +172,11 @@ export function drawBrawler(ctx: CanvasRenderingContext2D, game: BrawlState, ene
   function arm(front: boolean) {
     const pull = front ? crouch : 0
     const punch = front && !kicking ? extend : 0
-    const raised = slam ? 40 * crouch : 0
+    const raised = slam ? 40 * crouch : charging * 16 + blasting * 9
     const sx = (front ? 12 : -14) * build
     const ex = (front ? 19 : -21) + punch * 17 - pull * 14
     const ey = -7 - punch * 16 - raised * .63
-    const fx = (front ? 29 : -7) + punch * (move === "cross" ? 38 : 26) - pull * 21
+    const fx = (front ? 29 : -7) + punch * (move === "cross" ? 38 : 26) - pull * 21 + (front ? 1 : -1) * 19 * blasting
     const fy = (front ? -26 : -19) - raised - punch * (move === "hook" ? 28 : 14) + pull * (move === "hook" ? 18 : 5) + (slam ? extend * 38 : 0)
     const width = 12 * build
     line(ink, width + 5, sx, -21, ex, ey, fx, fy)
@@ -137,6 +186,21 @@ export function drawBrawler(ctx: CanvasRenderingContext2D, game: BrawlState, ene
     const r = enemy?.boss || who === "brick" ? 11 : 8
     oval(fx, fy, r, r * .96, glove, 2.7)
     line("#ffffff85", 2, fx, fy - r + 3, fx + 3, fy - r + 4)
+    if (charging && front) {
+      const radius = 9 + 8 * charging
+      const color = charging >= 1 ? gold : mint
+      oval(fx, fy, radius + 5, radius + 5, "#52edcf44")
+      oval(fx, fy, radius, radius, ink)
+      oval(fx, fy, radius * .45, radius * .45, color)
+      oval(fx, fy, 2, 2, ink)
+      ctx.beginPath()
+      ctx.arc(fx, fy, radius, -Math.PI / 2, Math.PI * (charging * 2 - .5))
+      ctx.strokeStyle = color
+      ctx.lineWidth = 3.5
+      ctx.stroke()
+      const a = game.elapsed * 7
+      oval(fx + Math.cos(a) * radius * .7, fy + Math.sin(a) * radius * .7, 2, 2, white)
+    }
     if (punch > .7) line(white, 2, fx + 11, fy, fx + 19, fy - 2)
   }
   arm(false)
